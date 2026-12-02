@@ -26,6 +26,7 @@ import {
   type FloorTint,
 } from './composables/useTerrainSprites';
 import {
+  buildAmbientDecorLayout,
   buildDrawPlan,
   cameraTileUnit,
   projectToScreenCamera,
@@ -594,11 +595,29 @@ const composedDecor = computed(() => {
   return map;
 });
 
+const ambientDecor = computed(() => {
+  const g = grid.value;
+  if (!g || hospitalWard.value) return [];
+  return buildAmbientDecorLayout({
+    roomId: room.value.id,
+    cells: cells.value,
+    gridWidth: g.width,
+    gridHeight: g.height,
+    theme: paintedTheme.value,
+    obstacleCells: obstacleCells.value,
+    doorCells: doorCells.value,
+    decorPlacements: decorPlacements.value,
+    isFloor,
+  });
+});
+
 const drawPlan = computed(() => {
   const g = grid.value;
   if (!g || canvasSize.value.width === 0 || canvasSize.value.height === 0) return [];
 
-  const entries = buildDrawPlan({
+  return buildDrawPlan({
+    roomId: room.value.id,
+    ambientDecor: ambientDecor.value,
     cells: cells.value,
     gridWidth: g.width,
     gridHeight: g.height,
@@ -624,7 +643,6 @@ const drawPlan = computed(() => {
     camera: camera.value,
     visibleBounds: visibleBounds.value,
   });
-  return hospitalWard.value ? entries.filter(e => !e.cellKey.startsWith('decor:')) : entries;
 });
 
 const { getSprite, spriteAspectRatio, propAspectRatio, usesPropRect } = useTerrainSprites();

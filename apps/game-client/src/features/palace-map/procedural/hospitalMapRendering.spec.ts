@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import TacticalGridMap from '../TacticalGridMap.vue';
 import { useHospitalScenery } from './useHospitalScenery';
+import * as terrain from '../composables/useTerrainDrawPlan';
 import type { RoomDto } from '../../runs/types/runTypes';
 import type { SpriteKey } from '../composables/useTerrainSprites';
 
@@ -13,7 +14,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('composes hospital furniture and ordinary floors without replacing the node layer', () => {
+it('uses the hospital layout without ambient props, and stable ambient props outside the hospital', async () => {
+  const plan = vi.spyOn(terrain, 'buildDrawPlan');
   const sprite = document.createElement('canvas');
   const getHospitalSprite = vi.fn<(_key: SpriteKey) => HTMLCanvasElement | null>(() => sprite);
   let repaint: (() => void) | undefined;
@@ -53,6 +55,7 @@ it('composes hospital furniture and ordinary floors without replacing the node l
   frame!(0);
   expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'floor', theme: 'room.hopital' }));
   expect(getHospitalSprite).toHaveBeenCalledWith({ kind: 'prop', theme: 'room.hopital', prop: 'cot' });
+  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);
   expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'actor', figureId: 'porteur', theme: 'room.hopital' }));
   expect(getHospitalSprite.mock.calls.filter(([key]) => key.kind === 'floor')).toHaveLength(8);
   expect(drawImage).toHaveBeenCalledWith(sprite, expect.any(Number), expect.any(Number),
@@ -64,5 +67,13 @@ it('composes hospital furniture and ordinary floors without replacing the node l
   expect(drawImage).toHaveBeenCalled();
   expect(drawImage).not.toHaveBeenCalledWith(sprite, expect.any(Number), expect.any(Number),
     expect.any(Number), expect.any(Number));
+  const otherRoom = { ...room, id: 'memory-fixture', catalogRoomKey: undefined, theme: 'Memory', roomType: 'Memory' as const };
+  await wrapper.setProps({ room: otherRoom });
+  repaint!();
+  const stableDecor = plan.mock.lastCall?.[0].ambientDecor;
+  expect(stableDecor?.length).toBeGreaterThan(0);
+  await wrapper.setProps({ room: { ...otherRoom, grid: { ...otherRoom.grid!, partyX: 2, partyY: 2 } } });
+  repaint!();
+  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual(stableDecor);
   wrapper.unmount();
 });
