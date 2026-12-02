@@ -1,39 +1,56 @@
 using Leds.Player.Application.Abstractions;
-using Leds.Player.Infrastructure.Persistence.Entities;
+using Leds.Player.Application.Internal.ConsumeRunOutcome;
+using Leds.Player.Domain.Players;
 using Microsoft.EntityFrameworkCore;
 
 namespace Leds.Player.Infrastructure.Persistence.Repositories;
 
-public sealed class EfProcessedIntegrationEventRepository : IProcessedIntegrationEventRepository
+public sealed class EfProcessedIntegrationEventRepository(PlayerDbContext context) : IProcessedIntegrationEventRepository
 {
-    private readonly PlayerDbContext _context;
-
-    public EfProcessedIntegrationEventRepository(PlayerDbContext context)
+    public async Task<ConsumeRunOutcomeResponse> ExecuteOnceAsync(
+        Guid eventId,
+        string type,
+        DateTime processedAtUtc,
+        Func<CancellationToken, Task<ConsumeRunOutcomeResponse>> apply,
+        CancellationToken cancellationToken)
     {
-        _context = context;
-    }
+        await using var transaction = await context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.ReadCommitted, cancellationToken);
 
-    public async Task<bool> HasProcessedAsync(Guid eventId, CancellationToken cancellationToken)
-    {
-        return await _context.ProcessedIntegrationEvents
-            .AnyAsync(e => e.EventId == eventId, cancellationToken);
-    }
+        // A replay waits for the current transaction. If that transaction rolls back,
+        // PostgreSQL lets the replay claim the event instead of losing it.
+        var claimed = await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO player_processed_integration_events (event_id, type, processed_at_utc)
+            VALUES ({eventId}, {type}, {processedAtUtc})
+            ON CONFLICT (event_id) DO NOTHING
+            """, cancellationToken);
 
-    public async Task MarkProcessedAsync(Guid eventId, string type, DateTime processedAtUtc, CancellationToken cancellationToken)
-    {
-        var exists = await _context.ProcessedIntegrationEvents
-            .AnyAsync(e => e.EventId == eventId, cancellationToken);
-
-        if (!exists)
+        if (claimed == 0)
         {
-            _context.ProcessedIntegrationEvents.Add(new ProcessedIntegrationEventEntity
-            {
-                EventId = eventId,
-                Type = type,
-                ProcessedAtUtc = processedAtUtc
-            });
-
-            await _context.SaveChangesAsync(cancellationToken);
+            return new ConsumeRunOutcomeResponse(true, "Event already processed (idempotent).");
         }
+
+        // IPlayerProfileRepository also uses this scoped DbContext. Its SaveChanges
+        // does not commit this outer transaction.
+        var result = await apply(cancellationToken);
+        if (result.Processed)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return result; // Disposal rolls back if the outcome was rejected or an exception escaped.
+    }
+
+    public async Task<bool> LockPlayerAsync(PlayerId playerId, CancellationToken cancellationToken)
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Run outcome locking requires an active transaction.");
+        }
+
+        var rows = await context.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM player_profiles WHERE id = {playerId.Value} FOR UPDATE
+            """).ToListAsync(cancellationToken);
+        return rows.Count != 0;
     }
 }

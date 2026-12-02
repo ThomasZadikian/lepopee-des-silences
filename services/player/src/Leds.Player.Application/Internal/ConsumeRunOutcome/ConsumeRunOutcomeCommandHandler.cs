@@ -21,15 +21,21 @@ public sealed class ConsumeRunOutcomeCommandHandler
         _timeProvider = timeProvider;
     }
 
-    public async Task<ConsumeRunOutcomeResponse> Handle(
+    public Task<ConsumeRunOutcomeResponse> Handle(
         ConsumeRunOutcomeCommand request,
         CancellationToken cancellationToken)
     {
-        if (await _processedEvents.HasProcessedAsync(request.EventId, cancellationToken))
-        {
-            return new ConsumeRunOutcomeResponse(true, "Event already processed (idempotent).");
-        }
+        var now = _timeProvider.GetUtcNow();
+        return _processedEvents.ExecuteOnceAsync(
+            request.EventId, request.EventType, now.UtcDateTime,
+            token => ApplyAsync(request, now, token), cancellationToken);
+    }
 
+    private async Task<ConsumeRunOutcomeResponse> ApplyAsync(
+        ConsumeRunOutcomeCommand request,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
 
         if (payload is null)
@@ -38,7 +44,9 @@ public sealed class ConsumeRunOutcomeCommandHandler
         }
 
         var playerId = new PlayerId(payload.PlayerId);
-        var profile = await _profileRepository.GetByIdAsync(playerId, cancellationToken);
+        var profile = await _processedEvents.LockPlayerAsync(playerId, cancellationToken)
+            ? await _profileRepository.GetByIdAsync(playerId, cancellationToken)
+            : null;
 
         if (profile is null)
         {
@@ -60,11 +68,10 @@ public sealed class ConsumeRunOutcomeCommandHandler
                 return new ConsumeRunOutcomeResponse(false, $"Unknown event type: {request.EventType}");
         }
 
-        profile.Touch(_timeProvider.GetUtcNow());
+        profile.Touch(now);
 
         if (payload.NpcReputationScores is { Count: > 0 })
         {
-            var now = _timeProvider.GetUtcNow();
             var scores = payload.NpcReputationScores
                 .Select(s => NpcReputationScore.Create(s.NpcKey, s.Score, s.TimesMet, s.CurrentDialogueNodeKey, now))
                 .ToArray();
@@ -72,8 +79,6 @@ public sealed class ConsumeRunOutcomeCommandHandler
         }
 
         await _profileRepository.SaveAsync(profile, cancellationToken);
-
-        await _processedEvents.MarkProcessedAsync(request.EventId, request.EventType, _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         return new ConsumeRunOutcomeResponse(true, null);
     }

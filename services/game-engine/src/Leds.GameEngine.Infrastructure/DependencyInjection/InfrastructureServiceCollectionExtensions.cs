@@ -109,6 +109,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.Configure<PlayerGatewayOptions>(
             configuration.GetSection(PlayerGatewayOptions.SectionName));
+        services.AddTransient<PlayerServiceAuthenticationHandler>();
 
         services.AddHttpClient<IPlayerRunSnapshotGateway, HttpPlayerRunSnapshotGateway>(
             (serviceProvider, client) =>
@@ -134,7 +135,9 @@ public static class InfrastructureServiceCollectionExtensions
 
                 client.BaseAddress = new Uri(options.BaseUrl);
                 client.Timeout = options.Timeout;
-            });
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<PlayerServiceAuthenticationHandler>();
 
         services.AddScoped<IPlayerProfileGateway>(serviceProvider =>
             new EquipmentAwarePlayerProfileGateway(
@@ -186,7 +189,9 @@ public static class InfrastructureServiceCollectionExtensions
 
                 client.BaseAddress = new Uri(options.BaseUrl);
                 client.Timeout = TimeSpan.FromSeconds(30);
-            });
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .AddHttpMessageHandler<PlayerServiceAuthenticationHandler>();
 
         var outboxEnabled = configuration.GetValue<bool>("Outbox:DispatcherEnabled", true);
 
