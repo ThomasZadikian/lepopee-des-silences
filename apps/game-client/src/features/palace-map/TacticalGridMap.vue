@@ -33,6 +33,7 @@ import {
   visibleCellRange,
 } from './composables/useTerrainDrawPlan';
 import { useCamera } from './composables/useCamera';
+import { useHospitalScenery } from './procedural/useHospitalScenery';
 import { buildMovementRange } from './composables/useMovementRange';
 import { getCombatantSprite } from './composables/bestiaire';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
@@ -586,6 +587,7 @@ const drawPlan = computed(() => {
 });
 
 const { getSprite, spriteAspectRatio, propAspectRatio, usesPropRect } = useTerrainSprites();
+const getHospitalSprite = useHospitalScenery(paintedTheme, () => paintCanvas(0));
 
 // Shared by the canvas blit loop and every DOM overlay that needs to line up with it (node
 // markers) — a single source of truth for tile pixel size so nothing can drift out of sync
@@ -645,7 +647,7 @@ function paintCanvas(timestamp: number) {
       ? getCombatantSprite(PARTY_FIGURE_ID)
       : key.kind === 'actor'
         ? getCombatantSprite(key.figureId, key.variant)
-        : getSprite(key);
+        : key.kind === 'prop' ? getHospitalSprite(key) ?? getSprite(key) : getSprite(key);
     const dx = entry.screenX - (destW / 2);
 
     const occludes = seeThroughTargets.some((target) => occludesTarget(entry, target, destW, destH));
@@ -696,6 +698,13 @@ function paintCanvas(timestamp: number) {
       }
       const highlightDy = entry.screenY - (destH * GROUND_ANCHOR_RATIO);
       ctx.drawImage(sprite, dx, highlightDy, destW, destH);
+      // Layer only ordinary procedural tiles. The original cliffs, node cues and hit-tests
+      // remain authoritative; lift is already included in the Canvas underlay.
+      if (key.kind === 'floor' && !nodesByCell.value.has(entry.cellKey)) {
+        const tile = getHospitalSprite(key);
+        if (tile) ctx.drawImage(tile, dx, highlightDy - elevationLiftPx(entry.elevation), destW, destH);
+      }
+
 
       if (key.kind === 'highlight' && key.variant === 'path') {
         const last = hoveredRoute.value?.path.at(-1);
