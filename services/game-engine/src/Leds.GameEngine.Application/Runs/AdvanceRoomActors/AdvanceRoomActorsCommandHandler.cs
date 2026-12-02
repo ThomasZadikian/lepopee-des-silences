@@ -23,6 +23,10 @@ public sealed class AdvanceRoomActorsCommandHandler
         var run = await _runRepository.GetByIdAsync(new RunId(request.RunId), cancellationToken)
             ?? throw new NotFoundException("Run", request.RunId);
 
+        // The author places a fixed encounter marker; do not wander it away from that tile.
+        if (run.Mode == RunMode.DeveloperMapPlaytest)
+            return new AdvanceRoomActorsResponse(RunDto.FromDomain(run), [], null);
+
         var result = run.AdvanceRoomActors(request.Mode);
         await _runRepository.UpdateAsync(run, cancellationToken);
 

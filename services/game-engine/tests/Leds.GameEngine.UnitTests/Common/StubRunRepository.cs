@@ -64,4 +64,9 @@ public sealed class StubRunRepository : IRunRepository
         _runs[run.Id.Value] = run;
         return Task.CompletedTask;
     }
+    public Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken) =>
+        AddAsync(run, cancellationToken);
+
+    public Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken) =>
+        Task.FromResult<Guid?>(null);
 }

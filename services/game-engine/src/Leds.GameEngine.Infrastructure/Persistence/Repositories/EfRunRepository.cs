@@ -63,6 +63,42 @@ public sealed class EfRunRepository : IRunRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken) =>
+        _dbContext.Runs.AsNoTracking()
+            .Where(run => run.Id == runId.Value && run.Mode == nameof(RunMode.DeveloperMapPlaytest))
+            .Select(run => (Guid?)run.PlayerId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken)
+    {
+        if (run.Mode != RunMode.DeveloperMapPlaytest)
+            throw new InvalidOperationException("Only a map playtest can replace another map playtest.");
+
+        // Build/map the new aggregate before touching any existing session. A failed
+        // insert rolls back closure of the previous playtest; Normal/Sandbox are excluded.
+        var entity = RunPersistenceMapper.ToEntity(run);
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
+        var now = entity.CreatedAtUtc;
+        await _dbContext.Runs
+            .Where(previous => previous.PlayerId == run.PlayerId &&
+                previous.Mode == nameof(RunMode.DeveloperMapPlaytest) &&
+                (previous.Status == nameof(RunStatus.Active) || previous.Status == nameof(RunStatus.Suspended)))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(previous => previous.Status, nameof(RunStatus.Resolved))
+                .SetProperty(previous => previous.Outcome, nameof(RunOutcome.Abandon))
+                .SetProperty(previous => previous.EndedAtUtc, now)
+                .SetProperty(previous => previous.UpdatedAtUtc, now)
+                .SetProperty(previous => previous.ActiveCombatId, (Guid?)null)
+                .SetProperty(previous => previous.PendingRewardOfferId, (Guid?)null)
+                .SetProperty(previous => previous.Revision, previous => previous.Revision + 1),
+                cancellationToken);
+
+        _dbContext.Runs.Add(entity);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task<Run?> GetOpenByPlayerIdAsync(
         Guid playerId,
         CancellationToken cancellationToken) =>

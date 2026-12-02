@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Domain.Runs;
@@ -77,6 +78,23 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             return Results.Ok(response);
         });
 
+        group.MapPost("/map-playtest", async Task<IResult> (
+            MapPlaytestRequest request,
+            ClaimsPrincipal user,
+            ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetPlayerId(user, out var playerId))
+                return Results.Unauthorized();
+            if (request.CharacterId == Guid.Empty || request.Draft is null)
+                return Results.BadRequest(new { message = "Un personnage et une carte sont requis." });
+
+            var response = await sender.Send(new StartRunCommand(
+                playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperMapPlaytest,
+                MapDraft: request.Draft), cancellationToken);
+            return Results.Ok(response);
+        });
+
         return endpoints;
     }
 
@@ -87,5 +105,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
     }
 }
 
+public sealed record MapPlaytestRequest(Guid CharacterId, MapPlaytestDraft? Draft);
 public sealed record DeveloperSandboxRequest(Guid CharacterId);
 public sealed record DeveloperSandboxResponse(RunDto? Run);

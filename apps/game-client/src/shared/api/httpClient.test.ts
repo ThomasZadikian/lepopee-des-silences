@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { HttpError, httpRequest } from './httpClient';
+import { getAccessToken } from '../../features/account/authSession';
 import { environment } from '../config/environment';
+
+vi.mock('../../features/account/authSession', () => ({ getAccessToken: vi.fn(() => null) }));
 
 vi.mock('../config/environment', () => ({
   environment: {
@@ -52,6 +55,24 @@ describe('httpRequest', () => {
         'Content-Type': 'application/json',
       }),
     }));
+  });
+
+  it('sends the current bearer on run operations and respects an explicit authorization header', async () => {
+    vi.mocked(getAccessToken).mockReturnValue('map-session');
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}', {
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    await httpRequest('/api/v2/runs/atelier/party/move');
+    expect(fetch).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer map-session' }),
+    }));
+    await httpRequest('/api/v2/runs/atelier', { headers: { Authorization: 'Bearer explicit' } });
+    expect(fetch).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer explicit' }),
+    }));
+    await httpRequest('/api/v2/skills');
+    expect(vi.mocked(fetch).mock.lastCall?.[1]?.headers).not.toHaveProperty('Authorization');
+    vi.mocked(getAccessToken).mockReturnValue(null);
   });
 
   it('sends POST with body', async () => {

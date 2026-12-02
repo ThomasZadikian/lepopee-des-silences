@@ -1,3 +1,4 @@
+import { getAccessToken } from '../../features/account/authSession';
 import { environment } from '../config/environment';
 
 export class HttpError extends Error {
@@ -107,10 +108,13 @@ export async function httpRequest<TResponse>(
   path: string,
   options: RequestInit = {},
 ): Promise<TResponse> {
+  // A map playtest uses the normal run/encounter endpoints but is developer-owned.
+  // Limit implicit authorization to run operations on the configured Game Engine.
+  const accessToken = path.startsWith('/api/v2/runs/') ? getAccessToken() : null;
   return httpRequestTo<TResponse>(
     environment.gameEngineApiUrl,
     path,
-    options,
+    accessToken ? { ...options, headers: { Authorization: `Bearer ${accessToken}`, ...options.headers } } : options,
     'Game Engine API',
   );
 }

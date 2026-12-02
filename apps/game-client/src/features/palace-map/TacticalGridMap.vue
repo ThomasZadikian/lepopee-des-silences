@@ -599,7 +599,7 @@ const composedDecor = computed(() => {
 
 const ambientDecor = computed(() => {
   const g = grid.value;
-  if (!g || hospitalWard.value) return [];
+  if (!g || hospitalWard.value || room.value.layoutTemplateKey === 'developer.map-playtest') return [];
   return buildAmbientDecorLayout({
     roomId: room.value.id,
     cells: cells.value,

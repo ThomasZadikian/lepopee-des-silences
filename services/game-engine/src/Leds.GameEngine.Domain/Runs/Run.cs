@@ -1016,7 +1016,11 @@ public sealed class Run
             throw new DomainException("Initial room node depth must be 0.");
         }
 
-        if (initialRoom.ContentNodeCount is < 1 or > 30)
+        // An authored workshop room can be an exploration-only test. The exit is not
+        // counted as a content node and remains required for this narrow exception.
+        var explorationOnlyPlaytest = mode == RunMode.DeveloperMapPlaytest
+            && initialRoom.Nodes.Any(node => node.EventType == NodeEventType.Exit);
+        if (initialRoom.ContentNodeCount > 30 || (!explorationOnlyPlaytest && initialRoom.ContentNodeCount < 1))
         {
             throw new DomainException("A new run must start with a room containing between 1 and 30 nodes.");
         }
@@ -1293,6 +1297,18 @@ public sealed class Run
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
+    }
+
+    public void CompleteMapPlaytest(NodeId exitNodeId, DateTimeOffset endedAt)
+    {
+        EnsureActive();
+        if (Mode != RunMode.DeveloperMapPlaytest || HasActiveCombat || HasPendingRewardOffer ||
+            CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
+            throw new DomainException("Le test doit être en exploration pour emprunter cette sortie.");
+
+        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
+        CurrentRoom.ResolveSelectedNodeEvent();
+        CompleteRun(endedAt);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)

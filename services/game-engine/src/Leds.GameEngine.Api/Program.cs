@@ -11,7 +11,7 @@ using System.Text;
 const string CorsPolicyName = "LedsCorsPolicy";
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<MapPlaytestAccessFilter>());
 builder.Services.AddHealthChecks();
 
 builder.Services.AddEndpointsApiExplorer();

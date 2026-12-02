@@ -18,4 +18,8 @@ public interface IRunRepository
 
     Task UpdateAsync(Run run, CancellationToken cancellationToken);
 
+    Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken);
+
+    Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken);
+
 }
