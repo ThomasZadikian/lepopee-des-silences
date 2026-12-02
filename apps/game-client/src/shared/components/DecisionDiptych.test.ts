@@ -73,6 +73,15 @@ describe('DecisionDiptych', () => {
     expect(wrapper.find('.diptych__side--danger').exists()).toBe(true);
   });
 
+  it('offers native keyboard buttons and dismisses once on their Escape key', async () => {
+    const wrapper = mountDiptych();
+    expect(wrapper.get('button.diptych__side--cancel').attributes('type')).toBe('button');
+    const confirmButton = wrapper.get('button.diptych__side--confirm');
+    await confirmButton.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]]);
+    wrapper.unmount();
+  });
+
   it('emits confirm when confirm side is clicked', async () => {
     const wrapper = mountDiptych();
     const confirmSide = wrapper.find('.diptych__side--confirm');

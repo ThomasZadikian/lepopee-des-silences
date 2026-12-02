@@ -88,7 +88,6 @@ public sealed class ExceptionHandlingMiddleware
         IReadOnlyCollection<string> errors)
     {
         context.Response.StatusCode = statusCode;
-        context.Response.ContentType = "application/problem+json";
 
         var problemDetails = new ProblemDetails
         {
@@ -99,6 +98,8 @@ public sealed class ExceptionHandlingMiddleware
 
         problemDetails.Extensions["errors"] = errors;
 
-        await context.Response.WriteAsJsonAsync(problemDetails);
+        await context.Response.WriteAsJsonAsync(
+            problemDetails, options: null, contentType: "application/problem+json",
+            cancellationToken: context.RequestAborted);
     }
 }

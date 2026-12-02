@@ -7,6 +7,22 @@ namespace Leds.Player.UnitTests.Application.Common.Behaviors;
 
 public sealed class ValidationBehaviorTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_ForwardsCancellationToTheHandler(bool usesValidator)
+    {
+        IValidator<TestRequest>[] validators = usesValidator ? [new PassingValidator()] : [];
+        var behavior = new ValidationBehavior<TestRequest, TestResponse>(validators);
+        using var source = new CancellationTokenSource();
+
+        await behavior.Handle(new TestRequest("valid"), token =>
+        {
+            token.Should().Be(source.Token);
+            return Task.FromResult(new TestResponse());
+        }, source.Token);
+    }
+
     [Fact]
     public async Task Handle_ShouldCallNext_WhenNoValidatorsExist()
     {

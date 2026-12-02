@@ -60,7 +60,7 @@ function goToNextPage() {
 </script>
 
 <template>
-  <div class="jm-backdrop" @click.self="$emit('close')">
+  <div class="jm-backdrop" @click.self="$emit('close')" @keydown.esc.stop="$emit('close')">
     <div class="jm-panel">
       <button class="jm-close" @click="$emit('close')" aria-label="Fermer">✕</button>
 

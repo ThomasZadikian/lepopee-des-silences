@@ -956,54 +956,59 @@ export const ROSTER = {
     catalogKey: 'canon.enemy.relieur',
     name: 'Le Relieur', side: 'enemy', role: 'bruiser', family: 'copistes', rarity: 'rare',
     quote: '« Rien ne se termine tant que je n’ai pas cousu la dernière page. »',
-    silhouette: 'La plus massive de la famille. Épaules d’artisan, tablier lourd, bras-aiguilles.',
-    pal: { body: '#6a4c30', deep: '#2e2014', accent: TOKEN.bloodDim, steel: '#b0aebc', light: '#a8814e' },
+    silhouette: 'Massif, tablier de cuir. Les avant-bras se terminent en aiguilles courbes.',
+    pal: { body: '#4a3a2e', deep: '#1a1410', accent: TOKEN.gold, light: '#c8a878', steel: '#b8bcc8' },
     paint(k) {
       const { ctx, R, cx, base, th, pal } = k;
-      contact(ctx, cx, base, 27, 10, 0.5);
+      contact(ctx, cx, base, 24, 9, 0.56);
       for (const s of [-1, 1]) {
-        paintMass(ctx, [P(cx + s * 6, base), P(cx + s * 5, base - 26), P(cx + s * 18, base - 26), P(cx + s * 20, base)], th, R,
+        paintMass(ctx, [P(cx + s * 6 - 4, base), P(cx + s * 5 - 4, base - 26), P(cx + s * 14 - 4, base - 26), P(cx + s * 15 - 4, base)], th, R,
           { base: pal.deep, rim: 0.1 });
       }
-      // Épaules d'artisan : la masse est en HAUT. Le trapèze est inversé par rapport au Guard.
-      paintMass(ctx, [P(cx - 16, base - 22), P(cx - 26, base - 62), P(cx - 18, base - 74),
-        P(cx + 18, base - 74), P(cx + 26, base - 62), P(cx + 16, base - 22)], th, R,
-      { base: pal.body, deep: pal.deep, rim: 0.16 });
-      // Le tablier de cuir, lourd, qui tombe droit et couvre le ventre.
-      const tb = poly([P(cx - 15, base - 4), P(cx - 17, base - 52), P(cx + 17, base - 52), P(cx + 15, base - 4)]);
-      const tg = ctx.createLinearGradient(cx - 17, 0, cx + 17, 0);
-      tg.addColorStop(0, rgba(shade(pal.body, 0.14), 1));
-      tg.addColorStop(0.6, rgba(pal.body, 1));
-      tg.addColorStop(1, rgba(pal.deep, 1));
-      ctx.fillStyle = tg; ctx.fill(tb);
-      line(ctx, tb, pal.deep, 0.6, 1.4);
-      for (const s of [-1, 1]) seg(ctx, cx + s * 14, base - 52, cx + s * 8, base - 70, pal.light, 0.7, 2);
-      // LES BRAS SE TERMINENT EN AIGUILLES COURBES ENFILÉES DE NERF.
-      for (const [s, ay] of [[-1, -60], [1, -56]]) {
-        const bx = cx + s * 22, by = base + ay;
-        seg(ctx, cx + s * 17, base - 66, bx, by, shade(pal.body, -0.1), 0.95, 7);
-        seg(ctx, bx, by, bx + s * 12, by + 16, shade(pal.body, -0.2), 0.95, 5.5);
-        const nx = bx + s * 12, ny = by + 16;
-        const ai = new Path2D();
-        ai.moveTo(nx, ny);
-        ai.quadraticCurveTo(nx + s * 18, ny + 8, nx + s * 16, ny + 24);
-        ctx.strokeStyle = rgba(pal.steel, 0.95); ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-        ctx.stroke(ai);
-        ctx.strokeStyle = rgba(pal.light, 0.5); ctx.lineWidth = 1; ctx.stroke(ai);
-        // Le fil, rouge sombre, qui pend de l'aiguille : il reliera deux instants.
-        const fil = new Path2D();
-        fil.moveTo(nx + s * 16, ny + 24);
-        fil.quadraticCurveTo(nx + s * 22, ny + 34, nx + s * 10, ny + 40);
-        ctx.strokeStyle = rgba(pal.accent, 0.85); ctx.lineWidth = 1.4; ctx.stroke(fil);
+      const bd = new Path2D();
+      bd.moveTo(cx - 20, base - 22);
+      bd.quadraticCurveTo(cx - 26, base - 58, cx - 6, base - 70);
+      bd.quadraticCurveTo(cx + 18, base - 72, cx + 22, base - 52);
+      bd.quadraticCurveTo(cx + 20, base - 30, cx + 16, base - 22);
+      bd.closePath();
+      fill(ctx, bd, pal.body); line(ctx, bd, pal.deep, 0.6, 1.3);
+      // Le tablier de cuir : une surface pleine, plus claire, qui porte tous les outils.
+      const ap = new Path2D();
+      ap.moveTo(cx - 15, base - 58); ap.lineTo(cx + 15, base - 58);
+      ap.lineTo(cx + 18, base - 12); ap.lineTo(cx - 18, base - 12);
+      ap.closePath();
+      fill(ctx, ap, shade(pal.body, 0.16)); line(ctx, ap, pal.light, 0.3, 1.2);
+      for (let i = 0; i < 5; i++) {
+        seg(ctx, cx - 12 + i * 6, base - 54, cx - 12 + i * 6, base - 44, pal.steel, 0.45, 1.4);
       }
-      ctx.beginPath(); ctx.ellipse(cx, base - 82, 9.4, 9, 0, 0, Math.PI * 2);
-      ctx.fillStyle = rgba('#c9a683', 1); ctx.fill();
-      seg(ctx, cx - 9, base - 88, cx + 9, base - 87, pal.deep, 0.9, 5);
-      ctx.fillStyle = rgba('#2a1c10', 0.85); ctx.fillRect(cx - 7, base - 83, 14, 1.9);
-      // Une bobine de fil à la ceinture : son métier avant sa personne.
-      ctx.beginPath(); ctx.arc(cx - 12, base - 30, 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(pal.accent, 0.9); ctx.fill();
-      ctx.strokeStyle = rgba(pal.deep, 0.8); ctx.lineWidth = 1; ctx.stroke();
+      // LES AIGUILLES : les avant-bras eux-mêmes. Courbes, enfilées de nerf qui pend.
+      for (const [s, ay] of [[-1, -46], [1, -52]]) {
+        const ar = new Path2D();
+        ar.moveTo(cx + s * 14, base - 60);
+        ar.quadraticCurveTo(cx + s * 28, base + ay - 4, cx + s * 26, base + ay + 10);
+        line(ctx, ar, pal.body, 1, 5.2);
+        const nd = new Path2D();
+        nd.moveTo(cx + s * 26, base + ay + 10);
+        nd.quadraticCurveTo(cx + s * 36, base + ay + 14, cx + s * 34, base + ay + 26);
+        line(ctx, nd, pal.steel, 0.95, 2.4);
+        line(ctx, nd, '#ffffff', 0.35, 0.9);
+        const th2 = new Path2D();
+        th2.moveTo(cx + s * 34, base + ay + 26);
+        th2.quadraticCurveTo(cx + s * 30, base + ay + 40, cx + s * 33, base + ay + 54);
+        line(ctx, th2, '#c8b8a0', 0.5, 1.1);
+      }
+      // La couture entre deux instants : un fil tendu en travers du torse, points réguliers.
+      for (let i = 0; i < 7; i++) {
+        const sx = cx - 16 + i * 5.4;
+        seg(ctx, sx, base - 40 + (i % 2) * 3, sx + 3.4, base - 37 + (i % 2) * 3, pal.accent, 0.55, 1.2);
+      }
+      // La tête : basse, penchée sur l'ouvrage. Une loupe d'artisan à la place d'un œil.
+      ctx.beginPath(); ctx.ellipse(cx + 4, base - 76, 8, 8.4, 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(shade(pal.body, 0.12), 1); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 8, base - 77, 4, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(pal.steel, 0.8); ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = rgba('#0a0810', 0.7); ctx.fill();
+      glowDot(ctx, cx + 8, base - 77, 1.3, pal.accent, 0.6);
     },
   },
 
@@ -1662,65 +1667,6 @@ export const ROSTER = {
 
   // ═══ COPISTES · suite ════════════════════════════════════════════════════════════════
 
-  relieur: {
-    catalogKey: 'canon.enemy.relieur',
-    name: 'Le Relieur', side: 'enemy', role: 'bruiser', family: 'copistes', rarity: 'rare',
-    quote: '« Rien ne se termine tant que je n’ai pas cousu la dernière page. »',
-    silhouette: 'Massif, tablier de cuir. Les avant-bras se terminent en aiguilles courbes.',
-    pal: { body: '#4a3a2e', deep: '#1a1410', accent: TOKEN.gold, light: '#c8a878', steel: '#b8bcc8' },
-    paint(k) {
-      const { ctx, R, cx, base, th, pal } = k;
-      contact(ctx, cx, base, 24, 9, 0.56);
-      for (const s of [-1, 1]) {
-        paintMass(ctx, [P(cx + s * 6 - 4, base), P(cx + s * 5 - 4, base - 26), P(cx + s * 14 - 4, base - 26), P(cx + s * 15 - 4, base)], th, R,
-          { base: pal.deep, rim: 0.1 });
-      }
-      const bd = new Path2D();
-      bd.moveTo(cx - 20, base - 22);
-      bd.quadraticCurveTo(cx - 26, base - 58, cx - 6, base - 70);
-      bd.quadraticCurveTo(cx + 18, base - 72, cx + 22, base - 52);
-      bd.quadraticCurveTo(cx + 20, base - 30, cx + 16, base - 22);
-      bd.closePath();
-      fill(ctx, bd, pal.body); line(ctx, bd, pal.deep, 0.6, 1.3);
-      // Le tablier de cuir : une surface pleine, plus claire, qui porte tous les outils.
-      const ap = new Path2D();
-      ap.moveTo(cx - 15, base - 58); ap.lineTo(cx + 15, base - 58);
-      ap.lineTo(cx + 18, base - 12); ap.lineTo(cx - 18, base - 12);
-      ap.closePath();
-      fill(ctx, ap, shade(pal.body, 0.16)); line(ctx, ap, pal.light, 0.3, 1.2);
-      for (let i = 0; i < 5; i++) {
-        seg(ctx, cx - 12 + i * 6, base - 54, cx - 12 + i * 6, base - 44, pal.steel, 0.45, 1.4);
-      }
-      // LES AIGUILLES : les avant-bras eux-mêmes. Courbes, enfilées de nerf qui pend.
-      for (const [s, ay] of [[-1, -46], [1, -52]]) {
-        const ar = new Path2D();
-        ar.moveTo(cx + s * 14, base - 60);
-        ar.quadraticCurveTo(cx + s * 28, base + ay - 4, cx + s * 26, base + ay + 10);
-        line(ctx, ar, pal.body, 1, 5.2);
-        const nd = new Path2D();
-        nd.moveTo(cx + s * 26, base + ay + 10);
-        nd.quadraticCurveTo(cx + s * 36, base + ay + 14, cx + s * 34, base + ay + 26);
-        line(ctx, nd, pal.steel, 0.95, 2.4);
-        line(ctx, nd, '#ffffff', 0.35, 0.9);
-        const th2 = new Path2D();
-        th2.moveTo(cx + s * 34, base + ay + 26);
-        th2.quadraticCurveTo(cx + s * 30, base + ay + 40, cx + s * 33, base + ay + 54);
-        line(ctx, th2, '#c8b8a0', 0.5, 1.1);
-      }
-      // La couture entre deux instants : un fil tendu en travers du torse, points réguliers.
-      for (let i = 0; i < 7; i++) {
-        const sx = cx - 16 + i * 5.4;
-        seg(ctx, sx, base - 40 + (i % 2) * 3, sx + 3.4, base - 37 + (i % 2) * 3, pal.accent, 0.55, 1.2);
-      }
-      // La tête : basse, penchée sur l'ouvrage. Une loupe d'artisan à la place d'un œil.
-      ctx.beginPath(); ctx.ellipse(cx + 4, base - 76, 8, 8.4, 0.16, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(shade(pal.body, 0.12), 1); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx + 8, base - 77, 4, 0, Math.PI * 2);
-      ctx.strokeStyle = rgba(pal.steel, 0.8); ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.fillStyle = rgba('#0a0810', 0.7); ctx.fill();
-      glowDot(ctx, cx + 8, base - 77, 1.3, pal.accent, 0.6);
-    },
-  },
 
   // ═══ BRUME · suite ═══════════════════════════════════════════════════════════════════
 
@@ -4578,6 +4524,6 @@ export function getCombatantSprite(id, variant = 0) {
     rarity: e.rarity, boss: !!e.boss,
     quote: e.quote, silhouette: e.silhouette,
     variants: e.variants ?? null,
-    palette: Object.entries(e.pal).map(([k, v]) => ({ key: k, col: Array.isArray(v) ? v : v })),
+    palette: Object.entries(e.pal).map(([k, v]) => ({ key: k, col: v })),
   };
 }

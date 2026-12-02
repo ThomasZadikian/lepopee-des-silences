@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { useId, computed, ref } from 'vue';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 
 const props = defineProps<{
@@ -40,6 +40,8 @@ function activate() {
 function confirmAndClearLaws() {
   if (window.confirm('Confirmer clear laws ?')) emit('clearLaws');
 }
+
+const searchInputId = useId();
 </script>
 
 <template>
@@ -57,7 +59,8 @@ function confirmAndClearLaws() {
       <div class="devtools-catalog-layout">
         <div>
           <div class="devtools-catalog-toolbar">
-            <input v-model="search" class="devtools-input" placeholder="Rechercher une loi…">
+            <label :for="searchInputId" class="visually-hidden">Rechercher une loi</label>
+            <input :id="searchInputId" v-model="search" class="devtools-input" placeholder="Rechercher une loi…">
           </div>
           <p v-if="filteredLaws.length === 0" class="devtools-catalog-empty">Aucune loi trouvée.</p>
           <div v-else class="devtools-catalog-grid">

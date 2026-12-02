@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { useId, computed, ref } from 'vue';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 
 const props = defineProps<{
@@ -40,6 +40,9 @@ function add() {
   if (!selectedItemKey.value) return;
   emit('addItem', selectedItemKey.value, clampQuantity());
 }
+
+const searchInputId = useId();
+const quantityInputId = useId();
 </script>
 
 <template>
@@ -53,7 +56,8 @@ function add() {
       <div class="devtools-catalog-layout">
         <div>
           <div class="devtools-catalog-toolbar">
-            <input v-model="search" class="devtools-input" placeholder="Rechercher un objet…">
+            <label :for="searchInputId" class="visually-hidden">Rechercher un objet</label>
+            <input :id="searchInputId" v-model="search" class="devtools-input" placeholder="Rechercher un objet…">
           </div>
           <p v-if="filteredItems.length === 0" class="devtools-catalog-empty">Aucun objet trouvé.</p>
           <div v-else class="devtools-catalog-grid">
@@ -80,7 +84,8 @@ function add() {
             <span class="devtools-catalog-fact">{{ selectedItem.flavorTag }}</span>
           </div>
           <div class="devtools-inline-form">
-            <input v-model.number="quantity" class="devtools-input devtools-input--small" type="number" min="1" max="99">
+            <label :for="quantityInputId" class="visually-hidden">Quantité à ajouter</label>
+            <input :id="quantityInputId" v-model.number="quantity" class="devtools-input devtools-input--small" type="number" min="1" max="99">
             <button class="devtools-btn" :disabled="props.disabled || props.isLoading" @click="add">
               Ajouter à la besace
             </button>
