@@ -139,6 +139,15 @@ describe('NpcDialoguePanel', () => {
     expect(wrapper.text()).toContain('Bienvenue dans le Palais.');
   });
 
+  it('completes the spoken line with Enter from the dialogue history', async () => {
+    const wrapper = mountPanel(baseDialogue);
+    const history = wrapper.get('.npc-history');
+    expect(history.attributes('tabindex')).toBe('0');
+    await history.trigger('keydown', { key: 'Enter' });
+    expect(wrapper.text()).toContain('Bienvenue dans le Palais.');
+    wrapper.unmount();
+  });
+
   it('handles space key for advancing', async () => {
     const wrapper = mountPanel(baseDialogue);
     const event = new KeyboardEvent('keydown', { code: 'Space' });

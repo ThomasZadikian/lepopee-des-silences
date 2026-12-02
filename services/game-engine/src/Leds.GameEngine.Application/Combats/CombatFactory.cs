@@ -1107,7 +1107,7 @@ public sealed class CombatFactory : ICombatFactory
 
     private static int ApplySpeedMultiplier(int baseSpeed, double speedMultiplier)
     {
-        return speedMultiplier == 1.0 ? baseSpeed : Math.Max(1, (int)Math.Round(baseSpeed * speedMultiplier));
+        return Math.Abs(speedMultiplier - 1.0) < 1e-12 ? baseSpeed : Math.Max(1, (int)Math.Round(baseSpeed * speedMultiplier));
     }
 
     private static int ScalePlayerSkillPower(string effectType, int basePower, double attackPowerMultiplier)

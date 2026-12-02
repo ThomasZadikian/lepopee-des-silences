@@ -543,3 +543,15 @@ button {
   84%  { opacity: 0.32; }
   100% { transform: translateY(-130px); opacity: 0; }
 }
+
+
+/* Visible to assistive technology while retaining the existing compact UI. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

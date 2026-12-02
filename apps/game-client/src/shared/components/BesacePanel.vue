@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { useId, computed, onMounted, ref } from 'vue';
 import { useRunStore } from '../../features/runs/stores/runStore';
 import { usePlayerStore } from '../../features/party/stores/playerStore';
 import type { RunItemDto } from '../../features/runs/types/runTypes';
@@ -239,6 +239,9 @@ async function toggleEquip() {
     isLoading.value = false;
   }
 }
+
+const learnCharacterId = useId();
+const equipCharacterId = useId();
 </script>
 
 <template>
@@ -301,7 +304,8 @@ async function toggleEquip() {
 
       <div class="bp-sheet__actions">
         <template v-if="selectedItem.type === 'Grimoire'">
-          <select v-model="selectedCharacterId" class="bp-sheet__select">
+          <label :for="learnCharacterId" class="visually-hidden">Personnage qui apprend le sort</label>
+          <select :id="learnCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
             <option
               v-for="member in runStore.currentRun?.party?.members ?? []"
               :key="member.id"
@@ -321,7 +325,8 @@ async function toggleEquip() {
           <p v-if="!selectedItemIsPermanentlyOwned" class="bp-sheet__warning">
             L'équiper le fera rejoindre ton sac permanent — il te suivra dans tes prochaines traversées aussi.
           </p>
-          <select v-model="selectedCharacterId" class="bp-sheet__select">
+          <label :for="equipCharacterId" class="visually-hidden">Personnage à équiper</label>
+          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
             <option
               v-for="member in runStore.currentRun?.party?.members ?? []"
               :key="member.id"

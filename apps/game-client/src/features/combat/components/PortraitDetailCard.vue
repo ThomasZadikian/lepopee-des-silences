@@ -72,7 +72,7 @@ const STAT_ROWS: { key: 'attackPower' | 'defense' | 'speed' | 'magicAttack' | 'm
 <template>
   <Teleport to="body">
     <Transition name="portrait-card-fade">
-      <div v-if="detail" class="portrait-card-backdrop" @click.self="emit('close')">
+      <div v-if="detail" class="portrait-card-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
         <div class="portrait-card" role="dialog" :aria-modal="true" :aria-label="`Détail de ${detail.unit.combatant.displayName}`">
           <header class="portrait-card__head">
             <div class="portrait-card__avatar" :class="{ 'portrait-card__avatar--enemy': detail.unit.combatant.side === 'Enemy' }">

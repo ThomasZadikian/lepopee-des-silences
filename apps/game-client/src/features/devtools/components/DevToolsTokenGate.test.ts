@@ -60,6 +60,12 @@ describe('DevToolsTokenGate', () => {
     expect(wrapper.text()).not.toContain('Environment');
   });
 
+  it('associates the token field with its accessible label', () => {
+    const wrapper = mountComponent();
+    const input = wrapper.get('input[type="password"]').element as HTMLInputElement;
+    expect(input.labels?.item(0)?.textContent).toBe('Jeton local des outils de développement');
+  });
+
   it('emits saveToken with token value', async () => {
     const wrapper = mountComponent();
     const input = wrapper.find('input[type="password"]');

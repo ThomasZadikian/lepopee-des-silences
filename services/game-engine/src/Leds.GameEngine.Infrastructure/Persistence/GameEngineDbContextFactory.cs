@@ -7,10 +7,12 @@ public sealed class GameEngineDbContextFactory : IDesignTimeDbContextFactory<Gam
 {
     public GameEngineDbContext CreateDbContext(string[] args)
     {
+        var configured = Environment.GetEnvironmentVariable("GAME_ENGINE_DB_CONNECTION_STRING");
+        var connectionString = string.IsNullOrWhiteSpace(configured)
+            ? "Host=localhost;Port=5432;Database=leds_game_engine;Username=postgres"
+            : configured;
         var optionsBuilder = new DbContextOptionsBuilder<GameEngineDbContext>();
-
-        optionsBuilder.UseNpgsql(
-            "Host=localhost;Port=5432;Database=leds_game_engine;Username=postgres;Password=postgres");
+        optionsBuilder.UseNpgsql(connectionString);
 
         return new GameEngineDbContext(optionsBuilder.Options);
     }

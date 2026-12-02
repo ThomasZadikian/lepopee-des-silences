@@ -7,8 +7,12 @@ import os
 import re
 import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-os.environ.setdefault("MPLCONFIGDIR", "/tmp/leds-matplotlib")
+# Matplotlib and the generated diagrams share a private directory for this process.
+_WORK_FILES = TemporaryDirectory(prefix="leds-ci-roadmap-")
+_WORK_DIR = Path(_WORK_FILES.name)
+os.environ.setdefault("MPLCONFIGDIR", str(_WORK_DIR / "matplotlib"))
 
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -31,7 +35,7 @@ WORKSPACE = ROOT.parent
 TEMPLATE = WORKSPACE / "project_sources" / "03-SFD-Module-paiement-marchand-1-.docx"
 SOURCE_DIR = ROOT / "docs" / "design" / "Sources"
 DELIVERABLE_DIR = WORKSPACE / "deliverables"
-ASSET_DIR = Path("/tmp/leds-ci-roadmap-assets")
+ASSET_DIR = _WORK_DIR / "assets"
 
 INK = RGBColor(28, 32, 39)
 SLATE = RGBColor(82, 92, 108)

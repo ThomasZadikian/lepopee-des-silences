@@ -40,7 +40,7 @@ function itemMeta(item: CombatUsableItemDto): string {
 <template>
   <Teleport to="body">
     <Transition name="item-menu-fade">
-      <div v-if="open" class="item-menu-backdrop" @click.self="emit('close')">
+      <div v-if="open" class="item-menu-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
         <div class="item-menu" role="dialog" :aria-modal="true" aria-label="Objets utilisables">
           <div class="item-menu__head">
             <span class="item-menu__title">Objets</span>

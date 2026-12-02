@@ -59,14 +59,13 @@ function getErrorMessage(body: unknown, fallback: string): string {
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
-  const contentType = response.headers.get('content-type');
-  const hasJson = contentType?.includes('application/json') ?? false;
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
 
   if (response.status === 204) {
     return null;
   }
 
-  if (hasJson) {
+  if (mediaType === 'application/json' || mediaType?.endsWith('+json')) {
     return response.json();
   }
 

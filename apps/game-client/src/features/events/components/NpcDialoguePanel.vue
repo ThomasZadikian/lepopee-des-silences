@@ -35,7 +35,7 @@ let lastNpcKey: string | null | undefined;
 
 const historyEl = ref<HTMLElement | null>(null);
 function scrollToLatest() {
-  nextTick(() => {
+  void nextTick(() => {
     if (historyEl.value) historyEl.value.scrollTop = historyEl.value.scrollHeight;
   });
 }
@@ -146,7 +146,10 @@ watch(() => props.echoes, (e) => { if (e && e.length) react(); });
 watch(() => props.ended, (v) => { if (v) showChoices.value = false; });
 
 function onKey(e: KeyboardEvent) {
-  if (e.code === 'Space') { e.preventDefault(); advance(); }
+  if (e.defaultPrevented || e.code !== 'Space') return;
+  if (e.target instanceof Element && e.target.closest('button, input, select, textarea, a, [contenteditable]')) return;
+  e.preventDefault();
+  advance();
 }
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKey); });
@@ -179,7 +182,8 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 
     <!-- Dialogue column, centered -->
     <div class="npc-wrap">
-      <div ref="historyEl" class="npc-history" @click="advance">
+      <div ref="historyEl" class="npc-history" tabindex="0" aria-label="Dialogue, Entrée pour avancer"
+           @click="advance" @keydown.enter.self.prevent.stop="advance" @keydown.space.self.prevent.stop="advance">
         <div
           v-for="(bubble, i) in bubbles"
           :key="bubble.id"

@@ -36,12 +36,12 @@ watch(() => props.modelValue, (open) => {
 <template>
   <Teleport to="body">
     <Transition name="fade">
-      <div v-if="modelValue" class="diptych-overlay" @click.self="onCancel">
+      <div v-if="modelValue" class="diptych-overlay" @click.self="onCancel" @keydown.esc.stop="onCancel">
         <div class="diptych">
-          <div class="diptych__side diptych__side--cancel" @click="onCancel">
+          <button type="button" class="diptych__side diptych__side--cancel" @click="onCancel">
             <span class="diptych__label">{{ cancelLabel ?? 'Annuler' }}</span>
-            <span class="diptych__glyph">✕</span>
-          </div>
+            <span class="diptych__glyph" aria-hidden="true">✕</span>
+          </button>
 
           <div class="diptych__center">
             <p class="es-kicker">Confirmation</p>
@@ -49,14 +49,15 @@ watch(() => props.modelValue, (open) => {
             <p v-if="description" class="es-lede es-dim diptych__desc">{{ description }}</p>
           </div>
 
-          <div
+          <button
+            type="button"
             class="diptych__side diptych__side--confirm"
             :class="{ 'diptych__side--danger': danger }"
             @click="onConfirm"
           >
             <span class="diptych__label">{{ confirmLabel ?? 'Confirmer' }}</span>
-            <span class="diptych__glyph">→</span>
-          </div>
+            <span class="diptych__glyph" aria-hidden="true">→</span>
+          </button>
         </div>
       </div>
     </Transition>
@@ -83,6 +84,7 @@ watch(() => props.modelValue, (open) => {
 }
 
 .diptych__side {
+  font: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
