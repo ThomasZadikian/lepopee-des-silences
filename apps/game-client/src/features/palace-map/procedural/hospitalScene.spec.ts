@@ -21,6 +21,8 @@ describe('procedural hospital', () => {
     expect(hospitalRecipe({ ...tile, wardWindow: 'left' })).not.toHaveProperty('window');
     expect(hospitalRecipe({ kind: 'actor', theme: 'room.hopital', elevation: 0, figureId: 'porteur', variant: 4 }))
       .toEqual({ kind: 'actor', figureId: 'porteur', variant: 1 });
+    expect(hospitalRecipe({ kind: 'actor', theme: 'room.halldentree', elevation: 1, figureId: 'porteur', variant: 2 }))
+      .toEqual({ kind: 'actor', figureId: 'porteur', variant: 2 });
     expect(hospitalRecipe({ kind: 'actor', theme: 'room.hopital', elevation: 0, figureId: 'unknown', variant: 0 }))
       .toBeNull();
   });

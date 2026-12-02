@@ -1,11 +1,10 @@
 import { figureIdFor } from '../../combat/composables/useCombatantSprites';
 import type { HospitalSpriteKey } from './hospitalScene';
 
-export function renderHospitalCombatant(
+export function renderProceduralCombatant(
   getSprite: (key: HospitalSpriteKey) => HTMLCanvasElement | null,
-  theme: string, sourceKey: string, displayName: string, elevation: number,
+  theme: string, sourceKey: string, displayName: string, elevation: number, variant = 0,
 ): HTMLCanvasElement | null {
-  if (theme !== 'room.hopital') return null;
   const figureId = figureIdFor(sourceKey, displayName);
-  return figureId ? getSprite({ kind: 'actor', theme, elevation, figureId, variant: 0 }) : null;
+  return figureId ? getSprite({ kind: 'actor', theme, elevation, figureId, variant }) : null;
 }

@@ -21,10 +21,10 @@ export type HospitalRecipe =
   | { kind: 'actor'; figureId: string; variant: number };
 
 export function hospitalRecipe(key: HospitalSpriteKey): HospitalRecipe | null {
-  if (key.theme !== HOSPITAL_ROOM) return null;
   if (key.kind === 'actor' && isHospitalFigureId(key.figureId)) {
     return { kind: 'actor', figureId: key.figureId, variant: Math.abs(key.variant % 3) };
   }
+  if (key.theme !== HOSPITAL_ROOM) return null;
   if (key.kind === 'prop' && (FURNITURE as readonly string[]).includes(key.prop)) {
     return { kind: 'prop', prop: key.prop as Furniture };
   }

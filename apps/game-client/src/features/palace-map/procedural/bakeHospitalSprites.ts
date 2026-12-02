@@ -7,8 +7,24 @@ import {
 } from '../composables/tilecraft';
 import { hospitalRecipe, makeHospitalKit, type HospitalSpriteKey } from './hospitalScene';
 import { makeHospitalCharacters } from './hospitalCharacters';
+import { makePalaceGround } from './palaceGround';
+import { groundRecipe, obstacleRecipe } from './palaceMaterials';
+import { propRecipe } from './palaceProps';
+import { makePalaceRelief } from './palaceRelief';
 
-/** Bake the small, bounded set of recipes once, then let the existing map composite them. */
+function paintGroundContact(ctx: CanvasRenderingContext2D, width: number, anchor: number, radius: number) {
+  ctx.save();
+  ctx.scale(2, 2 * .46);
+  const y = anchor / .46;
+  const glow = ctx.createRadialGradient(width / 2, y, 0, width / 2, y, radius);
+  glow.addColorStop(0, 'rgba(0,0,0,0.43)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, y - 47, width, 94);
+  ctx.restore();
+}
+
+/** Shared WebGL2 baker. Reuse the approved hospital models, native ground and relief assets. */
 export function createHospitalSprites() {
   const view = document.createElement('canvas');
   const gl = view.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
@@ -27,6 +43,8 @@ export function createHospitalSprites() {
   const kit = makeHospitalKit();
   const characters = makeHospitalCharacters();
   const scene = new Scene();
+  const ground = makePalaceGround();
+  const relief = makePalaceRelief(renderer);
   const camera = new OrthographicCamera(-1, 1, 1, -1, .01, 20);
   // 45-degree yaw, 30-degree elevation: ground projects to the existing 2:1 diamonds.
   camera.position.set(3, Math.sqrt(6), 3);
@@ -48,6 +66,49 @@ export function createHospitalSprites() {
   scene.add(fill);
 
   const cache = new Map<string, HTMLCanvasElement>();
+  // The compositors own this baker for a room. Bound the total texture footprint even in a
+  // room with many elevations and figures; 2x resolution assets remain stable while visible.
+  const sceneCache = new Map<string | HTMLCanvasElement, HTMLCanvasElement>();
+  let pixels = 0;
+  const pixelLimit = 15_000_000;
+  function shop(key: string | HTMLCanvasElement, create: () => HTMLCanvasElement | null) {
+    const found = sceneCache.get(key);
+    if (found) {
+      sceneCache.delete(key);
+      sceneCache.set(key, found);
+      return found;
+    }
+    const sprite = create();
+    if (!sprite) return null;
+    const cost = sprite.width * sprite.height;
+    while (pixels + cost > pixelLimit && sceneCache.size) {
+      const first = sceneCache.entries().next().value!;
+      sceneCache.delete(first[0]);
+      pixels -= first[1].width * first[1].height;
+    }
+    if (cost <= pixelLimit) {
+      sceneCache.set(key, sprite);
+      pixels += cost;
+    }
+    return sprite;
+  }
+  function bake(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+    const w = width * 2, h = height * 2;
+    if (view.width !== w || view.height !== h) renderer.setSize(w, h, false);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    try {
+      draw(ctx);
+      ctx.drawImage(view, 0, 0);
+      return out;
+    } catch {
+      unusable = true;
+      return null;
+    }
+  }
   let unusable = false;
   function onLost() { unusable = true; }
   view.addEventListener('webglcontextlost', onLost);
@@ -87,15 +148,7 @@ export function createHospitalSprites() {
     scene.add(mesh);
     try {
       if (r.kind === 'actor' || r.kind === 'prop') {
-        ctx.save();
-        ctx.scale(scale, scale * .46);
-        const y = anchor / .46;
-        const glow = ctx.createRadialGradient(width / 2, y, 0, width / 2, y, r.kind === 'prop' && r.prop === 'cot' ? 45 : 32);
-        glow.addColorStop(0, 'rgba(0,0,0,0.43)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, y - 47, width, 94);
-        ctx.restore();
+        paintGroundContact(ctx, width, anchor, r.kind === 'prop' && r.prop === 'cot' ? 45 : 32);
       }
       renderer.render(scene, camera);
       ctx.drawImage(view, 0, 0);
@@ -109,12 +162,42 @@ export function createHospitalSprites() {
     }
   }
 
+  function getGround(key: HospitalSpriteKey): HTMLCanvasElement | null {
+    if (unusable) return null;
+    const recipe = groundRecipe(key) ?? obstacleRecipe(key) ?? propRecipe(key);
+    if (!recipe) return null;
+    const tall = 'obstacle' in recipe || 'prop' in recipe;
+    const id = JSON.stringify(recipe);
+    const height = tall ? PROP_SPRITE_H : SPRITE_H;
+    const anchor = (tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO) * height;
+    return shop(id, () => bake(SPRITE_W, height, (ctx) => {
+      if ('prop' in recipe) paintGroundContact(ctx, SPRITE_W, anchor, 35);
+      const pixelsPerUnit = SPRITE_W / Math.SQRT2;
+      camera.left = -SPRITE_W / (2 * pixelsPerUnit);
+      camera.right = -camera.left;
+      camera.top = anchor / pixelsPerUnit;
+      camera.bottom = -(height - anchor) / pixelsPerUnit;
+      camera.updateProjectionMatrix();
+      const mesh = ground.build(recipe);
+      scene.add(mesh);
+      try { renderer.render(scene, camera); } finally { scene.remove(mesh); }
+    }));
+  }
+
+  function relight(source: HTMLCanvasElement): HTMLCanvasElement | null {
+    if (unusable || !source.width || !source.height) return null;
+    return shop(source, () => bake(source.width, source.height, () => relief.render(source)));
+  }
+
   return {
-    getSprite,
+    getSprite, getGround, relight,
     dispose() {
       unusable = true;
       view.removeEventListener('webglcontextlost', onLost);
       cache.clear();
+      sceneCache.clear();
+      ground.dispose();
+      relief.dispose();
       keyLight.shadow.dispose();
       kit.dispose();
       characters.dispose();

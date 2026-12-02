@@ -11,7 +11,7 @@ import {
 
 export const HOSPITAL_FIGURE_IDS = [
   'porteur', 'elise', 'thomas', 'mane', 'mina', 'john',
-  'infirmiere-deni', 'souvenir-alite', 'regisseur-blanc',
+  'infirmiere-deni', 'souvenir-alite', 'regisseur-blanc', 'veilleur-tapis',
 ] as const;
 
 export type HospitalFigureId = typeof HOSPITAL_FIGURE_IDS[number];
@@ -62,7 +62,9 @@ export function makeHospitalCharacters(): CharacterKit {
     const figure = new Group();
     figure.name = figureId;
     // The existing artist-side variant is a bounded pose variation, not a random palette.
-    const sway = Number.isFinite(variant) ? (Math.abs(Math.trunc(variant)) % 3 - 1) * 0.11 : 0;
+    const pose = Number.isFinite(variant) ? Math.abs(Math.trunc(variant)) % 3 : 0;
+    const sway = Number.isFinite(variant) ? (pose - 1) * 0.11 : 0;
+    const step = pose === 1 ? .13 : pose === 2 ? -.13 : 0;
 
     function part(
       name: string, form: Form, color: string, at: Vec3, size: Vec3,
@@ -81,7 +83,9 @@ export function makeHospitalCharacters(): CharacterKit {
 
     function boots(stance: number, color: string, stride = 0, scale = 1) {
       for (const side of [-1, 1]) {
-        part('boot', 'box', color, [side * stance, 0.10 * scale, 0.05 + side * stride], [.20 * scale, .20 * scale, .34 * scale]);
+        const lift = Math.max(0, side * step) * .27;
+        part('boot', 'box', color, [side * stance, 0.10 * scale + lift, 0.05 + side * (step || stride)],
+          [.20 * scale, .20 * scale, .34 * scale]);
       }
     }
 
@@ -104,8 +108,8 @@ export function makeHospitalCharacters(): CharacterKit {
         part('hood-shadow', 'oval', '#242128', [-.03, 1.59, .15], [.32, .31, .12]);
         part('face', 'oval', '#ab8068', [-.02, 1.56, .215], [.20, .22, .09]);
         part('cross-body-strap', 'box', '#ac8668', [-.025, 1.07, .225], [.064, .72, .035], [.03, 0, -.58]);
-        part('sleeve', 'drape', '#4b3b33', [.34, 1.05, .025], [.18, .56, .22], [0, 0, .30]);
-        part('sleeve', 'drape', '#4b3b33', [-.33, 1.02, .08], [.18, .53, .22], [0, 0, -.24]);
+        part('sleeve', 'drape', '#4b3b33', [.34, 1.05, .025], [.18, .56, .22], [step * 1.8, 0, .30]);
+        part('sleeve', 'drape', '#4b3b33', [-.33, 1.02, .08], [.18, .53, .22], [-step * 1.8, 0, -.24]);
         part('besace', 'oval', '#5a3d2c', [-.33, .77, .24], [.39, .34, .27]);
         part('besace-flap', 'oval', '#967450', [-.33, .84, .34], [.32, .12, .12]);
         part('lantern-cage', 'box', '#3a3028', [.42, .75, .21], [.19, .23, .18]);
@@ -179,6 +183,27 @@ export function makeHospitalCharacters(): CharacterKit {
         part('banded-arm', 'drape', '#655548', [.24, .91, .256], [.16, .38, .18], [.6, 0, -.35]);
         part('ruin-relic', 'ring', '#a88f65', [.14, .87, .33], [.213, .213, .22], [0, .19, -.19]);
         part('ruin-relic-core', 'oval', '#98a69d', [.14, .87, .34], [.092, .103, .066]);
+        break;
+      }
+      case 'veilleur-tapis': {
+        const wool = '#292330', lining = '#14121b', edge = '#69303d', carpet = '#772c36';
+        part('sewn-carpet', 'box', carpet, [0, .016, .01], [.79, .032, 1.0], [0, sway * .18, 0]);
+        for (const x of [-.365, .365]) part('selvedge', 'box', '#a16b4d', [x, .039, .01], [.032, .017, .95]);
+        for (const side of [-1, 1]) {
+          const x = side * .175;
+          part('shoes-stitched-to-carpet', 'box', lining, [x, .106, -.31], [.18, .148, .27]);
+          part('trousers', 'drape', lining, [x, .405, -.30 + step * side], [.167, .65, .18]);
+          part('coat-tail', 'box', edge, [x + .026, .46, -.422], [.157, .51, .082], [-.13, 0, side * .12]);
+          part('bent-sleeve', 'drape', wool, [x * 1.4, .434, .335], [.145, .61, .15], [-.21, 0, side * .19]);
+          part('white-glove', 'oval', ivory, [x * 1.66, .138, .436 + side * step], [.153, .103, .202]);
+        }
+        part('horizontal-livery', 'oval', wool, [0, .755, -.01], [.61, .36, .86], [.045, sway * .4, 0]);
+        part('folded-waistcoat', 'box', '#3b3544', [0, .718, -.26], [.48, .17, .24]);
+        for (const z of [-.223, -.08, .069, .209]) {
+          part('brass-coat-button', 'round', brass, [.025, .932, z], [.053, .023, .054]);
+        }
+        part('stiff-collar', 'box', ivory, [.007, .673, .347], [.29, .080, .115], [-.29, 0, 0]);
+        part('faceless-head', 'oval', lining, [0, .551, .478], [.282, .29, .245], [.23, 0, 0]);
         break;
       }
       case 'infirmiere-deni': {

@@ -83,6 +83,50 @@ describe('hospital sprite cache', () => {
     sprites.dispose();
   });
 
+  it('serves other rooms with geometry and relit authored artwork without changing anchors', () => {
+    const sprites = createHospitalSprites()!;
+    const hallTile = { ...tile, theme: 'room.halldentree' };
+    const hallWall = { kind: 'obstacle', theme: hallTile.theme, elevation: 1, variant: 2 } as const;
+    expect(sprites.getGround(tile)).toBeNull();
+    const ground = sprites.getGround(hallTile);
+    expect(ground).toMatchObject({ width: 256, height: 340 });
+    expect(sprites.getGround(hallTile)).toBe(ground);
+    expect(sprites.getGround(hallWall)).toMatchObject({ width: 256, height: 640 });
+    expect(sprites.getGround({ kind: 'prop', theme: hallTile.theme, prop: 'bench' }))
+      .toMatchObject({ width: 256, height: 640 });
+    const ink = document.createElement('canvas');
+    ink.width = 128; ink.height = 320;
+    const shaded = sprites.relight(ink);
+    expect(shaded).toMatchObject({ width: 256, height: 640 });
+    expect(sprites.relight(ink)).toBe(shaded);
+    expect(renderer.render).toHaveBeenCalledTimes(4);
+    ink.width = 0;
+    expect(sprites.relight(ink)).toBeNull();
+    sprites.dispose();
+    expect(sprites.getGround(hallTile)).toBeNull();
+  });
+
+  it('evicts inactive assets by texture footprint instead of leaking across camera movement', () => {
+    const sprites = createHospitalSprites()!;
+    const createInk = () => {
+      const ink = document.createElement('canvas');
+      ink.width = ink.height = 600;
+      return ink;
+    };
+    const recent = createInk(), old = createInk();
+    const olderResult = sprites.relight(old);
+    const recentResult = sprites.relight(recent);
+    for (let i = 0; i < 10; i++) {
+      sprites.relight(createInk());
+      expect(sprites.relight(recent)).toBe(recentResult);
+    }
+    expect(sprites.relight(old)).not.toBe(olderResult);
+    const enormous = createInk();
+    enormous.width = enormous.height = 2000;
+    expect(sprites.relight(enormous)).not.toBe(sprites.relight(enormous));
+    sprites.dispose();
+  });
+
   it('returns control to Canvas after context loss or render failure', () => {
     const sprites = createHospitalSprites()!;
     webglCanvas.dispatchEvent(new Event('webglcontextlost'));

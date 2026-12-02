@@ -24,6 +24,7 @@ import {
   anchorRatioAt,
   TERRAIN_SPRITE_CONSTANTS,
   type FloorTint,
+  type SpriteKey,
 } from './composables/useTerrainSprites';
 import {
   buildAmbientDecorLayout,
@@ -35,6 +36,7 @@ import {
 } from './composables/useTerrainDrawPlan';
 import { useCamera } from './composables/useCamera';
 import { useHospitalScenery } from './procedural/useHospitalScenery';
+import { walkingPose } from './procedural/walkingPose';
 import { buildHospitalWard, type HospitalWardPlacement } from './procedural/hospitalWard';
 import { buildHospitalLighting, paintHospitalTile } from './procedural/hospitalLighting';
 import { buildMovementRange } from './composables/useMovementRange';
@@ -671,6 +673,20 @@ function elevationLiftPx(elevationLevel: number): number {
   return elevationLevel * TERRAIN_SPRITE_CONSTANTS.BASE_STEP_PX * scale;
 }
 
+function resolveMapArtwork(key: SpriteKey, elevation: number, time: number, partyMoving: boolean): HTMLCanvasElement {
+  const withMaterial = (source: HTMLCanvasElement) => getHospitalSprite.material?.(source) ?? source;
+  if (key.kind === 'party' || key.kind === 'actor') {
+    const figureId = key.kind === 'party' ? PARTY_FIGURE_ID : key.figureId;
+    const variant = key.kind === 'party' ? 0 : key.variant;
+    const pose = key.kind === 'party' ? walkingPose(time, partyMoving, partyReducedMotion) : variant;
+    return getHospitalSprite({ kind: 'actor', theme: paintedTheme.value, elevation, figureId, variant: pose })
+      ?? withMaterial(getCombatantSprite(figureId, variant));
+  }
+  if (key.kind === 'prop') return getHospitalSprite(key) ?? getHospitalSprite.ground?.(key) ?? withMaterial(getSprite(key));
+  if (key.kind === 'highlight') return getSprite(key);
+  return getHospitalSprite.ground?.(key) ?? withMaterial(getSprite(key));
+}
+
 function paintCanvas(timestamp: number) {
   const canvas = canvasEl.value;
   const g = grid.value;
@@ -700,14 +716,10 @@ function paintCanvas(timestamp: number) {
       : undefined,
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
 
+  const partyMoving = g.partyX !== displayPartyX.value || g.partyY !== displayPartyY.value;
   for (const entry of drawPlan.value) {
     const key = entry.spriteKey;
-    const sprite = key.kind === 'party' || key.kind === 'actor'
-      ? getHospitalSprite({ kind: 'actor', theme: paintedTheme.value, elevation: entry.elevation,
-          figureId: key.kind === 'party' ? PARTY_FIGURE_ID : key.figureId,
-          variant: key.kind === 'actor' ? key.variant : 0 })
-        ?? (key.kind === 'party' ? getCombatantSprite(PARTY_FIGURE_ID) : getCombatantSprite(key.figureId, key.variant))
-      : key.kind === 'prop' ? getHospitalSprite(key) ?? getSprite(key) : getSprite(key);
+    const sprite = resolveMapArtwork(key, entry.elevation, timestamp, partyMoving);
     const dx = entry.screenX - (destW / 2);
 
     const occludes = seeThroughTargets.some((target) => occludesTarget(entry, target, destW, destH));
@@ -760,7 +772,7 @@ function paintCanvas(timestamp: number) {
       ctx.drawImage(sprite, dx, highlightDy, destW, destH);
       // Layer only ordinary procedural tiles. The original cliffs, node cues and hit-tests
       // remain authoritative; lift is already included in the Canvas underlay.
-      if (key.kind === 'floor' && !nodesByCell.value.has(entry.cellKey)) {
+      if (key.kind === 'floor' && hospitalLights.value && !nodesByCell.value.has(entry.cellKey)) {
         const lights = hospitalLights.value;
         const window = lights?.window;
         const warm = lights?.tiles.get(entry.cellKey);

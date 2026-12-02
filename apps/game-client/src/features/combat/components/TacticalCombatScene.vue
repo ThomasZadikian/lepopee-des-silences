@@ -15,6 +15,7 @@ import {
   useTerrainSprites,
   usesPropRect,
   resolveRoomVisual,
+  type SpriteKey,
   type RoomTheme,
   type RenderTheme,
 } from '../../palace-map/composables/useTerrainSprites';
@@ -60,7 +61,8 @@ import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables
 import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
 import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
 import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
-import { renderHospitalCombatant } from '../../palace-map/procedural/hospitalCombatant';
+import { walkingPose } from '../../palace-map/procedural/walkingPose';
+import { renderProceduralCombatant } from '../../palace-map/procedural/hospitalCombatant';
 import {
   FLOAT_MS,
   FLOAT_RISE_PX,
@@ -1142,6 +1144,17 @@ const drawPlan = computed(() => {
  * Les combattants, dans l'ordre du peintre — mêmes clés de profondeur que le terrain, pour
  * qu'une figure devant une tuile haute ne passe pas derrière elle.
  */
+function renderBattleAsset(key: SpriteKey): HTMLCanvasElement {
+  if (key.kind === 'highlight') return getSprite(key);
+  const ground = getHospitalSprite.ground?.(key);
+  if (ground) return ground;
+  return materialOf(getSprite(key));
+}
+
+function materialOf(original: HTMLCanvasElement): HTMLCanvasElement {
+  return getHospitalSprite.material?.(original) ?? original;
+}
+
 function buildCombatantPlan(now: number) {
   if (!battlefield.value || canvasSize.value.width === 0) return [];
 
@@ -1164,27 +1177,24 @@ function buildCombatantPlan(now: number) {
       const liftElevation = elevationAtFractional(at.x, at.y);
       const { screenX, screenY } = projectBattlePoint(at.x, at.y);
 
-      const hospitalFigure = renderHospitalCombatant(
-        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation,
+      const pose = walkingPose(now, store.playback.walk?.combatantId === unit.combatant.id, prefersReducedMotion);
+      const proceduralFigure = renderProceduralCombatant(
+        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation, pose,
       );
-
+      const sprite = proceduralFigure ?? materialOf(combatantSprite(
+        unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
+      ) ?? getSprite({
+        kind: 'prop',
+        theme: roomTheme.value,
+        prop: unit.combatant.side === 'Enemy' ? fallbackPropFor(unit.combatant.archetype, false) : 'npc',
+      }));
       return {
         unit,
         elevation,
         liftElevation,
         screenX,
         screenY,
-        // À défaut de figure peinte, la silhouette que le Palais emploie déjà sur sa carte
-        // d'exploration pour cette même créature.
-        sprite: hospitalFigure ?? combatantSprite(
-          unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
-        ) ?? getSprite({
-          kind: 'prop',
-          theme: roomTheme.value,
-          prop: unit.combatant.side === 'Enemy'
-            ? fallbackPropFor(unit.combatant.archetype, false)
-            : 'npc',
-        }),
+        sprite,
         // La position interpolée pilote l'affichage à l'écran, mais le sortKey doit rester
         // sur des coordonnées entières (la case de destination) pour que la figure ne passe
         // jamais derrière les dalles pendant la marche.
@@ -1407,7 +1417,7 @@ function paintCanvas(timestamp: number) {
   const items: SceneItem[] = drawPlan.value.map((entry) => ({
     kind: 'terrain' as const,
     entry,
-    ...resolveBattleTerrain(entry, scenery, getHospitalSprite, getSprite),
+    ...resolveBattleTerrain(entry, scenery, getHospitalSprite, renderBattleAsset),
   }));
 
   for (const entry of combatantEntries) {
