@@ -32,7 +32,8 @@ function Initialize-LedsPlayerAuthenticationSecrets {
 
     $secretDefinitions = @(
         @{ Name = "Authentication:MfaProtectionKey"; ByteLength = 32 },
-        @{ Name = "Authentication:Jwt:SigningKey"; ByteLength = 48 }
+        @{ Name = "Authentication:Jwt:SigningKey"; ByteLength = 48 },
+        @{ Name = "Authentication:InternalServiceKey"; ByteLength = 32 }
     )
     $resolvedSecrets = @{}
 
@@ -58,4 +59,5 @@ function Initialize-LedsPlayerAuthenticationSecrets {
     # access tokens with the exact key used by the Player API to issue them.
     $env:Authentication__Jwt__SigningKey = $resolvedSecrets["Authentication:Jwt:SigningKey"]
     $env:Authentication__MfaProtectionKey = $resolvedSecrets["Authentication:MfaProtectionKey"]
+    $env:PlayerGateway__InternalServiceKey = $resolvedSecrets["Authentication:InternalServiceKey"]
 }

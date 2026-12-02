@@ -3,9 +3,11 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Leds.Player.Api.Configuration;
 using Leds.Player.Api.Middleware;
+using Leds.Player.Api.Security;
 using Leds.Player.Application.DependencyInjection;
 using Leds.Player.Infrastructure.DependencyInjection;
 using Leds.Player.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -94,7 +96,9 @@ builder.Services
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
-    });
+    })
+    .AddScheme<AuthenticationSchemeOptions, InternalServiceAuthenticationHandler>(
+        InternalServiceAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization();
 
 builder.Services.AddRateLimiter(options =>
@@ -136,5 +140,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/live").AllowAnonymous();
 
 await app.RunAsync();

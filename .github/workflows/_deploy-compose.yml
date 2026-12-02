@@ -127,14 +127,23 @@ jobs:
             exit 65
           fi
 
+          read_env() {
+            sed -n "s/^$1=//p" .env | tail -n 1
+          }
+
+          internal_service_key=$(read_env PLAYER_INTERNAL_SERVICE_KEY)
+          if [[ ! "$internal_service_key" =~ ^[A-Za-z0-9+/]{43}=$ ]] ||
+            [[ $(printf '%s' "$internal_service_key" | base64 --decode | wc -c) -ne 32 ]]; then
+            echo "PLAYER_INTERNAL_SERVICE_KEY must be configured as 32 random bytes encoded in Base64." >&2
+            exit 78
+          fi
+          unset internal_service_key
+
           chmod 700 migrations/*
           docker compose pull
           docker compose up -d --wait \
             game-engine-postgres player-postgres catalog-postgres
 
-          read_env() {
-            sed -n "s/^$1=//p" .env | tail -n 1
-          }
           game_engine_connection_string=$(read_env GAME_ENGINE_CONNECTION_STRING)
           player_connection_string=$(read_env PLAYER_CONNECTION_STRING)
           catalog_connection_string=$(read_env CATALOG_CONNECTION_STRING)

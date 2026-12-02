@@ -465,6 +465,16 @@ Le script initialise une seule fois les clés locales de signature JWT et de pro
 le gestionnaire de secrets .NET. La clé MFA doit rester identique entre deux démarrages du Player
 Service : la remplacer rend les secrets TOTP déjà enregistrés indéchiffrables.
 
+Le script initialise aussi une clé dédiée aux appels internes Game Engine → Player. En lancement
+manuel, fournir la même clé aléatoire de 32 octets encodée en Base64 via
+`Authentication:InternalServiceKey` (Player) et `PlayerGateway:InternalServiceKey` (Game Engine).
+Les routes internes ne sont pas exposées par le proxy web et n'acceptent pas les jetons joueur.
+
+Pour déployer la V2, ajouter `PLAYER_INTERNAL_SERVICE_KEY` à `shared/.env` sur l'hôte avant
+la première livraison contenant cette protection. Générer une nouvelle clé dédiée
+(`openssl rand -base64 32`), sans réutiliser les clés de signature JWT ou de protection MFA.
+La configuration Compose transmet la même valeur aux deux services uniquement.
+
 Si un compte a configuré Google Authenticator avant l'introduction de cette clé persistante, son
 ancien secret a été chiffré avec une clé éphémère désormais perdue. Sur une base locale de test,
 exécuter `.\scripts\dev\reset-dev-db.ps1`, puis enrôler de nouveau l'authentificateur.

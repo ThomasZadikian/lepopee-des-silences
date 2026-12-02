@@ -1,14 +1,22 @@
 :8080 {
   encode zstd gzip
 
-  respond /health/live 200
+  handle /health/live {
+    respond 200
+  }
 
   handle_path /game-engine/* {
     reverse_proxy game-engine:8080
   }
 
   handle_path /player/* {
-    reverse_proxy player:8080
+    route {
+      @internalPlayer path /api/v2/internal /api/v2/internal/*
+      respond @internalPlayer 404
+      reverse_proxy player:8080 {
+        header_up -X-Leds-Player-Service-Key
+      }
+    }
   }
 
   handle_path /catalog/* {

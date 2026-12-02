@@ -17,6 +17,14 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     {
         _profileRepository = new Mock<IPlayerProfileRepository>();
         _processedEvents = new Mock<IProcessedIntegrationEventRepository>();
+        _processedEvents.Setup(events => events.ExecuteOnceAsync(
+                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<DateTime>(),
+                It.IsAny<Func<CancellationToken, Task<ConsumeRunOutcomeResponse>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Guid _, string _, DateTime _, Func<CancellationToken, Task<ConsumeRunOutcomeResponse>> apply,
+                CancellationToken cancellationToken) => apply(cancellationToken));
+        _processedEvents.Setup(events => events.LockPlayerAsync(It.IsAny<PlayerId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _timeProvider = new Mock<TimeProvider>();
         _timeProvider.Setup(tp => tp.GetUtcNow()).Returns(DateTimeOffset.UtcNow);
 
@@ -36,8 +44,11 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             "{}");
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _processedEvents.Setup(events => events.ExecuteOnceAsync(
+                command.EventId, command.EventType, It.IsAny<DateTime>(),
+                It.IsAny<Func<CancellationToken, Task<ConsumeRunOutcomeResponse>>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ConsumeRunOutcomeResponse(true, "Event already processed (idempotent)."));
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -56,8 +67,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             "null");
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -75,8 +84,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             "");
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
 
         var act = () => _handler.Handle(command, CancellationToken.None);
 
@@ -93,8 +100,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             "{invalid json}");
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
 
         var act = () => _handler.Handle(command, CancellationToken.None);
 
@@ -113,8 +118,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.IsAny<PlayerId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((PlayerProfile?)null);
 
@@ -137,8 +140,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
 
@@ -163,8 +164,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
 
@@ -189,8 +188,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
 
@@ -215,8 +212,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
 
@@ -228,7 +223,7 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldMarkEventAsProcessed_WhenSuccessfullyProcessed()
+    public async Task Handle_ShouldPassEventMetadataToProjectionTransaction()
     {
         var playerId = PlayerId.New();
         var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
@@ -241,18 +236,18 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
 
         await _handler.Handle(command, CancellationToken.None);
 
-        _processedEvents.Verify(pe => pe.MarkProcessedAsync(
+        _processedEvents.Verify(events => events.ExecuteOnceAsync(
             eventId,
             "RunCompletedIntegrationEvent",
-            It.IsAny<DateTime>(),
+            _timeProvider.Object.GetUtcNow().UtcDateTime,
+            It.IsAny<Func<CancellationToken, Task<ConsumeRunOutcomeResponse>>>(),
             It.IsAny<CancellationToken>()), Times.Once);
+        _processedEvents.Verify(events => events.LockPlayerAsync(playerId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -269,8 +264,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
             DateTime.UtcNow,
             payload);
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         _profileRepository.Setup(pr => pr.GetByIdAsync(It.Is<PlayerId>(id => id.Value == playerId.Value), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
         _timeProvider.Setup(tp => tp.GetUtcNow()).Returns(now);
@@ -284,20 +277,22 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     public async Task Handle_ShouldNotModifyProgression_WhenEventIsIdempotent()
     {
         var playerId = PlayerId.New();
-        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
         var command = new ConsumeRunOutcomeCommand(
             Guid.NewGuid(),
             "RunCompletedIntegrationEvent",
             "1.0",
             DateTime.UtcNow,
-            "{}");
+            $$"""{"PlayerId":"{{playerId.Value}}"}""");
 
-        _processedEvents.Setup(pe => pe.HasProcessedAsync(command.EventId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _processedEvents.Setup(events => events.ExecuteOnceAsync(
+                command.EventId, command.EventType, It.IsAny<DateTime>(),
+                It.IsAny<Func<CancellationToken, Task<ConsumeRunOutcomeResponse>>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ConsumeRunOutcomeResponse(true, "Event already processed (idempotent)."));
 
-        var initialCompleted = profile.Progression.TotalRunsCompleted;
         await _handler.Handle(command, CancellationToken.None);
 
-        profile.Progression.TotalRunsCompleted.Should().Be(initialCompleted);
+        _processedEvents.Verify(events => events.LockPlayerAsync(playerId, It.IsAny<CancellationToken>()), Times.Never);
+        _profileRepository.VerifyNoOtherCalls();
     }
 }

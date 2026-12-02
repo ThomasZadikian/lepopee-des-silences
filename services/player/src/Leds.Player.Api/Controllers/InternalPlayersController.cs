@@ -15,12 +15,15 @@ using Leds.Player.Application.Players.SetPermanentItemContent;
 using Leds.Player.Application.Players.UnlockSkill;
 using Leds.Player.Application.Players.AdvanceMainStory;
 using Leds.Player.Application.Players.UnlockDifficultyLevel;
+using Leds.Player.Api.Security;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Leds.Player.Api.Controllers;
 
 [ApiController]
+[Authorize(AuthenticationSchemes = InternalServiceAuthenticationHandler.SchemeName)]
 [Route("api/v2/internal/players")]
 public sealed class InternalPlayersController : ControllerBase
 {

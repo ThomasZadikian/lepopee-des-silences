@@ -1,10 +1,13 @@
 using Leds.Player.Application.Internal.ConsumeRunOutcome;
+using Leds.Player.Api.Security;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Leds.Player.Api.Controllers;
 
 [ApiController]
+[Authorize(AuthenticationSchemes = InternalServiceAuthenticationHandler.SchemeName)]
 [Route("api/v2/internal/projections")]
 public sealed class InternalProjectionsController : ControllerBase
 {

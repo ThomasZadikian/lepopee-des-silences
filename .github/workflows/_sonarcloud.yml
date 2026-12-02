@@ -108,7 +108,10 @@ jobs:
           if ! sonar_begin; then
             rm -rf .sonarqube
             echo "::notice::Default SonarQube Cloud region rejected the analysis; retrying the US region."
-            sonar_begin /d:sonar.region=us
+            if ! sonar_begin /d:sonar.region=us; then
+              echo "::error::SonarQube Cloud setup failed in both regions. For authentication errors, verify that the GitHub SONAR_TOKEN secret is valid and grants Execute Analysis on the configured project."
+              exit 1
+            fi
           fi
 
       - name: Build backend under SonarScanner

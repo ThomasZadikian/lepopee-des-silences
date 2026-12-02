@@ -7,24 +7,38 @@ namespace Leds.Player.IntegrationTests;
 
 public sealed class PlayerPostgresFixture : IAsyncLifetime
 {
-    private PostgreSqlContainer _container = null!;
+    private PostgreSqlContainer? _container;
+    private string? _connectionString;
 
     public async Task InitializeAsync()
     {
+        // Opt in only with a disposable PostgreSQL instance; each test creates a fresh database.
+        _connectionString = Environment.GetEnvironmentVariable("LEDS_TEST_POSTGRES_CONNECTION_STRING");
+        if (!string.IsNullOrWhiteSpace(_connectionString))
+        {
+            return;
+        }
+
         _container = new PostgreSqlBuilder("postgres:16")
             .Build();
         await _container.StartAsync();
+        _connectionString = _container.GetConnectionString();
     }
 
     public async Task DisposeAsync()
     {
-        await _container.DisposeAsync();
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
     }
 
     public (PlayerDbContext Context, string ConnectionString) CreateContext()
     {
         var dbName = $"test_{Guid.NewGuid():N}";
-        var connStr = CreateDatabase(_container.GetConnectionString(), dbName);
+        var connStr = CreateDatabase(
+            _connectionString ?? throw new InvalidOperationException("The PostgreSQL fixture is not initialized."),
+            dbName);
         var options = new DbContextOptionsBuilder<PlayerDbContext>()
             .UseNpgsql(connStr)
             .Options;
