@@ -10,6 +10,7 @@ import { makeHospitalCharacters } from './hospitalCharacters';
 import { makePalaceGround } from './palaceGround';
 import { groundRecipe, obstacleRecipe } from './palaceMaterials';
 import { propRecipe } from './palaceProps';
+import { applyCelLighting, drawInkedSprite } from './celLighting';
 import { makePalaceRelief } from './palaceRelief';
 
 function paintGroundContact(ctx: CanvasRenderingContext2D, width: number, anchor: number, radius: number) {
@@ -49,9 +50,9 @@ export function createHospitalSprites() {
   // 45-degree yaw, 30-degree elevation: ground projects to the existing 2:1 diamonds.
   camera.position.set(3, Math.sqrt(6), 3);
   camera.lookAt(0, 0, 0);
-  scene.add(new AmbientLight(0xc5c8c0, .30));
-  scene.add(new HemisphereLight(0xbde0df, 0x4e3b2b, 1.05));
-  const keyLight = new DirectionalLight(0xffddb4, 2.45);
+  scene.add(new AmbientLight(0xc5c8c0, .24));
+  scene.add(new HemisphereLight(0xd0d8ef, 0x3c3154, .94));
+  const keyLight = new DirectionalLight(0xffd5a5, 2.60);
   keyLight.position.set(-2.2, 4, 2);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(512, 512);
@@ -61,7 +62,7 @@ export function createHospitalSprites() {
   keyLight.shadow.camera.far = 12;
   keyLight.shadow.normalBias = .008;
   scene.add(keyLight);
-  const fill = new DirectionalLight(0x9bd3e6, .75);
+  const fill = new DirectionalLight(0xa1b7ed, .70);
   fill.position.set(1, 1.8, -3);
   scene.add(fill);
 
@@ -92,7 +93,7 @@ export function createHospitalSprites() {
     }
     return sprite;
   }
-  function bake(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  function bake(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void, ink = false) {
     const w = width * 2, h = height * 2;
     if (view.width !== w || view.height !== h) renderer.setSize(w, h, false);
     const out = document.createElement('canvas');
@@ -102,7 +103,7 @@ export function createHospitalSprites() {
     if (!ctx) return null;
     try {
       draw(ctx);
-      ctx.drawImage(view, 0, 0);
+      drawInkedSprite(ctx, view, ink);
       return out;
     } catch {
       unusable = true;
@@ -145,13 +146,14 @@ export function createHospitalSprites() {
     const mesh = r.kind === 'actor' ? characters.build(r.figureId, r.variant) : kit.build(r);
     if (!mesh) return null;
     if (r.kind === 'actor') mesh.scale.setScalar(.68);
+    applyCelLighting(mesh);
     scene.add(mesh);
     try {
       if (r.kind === 'actor' || r.kind === 'prop') {
         paintGroundContact(ctx, width, anchor, r.kind === 'prop' && r.prop === 'cot' ? 45 : 32);
       }
       renderer.render(scene, camera);
-      ctx.drawImage(view, 0, 0);
+      drawInkedSprite(ctx, view, r.kind === 'actor' || r.kind === 'prop');
       cache.set(id, canvas);
       return canvas;
     } catch {
@@ -179,9 +181,10 @@ export function createHospitalSprites() {
       camera.bottom = -(height - anchor) / pixelsPerUnit;
       camera.updateProjectionMatrix();
       const mesh = ground.build(recipe);
+      applyCelLighting(mesh);
       scene.add(mesh);
       try { renderer.render(scene, camera); } finally { scene.remove(mesh); }
-    }));
+    }, 'prop' in recipe));
   }
 
   function relight(source: HTMLCanvasElement): HTMLCanvasElement | null {

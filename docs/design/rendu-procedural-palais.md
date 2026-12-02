@@ -28,3 +28,15 @@ de visibilité. L’adaptation mobile n’est pas comprise.
 - Vérifier les 27 animations de sort par comparaison de quatre phases temporelles et la remise à
   zéro en fin d’effet. Les entrelacements de plusieurs effets et la vitesse sur GPU physique restent
   à valider avant une promotion de la branche.
+
+## Éclairage cel shading
+
+Les matériaux 3D conservent leurs textures, leur lumière indirecte et leurs ombres portées.
+Le terme d’éclairage direct est réparti en paliers, au lieu de posteriser l’image finale.
+L’encrage des figures et des petits décors est mis en cache avec leurs sprites. Les ornements
+et silhouettes 2D gardent leur transparence et utilisent les mêmes transitions franches.
+
+En combat, un voile bleu discret est ancré aux cases du fond, avec un avant-plan un peu
+plus chaud. Il se peint sur le sol avant les sélections et effets : les couleurs, la profondeur,
+le clic, les déplacements et les effets tactiques ne changent pas. L’éclairage froid/chaud
+propre à l’Hôpital reste prioritaire sur ce voile.

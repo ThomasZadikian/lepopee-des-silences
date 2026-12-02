@@ -57,6 +57,7 @@ import CombatItemMenu from './CombatItemMenu.vue';
 import { skillsApi } from '../../party/api/skillsApi';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
+import { createObstacleMist, makeBattleAtmosphere, paintBattleDepth } from '../composables/battleAtmosphere';
 import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables/hospitalBattleScenery';
 import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
 import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
@@ -329,6 +330,12 @@ const visibleBounds = computed(() => {
     field.width,
     field.height,
   );
+});
+
+const mistObstacle = createObstacleMist();
+const battleAtmosphere = computed(() => {
+  const field = battlefield.value;
+  return field ? makeBattleAtmosphere(field.width, field.height) : null;
 });
 
 const obstacleCells = computed<Set<string>>(() => {
@@ -1414,6 +1421,7 @@ function paintCanvas(timestamp: number) {
   type SceneItem = TerrainItem | CombatantItem;
 
   const scenery = hospitalBattle.value ?? null;
+  const atmosphere = battleAtmosphere.value;
   const items: SceneItem[] = drawPlan.value.map((entry) => ({
     kind: 'terrain' as const,
     entry,
@@ -1447,7 +1455,9 @@ function paintCanvas(timestamp: number) {
         const lift = entry.spriteKey.kind === 'prop' ? elevationLiftPx(entry.elevation) : 0;
         const propDy = entry.screenY - (propH * PROP_GROUND_ANCHOR_RATIO) - lift;
 
-        ctx.drawImage(sprite, dx, propDy, destW, propH);
+        const terrainSprite = atmosphere && !scenery && entry.spriteKey.kind === 'obstacle'
+          ? mistObstacle(sprite, atmosphere(entry.x, entry.y)) : sprite;
+        ctx.drawImage(terrainSprite, dx, propDy, destW, propH);
 
         if (entry.spriteKey.kind === 'prop' && entry.spriteKey.prop === 'campfire') {
           drawFireFx(ctx, dx, propDy, destW, propH, timestamp);
@@ -1471,9 +1481,11 @@ function paintCanvas(timestamp: number) {
       const h = item.tall ? propH : destH;
       const anchor = item.tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO;
       ctx.drawImage(sprite, dx, entry.screenY - h * anchor, destW, h);
+      const floorY = entry.screenY - elevationLiftPx(entry.elevation);
       if (item.light) {
-        paintHospitalTile(ctx, item.light, entry.screenX,
-          entry.screenY - elevationLiftPx(entry.elevation), destW / 1.025);
+        paintHospitalTile(ctx, item.light, entry.screenX, floorY, destW / 1.025);
+      } else if (atmosphere && entry.spriteKey.kind === 'floor') {
+        paintBattleDepth(ctx, atmosphere(entry.x, entry.y), entry.screenX, floorY, destW / 1.025);
       }
     } else {
       // ── Combattant ──
