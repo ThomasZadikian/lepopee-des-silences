@@ -1,4 +1,5 @@
 import { onMounted, watch, type Ref } from 'vue';
+import { HOSPITAL_ROOM } from './hospitalTheme';
 import type { HospitalSpriteKey } from './hospitalScene';
 import type { createHospitalSprites } from './bakeHospitalSprites';
 
@@ -7,7 +8,7 @@ export function useHospitalScenery(theme: Readonly<Ref<string>>, repaint: () => 
 
   onMounted(() => {
     watch(theme, (value, _previous, onCleanup) => {
-      if (value !== 'room.hopital' || typeof WebGL2RenderingContext === 'undefined') return;
+      if (value !== HOSPITAL_ROOM || typeof WebGL2RenderingContext === 'undefined') return;
       let active = true;
       onCleanup(() => {
         active = false;

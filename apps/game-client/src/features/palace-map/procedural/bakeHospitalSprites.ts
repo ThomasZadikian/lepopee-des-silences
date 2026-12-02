@@ -57,11 +57,12 @@ export function createHospitalSprites() {
     const r = hospitalRecipe(key);
     if (!r) return null;
     const id = r.kind === 'actor' ? `${r.figureId}:${r.variant}` : r.kind === 'prop' ? r.prop
-      : [r.quiet ? 'quiet' : r.variant, r.farLeft, r.farRight, r.window].join(':');
+      : r.kind === 'obstacle' ? ['obstacle', r.variant, r.elevation, r.lamp].join(':')
+        : [r.quiet ? 'quiet' : r.variant, r.farLeft, r.farRight, r.window, r.battleElevation].join(':');
     const cached = cache.get(id);
     if (cached) return cached;
 
-    const tall = r.kind !== 'floor';
+    const tall = r.kind !== 'floor' || (r.battleElevation !== undefined && (r.farLeft || r.farRight));
     const width = SPRITE_W, height = tall ? PROP_SPRITE_H : SPRITE_H;
     const anchor = (tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO) * height;
     const pixelsPerUnit = width / Math.SQRT2;
@@ -85,7 +86,7 @@ export function createHospitalSprites() {
     if (r.kind === 'actor') mesh.scale.setScalar(.68);
     scene.add(mesh);
     try {
-      if (tall) {
+      if (r.kind === 'actor' || r.kind === 'prop') {
         ctx.save();
         ctx.scale(scale, scale * .46);
         const y = anchor / .46;

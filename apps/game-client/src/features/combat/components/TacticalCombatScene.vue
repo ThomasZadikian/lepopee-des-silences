@@ -2,10 +2,9 @@
 /**
  * Le champ de bataille tactique.
  *
- * Terrain, décor et figures sont peints au canvas — même forge de tuiles, même projection
- * isométrique et même bestiaire que l'exploration, parce que c'est littéralement la même salle,
- * vidée de ses nœuds. Seuls le bandeau d'initiative et la barre d'action restent du DOM : ce
- * sont des commandes, pas de la scène.
+ * Projection isométrique commune à l'exploration. Canvas compose le terrain et les figures
+ * dans l'ordre de profondeur ; l'Hôpital fournit des sprites procéduraux Three.js.
+ * Seuls le bandeau d'initiative et la barre d'action restent du DOM.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -57,6 +56,9 @@ import CombatItemMenu from './CombatItemMenu.vue';
 import { skillsApi } from '../../party/api/skillsApi';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
+import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables/hospitalBattleScenery';
+import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
+import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
 import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
 import { renderHospitalCombatant } from '../../palace-map/procedural/hospitalCombatant';
 import {
@@ -203,6 +205,12 @@ const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
 const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
+const hospitalBattle = computed(() => {
+  const field = battlefield.value;
+  return field && buildHospitalBattleScenery(roomTheme.value, {
+    gridWidth: field.width, gridHeight: field.height, floor: field.floor, walkable: field.walkable,
+  });
+});
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
 // Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
@@ -378,7 +386,10 @@ function paintBackdrop(
   height: number,
   timestamp: number,
 ) {
-  const key = `${width}x${height}:${roomTheme.value}:${props.roomId ?? 'combat'}`;
+  const roomId = props.roomId ?? 'combat';
+  const theme = roomTheme.value;
+  const options = { scenery: theme !== HOSPITAL_ROOM };
+  const key = `${width}x${height}:${theme}:${roomId}`;
 
   if (backdropCache.key !== key || !backdropCache.canvas) {
     const offscreen = document.createElement('canvas');
@@ -386,10 +397,10 @@ function paintBackdrop(
     offscreen.height = height;
     const offCtx = offscreen.getContext('2d');
     if (!offCtx) {
-      drawBackdrop(ctx, width, height, roomTheme.value, timestamp, props.roomId ?? 'combat', { scenery: true });
+      drawBackdrop(ctx, width, height, theme, timestamp, roomId, options);
       return;
     }
-    drawBackdrop(offCtx, width, height, roomTheme.value, prefersReducedMotion ? 0 : timestamp, props.roomId ?? 'combat', { scenery: true });
+    drawBackdrop(offCtx, width, height, theme, prefersReducedMotion ? 0 : timestamp, roomId, options);
     backdropCache.canvas = offscreen;
     backdropCache.key = key;
   }
@@ -1380,7 +1391,8 @@ function paintCanvas(timestamp: number) {
   // epsilon selon la variante), il ne fallait pas les en sortir dans une passe "toujours
   // par-dessus" séparée : ça les faisait flotter au-dessus des piliers/blocs surélevés au lieu
   // d'être masquées par eux comme n'importe quel autre élément du décor.
-  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number]; sprite: HTMLCanvasElement };
+  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number] }
+    & ReturnType<typeof resolveBattleTerrain>;
   type CombatantItem = {
     kind: 'combatant';
     entry: (typeof combatantEntries)[number];
@@ -1391,10 +1403,11 @@ function paintCanvas(timestamp: number) {
   };
   type SceneItem = TerrainItem | CombatantItem;
 
+  const scenery = hospitalBattle.value ?? null;
   const items: SceneItem[] = drawPlan.value.map((entry) => ({
     kind: 'terrain' as const,
     entry,
-    sprite: getSprite(entry.spriteKey),
+    ...resolveBattleTerrain(entry, scenery, getHospitalSprite, getSprite),
   }));
 
   for (const entry of combatantEntries) {
@@ -1445,7 +1458,13 @@ function paintCanvas(timestamp: number) {
         continue;
       }
 
-      ctx.drawImage(sprite, dx, entry.screenY - (destH * GROUND_ANCHOR_RATIO), destW, destH);
+      const h = item.tall ? propH : destH;
+      const anchor = item.tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO;
+      ctx.drawImage(sprite, dx, entry.screenY - h * anchor, destW, h);
+      if (item.light) {
+        paintHospitalTile(ctx, item.light, entry.screenX,
+          entry.screenY - elevationLiftPx(entry.elevation), destW / 1.025);
+      }
     } else {
       // ── Combattant ──
       const { entry, isActive, side, hpRatio, downed } = item;

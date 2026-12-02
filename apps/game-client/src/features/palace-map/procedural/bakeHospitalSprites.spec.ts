@@ -69,6 +69,20 @@ describe('hospital sprite cache', () => {
     sprites.dispose();
   });
 
+  it('bakes raised tiles, perimeter walls and blockers with their own anchors and cache keys', () => {
+    const sprites = createHospitalSprites()!;
+    const baking = { ...tile, battle: true };
+    const flat = sprites.getSprite(baking);
+    expect(flat).toMatchObject({ width: 256, height: 340 });
+    expect(sprites.getSprite({ ...baking, elevation: 2 })).not.toBe(flat);
+    expect(sprites.getSprite({ ...baking, cliffFarRight: true })).toMatchObject({ width: 256, height: 640 });
+    const blocker = { kind: 'obstacle', theme: 'room.hopital', battle: true, elevation: 2 } as const;
+    expect(sprites.getSprite(blocker)).toMatchObject({ width: 256, height: 640 });
+    expect(sprites.getSprite({ ...blocker, lamp: true })).not.toBe(sprites.getSprite(blocker));
+    expect(renderer.render).toHaveBeenCalledTimes(5);
+    sprites.dispose();
+  });
+
   it('returns control to Canvas after context loss or render failure', () => {
     const sprites = createHospitalSprites()!;
     webglCanvas.dispatchEvent(new Event('webglcontextlost'));
