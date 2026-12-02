@@ -105,6 +105,7 @@ describe('projectToScreen / unprojectFromScreen', () => {
 
 describe('buildDrawPlan', () => {
   const baseInput = {
+    roomId: 'room-1',
     cells: cellsFor(5, 5),
     gridWidth: 5,
     gridHeight: 5,
@@ -198,14 +199,16 @@ describe('buildDrawPlan', () => {
   });
 
   it('produces one entry per grid cell, plus ambient decor, plus one for the party when present', () => {
-    // 25 floor cells + party: null (no exclusion) + Threshold's own themeProps pool (non-empty,
+    // 25 floor cells + Threshold's own themeProps pool (non-empty,
     // see SURFACE_EXTRA_PROP in tilecraft.js) → DECOR_MIN_COUNT (2) ambient decor props, since
     // 25 eligible cells / DECOR_CELL_SPAN (14) rounds down to 1, below the floor.
     const plan = buildDrawPlan(baseInput);
     expect(plan).toHaveLength(25 + 2);
     expect(plan.filter((e) => e.cellKey.startsWith('decor:'))).toHaveLength(2);
 
-    const withParty = buildDrawPlan({ ...baseInput, party: { x: 0, y: 0 } });
+    const emptyCell = cellsFor(5, 5).find(({ x, y }) =>
+      !plan.some((entry) => entry.cellKey === `decor:${x},${y}`))!;
+    const withParty = buildDrawPlan({ ...baseInput, party: emptyCell });
     expect(withParty).toHaveLength(26 + 2);
   });
 
@@ -463,6 +466,47 @@ describe('buildDrawPlan', () => {
 
       expect(first.map((e) => e.cellKey)).toEqual(second.map((e) => e.cellKey));
       expect(first.map((e) => e.spriteKey)).toEqual(second.map((e) => e.spriteKey));
+    });
+
+    it('hides an occupied prop without moving any other props and restores it when clear', () => {
+      const decor = (plan: ReturnType<typeof buildDrawPlan>) =>
+        plan.filter((entry) => entry.cellKey.startsWith('decor:'));
+      const original = decor(buildDrawPlan(baseInput));
+      expect(original).toHaveLength(2);
+      const [occupied] = original;
+
+      const withParty = decor(buildDrawPlan({
+        ...baseInput, party: { x: occupied.x, y: occupied.y },
+      }));
+      expect(withParty).toEqual(original.slice(1));
+
+      const node = makeNode({ lane: occupied.x, row: occupied.y, type: 'Rest' });
+      const withNode = decor(buildDrawPlan({
+        ...baseInput, nodesByCell: new Map([[`${occupied.x},${occupied.y}`, node]]),
+      }));
+      expect(withNode).toEqual(original.slice(1));
+      expect(decor(buildDrawPlan(baseInput))).toEqual(original);
+    });
+
+    it('culls a fixed room layout without choosing new props inside the viewport', () => {
+      const decorKeys = (plan: ReturnType<typeof buildDrawPlan>) =>
+        plan.filter((entry) => entry.cellKey.startsWith('decor:')).map((entry) => entry.cellKey);
+      const original = decorKeys(buildDrawPlan(baseInput));
+      const outside = cellsFor(5, 5).find(({ x, y }) => !original.includes(`decor:${x},${y}`))!;
+
+      const plan = buildDrawPlan({
+        ...baseInput,
+        camera: { camX: outside.x, camY: outside.y, zoom: 1 },
+        visibleBounds: { minX: outside.x, maxX: outside.x, minY: outside.y, maxY: outside.y },
+      });
+      expect(decorKeys(plan)).toEqual([]);
+    });
+
+    it('seeds room layouts by persisted identity, not just by theme', () => {
+      const decor = (roomId: string) => buildDrawPlan({ ...baseInput, roomId })
+        .filter((entry) => entry.cellKey.startsWith('decor:'));
+      expect(decor('room-1')).toEqual(decor('room-1'));
+      expect(decor('room-2')).not.toEqual(decor('room-1'));
     });
 
     it('never exceeds DECOR_MAX_COUNT even on a very large room', () => {

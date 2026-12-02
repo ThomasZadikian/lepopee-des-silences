@@ -26,6 +26,7 @@ import {
   type FloorTint,
 } from './composables/useTerrainSprites';
 import {
+  buildAmbientDecorLayout,
   buildDrawPlan,
   cameraTileUnit,
   projectToScreenCamera,
@@ -553,11 +554,29 @@ const visibleBounds = computed(() => {
   );
 });
 
+const ambientDecor = computed(() => {
+  const g = grid.value;
+  if (!g) return [];
+  return buildAmbientDecorLayout({
+    roomId: room.value.id,
+    cells: cells.value,
+    gridWidth: g.width,
+    gridHeight: g.height,
+    theme: paintedTheme.value,
+    obstacleCells: obstacleCells.value,
+    doorCells: doorCells.value,
+    decorPlacements: decorPlacements.value,
+    isFloor,
+  });
+});
+
 const drawPlan = computed(() => {
   const g = grid.value;
   if (!g || canvasSize.value.width === 0 || canvasSize.value.height === 0) return [];
 
   return buildDrawPlan({
+    roomId: room.value.id,
+    ambientDecor: ambientDecor.value,
     cells: cells.value,
     gridWidth: g.width,
     gridHeight: g.height,

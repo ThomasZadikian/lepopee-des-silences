@@ -1,6 +1,7 @@
 import type { DangerTell, NodeDto } from '../../runs/types/runTypes';
 import type { Cell } from './useGridCells';
 import { hashSeed } from './usePalaceTerrain';
+import { hashSeed as hashDecorSeed } from './tilecraft';
 import { propKindFor } from './useNodePresentation';
 import { roomNpcActorFor } from './useRoomNpcActors';
 import {
@@ -383,6 +384,10 @@ export type DrawPlanEntry = {
 };
 
 export type BuildDrawPlanInput = {
+  /** Persisted room identity, used as a seed for ambient furniture. */
+  roomId: string;
+  /** Precomputed room layout. Standalone callers can omit it. */
+  ambientDecor?: readonly AmbientDecorPlacement[];
   cells: Cell[];
   gridWidth: number;
   gridHeight: number;
@@ -458,6 +463,34 @@ export type BuildDrawPlanInput = {
    * cull). Defaults to the full grid when `camera` is present but this is omitted. */
   visibleBounds?: { minX: number; maxX: number; minY: number; maxY: number };
 };
+
+type AmbientDecorPlacement = Cell & { prop: PropKind };
+
+type AmbientDecorLayoutInput = Pick<BuildDrawPlanInput,
+  'roomId' | 'theme' | 'cells' | 'gridWidth' | 'gridHeight' | 'isFloor' |
+  'obstacleCells' | 'doorCells' | 'decorPlacements'>;
+
+/** Assigns scenery in room space, independent of the camera and moving actors. */
+export function buildAmbientDecorLayout(input: AmbientDecorLayoutInput): AmbientDecorPlacement[] {
+  const decorPool = themeProps(input.theme) as PropKind[];
+  if (decorPool.length === 0) return [];
+
+  const eligible = input.cells
+    .filter(({ x, y }) => {
+      if (x < 0 || x >= input.gridWidth || y < 0 || y >= input.gridHeight) return false;
+      if (input.isFloor && !input.isFloor(x, y)) return false;
+      const key = `${x},${y}`;
+      return !input.obstacleCells.has(key) && !input.doorCells?.has(key) && !input.decorPlacements?.has(key);
+    })
+    .map((cell) => ({ cell, rank: hashDecorSeed(`decor:${input.roomId}:${cell.x},${cell.y}`) }))
+    .sort((a, b) => a.rank - b.rank || a.cell.y - b.cell.y || a.cell.x - b.cell.x);
+
+  const count = Math.min(DECOR_MAX_COUNT, Math.max(DECOR_MIN_COUNT, Math.floor(eligible.length / DECOR_CELL_SPAN)));
+  return eligible.slice(0, count).map(({ cell }) => ({
+    ...cell,
+    prop: decorPool[hashDecorSeed(`decor-kind:${input.roomId}:${cell.x},${cell.y}`) % decorPool.length],
+  }));
+}
 
 /**
  * Pure function: given the current grid/terrain state, decides which sprite each cell should
@@ -639,56 +672,25 @@ export function buildDrawPlan(input: BuildDrawPlanInput): DrawPlanEntry[] {
     }
   }
 
-  // Room-level ambient decor: furniture/scenery scattered across a handful of interior floor
-  // cells, independent of any node — what actually gives a room a lived-in texture beyond its
-  // walls (see themeProps). Deterministic per cell (ranked by hash, not by RNG draw order) so a
-  // room's own furniture never reshuffles between repaints of the same grid.
-  {
-    // themeProps comes back untyped (string[]) — it's shared with tilecraft.js's raw canvas
-    // layer, which has no PropKind of its own. Every value in a room's/theme's `props` array is
-    // one of the "décor de salle" PropKind literals by construction (see SURFACE_EXTRA_PROP).
-    const decorPool = themeProps(input.theme) as PropKind[];
-    if (decorPool.length > 0) {
-      const eligible: { x: number; y: number; cellKey: string }[] = [];
-      for (const cell of input.cells) {
-        if (!isFloor(cell.x, cell.y)) continue;
-        if (!inBounds(cell.x, cell.y)) continue;
-        const cellKey = `${cell.x},${cell.y}`;
-        if (input.nodesByCell.has(cellKey)) continue;
-        if (input.obstacleCells.has(cellKey)) continue;
-        if (input.doorCells?.has(cellKey)) continue;
-        if (input.decorPlacements?.has(cellKey)) continue;
-        if (input.party && input.party.x === cell.x && input.party.y === cell.y) continue;
-        eligible.push({ x: cell.x, y: cell.y, cellKey });
-      }
+  // The chosen props keep their cells. Occupancy (including a newly revealed node) or the
+  // viewport can hide a prop, but must never trigger selection of a replacement.
+  for (const { x, y, prop } of input.ambientDecor ?? buildAmbientDecorLayout(input)) {
+    if (!inBounds(x, y)) continue;
+    const cellKey = `${x},${y}`;
+    if (input.nodesByCell.has(cellKey) || (input.party?.x === x && input.party?.y === y)) continue;
 
-      const decorCount = eligible.length === 0 ? 0 : Math.min(
-        DECOR_MAX_COUNT,
-        Math.max(DECOR_MIN_COUNT, Math.floor(eligible.length / DECOR_CELL_SPAN)),
-      );
-
-      const chosen = eligible
-        .map((cell) => ({ cell, rank: hashSeed(`decor:${cell.cellKey}`) }))
-        .sort((a, b) => a.rank - b.rank)
-        .slice(0, decorCount);
-
-      for (const { cell } of chosen) {
-        const prop = decorPool[hashSeed(`decor-kind:${cell.cellKey}`) % decorPool.length];
-        const elevationLevel = input.elevation[(cell.y * input.gridWidth) + cell.x] ?? 0;
-        const { screenX, screenY } = project(cell.x, cell.y);
-
-        entries.push({
-          cellKey: `decor:${cell.cellKey}`,
-          x: cell.x,
-          y: cell.y,
-          spriteKey: { kind: 'prop', theme: input.theme, prop },
-          screenX,
-          screenY,
-          elevation: elevationLevel,
-          sortKey: ((cell.x + cell.y) * 4) + elevationLevel + 0.45,
-        });
-      }
-    }
+    const elevationLevel = input.elevation[(y * input.gridWidth) + x] ?? 0;
+    const { screenX, screenY } = project(x, y);
+    entries.push({
+      cellKey: `decor:${cellKey}`,
+      x,
+      y,
+      spriteKey: { kind: 'prop', theme: input.theme, prop },
+      screenX,
+      screenY,
+      elevation: elevationLevel,
+      sortKey: ((x + y) * 4) + elevationLevel + 0.45,
+    });
   }
 
   if (input.reachableCells) {
