@@ -164,6 +164,29 @@ describe('runApi', () => {
     );
   });
 
+  const tacticalRequests: { name: string; invoke: () => unknown; request: unknown[] }[] = [
+    { name: 'wager', invoke: () => runApi.wagerNode('run-1', 'node-2'), request: ['/api/v2/runs/run-1/nodes/node-2/wager'] },
+    { name: 'room risk', invoke: () => runApi.setRoomRiskTier('run-1', 'High'), request: ['/api/v2/runs/run-1/rooms/current/risk-tier', { tier: 'High' }] },
+    { name: 'movement', invoke: () => runApi.moveParty('run-1', 0, 7), request: ['/api/v2/runs/run-1/party/move', { targetX: 0, targetY: 7 }] },
+    { name: 'actor turn', invoke: () => runApi.advanceRoomActors('run-1', 'HostilesOnly'), request: ['/api/v2/runs/run-1/rooms/current/actors/advance', { mode: 'HostilesOnly' }] },
+    { name: 'NPC interaction', invoke: () => runApi.interactWithRoomNpc('run-1', 'npc-2'), request: ['/api/v2/runs/run-1/rooms/current/npcs/npc-2/interact'] },
+    { name: 'NPC dialogue', invoke: () => runApi.chooseRoomNpcDialogueChoice('run-1', 'npc-2', 'choice-3'), request: ['/api/v2/runs/run-1/rooms/current/npcs/npc-2/dialogue/choices', { choiceId: 'choice-3' }] },
+    { name: 'item swap', invoke: () => runApi.swapGroundItem('run-1', 'ground-2', 'held-3'), request: ['/api/v2/runs/run-1/ground-items/ground-2/swap', { heldItemId: 'held-3' }] },
+    { name: 'search current location', invoke: () => runApi.searchParty('run-1'), request: ['/api/v2/runs/run-1/party/search'] },
+    { name: 'enter a node', invoke: () => runApi.enterGridNode('run-1', 'node-2'), request: ['/api/v2/runs/run-1/nodes/node-2/enter'] },
+    { name: 'sync skills', invoke: () => runApi.syncPartySkills('run-1'), request: ['/api/v2/runs/run-1/sync-skills'] },
+    { name: 'sync stats', invoke: () => runApi.syncPartyStats('run-1'), request: ['/api/v2/runs/run-1/sync-stats'] },
+    { name: 'targeted Calice', invoke: () => runApi.useCaliceInfini('run-1', 'ally-2'), request: ['/api/v2/runs/run-1/calice-infini/use', { targetCombatantId: 'ally-2' }] },
+  ];
+
+  it.each(tacticalRequests)('sends and returns the request for $name', async ({ invoke, request }) => {
+    const response = { runId: 'run-1' };
+    vi.mocked(gameEngineApi.post).mockResolvedValueOnce(response);
+
+    await expect(invoke()).resolves.toBe(response);
+    expect(gameEngineApi.post).toHaveBeenCalledExactlyOnceWith(...request);
+  });
+
   it('returns the API response', async () => {
     const mockResponse = { id: 'run-1', status: 'Active' };
     vi.mocked(gameEngineApi.get).mockResolvedValueOnce(mockResponse);
