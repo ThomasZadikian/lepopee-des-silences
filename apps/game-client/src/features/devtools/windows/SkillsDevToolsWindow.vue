@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { useId, computed, ref } from 'vue';
 import type { PlayerCharacterView } from '../../party/types/playerTypes';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 
@@ -39,6 +39,8 @@ function unlock() {
   if (!characterId || !selectedSkillKey.value) return;
   emit('unlockSkill', characterId, selectedSkillKey.value);
 }
+
+const searchInputId = useId();
 </script>
 
 <template>
@@ -59,7 +61,8 @@ function unlock() {
       <div class="devtools-catalog-layout">
         <div>
           <div class="devtools-catalog-toolbar">
-            <input v-model="search" class="devtools-input" placeholder="Rechercher un sort…">
+            <label :for="searchInputId" class="visually-hidden">Rechercher un sort</label>
+            <input :id="searchInputId" v-model="search" class="devtools-input" placeholder="Rechercher un sort…">
           </div>
           <p v-if="filteredSkills.length === 0" class="devtools-catalog-empty">Aucun sort trouvé.</p>
           <div v-else class="devtools-catalog-grid">

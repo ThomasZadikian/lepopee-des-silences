@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { useId, ref } from 'vue';
 
 import type { DevToolsStatusKey } from '../types/devToolsTypes';
 
@@ -22,6 +22,8 @@ function save() {
   emit('saveToken', draftToken.value);
   draftToken.value = '';
 }
+
+const tokenInputId = useId();
 </script>
 
 <template>
@@ -49,7 +51,8 @@ function save() {
     </dl>
 
     <div class="devtools-token-row">
-      <input
+      <label :for="tokenInputId" class="visually-hidden">Jeton local des outils de développement</label>
+      <input :id="tokenInputId"
         v-model="draftToken"
         type="password"
         autocomplete="off"

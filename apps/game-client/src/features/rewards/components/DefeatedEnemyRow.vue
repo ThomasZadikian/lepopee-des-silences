@@ -110,7 +110,7 @@ function rarityLabel(rarity: string): string {
           ref="popoverRef"
           class="del-pop"
           :style="{ top: popoverStyle.top, left: popoverStyle.left, width: `${POPOVER_WIDTH}px` }"
-          @click.stop
+          @keydown.esc.stop="close"
         >
           <span class="del-pop__notch" aria-hidden="true" />
 

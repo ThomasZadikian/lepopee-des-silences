@@ -50,6 +50,27 @@ public sealed class GroundLootBuilderTests
     }
 
     [Fact]
+    public async Task BuildAsync_WhenNothingRolls_ShouldFallBackToTheFirstHighestDropEntry()
+    {
+        const string key = "item.first";
+        var gateway = new Mock<ICatalogContentGateway>();
+        gateway.Setup(g => g.GetActiveGenericLootPoolAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CatalogGenericLootPool("loot.zero", "Zéro", "Aucun tirage.", "1.0",
+                [new CatalogLootEntry(key, 0), new CatalogLootEntry("item.second", 0)]));
+        gateway.Setup(g => g.GetItemDefinitionByKeyAsync(key, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(new CatalogItemDefinitionSnapshot(
+                key, "1.0", "Consommable", "Objet temporaire.", null,
+                "Consumable", "None", "Common", "None", "None", "Additive", 0,
+                IsUsableInCombat: false, IsUsableOutsideCombat: false, IsPermanentEligible: false)));
+
+        var items = await new GroundLootBuilder(gateway.Object).BuildAsync(
+            "seed-ground-fallback", Guid.NewGuid(), Guid.NewGuid());
+
+        items.Should().ContainSingle().Which.DefinitionKey.Should().Be(key);
+        gateway.Verify(g => g.GetItemDefinitionByKeyAsync("item.second", It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task BuildAsync_ShouldSkipPermanentEligibleItems_ModeleHades()
     {
         var gateway = new Mock<ICatalogContentGateway>();

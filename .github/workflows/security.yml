@@ -19,7 +19,6 @@ concurrency:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   dependency-review:
@@ -74,6 +73,9 @@ jobs:
 
   codeql:
     name: CodeQL / ${{ matrix.language }}
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:

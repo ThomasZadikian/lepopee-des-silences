@@ -14,7 +14,7 @@ const resumableRun = computed(() => runStore.resumableRun);
 const hasResumable = computed(() => Boolean(resumableRun.value));
 const lifecycleError = computed(() => runStore.runActionError || runStore.error);
 
-onMounted(() => { runStore.loadResumableRun(); });
+onMounted(() => runStore.loadResumableRun());
 
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
@@ -50,12 +50,15 @@ async function startRun() {
 }
 
 function onClickReprendre() {
-  if (hasResumable.value) resumeRun();
+  if (hasResumable.value) return resumeRun();
 }
 
 function onClickNouvelle() {
-  if (hasResumable.value) showConfirm.value = true;
-  else startRun();
+  if (hasResumable.value) {
+    showConfirm.value = true;
+    return;
+  }
+  return startRun();
 }
 
 async function changeCharacter() {
@@ -133,7 +136,7 @@ const TOTAL_ROOMS = 27;
     <!-- ── Modale de confirmation ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
-        <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false">
+        <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false" @keydown.esc.stop="showConfirm = false">
           <div class="confirm-dialog">
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>

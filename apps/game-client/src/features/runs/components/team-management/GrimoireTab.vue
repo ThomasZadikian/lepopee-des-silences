@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type ComputedRef } from 'vue';
+import { useId, computed, onMounted, ref, watch, type ComputedRef } from 'vue';
 import type { PlayerCharacterView } from '../../../party/types/playerTypes';
 import type { SkillDefinitionView } from '../../../party/types/skillTypes';
 import { usePlayerStore } from '../../../party/stores/playerStore';
@@ -184,6 +184,8 @@ async function validateChoices() {
 function cancelChoices() {
   resetPendingFromCharacter();
 }
+
+const searchInputId = useId();
 </script>
 
 <template>
@@ -217,7 +219,8 @@ function cancelChoices() {
     </header>
 
     <div v-if="!isLoadingSkills" class="grimoire-toolbar">
-      <input
+      <label :for="searchInputId" class="visually-hidden">Rechercher un sort</label>
+      <input :id="searchInputId"
         v-model="searchQuery"
         type="search"
         class="grimoire-search"

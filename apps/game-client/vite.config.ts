@@ -15,7 +15,7 @@ export default defineConfig({
       provider: 'v8',
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary', 'lcov', 'cobertura'],
-      include: ['src/**/*.{ts,vue}'],
+      include: ['src/**/*.{ts,vue,js}'],
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.test.ts',

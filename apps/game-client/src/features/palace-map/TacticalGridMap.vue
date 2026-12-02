@@ -34,6 +34,9 @@ import {
   visibleCellRange,
 } from './composables/useTerrainDrawPlan';
 import { useCamera } from './composables/useCamera';
+import { useHospitalScenery } from './procedural/useHospitalScenery';
+import { buildHospitalWard, type HospitalWardPlacement } from './procedural/hospitalWard';
+import { buildHospitalLighting, paintHospitalTile } from './procedural/hospitalLighting';
 import { buildMovementRange } from './composables/useMovementRange';
 import { getCombatantSprite } from './composables/bestiaire';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
@@ -554,9 +557,47 @@ const visibleBounds = computed(() => {
   );
 });
 
+// Furniture is authored in room space. Cache by room + geometry; arrival of a moving node or
+// actor can hide a prop, but does not choose a different bed or move the light source.
+let wardStructure = '';
+let wardPlacement: HospitalWardPlacement[] = [];
+const hospitalWard = computed(() => {
+  const g = grid.value;
+  if (!g || paintedTheme.value !== 'room.hopital') return null;
+  const authored = decorPlacements.value;
+  const topology = JSON.stringify([room.value.id, g.width, g.height, g.floorCells, g.obstacleCells,
+    g.doorCells, [...authored]]);
+  if (wardStructure !== topology) {
+    wardStructure = topology;
+    wardPlacement = buildHospitalWard({
+      roomId: room.value.id, width: g.width, height: g.height, isFloor,
+      obstacleCells: obstacleCells.value, doorCells: doorCells.value,
+      authoredCells: new Set(authored.keys()),
+      nodeCells: new Set(room.value.nodes.map(n => `${n.lane},${n.row}`)),
+    });
+  }
+  return wardPlacement;
+});
+const hospitalLights = computed(() => {
+  if (!hospitalWard.value) return null;
+  const decor = new Map(decorPlacements.value);
+  for (const { x, y, prop } of hospitalWard.value) decor.set(`${x},${y}`, prop);
+  return buildHospitalLighting(cells.value.filter(c => isFloor(c.x, c.y)), decor, obstacleCells.value);
+});
+const composedDecor = computed(() => {
+  if (!hospitalWard.value) return decorPlacements.value;
+  const map = new Map(decorPlacements.value);
+  for (const { x, y, prop } of hospitalWard.value) {
+    const k = `${x},${y}`;
+    if (nodesByCell.value.has(k) || (x === displayPartyX.value && y === displayPartyY.value)) continue;
+    map.set(k, prop);
+  }
+  return map;
+});
+
 const ambientDecor = computed(() => {
   const g = grid.value;
-  if (!g) return [];
+  if (!g || hospitalWard.value) return [];
   return buildAmbientDecorLayout({
     roomId: room.value.id,
     cells: cells.value,
@@ -588,7 +629,7 @@ const drawPlan = computed(() => {
     obstacleCells: obstacleCells.value,
     doorCells: doorCells.value,
     surfaceOverrides: surfaceOverrides.value,
-    decorPlacements: decorPlacements.value,
+    decorPlacements: composedDecor.value,
     isFloor,
     hintCells: hintCells.value,
     nodesByCell: nodesByCell.value,
@@ -605,6 +646,7 @@ const drawPlan = computed(() => {
 });
 
 const { getSprite, spriteAspectRatio, propAspectRatio, usesPropRect } = useTerrainSprites();
+const getHospitalSprite = useHospitalScenery(paintedTheme, () => paintCanvas(0));
 
 // Shared by the canvas blit loop and every DOM overlay that needs to line up with it (node
 // markers) — a single source of truth for tile pixel size so nothing can drift out of sync
@@ -660,11 +702,12 @@ function paintCanvas(timestamp: number) {
 
   for (const entry of drawPlan.value) {
     const key = entry.spriteKey;
-    const sprite = key.kind === 'party'
-      ? getCombatantSprite(PARTY_FIGURE_ID)
-      : key.kind === 'actor'
-        ? getCombatantSprite(key.figureId, key.variant)
-        : getSprite(key);
+    const sprite = key.kind === 'party' || key.kind === 'actor'
+      ? getHospitalSprite({ kind: 'actor', theme: paintedTheme.value, elevation: entry.elevation,
+          figureId: key.kind === 'party' ? PARTY_FIGURE_ID : key.figureId,
+          variant: key.kind === 'actor' ? key.variant : 0 })
+        ?? (key.kind === 'party' ? getCombatantSprite(PARTY_FIGURE_ID) : getCombatantSprite(key.figureId, key.variant))
+      : key.kind === 'prop' ? getHospitalSprite(key) ?? getSprite(key) : getSprite(key);
     const dx = entry.screenX - (destW / 2);
 
     const occludes = seeThroughTargets.some((target) => occludesTarget(entry, target, destW, destH));
@@ -715,6 +758,24 @@ function paintCanvas(timestamp: number) {
       }
       const highlightDy = entry.screenY - (destH * GROUND_ANCHOR_RATIO);
       ctx.drawImage(sprite, dx, highlightDy, destW, destH);
+      // Layer only ordinary procedural tiles. The original cliffs, node cues and hit-tests
+      // remain authoritative; lift is already included in the Canvas underlay.
+      if (key.kind === 'floor' && !nodesByCell.value.has(entry.cellKey)) {
+        const lights = hospitalLights.value;
+        const window = lights?.window;
+        const warm = lights?.tiles.get(entry.cellKey);
+        const tile = getHospitalSprite({
+          ...key,
+          wardWindow: window?.x === entry.x && window.y === entry.y ? window.side : undefined,
+          quiet: !!warm && warm.warm < .11 && warm.shade < .17,
+        });
+        if (tile) {
+          const lift = elevationLiftPx(entry.elevation);
+          ctx.drawImage(tile, dx, highlightDy - lift, destW, destH);
+          if (warm) paintHospitalTile(ctx, warm, entry.screenX, entry.screenY - lift, destW / 1.025);
+        }
+      }
+
 
       if (key.kind === 'highlight' && key.variant === 'path') {
         const last = hoveredRoute.value?.path.at(-1);

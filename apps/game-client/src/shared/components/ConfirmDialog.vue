@@ -31,7 +31,7 @@ function confirm() {
       <div
         v-if="modelValue"
         class="dialog-backdrop"
-        @click.self="close"
+        @click.self="close" @keydown.esc.stop="close"
       >
         <div class="dialog panel" role="dialog" :aria-modal="true">
           <p class="system-label">{{ danger ? 'Action irréversible' : 'Confirmation' }}</p>

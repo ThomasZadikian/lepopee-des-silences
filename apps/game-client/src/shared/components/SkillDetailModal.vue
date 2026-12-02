@@ -9,7 +9,7 @@ const emit = defineEmits<{ close: [] }>();
 <template>
   <Teleport to="body">
     <Transition name="skill-modal-fade">
-      <div v-if="skill" class="skill-modal-backdrop" @click.self="emit('close')">
+      <div v-if="skill" class="skill-modal-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
         <div class="skill-modal panel" role="dialog" :aria-modal="true">
           <div class="skill-modal__head">
             <span class="skill-modal__name">{{ skill.displayName }}</span>

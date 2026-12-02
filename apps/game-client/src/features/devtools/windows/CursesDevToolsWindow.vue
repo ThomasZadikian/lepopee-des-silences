@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { useId, computed, ref } from 'vue';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 
 const props = defineProps<{
@@ -39,6 +39,8 @@ function activate() {
 function confirmAndClearCurses() {
   if (window.confirm('Confirmer clear curses ?')) emit('clearCurses');
 }
+
+const searchInputId = useId();
 </script>
 
 <template>
@@ -56,7 +58,8 @@ function confirmAndClearCurses() {
       <div class="devtools-catalog-layout">
         <div>
           <div class="devtools-catalog-toolbar">
-            <input v-model="search" class="devtools-input" placeholder="Rechercher une malédiction…">
+            <label :for="searchInputId" class="visually-hidden">Rechercher une malédiction</label>
+            <input :id="searchInputId" v-model="search" class="devtools-input" placeholder="Rechercher une malédiction…">
           </div>
           <p v-if="filteredCurses.length === 0" class="devtools-catalog-empty">Aucune malédiction trouvée.</p>
           <div v-else class="devtools-catalog-grid">

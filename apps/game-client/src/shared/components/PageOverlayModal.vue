@@ -3,7 +3,7 @@ defineEmits<{ close: [] }>();
 </script>
 
 <template>
-  <div class="pom-backdrop" @click.self="$emit('close')">
+  <div class="pom-backdrop" @click.self="$emit('close')" @keydown.esc.stop="$emit('close')">
     <div class="pom-panel">
       <button class="pom-close" type="button" aria-label="Fermer" @click="$emit('close')">✕</button>
       <div class="pom-scroll">

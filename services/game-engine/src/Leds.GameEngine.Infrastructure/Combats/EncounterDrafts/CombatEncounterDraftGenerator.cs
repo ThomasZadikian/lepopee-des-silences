@@ -191,5 +191,5 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
     }
 
     private static int ScaleStat(int baseValue, double multiplier) =>
-        multiplier == 1.0 ? baseValue : (int)Math.Ceiling(baseValue * multiplier);
+        Math.Abs(multiplier - 1.0) < 1e-12 ? baseValue : (int)Math.Ceiling(baseValue * multiplier);
 }

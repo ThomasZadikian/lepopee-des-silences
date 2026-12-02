@@ -22,7 +22,6 @@ public sealed class GroundLootBuilder
 {
     // BALANCE KNOB — how many ground pickups a single combat can drop, independent of (and
     // additive to) the curated reward-choice offer's own item count.
-    private const int MinDropCount = 1;
     private const int MaxDropCount = 2;
 
     private const int StepOffset = 10_000;
@@ -63,18 +62,11 @@ public sealed class GroundLootBuilder
             }
         }
 
-        if (hits.Count < MinDropCount)
+        if (hits.Count == 0)
         {
-            // Deterministic pad from the highest-drop-% entries not already hit — same shape as
-            // EnemyLootRewardBuilder.ClampCount, no extra sampling needed.
-            foreach (var entry in pool.Entries.OrderByDescending(e => e.DropPercent))
-            {
-                if (hits.Count >= MinDropCount) break;
-                if (!hits.Contains(entry.ItemDefinitionKey))
-                {
-                    hits.Add(entry.ItemDefinitionKey);
-                }
-            }
+            // The pool is non-empty here. A stable sort preserves authored order on ties.
+            var fallback = pool.Entries.OrderByDescending(entry => entry.DropPercent).First();
+            hits.Add(fallback.ItemDefinitionKey);
         }
 
         var items = new List<RunItem>();

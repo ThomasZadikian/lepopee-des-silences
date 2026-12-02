@@ -114,6 +114,20 @@ describe('httpRequest', () => {
     );
   });
 
+  it.each(['application/problem+json; charset=utf-8', 'Application/Problem+JSON'])(
+    'decodes structured API errors served as %s',
+    async (contentType) => {
+      const problem = { detail: 'Ressource indisponible', status: 409 };
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(problem), { status: 409, headers: { 'Content-Type': contentType } }),
+      );
+
+      await expect(httpRequest('/api/test')).rejects.toMatchObject({
+        name: 'HttpError', status: 409, message: problem.detail, body: problem,
+      });
+    },
+  );
+
   it('throws HttpError with title field fallback', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,

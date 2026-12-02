@@ -133,7 +133,7 @@ function requestClosure() {
     </div>
 
     <Teleport to="body">
-      <div v-if="showClosureConfirm" class="closure-backdrop" @click.self="showClosureConfirm = false">
+      <div v-if="showClosureConfirm" class="closure-backdrop" @click.self="showClosureConfirm = false" @keydown.esc.stop="showClosureConfirm = false">
         <div class="closure-dialog">
           <h2>Demander la fermeture&nbsp;?</h2>
           <p>Votre compte ne sera pas anonymisé immédiatement. Un délai de 30 jours vous permettra d’annuler cette demande.</p>

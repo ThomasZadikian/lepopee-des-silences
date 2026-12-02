@@ -57,6 +57,8 @@ import CombatItemMenu from './CombatItemMenu.vue';
 import { skillsApi } from '../../party/api/skillsApi';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
+import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
+import { renderHospitalCombatant } from '../../palace-map/procedural/hospitalCombatant';
 import {
   FLOAT_MS,
   FLOAT_RISE_PX,
@@ -103,7 +105,8 @@ const sortEffects = useSortEffects();
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const bottomEl = ref<HTMLElement | null>(null);
 const canvasSize = ref({ width: 0, height: 0 });
-const hoveredCell = ref<{ x: number; y: number } | null>(null);
+const hoveredCell = ref<BattleCell | null>(null);
+const keyboardCell = ref<BattleCell | null>(null);
 
 // Fiche de détail : ouverte au clic sur un portrait, ferme au clic dehors ou sur Échap
 // (gérée dans PortraitDetailCard lui-même, même convention que DecisionDiptych). Les valeurs
@@ -199,6 +202,7 @@ const battlefield = computed(() => store.combat?.battlefield ?? null);
 const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
+const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
 // Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
@@ -1149,6 +1153,10 @@ function buildCombatantPlan(now: number) {
       const liftElevation = elevationAtFractional(at.x, at.y);
       const { screenX, screenY } = projectBattlePoint(at.x, at.y);
 
+      const hospitalFigure = renderHospitalCombatant(
+        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation,
+      );
+
       return {
         unit,
         elevation,
@@ -1157,7 +1165,7 @@ function buildCombatantPlan(now: number) {
         screenY,
         // À défaut de figure peinte, la silhouette que le Palais emploie déjà sur sa carte
         // d'exploration pour cette même créature.
-        sprite: combatantSprite(
+        sprite: hospitalFigure ?? combatantSprite(
           unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
         ) ?? getSprite({
           kind: 'prop',
@@ -1735,10 +1743,13 @@ function cellAtPointer(event: MouseEvent): { x: number; y: number } | null {
 }
 
 function onCanvasClick(event: MouseEvent) {
-  if (!store.isPlayerTurn || store.isLoading) return;
-
   const cell = cellAtPointer(event);
-  if (!cell) return;
+  if (cell && document.activeElement === canvasEl.value) keyboardCell.value = cell;
+  selectBattleCell(cell);
+}
+
+function selectBattleCell(cell: BattleCell | null) {
+  if (!cell || !store.isPlayerTurn || store.isLoading) return;
 
   // Une compétence armée détourne le clic : c'est ce qui distingue « où aller » de « quoi
   // frapper » sans exiger un second bouton.
@@ -1788,6 +1799,55 @@ function onCanvasClick(event: MouseEvent) {
   }
 
   void store.moveTo(props.runId, cell.x, cell.y);
+}
+
+function focusCombatGrid() {
+  const active = store.activeCombatant;
+  if (!active || !isFloorCell(active.x, active.y)) {
+    blurCombatGrid();
+    return;
+  }
+  keyboardCell.value = { x: active.x, y: active.y };
+  hoveredCell.value = keyboardCell.value;
+}
+
+function blurCombatGrid() {
+  keyboardCell.value = null;
+  hoveredCell.value = null;
+}
+
+function onCanvasKeydown(event: KeyboardEvent) {
+  const field = battlefield.value;
+  if (!field) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    if (!event.repeat) selectBattleCell(keyboardCell.value);
+    return;
+  }
+
+  const step = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  } as const;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'
+      && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const origin = keyboardCell.value ?? store.activeCombatant;
+  if (!origin) return;
+  const [dx, dy] = step[event.key];
+  let x = origin.x + dx;
+  let y = origin.y + dy;
+  while (x >= 0 && x < field.width && y >= 0 && y < field.height) {
+    if (isFloorCell(x, y)) {
+      keyboardCell.value = { x, y };
+      hoveredCell.value = keyboardCell.value;
+      return;
+    }
+    x += dx;
+    y += dy;
+  }
 }
 
 function onCanvasMove(event: MouseEvent) {
@@ -1911,7 +1971,8 @@ watch(
   ] as const,
   () => {
     focusInitialCombatCamera();
-    hoveredCell.value = null;
+    if (canvasEl.value && document.activeElement === canvasEl.value) focusCombatGrid();
+    else blurCombatGrid();
   },
   { immediate: true },
 );
@@ -2116,10 +2177,18 @@ onBeforeUnmount(() => {
       <canvas
         ref="canvasEl"
         class="tbattle__canvas"
+        tabindex="0"
+        aria-label="Grille tactique : flèches pour parcourir, Entrée pour agir"
+        @focus="focusCombatGrid"
+        @blur="blurCombatGrid"
+        @keydown="onCanvasKeydown"
         @click="onCanvasClick"
         @mousemove="onCanvasMove"
-        @mouseleave="hoveredCell = null"
+        @mouseleave="hoveredCell = keyboardCell"
       />
+      <p class="visually-hidden" role="status">
+        <template v-if="keyboardCell">Case {{ keyboardCell.x + 1 }}, {{ keyboardCell.y + 1 }}</template>
+      </p>
     </div>
 
     <!-- ── Action log (right) ── -->

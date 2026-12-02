@@ -933,7 +933,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
     private static int ApplyStatMultiplier(int basePower, double statMultiplier)
     {
-        if (basePower <= 0 || statMultiplier == 1.0)
+        if (basePower <= 0 || Math.Abs(statMultiplier - 1.0) < 1e-12)
         {
             return basePower;
         }
