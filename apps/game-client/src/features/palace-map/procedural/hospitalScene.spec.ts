@@ -14,6 +14,15 @@ describe('procedural hospital', () => {
     expect(hospitalRecipe({ ...tile, hidden: 'hint' })).toBeNull();
     expect(hospitalRecipe({ ...tile, surface: 'carpet' })).toBeNull();
     expect(hospitalRecipe({ kind: 'prop', theme: 'room.hopital', prop: 'threshold' })).toBeNull();
+    expect(hospitalRecipe({ ...tile, quiet: true, wardWindow: 'right', cliffFarRight: true }))
+      .toMatchObject({ window: 'right', quiet: true });
+    expect(hospitalRecipe({ ...tile, wardWindow: 'left', cliffFarLeft: true }))
+      .toMatchObject({ window: 'left' });
+    expect(hospitalRecipe({ ...tile, wardWindow: 'left' })).not.toHaveProperty('window');
+    expect(hospitalRecipe({ kind: 'actor', theme: 'room.hopital', elevation: 0, figureId: 'porteur', variant: 4 }))
+      .toEqual({ kind: 'actor', figureId: 'porteur', variant: 1 });
+    expect(hospitalRecipe({ kind: 'actor', theme: 'room.hopital', elevation: 0, figureId: 'unknown', variant: 0 }))
+      .toBeNull();
   });
 
   it('assembles reusable generated geometry and a repeatable palette', () => {
@@ -23,14 +32,19 @@ describe('procedural hospital', () => {
     expect(bed).toBeInstanceOf(Group);
     expect(bed.children.length).toBeGreaterThan(8);
     expect(bed.children.every((part) => part instanceof Mesh)).toBe(true);
-    const floor = a.build({ kind: 'floor', variant: 2, farLeft: true, farRight: false });
+    const floor = a.build({ kind: 'floor', variant: 2, farLeft: true, farRight: false, window: 'left' });
     expect(floor.children.length).toBeGreaterThan(2);
+    expect(floor.children.at(-1)?.rotation.y).toBe(Math.PI / 2);
+    expect(a.build({ kind: 'floor', variant: 0, farLeft: false, farRight: true }).children.at(-1)?.rotation.y)
+      .toBe(0);
     const getPixels = (group: Group) => {
       const firstPart = group.children[0] as Mesh;
       return (firstPart.material as MeshStandardMaterial).map?.image.data;
     };
+    const quiet = a.build({ kind: 'floor', variant: 1, farLeft: false, farRight: false, quiet: true });
+    expect(((quiet.children[1] as Mesh).material as MeshStandardMaterial).map?.image.data).not.toEqual(getPixels(bed));
     expect(getPixels(bed)).toEqual(getPixels(b.build({ kind: 'floor', variant: 2, farLeft: false, farRight: true })));
-    for (const prop of ['medicineCabinet', 'IVStand', 'surgicalTray', 'bandageRoll', 'driedFlowers'] as const) {
+    for (const prop of ['medicineCabinet', 'IVStand', 'surgicalTray', 'bandageRoll', 'driedFlowers', 'windowDrape', 'nightstandCandle'] as const) {
       expect(a.build({ kind: 'prop', prop }).children.length).toBeGreaterThan(2);
     }
     a.dispose();

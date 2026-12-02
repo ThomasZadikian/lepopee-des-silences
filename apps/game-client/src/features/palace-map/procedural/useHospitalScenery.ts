@@ -1,5 +1,5 @@
 import { onMounted, watch, type Ref } from 'vue';
-import type { SpriteKey } from '../composables/useTerrainSprites';
+import type { HospitalSpriteKey } from './hospitalScene';
 import type { createHospitalSprites } from './bakeHospitalSprites';
 
 export function useHospitalScenery(theme: Readonly<Ref<string>>, repaint: () => void) {
@@ -23,5 +23,5 @@ export function useHospitalScenery(theme: Readonly<Ref<string>>, repaint: () => 
     }, { immediate: true });
   });
 
-  return (key: SpriteKey) => sprites?.getSprite(key) ?? null;
+  return (key: HospitalSpriteKey) => sprites?.getSprite(key) ?? null;
 }

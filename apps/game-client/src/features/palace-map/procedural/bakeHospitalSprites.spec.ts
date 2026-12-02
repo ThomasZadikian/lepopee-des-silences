@@ -50,11 +50,23 @@ describe('hospital sprite cache', () => {
     expect(sprites.getSprite({ ...tile, elevation: 2 })).not.toBeNull();
     expect(sprites.getSprite({ ...tile, theme: 'room.halldentree' })).toBeNull();
     expect(renderer.setSize).toHaveBeenCalledTimes(2);
-    expect(renderer.render).toHaveBeenCalledTimes(3);
-    expect(drawImage).toHaveBeenCalledTimes(3);
+    expect(sprites.getSprite({ kind: 'actor', theme: 'room.hopital', figureId: 'porteur', variant: 0, elevation: 0 }))
+      .toMatchObject({ width: 256, height: 640 });
+    expect(renderer.render).toHaveBeenCalledTimes(4);
+    expect(drawImage).toHaveBeenCalledTimes(4);
     sprites.dispose();
     expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
     expect(sprites.getSprite(bed)).toBeNull();
+  });
+
+  it('reuses the calmer tile while preserving the window as a separate recipe', () => {
+    const sprites = createHospitalSprites()!;
+    const quiet = { ...tile, quiet: true, cliffFarLeft: true };
+    const corridor = sprites.getSprite({ ...quiet, surfaceSeed: 0 });
+    expect(sprites.getSprite({ ...quiet, surfaceSeed: 4 })).toBe(corridor);
+    expect(sprites.getSprite({ ...quiet, wardWindow: 'left' })).not.toBe(corridor);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    sprites.dispose();
   });
 
   it('returns control to Canvas after context loss or render failure', () => {

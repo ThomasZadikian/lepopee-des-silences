@@ -57,6 +57,8 @@ import CombatItemMenu from './CombatItemMenu.vue';
 import { skillsApi } from '../../party/api/skillsApi';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
+import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
+import { renderHospitalCombatant } from '../../palace-map/procedural/hospitalCombatant';
 import {
   FLOAT_MS,
   FLOAT_RISE_PX,
@@ -199,6 +201,7 @@ const battlefield = computed(() => store.combat?.battlefield ?? null);
 const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
+const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
 // Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
@@ -1149,6 +1152,10 @@ function buildCombatantPlan(now: number) {
       const liftElevation = elevationAtFractional(at.x, at.y);
       const { screenX, screenY } = projectBattlePoint(at.x, at.y);
 
+      const hospitalFigure = renderHospitalCombatant(
+        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation,
+      );
+
       return {
         unit,
         elevation,
@@ -1157,7 +1164,7 @@ function buildCombatantPlan(now: number) {
         screenY,
         // À défaut de figure peinte, la silhouette que le Palais emploie déjà sur sa carte
         // d'exploration pour cette même créature.
-        sprite: combatantSprite(
+        sprite: hospitalFigure ?? combatantSprite(
           unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
         ) ?? getSprite({
           kind: 'prop',

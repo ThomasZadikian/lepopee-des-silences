@@ -53,7 +53,7 @@ it('composes hospital furniture and ordinary floors without replacing the node l
   frame!(0);
   expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'floor', theme: 'room.hopital' }));
   expect(getHospitalSprite).toHaveBeenCalledWith({ kind: 'prop', theme: 'room.hopital', prop: 'cot' });
-  expect(getHospitalSprite).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'actor' }));
+  expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'actor', figureId: 'porteur', theme: 'room.hopital' }));
   expect(getHospitalSprite.mock.calls.filter(([key]) => key.kind === 'floor')).toHaveLength(8);
   expect(drawImage).toHaveBeenCalledWith(sprite, expect.any(Number), expect.any(Number),
     expect.any(Number), expect.any(Number));

@@ -4,16 +4,24 @@ import {
   SRGBColorSpace, Vector3, type BufferGeometry,
 } from 'three';
 import type { SpriteKey } from '../composables/useTerrainSprites';
+import { isHospitalFigureId } from './hospitalCharacters';
 
 export const HOSPITAL_ROOM = 'room.hopital';
-const FURNITURE = ['cot', 'medicineCabinet', 'IVStand', 'surgicalTray', 'bandageRoll', 'driedFlowers'] as const;
+const FURNITURE = ['cot', 'medicineCabinet', 'IVStand', 'surgicalTray', 'bandageRoll', 'driedFlowers',
+  'windowDrape', 'nightstandCandle'] as const;
 type Furniture = typeof FURNITURE[number];
+export type HospitalSpriteKey = SpriteKey & { theme?: string; wardWindow?: 'left' | 'right'; quiet?: boolean };
 export type HospitalRecipe =
-  | { kind: 'floor'; variant: number; farLeft: boolean; farRight: boolean }
-  | { kind: 'prop'; prop: Furniture };
+  | { kind: 'floor'; variant: number; farLeft: boolean; farRight: boolean;
+      window?: 'left' | 'right'; quiet?: true }
+  | { kind: 'prop'; prop: Furniture }
+  | { kind: 'actor'; figureId: string; variant: number };
 
-export function hospitalRecipe(key: SpriteKey): HospitalRecipe | null {
-  if (!('theme' in key) || key.theme !== HOSPITAL_ROOM) return null;
+export function hospitalRecipe(key: HospitalSpriteKey): HospitalRecipe | null {
+  if (key.theme !== HOSPITAL_ROOM) return null;
+  if (key.kind === 'actor' && isHospitalFigureId(key.figureId)) {
+    return { kind: 'actor', figureId: key.figureId, variant: Math.abs(key.variant % 3) };
+  }
   if (key.kind === 'prop' && (FURNITURE as readonly string[]).includes(key.prop)) {
     return { kind: 'prop', prop: key.prop as Furniture };
   }
@@ -22,15 +30,19 @@ export function hospitalRecipe(key: SpriteKey): HospitalRecipe | null {
       || (key.surface && key.surface !== 'clinic')) return null;
   const seed = key.surfaceSeed ?? 0;
   return { kind: 'floor', variant: ((seed % 5) + 5) % 5,
-    farLeft: !!key.cliffFarLeft, farRight: !!key.cliffFarRight };
+    farLeft: !!key.cliffFarLeft, farRight: !!key.cliffFarRight,
+    ...((key.wardWindow === 'left' && key.cliffFarLeft) || (key.wardWindow === 'right' && key.cliffFarRight)
+      ? { window: key.wardWindow } : {}),
+    ...(key.quiet ? { quiet: true as const } : {}) };
 }
 
-type Surface = 'stone' | 'wall' | 'enamel' | 'iron' | 'linen' | 'wood' | 'glass' | 'leaf';
+type Surface = 'stone' | 'quietStone' | 'wall' | 'enamel' | 'iron' | 'linen' | 'wood' | 'glass' | 'leaf' | 'curtain' | 'bulb' | 'window';
 const surfaces: Record<Surface, [number, number, number]> = {
-  stone: [0x89958e, .62, .05], wall: [0x687d75, .88, 0],
+  stone: [0x89958e, .62, .05], quietStone: [0x929e97, .68, .01], wall: [0x687d75, .88, 0],
   enamel: [0xc1ba9f, .43, .14], iron: [0x676f6c, .39, .55],
   linen: [0xdad1aa, .92, 0], wood: [0x80563c, .75, .02],
   glass: [0x678e88, .29, .15], leaf: [0x6a5938, .83, 0],
+  curtain: [0x41665b, .94, 0], bulb: [0xebc19b, .49, 0], window: [0x77aeae, .29, .1],
 };
 
 /** A tileable, deterministic two-scale material. No input image is decoded. */
@@ -58,11 +70,16 @@ function materialPixels() {
 
 export function makeHospitalKit() {
   const pixels = materialPixels();
-  const texture = new DataTexture(pixels, 64, 64, RGBAFormat);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.minFilter = texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
+  function makeTexture(data: Uint8Array) {
+    const t = new DataTexture(data, 64, 64, RGBAFormat);
+    t.colorSpace = SRGBColorSpace;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.minFilter = t.magFilter = LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
+  const texture = makeTexture(pixels);
+  const calm = makeTexture(pixels.map((x, i) => i % 4 === 3 ? 255 : Math.round(211 + (x - 211) * .32)));
 
   const materials = new Map<string, MeshStandardMaterial>();
   const geometries = new Map<string, BufferGeometry>();
@@ -80,6 +97,14 @@ export function makeHospitalKit() {
   geometries.set('box', box);
   geometries.set('tube', cylinder);
   geometries.set('blanket', blanket);
+  const curtain = new PlaneGeometry(1, 1, 36, 16);
+  const curtainVertices = curtain.attributes.position;
+  for (let i = 0; i < curtainVertices.count; i++) {
+    const x = curtainVertices.getX(i), y = curtainVertices.getY(i);
+    curtainVertices.setZ(i, .030 * Math.cos(x * 43) + .008 * Math.cos(x * 72 + y * 4));
+  }
+  curtain.computeVertexNormals();
+  geometries.set('curtain', curtain);
 
   function material(surface: Surface, variant = 0) {
     const key = surface + ':' + variant;
@@ -87,7 +112,9 @@ export function makeHospitalKit() {
     if (!m) {
       const [color, roughness, metalness] = surfaces[surface];
       m = new MeshStandardMaterial({ color: new Color(color).multiplyScalar(1 + variant * .042),
-        map: texture, roughness, metalness });
+        map: surface === 'quietStone' ? calm : texture, roughness, metalness,
+        ...(surface === 'bulb' ? { emissive: 0xd98036, emissiveIntensity: .95 } : {}),
+        ...(surface === 'window' ? { emissive: 0x5baab4, emissiveIntensity: .54 } : {}) });
       materials.set(key, m);
     }
     return m;
@@ -111,26 +138,30 @@ export function makeHospitalKit() {
     const mesh = part(g, cylinder, m, center.x, center.y, center.z, r, axis.length(), r);
     mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
   }
-  function wall(g: Group, left: boolean) {
+  function wall(g: Group, perpendicular: boolean, hasWindow: boolean) {
     const w = new Group();
-    // Raised skirting, faïence panels, trim and plaster are separate geometry.
-    block(w, 'wall', 0, .30, -.48, 1.01, .59, .08);
+    // Only the two back planes are tall enough to enclose the room. Foreground stays cut away.
+    block(w, 'wall', 0, .404, -.48, 1.01, .79, .08);
     block(w, 'iron', 0, .034, -.424, 1.01, .068, .038);
     for (let i = 0; i < 4; i++) block(w, 'stone', -.375 + i * .25, .156, -.43, .237, .184, .033, i);
     block(w, 'enamel', 0, .265, -.420, 1.01, .026, .045);
-    block(w, 'wall', 0, .607, -.48, 1.02, .040, .098, 2);
-    // Flatten the sub-assembly to meshes; the camera can use one consistent space for either edge.
-    if (left) w.rotation.y = Math.PI / 2;
-    w.updateMatrixWorld(true);
-    for (const mesh of [...w.children]) g.attach(mesh);
+    block(w, 'wall', 0, .804, -.48, 1.02, .036, .098, 2);
+    if (hasWindow) {
+      block(w, 'iron', 0, .556, -.426, .55, .35, .038);
+      for (const x of [-.137, .137]) block(w, 'window', x, .555, -.402, .23, .266, .018);
+      block(w, 'enamel', 0, .387, -.378, .58, .039, .107);
+    }
+    if (perpendicular) w.rotation.y = Math.PI / 2;
+    g.add(w);
   }
   function floor(g: Group, r: Extract<HospitalRecipe, {kind: 'floor'}>) {
     block(g, 'wall', 0, -.051, 0, 1, .10, 1);
-    // Narrow dark joint and a slightly raised rim give each tile a lit edge.
-    block(g, 'stone', 0, -.011, 0, .972, .033, .972, r.variant);
-    block(g, 'stone', 0, .009, 0, .932, .013, .932, r.variant);
-    if (r.farLeft) wall(g, true);
-    if (r.farRight) wall(g, false);
+    const surface = r.quiet ? 'quietStone' : 'stone';
+    const variant = r.quiet ? 1 : r.variant;
+    block(g, surface, 0, -.011, 0, .972, .033, .972, variant);
+    block(g, surface, 0, .009, 0, .932, .013, .932, variant);
+    if (r.farLeft) wall(g, true, r.window === 'left');
+    if (r.farRight) wall(g, false, r.window === 'right');
   }
   function furniture(g: Group, prop: Furniture) {
     switch (prop) {
@@ -187,6 +218,24 @@ export function makeHospitalKit() {
           bar(g, 'wood', [x, r, z + .060], [x, r, z + .063], r * .34);
         }
         break;
+      case 'windowDrape': {
+        for (const x of [-.30, .30]) {
+          bar(g, 'iron', [x, .018, -.18], [x, .77, -.18], .016);
+          bar(g, 'iron', [x, .027, -.25], [x, .027, -.06], .022);
+        }
+        bar(g, 'enamel', [-.30, .769, -.18], [.30, .769, -.18], .019);
+        part(g, curtain, 'curtain', 0, .454, -.163, .585, .590, 1);
+        part(g, curtain, 'curtain', 0, .454, -.187, .585, .590, -1).rotation.y = Math.PI;
+        break;
+      }
+      case 'nightstandCandle':
+        block(g, 'wood', 0, .18, 0, .32, .32, .27);
+        block(g, 'enamel', 0, .354, 0, .34, .043, .29);
+        block(g, 'iron', 0, .241, .14, .12, .025, .04);
+        bar(g, 'iron', [0, .38, 0], [0, .61, 0], .022);
+        bar(g, 'bulb', [0, .568, 0], [0, .63, 0], .060);
+        block(g, 'enamel', 0, .655, 0, .173, .061, .165);
+        break;
       case 'driedFlowers':
         bar(g, 'glass', [0, .013, 0], [0, .18, 0], .055);
         for (const [x, y, z] of [[-.08, .35, .02], [.044, .41, -.061], [.091, .31, .035], [-.025, .42, .03]]) {
@@ -197,7 +246,7 @@ export function makeHospitalKit() {
     }
   }
   return {
-    build(r: HospitalRecipe): Group {
+    build(r: Exclude<HospitalRecipe, { kind: 'actor' }>): Group {
       const g = new Group();
       if (r.kind === 'floor') floor(g, r);
       else furniture(g, r.prop);
@@ -205,6 +254,7 @@ export function makeHospitalKit() {
     },
     dispose() {
       texture.dispose();
+      calm.dispose();
       for (const material of materials.values()) material.dispose();
       for (const g of geometries.values()) g.dispose();
     },

@@ -5,8 +5,8 @@ import {
 import {
   GROUND_ANCHOR_RATIO, PROP_GROUND_ANCHOR_RATIO, PROP_SPRITE_H, SPRITE_H, SPRITE_W,
 } from '../composables/tilecraft';
-import type { SpriteKey } from '../composables/useTerrainSprites';
-import { hospitalRecipe, makeHospitalKit } from './hospitalScene';
+import { hospitalRecipe, makeHospitalKit, type HospitalSpriteKey } from './hospitalScene';
+import { makeHospitalCharacters } from './hospitalCharacters';
 
 /** Bake the small, bounded set of recipes once, then let the existing map composite them. */
 export function createHospitalSprites() {
@@ -25,6 +25,7 @@ export function createHospitalSprites() {
   renderer.shadowMap.type = PCFShadowMap;
 
   const kit = makeHospitalKit();
+  const characters = makeHospitalCharacters();
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, .01, 20);
   // 45-degree yaw, 30-degree elevation: ground projects to the existing 2:1 diamonds.
@@ -51,17 +52,18 @@ export function createHospitalSprites() {
   function onLost() { unusable = true; }
   view.addEventListener('webglcontextlost', onLost);
 
-  function getSprite(key: SpriteKey): HTMLCanvasElement | null {
+  function getSprite(key: HospitalSpriteKey): HTMLCanvasElement | null {
     if (unusable) return null;
     const r = hospitalRecipe(key);
     if (!r) return null;
-    const id = r.kind === 'prop' ? r.prop : [r.variant, r.farLeft, r.farRight].join(':');
+    const id = r.kind === 'actor' ? `${r.figureId}:${r.variant}` : r.kind === 'prop' ? r.prop
+      : [r.quiet ? 'quiet' : r.variant, r.farLeft, r.farRight, r.window].join(':');
     const cached = cache.get(id);
     if (cached) return cached;
 
-    const prop = r.kind === 'prop';
-    const width = SPRITE_W, height = prop ? PROP_SPRITE_H : SPRITE_H;
-    const anchor = (prop ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO) * height;
+    const tall = r.kind !== 'floor';
+    const width = SPRITE_W, height = tall ? PROP_SPRITE_H : SPRITE_H;
+    const anchor = (tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO) * height;
     const pixelsPerUnit = width / Math.SQRT2;
     const scale = 2;
     camera.left = -width / (2 * pixelsPerUnit);
@@ -78,14 +80,16 @@ export function createHospitalSprites() {
     canvas.height = height * scale;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    const mesh = kit.build(r);
+    const mesh = r.kind === 'actor' ? characters.build(r.figureId, r.variant) : kit.build(r);
+    if (!mesh) return null;
+    if (r.kind === 'actor') mesh.scale.setScalar(.68);
     scene.add(mesh);
     try {
-      if (prop) {
+      if (tall) {
         ctx.save();
         ctx.scale(scale, scale * .46);
         const y = anchor / .46;
-        const glow = ctx.createRadialGradient(width / 2, y, 0, width / 2, y, r.prop === 'cot' ? 45 : 32);
+        const glow = ctx.createRadialGradient(width / 2, y, 0, width / 2, y, r.kind === 'prop' && r.prop === 'cot' ? 45 : 32);
         glow.addColorStop(0, 'rgba(0,0,0,0.43)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
@@ -112,6 +116,7 @@ export function createHospitalSprites() {
       cache.clear();
       keyLight.shadow.dispose();
       kit.dispose();
+      characters.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },
