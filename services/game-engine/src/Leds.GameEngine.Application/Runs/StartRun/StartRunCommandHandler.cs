@@ -4,6 +4,7 @@ using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Catalog.Contracts;
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
@@ -105,7 +106,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var initialRoom = authoredRoom ?? (request.Mode == RunMode.DeveloperSandbox
             ? await _runGenerator.GenerateInitialRoomForWorldAsync(seed, "developer-island", cancellationToken)
             : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken));
-        var emotionalAffinityMatrix = ToDomainMatrix(
+        var emotionalAffinityMatrix = EmotionalAffinityMatrixProjection.ToDomain(
             await _catalogContentGateway.GetEmotionalAffinityMatrixAsync(cancellationToken));
         var characterDefinitions = (await _catalogContentGateway
                 .ListCharacterCombatDefinitionsAsync(cancellationToken))
@@ -368,21 +369,5 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             await _runRepository.AddAsync(run, cancellationToken);
 
         return new StartRunResponse(RunDto.FromDomain(run));
-    }
-
-    private static EmotionalAffinityMatrixSnapshot ToDomainMatrix(
-        CatalogEmotionalAffinityMatrixSnapshot source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return EmotionalAffinityMatrixSnapshot.Create(
-            source.Version,
-            source.Rules.Select(rule => new EmotionalAffinityRuleSnapshot(
-                EmotionalTypeCode.ParseRequired(rule.AttackingRegister, "Affinity attacking register"),
-                EmotionalTypeCode.ParseRequired(rule.DefendingRegister, "Affinity defending register"),
-                Enum.TryParse<DamageEffectiveness>(rule.Outcome, true, out var outcome)
-                    ? outcome
-                    : throw new InvalidOperationException(
-                        $"Catalog affinity outcome '{rule.Outcome}' is invalid."),
-                rule.Multiplier)));
     }
 }

@@ -21,11 +21,11 @@ const base: WaySnapshot = {
 const finished: WaySnapshot = {
   ...base, isComplete: true, currentNodeId: 'finish', choices: [],
   resources: { fragments: 0, indices: 2, marques: 0 },
-  visits: [{ nodeId: 'archive', title: 'Les Archives', text: 'Deux indices.', delta: { fragments: 0, indices: 2, marques: 0 } }],
+  visits: [{ nodeId: 'archive', pathToken: 'archive', event: { eventType: 'Memory', title: 'Fragment de Mémoire', description: 'Un souvenir.' }, title: 'Les Archives', text: 'Deux indices.', delta: { fragments: 0, indices: 2, marques: 0 } }],
 };
 
 function setup() {
-  return mount(InfiniteWayPage, { global: { stubs: ['RouterLink'] } });
+  return mount(InfiniteWayPage, { global: { stubs: ['RouterLink', 'PalaceProjection'] } });
 }
 
 describe('Infinite Way', () => {
@@ -58,11 +58,27 @@ describe('Infinite Way', () => {
     await wrapper.get('.choices button').trigger('click');
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('Moteur indisponible');
-    expect(wrapper.get('.depth').text()).toContain('0 / 5');
+    expect(wrapper.get('.depth').text()).toContain('0 / 7');
     await wrapper.get('.choices button').trigger('click');
     await flushPromises();
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Traversée terminée');
+  });
+
+  it('offers the event choices before showing the next branches', async () => {
+    const pending: WaySnapshot = {
+      ...finished, isComplete: false, pendingEvent: {
+        nodeId: 'archive', choices: [{ choiceId: 'listen', label: 'Écouter', consequencePreview: 'Un souvenir.' }],
+      },
+    };
+    vi.mocked(loadInfiniteWay).mockResolvedValueOnce(pending).mockResolvedValueOnce(finished);
+    const wrapper = setup();
+    await flushPromises();
+    expect(wrapper.get('.event-label').text()).toContain('Fragment de Mémoire');
+    expect(wrapper.find('[aria-label="Choix suivants"]').exists()).toBe(false);
+    await wrapper.get('.event-choices button').trigger('click');
+    await flushPromises();
+    expect(loadInfiniteWay).toHaveBeenNthCalledWith(2, 17, ['archive~listen']);
   });
 
   it('replays the same seed or requests a new one without carrying progress', async () => {

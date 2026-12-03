@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using Leds.GameEngine.Application.Events.ResolveNodeEvent;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 
@@ -6,7 +9,7 @@ namespace Leds.GameEngine.Api.DevTools;
 
 public static class InfiniteWayEndpointRouteBuilderExtensions
 {
-    private const int MaxPathQueryLength = 180;
+    private const int MaxPathQueryLength = 280;
 
     public static void MapInfiniteWayPrototype(this WebApplication app)
     {
@@ -15,13 +18,18 @@ public static class InfiniteWayEndpointRouteBuilderExtensions
             app.MapGet("/api/dev/v2/infinite-way", Replay);
     }
 
-    private static IResult Replay(int? seed, string? path, ISeededRandomFactory randomFactory)
+    private static async Task<IResult> Replay(
+        int? seed, string? path, ISeededRandomFactory randomFactory,
+        INodeEventResolverDispatcher eventDispatcher, ICatalogContentGateway catalog,
+        CancellationToken cancellationToken)
     {
         if (path is { Length: > MaxPathQueryLength } || (path is { Length: > 0 } && seed is null))
-            return Results.BadRequest(new { message = "Indique une graine et un chemin de cinq étapes maximum." });
+            return Results.BadRequest(new { message = "Indique une graine et un chemin de sept étapes maximum." });
 
         var steps = string.IsNullOrEmpty(path) ? Array.Empty<string>() : path.Split(',');
-        var snapshot = new InfiniteWayPrototype(randomFactory).Replay(
+        var matrix = EmotionalAffinityMatrixProjection.ToDomain(
+            await catalog.GetEmotionalAffinityMatrixAsync(cancellationToken));
+        var snapshot = new InfiniteWayPrototype(randomFactory, eventDispatcher, matrix).Replay(
             seed ?? RandomNumberGenerator.GetInt32(1, int.MaxValue), steps);
 
         return snapshot is null
