@@ -50,3 +50,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut));
 .palace-journal-button:disabled { opacity: 0.6; cursor: default; }
 .palace-journal-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 </style>
+
+<style scoped>
+.palace-journal-button {
+  background: #172121f5;
+  color: #eef4ea;
+  border-color: #60777188;
+  border-radius: 0.45rem;
+}
+.palace-journal-button:focus-visible { outline-color: #c1eeb7; }
+.palace-journal-button kbd {
+  color: #c1eeb7;
+  border: 1px solid #9fb99b71;
+  border-radius: 0.24rem;
+  padding: 0.12rem 0.24rem;
+}
+</style>

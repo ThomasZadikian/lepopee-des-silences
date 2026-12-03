@@ -436,3 +436,27 @@ function goToNextPage() {
 }
 
 </style>
+
+<style scoped>
+/* Signal : atlas sombre; aucun changement aux données ou aux actions du carnet. */
+.jm-backdrop::backdrop { background: #0c1519cf; }
+.jm-panel {
+  --ink: #eef2e8;
+  --ink-2: #dce5db;
+  --ink-4: #acc0b6;
+  --mint-dim: #c1eeb7;
+  --panel-2: #253332;
+  --line: #57716a;
+  --line-soft: #57716a78;
+  border-color: var(--line);
+  background: #182322;
+}
+.jm-atlas { background: #1d2b29; }
+.jm-title { font-style: normal; font-size: clamp(1.65rem, 3.2vw, 2.45rem); letter-spacing: -0.035em; }
+.jm-route button[aria-current="true"], .jm-shelves button[aria-pressed="true"], .jm-pin[aria-pressed="true"] {
+  border-color: var(--mint-dim);
+  background: #344c43;
+  color: var(--ink);
+}
+.jm-panel button:focus-visible { outline-color: var(--mint-dim); }
+</style>

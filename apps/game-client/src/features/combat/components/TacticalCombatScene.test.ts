@@ -168,9 +168,17 @@ it('composites baked floors and blocking furniture with the battlefield geometry
     const floorHeights = drawImage.mock.calls.filter(([source]) => source === tile).map((args) => args[4]);
     expect(new Set(floorHeights).size).toBe(2); // back wall uses tall anchor; ordinary floor uses short
     expect(drawImage.mock.calls.find(([source]) => source === obstacle)?.[4]).toBe(Math.max(...floorHeights));
-    bake.mockReturnValue(null);
+    bake.mockClear();
     drawImage.mockClear();
     frame!(700);
+    expect(bake).not.toHaveBeenCalled(); // no sprite resolution for an unchanged plan
+    expect(drawImage.mock.calls.some(([source]) => source === tile)).toBe(true); // pixels still animate/paint
+
+    bake.mockReturnValue(null);
+    drawImage.mockClear();
+    const invalidateSprites = vi.mocked(useHospitalScenery).mock.calls.at(-1)?.[1];
+    invalidateSprites?.();
+    expect(bake).toHaveBeenCalled();
     expect(drawImage.mock.calls.length).toBeGreaterThan(5);
     expect(drawImage.mock.calls.some(([source]) => source === tile || source === obstacle)).toBe(false);
   } finally {

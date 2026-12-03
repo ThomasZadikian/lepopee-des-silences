@@ -1864,3 +1864,41 @@ function toggleInfoCollapsed() {
   font-size: 0.85rem;
 }
 </style>
+
+<style scoped>
+/* Signal : l’exploration conserve ses interactions; le décor reste le point focal. */
+.tgrid__room-tab {
+  padding: 0.38rem 0.65rem;
+  background: #192422f2;
+  border: 1px solid #60777188;
+  border-radius: 0.42rem;
+}
+.tgrid__room-tab .es-kicker {
+  color: #eef4ea;
+  font: 650 0.81rem/1.1 var(--font-body, system-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tgrid__nearby-action {
+  border-color: #9fb99b;
+  border-radius: 0.45rem;
+  background: #172121f5;
+  color: #eef4ea;
+  box-shadow: 0 4px 11px #0005;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.tgrid__nearby-action:hover, .tgrid__nearby-action:focus-visible {
+  border-color: #c1eeb7;
+  outline-color: #c1eeb7;
+  background: #263c34;
+}
+.tgrid__nearby-action kbd {
+  border: 1px solid #9fb99b71;
+  border-radius: 0.24rem;
+  padding: 0.12rem 0.24rem;
+  color: #c1eeb7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tgrid__nearby-action { transition: none; }
+}
+</style>

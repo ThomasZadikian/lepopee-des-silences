@@ -71,6 +71,8 @@ export type CombatCameraCue = {
   actorY: number;
   targetX?: number;
   targetY?: number;
+  skillKey?: string;
+  area?: ReadonlyArray<{ x: number; y: number }>;
 };
 
 export type WalkAnimation = {
@@ -87,7 +89,6 @@ export type Telegraph = {
 };
 
 type SortAnimator = (sort: PendingSort) => Promise<void>;
-type SceneTransitionWaiter = () => Promise<void>;
 type CameraAnimator = (cue: CombatCameraCue) => Promise<void>;
 
 const ALLY_HIT_COLOR = '#ff8f7a';
@@ -136,7 +137,6 @@ export function useCombatPlayback() {
   let impactSeq = 0;
   let timers: ReturnType<typeof globalThis.setTimeout>[] = [];
   let sortAnimator: SortAnimator | null = null;
-  let sceneTransitionWaiter: SceneTransitionWaiter | null = null;
   let cameraAnimator: CameraAnimator | null = null;
 
   const wait = (ms: number) =>
@@ -166,10 +166,6 @@ export function useCombatPlayback() {
 
   function setSortAnimator(animator: SortAnimator | null) {
     sortAnimator = animator;
-  }
-
-  function setSceneTransitionWaiter(waiter: SceneTransitionWaiter | null) {
-    sceneTransitionWaiter = waiter;
   }
 
   function setCameraAnimator(animator: CameraAnimator | null) {
@@ -345,6 +341,7 @@ export function useCombatPlayback() {
       actorId: event.actorId,
       actorX: position.x,
       actorY: position.y,
+      area: event.kind === 'Move' ? event.path : undefined,
     });
   }
 
@@ -355,6 +352,10 @@ export function useCombatPlayback() {
     if (!cameraAnimator) return;
     if (typeof event.targetX !== 'number' || typeof event.targetY !== 'number') return;
 
+    const area = new Map<string, { x: number; y: number }>();
+    for (const { x, y } of [...(event.telegraphCells ?? []), ...event.impacts]) {
+      area.set(`${x},${y}`, { x, y });
+    }
     await cameraAnimator({
       kind: 'action',
       actorId: event.actorId,
@@ -362,6 +363,8 @@ export function useCombatPlayback() {
       actorY: position.y,
       targetX: event.targetX,
       targetY: event.targetY,
+      skillKey: event.kind === 'Skill' ? event.skillKey ?? undefined : undefined,
+      area: [...area.values()],
     });
   }
 
@@ -421,27 +424,17 @@ export function useCombatPlayback() {
     isPlaying.value = true;
 
     try {
-      // Le HUD finit d'abord sa transition. La caméra ne commence qu'ensuite.
-      if (sceneTransitionWaiter) await sceneTransitionWaiter();
-
       for (const event of events) {
         const actorIsAlly = allyIds.has(event.actorId);
         const actorChanged = event.actorId !== previousActorId;
         const actorPos = actorPosition(event, settledPositions);
+        const hasActionTarget = (event.kind === 'Skill' || event.kind === 'Item')
+          && typeof event.targetX === 'number' && typeof event.targetY === 'number';
 
-        // Un même tour peut être découpé en plusieurs événements (Move puis Skill/Item).
-        // La caméra ne doit pas rejouer un recentrage sur le même acteur entre ces deux morceaux :
-        // elle continue depuis la position atteinte pendant la marche. On ne recentre donc
-        // l'acteur qu'au premier événement de sa séquence.
-        if (actorChanged) await cueActor(event, actorPos);
-
-        // Pour un geste adverse, la caméra cadre l'acteur + sa cible AVANT le télégraphe : la
-        // zone annoncée doit forcément être visible pendant son temps de lecture. Le joueur,
-        // lui, n'a pas besoin de télégraphe sur l'ordre qu'il vient de donner ; son cadrage
-        // d'action se fera juste avant le FX plus bas.
-        if (!actorIsAlly && (event.kind === 'Skill' || event.kind === 'Item')) {
-          await cueAction(event, actorPos);
-        }
+        // Un sort ciblé cadre lanceur, cible et zone en un seul geste. Un déplacement
+        // prépare le trajet juste avant sa télégraphie, sans refaire un plan sur l'acteur.
+        if (hasActionTarget) await cueAction(event, actorPos);
+        else if (actorChanged || event.kind === 'Move') await cueActor(event, actorPos);
         if (!actorIsAlly && event.kind !== 'Tick') await announce(event);
         previousActorId = event.actorId;
 
@@ -486,11 +479,6 @@ export function useCombatPlayback() {
           actionBanner.value = event.skillName
             ? `${event.actorName} — ${event.skillName}`
             : event.actorName;
-
-          // Pour le joueur, la cible n'a pas encore été cadrée (pas de télégraphe allié) :
-          // on place donc la caméra entre acteur et cible maintenant. Pour l'adversaire, ce
-          // cadrage a déjà été attendu avant le télégraphe et ne doit surtout pas être rejoué.
-          if (actorIsAlly) await cueAction(event, actorPos);
 
           // 1) animation du sort, seule ;
           // 2) impacts/chiffres ; leur temps de lisibilité englobe le settle ;
@@ -567,7 +555,6 @@ export function useCombatPlayback() {
     pruneFloats,
     pruneImpacts,
     setSortAnimator,
-    setSceneTransitionWaiter,
     setCameraAnimator,
     play,
     pinBefore,

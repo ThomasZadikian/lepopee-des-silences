@@ -6,7 +6,7 @@
  * dans l'ordre de profondeur ; l'Hôpital fournit des sprites procéduraux Three.js.
  * Seuls le bandeau d'initiative et la barre d'action restent du DOM.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import {
   GROUND_ANCHOR_RATIO,
@@ -35,7 +35,6 @@ import {
   drawFireFx,
   drawStarFx,
   themeLabel,
-  RISK_TIERS,
   ALLY_RIM,
   ENEMY_RIM,
 } from '../../palace-map/composables/tilecraft';
@@ -47,6 +46,7 @@ import {
   reachableCellsFrom,
   reachableCellsWithPathsFrom,
   type BattleCell,
+  type BattleDrawPlanEntry,
 } from '../composables/useTacticalBattlePlan';
 import StatusEffectToken from '../../../shared/components/StatusEffectToken.vue';
 import SkillDetailModal from '../../../shared/components/SkillDetailModal.vue';
@@ -59,6 +59,7 @@ import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
 import { createObstacleMist, makeBattleAtmosphere, paintBattleDepth } from '../composables/battleAtmosphere';
 import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables/hospitalBattleScenery';
+import { createCombatTerrainCache, mergeCombatDrawOrder } from '../composables/combatTerrainCache';
 import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
 import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
 import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
@@ -73,7 +74,14 @@ import {
   type PendingSort,
 } from '../composables/useCombatPlayback';
 import { fallbackSortId, sortIdForSkillKey, useSortEffects } from '../composables/useSortEffects';
-import { useCombatCamera } from '../composables/useCombatCamera';
+import {
+  COMBAT_DEFAULT_ZOOM,
+  fitCombatOverview,
+  frameCombatCamera,
+  useCombatCamera,
+  type CombatCameraPoint,
+  type CombatCameraViewport,
+} from '../composables/useCombatCamera';
 import { ticksToTurns } from '../constants/combatTime';
 import {
   tacticalSkillProfile,
@@ -94,6 +102,7 @@ const props = defineProps<{
   theme?: string;
   catalogRoomKey?: string;
   roomId?: string;
+  roomName?: string;
 }>();
 
 const emit = defineEmits<{
@@ -108,7 +117,6 @@ const { getSprite } = useTerrainSprites();
 const sortEffects = useSortEffects();
 
 const canvasEl = ref<HTMLCanvasElement | null>(null);
-const bottomEl = ref<HTMLElement | null>(null);
 const canvasSize = ref({ width: 0, height: 0 });
 const hoveredCell = ref<BattleCell | null>(null);
 const keyboardCell = ref<BattleCell | null>(null);
@@ -217,7 +225,13 @@ const battlefield = computed(() => store.combat?.battlefield ?? null);
 const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
-const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
+type TerrainItem = { kind: 'terrain'; entry: BattleDrawPlanEntry } & ReturnType<typeof resolveBattleTerrain>;
+const terrainCache = createCombatTerrainCache<BattleDrawPlanEntry, ReturnType<typeof buildHospitalBattleScenery>, TerrainItem>();
+let terrainSpriteRevision = 0;
+const getHospitalSprite = useHospitalScenery(roomTheme, () => {
+  terrainSpriteRevision += 1;
+  paintCanvas(0);
+});
 const hospitalBattle = computed(() => {
   const field = battlefield.value;
   return field && buildHospitalBattleScenery(roomTheme.value, {
@@ -226,86 +240,110 @@ const hospitalBattle = computed(() => {
 });
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
-// Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
-// la taille de l'arène. La caméra se recentre séquentiellement sur l'acteur, cadre l'action
-// avant un sort/objet et accompagne l'unité pendant sa marche.
+// Le HUD Signal recouvre la surface, sans la redimensionner. Ces réserves restent
+// stables même lorsqu'il s'efface pour le tour adverse ; ouvrir le journal seul
+// ne déplace jamais la caméra.
 const combatCameraController = useCombatCamera();
 const combatCamera = combatCameraController.camera;
-
-function centerCombatCamera(): void {
-  const field = battlefield.value;
-  if (!field) return;
-
-  combatCameraController.jumpTo(
-    (field.width - 1) / 2,
-    (field.height - 1) / 2,
-  );
-}
+const cameraInOverview = ref(false);
+const cameraControlsDisabled = computed(() =>
+  !battlefield.value || canvasSize.value.width <= 0 || canvasSize.value.height <= 0
+    || store.playback.isPlaying || store.isLoading,
+);
+const cameraViewport = computed<CombatCameraViewport>(() => ({
+  ...canvasSize.value,
+  topInset: 104,
+  bottomInset: 166,
+  sideInset: 24,
+  rightInset: combatLogOpen.value ? 310 : 24,
+}));
+let savedTacticalCamera: typeof combatCamera.value | null = null;
 
 function focusInitialCombatCamera(): void {
+  cameraInOverview.value = false;
+  savedTacticalCamera = null;
+  const field = battlefield.value;
+  if (!field) return;
   const active = store.activeCombatant;
-  if (active) {
-    combatCameraController.jumpTo(active.x, active.y);
-    return;
-  }
-
-  centerCombatCamera();
+  combatCameraController.jumpTo(
+    active?.x ?? (field.width - 1) / 2,
+    active?.y ?? (field.height - 1) / 2,
+    COMBAT_DEFAULT_ZOOM,
+  );
 }
 
-/**
- * Pont entre la chronologie métier et la caméra. `useCombatPlayback` attend cette Promise :
- * aucun télégraphe, sort ou impact ne peut donc commencer tant que le recentrage précédent
- * n'est pas terminé.
- */
-async function playCameraCue(cue: CombatCameraCue): Promise<void> {
-  if (cue.kind === 'actor') {
-    await combatCameraController.focusTo(cue.actorX, cue.actorY, {
-      instant: prefersReducedMotion,
-    });
+function fitCurrentBattlefield() {
+  const field = battlefield.value;
+  if (!field) return null;
+  const maxElevation = field.elevation.reduce((max, value) => Math.max(max, value), 0);
+  const reliefAtUnitScale = elevationLiftPx(maxElevation) / combatCamera.value.zoom;
+  return fitCombatOverview(cameraViewport.value, field.width, field.height, reliefAtUnitScale);
+}
+
+function toggleCameraOverview(): void {
+  if (cameraControlsDisabled.value) return;
+  if (cameraInOverview.value && savedTacticalCamera) {
+    const { camX, camY, zoom } = savedTacticalCamera;
+    cameraInOverview.value = false;
+    savedTacticalCamera = null;
+    combatCameraController.jumpTo(camX, camY, zoom);
     return;
   }
 
-  if (typeof cue.targetX !== 'number' || typeof cue.targetY !== 'number') return;
+  const fit = fitCurrentBattlefield();
+  if (!fit) return;
+  savedTacticalCamera = combatCamera.value;
+  cameraInOverview.value = true;
+  combatCameraController.jumpTo(fit.camX, fit.camY, fit.zoom);
+}
 
-  // Une action ne provoque PAS un deuxième recentrage systématique. Tant que la cible reste
-  // dans la zone de confort du viewport, la caméra demeure ancrée sur l'acteur — particulièrement
-  // important après un déplacement, où Move + Skill doivent se lire comme une seule séquence.
-  const width = canvasSize.value.width;
-  const height = canvasSize.value.height;
-  if (width <= 0 || height <= 0) return;
+function recenterCombatCamera(): void {
+  if (cameraControlsDisabled.value) return;
+  focusInitialCombatCamera();
+  const active = store.activeCombatant;
+  if (active) void frameUsefulCombatArea([combatantCameraPoint(active)]);
+}
 
-  const targetScreen = projectBattlePoint(cue.targetX, cue.targetY);
-  const safeLeft = width * 0.14;
-  const safeRight = width * 0.86;
-  const safeTop = height * 0.16;
-  const safeBottom = height * 0.84;
+function cameraPoint(cell: BattleCell): CombatCameraPoint {
+  const tile = cameraTileUnit(combatCamera.value);
+  const lift = elevationLiftPx(elevationAt(cell.x, cell.y));
+  return { ...cell, lift, halfWidth: tile.isoUnitX * 0.65, above: tile.isoUnitY * 0.65, below: tile.isoUnitY * 0.65 };
+}
 
-  const desiredX = clamp(targetScreen.screenX, safeLeft, safeRight);
-  const desiredY = clamp(targetScreen.screenY, safeTop, safeBottom);
-  const shiftScreenX = desiredX - targetScreen.screenX;
-  const shiftScreenY = desiredY - targetScreen.screenY;
+function combatantCameraPoint(cell: BattleCell): CombatCameraPoint {
+  return {
+    ...cameraPoint(cell),
+    lift: elevationLiftPx(elevationAtFractional(cell.x, cell.y)),
+    above: spriteDest.value.destW * 0.64,
+  };
+}
 
-  // Déjà visible : aucun mouvement caméra, donc aucune impression de « dézoom » entre
-  // déplacement et action.
-  if (Math.abs(shiftScreenX) < 0.5 && Math.abs(shiftScreenY) < 0.5) return;
+async function frameUsefulCombatArea(
+  primary: readonly CombatCameraPoint[],
+  extra: readonly CombatCameraPoint[] = [],
+): Promise<void> {
+  if (cameraInOverview.value) return;
+  const destination = frameCombatCamera(combatCamera.value, cameraViewport.value, primary, extra);
+  if (!destination) return;
+  await combatCameraController.focusTo(destination.camX, destination.camY, { instant: prefersReducedMotion });
+}
 
-  // Déplacement MINIMAL nécessaire pour ramener la cible dans la safe-zone. On inverse ici
-  // localement la projection isométrique : au lieu de viser le milieu acteur/cible (qui faisait
-  // passer la caméra par le centre de la carte), on conserve le cadrage courant et on ne le
-  // translate que de ce qui manque réellement pour voir la cible.
-  const { isoUnitX, isoUnitY } = cameraTileUnit(combatCamera.value);
-  if (isoUnitX <= 0 || isoUnitY <= 0) return;
-
-  const diffDelta = shiftScreenX / isoUnitX;       // ΔcamX - ΔcamY
-  const sumDelta = -shiftScreenY / isoUnitY;       // ΔcamX + ΔcamY
-  const deltaCamX = (diffDelta + sumDelta) / 2;
-  const deltaCamY = (sumDelta - diffDelta) / 2;
-
-  await combatCameraController.focusTo(
-    combatCamera.value.camX + deltaCamX,
-    combatCamera.value.camY + deltaCamY,
-    { instant: prefersReducedMotion },
-  );
+/** La chronologie attend ce cadrage, jamais l'animation de la barre d'actions. */
+async function playCameraCue(cue: CombatCameraCue): Promise<void> {
+  const actor = combatantCameraPoint({ x: cue.actorX, y: cue.actorY });
+  const area = (cue.area ?? []).filter(({ x, y }) => isFloorCell(x, y));
+  if (typeof cue.targetX !== 'number' || typeof cue.targetY !== 'number') {
+    await frameUsefulCombatArea([actor], area.map(cameraPoint));
+    return;
+  }
+  const target = combatantCameraPoint({ x: cue.targetX, y: cue.targetY });
+  const shape = cue.skillKey ? skillCatalog.value.get(cue.skillKey)?.tacticalAreaShape : undefined;
+  // Some abbreviated cues only name the target. For local area shapes, use the known
+  // visual footprint as a framing hint without changing the server's target/result.
+  if (shape === 'Cross' || shape === 'Diamond') {
+    area.push(...shapeCells(shape === 'Cross' ? 'cross' : 'diamond', cue.targetX, cue.targetY));
+  }
+  await frameUsefulCombatArea([actor, target], area.map(cameraPoint));
 }
 
 /**
@@ -1383,15 +1421,6 @@ function paintCanvas(timestamp: number) {
 
   const { destW, destH, propH } = spriteDest.value;
 
-  const tierKey = {
-    Calme: 'calm',
-    Tendu: 'tense',
-    Dangereux: 'grim',
-    Perilleux: 'grim',
-    Fatal: 'fatal',
-  }[store.combat?.riskTier ?? 'Calme'];
-  const tier = RISK_TIERS[tierKey] ?? RISK_TIERS.calm;
-
   // Ambiance (particules) : peinte ICI, avant la vignette et avant le terrain, pour qu'elle
   // fasse partie du "fond" désaturé — comme le ciel/décor, mais jamais les dalles ni les unités.
   if (!prefersReducedMotion) {
@@ -1403,7 +1432,7 @@ function paintCanvas(timestamp: number) {
   // Le voile de désaturation (drawCombatGrade) a été retiré : même désaturé seulement en arrière-
   // plan, il lisait comme un écart de qualité avec l'exploration. La difficulté du palier de
   // risque doit se lire ailleurs (particules, teintes d'ambiance...) plutôt que par un filtre
-  // global sur l'image — voir `tier.accent`/`tier.ambient`, déjà utilisés par drawAmbient.
+  // global sur l'image.
 
   const deploying = deployStartedAt.value !== null
     && (timestamp - deployStartedAt.value) < DEPLOY_DURATION_MS;
@@ -1418,8 +1447,6 @@ function paintCanvas(timestamp: number) {
   // epsilon selon la variante), il ne fallait pas les en sortir dans une passe "toujours
   // par-dessus" séparée : ça les faisait flotter au-dessus des piliers/blocs surélevés au lieu
   // d'être masquées par eux comme n'importe quel autre élément du décor.
-  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number] }
-    & ReturnType<typeof resolveBattleTerrain>;
   type CombatantItem = {
     kind: 'combatant';
     entry: (typeof combatantEntries)[number];
@@ -1428,22 +1455,22 @@ function paintCanvas(timestamp: number) {
     hpRatio: number;
     downed: boolean;
   };
-  type SceneItem = TerrainItem | CombatantItem;
 
   const scenery = hospitalBattle.value ?? null;
   const atmosphere = battleAtmosphere.value;
-  const items: SceneItem[] = drawPlan.value.map((entry) => ({
-    kind: 'terrain' as const,
+  const terrain = terrainCache.read(drawPlan.value, scenery, terrainSpriteRevision, (entry) => ({
+    kind: 'terrain',
     entry,
     ...resolveBattleTerrain(entry, scenery, getHospitalSprite, renderBattleAsset),
   }));
+  const units: CombatantItem[] = [];
 
   for (const entry of combatantEntries) {
     const isActive = entry.unit.combatant.id === store.combat?.activeCombatantId;
     const displayedVitality = store.playback.vitalsOf(entry.unit.combatant.id, entry.unit.combatant.currentVitality);
     const hpRatio = Math.max(0, Math.min(1, displayedVitality / Math.max(1, entry.unit.combatant.maxVitality)));
 
-    items.push({
+    units.push({
       kind: 'combatant',
       entry,
       isActive,
@@ -1453,7 +1480,7 @@ function paintCanvas(timestamp: number) {
     });
   }
 
-  items.sort((a, b) => a.entry.sortKey - b.entry.sortKey);
+  const items = mergeCombatDrawOrder(terrain, units);
 
   // ── Passe unique de peinture (terrain + unités) ─────────────────────────
   for (const item of items) {
@@ -1573,7 +1600,6 @@ function paintCanvas(timestamp: number) {
   paintImpacts(ctx, timestamp);
   paintSorts(ctx);
   paintFloatingNumbers(ctx, timestamp);
-  paintCombatCartouche(ctx, tier);
 }
 
 function paintImpacts(ctx: CanvasRenderingContext2D, timestamp: number) {
@@ -1634,49 +1660,6 @@ async function playSortAnimation(sort: PendingSort): Promise<void> {
     def?.tacticalAreaShape,
     registerColor,
   );
-}
-
-/**
- * Barrière globale de mise en scène.
- *
- * Le repli de la barre d'actions est le signal qui autorise le début de TOUTE animation
- * de combat. Tant qu'il n'est pas terminé, ni caméra, ni déplacement, ni ciblage, ni FX ne
- * doivent démarrer. Une fois le repli fini, on force une dernière mesure du plateau : cette
- * géométrie devient le référentiel de projection pour toute la séquence qui suit.
- *
- * On attend aussi en prefers-reduced-motion : dans ce cas le CSS ne s'anime pas, mais le
- * changement de layout et le ResizeObserver ont tout de même besoin d'au moins une frame.
- */
-async function waitForSceneTransition(): Promise<void> {
-  await nextTick();
-
-  // Première frame : la classe --collapsed est effectivement appliquée et le navigateur
-  // matérialise les éventuelles transitions CSS.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
-
-  const animations = bottomEl.value?.getAnimations?.() ?? [];
-  if (animations.length > 0) {
-    await Promise.allSettled(animations.map((animation) => animation.finished));
-  }
-
-  // Après la fin du repli, on laisse le layout se stabiliser puis on publie explicitement la
-  // taille finale du board. La caméra qui démarre juste après ne peut donc jamais utiliser
-  // l'ancienne hauteur du canvas.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
-
-  const parent = canvasEl.value?.parentElement;
-  if (parent) {
-    const rect = parent.getBoundingClientRect();
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
-    if (canvasSize.value.width !== width || canvasSize.value.height !== height) {
-      canvasSize.value = { width, height };
-    }
-  }
-
-  // Une frame supplémentaire garantit que les computed de projection ont tous observé la
-  // géométrie finale avant que playback n'enchaîne sur le premier cue caméra.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
 }
 
 // Même silhouette que le bouclier de SigilIcon ('equipement'), pour que « la Garde a absorbé »
@@ -1745,21 +1728,6 @@ function paintFloatingNumbers(ctx: CanvasRenderingContext2D, timestamp: number) 
   }
 }
 
-function paintCombatCartouche(
-  ctx: CanvasRenderingContext2D,
-  tier: (typeof RISK_TIERS)[string],
-) {
-  ctx.save();
-  ctx.font = "500 19px ui-monospace, 'JetBrains Mono', monospace";
-  ctx.fillStyle = 'rgba(233, 230, 245, 0.5)';
-  ctx.fillText(themeLabel(roomTheme.value).toUpperCase(), 28, 42);
-
-  ctx.font = "400 16px ui-monospace, 'JetBrains Mono', monospace";
-  ctx.fillStyle = tier.accent;
-  ctx.fillText(`PALIER ${tier.label.toUpperCase()} · ${tier.enemies} ENNEMIS`, 28, 68);
-  ctx.restore();
-}
-
 /**
  * La case sous un point de l'écran.
  *
@@ -1824,6 +1792,13 @@ function onBattleShortcut(event: KeyboardEvent) {
   if (event.key === 'Escape' && (store.selectedSkillKey || store.selectedItemId)) {
     event.preventDefault();
     cancelTarget();
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if ((key === 'v' || key === 'r') && !cameraControlsDisabled.value) {
+    event.preventDefault();
+    if (key === 'v') toggleCameraOverview();
+    else recenterCombatCamera();
     return;
   }
   if (!store.isPlayerTurn || !/^[1-9]$/.test(event.key)) return;
@@ -1959,7 +1934,11 @@ function onCanvasKeydown(event: KeyboardEvent) {
 }
 
 function onCanvasMove(event: MouseEvent) {
-  hoveredCell.value = cellAtPointer(event);
+  const next = cellAtPointer(event);
+  const old = hoveredCell.value;
+  // Don't rebuild the projected terrain/overlay plan for movement inside one tile.
+  if (next?.x === old?.x && next?.y === old?.y) return;
+  hoveredCell.value = next;
 }
 
 let previousFrameTimestamp: number | null = null;
@@ -1971,7 +1950,7 @@ function followWalkingCombatant(timestamp: number): void {
     : (timestamp - previousFrameTimestamp) / 1000;
   previousFrameTimestamp = timestamp;
 
-  if (!currentWalk) return;
+  if (!currentWalk || prefersReducedMotion || cameraInOverview.value || deltaSeconds <= 0) return;
 
   const unit = store.allCombatants.find(
     (candidate) => candidate.combatant.id === currentWalk.combatantId,
@@ -1984,7 +1963,8 @@ function followWalkingCombatant(timestamp: number): void {
     timestamp,
   );
 
-  combatCameraController.follow(at.x, at.y, deltaSeconds);
+  const destination = frameCombatCamera(combatCamera.value, cameraViewport.value, [combatantCameraPoint(at)]);
+  if (destination) combatCameraController.follow(destination.camX, destination.camY, deltaSeconds);
 }
 
 function renderLoop(timestamp: number) {
@@ -2085,9 +2065,20 @@ watch(
   { immediate: true },
 );
 
-// Quand la chronologie est au repos, le changement d'initiative recentre doucement la caméra
-// sur la nouvelle entité active. Pendant playback, c'est la chronologie elle-même qui pilote la
-// caméra événement par événement afin qu'aucun recentrage ne concurrence un FX en cours.
+// Hors lecture, ne déplacer la vue que si l'acteur actif sort de la zone sûre.
+watch(
+  () => [store.playback.isPlaying, store.selectedSkillKey, store.selectedItemId] as const,
+  ([isPlaying, selectedSkill, selectedItem]) => {
+    if (isPlaying || selectedSkill || selectedItem) combatCameraController.cancel();
+  },
+  { flush: 'sync' },
+);
+
+watch([canvasSize, cameraControlsDisabled], () => {
+  if (!cameraInOverview.value || cameraControlsDisabled.value) return;
+  const fit = fitCurrentBattlefield();
+  if (fit) combatCameraController.jumpTo(fit.camX, fit.camY, fit.zoom);
+});
 watch(
   () => [
     store.combat?.activeCombatantId ?? null,
@@ -2095,12 +2086,10 @@ watch(
     store.isLoading,
   ] as const,
   () => {
-    if (store.playback.isPlaying || store.isLoading) return;
+    if (store.playback.isPlaying || store.isLoading || store.hasPendingAction) return;
     const active = store.activeCombatant;
     if (!active) return;
-    void combatCameraController.focusTo(active.x, active.y, {
-      instant: prefersReducedMotion,
-    });
+    void frameUsefulCombatArea([combatantCameraPoint(active)]);
   },
 );
 
@@ -2117,7 +2106,6 @@ watch(
 
 onMounted(() => {
   store.playback.setSortAnimator(playSortAnimation);
-  store.playback.setSceneTransitionWaiter(waitForSceneTransition);
   store.playback.setCameraAnimator(playCameraCue);
 
   skillsApi.listActive()
@@ -2144,7 +2132,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   store.playback.setSortAnimator(null);
-  store.playback.setSceneTransitionWaiter(null);
   store.playback.setCameraAnimator(null);
   combatCameraController.cancel();
   sortEffects.reset();
@@ -2161,6 +2148,11 @@ onBeforeUnmount(() => {
     @keydown="onBattleShortcut"
   >
     <!-- Initiative et accès aux fiches, au-dessus du plateau PC. -->
+    <header class="tbattle__signal-location">
+      <span>Le Palais · Combat</span>
+      <h2>{{ roomName || (roomTheme === HOSPITAL_ROOM ? 'Hôpital' : themeLabel(roomTheme)) }}</h2>
+      <p>{{ store.isPlayerTurn ? 'À toi de jouer' : 'Tour adverse' }}</p>
+    </header>
     <aside class="tbattle__initiative-rail">
       <span class="tbattle__round">Round {{ store.combat.roundNumber }}</span>
       <ol class="tbattle__portraits" aria-label="Ordre d’initiative">
@@ -2289,6 +2281,21 @@ onBeforeUnmount(() => {
           :aria-expanded="combatLogOpen"
           @click="combatLogOpen = !combatLogOpen"
         >Journal du combat</button>
+        <button
+          type="button"
+          class="tbattle__journal-toggle"
+          :aria-pressed="cameraInOverview"
+          :disabled="cameraControlsDisabled"
+          aria-keyshortcuts="V"
+          @click="toggleCameraOverview"
+        ><kbd aria-hidden="true">V</kbd> Vue d’ensemble</button>
+        <button
+          type="button"
+          class="tbattle__journal-toggle"
+          :disabled="cameraControlsDisabled"
+          aria-keyshortcuts="R"
+          @click="recenterCombatCamera"
+        ><kbd aria-hidden="true">R</kbd> Recentrer</button>
       </div>
       <aside v-if="combatLogOpen" id="combat-log" class="tbattle__log-rail" aria-label="Journal du combat">
         <div class="tbattle__log">
@@ -2327,9 +2334,9 @@ onBeforeUnmount(() => {
          animation de combat ne démarre avant sa disparition complète. Une fois repliée, la
          taille libérée pour le plateau devient le référentiel de projection de toute la scène. ── -->
     <footer
-      ref="bottomEl"
       class="tbattle__bottom"
       :class="{ 'tbattle__bottom--collapsed': !store.isPlayerTurn }"
+      :inert="!store.isPlayerTurn"
     >
       <!-- Skills + controls : toujours visibles, grisés hors tour joueur -->
       <div class="tbattle__controls">
@@ -2452,7 +2459,7 @@ onBeforeUnmount(() => {
             class="tbattle__end-turn"
             :disabled="!pendingTarget || store.isLoading || !store.isPlayerTurn"
             @click="confirmTarget"
-          >Confirmer</button>
+          >Confirmer <kbd aria-hidden="true">↵</kbd></button>
         </div>
 
         <button
@@ -3166,3 +3173,5 @@ onBeforeUnmount(() => {
   color: var(--danger, #c07268);
 }
 </style>
+
+<style scoped src="./signalCombat.css"></style>

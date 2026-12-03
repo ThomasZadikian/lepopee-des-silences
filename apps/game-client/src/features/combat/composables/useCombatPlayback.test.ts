@@ -113,15 +113,12 @@ describe('annonce du geste adverse', () => {
 });
 
 describe('file des animations de compétence', () => {
-  it('attend la transition de scène puis la fin du sort avant de terminer la lecture', async () => {
+  it('attend la fin du sort avant de terminer la lecture', async () => {
     const playback = useCombatPlayback();
     const allyId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
     const order: string[] = [];
     let finishSort: (() => void) | null = null;
 
-    playback.setSceneTransitionWaiter(async () => {
-      order.push('transition');
-    });
     playback.setSortAnimator(async (sort) => {
       order.push(`sort:${sort.x},${sort.y}`);
       await new Promise<void>((resolve) => { finishSort = resolve; });
@@ -149,13 +146,13 @@ describe('file des animations de compétence', () => {
     );
 
     await waitForMicrotasks(() => order.includes('sort:4,2'));
-    expect(order).toEqual(['transition', 'sort:4,2']);
+    expect(order).toEqual(['sort:4,2']);
     expect(playback.isPlaying.value).toBe(true);
 
     finishSort!();
     await running;
 
-    expect(order).toEqual(['transition', 'sort:4,2', 'sort-finished']);
+    expect(order).toEqual(['sort:4,2', 'sort-finished']);
     expect(playback.isPlaying.value).toBe(false);
   });
 });
