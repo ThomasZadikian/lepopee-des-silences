@@ -28,6 +28,7 @@ using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
+using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 using Leds.GameEngine.Infrastructure.Generation.Psyche;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
@@ -84,6 +85,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRoomThemeResolver, RoomThemeResolver>();
         services.AddSingleton<IRoomBossProfileResolver, RoomBossProfileResolver>();
 
+        services.AddSingleton(new InfiniteWayRunOptions(configuration.GetValue("InfiniteWay:Enabled", true)));
         services.AddSingleton<IRunGenerator, DeterministicRunGenerator>();
 
         services.AddSingleton<IRoomTypeGenerationProfileProvider, HardcodedRoomTypeGenerationProfileProvider>();

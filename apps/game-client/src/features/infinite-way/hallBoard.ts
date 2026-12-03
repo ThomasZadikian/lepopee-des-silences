@@ -4,9 +4,9 @@ import {
   Points, PointsMaterial, Scene, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
 
-export type HallPosition = { id: string; x: number; y: number };
+export type HallPosition = { id: string; x: number; y: number; asset?: string };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor('#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -28,7 +28,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     materials.add(m);
     return m;
   }
-  const marble = paint('#7a6e94'), grout = paint('#30283e'), slate = paint('#44384f');
+  const themeKey = theme?.toLowerCase() ?? '';
+  const themeTint = themeKey.includes('forest') || themeKey.includes('jardin') ? '#4e7169'
+    : themeKey.includes('rupture') ? '#79546d' : '#7a6e94';
+  const marble = paint(themeTint), grout = paint('#30283e'), slate = paint('#44384f');
   const carpet = paint('#73374d'), brass = paint('#dfb56c', 0.34), ivory = paint('#ded0b8');
   const wood = paint('#623a40'), velvet = paint('#43387a'), purple = paint('#a684d4');
   const base = paint('#302746'), lit = paint('#e0b778');
@@ -99,28 +102,29 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       x: number, y: number, z: number, w = 1, h = 1, d = 1) =>
       put(sculpture, shape, material, x, y, z, w, h, d);
 
-    if (pos.id === 'the') {
+    const asset = pos.asset ?? pos.id;
+    if (asset === 'the') {
       piece(cylinder, brass, 0, 0.10, 0, 0.77, 0.10, 0.68);
       piece(cup, ivory, 0, 0.31, 0, 0.52, 0.37, 0.52);
       piece(cylinder, wood, 0, 0.50, 0, 0.46, 0.018, 0.46);
       piece(ring, brass, 0.28, 0.33, 0, 0.47, 0.56, 0.56);
-    } else if (pos.id === 'registre') {
+    } else if (asset === 'registre') {
       const left = piece(box, ivory, -0.22, 0.23, 0, 0.47, 0.19, 0.65);
       const right = piece(box, ivory, 0.22, 0.23, 0, 0.47, 0.19, 0.65);
       left.rotation.z = -0.20; right.rotation.z = 0.20;
       piece(box, velvet, 0, 0.09, 0, 1.00, 0.13, 0.69);
       piece(box, brass, 0.08, 0.30, 0.05, 0.07, 0.04, 0.54);
-    } else if (pos.id === 'salon') {
+    } else if (asset === 'salon') {
       piece(box, wood, 0, 0.27, 0, 0.86, 0.40, 0.49);
       piece(box, brass, 0, 0.51, 0, 0.93, 0.16, 0.55);
       piece(box, ivory, 0, 0.34, 0.27, 0.17, 0.20, 0.06);
-    } else if (pos.id === 'tapis') {
+    } else if (asset === 'tapis') {
       const rug = piece(box, carpet, 0, 0.17, 0, 0.88, 0.13, 0.70);
       rug.rotation.z = 0.11;
       piece(cylinder, brass, -0.31, 0.28, 0, 0.19, 0.60, 0.19).rotation.x = Math.PI / 2;
       piece(box, ivory, 0.19, 0.25, 0, 0.052, 0.04, 0.58);
-    } else if (pos.id === 'majordome' || pos.id === 'veilleur') {
-      const guard = pos.id === 'veilleur';
+    } else if (asset === 'majordome' || asset === 'veilleur') {
+      const guard = asset === 'veilleur';
       piece(crystal, guard ? purple : velvet, 0, 0.34, 0, 0.87, 0.82, 0.69);
       piece(cylinder, ivory, 0, 0.76, 0, 0.43, 0.34, 0.43);
       piece(box, guard ? lit : brass, 0.14, 0.51, 0.21, 0.11, 0.12, 0.12);

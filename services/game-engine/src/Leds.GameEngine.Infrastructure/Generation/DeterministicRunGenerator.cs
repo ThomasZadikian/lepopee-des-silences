@@ -8,6 +8,8 @@ using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
+using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
+using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.States;
@@ -35,6 +37,9 @@ public sealed class DeterministicRunGenerator : IRunGenerator
     private readonly IGridRoomGenerator _gridRoomGenerator;
     private readonly IRunPsycheEvolver _psycheEvolver;
     private readonly ICatalogContentGateway _catalogContentGateway;
+    private readonly InfiniteWayRunOptions _wayOptions;
+    private readonly IRoomTypeGenerationProfileProvider? _eventProfiles;
+    private readonly IRoomBossProfileResolver? _graphBosses;
 
     public DeterministicRunGenerator(
         ISeededRandomFactory randomFactory,
@@ -43,7 +48,10 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         IPalaceRoomStateResolver palaceRoomStateResolver,
         IGridRoomGenerator gridRoomGenerator,
         IRunPsycheEvolver psycheEvolver,
-        ICatalogContentGateway catalogContentGateway)
+        ICatalogContentGateway catalogContentGateway,
+        InfiniteWayRunOptions? wayOptions = null,
+        IRoomTypeGenerationProfileProvider? eventProfiles = null,
+        IRoomBossProfileResolver? graphBosses = null)
     {
         _randomFactory = randomFactory;
         _catalogRoomTypeResolver = catalogRoomTypeResolver;
@@ -52,6 +60,9 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         _gridRoomGenerator = gridRoomGenerator;
         _psycheEvolver = psycheEvolver;
         _catalogContentGateway = catalogContentGateway;
+        _wayOptions = wayOptions ?? new(false);
+        _eventProfiles = eventProfiles;
+        _graphBosses = graphBosses;
     }
 
     public string GeneratorVersion => DefaultGridRoomLayoutTemplates.GeneratorVersion;
@@ -98,6 +109,10 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             if (entryRoom is not null)
             {
                 var entryRoomType = MapThemeToScaffold(entryRoom.Theme);
+                if (_wayOptions.Enabled && worldKey == "palais")
+                    return await GenerateGraphRoomAsync(seed, 0, entryRoomType, PalaceRoomState.Neutral,
+                        entryRoom, cancellationToken);
+
                 var entryScaffold = await GenerateRoomShapeAsync(
                     seed, GeneratorVersion, roomDepth: 0, entryRoomType, random, cancellationToken,
                     PalaceRoomState.Neutral, entryRoom.Key, entryRoom.BossDefinitionKey);
@@ -106,6 +121,9 @@ public sealed class DeterministicRunGenerator : IRunGenerator
                 return entryScaffold;
             }
         }
+
+        if (_wayOptions.Enabled && worldKey == "palais")
+            throw new InvalidOperationException("Le Catalogue ne publie pas l’entrée du Palais pour Infinite Way.");
 
         // Legacy path (SAL-2/SAL-4): no World configured, or its entry room can't be
         // resolved in the catalog — start on the procedural Threshold scaffold, unchanged.
@@ -146,6 +164,10 @@ public sealed class DeterministicRunGenerator : IRunGenerator
 
         var nextRoomDepth = run.CurrentDepth + 1;
         var (roomType, themeKey, preResolvedDefinition) = await ResolveNextRoomAsync(run, nextRoomDepth, cancellationToken);
+        if (run.CurrentRoom.UsesInfiniteWay)
+            return await GenerateGraphRoomAsync(run.Seed, nextRoomDepth, roomType,
+                ResolveNextPalaceState(run, roomType, nextRoomDepth), preResolvedDefinition, cancellationToken);
+
         var room = await GenerateRoomShapeForDepthAsync(
             run, roomType, nextRoomDepth, cancellationToken, preResolvedDefinition?.Key,
             preResolvedDefinition?.BossDefinitionKey);
@@ -190,8 +212,17 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         }
         else
         {
-            (roomType, legacyThemeKey, _) = await ResolveLegacyThemeRoomAsync(run, nextRoomDepth, cancellationToken);
+            var (fallbackType, fallbackTheme, fallbackDefinition) =
+                await ResolveLegacyThemeRoomAsync(run, nextRoomDepth, cancellationToken);
+            roomType = fallbackType;
+            legacyThemeKey = fallbackTheme;
+            if (run.CurrentRoom.UsesInfiniteWay)
+                destination = fallbackDefinition;
         }
+
+        if (run.CurrentRoom.UsesInfiniteWay)
+            return await GenerateGraphRoomAsync(run.Seed, nextRoomDepth, roomType,
+                ResolveNextPalaceState(run, roomType, nextRoomDepth), destination, cancellationToken);
 
         var room = await GenerateRoomShapeForDepthAsync(
             run, roomType, nextRoomDepth, cancellationToken, destination?.Key,
@@ -222,6 +253,26 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         string? catalogRoomKey = null,
         string? bossDefinitionKey = null)
     {
+        var palaceState = ResolveNextPalaceState(run, roomType, nextRoomDepth);
+        var random = _randomFactory.CreateForRoom(
+            run.Seed,
+            nextRoomDepth,
+            GeneratorVersion);
+
+        return await GenerateRoomShapeAsync(
+            run.Seed,
+            GeneratorVersion,
+            nextRoomDepth,
+            roomType,
+            random,
+            cancellationToken,
+            palaceState,
+            catalogRoomKey,
+            bossDefinitionKey);
+    }
+
+    private PalaceRoomState ResolveNextPalaceState(Run run, RoomType roomType, int nextRoomDepth)
+    {
         var matrixVersion = string.IsNullOrWhiteSpace(run.MarkovMatrixVersion)
             ? MarkovMatrixVersion
             : run.MarkovMatrixVersion;
@@ -230,7 +281,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         // (déterministe). Persiste (Advance), accumule (nudge) et biaise la génération.
         var psyche = _psycheEvolver.Evolve(run);
 
-        var palaceState = _palaceRoomStateResolver.ResolveNextState(
+        return _palaceRoomStateResolver.ResolveNextState(
             new PalaceRoomStateResolutionContext(
                 Seed: run.Seed,
                 MatrixVersion: matrixVersion,
@@ -247,22 +298,33 @@ public sealed class DeterministicRunGenerator : IRunGenerator
                     : [],
                 ActiveClimate: ResolveActiveClimate(run),
                 Psyche: psyche));
+    }
 
-        var random = _randomFactory.CreateForRoom(
-            run.Seed,
-            nextRoomDepth,
-            GeneratorVersion);
+    private async Task<Room> GenerateGraphRoomAsync(
+        string seed, int depth, RoomType roomType, PalaceRoomState state,
+        CatalogRoomDefinition? definition, CancellationToken cancellationToken)
+    {
+        var stream = _randomFactory.CreateForRoom(seed, depth, Room.InfiniteWayLayout);
+        var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
+        var worlds = await _catalogContentGateway.ListWorldDefinitionsAsync(cancellationToken);
+        definition ??= worlds.Where(world => world.Key == "palais")
+            .SelectMany(world => definitions.Where(room => room.Key == world.EntryRoomKey)).FirstOrDefault();
+        if (definition is null)
+            throw new InvalidOperationException("Le Catalogue ne fournit aucune pièce pour Infinite Way.");
 
-        return await GenerateRoomShapeAsync(
-            run.Seed,
-            GeneratorVersion,
-            nextRoomDepth,
-            roomType,
-            random,
-            cancellationToken,
-            palaceState,
-            catalogRoomKey,
-            bossDefinitionKey);
+        var destinations = _roomReachabilitySelector.SelectEligibleRooms(definition, definitions, worlds, depth + 1)
+            .OrderBy(destination => destination.Key, StringComparer.Ordinal)
+            .Select(destination => (Destination: destination, Order: stream.Next())).OrderBy(x => x.Order)
+            .Take(3).Select(x => x.Destination).ToArray();
+        RoomBossProfile? boss = null;
+        if (!string.IsNullOrWhiteSpace(definition.BossDefinitionKey))
+            boss = await (_graphBosses ?? throw new InvalidOperationException("Missing boss resolver"))
+                .ResolveAsync(roomType, cancellationToken);
+        var profile = (_eventProfiles ?? throw new InvalidOperationException("Missing event profiles")).GetProfile(roomType);
+        var room = InfiniteWayRoomGraph.Create(depth, roomType, state, definition.Theme,
+            definition.Key == "room.halldentree", boss, profile, stream, destinations);
+        AttachCatalogRoom(room, definition);
+        return room;
     }
 
     /// <summary>

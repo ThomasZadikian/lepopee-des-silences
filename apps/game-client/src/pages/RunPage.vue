@@ -20,6 +20,7 @@ import PermanentItemSelectionPanel from '../features/runs/components/PermanentIt
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import TacticalGridMap from '../features/palace-map/TacticalGridMap.vue';
+import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import RoomClimateEffects from '../features/room-climate/RoomClimateEffects.vue';
@@ -37,6 +38,8 @@ const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const uiStore = useGameUiStore();
+const usesInfiniteWay = computed(() => runStore.currentRoom?.layoutTemplateKey === 'infinite-way-v1');
+const graphMotion = ref(true);
 const playerStore = usePlayerStore();
 const isWorkshopPlaytest = computed(() => isDevToolsEnabled()
   && runStore.currentRun?.mode === 'DeveloperMapPlaytest'
@@ -54,6 +57,10 @@ let actorTickTimer: ReturnType<typeof globalThis.setInterval> | null = null;
 const ACTOR_IDLE_TICK_MS = 1800;
 
 async function handleEventContinue() {
+  if (usesInfiniteWay.value) {
+    await runStore.continueAfterOutcome();
+    return;
+  }
   const outcome = runStore.lastOutcome;
   transitionResult.value = {
     title: outcome?.title ?? 'Résolu',
@@ -240,6 +247,7 @@ onMounted(() => {
   void loadRunFromRoute();
   actorTickTimer = globalThis.setInterval(() => {
     if (runStore.gameplayPhase !== 'Map'
+      || usesInfiniteWay.value
       || runStore.currentRoom?.state !== 'Active'
       || runStore.isLoading
       || runStore.actorsAdvancing) return;
@@ -261,9 +269,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
       ‹ Retour à l’atelier
     </RouterLink>
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
-      <RoomClimateEffects :climate="activeRoomClimate" />
+      <RoomClimateEffects v-if="!usesInfiniteWay || graphMotion" :climate="activeRoomClimate" />
       <div
-        v-if="phaseVeilVisible"
+        v-if="phaseVeilVisible && (!usesInfiniteWay || graphMotion)"
         :key="phaseVeilKey"
         class="phase-veil"
         aria-hidden="true"
@@ -281,7 +289,20 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         <div class="phase-map" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
           <!-- Map canvas -->
           <div class="phase-map__canvas">
+            <InfiniteWayRunBoard
+              v-if="usesInfiniteWay"
+              :room="runStore.currentRun.currentRoom"
+              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
+              :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
+              :room-number="runStore.currentRun.currentRoomNumber"
+              @enter="runStore.enterGridNode"
+              @exit="runStore.confirmRoomExit"
+              @laws="uiStore.toggleLaws"
+              @compare-loot="runStore.inspectInfiniteWayGroundItem"
+              @motion="graphMotion = $event"
+            />
             <TacticalGridMap
+              v-else
               :room="runStore.currentRun.currentRoom"
               :influence-count="totalInfluenceCount"
               :interaction-locked="isNodeOverlayPhase || runStore.isLoading || runStore.actorsAdvancing || !!pendingGroundItem"

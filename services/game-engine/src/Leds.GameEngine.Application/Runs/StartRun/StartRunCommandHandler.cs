@@ -10,6 +10,7 @@ using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using MediatR;
@@ -203,7 +204,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var run = Run.StartNew(
             request.PlayerId,
             seed,
-            _runGenerator.GeneratorVersion,
+            initialRoom.UsesInfiniteWay ? Room.InfiniteWayLayout : _runGenerator.GeneratorVersion,
             _runGenerator.MarkovMatrixVersion,
             initialRoom,
             _clock.UtcNow,

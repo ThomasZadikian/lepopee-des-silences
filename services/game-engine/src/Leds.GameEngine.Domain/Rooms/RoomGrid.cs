@@ -503,6 +503,13 @@ public sealed class RoomGrid
         return triggered;
     }
 
+    internal void PlaceAtGraphNode(MapNode node, IReadOnlyCollection<MapNode> nodes)
+    {
+        PartyX = node.Lane;
+        PartyY = node.Row;
+        RevealAround(PartyX, PartyY, nodes);
+    }
+
     /// <summary>Refreshes visibility after an interaction reveals content in place.</summary>
     internal void RefreshVisibility(IReadOnlyCollection<MapNode> nodes) =>
         RevealAround(PartyX, PartyY, nodes);

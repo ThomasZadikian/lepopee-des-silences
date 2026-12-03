@@ -9,6 +9,9 @@ namespace Leds.GameEngine.Domain.Rooms;
 
 public sealed class Room
 {
+    public const string InfiniteWayLayout = "infinite-way-v1";
+    public bool UsesInfiniteWay => LayoutTemplateKey == InfiniteWayLayout;
+
     private readonly List<MapNode> _nodes;
     private readonly List<RoomNpc> _roomNpcs;
     private readonly List<LocalRuleState> _localRuleStates;
@@ -129,8 +132,14 @@ public sealed class Room
         CatalogBinding = binding;
     }
 
-    public IReadOnlyCollection<MapNode> AvailableNodes =>
-        VisibleNodes.Where(n => n.State == NodeState.Available).ToArray();
+    public IReadOnlyCollection<MapNode> AvailableNodes => UsesInfiniteWay
+        ? State == RoomState.Active
+            ? _nodes.Where(n => n.State == NodeState.Available && IsReachableGraphNode(n)).ToArray()
+            : []
+        : VisibleNodes.Where(n => n.State == NodeState.Available).ToArray();
+
+    private bool IsReachableGraphNode(MapNode node) => !node.IsHidden &&
+        (_currentGridNodeId is { } previous ? node.ParentNodeIds.Contains(previous) : node.ParentNodeIds.Count == 0);
 
     /// <summary>
     /// Nodes the party knows about: revealed by fog of war AND not still hiding. Hidden nodes
@@ -139,7 +148,7 @@ public sealed class Room
     /// to have to search for.
     /// </summary>
     public IReadOnlyCollection<MapNode> VisibleNodes =>
-        _nodes.Where(n => Grid.RevealedNodeIds.Contains(n.Id) && !n.IsHidden).ToArray();
+        _nodes.Where(n => (UsesInfiniteWay || Grid.RevealedNodeIds.Contains(n.Id)) && !n.IsHidden).ToArray();
 
     /// <summary>
     /// Cells holding a cache nobody has found yet — position only, deliberately without the
@@ -204,7 +213,7 @@ public sealed class Room
         IReadOnlyDictionary<(int X, int Y), string>? surfaceOverrides = null,
         IReadOnlyDictionary<(int X, int Y), string>? decorPlacements = null)
     {
-        if (depth is < 0 or > 10)
+        if (depth < 0 || (layoutTemplateKey != InfiniteWayLayout && depth > 10))
         {
             throw new DomainException("Room depth must be between 0 and 10.");
         }
@@ -520,6 +529,8 @@ public sealed class Room
 
     public PartyMoveResult MoveParty(int targetX, int targetY)
     {
+        if (UsesInfiniteWay)
+            throw new DomainException("Dans Infinite Way, le groupe avance en choisissant un nœud.");
         if (State is not RoomState.Active)
         {
             throw new DomainException("Room is not waiting for party movement.");
@@ -592,6 +603,8 @@ public sealed class Room
     /// </summary>
     public ActorAdvanceResult AdvanceActors(ActorAdvanceMode mode)
     {
+        if (UsesInfiniteWay)
+            throw new DomainException("Dans Infinite Way, les acteurs n’avancent pas sur une grille d’exploration.");
         if (!Enum.IsDefined(mode))
         {
             throw new DomainException("Unknown actor advance mode.");
@@ -797,7 +810,15 @@ public sealed class Room
 
         var node = GetNode(nodeId);
 
-        if (node.Lane != Grid.PartyX || node.Row != Grid.PartyY)
+        if (UsesInfiniteWay)
+        {
+            if (node.State != NodeState.Available || !IsReachableGraphNode(node))
+                throw new DomainException("Ce nœud n’est pas relié à ton chemin.");
+            // The position feeds the retained tactical arena and ground-loot placement only.
+            Grid.PlaceAtGraphNode(node, _nodes);
+            CurrentNodeDepth = node.Row;
+        }
+        else if (node.Lane != Grid.PartyX || node.Row != Grid.PartyY)
         {
             throw new DomainException("The party is not standing on this node's cell.");
         }
@@ -854,6 +875,11 @@ public sealed class Room
             }
 
             Grid.ResetToInitial(_nodes);
+            if (UsesInfiniteWay)
+            {
+                _currentGridNodeId = null;
+                CurrentNodeDepth = 0;
+            }
             State = RoomState.Active;
             return;
         }

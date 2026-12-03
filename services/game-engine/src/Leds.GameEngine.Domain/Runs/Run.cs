@@ -1237,7 +1237,10 @@ public sealed class Run
     {
         EnsureActive();
 
-        CurrentRoom.EnterNodeAtPartyPosition(new NodeId(nodeId));
+        var id = new NodeId(nodeId);
+        if (CurrentRoom.UsesInfiniteWay && CurrentRoom.GetNode(id).EventType == NodeEventType.Exit)
+            throw new DomainException("Utilise la sortie pour passer dans la pièce suivante.");
+        CurrentRoom.EnterNodeAtPartyPosition(id);
     }
 
     public void ResolveCurrentEvent()
@@ -1878,6 +1881,8 @@ public sealed class Run
             var (x, y) = cellIndex < candidateCells.Length ? candidateCells[cellIndex] : fallbackCell;
             item.PlaceOnGround(CurrentRoom.Id.Value, x, y);
             _runItems.Add(item);
+            if (CurrentRoom.UsesInfiniteWay)
+                TryCollectGroundItem(item);
             cellIndex++;
         }
     }

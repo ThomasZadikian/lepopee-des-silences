@@ -373,6 +373,14 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
+  function inspectInfiniteWayGroundItem(groundItemId: string) {
+    const room = currentRun.value?.currentRoom;
+    if (room?.layoutTemplateKey !== 'infinite-way-v1' || room.state !== 'Active'
+      || !room.grid?.groundItems?.some(item => item.id === groundItemId)) return;
+    if (!pendingGroundPickupIds.value.includes(groundItemId))
+      pendingGroundPickupIds.value = [...pendingGroundPickupIds.value, groundItemId];
+  }
+
   async function swapGroundItem(groundItemId: string, heldItemId: string) {
     if (!currentRun.value) return;
 
@@ -1129,6 +1137,7 @@ export const useRunStore = defineStore('run', () => {
     interactWithRoomNpc,
     swapGroundItem,
     keepInventoryForGroundItem,
+    inspectInfiniteWayGroundItem,
     searchParty,
     enterGridNode,
     useCaliceInfini,
