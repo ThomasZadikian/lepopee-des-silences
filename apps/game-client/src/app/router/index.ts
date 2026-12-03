@@ -22,6 +22,11 @@ export const router = createRouter({
       path: '/',
       redirect: { name: 'character-selection' },
     },
+    ...(import.meta.env.DEV ? [{
+      path: '/infinite-way',
+      name: 'infinite-way',
+      component: () => import('../../pages/InfiniteWayPage.vue'),
+    }] : []),
     {
       path: '/connexion',
       name: 'login',

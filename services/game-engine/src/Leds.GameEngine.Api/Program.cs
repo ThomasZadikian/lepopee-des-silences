@@ -92,6 +92,7 @@ app.MapControllers();
 app.MapHealthChecks("/health/live");
 app.MapGameEngineDevTools();
 app.MapDeveloperSandbox();
+app.MapInfiniteWayPrototype();
 
 await app.RunAsync();
 
