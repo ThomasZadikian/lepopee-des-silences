@@ -112,7 +112,7 @@ function pick(choiceId: string) {
   emit('selectChoice', choiceId);
 }
 
-const hasMoreLines = computed(() => !typing.value && lineIndex.value < lines.value.length - 1);
+const canAdvance = computed(() => typing.value || lineIndex.value < lines.value.length - 1);
 
 // ── Reaction on consequence (kept minimal — no full-screen wash) ────────────
 const shakeKey = ref(0);
@@ -182,7 +182,7 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 
     <!-- Dialogue column, centered -->
     <div class="npc-wrap">
-      <div ref="historyEl" class="npc-history" tabindex="0" aria-label="Dialogue, Entrée pour avancer"
+      <div ref="historyEl" class="npc-history"
            @click="advance" @keydown.enter.self.prevent.stop="advance" @keydown.space.self.prevent.stop="advance">
         <div
           v-for="(bubble, i) in bubbles"
@@ -212,7 +212,9 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
           >{{ echo.text }}</p>
         </div>
 
-        <div v-if="hasMoreLines" class="npc-cont">continuer ▾</div>
+        <button v-if="canAdvance && !ended" type="button" class="npc-cont" :disabled="isLoading" @click.stop="advance">
+          {{ typing ? 'Afficher la réplique' : 'Continuer ▾' }}
+        </button>
       </div>
 
       <!-- Choices -->
@@ -329,7 +331,7 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-echoes { margin-top: 6px; }
 .npc-echo { margin: 0 0 6px; padding-left: 12px; border-left: 2px solid var(--mint-dim); color: var(--ink-3); font-size: 13px; line-height: 1.55; opacity: 0; animation: npcRise .5s ease forwards; }
 .npc-echo.bad { border-color: var(--danger-dim); color: var(--ink-2); }
-.npc-cont { align-self: flex-end; color: var(--ink-4); font-size: 12px; animation: npcBob 1.4s ease-in-out infinite; }
+.npc-cont { align-self: flex-end; border: 0; background: transparent; padding: .2rem; cursor: pointer; color: var(--ink-4); font-size: 12px; animation: npcBob 1.4s ease-in-out infinite; }
 @keyframes npcBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 
 /* Choices */

@@ -1195,7 +1195,7 @@ function toggleInfoCollapsed() {
 </script>
 
 <template>
-  <section class="tgrid">
+  <section class="tgrid" aria-label="Plateau d’exploration tactique">
     <div
       v-if="grid"
       ref="canvasContainerEl"
@@ -1205,8 +1205,6 @@ function toggleInfoCollapsed() {
       <canvas
         ref="canvasEl"
         class="tgrid__terrain-canvas"
-        role="img"
-        aria-label="Plateau d'exploration tactique"
         @click="onCanvasClick"
         @mousemove="onCanvasMouseMove"
         @mouseleave="onCanvasMouseLeave"

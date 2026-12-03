@@ -64,7 +64,7 @@ export function makeHospitalCharacters(): CharacterKit {
     // The existing artist-side variant is a bounded pose variation, not a random palette.
     const pose = Number.isFinite(variant) ? Math.abs(Math.trunc(variant)) % 3 : 0;
     const sway = Number.isFinite(variant) ? (pose - 1) * 0.11 : 0;
-    const step = pose === 1 ? .13 : pose === 2 ? -.13 : 0;
+    const step = [0, .13, -.13][pose];
 
     function part(
       name: string, form: Form, color: string, at: Vec3, size: Vec3,

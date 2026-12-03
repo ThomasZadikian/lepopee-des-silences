@@ -37,3 +37,17 @@ describe('StatTooltip', () => {
     expect(wrapper.classes()).toContain('stat-tooltip--bottom');
   });
 });
+
+it('uses a named button that describes the stat and supports pointer activation', async () => {
+  const wrapper = mount(StatTooltip, { props: { text: 'Ressource de magie.' }, slots: { default: 'Mana' } });
+  const button = wrapper.get('button');
+  expect(button.text()).toBe('Mana');
+  const tooltip = wrapper.get('[role="tooltip"]');
+  expect(button.attributes('aria-describedby')).toBe(tooltip.attributes('id'));
+  expect(tooltip.text()).toBe('Ressource de magie.');
+  await button.trigger('click');
+  expect(wrapper.classes()).toContain('stat-tooltip--pinned');
+  await button.trigger('blur');
+  expect(wrapper.classes()).not.toContain('stat-tooltip--pinned');
+  wrapper.unmount();
+});

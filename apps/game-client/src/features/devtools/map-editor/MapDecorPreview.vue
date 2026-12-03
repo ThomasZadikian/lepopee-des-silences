@@ -23,7 +23,9 @@ watchEffect(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" class="atelier-decor-preview" width="64" height="62" aria-hidden="true" />
+  <span aria-hidden="true" inert>
+    <canvas ref="canvas" class="atelier-decor-preview" width="64" height="62" />
+  </span>
 </template>
 
 <style scoped>

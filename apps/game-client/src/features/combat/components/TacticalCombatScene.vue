@@ -1029,8 +1029,8 @@ const threatCells = computed<Set<string>>(() => {
 
     for (const key of origins) {
       const [xStr, yStr] = key.split(',');
-      const rx = parseInt(xStr, 10);
-      const ry = parseInt(yStr, 10);
+      const rx = Number.parseInt(xStr, 10);
+      const ry = Number.parseInt(yStr, 10);
 
       const maxRange = Math.max(
         1,
@@ -2185,6 +2185,7 @@ onBeforeUnmount(() => {
               :is-magnitude-percent-of-base-stat="status.isMagnitudePercentOfBaseStat"
               :stacks="status.stacks"
               :px="20"
+              inside-button
               teleport-bubble
               :per-tick-amount="status.perTickAmount"
               :ticks-remaining="status.ticksRemaining"

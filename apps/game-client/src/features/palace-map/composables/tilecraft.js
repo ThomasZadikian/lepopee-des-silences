@@ -31,7 +31,8 @@ export function hashSeed(str) {
 function makeRng(seed) {
   let a = seed >>> 0;
   return function () {
-    a = (a + 0x6d2b79f5) | 0;
+    // Keep the seed accumulator modulo 2³²; truncation would not wrap the seed.
+    a = Math.imul(a + 0x6d2b79f5, 1);
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -43,11 +44,11 @@ const R2 = (r, a, b) => a + r() * (b - a);
 function hx(c) {
   if (Array.isArray(c)) return c;
   const h = c.replace('#', '');
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  return [Number.parseInt(h.slice(0, 2), 16), Number.parseInt(h.slice(2, 4), 16), Number.parseInt(h.slice(4, 6), 16)];
 }
 function rgba(c, a) {
   const [r, g, b] = hx(c);
-  return `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+  return `rgba(${Math.trunc(r)},${Math.trunc(g)},${Math.trunc(b)},${a})`;
 }
 function mix(a, b, t) {
   const A = hx(a), B = hx(b);
@@ -620,7 +621,7 @@ function crystalFloor(ctx, th, R, c, top, deep) {
     const a = isoPt(R(), R(), c);
     const p = new Path2D();
     p.moveTo(a.x, a.y);
-    const n = 3 + ((R() * 2) | 0);
+    const n = 3 + Math.trunc(R() * 2);
     for (let k = 0; k < n; k++) {
       p.lineTo(a.x + R2(R, -13, 13), a.y + R2(R, -7, 7));
     }
@@ -1279,7 +1280,7 @@ const WALL_STYLE = {
 
 function wallKind(th, variant) {
   const list = th.walls ?? [th.wall];
-  return list[((variant | 0) % list.length + list.length) % list.length];
+  return list[(Math.imul(variant, 1) % list.length + list.length) % list.length];
 }
 
 function bakeObstacle(name, variant, grain, elevation = 0) {

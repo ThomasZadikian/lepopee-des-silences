@@ -93,6 +93,6 @@ app.MapHealthChecks("/health/live");
 app.MapGameEngineDevTools();
 app.MapDeveloperSandbox();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

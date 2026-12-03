@@ -66,7 +66,7 @@ function slugify(label: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-|-$/g, '');
 }
 
 /** Les mots-outils français, qui séparent les deux vocabulaires plus souvent qu'ils n'aident. */
@@ -171,7 +171,8 @@ export function combatantSprite(
 
   let hash = 0;
   for (let i = 0; i < combatantId.length; i += 1) {
-    hash = (hash * 31 + combatantId.charCodeAt(i)) | 0;
+    // Math.imul applies signed 32-bit wrapping, preserving persisted sprite choices.
+    hash = Math.imul(hash * 31 + combatantId.charCodeAt(i), 1);
   }
 
   const sprite = getCombatantSprite(figureId, Math.abs(hash) % 3);

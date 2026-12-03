@@ -60,69 +60,96 @@ export function createMapDraft(): MapDraft {
   };
 }
 
+function toggleObstacle(cell: MapDraftCell, isEndpoint: boolean): boolean {
+  if (isEndpoint) return false;
+  cell.blocked = !cell.blocked;
+  if (cell.blocked) {
+    cell.door = false;
+    delete cell.encounter;
+    delete cell.decor;
+  }
+  return true;
+}
+
+function toggleDoor(cell: MapDraftCell, isEndpoint: boolean): boolean {
+  if (isEndpoint || cell.blocked) return false;
+  cell.door = !cell.door;
+  if (cell.door) {
+    delete cell.encounter;
+    delete cell.decor;
+  }
+  return true;
+}
+
+function paintExistingCell(
+  cell: MapDraftCell, tool: Exclude<MapTool, 'floor' | 'void' | 'start' | 'exit' | 'encounter'>,
+  settings: PaintSettings, isEndpoint: boolean,
+): boolean {
+  switch (tool) {
+    case 'elevation':
+      if (!integerBetween(settings.elevation, 0, 3)) return false;
+      cell.elevation = settings.elevation;
+      return true;
+    case 'obstacle':
+      return toggleObstacle(cell, isEndpoint);
+    case 'door':
+      return toggleDoor(cell, isEndpoint);
+    case 'surface':
+      if (has(MAP_SURFACES, settings.surface)) cell.surface = settings.surface;
+      else delete cell.surface;
+      return true;
+    case 'decor':
+      if (cell.blocked || cell.door) return false;
+      if (has(MAP_DECORS, settings.decor)) cell.decor = settings.decor;
+      else delete cell.decor;
+      return true;
+  }
+}
+
+function toggleEncounter(draft: MapDraft, target: MapDraftCell, isEndpoint: boolean): MapDraft {
+  if (isEndpoint || target.blocked || target.door) return draft;
+  const adding = !target.encounter;
+  const cells = draft.cells.map((existing) => {
+    if (existing === target) {
+      const updated = { ...existing };
+      if (adding) {
+        updated.encounter = true;
+        delete updated.decor;
+      } else {
+        delete updated.encounter;
+      }
+      return updated;
+    }
+    if (!adding || !existing.encounter) return existing;
+    const updated = { ...existing };
+    delete updated.encounter;
+    return updated;
+  });
+  return { ...draft, cells };
+}
+
+function validEndpoint(cell: MapDraftCell | undefined): cell is MapDraftCell {
+  return !!cell && !cell.blocked && !cell.door && !cell.encounter;
+}
+
 export function paintMapCell(
   draft: MapDraft, coordinate: MapCoordinate, tool: MapTool, settings: PaintSettings = {},
 ): MapDraft {
   if (!integerBetween(coordinate.x, 0, draft.width - 1) || !integerBetween(coordinate.y, 0, draft.height - 1)) return draft;
-  const isEndPoint = sameMapCell(coordinate, draft.start) || sameMapCell(coordinate, draft.exit);
+  const isEndpoint = sameMapCell(coordinate, draft.start) || sameMapCell(coordinate, draft.exit);
   const index = draft.cells.findIndex((cell) => sameMapCell(cell, coordinate));
   const existing = draft.cells[index];
-  if (tool === 'void') return existing && !isEndPoint
+  if (tool === 'void') return existing && !isEndpoint
     ? { ...draft, cells: draft.cells.filter((_, position) => position !== index) } : draft;
   if (tool === 'floor') return existing ? draft : { ...draft, cells: [...draft.cells, makeCell(coordinate.x, coordinate.y)] };
   if (!existing) return draft;
   if (tool === 'start' || tool === 'exit') {
-    if (existing.blocked || existing.door || existing.encounter) return draft;
-    return { ...draft, [tool]: { ...coordinate } };
+    return validEndpoint(existing) ? { ...draft, [tool]: { ...coordinate } } : draft;
   }
+  if (tool === 'encounter') return toggleEncounter(draft, existing, isEndpoint);
   const cell = { ...existing };
-  let cells = draft.cells.slice();
-  switch (tool) {
-    case 'elevation':
-      if (!integerBetween(settings.elevation, 0, 3)) return draft;
-      cell.elevation = settings.elevation;
-      break;
-    case 'obstacle':
-      if (isEndPoint) return draft;
-      cell.blocked = !cell.blocked;
-      if (cell.blocked) {
-        cell.door = false;
-        delete cell.encounter;
-        delete cell.decor;
-      }
-      break;
-    case 'door':
-      if (isEndPoint || cell.blocked) return draft;
-      cell.door = !cell.door;
-      if (cell.door) {
-        delete cell.encounter;
-        delete cell.decor;
-      }
-      break;
-    case 'surface':
-      if (settings.surface && has(MAP_SURFACES, settings.surface)) cell.surface = settings.surface;
-      else delete cell.surface;
-      break;
-    case 'decor':
-      if (cell.blocked || cell.door) return draft;
-      if (settings.decor && has(MAP_DECORS, settings.decor)) cell.decor = settings.decor;
-      else delete cell.decor;
-      break;
-    case 'encounter':
-      if (isEndPoint || cell.blocked || cell.door) return draft;
-      if (cell.encounter) delete cell.encounter;
-      else {
-        cells = cells.map((other) => {
-          if (!other.encounter) return other;
-          const previous = { ...other };
-          delete previous.encounter;
-          return previous;
-        });
-        cell.encounter = true;
-        delete cell.decor;
-      }
-      break;
-  }
+  if (!paintExistingCell(cell, tool, settings, isEndpoint)) return draft;
+  const cells = draft.cells.slice();
   cells[index] = cell;
   return { ...draft, cells };
 }
@@ -177,9 +204,6 @@ export function validateMapDraft(draft: MapDraft): string[] {
   const cells = new Map(draft.cells.map((cell) => [mapCellKey(cell), cell]));
   const start = cells.get(mapCellKey(draft.start));
   const exit = cells.get(mapCellKey(draft.exit));
-  function validEndpoint(cell: MapDraftCell | undefined) {
-    return cell && !cell.blocked && !cell.door && !cell.encounter;
-  }
   if (!validEndpoint(start)) errors.push('Le départ doit être sur une case libre.');
   if (!validEndpoint(exit)) errors.push('La sortie doit être sur une case libre.');
   const encounters = draft.cells.filter((cell) => cell.encounter);
@@ -187,12 +211,12 @@ export function validateMapDraft(draft: MapDraft): string[] {
   if (draft.cells.some(({ blocked, door, encounter }) => (blocked && (door || encounter)) || (door && encounter))) {
     errors.push('Une porte ou une rencontre ne peut pas partager une case bloquée.');
   }
-  if (!start || !exit || !validEndpoint(start) || !validEndpoint(exit)) return errors;
+  if (!validEndpoint(start) || !validEndpoint(exit)) return errors;
 
   const queue = [start];
   const visited = new Set<string>([mapCellKey(start)]);
-  for (let i = 0; i < queue.length; i++) {
-    const { x, y } = queue[i];
+  // Array iteration also visits cells enqueued during the breadth-first traversal.
+  for (const { x, y } of queue) {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
       const key = mapCellKey({ x: x + dx, y: y + dy });
       const next = cells.get(key);

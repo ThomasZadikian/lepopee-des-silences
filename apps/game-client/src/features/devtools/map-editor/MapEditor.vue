@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref, useId, watch } from 'vue';
 import {
   createMapDraft, decodeMapDraft, MAP_DECORS, MAP_SURFACES, MAP_THEMES, mapCellKey,
   MAX_MAP_NAME, MAX_MAP_SIDE, MIN_MAP_SIDE, paintMapCell, previewMapRoom, resizeMapDraft,
@@ -27,6 +27,7 @@ const decor = ref('');
 const selected = ref<MapCoordinate>({ ...draft.value.start });
 const gridElement = ref<HTMLElement>();
 const fileInput = ref<HTMLInputElement>();
+const fileInputId = useId();
 const showPreview = ref(false);
 const saveMessage = ref('');
 const actionMessage = ref('');
@@ -224,8 +225,9 @@ function launch() {
         </fieldset>
 
         <p class="atelier__hint">Clique pour peindre. Au clavier : flèches pour naviguer, Entrée ou Espace pour appliquer l’outil.</p>
-        <div ref="gridElement" class="atelier__grid-scroll">
-          <div class="atelier__grid" role="group" aria-label="Grille de la carte"
+        <fieldset ref="gridElement" class="atelier__grid-scroll">
+          <legend class="atelier__sr-only">Grille de la carte</legend>
+          <div class="atelier__grid"
             :style="{ gridTemplateColumns: `repeat(${draft.width}, 2.15rem)` }">
             <template v-for="(row, y) in mapRows" :key="y">
               <button v-for="item in row" :key="item.key" type="button"
@@ -245,7 +247,7 @@ function launch() {
               </button>
             </template>
           </div>
-        </div>
+        </fieldset>
         <p class="atelier__hint">
           Case {{ selected.x + 1 }}, {{ selected.y + 1 }} : {{ labelFor(selected, selectedCell) }}
           <template v-if="selectedCell"> · Niveau {{ selectedCell.elevation }}</template>
@@ -253,10 +255,10 @@ function launch() {
         </p>
 
         <p v-if="launchError" class="atelier__error" role="alert">{{ launchError }}</p>
-        <div v-if="errors.length" class="atelier__error" role="status">
+        <output v-if="errors.length" class="atelier__error">
           <strong>À corriger avant le playtest</strong>
-          <ul><li v-for="error in errors" :key="error">{{ error }}</li></ul>
-        </div>
+          <span v-for="error in errors" :key="error" class="atelier__error-line">{{ error }}</span>
+        </output>
         <p v-else class="atelier__ready">Départ et sortie reliés.</p>
 
         <div class="atelier__toolbar">
@@ -265,10 +267,11 @@ function launch() {
           </button>
           <button type="button" @click="fileInput?.click()">Importer un JSON</button>
           <button type="button" @click="exportDraft">Exporter le JSON</button>
-          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
+          <label :for="fileInputId" hidden>Fichier JSON de la carte</label>
+          <input :id="fileInputId" ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
         </div>
         <p class="atelier__hint">{{ saveMessage }}</p>
-        <p v-if="actionMessage" class="atelier__hint" role="status">{{ actionMessage }}</p>
+        <output v-if="actionMessage" class="atelier__hint">{{ actionMessage }}</output>
       </div>
       <div v-if="showPreview" class="atelier__preview">
         <TacticalGridMap :room="preview" interaction-locked />
@@ -299,7 +302,8 @@ function launch() {
 .atelier__tool-option:not(:empty) { margin-top: .5rem; }
 .atelier__tool-option label { max-width: 14rem; }
 .atelier__decor-picker { display: flex; align-items: flex-start; gap: .65rem; }
-.atelier__grid-scroll { overflow: auto; max-height: 24rem; border: 1px solid #584b60; border-radius: .35rem; }
+.atelier__sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.atelier__grid-scroll { margin: 0; padding: 0; min-inline-size: 0; overflow: auto; max-height: 24rem; border: 1px solid #584b60; border-radius: .35rem; }
 .atelier__grid { display: grid; gap: 2px; width: max-content; padding: .35rem; }
 .atelier .atelier__cell { width: 2.15rem; height: 2.15rem; padding: 0; background: #342d3f; }
 .atelier .atelier__cell--void { color: #8a8191; border-style: dotted; background: #19161e; }
@@ -311,7 +315,8 @@ function launch() {
 .atelier .atelier__cell--current { border-color: #e8c585; }
 .atelier__ready { color: #b4e2be; font-size: .85rem; }
 .atelier__error { color: #ffc9c4; font-size: .85rem; }
-.atelier__error ul { margin: .25rem 0 0; padding-left: 1rem; }
+.atelier__error { display: block; }
+.atelier__error-line { display: block; margin-top: .25rem; }
 .atelier__preview { min-width: 0; height: min(60vh, 38rem); min-height: 24rem; overflow: hidden; border: 1px solid #665871; }
 @media (max-width: 990px) { .atelier__workspace--preview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 490px) { .atelier__settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -9,6 +9,23 @@ describe('StatusEffectToken', () => {
     expect(wrapper.exists()).toBe(true);
   });
 
+  it('exposes the effect details through a native button', async () => {
+    const wrapper = mount(StatusEffectToken, { props: { kind: 'DamageOverTime', perTickAmount: 7 } });
+    const button = wrapper.get('button.sigil__chip');
+    expect(button.attributes('aria-label')).toBe('Dégât continu');
+    const tooltip = wrapper.get('[role="tooltip"]');
+    expect(button.attributes('aria-describedby')).toBe(tooltip.attributes('id'));
+    expect(tooltip.text()).toContain('Dégâts réels : 7 / tour');
+    wrapper.unmount();
+  });
+
+  it('does not nest an extra button inside the compact combat portrait', () => {
+    const wrapper = mount(StatusEffectToken, { props: { kind: 'Stun', insideButton: true } });
+    expect(wrapper.get('.sigil__chip').element.tagName).toBe('SPAN');
+    expect(wrapper.find('button').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('renders the drop sigil for DamageOverTime', () => {
     const wrapper = mount(StatusEffectToken, { props: { kind: 'DamageOverTime' } });
     expect(wrapper.find('.sigil__drop').exists()).toBe(true);

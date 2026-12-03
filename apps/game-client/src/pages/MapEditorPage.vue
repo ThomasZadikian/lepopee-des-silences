@@ -54,7 +54,7 @@ async function playtest(draft: MapDraft) {
       <RouterLink :to="{ name: 'developer-island' }">‹ Île des développeurs</RouterLink>
       <span>Atelier · Hors canon</span>
     </nav>
-    <p v-if="access === 'checking'" role="status">Vérification de l’accès développeur…</p>
+    <output v-if="access === 'checking'">Vérification de l’accès développeur…</output>
     <section v-else-if="access === 'unavailable'" role="alert">
       <h1>Atelier indisponible</h1>
       <p>L’atelier est réservé aux développeurs et administrateurs sur un environnement de développement.</p>
@@ -88,6 +88,6 @@ async function playtest(draft: MapDraft) {
 }
 .map-workshop__nav a { color: #d6e5f4; }
 .map-workshop :deep(.atelier) { max-width: 1440px; margin: auto; padding: 1.3rem max(20px, 3vw) 2rem; }
-.map-workshop > p,
-.map-workshop > section[role='alert'] { padding: 2rem; }
+.map-workshop > output,
+.map-workshop > section[role='alert'] { display: block; padding: 2rem; }
 </style>

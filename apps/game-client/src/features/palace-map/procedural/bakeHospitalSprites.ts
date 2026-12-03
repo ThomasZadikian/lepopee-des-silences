@@ -5,7 +5,7 @@ import {
 import {
   GROUND_ANCHOR_RATIO, PROP_GROUND_ANCHOR_RATIO, PROP_SPRITE_H, SPRITE_H, SPRITE_W,
 } from '../composables/tilecraft';
-import { hospitalRecipe, makeHospitalKit, type HospitalSpriteKey } from './hospitalScene';
+import { hospitalRecipe, makeHospitalKit, type HospitalRecipe, type HospitalSpriteKey } from './hospitalScene';
 import { makeHospitalCharacters } from './hospitalCharacters';
 import { makePalaceGround } from './palaceGround';
 import { groundRecipe, obstacleRecipe } from './palaceMaterials';
@@ -23,6 +23,18 @@ function paintGroundContact(ctx: CanvasRenderingContext2D, width: number, anchor
   ctx.fillStyle = glow;
   ctx.fillRect(0, y - 47, width, 94);
   ctx.restore();
+}
+
+/** Preserve this cache identity for every generated sprite variant across renderers. */
+function hospitalSpriteId(recipe: HospitalRecipe): string {
+  switch (recipe.kind) {
+    case 'actor': return `${recipe.figureId}:${recipe.variant}`;
+    case 'prop': return recipe.prop;
+    case 'obstacle': return ['obstacle', recipe.variant, recipe.elevation, recipe.lamp].join(':');
+    case 'floor':
+      return [recipe.quiet ? 'quiet' : recipe.variant, recipe.farLeft, recipe.farRight,
+        recipe.window, recipe.battleElevation].join(':');
+  }
 }
 
 /** Shared WebGL2 baker. Reuse the approved hospital models, native ground and relief assets. */
@@ -118,9 +130,7 @@ export function createHospitalSprites() {
     if (unusable) return null;
     const r = hospitalRecipe(key);
     if (!r) return null;
-    const id = r.kind === 'actor' ? `${r.figureId}:${r.variant}` : r.kind === 'prop' ? r.prop
-      : r.kind === 'obstacle' ? ['obstacle', r.variant, r.elevation, r.lamp].join(':')
-        : [r.quiet ? 'quiet' : r.variant, r.farLeft, r.farRight, r.window, r.battleElevation].join(':');
+    const id = hospitalSpriteId(r);
     const cached = cache.get(id);
     if (cached) return cached;
 

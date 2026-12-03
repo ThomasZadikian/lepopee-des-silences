@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Rewards.Dtos;
 using Leds.GameEngine.Application.Rewards.Ports;
@@ -92,4 +93,4 @@ public sealed class RewardsController : ControllerBase
 }
 
 public sealed record SelectRewardRequest(
-    Guid ChoiceId);
+    [property: JsonRequired] Guid ChoiceId);

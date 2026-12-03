@@ -72,4 +72,65 @@ public sealed class MapPlaytestRoomFactoryTests
             Cells = [.. Draft.Cells!, new(0, 1, 4, false, false)]
         }));
     }
+
+    [Fact]
+    public void MissingThemeFallsBackToThreshold()
+    {
+        var room = MapPlaytestRoomFactory.Build(Draft with { Theme = null });
+        room.RoomType.Should().Be(RoomType.Threshold);
+        room.Theme.Should().Be("Threshold");
+    }
+
+    [Fact]
+    public void RejectsUnknownVisualsAndMoreThanOneEncounter()
+    {
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = [.. Draft.Cells!, new(0, 1, 0, false, false, Surface: "none")]
+        }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = [.. Draft.Cells!, new(0, 1, 0, false, false, Decor: "npc")]
+        }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = [.. Draft.Cells!, new(0, 1, 0, false, false, Encounter: true)]
+        }));
+    }
+
+    [Fact]
+    public void RejectsUnsupportedDimensionsNamesAndMissingAnchors()
+    {
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Name = "  " }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Name = new string('a', 61) }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Width = 3 }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Height = 27 }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Start = null }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Exit = null }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Cells = [] }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = Enumerable.Repeat<MapPlaytestCell?>(new(0, 0, 0, false, false), 17).ToArray()
+        }));
+    }
+
+    [Fact]
+    public void RejectsInvalidCellsAndNonWalkableAnchors()
+    {
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = [.. Draft.Cells!, null]
+        }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = [.. Draft.Cells!, new(4, 1, 0, false, false)]
+        }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Start = new(-1, 0) }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with { Exit = new(0, 3) }));
+        Assert.Throws<DomainException>(() => MapPlaytestRoomFactory.Build(Draft with
+        {
+            Cells = Draft.Cells!.Select(cell => cell! with { Encounter = false })
+                .Append(new(0, 1, 0, true, false, Encounter: true)).ToArray()
+        }));
+    }
 }

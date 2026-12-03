@@ -139,12 +139,17 @@ describe('NpcDialoguePanel', () => {
     expect(wrapper.text()).toContain('Bienvenue dans le Palais.');
   });
 
-  it('completes the spoken line with Enter from the dialogue history', async () => {
+  it('offers a native advance button while the line is typing', async () => {
     const wrapper = mountPanel(baseDialogue);
     const history = wrapper.get('.npc-history');
-    expect(history.attributes('tabindex')).toBe('0');
-    await history.trigger('keydown', { key: 'Enter' });
+    expect(history.attributes('tabindex')).toBeUndefined();
+    const advance = wrapper.get('button.npc-cont');
+    expect(advance.text()).toContain('Afficher la réplique');
+    await advance.trigger('click');
     expect(wrapper.text()).toContain('Bienvenue dans le Palais.');
+    expect(advance.text()).toContain('Continuer');
+    await advance.trigger('click');
+    expect(wrapper.find('.npc-caret').exists()).toBe(true);
     wrapper.unmount();
   });
 

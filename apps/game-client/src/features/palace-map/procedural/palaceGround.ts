@@ -10,6 +10,30 @@ import { makePalaceProps, type PropRecipe } from './palaceProps';
 
 const heightPerStep = TILE.STEP / ((SPRITE_W / Math.SQRT2) * Math.cos(Math.PI / 6));
 
+type Vec3 = readonly [number, number, number];
+type Slab = (material: MeshStandardMaterial, at: Vec3, size: Vec3, bevel?: boolean) => void;
+
+function paintSurface(slab: Slab, surface: MeshStandardMaterial, rim: MeshStandardMaterial,
+  elevation: number, material: SurfaceMaterial, carpet: boolean) {
+  if (material === 'plank') {
+    for (const x of [-.326, 0, .326]) slab(surface, [x, elevation -.011, 0], [.312, .034, .98], true);
+  } else {
+    slab(surface, [0, elevation -.011, 0], [.982, .034, .982], true);
+  }
+  if (carpet) {
+    // The extra material belongs only to authored carpet cells, not every tile in the Hall.
+    for (const edge of [-.453, .453]) {
+      slab(rim, [edge, elevation + .008, 0], [.011, .009, .92]);
+      slab(rim, [0, elevation + .008, edge], [.92, .009, .011]);
+    }
+  }
+}
+
+function obstacleSurface(obstacle: ObstacleRecipe['obstacle']): SurfaceMaterial {
+  if (['trunk', 'deadfall', 'shelf', 'crates'].includes(obstacle)) return 'plank';
+  return ['shard', 'spire', 'obelisk'].includes(obstacle) ? 'crystal' : 'flagstone';
+}
+
 export function makePalaceGround() {
   const edgeGeometry = new BoxGeometry();
   const surfaceGeometry = new RoundedBoxGeometry(1, 1, 1, 1, .045);
@@ -57,39 +81,25 @@ export function makePalaceGround() {
         return group;
       }
       const elevation = recipe.lift * heightPerStep;
-      function slab(material: MeshStandardMaterial, x: number, y: number, z: number,
-        w: number, h: number, d: number, bevel = false) {
+      const blocked = 'obstacle' in recipe;
+      function slab(material: MeshStandardMaterial, at: Vec3, size: Vec3, bevel = false) {
         const part = new Mesh(bevel ? surfaceGeometry : edgeGeometry, material);
-        part.scale.set(w, h, d);
-        part.position.set(x, y, z);
-        part.receiveShadow = 'obstacle' in recipe;
+        part.scale.set(...size);
+        part.position.set(...at);
+        part.receiveShadow = blocked;
         group.add(part);
       }
-      slab(grout, 0, (elevation - .06) / 2, 0, 1, elevation + .06, 1);
-      const { material } = paletteFor(theme, override);
-      if (material === 'plank') {
-        for (const x of [-.326, 0, .326]) slab(surface, x, elevation -.011, 0, .312, .034, .98, true);
-      } else {
-        slab(surface, 0, elevation -.011, 0, .982, .034, .982, true);
-      }
-      if (override === 'carpet') {
-        // The extra material belongs only to authored carpet cells, not every tile in the Hall.
-        for (const edge of [-.453, .453]) {
-          slab(rim, edge, elevation + .008, 0, .011, .009, .92);
-          slab(rim, 0, elevation + .008, edge, .92, .009, .011);
-        }
-      }
-      if ('obstacle' in recipe) {
-        const material = ['trunk', 'deadfall', 'shelf', 'crates'].includes(recipe.obstacle) ? 'plank'
-          : ['shard', 'spire', 'obelisk'].includes(recipe.obstacle) ? 'crystal' : 'flagstone';
-        const structure = makeMaterials(theme, variant, material);
+      slab(grout, [0, (elevation - .06) / 2, 0], [1, elevation + .06, 1]);
+      paintSurface(slab, surface, rim, elevation, paletteFor(theme, override).material, override === 'carpet');
+      if (blocked) {
+        const structure = makeMaterials(theme, variant, obstacleSurface(recipe.obstacle));
         obstacles.add(group, recipe, elevation, structure.surface, structure.rim, structure.grout);
         return group;
       }
-      if (elevation > 0 || recipe.cliffLeft) slab(rim, .48, elevation - .061, 0, .037, .087, .973, true);
-      if (elevation > 0 || recipe.cliffRight) slab(rim, 0, elevation - .061, .48, .973, .087, .037, true);
-      if (recipe.farLeft) slab(rim, -.48, elevation - .019, 0, .032, .044, .973, true);
-      if (recipe.farRight) slab(rim, 0, elevation - .019, -.48, .973, .044, .032, true);
+      if (elevation > 0 || recipe.cliffLeft) slab(rim, [.48, elevation - .061, 0], [.037, .087, .973], true);
+      if (elevation > 0 || recipe.cliffRight) slab(rim, [0, elevation - .061, .48], [.973, .087, .037], true);
+      if (recipe.farLeft) slab(rim, [-.48, elevation - .019, 0], [.032, .044, .973], true);
+      if (recipe.farRight) slab(rim, [0, elevation - .019, -.48], [.973, .044, .032], true);
       return group;
     },
     dispose() {

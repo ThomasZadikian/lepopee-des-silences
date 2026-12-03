@@ -59,6 +59,16 @@ jobs:
   migration-consistency:
     uses: ./.github/workflows/_migration-consistency.yml
 
+  local-dev-launcher:
+    name: Windows local launcher
+    runs-on: windows-2025
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Verify the development launcher
+        shell: powershell
+        run: .\scripts\dev\tests\start-dev.tests.ps1
+
   sonarcloud:
     needs:
       - game-engine
@@ -83,6 +93,7 @@ jobs:
       - shared-building-blocks
       - game-client
       - migration-consistency
+      - local-dev-launcher
       - sonarcloud
     runs-on: ubuntu-24.04
     steps:

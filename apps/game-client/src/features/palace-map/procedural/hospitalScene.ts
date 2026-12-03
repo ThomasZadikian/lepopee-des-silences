@@ -20,6 +20,13 @@ export type HospitalRecipe =
   | { kind: 'prop'; prop: Furniture }
   | { kind: 'actor'; figureId: string; variant: number };
 
+function isHospitalFloor(key: Extract<HospitalSpriteKey, { kind: 'floor' }>): boolean {
+  return !key.resolved && !key.glow
+    && (!key.hidden || key.hidden === 'none')
+    && (!key.danger || key.danger === 'none')
+    && (!key.surface || key.surface === 'clinic');
+}
+
 export function hospitalRecipe(key: HospitalSpriteKey): HospitalRecipe | null {
   if (key.kind === 'actor' && isHospitalFigureId(key.figureId)) {
     return { kind: 'actor', figureId: key.figureId, variant: Math.abs(key.variant % 3) };
@@ -32,9 +39,7 @@ export function hospitalRecipe(key: HospitalSpriteKey): HospitalRecipe | null {
     return { kind: 'obstacle', variant: (((key.variant ?? 0) % 3) + 3) % 3,
       elevation: Math.max(0, Math.min(TILE.MAX, key.elevation ?? 0)), lamp: !!key.lamp };
   }
-  if (key.kind !== 'floor' || key.resolved || key.glow
-      || (key.hidden && key.hidden !== 'none') || (key.danger && key.danger !== 'none')
-      || (key.surface && key.surface !== 'clinic')) return null;
+  if (key.kind !== 'floor' || !isHospitalFloor(key)) return null;
   const seed = key.surfaceSeed ?? 0;
   return { kind: 'floor', variant: ((seed % 5) + 5) % 5,
     farLeft: !!key.cliffFarLeft, farRight: !!key.cliffFarRight,
@@ -57,7 +62,7 @@ const surfaces: Record<Surface, [number, number, number]> = {
 /** A tileable, deterministic two-scale material. No input image is decoded. */
 function materialPixels(surface: Surface) {
   const size = 64;
-  let state = 0x31a25b67 + surface.charCodeAt(0);
+  let state = 0x31a25b67 + (surface.codePointAt(0) ?? 0);
   const seeds = Array.from({ length: 64 }, () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 0x100000000;
@@ -154,40 +159,40 @@ export function makeHospitalKit() {
     }
     return m;
   }
-  function part(g: Group, geometry: BufferGeometry, surface: Surface, x: number, y: number,
-    z: number, w: number, h: number, d: number, variant = 0) {
+  type Vec3 = readonly [number, number, number];
+  function part(g: Group, geometry: BufferGeometry, surface: Surface, at: Vec3, size: Vec3, variant = 0) {
     const mesh = new Mesh(geometry, material(surface, variant));
-    mesh.position.set(x, y, z);
-    mesh.scale.set(w, h, d);
+    mesh.position.set(...at);
+    mesh.scale.set(...size);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     g.add(mesh);
     return mesh;
   }
-  const block = (g: Group, m: Surface, x: number, y: number, z: number,
-    w: number, h: number, d: number, variant = 0) => part(g, m === 'grout' ? box : bevel, m, x, y, z, w, h, d, variant);
+  const block = (g: Group, m: Surface, at: Vec3, size: Vec3, variant = 0) =>
+    part(g, m === 'grout' ? box : bevel, m, at, size, variant);
   function bar(g: Group, m: Surface, a: [number, number, number], b: [number, number, number], r: number) {
     const start = new Vector3(...a), end = new Vector3(...b);
     const axis = end.clone().sub(start);
     const center = end.add(start).multiplyScalar(.5);
-    const mesh = part(g, cylinder, m, center.x, center.y, center.z, r, axis.length(), r);
+    const mesh = part(g, cylinder, m, [center.x, center.y, center.z], [r, axis.length(), r]);
     mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
   }
   function wall(g: Group, perpendicular: boolean, hasWindow: boolean) {
     const w = new Group();
     // Only the two back planes are tall enough to enclose the room. Foreground stays cut away.
-    block(w, 'wall', 0, .404, -.48, 1.01, .79, .08);
-    block(w, 'iron', 0, .034, -.424, 1.01, .068, .038);
-    for (let i = 0; i < 4; i++) block(w, 'stone', -.375 + i * .25, .156, -.43, .237, .184, .033, i);
-    block(w, 'enamel', 0, .265, -.420, 1.01, .026, .045);
-    block(w, 'iron', 0, .797, -.48, 1.01, .056, .106);
-    block(w, 'brass', 0, .297, -.434, 1.0, .014, .025);
+    block(w, 'wall', [0, .404, -.48], [1.01, .79, .08]);
+    block(w, 'iron', [0, .034, -.424], [1.01, .068, .038]);
+    for (let i = 0; i < 4; i++) block(w, 'stone', [-.375 + i * .25, .156, -.43], [.237, .184, .033], i);
+    block(w, 'enamel', [0, .265, -.420], [1.01, .026, .045]);
+    block(w, 'iron', [0, .797, -.48], [1.01, .056, .106]);
+    block(w, 'brass', [0, .297, -.434], [1.0, .014, .025]);
     if (hasWindow) {
-      block(w, 'iron', 0, .556, -.426, .55, .35, .038);
-      for (const x of [-.137, .137]) block(w, 'window', x, .555, -.402, .23, .266, .018);
-      block(w, 'enamel', 0, .387, -.378, .58, .039, .107);
-      block(w, 'brass', 0, .558, -.384, .023, .284, .020);
-      block(w, 'brass', 0, .56, -.384, .51, .018, .020);
+      block(w, 'iron', [0, .556, -.426], [.55, .35, .038]);
+      for (const x of [-.137, .137]) block(w, 'window', [x, .555, -.402], [.23, .266, .018]);
+      block(w, 'enamel', [0, .387, -.378], [.58, .039, .107]);
+      block(w, 'brass', [0, .558, -.384], [.023, .284, .020]);
+      block(w, 'brass', [0, .56, -.384], [.51, .018, .020]);
     }
     if (perpendicular) w.rotation.y = Math.PI / 2;
     g.add(w);
@@ -196,14 +201,14 @@ export function makeHospitalKit() {
   // world-height for the 30-degree isometric camera; the Canvas hit map is unchanged.
   const heightPerStep = TILE.STEP / ((SPRITE_W / Math.SQRT2) * Math.cos(Math.PI / 6));
   function platform(g: Group, lift: number, surface: Surface, variant: number) {
-    block(g, 'grout', 0, (lift - .06) / 2, 0, 1, lift + .06, 1);
+    block(g, 'grout', [0, (lift - .06) / 2, 0], [1, lift + .06, 1]);
     // Two porcelain terrazzo cuts read at game zoom without the old four bright squares.
     for (const x of [-.245, .245]) {
-      block(g, surface, x, lift - .009, 0, .478, .032, .976, variant);
+      block(g, surface, [x, lift - .009, 0], [.478, .032, .976], variant);
     }
     if (lift > 0) {
-      block(g, 'wall', .488, lift - .062, 0, .023, .085, .978);
-      block(g, 'wall', 0, lift - .062, .488, .978, .085, .023);
+      block(g, 'wall', [.488, lift - .062, 0], [.023, .085, .978]);
+      block(g, 'wall', [0, lift - .062, .488], [.978, .085, .023]);
     }
   }
   function floor(g: Group, r: Extract<HospitalRecipe, {kind: 'floor'}>) {
@@ -241,25 +246,25 @@ export function makeHospitalKit() {
           bar(g, 'enamel', [-.222, y, z], [.222, y, z], .019);
           for (const x of [-.145, 0, .145]) bar(g, 'iron', [x, .23, z], [x, y, z], .012);
         }
-        block(g, 'enamel', 0, .23, 0, .45, .061, .76);
-        block(g, 'linen', 0, .286, 0, .428, .062, .737);
-        block(g, 'linen', 0, .334, -.264, .28, .04, .155, 2);
+        block(g, 'enamel', [0, .23, 0], [.45, .061, .76]);
+        block(g, 'linen', [0, .286, 0], [.428, .062, .737]);
+        block(g, 'linen', [0, .334, -.264], [.28, .04, .155], 2);
         // The fabric must not intersect the mattress: at game zoom that produces
         // a repeating bright grid instead of folds.
-        part(g, blanket, 'sheet', 0, .359, .079, .446, 1, .54);
+        part(g, blanket, 'sheet', [0, .359, .079], [.446, 1, .54]);
         for (const x of [-.221, .221]) {
-          block(g, 'brass', x, .272, 0, .021, .016, .735);
+          block(g, 'brass', [x, .272, 0], [.021, .016, .735]);
         }
-        block(g, 'linen', 0, .377, -.162, .441, .014, .042);
+        block(g, 'linen', [0, .377, -.162], [.441, .014, .042]);
         break;
       case 'medicineCabinet':
-        block(g, 'wood', 0, .357, .035, .56, .71, .35);
-        block(g, 'enamel', 0, .723, .035, .585, .046, .372);
+        block(g, 'wood', [0, .357, .035], [.56, .71, .35]);
+        block(g, 'enamel', [0, .723, .035], [.585, .046, .372]);
         for (let i = 0; i < 3; i++) {
           const y = .145 + i * .195;
-          block(g, 'enamel', 0, y, .22, .50, .157, .044, i);
-          block(g, 'brass', 0, y + .021, .251, .135, .024, .044);
-          block(g, 'linen', -.154, y - .018, .244, .085, .033, .018, -2);
+          block(g, 'enamel', [0, y, .22], [.50, .157, .044], i);
+          block(g, 'brass', [0, y + .021, .251], [.135, .024, .044]);
+          block(g, 'linen', [-.154, y - .018, .244], [.085, .033, .018], -2);
         }
         for (let i = 0; i < 4; i++) {
           const x = -.19 + i * .125, y = .746 + i * .019;
@@ -274,11 +279,11 @@ export function makeHospitalKit() {
         bar(g, 'iron', [0, .045, 0], [0, .91, 0], .022);
         bar(g, 'iron', [-.102, .91, 0], [.117, .91, 0], .015);
         bar(g, 'iron', [.087, .91, 0], [.087, .85, 0], .009);
-        block(g, 'glass', .087, .752, 0, .09, .18, .045);
+        block(g, 'glass', [.087, .752, 0], [.09, .18, .045]);
         bar(g, 'enamel', [.087, .67, 0], [.06, .36, 0], .008);
         break;
       case 'surgicalTray':
-        block(g, 'enamel', 0, .48, 0, .435, .044, .35);
+        block(g, 'enamel', [0, .48, 0], [.435, .044, .35]);
         for (const x of [-.176, .176]) for (const z of [-.138, .138]) {
           bar(g, 'iron', [x, .01, z], [x, .48, z], .018);
         }
@@ -301,23 +306,23 @@ export function makeHospitalKit() {
         for (const x of [-.24, -.12, 0, .12, .24]) {
           bar(g, 'iron', [x, .746, -.175], [x, .78, -.175], .011);
         }
-        part(g, curtain, 'curtain', 0, .454, -.163, .585, .590, 1);
-        part(g, curtain, 'curtain', 0, .454, -.187, .585, .590, -1).rotation.y = Math.PI;
+        part(g, curtain, 'curtain', [0, .454, -.163], [.585, .590, 1]);
+        part(g, curtain, 'curtain', [0, .454, -.187], [.585, .590, -1]).rotation.y = Math.PI;
         break;
       }
       case 'nightstandCandle':
-        block(g, 'wood', 0, .18, 0, .32, .32, .27);
-        block(g, 'enamel', 0, .354, 0, .34, .043, .29);
-        block(g, 'iron', 0, .241, .14, .12, .025, .04);
+        block(g, 'wood', [0, .18, 0], [.32, .32, .27]);
+        block(g, 'enamel', [0, .354, 0], [.34, .043, .29]);
+        block(g, 'iron', [0, .241, .14], [.12, .025, .04]);
         bar(g, 'iron', [0, .38, 0], [0, .61, 0], .022);
         bar(g, 'bulb', [0, .568, 0], [0, .63, 0], .060);
-        block(g, 'enamel', 0, .655, 0, .173, .061, .165);
+        block(g, 'enamel', [0, .655, 0], [.173, .061, .165]);
         break;
       case 'driedFlowers':
         bar(g, 'glass', [0, .013, 0], [0, .18, 0], .055);
         for (const [x, y, z] of [[-.08, .35, .02], [.044, .41, -.061], [.091, .31, .035], [-.025, .42, .03]]) {
           bar(g, 'leaf', [0, .14, 0], [x, y, z], .006);
-          block(g, 'linen', x, y, z, .043, .031, .035, -2);
+          block(g, 'linen', [x, y, z], [.043, .031, .035], -2);
         }
         break;
     }

@@ -16,6 +16,25 @@ describe('atelier map model', () => {
     expect(paintMapCell(second, second.start, 'obstacle')).toBe(second);
   });
 
+  it('keeps painting immutable and removes only conflicting overlays', () => {
+    const coordinate = { x: 2, y: 1 };
+    const draft = createMapDraft();
+    expect(paintMapCell(draft, coordinate, 'elevation', { elevation: 4 })).toBe(draft);
+    const raised = paintMapCell(draft, coordinate, 'elevation', { elevation: 2 });
+    const decorated = paintMapCell(raised, coordinate, 'decor', { decor: 'urn' });
+    const encounter = paintMapCell(decorated, coordinate, 'encounter');
+    const cell = (map: typeof draft) => map.cells.find(({ x, y }) => x === coordinate.x && y === coordinate.y);
+    expect(cell(draft)).toMatchObject({ elevation: 0 });
+    expect(cell(decorated)).toMatchObject({ elevation: 2, decor: 'urn' });
+    expect(cell(encounter)?.decor).toBeUndefined();
+    expect(cell(paintMapCell(encounter, coordinate, 'encounter'))?.encounter).toBeUndefined();
+    const door = paintMapCell(encounter, coordinate, 'door');
+    expect(cell(door)).toMatchObject({ elevation: 2, door: true });
+    expect(cell(door)?.encounter).toBeUndefined();
+    expect(paintMapCell(door, coordinate, 'start')).toBe(door);
+    expect(paintMapCell(door, coordinate, 'decor', { decor: 'urn' })).toBe(door);
+  });
+
   it('projects authored geometry, surfaces and markers into the real map renderer contract', () => {
     let draft = createMapDraft();
     draft = paintMapCell(draft, { x: 0, y: 1 }, 'void');

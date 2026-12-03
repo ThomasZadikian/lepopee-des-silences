@@ -20,9 +20,11 @@ export function buildHospitalBattleScenery(theme: string, field: Battlefield) {
   const fixtures = new Map<string, string>();
   const firstInRow = new Map<number, number>();
   const firstInColumn = new Map<number, number>();
-  for (let y = 0; y < gridHeight; y++) for (let x = 0; x < gridWidth; x++) {
-    const index = y * gridWidth + x;
-    if (!(floor ?? walkable)[index]) continue;
+  const paintedFloor = floor ?? walkable;
+  for (let index = 0; index < gridWidth * gridHeight; index++) {
+    if (!paintedFloor[index]) continue;
+    const x = index % gridWidth;
+    const y = Math.floor(index / gridWidth);
     const id = `${x},${y}`;
     cells.push({ x, y });
     if (!firstInRow.has(y)) firstInRow.set(y, x);
