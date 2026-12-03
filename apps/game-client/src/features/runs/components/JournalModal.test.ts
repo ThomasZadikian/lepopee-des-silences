@@ -140,6 +140,16 @@ describe('JournalModal', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
+  it('closes on Escape from a focused control without also handling other keys', async () => {
+    const wrapper = mountModal([]);
+    const control = wrapper.get('.jm-close');
+    await control.trigger('keydown', { key: 'Tab' });
+    expect(wrapper.emitted('close')).toBeUndefined();
+    await control.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it('does not emit close when the panel itself is clicked', async () => {
     const wrapper = mountModal([]);
     await wrapper.find('.jm-panel').trigger('click');

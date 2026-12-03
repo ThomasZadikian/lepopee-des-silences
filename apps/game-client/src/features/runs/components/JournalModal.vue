@@ -117,6 +117,7 @@ function goToNextPage() {
     class="jm-backdrop"
     aria-labelledby="palace-journal-title"
     @click.self="$emit('close')"
+    @keydown.esc.prevent.stop="$emit('close')"
     @cancel.prevent="$emit('close')"
   >
     <div class="jm-panel">
