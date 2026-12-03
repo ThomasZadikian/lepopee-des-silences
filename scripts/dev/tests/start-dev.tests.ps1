@@ -121,3 +121,6 @@ finally {
 }
 
 Write-Host 'Windows development launcher checks passed.' -ForegroundColor Green
+
+# The failure case above intentionally sets LASTEXITCODE; report the test result to the CI host.
+exit 0

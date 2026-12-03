@@ -464,12 +464,14 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateItemRewardOfferAsync_ShouldDrawADifferentSubset_WhenRerollNonceChanges()
+    public async Task CreateItemRewardOfferAsync_ShouldDrawADifferentSubset_ForAKnownSeedAndRerollNonce()
     {
         var options = Enumerable.Range(1, 8).Select(i => CreateOption($"opt-{i}")).ToList();
         var gateway = CreateGatewayWithItemPool(options, maxChoices: 3);
-        var runId = Guid.NewGuid();
-        var nodeId = Guid.NewGuid();
+        // Different nonces can legitimately collide. This fixed vector checks that
+        // the nonce participates in selection without making a random assertion.
+        var runId = new Guid("00000000-0000-0000-0000-000000000001");
+        var nodeId = new Guid("00000000-0000-0000-0000-000000000002");
 
         var initial = await CreateFactory(gateway.Object).CreateItemRewardOfferAsync(
             "default", riskLevel: 25, null, "seed-chandelle-reroll", runId, nodeId, rerollNonce: 0);
@@ -478,7 +480,7 @@ public sealed class RewardOfferFactoryTests
 
         rerolled.Choices.Select(c => c.PayloadKey)
             .Should().NotBeEquivalentTo(initial.Choices.Select(c => c.PayloadKey),
-            because: "a pool larger than the shown count should reroll into a different subset.");
+            because: "the chosen seed and identifiers produce two distinct subsets for these nonces.");
     }
 
     [Fact]
