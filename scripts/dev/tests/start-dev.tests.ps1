@@ -38,7 +38,7 @@ function npm.cmd {
     $global:LedsLauncherTest.NativeCommands.Add("npm.cmd $($args -join ' ')")
 }
 
-function Start-Process {
+function Invoke-TestServiceProcess {
     param([string]$FilePath, [string]$ArgumentList)
     $global:LedsLauncherTest.Started.Add(@{
         FilePath = $FilePath
@@ -59,11 +59,15 @@ function Start-Process {
     })
 }
 
-function Invoke-WebRequest {
+function Invoke-TestReadinessRequest {
     param([uri]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
     $global:LedsLauncherTest.Probed.Add($Uri.AbsoluteUri)
     [pscustomobject]@{ StatusCode = 200 }
 }
+
+# Redirect just these calls within this standalone test script and its children.
+Set-Alias -Name Start-Process -Value Invoke-TestServiceProcess -Scope Script
+Set-Alias -Name Invoke-WebRequest -Value Invoke-TestReadinessRequest -Scope Script
 
 $previousDb = $env:ConnectionStrings__CatalogDb
 $previousDotnetEnvironment = $env:DOTNET_ENVIRONMENT

@@ -33,7 +33,7 @@ function Wait-LedsService {
             }
         }
         catch {
-            # The service may still be restoring packages, building or applying migrations.
+            Write-Verbose ("{0} is not ready yet: {1}" -f $Name, $_.Exception.Message)
         }
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadline)

@@ -53,7 +53,7 @@ public static class MapPlaytestRoomFactory
         var room = Room.Create(0, roomType, PalaceRoomState.Neutral, roomType.ToString(), null,
             CreateNodes(exit, layout.Encounter), draft.Width, draft.Height, 0,
             start.X, start.Y, "developer.map-playtest", "v1",
-            layout.Elevations, layout.Obstacles, layout.Floors, layout.Doors, layout.Surfaces, layout.Decors);
+            layout.Elevations, layout.Obstacles, layout.Floors, layout.Doors, layout.SurfaceOverrides, layout.DecorPlacements);
         room.AttachCatalogBinding(new CatalogRoomBinding("developer.map-playtest", name,
             null, null, null, null, null, false));
         return room;
@@ -136,8 +136,8 @@ public static class MapPlaytestRoomFactory
         public int[] Elevations { get; }
         public HashSet<(int X, int Y)> Obstacles { get; } = [];
         public HashSet<(int X, int Y)> Doors { get; } = [];
-        public Dictionary<(int X, int Y), string> Surfaces { get; } = [];
-        public Dictionary<(int X, int Y), string> Decors { get; } = [];
+        public Dictionary<(int X, int Y), string> SurfaceOverrides { get; } = [];
+        public Dictionary<(int X, int Y), string> DecorPlacements { get; } = [];
         public MapPlaytestPoint? Encounter { get; private set; }
 
         public bool IsWalkable(MapPlaytestPoint point) => InBounds(point.X, point.Y)
@@ -173,14 +173,14 @@ public static class MapPlaytestRoomFactory
             {
                 if (!MapPlaytestRoomFactory.Surfaces.Contains(surface))
                     throw new DomainException("Revêtement de sol non pris en charge.");
-                Surfaces.Add(key, surface);
+                SurfaceOverrides.Add(key, surface);
             }
 
             if (cell.Decor is { } decor)
             {
                 if (!MapPlaytestRoomFactory.Decors.Contains(decor))
                     throw new DomainException("Décor de carte non pris en charge.");
-                Decors.Add(key, decor);
+                DecorPlacements.Add(key, decor);
             }
         }
 

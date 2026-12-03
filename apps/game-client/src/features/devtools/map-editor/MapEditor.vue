@@ -314,8 +314,7 @@ function launch() {
 .atelier .atelier__cell--encounter { color: #ffd2e6; background: #622e49; }
 .atelier .atelier__cell--current { border-color: #e8c585; }
 .atelier__ready { color: #b4e2be; font-size: .85rem; }
-.atelier__error { color: #ffc9c4; font-size: .85rem; }
-.atelier__error { display: block; }
+.atelier__error { display: block; color: #ffc9c4; font-size: .85rem; }
 .atelier__error-line { display: block; margin-top: .25rem; }
 .atelier__preview { min-width: 0; height: min(60vh, 38rem); min-height: 24rem; overflow: hidden; border: 1px solid #665871; }
 @media (max-width: 990px) { .atelier__workspace--preview { grid-template-columns: minmax(0, 1fr); } }

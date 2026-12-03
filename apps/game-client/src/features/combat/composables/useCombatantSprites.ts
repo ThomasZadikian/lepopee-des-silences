@@ -171,8 +171,9 @@ export function combatantSprite(
 
   let hash = 0;
   for (let i = 0; i < combatantId.length; i += 1) {
-    // Math.imul applies signed 32-bit wrapping, preserving persisted sprite choices.
-    hash = Math.imul(hash * 31 + combatantId.charCodeAt(i), 1);
+    // Indexing preserves the original UTF-16 code units, even for supplementary characters.
+    const unit = combatantId[i].codePointAt(0) ?? 0;
+    hash = Math.imul(hash * 31 + unit, 1);
   }
 
   const sprite = getCombatantSprite(figureId, Math.abs(hash) % 3);

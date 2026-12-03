@@ -370,6 +370,10 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-flash.k-bad { background: radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--danger), transparent 45%), transparent 60%); animation: npcFlash .6s ease; }
 @keyframes npcFlash { 0% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
 
+@media (prefers-reduced-motion: reduce) {
+  .npc-cont { animation: none; }
+}
+
 @media (max-width: 900px) {
   .npc-figure { left: 18%; width: 200px; }
   .npc-wrap { width: min(460px, 60vw); margin-right: 4vw; }

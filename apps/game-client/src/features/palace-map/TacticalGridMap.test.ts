@@ -87,6 +87,24 @@ describe('TacticalGridMap', () => {
     expect(wrapper.find('.tgrid__terrain-canvas').exists()).toBe(true);
   });
 
+  it('moves one revealed tile with an arrow key and ignores blocked or locked moves', async () => {
+    const room = makeRoom({}, { obstacleCells: [[0, 1]], revealedCells: [[0, 0], [1, 0], [0, 1]] });
+    const wrapper = mount(TacticalGridMap, { props: { room } });
+    const canvas = wrapper.get('.tgrid__terrain-canvas');
+    expect(canvas.attributes('tabindex')).toBe('0');
+    await canvas.trigger('keydown', { key: 'ArrowDown' });
+    await canvas.trigger('keydown', { key: 'ArrowLeft' });
+    expect(wrapper.emitted('moveRequest')).toBeUndefined();
+    await canvas.trigger('keydown', { key: 'ArrowRight' });
+    expect(wrapper.emitted('moveRequest')).toEqual([[1, 0, 1]]);
+
+    await wrapper.setProps({ interactionLocked: true });
+    expect(canvas.attributes('tabindex')).toBeUndefined();
+    await canvas.trigger('keydown', { key: 'ArrowRight' });
+    expect(wrapper.emitted('moveRequest')).toEqual([[1, 0, 1]]);
+    wrapper.unmount();
+  });
+
   it('floats no sigil over the board — nodes read from what is painted on their tile', () => {
     // Replaces five DOM-marker tests (presence, unrevealed-but-available, resolved, boss).
     // Those markers were flat SVG glyphs hovering above the canvas; the painted scene now says

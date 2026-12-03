@@ -39,7 +39,7 @@ import { useHospitalScenery } from './procedural/useHospitalScenery';
 import { walkingPose } from './procedural/walkingPose';
 import { buildHospitalWard, type HospitalWardPlacement } from './procedural/hospitalWard';
 import { buildHospitalLighting, paintHospitalTile } from './procedural/hospitalLighting';
-import { buildMovementRange } from './composables/useMovementRange';
+import { buildMovementRange, type Route } from './composables/useMovementRange';
 import { getCombatantSprite } from './composables/bestiaire';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 
@@ -1008,7 +1008,7 @@ function canvasPointToCell(event: MouseEvent): Cell | null {
   });
 }
 
-function onCellClick(cell: Cell) {
+function onCellClick(cell: Cell, route: Route | null = hoveredRoute.value) {
   if (props.interactionLocked) return;
   if (!isRevealed(cell.x, cell.y)) return;
 
@@ -1029,7 +1029,6 @@ function onCellClick(cell: Cell) {
 
   // Record the exact cells the party will walk, before the move commits: once the new position
   // lands, the pathfinder is rebuilt around it and can no longer say how the party got there.
-  const route = hoveredRoute.value;
   planRoute(route?.path ?? null);
   emit('moveRequest', cell.x, cell.y, route?.path.length ?? 0);
 }
@@ -1037,6 +1036,23 @@ function onCellClick(cell: Cell) {
 function onCanvasClick(event: MouseEvent) {
   const cell = canvasPointToCell(event);
   if (cell) onCellClick(cell);
+}
+
+const keyboardMovement = new Map<string, Cell>([
+  ['ArrowLeft', { x: -1, y: 0 }], ['ArrowRight', { x: 1, y: 0 }],
+  ['ArrowUp', { x: 0, y: -1 }], ['ArrowDown', { x: 0, y: 1 }],
+]);
+
+function onCanvasKeyDown(event: KeyboardEvent) {
+  const offset = keyboardMovement.get(event.key);
+  const g = grid.value;
+  if (!offset || !g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  event.preventDefault();
+  const cell = { x: g.partyX + offset.x, y: g.partyY + offset.y };
+  if (!isRevealed(cell.x, cell.y)) return;
+  const route = movementRange.value?.routeTo(cell.x, cell.y);
+  if (route) onCellClick(cell, route);
 }
 
 // ── Hover tooltip ────────────────────────────────────────────────────────────────
@@ -1205,7 +1221,11 @@ function toggleInfoCollapsed() {
       <canvas
         ref="canvasEl"
         class="tgrid__terrain-canvas"
+        :role="interactionLocked ? undefined : 'application'"
+        :tabindex="interactionLocked ? undefined : 0"
+        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches'"
         @click="onCanvasClick"
+        @keydown="onCanvasKeyDown"
         @mousemove="onCanvasMouseMove"
         @mouseleave="onCanvasMouseLeave"
       />
@@ -1403,6 +1423,8 @@ function toggleInfoCollapsed() {
   width: 100%;
   height: 100%;
 }
+
+.tgrid__terrain-canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 @keyframes tgrid-node-pulse {
   0%, 100% { transform: scale(1); }
