@@ -70,7 +70,10 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
   vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 
-  const wrapper = mount(TacticalCombatScene, { props: { runId: 'run' }, global: { plugins: [pinia] } });
+  const wrapper = mount(TacticalCombatScene, {
+    props: { runId: 'run' }, global: { plugins: [pinia] },
+    slots: { 'toolbar-extra': '<button data-test="session">Session</button>' },
+  });
   try {
     const grid = wrapper.get('canvas[tabindex="0"]');
     await grid.trigger('focus');
@@ -83,8 +86,20 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
     await grid.trigger('keydown', { key: 'Enter' });
     expect(move).toHaveBeenCalledExactlyOnceWith('run', 2, 0);
 
-    store.selectSkill('strike');
+    expect(wrapper.get('.tbattle__log-dock [data-test="session"]').text()).toBe('Session');
+    expect(wrapper.find('#combat-log').exists()).toBe(false);
+    await wrapper.get('button[aria-controls="combat-log"]').trigger('click');
+    expect(wrapper.find('#combat-log').exists()).toBe(true);
+    await wrapper.get('button[aria-controls="combat-log"]').trigger('click');
+    expect(wrapper.find('#combat-log').exists()).toBe(false);
+
+    await grid.trigger('keydown', { key: '1' });
+    expect(store.selectedSkillKey).toBe('strike');
     await grid.trigger('keydown', { key: 'Enter' });
+    expect(skill).not.toHaveBeenCalled();
+    const commit = wrapper.get('button[data-combat-confirm]');
+    expect(commit.attributes('disabled')).toBeUndefined();
+    await commit.trigger('click');
     expect(skill).not.toHaveBeenCalled();
     await grid.trigger('keydown', { key: 'Enter' });
     expect(confirm).toHaveBeenCalledTimes(2);
@@ -92,6 +107,8 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
 
     store.selectItem('item');
     await grid.trigger('keydown', { key: ' ' });
+    expect(item).not.toHaveBeenCalled();
+    await wrapper.get('button[data-combat-confirm]').trigger('click');
     expect(item).toHaveBeenCalledExactlyOnceWith('run', 'item', 2, 0, 'fallen');
 
     store.isLoading = true;
@@ -155,9 +172,17 @@ it('composites baked floors and blocking furniture with the battlefield geometry
     const floorHeights = drawImage.mock.calls.filter(([source]) => source === tile).map((args) => args[4]);
     expect(new Set(floorHeights).size).toBe(2); // back wall uses tall anchor; ordinary floor uses short
     expect(drawImage.mock.calls.find(([source]) => source === obstacle)?.[4]).toBe(Math.max(...floorHeights));
-    bake.mockReturnValue(null);
+    bake.mockClear();
     drawImage.mockClear();
     frame!(700);
+    expect(bake).not.toHaveBeenCalled(); // no sprite resolution for an unchanged plan
+    expect(drawImage.mock.calls.some(([source]) => source === tile)).toBe(true); // pixels still animate/paint
+
+    bake.mockReturnValue(null);
+    drawImage.mockClear();
+    const invalidateSprites = vi.mocked(useHospitalScenery).mock.calls.at(-1)?.[1];
+    invalidateSprites?.();
+    expect(bake).toHaveBeenCalled();
     expect(drawImage.mock.calls.length).toBeGreaterThan(5);
     expect(drawImage.mock.calls.some(([source]) => source === tile || source === obstacle)).toBe(false);
   } finally {

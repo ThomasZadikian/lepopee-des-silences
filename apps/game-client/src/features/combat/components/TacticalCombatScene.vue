@@ -6,7 +6,7 @@
  * dans l'ordre de profondeur ; l'Hôpital fournit des sprites procéduraux Three.js.
  * Seuls le bandeau d'initiative et la barre d'action restent du DOM.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import {
   GROUND_ANCHOR_RATIO,
@@ -35,7 +35,6 @@ import {
   drawFireFx,
   drawStarFx,
   themeLabel,
-  RISK_TIERS,
   ALLY_RIM,
   ENEMY_RIM,
 } from '../../palace-map/composables/tilecraft';
@@ -47,6 +46,7 @@ import {
   reachableCellsFrom,
   reachableCellsWithPathsFrom,
   type BattleCell,
+  type BattleDrawPlanEntry,
 } from '../composables/useTacticalBattlePlan';
 import StatusEffectToken from '../../../shared/components/StatusEffectToken.vue';
 import SkillDetailModal from '../../../shared/components/SkillDetailModal.vue';
@@ -59,6 +59,7 @@ import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
 import { createObstacleMist, makeBattleAtmosphere, paintBattleDepth } from '../composables/battleAtmosphere';
 import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables/hospitalBattleScenery';
+import { createCombatTerrainCache, mergeCombatDrawOrder } from '../composables/combatTerrainCache';
 import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
 import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
 import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
@@ -73,7 +74,14 @@ import {
   type PendingSort,
 } from '../composables/useCombatPlayback';
 import { fallbackSortId, sortIdForSkillKey, useSortEffects } from '../composables/useSortEffects';
-import { useCombatCamera } from '../composables/useCombatCamera';
+import {
+  COMBAT_DEFAULT_ZOOM,
+  fitCombatOverview,
+  frameCombatCamera,
+  useCombatCamera,
+  type CombatCameraPoint,
+  type CombatCameraViewport,
+} from '../composables/useCombatCamera';
 import { ticksToTurns } from '../constants/combatTime';
 import {
   tacticalSkillProfile,
@@ -94,6 +102,7 @@ const props = defineProps<{
   theme?: string;
   catalogRoomKey?: string;
   roomId?: string;
+  roomName?: string;
 }>();
 
 const emit = defineEmits<{
@@ -108,10 +117,18 @@ const { getSprite } = useTerrainSprites();
 const sortEffects = useSortEffects();
 
 const canvasEl = ref<HTMLCanvasElement | null>(null);
-const bottomEl = ref<HTMLElement | null>(null);
 const canvasSize = ref({ width: 0, height: 0 });
 const hoveredCell = ref<BattleCell | null>(null);
 const keyboardCell = ref<BattleCell | null>(null);
+const pendingTarget = ref<BattleCell | null>(null);
+const previewCell = computed(() => pendingTarget.value ?? hoveredCell.value);
+const combatLogOpen = ref(false);
+
+watch(
+  () => [store.combat?.id, store.activeCombatant?.combatant.id, store.selectedSkillKey, store.selectedItemId, store.isPlayerTurn],
+  () => { pendingTarget.value = null; },
+  { flush: 'sync' },
+);
 
 // Fiche de détail : ouverte au clic sur un portrait, ferme au clic dehors ou sur Échap
 // (gérée dans PortraitDetailCard lui-même, même convention que DecisionDiptych). Les valeurs
@@ -154,6 +171,7 @@ const isItemMenuOpen = ref(false);
 function selectUsableItem(itemId: string) {
   store.selectItem(itemId);
   isItemMenuOpen.value = false;
+  focusBattleCanvas();
 }
 
 // Hover description for a skill button — teleported to <body> (like the loot popover) because
@@ -207,7 +225,13 @@ const battlefield = computed(() => store.combat?.battlefield ?? null);
 const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
-const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
+type TerrainItem = { kind: 'terrain'; entry: BattleDrawPlanEntry } & ReturnType<typeof resolveBattleTerrain>;
+const terrainCache = createCombatTerrainCache<BattleDrawPlanEntry, ReturnType<typeof buildHospitalBattleScenery>, TerrainItem>();
+let terrainSpriteRevision = 0;
+const getHospitalSprite = useHospitalScenery(roomTheme, () => {
+  terrainSpriteRevision += 1;
+  paintCanvas(0);
+});
 const hospitalBattle = computed(() => {
   const field = battlefield.value;
   return field && buildHospitalBattleScenery(roomTheme.value, {
@@ -216,86 +240,110 @@ const hospitalBattle = computed(() => {
 });
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
-// Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
-// la taille de l'arène. La caméra se recentre séquentiellement sur l'acteur, cadre l'action
-// avant un sort/objet et accompagne l'unité pendant sa marche.
+// Le HUD Signal recouvre la surface, sans la redimensionner. Ces réserves restent
+// stables même lorsqu'il s'efface pour le tour adverse ; ouvrir le journal seul
+// ne déplace jamais la caméra.
 const combatCameraController = useCombatCamera();
 const combatCamera = combatCameraController.camera;
-
-function centerCombatCamera(): void {
-  const field = battlefield.value;
-  if (!field) return;
-
-  combatCameraController.jumpTo(
-    (field.width - 1) / 2,
-    (field.height - 1) / 2,
-  );
-}
+const cameraInOverview = ref(false);
+const cameraControlsDisabled = computed(() =>
+  !battlefield.value || canvasSize.value.width <= 0 || canvasSize.value.height <= 0
+    || store.playback.isPlaying || store.isLoading,
+);
+const cameraViewport = computed<CombatCameraViewport>(() => ({
+  ...canvasSize.value,
+  topInset: 104,
+  bottomInset: 166,
+  sideInset: 24,
+  rightInset: combatLogOpen.value ? 310 : 24,
+}));
+let savedTacticalCamera: typeof combatCamera.value | null = null;
 
 function focusInitialCombatCamera(): void {
+  cameraInOverview.value = false;
+  savedTacticalCamera = null;
+  const field = battlefield.value;
+  if (!field) return;
   const active = store.activeCombatant;
-  if (active) {
-    combatCameraController.jumpTo(active.x, active.y);
-    return;
-  }
-
-  centerCombatCamera();
+  combatCameraController.jumpTo(
+    active?.x ?? (field.width - 1) / 2,
+    active?.y ?? (field.height - 1) / 2,
+    COMBAT_DEFAULT_ZOOM,
+  );
 }
 
-/**
- * Pont entre la chronologie métier et la caméra. `useCombatPlayback` attend cette Promise :
- * aucun télégraphe, sort ou impact ne peut donc commencer tant que le recentrage précédent
- * n'est pas terminé.
- */
-async function playCameraCue(cue: CombatCameraCue): Promise<void> {
-  if (cue.kind === 'actor') {
-    await combatCameraController.focusTo(cue.actorX, cue.actorY, {
-      instant: prefersReducedMotion,
-    });
+function fitCurrentBattlefield() {
+  const field = battlefield.value;
+  if (!field) return null;
+  const maxElevation = field.elevation.reduce((max, value) => Math.max(max, value), 0);
+  const reliefAtUnitScale = elevationLiftPx(maxElevation) / combatCamera.value.zoom;
+  return fitCombatOverview(cameraViewport.value, field.width, field.height, reliefAtUnitScale);
+}
+
+function toggleCameraOverview(): void {
+  if (cameraControlsDisabled.value) return;
+  if (cameraInOverview.value && savedTacticalCamera) {
+    const { camX, camY, zoom } = savedTacticalCamera;
+    cameraInOverview.value = false;
+    savedTacticalCamera = null;
+    combatCameraController.jumpTo(camX, camY, zoom);
     return;
   }
 
-  if (typeof cue.targetX !== 'number' || typeof cue.targetY !== 'number') return;
+  const fit = fitCurrentBattlefield();
+  if (!fit) return;
+  savedTacticalCamera = combatCamera.value;
+  cameraInOverview.value = true;
+  combatCameraController.jumpTo(fit.camX, fit.camY, fit.zoom);
+}
 
-  // Une action ne provoque PAS un deuxième recentrage systématique. Tant que la cible reste
-  // dans la zone de confort du viewport, la caméra demeure ancrée sur l'acteur — particulièrement
-  // important après un déplacement, où Move + Skill doivent se lire comme une seule séquence.
-  const width = canvasSize.value.width;
-  const height = canvasSize.value.height;
-  if (width <= 0 || height <= 0) return;
+function recenterCombatCamera(): void {
+  if (cameraControlsDisabled.value) return;
+  focusInitialCombatCamera();
+  const active = store.activeCombatant;
+  if (active) void frameUsefulCombatArea([combatantCameraPoint(active)]);
+}
 
-  const targetScreen = projectBattlePoint(cue.targetX, cue.targetY);
-  const safeLeft = width * 0.14;
-  const safeRight = width * 0.86;
-  const safeTop = height * 0.16;
-  const safeBottom = height * 0.84;
+function cameraPoint(cell: BattleCell): CombatCameraPoint {
+  const tile = cameraTileUnit(combatCamera.value);
+  const lift = elevationLiftPx(elevationAt(cell.x, cell.y));
+  return { ...cell, lift, halfWidth: tile.isoUnitX * 0.65, above: tile.isoUnitY * 0.65, below: tile.isoUnitY * 0.65 };
+}
 
-  const desiredX = clamp(targetScreen.screenX, safeLeft, safeRight);
-  const desiredY = clamp(targetScreen.screenY, safeTop, safeBottom);
-  const shiftScreenX = desiredX - targetScreen.screenX;
-  const shiftScreenY = desiredY - targetScreen.screenY;
+function combatantCameraPoint(cell: BattleCell): CombatCameraPoint {
+  return {
+    ...cameraPoint(cell),
+    lift: elevationLiftPx(elevationAtFractional(cell.x, cell.y)),
+    above: spriteDest.value.destW * 0.64,
+  };
+}
 
-  // Déjà visible : aucun mouvement caméra, donc aucune impression de « dézoom » entre
-  // déplacement et action.
-  if (Math.abs(shiftScreenX) < 0.5 && Math.abs(shiftScreenY) < 0.5) return;
+async function frameUsefulCombatArea(
+  primary: readonly CombatCameraPoint[],
+  extra: readonly CombatCameraPoint[] = [],
+): Promise<void> {
+  if (cameraInOverview.value) return;
+  const destination = frameCombatCamera(combatCamera.value, cameraViewport.value, primary, extra);
+  if (!destination) return;
+  await combatCameraController.focusTo(destination.camX, destination.camY, { instant: prefersReducedMotion });
+}
 
-  // Déplacement MINIMAL nécessaire pour ramener la cible dans la safe-zone. On inverse ici
-  // localement la projection isométrique : au lieu de viser le milieu acteur/cible (qui faisait
-  // passer la caméra par le centre de la carte), on conserve le cadrage courant et on ne le
-  // translate que de ce qui manque réellement pour voir la cible.
-  const { isoUnitX, isoUnitY } = cameraTileUnit(combatCamera.value);
-  if (isoUnitX <= 0 || isoUnitY <= 0) return;
-
-  const diffDelta = shiftScreenX / isoUnitX;       // ΔcamX - ΔcamY
-  const sumDelta = -shiftScreenY / isoUnitY;       // ΔcamX + ΔcamY
-  const deltaCamX = (diffDelta + sumDelta) / 2;
-  const deltaCamY = (sumDelta - diffDelta) / 2;
-
-  await combatCameraController.focusTo(
-    combatCamera.value.camX + deltaCamX,
-    combatCamera.value.camY + deltaCamY,
-    { instant: prefersReducedMotion },
-  );
+/** La chronologie attend ce cadrage, jamais l'animation de la barre d'actions. */
+async function playCameraCue(cue: CombatCameraCue): Promise<void> {
+  const actor = combatantCameraPoint({ x: cue.actorX, y: cue.actorY });
+  const area = (cue.area ?? []).filter(({ x, y }) => isFloorCell(x, y));
+  if (typeof cue.targetX !== 'number' || typeof cue.targetY !== 'number') {
+    await frameUsefulCombatArea([actor], area.map(cameraPoint));
+    return;
+  }
+  const target = combatantCameraPoint({ x: cue.targetX, y: cue.targetY });
+  const shape = cue.skillKey ? skillCatalog.value.get(cue.skillKey)?.tacticalAreaShape : undefined;
+  // Some abbreviated cues only name the target. For local area shapes, use the known
+  // visual footprint as a framing hint without changing the server's target/result.
+  if (shape === 'Cross' || shape === 'Diamond') {
+    area.push(...shapeCells(shape === 'Cross' ? 'cross' : 'diamond', cue.targetX, cue.targetY));
+  }
+  await frameUsefulCombatArea([actor, target], area.map(cameraPoint));
 }
 
 /**
@@ -793,7 +841,7 @@ const aoeCells = computed<Set<string>>(() => {
   const active = store.activeCombatant;
   const skill = store.selectedSkill;
   const item = store.selectedItem;
-  const hovered = hoveredCell.value;
+  const hovered = previewCell.value;
   if (!active || (!skill && !item) || !hovered) return new Set();
 
   if (rangePreview.value.get(battleCellKey(hovered.x, hovered.y)) !== true) return new Set();
@@ -852,7 +900,7 @@ const targetPreview = computed(() => {
   const actor = store.activeCombatant;
   const skill = store.selectedSkill;
   const item = store.selectedItem;
-  const hovered = hoveredCell.value;
+  const hovered = previewCell.value;
   if (
     !actor || (!skill && !item) || !hovered
       || !targetableCells.value.has(battleCellKey(hovered.x, hovered.y))
@@ -976,7 +1024,7 @@ const heightCells = computed<Set<string>>(() => {
   const active = store.activeCombatant;
   const skill = store.selectedSkill;
   const item = store.selectedItem;
-  const hovered = hoveredCell.value;
+  const hovered = previewCell.value;
   if (!active || (!skill && !item) || !hovered) return new Set();
 
   const profile = skill
@@ -1373,15 +1421,6 @@ function paintCanvas(timestamp: number) {
 
   const { destW, destH, propH } = spriteDest.value;
 
-  const tierKey = {
-    Calme: 'calm',
-    Tendu: 'tense',
-    Dangereux: 'grim',
-    Perilleux: 'grim',
-    Fatal: 'fatal',
-  }[store.combat?.riskTier ?? 'Calme'];
-  const tier = RISK_TIERS[tierKey] ?? RISK_TIERS.calm;
-
   // Ambiance (particules) : peinte ICI, avant la vignette et avant le terrain, pour qu'elle
   // fasse partie du "fond" désaturé — comme le ciel/décor, mais jamais les dalles ni les unités.
   if (!prefersReducedMotion) {
@@ -1393,7 +1432,7 @@ function paintCanvas(timestamp: number) {
   // Le voile de désaturation (drawCombatGrade) a été retiré : même désaturé seulement en arrière-
   // plan, il lisait comme un écart de qualité avec l'exploration. La difficulté du palier de
   // risque doit se lire ailleurs (particules, teintes d'ambiance...) plutôt que par un filtre
-  // global sur l'image — voir `tier.accent`/`tier.ambient`, déjà utilisés par drawAmbient.
+  // global sur l'image.
 
   const deploying = deployStartedAt.value !== null
     && (timestamp - deployStartedAt.value) < DEPLOY_DURATION_MS;
@@ -1408,8 +1447,6 @@ function paintCanvas(timestamp: number) {
   // epsilon selon la variante), il ne fallait pas les en sortir dans une passe "toujours
   // par-dessus" séparée : ça les faisait flotter au-dessus des piliers/blocs surélevés au lieu
   // d'être masquées par eux comme n'importe quel autre élément du décor.
-  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number] }
-    & ReturnType<typeof resolveBattleTerrain>;
   type CombatantItem = {
     kind: 'combatant';
     entry: (typeof combatantEntries)[number];
@@ -1418,22 +1455,22 @@ function paintCanvas(timestamp: number) {
     hpRatio: number;
     downed: boolean;
   };
-  type SceneItem = TerrainItem | CombatantItem;
 
   const scenery = hospitalBattle.value ?? null;
   const atmosphere = battleAtmosphere.value;
-  const items: SceneItem[] = drawPlan.value.map((entry) => ({
-    kind: 'terrain' as const,
+  const terrain = terrainCache.read(drawPlan.value, scenery, terrainSpriteRevision, (entry) => ({
+    kind: 'terrain',
     entry,
     ...resolveBattleTerrain(entry, scenery, getHospitalSprite, renderBattleAsset),
   }));
+  const units: CombatantItem[] = [];
 
   for (const entry of combatantEntries) {
     const isActive = entry.unit.combatant.id === store.combat?.activeCombatantId;
     const displayedVitality = store.playback.vitalsOf(entry.unit.combatant.id, entry.unit.combatant.currentVitality);
     const hpRatio = Math.max(0, Math.min(1, displayedVitality / Math.max(1, entry.unit.combatant.maxVitality)));
 
-    items.push({
+    units.push({
       kind: 'combatant',
       entry,
       isActive,
@@ -1443,7 +1480,7 @@ function paintCanvas(timestamp: number) {
     });
   }
 
-  items.sort((a, b) => a.entry.sortKey - b.entry.sortKey);
+  const items = mergeCombatDrawOrder(terrain, units);
 
   // ── Passe unique de peinture (terrain + unités) ─────────────────────────
   for (const item of items) {
@@ -1563,7 +1600,6 @@ function paintCanvas(timestamp: number) {
   paintImpacts(ctx, timestamp);
   paintSorts(ctx);
   paintFloatingNumbers(ctx, timestamp);
-  paintCombatCartouche(ctx, tier);
 }
 
 function paintImpacts(ctx: CanvasRenderingContext2D, timestamp: number) {
@@ -1624,49 +1660,6 @@ async function playSortAnimation(sort: PendingSort): Promise<void> {
     def?.tacticalAreaShape,
     registerColor,
   );
-}
-
-/**
- * Barrière globale de mise en scène.
- *
- * Le repli de la barre d'actions est le signal qui autorise le début de TOUTE animation
- * de combat. Tant qu'il n'est pas terminé, ni caméra, ni déplacement, ni ciblage, ni FX ne
- * doivent démarrer. Une fois le repli fini, on force une dernière mesure du plateau : cette
- * géométrie devient le référentiel de projection pour toute la séquence qui suit.
- *
- * On attend aussi en prefers-reduced-motion : dans ce cas le CSS ne s'anime pas, mais le
- * changement de layout et le ResizeObserver ont tout de même besoin d'au moins une frame.
- */
-async function waitForSceneTransition(): Promise<void> {
-  await nextTick();
-
-  // Première frame : la classe --collapsed est effectivement appliquée et le navigateur
-  // matérialise les éventuelles transitions CSS.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
-
-  const animations = bottomEl.value?.getAnimations?.() ?? [];
-  if (animations.length > 0) {
-    await Promise.allSettled(animations.map((animation) => animation.finished));
-  }
-
-  // Après la fin du repli, on laisse le layout se stabiliser puis on publie explicitement la
-  // taille finale du board. La caméra qui démarre juste après ne peut donc jamais utiliser
-  // l'ancienne hauteur du canvas.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
-
-  const parent = canvasEl.value?.parentElement;
-  if (parent) {
-    const rect = parent.getBoundingClientRect();
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
-    if (canvasSize.value.width !== width || canvasSize.value.height !== height) {
-      canvasSize.value = { width, height };
-    }
-  }
-
-  // Une frame supplémentaire garantit que les computed de projection ont tous observé la
-  // géométrie finale avant que playback n'enchaîne sur le premier cue caméra.
-  await new Promise<void>((resolve) => globalThis.requestAnimationFrame(() => resolve()));
 }
 
 // Même silhouette que le bouclier de SigilIcon ('equipement'), pour que « la Garde a absorbé »
@@ -1735,21 +1728,6 @@ function paintFloatingNumbers(ctx: CanvasRenderingContext2D, timestamp: number) 
   }
 }
 
-function paintCombatCartouche(
-  ctx: CanvasRenderingContext2D,
-  tier: (typeof RISK_TIERS)[string],
-) {
-  ctx.save();
-  ctx.font = "500 19px ui-monospace, 'JetBrains Mono', monospace";
-  ctx.fillStyle = 'rgba(233, 230, 245, 0.5)';
-  ctx.fillText(themeLabel(roomTheme.value).toUpperCase(), 28, 42);
-
-  ctx.font = "400 16px ui-monospace, 'JetBrains Mono', monospace";
-  ctx.fillStyle = tier.accent;
-  ctx.fillText(`PALIER ${tier.label.toUpperCase()} · ${tier.enemies} ENNEMIS`, 28, 68);
-  ctx.restore();
-}
-
 /**
  * La case sous un point de l'écran.
  *
@@ -1786,7 +1764,63 @@ function cellAtPointer(event: MouseEvent): { x: number; y: number } | null {
 function onCanvasClick(event: MouseEvent) {
   const cell = cellAtPointer(event);
   if (cell && document.activeElement === canvasEl.value) keyboardCell.value = cell;
-  selectBattleCell(cell);
+  if (store.selectedSkillKey || store.selectedItemId) stageTarget(cell);
+  else selectBattleCell(cell);
+}
+
+function stageTarget(cell: BattleCell | null) {
+  if (!store.isPlayerTurn || store.isLoading || store.activeCombatant?.hasActed) return;
+  pendingTarget.value = cell && targetableCells.value.has(battleCellKey(cell.x, cell.y)) ? cell : null;
+}
+
+function confirmTarget() {
+  const cell = pendingTarget.value;
+  if (cell && targetableCells.value.has(battleCellKey(cell.x, cell.y))) selectBattleCell(cell);
+}
+
+function cancelTarget() {
+  pendingTarget.value = null;
+  store.cancelAction();
+}
+
+function onBattleShortcut(event: KeyboardEvent) {
+  if (isItemMenuOpen.value || inspectedSkill.value || inspectedPortraitId.value) return;
+  if (event.defaultPrevented || event.repeat || event.isComposing
+    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target instanceof HTMLElement
+    && event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+  if (event.key === 'Escape' && (store.selectedSkillKey || store.selectedItemId)) {
+    event.preventDefault();
+    cancelTarget();
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if ((key === 'v' || key === 'r') && !cameraControlsDisabled.value) {
+    event.preventDefault();
+    if (key === 'v') toggleCameraOverview();
+    else recenterCombatCamera();
+    return;
+  }
+  if (!store.isPlayerTurn || !/^[1-9]$/.test(event.key)) return;
+  const slot = Number(event.key) - 1;
+  const skill = store.activeSkills[slot];
+  if (skill && !skillUnavailable(skill)) {
+    event.preventDefault();
+    armSkill(skill.key);
+  } else if (slot === store.activeSkills.length && store.usableItems.length
+    && !store.activeCombatant?.hasActed && !store.isLoading) {
+    event.preventDefault();
+    isItemMenuOpen.value = true;
+  }
+}
+
+function armSkill(key: string) {
+  store.selectSkill(key);
+  focusBattleCanvas();
+}
+
+function focusBattleCanvas() {
+  canvasEl.value?.focus();
 }
 
 function selectBattleCell(cell: BattleCell | null) {
@@ -1812,6 +1846,7 @@ function selectBattleCell(cell: BattleCell | null) {
       if (!accepted) return;
     }
 
+    pendingTarget.value = null;
     void store.useSkillAt(
       props.runId,
       store.selectedSkillKey,
@@ -1829,6 +1864,7 @@ function selectBattleCell(cell: BattleCell | null) {
           && unit.y === cell.y
           && unit.combatant.status === 'Defeated',
     );
+    pendingTarget.value = null;
     void store.useItemAt(
       props.runId,
       store.selectedItemId,
@@ -1859,10 +1895,16 @@ function blurCombatGrid() {
 
 function onCanvasKeydown(event: KeyboardEvent) {
   const field = battlefield.value;
-  if (!field) return;
+  if (!field || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    if (!event.repeat) selectBattleCell(keyboardCell.value);
+    if (!event.repeat) {
+      const cell = keyboardCell.value;
+      const pending = pendingTarget.value;
+      if (!store.selectedSkillKey && !store.selectedItemId) selectBattleCell(cell);
+      else if (cell && pending && cell.x === pending.x && cell.y === pending.y) confirmTarget();
+      else stageTarget(cell);
+    }
     return;
   }
 
@@ -1892,7 +1934,11 @@ function onCanvasKeydown(event: KeyboardEvent) {
 }
 
 function onCanvasMove(event: MouseEvent) {
-  hoveredCell.value = cellAtPointer(event);
+  const next = cellAtPointer(event);
+  const old = hoveredCell.value;
+  // Don't rebuild the projected terrain/overlay plan for movement inside one tile.
+  if (next?.x === old?.x && next?.y === old?.y) return;
+  hoveredCell.value = next;
 }
 
 let previousFrameTimestamp: number | null = null;
@@ -1904,7 +1950,7 @@ function followWalkingCombatant(timestamp: number): void {
     : (timestamp - previousFrameTimestamp) / 1000;
   previousFrameTimestamp = timestamp;
 
-  if (!currentWalk) return;
+  if (!currentWalk || prefersReducedMotion || cameraInOverview.value || deltaSeconds <= 0) return;
 
   const unit = store.allCombatants.find(
     (candidate) => candidate.combatant.id === currentWalk.combatantId,
@@ -1917,7 +1963,8 @@ function followWalkingCombatant(timestamp: number): void {
     timestamp,
   );
 
-  combatCameraController.follow(at.x, at.y, deltaSeconds);
+  const destination = frameCombatCamera(combatCamera.value, cameraViewport.value, [combatantCameraPoint(at)]);
+  if (destination) combatCameraController.follow(destination.camX, destination.camY, deltaSeconds);
 }
 
 function renderLoop(timestamp: number) {
@@ -2018,9 +2065,20 @@ watch(
   { immediate: true },
 );
 
-// Quand la chronologie est au repos, le changement d'initiative recentre doucement la caméra
-// sur la nouvelle entité active. Pendant playback, c'est la chronologie elle-même qui pilote la
-// caméra événement par événement afin qu'aucun recentrage ne concurrence un FX en cours.
+// Hors lecture, ne déplacer la vue que si l'acteur actif sort de la zone sûre.
+watch(
+  () => [store.playback.isPlaying, store.selectedSkillKey, store.selectedItemId] as const,
+  ([isPlaying, selectedSkill, selectedItem]) => {
+    if (isPlaying || selectedSkill || selectedItem) combatCameraController.cancel();
+  },
+  { flush: 'sync' },
+);
+
+watch([canvasSize, cameraControlsDisabled], () => {
+  if (!cameraInOverview.value || cameraControlsDisabled.value) return;
+  const fit = fitCurrentBattlefield();
+  if (fit) combatCameraController.jumpTo(fit.camX, fit.camY, fit.zoom);
+});
 watch(
   () => [
     store.combat?.activeCombatantId ?? null,
@@ -2028,12 +2086,10 @@ watch(
     store.isLoading,
   ] as const,
   () => {
-    if (store.playback.isPlaying || store.isLoading) return;
+    if (store.playback.isPlaying || store.isLoading || store.hasPendingAction) return;
     const active = store.activeCombatant;
     if (!active) return;
-    void combatCameraController.focusTo(active.x, active.y, {
-      instant: prefersReducedMotion,
-    });
+    void frameUsefulCombatArea([combatantCameraPoint(active)]);
   },
 );
 
@@ -2050,7 +2106,6 @@ watch(
 
 onMounted(() => {
   store.playback.setSortAnimator(playSortAnimation);
-  store.playback.setSceneTransitionWaiter(waitForSceneTransition);
   store.playback.setCameraAnimator(playCameraCue);
 
   skillsApi.listActive()
@@ -2077,7 +2132,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   store.playback.setSortAnimator(null);
-  store.playback.setSceneTransitionWaiter(null);
   store.playback.setCameraAnimator(null);
   combatCameraController.cancel();
   sortEffects.reset();
@@ -2091,109 +2145,97 @@ onBeforeUnmount(() => {
   <section
     v-if="store.combat"
     class="tbattle"
+    @keydown="onBattleShortcut"
   >
-    <!-- ── Initiative rail (left) ── -->
+    <!-- Initiative et accès aux fiches, au-dessus du plateau PC. -->
+    <header class="tbattle__signal-location">
+      <span>Le Palais · Combat</span>
+      <h2>{{ roomName || (roomTheme === HOSPITAL_ROOM ? 'Hôpital' : themeLabel(roomTheme)) }}</h2>
+      <p>{{ store.isPlayerTurn ? 'À toi de jouer' : 'Tour adverse' }}</p>
+    </header>
     <aside class="tbattle__initiative-rail">
       <span class="tbattle__round">Round {{ store.combat.roundNumber }}</span>
-      <ol class="tbattle__initiative">
-        <li
-          v-for="(unit, index) in store.initiativeQueue"
-          :key="unit.combatant.id"
-          class="tbattle__initiative-entry"
-          :class="{
-            'tbattle__initiative-entry--active': unit.combatant.id === store.combat.activeCombatantId,
-            'tbattle__initiative-entry--enemy': unit.combatant.side === 'Enemy',
-          }"
-        >
-          <span class="tbattle__initiative-rank">{{ index + 1 }}</span>
-          <span class="tbattle__initiative-name">{{ unit.combatant.displayName }}</span>
-          <span class="tbattle__initiative-hp">
-            {{ displayedVitality(unit) }}/{{ unit.combatant.maxVitality }}
-          </span>
+      <ol class="tbattle__portraits" aria-label="Ordre d’initiative">
+        <li v-for="(unit, index) in store.initiativeQueue" :key="unit.combatant.id">
+          <button
+            type="button"
+            class="tbattle__portrait"
+            :class="{
+              'tbattle__portrait--active': unit.combatant.id === store.combat.activeCombatantId,
+              'tbattle__portrait--enemy': unit.combatant.side === 'Enemy',
+              'tbattle__portrait--downed': unit.combatant.status === 'Defeated',
+            }"
+            :aria-current="unit.combatant.id === store.combat.activeCombatantId ? 'step' : undefined"
+            :aria-label="`${index + 1}. Voir le détail de ${unit.combatant.displayName}`"
+            :title="`Voir le détail de ${unit.combatant.displayName}`"
+            @click="openPortraitDetail(unit.combatant.id)"
+          >
+            <div class="tbattle__portrait-frame">
+              <span class="tbattle__portrait-initial">
+                {{ index + 1 }}
+              </span>
+              <span
+                v-if="unit.combatant.guard > 0"
+                class="tbattle__portrait-guard-badge"
+                title="Garde"
+              >
+                {{ unit.combatant.guard }}
+              </span>
+            </div>
+            <span class="tbattle__portrait-name">{{ unit.combatant.displayName }}</span>
+            <div class="tbattle__portrait-hp">
+              <div class="tbattle__portrait-hp-bar">
+                <div
+                  class="tbattle__portrait-hp-fill"
+                  :class="{ 'tbattle__portrait-hp-fill--low': displayedVitality(unit) / Math.max(1, unit.combatant.maxVitality) < 0.3 }"
+                  :style="{ width: `${vitalityPercent(unit)}%` }"
+                />
+                <div
+                  v-if="unit.combatant.guard > 0"
+                  class="tbattle__portrait-guard-fill"
+                  :style="{ width: `${guardPercent(unit)}%` }"
+                />
+              </div>
+              <span class="tbattle__portrait-hp-text">
+                {{ displayedVitality(unit) }}/{{ unit.combatant.maxVitality }}
+              </span>
+            </div>
+            <div v-if="unit.combatant.maxMana > 0" class="tbattle__portrait-mana" title="Mana">
+              <div class="tbattle__portrait-mana-bar">
+                <div
+                  class="tbattle__portrait-mana-fill"
+                  :style="{ width: `${manaPercent(unit.combatant)}%` }"
+                />
+              </div>
+              <span class="tbattle__portrait-mana-text">
+                {{ unit.combatant.mana }}/{{ unit.combatant.maxMana }}
+              </span>
+            </div>
+            <span v-if="unit.combatant.focus !== undefined" class="tbattle__portrait-focus">
+              Focus {{ unit.combatant.focus }}
+            </span>
+            <!-- Toujours rendu, même vide : sans quoi la carte change de hauteur chaque fois
+                 qu'un statut apparaît ou expire, et pousse/écrase les barres au-dessus. -->
+            <div class="tbattle__portrait-statuses">
+              <StatusEffectToken
+                v-for="status in displayedStatusEffects(unit)"
+                :key="status.key"
+                :kind="status.kind"
+                :magnitude="status.magnitude"
+                :stat="status.stat"
+                :is-magnitude-percent-of-base-stat="status.isMagnitudePercentOfBaseStat"
+                :stacks="status.stacks"
+                :px="20"
+                inside-button
+                teleport-bubble
+                :per-tick-amount="status.perTickAmount"
+                :ticks-remaining="status.ticksRemaining"
+                :is-permanent="status.isPermanent"
+              />
+            </div>
+          </button>
         </li>
       </ol>
-
-      <!-- Portraits : section dédiée, cliquables pour le détail complet -->
-      <span class="tbattle__rail-label">Combattants</span>
-      <div class="tbattle__portraits">
-        <button
-          v-for="unit in store.initiativeQueue"
-          :key="unit.combatant.id"
-          type="button"
-          class="tbattle__portrait"
-          :class="{
-            'tbattle__portrait--active': unit.combatant.id === store.combat.activeCombatantId,
-            'tbattle__portrait--enemy': unit.combatant.side === 'Enemy',
-            'tbattle__portrait--downed': unit.combatant.status === 'Defeated',
-          }"
-          :title="`Voir le détail de ${unit.combatant.displayName}`"
-          @click="openPortraitDetail(unit.combatant.id)"
-        >
-          <div class="tbattle__portrait-frame">
-            <span class="tbattle__portrait-initial">
-              {{ unit.combatant.displayName.charAt(0) }}
-            </span>
-            <span
-              v-if="unit.combatant.guard > 0"
-              class="tbattle__portrait-guard-badge"
-              title="Garde"
-            >
-              {{ unit.combatant.guard }}
-            </span>
-          </div>
-          <span class="tbattle__portrait-name">{{ unit.combatant.displayName }}</span>
-          <div class="tbattle__portrait-hp">
-            <div class="tbattle__portrait-hp-bar">
-              <div
-                class="tbattle__portrait-hp-fill"
-                :class="{ 'tbattle__portrait-hp-fill--low': displayedVitality(unit) / Math.max(1, unit.combatant.maxVitality) < 0.3 }"
-                :style="{ width: `${vitalityPercent(unit)}%` }"
-              />
-              <div
-                v-if="unit.combatant.guard > 0"
-                class="tbattle__portrait-guard-fill"
-                :style="{ width: `${guardPercent(unit)}%` }"
-              />
-            </div>
-            <span class="tbattle__portrait-hp-text">
-              {{ displayedVitality(unit) }}/{{ unit.combatant.maxVitality }}
-            </span>
-          </div>
-          <div v-if="unit.combatant.maxMana > 0" class="tbattle__portrait-mana" title="Mana">
-            <div class="tbattle__portrait-mana-bar">
-              <div
-                class="tbattle__portrait-mana-fill"
-                :style="{ width: `${manaPercent(unit.combatant)}%` }"
-              />
-            </div>
-            <span class="tbattle__portrait-mana-text">
-              {{ unit.combatant.mana }}/{{ unit.combatant.maxMana }}
-            </span>
-          </div>
-          <span v-if="unit.combatant.focus !== undefined" class="tbattle__portrait-focus">
-            Focus {{ unit.combatant.focus }}
-          </span>
-          <!-- Toujours rendu, même vide : sans quoi la carte change de hauteur chaque fois
-               qu'un statut apparaît ou expire, et pousse/écrase les barres au-dessus. -->
-          <div class="tbattle__portrait-statuses">
-            <StatusEffectToken
-              v-for="status in displayedStatusEffects(unit)"
-              :key="status.key"
-              :kind="status.kind"
-              :magnitude="status.magnitude"
-              :stat="status.stat"
-              :is-magnitude-percent-of-base-stat="status.isMagnitudePercentOfBaseStat"
-              :stacks="status.stacks"
-              :px="20"
-              inside-button
-              teleport-bubble
-              :per-tick-amount="status.perTickAmount"
-              :ticks-remaining="status.ticksRemaining"
-              :is-permanent="status.isPermanent"
-            />
-          </div>
-        </button>
-      </div>
     </aside>
 
     <!-- ── Central board ── -->
@@ -2231,29 +2273,55 @@ onBeforeUnmount(() => {
       <p class="visually-hidden" role="status">
         <template v-if="keyboardCell">Case {{ keyboardCell.x + 1 }}, {{ keyboardCell.y + 1 }}</template>
       </p>
-    </div>
-
-    <!-- ── Action log (right) ── -->
-    <aside class="tbattle__log-rail">
-      <div class="tbattle__log">
-        <p
-          v-for="(entry, index) in store.logEntries.slice(-10)"
-          :key="index"
-          class="tbattle__log-entry"
-        >
-          {{ entry.message }}
+      <div class="tbattle__tools">
+        <div class="tbattle__log-dock">
           <button
-            v-if="entry.skillKey"
             type="button"
-            class="tbattle__log-skill-link"
-            title="Voir le descriptif du sort"
-            @click="openSkillDetail(entry.skillKey)"
-          >
-            ⓘ
-          </button>
-        </p>
+            class="tbattle__journal-toggle"
+            aria-controls="combat-log"
+            :aria-expanded="combatLogOpen"
+            @click="combatLogOpen = !combatLogOpen"
+          >Journal du combat</button>
+          <button
+            type="button"
+            class="tbattle__journal-toggle"
+            :aria-pressed="cameraInOverview"
+            :disabled="cameraControlsDisabled"
+            aria-keyshortcuts="V"
+            @click="toggleCameraOverview"
+          ><kbd aria-hidden="true">V</kbd> Vue d’ensemble</button>
+          <button
+            type="button"
+            class="tbattle__journal-toggle"
+            :disabled="cameraControlsDisabled"
+            aria-keyshortcuts="R"
+            @click="recenterCombatCamera"
+          ><kbd aria-hidden="true">R</kbd> Recentrer</button>
+          <slot name="toolbar-extra" />
+        </div>
+        <aside v-if="combatLogOpen" id="combat-log" class="tbattle__log-rail" aria-label="Journal du combat">
+          <div class="tbattle__log">
+            <p
+              v-for="(entry, index) in store.logEntries.slice(-10)"
+              :key="index"
+              class="tbattle__log-entry"
+            >
+              {{ entry.message }}
+              <button
+                v-if="entry.skillKey"
+                type="button"
+                class="tbattle__log-skill-link"
+                title="Voir le descriptif du sort"
+                @click="openSkillDetail(entry.skillKey)"
+              >
+                ⓘ
+              </button>
+            </p>
+          </div>
+        </aside>
       </div>
-    </aside>
+
+    </div>
 
     <SkillDetailModal :skill="inspectedSkill" @close="inspectedSkill = null" />
     <PortraitDetailCard :detail="inspectedPortraitDetail" @close="closePortraitDetail" />
@@ -2269,9 +2337,9 @@ onBeforeUnmount(() => {
          animation de combat ne démarre avant sa disparition complète. Une fois repliée, la
          taille libérée pour le plateau devient le référentiel de projection de toute la scène. ── -->
     <footer
-      ref="bottomEl"
       class="tbattle__bottom"
       :class="{ 'tbattle__bottom--collapsed': !store.isPlayerTurn }"
+      :inert="!store.isPlayerTurn"
     >
       <!-- Skills + controls : toujours visibles, grisés hors tour joueur -->
       <div class="tbattle__controls">
@@ -2310,14 +2378,16 @@ onBeforeUnmount(() => {
                 'tbattle__skill--sacrifice': vitalitySacrifice(skill) > 0,
               }"
               :disabled="skillUnavailable(skill)"
+              :aria-pressed="skill.key === store.selectedSkillKey"
+              :aria-keyshortcuts="index < 9 ? String(index + 1) : undefined"
               @mouseenter="showSkillTooltip(skill.key, $event.currentTarget)"
               @mouseleave="hideSkillTooltip"
               @focus="showSkillTooltip(skill.key, $event.currentTarget)"
               @blur="hideSkillTooltip"
-              @click="store.selectSkill(skill.key)"
+              @click="armSkill(skill.key)"
             >
               <span class="tbattle__skill-slot">
-                <span class="tbattle__skill-slot-num">{{ index + 1 }}</span>
+                <kbd v-if="index < 9" class="tbattle__skill-slot-num">{{ index + 1 }}</kbd>
                 <span v-if="skillTypeMeta(skill)" class="tbattle__skill-type">
                   <span class="tbattle__skill-glyph">{{ skillTypeMeta(skill)!.glyph }}</span>
                   <span class="tbattle__skill-type-label">{{ skillTypeMeta(skill)!.displayName }}</span>
@@ -2338,10 +2408,11 @@ onBeforeUnmount(() => {
               class="tbattle__skill tbattle__item"
               :class="{ 'tbattle__item--armed': !!store.selectedItemId }"
               :disabled="(store.activeCombatant?.hasActed ?? true) || store.isLoading"
+              :aria-keyshortcuts="store.activeSkills.length < 9 ? String(store.activeSkills.length + 1) : undefined"
               @click="isItemMenuOpen = true"
             >
               <span class="tbattle__skill-slot">
-                <span class="tbattle__skill-slot-num">{{ store.activeSkills.length + 1 }}</span>
+                <kbd v-if="store.activeSkills.length < 9" class="tbattle__skill-slot-num">{{ store.activeSkills.length + 1 }}</kbd>
               </span>
               <span class="tbattle__skill-name">
                 {{ store.selectedItem ? store.selectedItem.displayName : 'Objets' }}
@@ -2381,6 +2452,19 @@ onBeforeUnmount(() => {
           </div>
         </Teleport>
 
+        <div v-if="store.selectedSkillKey || store.selectedItemId" class="tbattle__target-actions">
+          <button type="button" class="tbattle__journal-toggle" @click="cancelTarget">
+            Annuler <kbd>Échap</kbd>
+          </button>
+          <button
+            type="button"
+            data-combat-confirm
+            class="tbattle__end-turn"
+            :disabled="!pendingTarget || store.isLoading || !store.isPlayerTurn"
+            @click="confirmTarget"
+          >Confirmer <kbd aria-hidden="true">↵</kbd></button>
+        </div>
+
         <button
           type="button"
           class="tbattle__end-turn"
@@ -2401,6 +2485,7 @@ onBeforeUnmount(() => {
       >
         <template v-if="targetPreview">
           <strong>{{ targetPreview.target }}</strong>
+          <span v-if="aoeCells.size">{{ aoeCells.size }} {{ aoeCells.size === 1 ? 'case' : 'cases' }}</span>
           <span v-if="targetPreview.interception" class="tbattle__preview-warning">
             {{ targetPreview.interception }}
           </span>
@@ -2416,7 +2501,7 @@ onBeforeUnmount(() => {
 
       <!-- Hors tour joueur, les commandes restent visibles mais désactivées : le viewport ne change pas. -->
       <p v-if="store.selectedSkillKey || store.selectedItemId" class="tbattle__hint">
-        Clique une case dans la zone rouge pour lancer.
+        {{ pendingTarget ? 'Cible choisie. Confirme ou annule.' : 'Choisis une case marquée, à la souris ou avec les flèches puis Entrée.' }}
       </p>
       <p v-else class="tbattle__hint">
         Clique une case en surbrillance pour t’y rendre.
@@ -2426,15 +2511,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Rails d'initiative et de journal pleine hauteur ; le plateau cède sa hauteur basse à la
-   barre d'action, qui vit désormais comme une ligne de grille ancrée — jamais en survol
-   libre du plateau (voir .tbattle__bottom).
-
-   Le chrome (fonds, bordures, texte) suit la direction "Le Palais respire" (tokens.css) —
-   voir docs/design/direction-visuelle-palais-respire.md. La grammaire fonctionnelle du
-   combat (allié / ennemi / curseur de tour / attaque engagée) reste un système à part,
-   défini ici en quatre teintes locales : ce ne sont pas des tokens de décor, chacune porte
-   une seule signification tactique et n'est jamais réutilisée pour autre chose. */
+/* Les commandes et la grille restent séparées : la caméra garde un viewport stable
+   quand le journal ou l’aperçu de cible s’ouvre. */
 .tbattle {
   --tactical-ally: #7fa0d6;
   --tactical-enemy: #cf6a5c;
@@ -2443,11 +2521,9 @@ onBeforeUnmount(() => {
 
   position: relative;
   display: grid;
-  grid-template-columns: 170px 1fr 180px;
-  grid-template-rows: 1fr auto;
-  grid-template-areas:
-    "initiative board   log"
-    "initiative hud      log";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "initiative" "board" "hud";
   height: 100%;
   min-height: 0;
   gap: 0;
@@ -2457,17 +2533,14 @@ onBeforeUnmount(() => {
 /* ── Initiative rail (left) ──────────────────────────────────────────────── */
 .tbattle__initiative-rail {
   grid-area: initiative;
-  /* Cette colonne s'étend sur les deux lignes de la grille (voir .tbattle grid-template-areas).
-     Sans min-height:0, sa taille de contenu minimale (les portraits empilés) presse la ligne
-     "hud" à grandir à ses dépens — le plateau, en 1fr, en paie le prix et paraît minuscule. */
-  min-height: 0;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.6rem 0.5rem;
-  border-right: 1px solid var(--line-soft);
-  background: color-mix(in oklch, var(--void), transparent 30%);
-  overflow-y: auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in oklch, var(--void), transparent 16%);
+  overflow-x: auto;
 }
 
 .tbattle__round {
@@ -2480,38 +2553,6 @@ onBeforeUnmount(() => {
   padding-bottom: 0.35rem;
   border-bottom: 1px solid var(--line-soft);
 }
-
-.tbattle__initiative {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tbattle__initiative-entry {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  font-size: 0.72rem;
-  white-space: nowrap;
-  transition: background 120ms ease;
-}
-
-.tbattle__initiative-entry--enemy { border-color: color-mix(in oklch, var(--tactical-enemy), transparent 30%); }
-
-.tbattle__initiative-entry--active {
-  background: color-mix(in oklch, var(--tactical-cursor), transparent 82%);
-  border-color: var(--tactical-cursor);
-}
-
-.tbattle__initiative-rank { opacity: 0.45; width: 1.1em; font-size: 0.65rem; }
-.tbattle__initiative-name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.tbattle__initiative-hp { opacity: 0.5; font-variant-numeric: tabular-nums; font-size: 0.65rem; }
 
 .tbattle__rail-label {
   font-family: var(--font-mono);
@@ -2601,15 +2642,25 @@ onBeforeUnmount(() => {
 }
 
 /* ── Log rail (right) ───────────────────────────────────────────────────── */
+.tbattle__journal-toggle {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.45rem 0.65rem;
+  font: inherit;
+  font-size: 0.76rem;
+  color: var(--ink);
+  background: var(--panel);
+  cursor: pointer;
+}
+.tbattle__journal-toggle[aria-expanded="true"] { border-color: var(--tactical-cursor); }
+.tbattle__journal-toggle:focus-visible { outline: 2px solid var(--tactical-cursor); outline-offset: 3px; }
+.tbattle__target-actions { display: flex; align-items: center; gap: 0.35rem; }
 .tbattle__log-rail {
-  grid-area: log;
-  /* Même raison que .tbattle__initiative-rail : cette colonne spanne aussi les deux lignes. */
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 0.6rem 0.5rem;
-  border-left: 1px solid var(--line-soft);
-  background: color-mix(in oklch, var(--void), transparent 30%);
+  width: min(18rem, 100%);
+  max-height: 48vh;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
   overflow-y: auto;
 }
 
@@ -2623,8 +2674,8 @@ onBeforeUnmount(() => {
 .tbattle__log-entry {
   margin: 0;
   font-size: 0.68rem;
-  opacity: 0.55;
-  line-height: 1.3;
+  opacity: 0.86;
+  line-height: 1.4;
 }
 
 .tbattle__log-skill-link {
@@ -2678,11 +2729,13 @@ onBeforeUnmount(() => {
   .tbattle__bottom { transition: none; }
 }
 
-/* ── Portraits : section dédiée du rail d'initiative, empilée verticalement ── */
+/* ── Portraits cliquables dans l’ordre d’initiative ── */
 .tbattle__portraits {
   display: flex;
-  flex-direction: column;
   gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .tbattle__portrait {
@@ -2694,9 +2747,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 0.45rem 0.55rem;
+  gap: 2px;
+  min-width: 6rem;
+  padding: 0.3rem 0.45rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--panel-2);
@@ -2723,8 +2776,8 @@ onBeforeUnmount(() => {
 
 .tbattle__portrait-frame {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 25px;
+  height: 25px;
   border-radius: 50%;
   border: 1.5px solid var(--line-strong);
   display: flex;
@@ -3031,7 +3084,15 @@ onBeforeUnmount(() => {
   background: color-mix(in oklch, var(--mint-dim), transparent 82%);
 }
 
-.tbattle__hint { margin: 0; font-size: 0.72rem; opacity: 0.45; }
+.tbattle__canvas:focus-visible { outline: 2px solid var(--tactical-cursor); outline-offset: -2px; }
+.tbattle__controls { justify-content: center; }
+.tbattle__end-turn[data-combat-confirm]:not(:disabled) {
+  color: #201d16;
+  border-color: #efcb89;
+  background: #e8bb78;
+}
+.tbattle__end-turn[data-combat-confirm]:hover:not(:disabled) { background: #f5d399; }
+.tbattle__hint { margin: 0; font-size: 0.76rem; color: var(--ink-3); text-align: center; }
 
 /* Toujours dans le flux, hauteur plancher sur deux lignes : le contenu varie de case en case
    pendant le ciblage (interception, hauteur, précision…), sans quoi le plateau grandissait et
@@ -3110,3 +3171,5 @@ onBeforeUnmount(() => {
   color: var(--danger, #c07268);
 }
 </style>
+
+<style scoped src="./signalCombat.css"></style>

@@ -1,0 +1,238 @@
+/* Signal keeps a single, full-size projection surface. UI panels are siblings of
+   the canvas, visually layered on top; none participates in the canvas sizing. */
+.tbattle {
+  --signal-panel: #172121f5;
+  --signal-line: #60777188;
+  --signal-ink: #eef4ea;
+  --signal-quiet: #a9bbb4;
+  --signal-accent: #c1eeb7;
+  display: block;
+  isolation: isolate;
+}
+
+.tbattle__board { position: absolute; inset: 0; }
+
+.tbattle__signal-location {
+  position: absolute;
+  top: 0.9rem;
+  left: 1.15rem;
+  z-index: 3;
+  pointer-events: none;
+  padding: 0.5rem 0.7rem;
+  background: #111a1bed;
+  border-radius: 0.45rem;
+}
+
+.tbattle__signal-location h2 {
+  margin: 0.18rem 0;
+  color: var(--signal-ink);
+  font-size: clamp(1.25rem, 2.5vw, 2rem);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.tbattle__signal-location p, .tbattle__signal-location span {
+  margin: 0;
+  color: var(--signal-quiet);
+  font: 0.61rem/1.35 var(--font-mono);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.tbattle__signal-location span { color: var(--signal-accent); }
+
+.tbattle__initiative-rail {
+  position: absolute;
+  inset-block-start: 0.9rem;
+  inset-inline-start: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  max-width: 46%;
+  padding: 0.2rem;
+  border: none;
+  background: transparent;
+  scrollbar-width: thin;
+}
+
+.tbattle__round { border: none; padding: 0; color: var(--signal-quiet); }
+.tbattle__portraits { align-items: flex-start; }
+.tbattle__portraits > li { flex: 0 0 auto; }
+
+.tbattle__portrait {
+  position: relative;
+  min-width: 6rem;
+  min-height: 2.7rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "number name" "number vitality";
+  column-gap: 0.44rem;
+  row-gap: 0.12rem;
+  align-content: center;
+  align-items: center;
+  border: 1px solid var(--signal-line);
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.48rem;
+  background: var(--signal-panel);
+  color: var(--signal-ink);
+}
+
+.tbattle__portrait-frame {
+  grid-area: number;
+  border-radius: 0.34rem;
+  background: #283834;
+}
+
+.tbattle__portrait-name {
+  grid-area: name;
+  font-size: 0.75rem;
+  font-weight: 650;
+  max-width: 8rem;
+  opacity: 1;
+}
+
+.tbattle__portrait-hp { grid-area: vitality; flex-direction: row; gap: 0.25rem; }
+.tbattle__portrait-hp-text { color: var(--signal-quiet); font-size: 0.56rem; opacity: 1; }
+/* These values remain available in the portrait inspector; one compact number
+   and the health bar are enough to scan initiative during play. */
+.tbattle__portrait-mana, .tbattle__portrait-focus, .tbattle__portrait-statuses { display: none; }
+
+.tbattle__portrait--active {
+  border-color: var(--signal-accent);
+  background: #253832;
+  box-shadow: inset 0 0 0 1px #c1eeb733;
+}
+
+.tbattle__portrait--active .tbattle__portrait-frame {
+  border-color: var(--signal-accent);
+  background: var(--signal-accent);
+  color: #17261c;
+}
+
+.tbattle__portrait--enemy:not(.tbattle__portrait--active) .tbattle__portrait-frame {
+  border-color: #9c746c;
+  background: #432e2c;
+}
+
+.tbattle__portrait:focus-visible, .tbattle__journal-toggle:focus-visible,
+.tbattle__canvas:focus-visible, .tbattle__end-turn:focus-visible {
+  outline-color: var(--signal-accent);
+}
+
+.tbattle__tools {
+  position: absolute;
+  top: 1.1rem;
+  right: 1rem;
+  z-index: 6;
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  max-width: 25%;
+  pointer-events: none;
+}
+
+.tbattle__log-dock {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+.tbattle__journal-toggle {
+  border-color: var(--signal-line);
+  background: var(--signal-panel);
+  color: var(--signal-ink);
+}
+
+.tbattle__journal-toggle[aria-expanded="true"], .tbattle__journal-toggle[aria-pressed="true"] { border-color: var(--signal-accent); }
+.tbattle__journal-toggle kbd, .tbattle__skill-slot-num, .tbattle__end-turn kbd {
+  background: #ffffff0f;
+  border: 1px solid #ffffff2c;
+  padding: 0.12rem 0.26rem;
+  border-radius: 0.26rem;
+  color: inherit;
+  font: 0.63rem/1.14 var(--font-mono);
+}
+.tbattle__log-rail { border-radius: 0.55rem; background: var(--signal-panel); pointer-events: auto; }
+
+.tbattle__banner, .tbattle__toast { top: 5.3rem; }
+
+.tbattle__bottom, .tbattle__bottom--collapsed {
+  position: absolute;
+  z-index: 5;
+  inset: auto 0.75rem 0.55rem;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  max-height: 9.5rem;
+  margin-inline: auto;
+  padding: 0.44rem;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  background: var(--signal-panel);
+  border: 1px solid var(--signal-line);
+  border-radius: 0.65rem;
+  color: var(--signal-ink);
+  backdrop-filter: none;
+  box-shadow: 0 7px 20px #0005;
+  overflow: auto;
+  transition: opacity 155ms ease-out, transform 155ms ease-out;
+}
+
+.tbattle__bottom:not(.tbattle__bottom--collapsed) { opacity: 1; transform: translateY(0); }
+.tbattle__bottom--collapsed { opacity: 0; transform: translateY(0.5rem); pointer-events: none; }
+
+.tbattle__controls { flex-wrap: wrap; gap: 0.42rem; }
+.tbattle__skills { align-items: stretch; min-height: 0; gap: 0.3rem; }
+.tbattle__skills-section > .tbattle__rail-label { display: none; }
+.tbattle__statuses { justify-content: center; }
+
+.tbattle__skill {
+  width: auto;
+  min-width: 5rem;
+  max-width: 13rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.14rem 0.3rem;
+  padding: 0.33rem 0.46rem;
+  background: #263333;
+  color: var(--signal-ink);
+  border: 1px solid var(--signal-line);
+}
+
+.tbattle__skill--armed { border-color: var(--signal-accent); background: #344840; }
+.tbattle__skill-name { overflow: hidden; text-overflow: ellipsis; }
+.tbattle__skill-slot .tbattle__skill-type { display: none; }
+
+.tbattle__end-turn, .tbattle__target-actions .tbattle__journal-toggle { border-color: var(--signal-line); }
+.tbattle__end-turn[data-combat-confirm]:not(:disabled) {
+  border-color: var(--signal-accent);
+  background: var(--signal-accent);
+  color: #17261c;
+}
+.tbattle__end-turn[data-combat-confirm]:hover:not(:disabled) { background: #d6f7ce; }
+
+.tbattle__preview {
+  grid-row: 1;
+  justify-content: center;
+  height: 2.1rem;
+  margin: 0;
+  padding: 0.18rem 0.32rem;
+  text-align: center;
+  color: var(--signal-quiet);
+  background: transparent;
+}
+
+.tbattle__preview strong { color: var(--signal-accent); }
+.tbattle__hint { color: var(--signal-quiet); }
+
+@media (max-width: 1199px) {
+  .tbattle__initiative-rail { max-width: 46%; inset-inline-start: 46%; }
+  .tbattle__tools { max-width: 28%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbattle__bottom, .tbattle__portrait, .tbattle__portrait-hp-fill, .tbattle__skill { transition: none; }
+}

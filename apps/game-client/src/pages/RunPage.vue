@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
+import SessionMenu from '../features/account/components/SessionMenu.vue';
 import TacticalCombatScene from '../features/combat/components/TacticalCombatScene.vue';
 import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
@@ -14,6 +15,7 @@ import ReputationEffectPopup from '../features/events/components/ReputationEffec
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
 import InventoryDrawer from '../features/inventory/components/InventoryDrawer.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
+import PalaceJournalButton from '../features/runs/components/PalaceJournalButton.vue';
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
@@ -157,7 +159,7 @@ const showJournalModal = computed(() => uiStore.activeDrawer === 'journal');
 // d'elles se lirait comme "en dehors" de celle-ci et la refermerait aussitôt.
 const drawersEl = ref<HTMLElement | null>(null);
 useClickOutside(drawersEl, () => uiStore.closeAll(), {
-  ignoreSelectors: ['.status-ribbon', '.status-ribbon-tab', '.jm-backdrop', '.pom-backdrop'],
+  ignoreSelectors: ['.status-ribbon', '.status-ribbon-tab', '.jm-backdrop', '.pom-backdrop', '.palace-journal-button'],
 });
 
 // ── Node resolution overlay ─────────────────────────────────────────────────
@@ -251,8 +253,11 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 </script>
 
 <template>
-  <GameShellLayout :hide-top-bar="isCombatPhase">
-    <RouterLink v-if="isWorkshopPlaytest" class="workshop-return" :to="{ name: 'map-editor' }">
+  <GameShellLayout
+    :hide-top-bar="isCombatPhase"
+    :hide-session-menu="isCombatPhase && !!tacticalCombatStore.combat"
+  >
+    <RouterLink v-if="isWorkshopPlaytest && !(isCombatPhase && tacticalCombatStore.combat)" class="workshop-return" :to="{ name: 'map-editor' }">
       ‹ Retour à l’atelier
     </RouterLink>
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
@@ -279,7 +284,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             <TacticalGridMap
               :room="runStore.currentRun.currentRoom"
               :influence-count="totalInfluenceCount"
-              :interaction-locked="runStore.isLoading || runStore.actorsAdvancing"
+              :interaction-locked="isNodeOverlayPhase || runStore.isLoading || runStore.actorsAdvancing || !!pendingGroundItem"
               @move-request="runStore.movePartyTo"
               @interact-room-npc="runStore.interactWithRoomNpc"
               @enter-node="runStore.enterGridNode"
@@ -341,6 +346,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               </div>
             </section>
           </Teleport>
+
+          <PalaceJournalButton
+            v-if="isMapPhase && !isWorkshopPlaytest && runStore.currentRun.journalEnabled"
+            :enabled="!showJournalModal && !pendingGroundItem && !showConfirmAbandon"
+            @open="uiStore.toggleJournal"
+          />
 
           <!-- Bottom ribbon -->
           <RunStatusRibbon
@@ -493,11 +504,19 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           :run-id="runStore.currentRun.id"
           :theme="runStore.currentRun.currentRoom?.theme"
           :catalog-room-key="runStore.currentRun.currentRoom?.catalogRoomKey ?? undefined"
+          :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
           :room-id="runStore.currentRun.currentRoom?.id"
           @combat-completed="runStore.handleCombatCompleted"
           @combat-failed="runStore.handleCombatFailed"
           @combat-escaped="runStore.handleCombatEscaped"
-        />
+        >
+          <template #toolbar-extra>
+            <RouterLink v-if="isWorkshopPlaytest" class="workshop-return workshop-return--inline" :to="{ name: 'map-editor' }">
+              ‹ Retour à l’atelier
+            </RouterLink>
+            <SessionMenu inline />
+          </template>
+        </TacticalCombatScene>
       </template>
 
       <template v-else-if="isCombatPhase">
@@ -610,6 +629,10 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
   padding: .5rem .85rem;
   font-size: .8rem;
   text-decoration: none;
+}
+.workshop-return--inline {
+  position: static;
+  z-index: auto;
 }
 .workshop-return:focus-visible { outline: 2px solid #a9d8ec; outline-offset: 3px; }
 

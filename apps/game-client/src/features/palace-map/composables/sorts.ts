@@ -64,15 +64,18 @@ function cellPath(cx, cy, ux, uy, k = 1) {
 /** Le sol s'allume : un halo isométrique, écrasé, exactement dans le plan de la case. */
 function groundGlow(ctx, cx, cy, ux, uy, col, a, k = 1.6) {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(1, uy / ux);
-  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, ux * k);
-  g.addColorStop(0, rgba(col, a));
-  g.addColorStop(0.45, rgba(col, a * 0.4));
-  g.addColorStop(1, rgba(col, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0, 0, ux * k, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  try {
+    ctx.translate(cx, cy);
+    ctx.scale(1, uy / ux);
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, ux * k);
+    g.addColorStop(0, rgba(col, a));
+    g.addColorStop(0.45, rgba(col, a * 0.4));
+    g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, ux * k, 0, Math.PI * 2); ctx.fill();
+  } finally {
+    ctx.restore();
+  }
 }
 
 /** Onde au sol : un cercle en perspective qui s'ouvre et s'amincit. */
@@ -834,11 +837,14 @@ export function playSort(ctx, id, cells, p, from = null, catalogColor = null) {
   for (const c of cells) {
     const R = seeded(id + ':' + c.cx.toFixed(1) + ':' + c.cy.toFixed(1));
     ctx.save();
-    s.fx({
-      ctx, R, p, from, col: catalogColor ?? s.col,
-      cx: c.cx, cy: c.cy, ux: c.ux, uy: c.uy,
-      d: c.d ?? 0, center: !!c.center, dist: c.dist ?? c.d ?? 0,
-    });
-    ctx.restore();
+    try {
+      s.fx({
+        ctx, R, p, from, col: catalogColor ?? s.col,
+        cx: c.cx, cy: c.cy, ux: c.ux, uy: c.uy,
+        d: c.d ?? 0, center: !!c.center, dist: c.dist ?? c.d ?? 0,
+      });
+    } finally {
+      ctx.restore();
+    }
   }
 }

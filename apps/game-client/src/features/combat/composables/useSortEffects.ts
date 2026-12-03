@@ -132,6 +132,31 @@ function paintCellsFor(
 export function useSortEffects() {
   const activeSorts = ref<SortEffect[]>([]);
   let effectSequence = 0;
+  let paletteContext: CanvasRenderingContext2D | null = null;
+
+  // The catalog uses CSS colours (including OKLCH); the procedural painter
+  // mixes hex RGB. Convert once per cast on a reusable 1px software surface.
+  function resolvePaintColour(color: string | undefined, fallback: string): string {
+    if (!color) return fallback;
+    if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+    if (/^#[0-9a-f]{3}$/i.test(color)) {
+      return '#' + Array.from(color.slice(1), (channel) => channel.repeat(2)).join('');
+    }
+    if (!paletteContext) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      paletteContext = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    const ctx = paletteContext;
+    if (!ctx) return fallback;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = 'transparent'; // an unsupported CSS colour leaves this value unchanged
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const { data } = ctx.getImageData(0, 0, 1, 1);
+    if (!data[3]) return fallback;
+    return '#' + Array.from(data.subarray(0, 3), (channel) => channel.toString(16).padStart(2, '0')).join('');
+  }
 
   function completeSort(id: number): void {
     const effect = activeSorts.value.find((candidate) => candidate.id === id);
@@ -203,6 +228,7 @@ export function useSortEffects() {
       : null;
 
     const id = (effectSequence += 1);
+    const color = resolvePaintColour(catalogColor, sort.col);
 
     return new Promise<void>((resolve) => {
       const effect: SortEffect = {
@@ -217,7 +243,7 @@ export function useSortEffects() {
         battlefieldWidth: battlefield.width,
         elevation: battlefield.elevation,
         projection: { ...projection },
-        color: catalogColor,
+        color,
         timer: globalThis.setTimeout(() => completeSort(id), SORT_DURATION_MS),
         finish: resolve,
       };

@@ -87,6 +87,24 @@ describe('TacticalGridMap', () => {
     expect(wrapper.find('.tgrid__terrain-canvas').exists()).toBe(true);
   });
 
+  it('offers the same adjacent NPC interaction by button and E, respecting the interaction lock', async () => {
+    const room = makeRoom({ roomNpcs: [
+      { id: 'hidden', catalogNpcKey: 'npc.hidden', x: 0, y: 1, behavior: 'Fixed', awareness: 'Unaware' },
+      { id: 'present', catalogNpcKey: 'npc.present', x: 1, y: 0, behavior: 'Fixed', awareness: 'Unaware' },
+    ] });
+    const wrapper = mount(TacticalGridMap, { props: { room } });
+    try {
+      await wrapper.get('button[aria-keyshortcuts="E"]').trigger('click');
+      await wrapper.get('canvas').trigger('keydown', { key: 'e' });
+      await wrapper.get('canvas').trigger('keydown', { key: 'e', repeat: true });
+      expect(wrapper.emitted('interactRoomNpc')).toEqual([['present'], ['present']]);
+      await wrapper.setProps({ interactionLocked: true });
+      expect(wrapper.find('button[aria-keyshortcuts="E"]').exists()).toBe(false);
+      await wrapper.get('canvas').trigger('keydown', { key: 'e' });
+      expect(wrapper.emitted('interactRoomNpc')).toHaveLength(2);
+    } finally { wrapper.unmount(); }
+  });
+
   it('moves one revealed tile with an arrow key and ignores blocked or locked moves', async () => {
     const room = makeRoom({}, { obstacleCells: [[0, 1]], revealedCells: [[0, 0], [1, 0], [0, 1]] });
     const wrapper = mount(TacticalGridMap, { props: { room } });

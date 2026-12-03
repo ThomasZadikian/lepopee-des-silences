@@ -1043,10 +1043,46 @@ const keyboardMovement = new Map<string, Cell>([
   ['ArrowUp', { x: 0, y: -1 }], ['ArrowDown', { x: 0, y: 1 }],
 ]);
 
-function onCanvasKeyDown(event: KeyboardEvent) {
-  const offset = keyboardMovement.get(event.key);
+const nearbyNpc = computed(() => {
   const g = grid.value;
-  if (!offset || !g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!g || props.interactionLocked) return null;
+  return (props.room.roomNpcs ?? []).find(npc =>
+    isRevealed(npc.x, npc.y) && Math.abs(npc.x - g.partyX) + Math.abs(npc.y - g.partyY) <= 1,
+  ) ?? null;
+});
+
+const nearbyNpcStyle = computed(() => {
+  const npc = nearbyNpc.value;
+  const g = grid.value;
+  if (!npc || !g) return undefined;
+  const { width, height } = canvasSize.value;
+  const { screenX, screenY } = projectToScreenCamera(npc.x, npc.y, {
+    canvasWidth: width,
+    canvasHeight: height,
+    ...camera.value,
+  });
+  const lift = elevationLiftPx(g.elevation[npc.y * g.width + npc.x] ?? 0);
+  return {
+    left: `${Math.min(Math.max(66, screenX), Math.max(66, width - 66))}px`,
+    top: `${Math.min(Math.max(64, screenY - lift - spriteDest.value.propH * 0.42), height)}px`,
+  };
+});
+
+function interactNearbyNpc() {
+  const npc = nearbyNpc.value;
+  if (npc && !showNodePopup.value) onCellClick(npc, null);
+}
+
+function onCanvasKeyDown(event: KeyboardEvent) {
+  const g = grid.value;
+  if (!g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key.toLowerCase() === 'e' && nearbyNpc.value && !showNodePopup.value) {
+    event.preventDefault();
+    if (!event.repeat) interactNearbyNpc();
+    return;
+  }
+  const offset = keyboardMovement.get(event.key);
+  if (!offset) return;
 
   event.preventDefault();
   const cell = { x: g.partyX + offset.x, y: g.partyY + offset.y };
@@ -1223,12 +1259,21 @@ function toggleInfoCollapsed() {
         class="tgrid__terrain-canvas"
         :role="interactionLocked ? undefined : 'application'"
         :tabindex="interactionLocked ? undefined : 0"
-        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches'"
+        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches. E pour parler à un personnage proche.'"
         @click="onCanvasClick"
         @keydown="onCanvasKeyDown"
         @mousemove="onCanvasMouseMove"
         @mouseleave="onCanvasMouseLeave"
       />
+
+      <button
+        v-if="nearbyNpc && !showNodePopup"
+        type="button"
+        class="tgrid__nearby-action"
+        :style="nearbyNpcStyle"
+        aria-keyshortcuts="E"
+        @click="interactNearbyNpc"
+      ><kbd aria-hidden="true">E</kbd> Parler</button>
 
       <Teleport to="body">
         <Transition name="tgrid-node-popup">
@@ -1387,6 +1432,22 @@ function toggleInfoCollapsed() {
 </template>
 
 <style scoped>
+.tgrid__nearby-action {
+  position: absolute;
+  z-index: 18;
+  transform: translate(-50%, -100%);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tgrid__nearby-action kbd { color: var(--gold); margin-inline-end: 0.3rem; }
+.tgrid__nearby-action:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
 .tgrid {
   height: 100%;
   min-height: 0;
@@ -1801,5 +1862,43 @@ function toggleInfoCollapsed() {
   margin: 0;
   color: var(--ink-2);
   font-size: 0.85rem;
+}
+</style>
+
+<style scoped>
+/* Signal : l’exploration conserve ses interactions; le décor reste le point focal. */
+.tgrid__room-tab {
+  padding: 0.38rem 0.65rem;
+  background: #192422f2;
+  border: 1px solid #60777188;
+  border-radius: 0.42rem;
+}
+.tgrid__room-tab .es-kicker {
+  color: #eef4ea;
+  font: 650 0.81rem/1.1 var(--font-body, system-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tgrid__nearby-action {
+  border-color: #9fb99b;
+  border-radius: 0.45rem;
+  background: #172121f5;
+  color: #eef4ea;
+  box-shadow: 0 4px 11px #0005;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.tgrid__nearby-action:hover, .tgrid__nearby-action:focus-visible {
+  border-color: #c1eeb7;
+  outline-color: #c1eeb7;
+  background: #263c34;
+}
+.tgrid__nearby-action kbd {
+  border: 1px solid #9fb99b71;
+  border-radius: 0.24rem;
+  padding: 0.12rem 0.24rem;
+  color: #c1eeb7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tgrid__nearby-action { transition: none; }
 }
 </style>

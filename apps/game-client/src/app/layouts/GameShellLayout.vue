@@ -5,6 +5,7 @@ import LivingWalls from '../../shared/components/LivingWalls.vue';
 
 defineProps<{
   hideTopBar?: boolean;
+  hideSessionMenu?: boolean;
 }>();
 </script>
 
@@ -13,7 +14,7 @@ defineProps<{
     <LivingWalls />
 
     <GameTopBar v-if="!hideTopBar" />
-    <SessionMenu />
+    <SessionMenu v-if="!hideSessionMenu" />
 
     <main class="game-shell__main">
       <slot />

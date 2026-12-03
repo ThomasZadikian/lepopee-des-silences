@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SORTS } from '../../palace-map/composables/sorts';
+import { playSort, SORTS } from '../../palace-map/composables/sorts';
 import { fallbackSortId, sortIdForSkillKey, useSortEffects } from './useSortEffects';
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const MAPPED_SKILLS = [
@@ -46,6 +47,85 @@ describe('tactical spell effects', () => {
 
     expect(completed).toBe(true);
     expect(effects.activeSorts.value).toHaveLength(0);
+  });
+
+  it('converts the catalog OKLCH colour to RGB once, before the paint loop', async () => {
+    const pixel = vi.fn().mockReturnValueOnce({ data: new Uint8ClampedArray([254, 145, 105, 255]) });
+    const ctx = { fillStyle: '', fillRect: vi.fn(), clearRect: vi.fn(), getImageData: pixel };
+    const getContext = vi.fn().mockReturnValue(ctx);
+    const canvas = { width: 0, height: 0, getContext };
+    vi.stubGlobal('document', { createElement: vi.fn().mockReturnValue(canvas) });
+
+    const effects = useSortEffects();
+    const running = effects.launchSort(
+      'generique-physique-single', 0, 0, { width: 1, height: 1, elevation: [0] },
+      { canvasWidth: 800, canvasHeight: 600, gridWidth: 1, gridHeight: 1 },
+      0, 0, 'Single', 'oklch(0.81 0.16 38)',
+    );
+
+    expect(effects.activeSorts.value[0]?.color).toBe('#fe9169');
+    expect(getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
+    expect(pixel).toHaveBeenCalledExactlyOnceWith(0, 0, 1, 1);
+    effects.reset();
+    await running;
+  });
+
+  it('keeps the spell palette if a catalog colour cannot be painted', async () => {
+    const make = vi.fn().mockReturnValue({
+      getContext: () => ({ fillStyle: '', fillRect: vi.fn(), clearRect: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray(4) }) }),
+    });
+    vi.stubGlobal('document', { createElement: make });
+    const effects = useSortEffects();
+    const running = effects.launchSort(
+      'generique-physique-single', 0, 0, { width: 1, height: 1, elevation: [0] },
+      { canvasWidth: 800, canvasHeight: 600, gridWidth: 1, gridHeight: 1 },
+      0, 0, 'Single', 'not-a-colour',
+    );
+    expect(effects.activeSorts.value[0]?.color).toBe('#c8394a');
+    effects.reset();
+    await running;
+  });
+
+  it('falls back to the spell palette if a 2D context is unavailable', async () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const effects = useSortEffects();
+    const running = effects.launchSort(
+      'generique-physique-single', 0, 0, { width: 1, height: 1, elevation: [0] },
+      { canvasWidth: 800, canvasHeight: 600, gridWidth: 1, gridHeight: 1 },
+      0, 0, 'Single', 'oklch(0.81 0.16 38)',
+    );
+    expect(effects.activeSorts.value[0]?.color).toBe('#c8394a');
+    effects.reset();
+    await running;
+  });
+
+  it('preserves hexadecimal RGB without allocating a colour canvas', async () => {
+    const createElement = vi.fn();
+    vi.stubGlobal('document', { createElement });
+    const effects = useSortEffects();
+    const running = effects.launchSort(
+      'generique-physique-single', 0, 0, { width: 1, height: 1, elevation: [0] },
+      { canvasWidth: 800, canvasHeight: 600, gridWidth: 1, gridHeight: 1 },
+      0, 0, 'Single', '#A1b2c3',
+    );
+    expect(effects.activeSorts.value[0]?.color).toBe('#A1b2c3');
+    expect(createElement).not.toHaveBeenCalled();
+    effects.reset();
+    await running;
+  });
+
+  it('restores both Canvas state scopes if the ground glow fails mid-paint', () => {
+    const error = new Error('test gradient');
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(),
+      createRadialGradient: () => ({ addColorStop: () => { throw error; } }),
+    };
+    expect(() => playSort(
+      ctx, 'generique-physique-single', [{ cx: 300, cy: 200, ux: 36, uy: 18, center: true }],
+      0.4,
+    )).toThrow(error);
+    expect(ctx.restore).toHaveBeenCalledTimes(2);
+    expect(ctx.save).toHaveBeenCalledTimes(2);
   });
 
   it('resolves a running effect when the scene is reset', async () => {

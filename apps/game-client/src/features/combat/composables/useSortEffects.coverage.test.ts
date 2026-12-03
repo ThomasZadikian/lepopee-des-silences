@@ -100,7 +100,7 @@ describe('useSortEffects coverage margin', () => {
     ]);
     expect(effect.fromWorld).toEqual({ x: 0, y: 0 });
     expect(effect.from).toEqual({ x: 0, y: 0 });
-    expect(effect.color).toBe('#fff');
+    expect(effect.color).toBe('#ffffff');
     expect(mocks.isoUnit).toHaveBeenCalled();
     expect(mocks.projectToScreen).toHaveBeenCalled();
 

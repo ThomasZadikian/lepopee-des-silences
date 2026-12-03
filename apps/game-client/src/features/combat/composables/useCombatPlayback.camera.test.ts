@@ -25,9 +25,6 @@ describe('combat camera sequencing', () => {
     const order: string[] = [];
     let finishSort: (() => void) | null = null;
 
-    playback.setSceneTransitionWaiter(async () => {
-      order.push('scene');
-    });
     playback.setCameraAnimator(async (cue) => {
       order.push(`camera:${cue.kind}`);
     });
@@ -76,15 +73,13 @@ describe('combat camera sequencing', () => {
     // barrière caméra peut légitimement ajouter un await sans modifier le contrat fonctionnel.
     await waitForMicrotasks(() => order.includes('sort'));
 
-    expect(order).toEqual(['scene', 'camera:actor', 'camera:action', 'sort']);
+    expect(order).toEqual(['camera:action', 'sort']);
     expect(playback.impacts.value).toHaveLength(0);
 
     finishSort!();
     await waitForMicrotasks(() => playback.impacts.value.length === 1);
 
     expect(order).toEqual([
-      'scene',
-      'camera:actor',
       'camera:action',
       'sort',
       'sort-finished',
@@ -96,55 +91,48 @@ describe('combat camera sequencing', () => {
   });
 });
 
-describe('scene transition barrier', () => {
-  it('starts no camera or combat animation before the bottom bar transition has finished', async () => {
+describe('enemy camera cue', () => {
+  it('passes the authoritative area and awaits a single action framing before the telegraph', async () => {
+    vi.useFakeTimers();
     const playback = useCombatPlayback();
-    const order: string[] = [];
-    let releaseScene: (() => void) | null = null;
-
-    playback.setSceneTransitionWaiter(async () => {
-      order.push('scene-start');
-      await new Promise<void>((resolve) => { releaseScene = resolve; });
-      order.push('scene-finished');
-    });
-    playback.setCameraAnimator(async (cue) => {
-      order.push(`camera:${cue.kind}`);
-    });
-    playback.setSortAnimator(async () => {
-      order.push('sort');
-    });
+    let releaseCamera: (() => void) | null = null;
+    const animator = vi.fn(async () => new Promise<void>(resolve => { releaseCamera = resolve; }));
+    playback.setCameraAnimator(animator);
 
     const actorId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const area = [{ x: 4, y: 2 }, { x: 5, y: 2 }];
+    const impactCell = { x: 4, y: 1 };
     const running = playback.play(
       [{
         kind: 'Skill',
         actorId,
-        actorName: 'Allié',
+        actorName: 'Adversaire',
         path: [],
         skillKey: 'canon.skill.fondations-de-thomas',
         skillName: 'Fondations',
         targetX: 4,
         targetY: 2,
-        telegraphCells: null,
-        impacts: [],
+        telegraphCells: area,
+        impacts: [
+          { combatantId: actorId, ...area[1]!, vitalityDelta: 0, defeated: false, missed: false },
+          { combatantId: actorId, ...impactCell, vitalityDelta: 0, defeated: false, missed: false },
+        ],
       }],
       {
-        allies: [{ x: 1, y: 1, combatant: { id: actorId, currentVitality: 100 } }],
-        enemies: [],
+        allies: [],
+        enemies: [{ x: 1, y: 1, combatant: { id: actorId, currentVitality: 100 } }],
       } as never,
       () => 0,
     );
 
-    await Promise.resolve();
-    expect(order).toEqual(['scene-start']);
-
-    releaseScene!();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(order.slice(0, 3)).toEqual(['scene-start', 'scene-finished', 'camera:actor']);
-
+    await waitForMicrotasks(() => animator.mock.calls.length > 0);
+    expect(animator).toHaveBeenCalledExactlyOnceWith({
+      kind: 'action', actorId, actorX: 1, actorY: 1, targetX: 4, targetY: 2,
+      skillKey: 'canon.skill.fondations-de-thomas', area: [...area, impactCell],
+    });
+    expect(playback.telegraph.value).toBeNull();
+    releaseCamera!();
+    await vi.runAllTimersAsync();
     await running;
   });
 });
