@@ -14,6 +14,7 @@ import ReputationEffectPopup from '../features/events/components/ReputationEffec
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
 import InventoryDrawer from '../features/inventory/components/InventoryDrawer.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
+import PalaceJournalButton from '../features/runs/components/PalaceJournalButton.vue';
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
@@ -157,7 +158,7 @@ const showJournalModal = computed(() => uiStore.activeDrawer === 'journal');
 // d'elles se lirait comme "en dehors" de celle-ci et la refermerait aussitôt.
 const drawersEl = ref<HTMLElement | null>(null);
 useClickOutside(drawersEl, () => uiStore.closeAll(), {
-  ignoreSelectors: ['.status-ribbon', '.status-ribbon-tab', '.jm-backdrop', '.pom-backdrop'],
+  ignoreSelectors: ['.status-ribbon', '.status-ribbon-tab', '.jm-backdrop', '.pom-backdrop', '.palace-journal-button'],
 });
 
 // ── Node resolution overlay ─────────────────────────────────────────────────
@@ -279,7 +280,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             <TacticalGridMap
               :room="runStore.currentRun.currentRoom"
               :influence-count="totalInfluenceCount"
-              :interaction-locked="runStore.isLoading || runStore.actorsAdvancing"
+              :interaction-locked="isNodeOverlayPhase || runStore.isLoading || runStore.actorsAdvancing || !!pendingGroundItem"
               @move-request="runStore.movePartyTo"
               @interact-room-npc="runStore.interactWithRoomNpc"
               @enter-node="runStore.enterGridNode"
@@ -341,6 +342,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               </div>
             </section>
           </Teleport>
+
+          <PalaceJournalButton
+            v-if="isMapPhase && !isWorkshopPlaytest && runStore.currentRun.journalEnabled"
+            :enabled="!showJournalModal && !pendingGroundItem && !showConfirmAbandon"
+            @open="uiStore.toggleJournal"
+          />
 
           <!-- Bottom ribbon -->
           <RunStatusRibbon

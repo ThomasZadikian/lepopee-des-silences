@@ -83,8 +83,19 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
     await grid.trigger('keydown', { key: 'Enter' });
     expect(move).toHaveBeenCalledExactlyOnceWith('run', 2, 0);
 
-    store.selectSkill('strike');
+    expect(wrapper.find('#combat-log').exists()).toBe(false);
+    await wrapper.get('button[aria-controls="combat-log"]').trigger('click');
+    expect(wrapper.find('#combat-log').exists()).toBe(true);
+    await wrapper.get('button[aria-controls="combat-log"]').trigger('click');
+    expect(wrapper.find('#combat-log').exists()).toBe(false);
+
+    await grid.trigger('keydown', { key: '1' });
+    expect(store.selectedSkillKey).toBe('strike');
     await grid.trigger('keydown', { key: 'Enter' });
+    expect(skill).not.toHaveBeenCalled();
+    const commit = wrapper.get('button[data-combat-confirm]');
+    expect(commit.attributes('disabled')).toBeUndefined();
+    await commit.trigger('click');
     expect(skill).not.toHaveBeenCalled();
     await grid.trigger('keydown', { key: 'Enter' });
     expect(confirm).toHaveBeenCalledTimes(2);
@@ -92,6 +103,8 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
 
     store.selectItem('item');
     await grid.trigger('keydown', { key: ' ' });
+    expect(item).not.toHaveBeenCalled();
+    await wrapper.get('button[data-combat-confirm]').trigger('click');
     expect(item).toHaveBeenCalledExactlyOnceWith('run', 'item', 2, 0, 'fallen');
 
     store.isLoading = true;

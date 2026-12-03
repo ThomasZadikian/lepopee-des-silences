@@ -1043,10 +1043,46 @@ const keyboardMovement = new Map<string, Cell>([
   ['ArrowUp', { x: 0, y: -1 }], ['ArrowDown', { x: 0, y: 1 }],
 ]);
 
-function onCanvasKeyDown(event: KeyboardEvent) {
-  const offset = keyboardMovement.get(event.key);
+const nearbyNpc = computed(() => {
   const g = grid.value;
-  if (!offset || !g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!g || props.interactionLocked) return null;
+  return (props.room.roomNpcs ?? []).find(npc =>
+    isRevealed(npc.x, npc.y) && Math.abs(npc.x - g.partyX) + Math.abs(npc.y - g.partyY) <= 1,
+  ) ?? null;
+});
+
+const nearbyNpcStyle = computed(() => {
+  const npc = nearbyNpc.value;
+  const g = grid.value;
+  if (!npc || !g) return undefined;
+  const { width, height } = canvasSize.value;
+  const { screenX, screenY } = projectToScreenCamera(npc.x, npc.y, {
+    canvasWidth: width,
+    canvasHeight: height,
+    ...camera.value,
+  });
+  const lift = elevationLiftPx(g.elevation[npc.y * g.width + npc.x] ?? 0);
+  return {
+    left: `${Math.min(Math.max(66, screenX), Math.max(66, width - 66))}px`,
+    top: `${Math.min(Math.max(64, screenY - lift - spriteDest.value.propH * 0.42), height)}px`,
+  };
+});
+
+function interactNearbyNpc() {
+  const npc = nearbyNpc.value;
+  if (npc && !showNodePopup.value) onCellClick(npc, null);
+}
+
+function onCanvasKeyDown(event: KeyboardEvent) {
+  const g = grid.value;
+  if (!g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key.toLowerCase() === 'e' && nearbyNpc.value && !showNodePopup.value) {
+    event.preventDefault();
+    if (!event.repeat) interactNearbyNpc();
+    return;
+  }
+  const offset = keyboardMovement.get(event.key);
+  if (!offset) return;
 
   event.preventDefault();
   const cell = { x: g.partyX + offset.x, y: g.partyY + offset.y };
@@ -1223,12 +1259,21 @@ function toggleInfoCollapsed() {
         class="tgrid__terrain-canvas"
         :role="interactionLocked ? undefined : 'application'"
         :tabindex="interactionLocked ? undefined : 0"
-        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches'"
+        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches. E pour parler à un personnage proche.'"
         @click="onCanvasClick"
         @keydown="onCanvasKeyDown"
         @mousemove="onCanvasMouseMove"
         @mouseleave="onCanvasMouseLeave"
       />
+
+      <button
+        v-if="nearbyNpc && !showNodePopup"
+        type="button"
+        class="tgrid__nearby-action"
+        :style="nearbyNpcStyle"
+        aria-keyshortcuts="E"
+        @click="interactNearbyNpc"
+      ><kbd aria-hidden="true">E</kbd> Parler</button>
 
       <Teleport to="body">
         <Transition name="tgrid-node-popup">
@@ -1387,6 +1432,22 @@ function toggleInfoCollapsed() {
 </template>
 
 <style scoped>
+.tgrid__nearby-action {
+  position: absolute;
+  z-index: 18;
+  transform: translate(-50%, -100%);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tgrid__nearby-action kbd { color: var(--gold); margin-inline-end: 0.3rem; }
+.tgrid__nearby-action:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
 .tgrid {
   height: 100%;
   min-height: 0;
