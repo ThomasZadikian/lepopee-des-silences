@@ -455,11 +455,23 @@ dans un ordre calendaire.
 
 ---
 
-## Local development
+## Démarrer en local sur Windows
+
+Installer le SDK .NET indiqué dans [`global.json`](global.json), Node.js 24 et Docker
+Desktop. Ouvrir Docker Desktop, puis exécuter depuis la racine du dépôt :
 
 ```powershell
 .\scripts\dev\start-dev.ps1
 ```
+
+Le script installe les dépendances du client avec `npm ci`, démarre les trois bases
+PostgreSQL locales, puis lance les API et Vite. Les API appliquent leurs migrations en
+`Development`, et le Catalog charge ses données de départ. Le script attend que les
+quatre services répondent, puis indique [http://localhost:5173](http://localhost:5173).
+Aucun fichier `.env` ni réglage manuel n’est nécessaire. Les volumes locaux sont conservés.
+L’Île des développeurs est activée en local : pour y entrer, choisir un personnage avec
+un compte Développeur ou Administrateur. Pour arrêter la session, lancer
+`.\scripts\dev\stop-dev.ps1`.
 
 Le script initialise une seule fois les clés locales de signature JWT et de protection MFA dans
 le gestionnaire de secrets .NET. La clé MFA doit rester identique entre deux démarrages du Player
@@ -508,15 +520,11 @@ de secours ou des identifiants d’exploitation.
 | Player       | `leds-player-postgres`      | `5433`    | `leds_player`     |
 | Catalog      | `leds-catalog-postgres`     | `5434`    | `leds_catalog`    |
 
-```powershell
-docker compose -f docker-compose.dev.yml up -d
-.\scripts\dev\apply-migrations.ps1
-```
-
-Copier `.env.example` (racine) et `apps/game-client/.env.example` fournit des valeurs
-cohérentes (le client web vise le Game Engine sur `http://localhost:5187`). Les services
-backend tournent en `Persistence:Mode=InMemory` par défaut ; passer une base en Postgres se
-fait via la chaîne de connexion correspondante (ex. `CATALOG_DB_CONNECTION_STRING`).
+Le script configure les chaînes de connexion locales (`ConnectionStrings__GameEngineDb`,
+`ConnectionStrings__PlayerDb`, `ConnectionStrings__CatalogDb`) pour les API et limite
+l’exposition des ports PostgreSQL à la machine locale. Le script d’outillage EF
+`.\scripts\dev\apply-migrations.ps1` est réservé aux migrations lancées manuellement ;
+il n’est pas nécessaire pour démarrer le jeu.
 
 ---
 

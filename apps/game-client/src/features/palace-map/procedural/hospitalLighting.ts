@@ -17,6 +17,7 @@ function transmission(source: Point, tile: Point, blockers: ReadonlySet<string>)
 
 export function buildHospitalLighting(
   floor: readonly Point[], decor: ReadonlyMap<string, string>, obstacles: ReadonlySet<string>,
+  backEdges?: (p: Point) => { left: boolean; right: boolean },
 ) {
   const cells = new Set(floor.map(({ x, y }) => key(x, y)));
   const blockers = new Set(obstacles);
@@ -29,8 +30,9 @@ export function buildHospitalLighting(
   let windowCost = Infinity;
   for (const p of floor) {
     if (obstacles.has(key(p.x, p.y))) continue;
-    const left = !cells.has(key(p.x, p.y - 1));
-    const right = !cells.has(key(p.x - 1, p.y));
+    const { left, right } = backEdges?.(p) ?? {
+      left: !cells.has(key(p.x, p.y - 1)), right: !cells.has(key(p.x - 1, p.y)),
+    };
     if (!left && !right) continue;
     const cost = Math.hypot(p.x - focus.x, p.y - focus.y) + (left && right ? 1 : 0);
     if (cost < windowCost) {

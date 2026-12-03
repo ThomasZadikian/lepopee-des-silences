@@ -477,6 +477,20 @@ describe('useRunStore actions', () => {
     expect(store.gameplayPhase).toBe('ItemSelection');
   });
 
+  it('finishes a map playtest without fetching or offering permanent items', async () => {
+    const store = useRunStore();
+    store.currentRun = { id: 'preview-1', status: 'Active', mode: 'DeveloperMapPlaytest' } as any;
+    store.permanentItemCandidates = [
+      { itemDefinitionKey: 'item.old', displayName: 'Old', description: '', rarity: 'Epic' },
+    ];
+    vi.mocked(runApi.progressRun).mockResolvedValue({
+      id: 'preview-1', status: 'Resolved', mode: 'DeveloperMapPlaytest', outcome: 'Success', currentRoom: {},
+    } as any);
+    await store.progressRun();
+    expect(runApi.getPermanentItemCandidates).not.toHaveBeenCalled();
+    expect(store.gameplayPhase).toBe('Completed');
+  });
+
   it('does not fetch permanent item candidates again once already resolved', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;

@@ -1,13 +1,21 @@
 <script setup lang="ts">
+import { ref, useId } from 'vue';
+
+const tooltipId = useId();
+const pinned = ref(false);
+
 withDefaults(defineProps<{ text: string; placement?: 'top' | 'bottom' }>(), {
   placement: 'top',
 });
 </script>
 
 <template>
-  <span class="stat-tooltip" :class="`stat-tooltip--${placement}`" tabindex="0">
-    <slot />
-    <span class="stat-tooltip__bubble" role="tooltip">{{ text }}</span>
+  <span class="stat-tooltip" :class="[`stat-tooltip--${placement}`, { 'stat-tooltip--pinned': pinned }]">
+    <button type="button" class="stat-tooltip__trigger" :aria-describedby="tooltipId"
+      @click="pinned = !pinned" @blur="pinned = false">
+      <slot />
+    </button>
+    <span :id="tooltipId" class="stat-tooltip__bubble" role="tooltip">{{ text }}</span>
   </span>
 </template>
 
@@ -19,6 +27,15 @@ withDefaults(defineProps<{ text: string; placement?: 'top' | 'bottom' }>(), {
   cursor: help;
   border-bottom: 1px dotted var(--ink-5, oklch(0.45 0.015 275));
   outline: none;
+}
+
+.stat-tooltip__trigger {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: help;
 }
 
 .stat-tooltip__bubble {
@@ -60,7 +77,8 @@ withDefaults(defineProps<{ text: string; placement?: 'top' | 'bottom' }>(), {
 }
 
 .stat-tooltip:hover .stat-tooltip__bubble,
-.stat-tooltip:focus-visible .stat-tooltip__bubble {
+.stat-tooltip:focus-within .stat-tooltip__bubble,
+.stat-tooltip--pinned .stat-tooltip__bubble {
   opacity: 1;
   visibility: visible;
   transform: translateX(-50%) translateY(0);

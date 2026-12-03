@@ -2,10 +2,9 @@
 /**
  * Le champ de bataille tactique.
  *
- * Terrain, décor et figures sont peints au canvas — même forge de tuiles, même projection
- * isométrique et même bestiaire que l'exploration, parce que c'est littéralement la même salle,
- * vidée de ses nœuds. Seuls le bandeau d'initiative et la barre d'action restent du DOM : ce
- * sont des commandes, pas de la scène.
+ * Projection isométrique commune à l'exploration. Canvas compose le terrain et les figures
+ * dans l'ordre de profondeur ; l'Hôpital fournit des sprites procéduraux Three.js.
+ * Seuls le bandeau d'initiative et la barre d'action restent du DOM.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -16,6 +15,7 @@ import {
   useTerrainSprites,
   usesPropRect,
   resolveRoomVisual,
+  type SpriteKey,
   type RoomTheme,
   type RenderTheme,
 } from '../../palace-map/composables/useTerrainSprites';
@@ -57,8 +57,13 @@ import CombatItemMenu from './CombatItemMenu.vue';
 import { skillsApi } from '../../party/api/skillsApi';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import { combatantSprite, fallbackPropFor } from '../composables/useCombatantSprites';
+import { createObstacleMist, makeBattleAtmosphere, paintBattleDepth } from '../composables/battleAtmosphere';
+import { buildHospitalBattleScenery, resolveBattleTerrain } from '../composables/hospitalBattleScenery';
+import { paintHospitalTile } from '../../palace-map/procedural/hospitalLighting';
+import { HOSPITAL_ROOM } from '../../palace-map/procedural/hospitalTheme';
 import { useHospitalScenery } from '../../palace-map/procedural/useHospitalScenery';
-import { renderHospitalCombatant } from '../../palace-map/procedural/hospitalCombatant';
+import { walkingPose } from '../../palace-map/procedural/walkingPose';
+import { renderProceduralCombatant } from '../../palace-map/procedural/hospitalCombatant';
 import {
   FLOAT_MS,
   FLOAT_RISE_PX,
@@ -203,6 +208,12 @@ const roomTheme = computed<RoomTheme>(() =>
   resolveRoomVisual(props.catalogRoomKey, (props.theme ?? 'Threshold') as RenderTheme),
 );
 const getHospitalSprite = useHospitalScenery(roomTheme, () => paintCanvas(0));
+const hospitalBattle = computed(() => {
+  const field = battlefield.value;
+  return field && buildHospitalBattleScenery(roomTheme.value, {
+    gridWidth: field.width, gridHeight: field.height, floor: field.floor, walkable: field.walkable,
+  });
+});
 
 // ── Caméra de combat ────────────────────────────────────────────────────────
 // Échelle fixe à 0.55 (voir useCombatCamera) : la taille visuelle des cases ne dépend plus de
@@ -321,6 +332,12 @@ const visibleBounds = computed(() => {
   );
 });
 
+const mistObstacle = createObstacleMist();
+const battleAtmosphere = computed(() => {
+  const field = battlefield.value;
+  return field ? makeBattleAtmosphere(field.width, field.height) : null;
+});
+
 const obstacleCells = computed<Set<string>>(() => {
   const field = battlefield.value;
   if (!field) return new Set<string>();
@@ -378,7 +395,10 @@ function paintBackdrop(
   height: number,
   timestamp: number,
 ) {
-  const key = `${width}x${height}:${roomTheme.value}:${props.roomId ?? 'combat'}`;
+  const roomId = props.roomId ?? 'combat';
+  const theme = roomTheme.value;
+  const options = { scenery: theme !== HOSPITAL_ROOM };
+  const key = `${width}x${height}:${theme}:${roomId}`;
 
   if (backdropCache.key !== key || !backdropCache.canvas) {
     const offscreen = document.createElement('canvas');
@@ -386,10 +406,10 @@ function paintBackdrop(
     offscreen.height = height;
     const offCtx = offscreen.getContext('2d');
     if (!offCtx) {
-      drawBackdrop(ctx, width, height, roomTheme.value, timestamp, props.roomId ?? 'combat', { scenery: true });
+      drawBackdrop(ctx, width, height, theme, timestamp, roomId, options);
       return;
     }
-    drawBackdrop(offCtx, width, height, roomTheme.value, prefersReducedMotion ? 0 : timestamp, props.roomId ?? 'combat', { scenery: true });
+    drawBackdrop(offCtx, width, height, theme, prefersReducedMotion ? 0 : timestamp, roomId, options);
     backdropCache.canvas = offscreen;
     backdropCache.key = key;
   }
@@ -1009,8 +1029,8 @@ const threatCells = computed<Set<string>>(() => {
 
     for (const key of origins) {
       const [xStr, yStr] = key.split(',');
-      const rx = parseInt(xStr, 10);
-      const ry = parseInt(yStr, 10);
+      const rx = Number.parseInt(xStr, 10);
+      const ry = Number.parseInt(yStr, 10);
 
       const maxRange = Math.max(
         1,
@@ -1131,6 +1151,17 @@ const drawPlan = computed(() => {
  * Les combattants, dans l'ordre du peintre — mêmes clés de profondeur que le terrain, pour
  * qu'une figure devant une tuile haute ne passe pas derrière elle.
  */
+function renderBattleAsset(key: SpriteKey): HTMLCanvasElement {
+  if (key.kind === 'highlight') return getSprite(key);
+  const ground = getHospitalSprite.ground?.(key);
+  if (ground) return ground;
+  return materialOf(getSprite(key));
+}
+
+function materialOf(original: HTMLCanvasElement): HTMLCanvasElement {
+  return getHospitalSprite.material?.(original) ?? original;
+}
+
 function buildCombatantPlan(now: number) {
   if (!battlefield.value || canvasSize.value.width === 0) return [];
 
@@ -1153,27 +1184,24 @@ function buildCombatantPlan(now: number) {
       const liftElevation = elevationAtFractional(at.x, at.y);
       const { screenX, screenY } = projectBattlePoint(at.x, at.y);
 
-      const hospitalFigure = renderHospitalCombatant(
-        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation,
+      const pose = walkingPose(now, store.playback.walk?.combatantId === unit.combatant.id, prefersReducedMotion);
+      const proceduralFigure = renderProceduralCombatant(
+        getHospitalSprite, roomTheme.value, unit.combatant.sourceKey, unit.combatant.displayName, elevation, pose,
       );
-
+      const sprite = proceduralFigure ?? materialOf(combatantSprite(
+        unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
+      ) ?? getSprite({
+        kind: 'prop',
+        theme: roomTheme.value,
+        prop: unit.combatant.side === 'Enemy' ? fallbackPropFor(unit.combatant.archetype, false) : 'npc',
+      }));
       return {
         unit,
         elevation,
         liftElevation,
         screenX,
         screenY,
-        // À défaut de figure peinte, la silhouette que le Palais emploie déjà sur sa carte
-        // d'exploration pour cette même créature.
-        sprite: hospitalFigure ?? combatantSprite(
-          unit.combatant.sourceKey, unit.combatant.displayName, unit.combatant.id,
-        ) ?? getSprite({
-          kind: 'prop',
-          theme: roomTheme.value,
-          prop: unit.combatant.side === 'Enemy'
-            ? fallbackPropFor(unit.combatant.archetype, false)
-            : 'npc',
-        }),
+        sprite,
         // La position interpolée pilote l'affichage à l'écran, mais le sortKey doit rester
         // sur des coordonnées entières (la case de destination) pour que la figure ne passe
         // jamais derrière les dalles pendant la marche.
@@ -1380,7 +1408,8 @@ function paintCanvas(timestamp: number) {
   // epsilon selon la variante), il ne fallait pas les en sortir dans une passe "toujours
   // par-dessus" séparée : ça les faisait flotter au-dessus des piliers/blocs surélevés au lieu
   // d'être masquées par eux comme n'importe quel autre élément du décor.
-  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number]; sprite: HTMLCanvasElement };
+  type TerrainItem = { kind: 'terrain'; entry: (typeof drawPlan.value)[number] }
+    & ReturnType<typeof resolveBattleTerrain>;
   type CombatantItem = {
     kind: 'combatant';
     entry: (typeof combatantEntries)[number];
@@ -1391,10 +1420,12 @@ function paintCanvas(timestamp: number) {
   };
   type SceneItem = TerrainItem | CombatantItem;
 
+  const scenery = hospitalBattle.value ?? null;
+  const atmosphere = battleAtmosphere.value;
   const items: SceneItem[] = drawPlan.value.map((entry) => ({
     kind: 'terrain' as const,
     entry,
-    sprite: getSprite(entry.spriteKey),
+    ...resolveBattleTerrain(entry, scenery, getHospitalSprite, renderBattleAsset),
   }));
 
   for (const entry of combatantEntries) {
@@ -1424,7 +1455,9 @@ function paintCanvas(timestamp: number) {
         const lift = entry.spriteKey.kind === 'prop' ? elevationLiftPx(entry.elevation) : 0;
         const propDy = entry.screenY - (propH * PROP_GROUND_ANCHOR_RATIO) - lift;
 
-        ctx.drawImage(sprite, dx, propDy, destW, propH);
+        const terrainSprite = atmosphere && !scenery && entry.spriteKey.kind === 'obstacle'
+          ? mistObstacle(sprite, atmosphere(entry.x, entry.y)) : sprite;
+        ctx.drawImage(terrainSprite, dx, propDy, destW, propH);
 
         if (entry.spriteKey.kind === 'prop' && entry.spriteKey.prop === 'campfire') {
           drawFireFx(ctx, dx, propDy, destW, propH, timestamp);
@@ -1445,7 +1478,15 @@ function paintCanvas(timestamp: number) {
         continue;
       }
 
-      ctx.drawImage(sprite, dx, entry.screenY - (destH * GROUND_ANCHOR_RATIO), destW, destH);
+      const h = item.tall ? propH : destH;
+      const anchor = item.tall ? PROP_GROUND_ANCHOR_RATIO : GROUND_ANCHOR_RATIO;
+      ctx.drawImage(sprite, dx, entry.screenY - h * anchor, destW, h);
+      const floorY = entry.screenY - elevationLiftPx(entry.elevation);
+      if (item.light) {
+        paintHospitalTile(ctx, item.light, entry.screenX, floorY, destW / 1.025);
+      } else if (atmosphere && entry.spriteKey.kind === 'floor') {
+        paintBattleDepth(ctx, atmosphere(entry.x, entry.y), entry.screenX, floorY, destW / 1.025);
+      }
     } else {
       // ── Combattant ──
       const { entry, isActive, side, hpRatio, downed } = item;
@@ -2144,6 +2185,7 @@ onBeforeUnmount(() => {
               :is-magnitude-percent-of-base-stat="status.isMagnitudePercentOfBaseStat"
               :stacks="status.stacks"
               :px="20"
+              inside-button
               teleport-bubble
               :per-tick-amount="status.perTickAmount"
               :ticks-remaining="status.ticksRemaining"

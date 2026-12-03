@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Runs.AbandonRun;
@@ -667,35 +668,39 @@ public sealed class RunsController : ControllerBase
 /// Lance une run avec le système de combat tactique.
 /// </summary>
 public sealed record StartRunRequest(
-    Guid PlayerId,
+    [property: JsonRequired] Guid PlayerId,
     int? DifficultyLevel = null,
     Guid? CharacterId = null);
 
-public sealed record MovePartyRequest(int TargetX, int TargetY);
+public sealed record MovePartyRequest(
+    [property: JsonRequired] int TargetX,
+    [property: JsonRequired] int TargetY);
 public sealed record AdvanceRoomActorsRequest(string Mode);
 public sealed record RoomNpcDialogueChoiceRequest(string ChoiceId);
-public sealed record SwapGroundItemRequest(Guid HeldItemId);
+public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
 public sealed record SetRoomRiskTierRequest(string Tier);
 
-public sealed record MoveTacticalCombatantRequest(int TargetX, int TargetY);
+public sealed record MoveTacticalCombatantRequest(
+    [property: JsonRequired] int TargetX,
+    [property: JsonRequired] int TargetY);
 
 public sealed record UseTacticalSkillRequest(
     string SkillKey,
-    int TargetX,
-    int TargetY,
+    [property: JsonRequired] int TargetX,
+    [property: JsonRequired] int TargetY,
     bool ConfirmVitalitySacrifice = false);
 
 public sealed record UseTacticalItemRequest(
-    Guid ItemId,
-    int TargetX,
-    int TargetY,
+    [property: JsonRequired] Guid ItemId,
+    [property: JsonRequired] int TargetX,
+    [property: JsonRequired] int TargetY,
     Guid? TargetCombatantId = null);
 
-public sealed record UseGrimoireRequest(Guid CharacterId);
+public sealed record UseGrimoireRequest([property: JsonRequired] Guid CharacterId);
 
 public sealed record UseCaliceInfiniRequest(Guid? TargetCombatantId);
 
 public sealed record ConfirmPermanentItemSelectionRequest(
     IReadOnlyCollection<string> ItemDefinitionKeys, Guid? CharacterId = null);
 
-public sealed record PourRunItemLiquidRequest(Guid LiquidItemId);
+public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid LiquidItemId);

@@ -70,6 +70,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 run.AppendJournalEntry(RunJournalNarrator.DescribeCombatVictory(
                     combat.Enemies.Select(e => e.DisplayName).ToArray()));
 
+                if (run.Mode == RunMode.DeveloperMapPlaytest)
+                    return null; // No loot, reward offer or Player effects in an authored playtest.
+
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
                 if (run.Mode != RunMode.DeveloperSandbox)
@@ -85,8 +88,11 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 run.AppendJournalEntry(RunJournalNarrator.DescribeCombatDefeat(
                     combat.Enemies.Select(e => e.DisplayName).ToArray()));
 
-                var failEvt = RunIntegrationEventFactory.CreateFailed(run, "CombatDefeat", now.UtcDateTime);
-                await _outboxWriter.WriteAsync(failEvt, cancellationToken);
+                if (run.Mode != RunMode.DeveloperMapPlaytest)
+                {
+                    var failEvt = RunIntegrationEventFactory.CreateFailed(run, "CombatDefeat", now.UtcDateTime);
+                    await _outboxWriter.WriteAsync(failEvt, cancellationToken);
+                }
 
                 return null;
 

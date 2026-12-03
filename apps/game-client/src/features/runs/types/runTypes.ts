@@ -185,7 +185,7 @@ export type RunDto = {
   status: string;
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
-  mode?: 'Normal' | 'DeveloperSandbox';
+  mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperMapPlaytest';
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
   difficultyLevel?: number | null;

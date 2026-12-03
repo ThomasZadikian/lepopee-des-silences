@@ -396,11 +396,13 @@ public sealed class ResolveCurrentEventCommandHandler
             _ => (int)generatedRiskTier
         };
 
+        var isMapPlaytest = run.Mode == RunMode.DeveloperMapPlaytest;
         var draftContext = new CombatEncounterDraftContext(
             RunId: run.Id.Value,
             RoomId: room.Id.Value,
             NodeId: selectedNode.Id.Value,
-            RoomType: room.RoomType.ToString(),
+            // A visual theme adds no implied lore or enemy pool to a custom room.
+            RoomType: (isMapPlaytest ? RoomType.Threshold : room.RoomType).ToString(),
             RoomIndex: room.Depth,
             RiskLevel: catalogRiskLevel,
             EncounterType: encounterType,
@@ -410,10 +412,12 @@ public sealed class ResolveCurrentEventCommandHandler
             PalaceRoomState: room.PalaceState,
             RoomClimate: ResolveActiveClimate(run, room),
             PartyAllies: BuildPartyAllies(run),
-            RoomKey: room.CatalogBinding?.Key);
+            RoomKey: isMapPlaytest ? null : room.CatalogBinding?.Key);
 
-        return await _encounterDraftGenerator.GenerateAsync(
-            draftContext, cancellationToken);
+        var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
+        // Keep the real Catalog stats/abilities and standard combat path, but use one
+        // opponent and one selected character so a narrow connected draft remains playable.
+        return isMapPlaytest ? draft with { Enemies = draft.Enemies.Take(1).ToArray() } : draft;
     }
 
     // Builds the combat party from the run roster: Characters[0] is the protagonist

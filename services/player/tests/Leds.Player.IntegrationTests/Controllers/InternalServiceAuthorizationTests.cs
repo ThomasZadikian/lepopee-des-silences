@@ -92,6 +92,27 @@ public sealed class InternalServiceAuthorizationTests
         repository.ReadCount.Should().Be(1);
     }
 
+    [Fact]
+    public async Task ValidServiceCredentialsDoNotBypassRequiredRequestFields()
+    {
+        var repository = new MissingPlayerRepository();
+        using var factory = CreateFactory(repository);
+        using var client = CreateClient(factory);
+        client.DefaultRequestHeaders.Add("X-Leds-Player-Service-Key", _serviceKey);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/v2/internal/projections/run-outcomes", new
+            {
+                EventId = Guid.NewGuid(),
+                Type = "RunFailedIntegrationEvent",
+                EventVersion = "v1",
+                PayloadJson = "{}"
+            });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        repository.ReadCount.Should().Be(0);
+    }
+
     private WebApplicationFactory<Program> CreateFactory(MissingPlayerRepository repository) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {

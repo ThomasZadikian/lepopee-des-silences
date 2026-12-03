@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Leds.Player.Application.Players;
 using Leds.Player.Application.Players.AddPermanentItems;
 using Leds.Player.Application.Players.AwardCurrency;
@@ -281,27 +282,27 @@ public sealed class InternalPlayersController : ControllerBase
 }
 
 
-public sealed record AwardCurrencyRequest(int Amount);
+public sealed record AwardCurrencyRequest([property: JsonRequired] int Amount);
 
-public sealed record SpendCurrencyRequest(int Amount);
+public sealed record SpendCurrencyRequest([property: JsonRequired] int Amount);
 
-public sealed record AwardHimLitCurrencyRequest(int Amount);
+public sealed record AwardHimLitCurrencyRequest([property: JsonRequired] int Amount);
 
-public sealed record SpendHimLitCurrencyRequest(int Amount);
+public sealed record SpendHimLitCurrencyRequest([property: JsonRequired] int Amount);
 
 public sealed record UnlockSkillRequest(string? Source);
 
 public sealed record RecruitCompanionRequest(
     string DisplayName,
-    int MaxVitality,
-    int AttackPower,
-    int Defense,
-    int StartingGuard,
-    int Speed,
-    int Initiative,
-    int Focus,
-    int Mana,
-    int Charge,
+    [property: JsonRequired] int MaxVitality,
+    [property: JsonRequired] int AttackPower,
+    [property: JsonRequired] int Defense,
+    [property: JsonRequired] int StartingGuard,
+    [property: JsonRequired] int Speed,
+    [property: JsonRequired] int Initiative,
+    [property: JsonRequired] int Focus,
+    [property: JsonRequired] int Mana,
+    [property: JsonRequired] int Charge,
     IReadOnlyCollection<string> SkillKeys,
     int MagicAttack = 0,
     int MagicDefense = 0);
@@ -311,11 +312,15 @@ public sealed record SourceRunRequest(Guid? SourceRunId);
 public sealed record HasClaimedNpcOfferingResponse(bool Claimed);
 
 public sealed record AddPermanentItemsRequest(
-    Guid CharacterId, IReadOnlyCollection<string> ItemDefinitionKeys, Guid? SourceRunId);
+    [property: JsonRequired] Guid CharacterId,
+    IReadOnlyCollection<string> ItemDefinitionKeys,
+    Guid? SourceRunId);
 
 public sealed record SetPermanentItemContentRequest(string LiquidDefinitionKey);
 
-public sealed record UpsertNpcReputationScoresRequest(Guid SourceRunId, IReadOnlyCollection<NpcReputationScoreDto> Scores);
+public sealed record UpsertNpcReputationScoresRequest(
+    [property: JsonRequired] Guid SourceRunId,
+    IReadOnlyCollection<NpcReputationScoreDto> Scores);
 
 public sealed record AdvanceMainStoryRequest(
     string SequenceKey,
@@ -324,4 +329,4 @@ public sealed record AdvanceMainStoryRequest(
     string? CheckpointKey,
     IReadOnlyCollection<string> UnlockedRoomKeys,
     IReadOnlyCollection<string> VisibleRoomKeys,
-    bool Complete);
+    [property: JsonRequired] bool Complete);

@@ -43,8 +43,11 @@ public sealed class AbandonRunCommandHandler
         // can permanently lock an account after a browser reset or lost local run reference.
         run.Abandon(_clock.UtcNow);
 
-        var evt = RunIntegrationEventFactory.CreateAbandoned(run, _clock.UtcNow.UtcDateTime);
-        await _outboxWriter.WriteAsync(evt, cancellationToken);
+        if (run.Mode != RunMode.DeveloperMapPlaytest)
+        {
+            var evt = RunIntegrationEventFactory.CreateAbandoned(run, _clock.UtcNow.UtcDateTime);
+            await _outboxWriter.WriteAsync(evt, cancellationToken);
+        }
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 

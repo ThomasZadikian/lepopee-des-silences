@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Domain.Runs;
@@ -24,60 +25,66 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             .WithTags("Developer Sandbox")
             .RequireAuthorization(policy => policy.RequireRole("Developer", "Administrator"));
 
-        group.MapGet("/current", async Task<IResult> (
-            Guid characterId,
-            ClaimsPrincipal user,
-            IRunRepository repository,
-            CancellationToken cancellationToken) =>
-        {
-            if (!TryGetPlayerId(user, out var playerId))
-                return Results.Unauthorized();
-
-            var run = await repository.GetOpenByPlayerIdAsync(
-                playerId,
-                RunMode.DeveloperSandbox,
-                cancellationToken);
-
-            if (run?.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId != characterId)
-                run = null;
-
-            return Results.Ok(new DeveloperSandboxResponse(
-                run is null ? null : RunDto.FromDomain(run)));
-        });
-
-        group.MapPost("/reset", async Task<IResult> (
-            DeveloperSandboxRequest request,
-            ClaimsPrincipal user,
-            IRunRepository repository,
-            IClock clock,
-            ISender sender,
-            CancellationToken cancellationToken) =>
-        {
-            if (!TryGetPlayerId(user, out var playerId))
-                return Results.Unauthorized();
-
-            var existing = await repository.GetOpenByPlayerIdAsync(
-                playerId,
-                RunMode.DeveloperSandbox,
-                cancellationToken);
-            if (existing is not null)
-            {
-                existing.Abandon(clock.UtcNow);
-                await repository.UpdateAsync(existing, cancellationToken);
-            }
-
-            var response = await sender.Send(
-                new StartRunCommand(
-                    PlayerId: playerId,
-                    DifficultyLevel: null,
-                    CharacterId: request.CharacterId,
-                    Mode: RunMode.DeveloperSandbox),
-                cancellationToken);
-
-            return Results.Ok(response);
-        });
-
+        group.MapGet("/current", GetCurrentAsync);
+        group.MapPost("/reset", ResetAsync);
+        group.MapPost("/map-playtest", LaunchMapPlaytestAsync);
         return endpoints;
+    }
+
+    private static async Task<IResult> GetCurrentAsync(
+        Guid characterId,
+        ClaimsPrincipal user,
+        IRunRepository repository,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetPlayerId(user, out var playerId))
+            return Results.Unauthorized();
+
+        var run = await repository.GetOpenByPlayerIdAsync(playerId, RunMode.DeveloperSandbox, cancellationToken);
+        if (run?.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId != characterId)
+            run = null;
+
+        return Results.Ok(new DeveloperSandboxResponse(run is null ? null : RunDto.FromDomain(run)));
+    }
+
+    private static async Task<IResult> ResetAsync(
+        DeveloperSandboxRequest request,
+        ClaimsPrincipal user,
+        IRunRepository repository,
+        IClock clock,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetPlayerId(user, out var playerId))
+            return Results.Unauthorized();
+
+        var existing = await repository.GetOpenByPlayerIdAsync(playerId, RunMode.DeveloperSandbox, cancellationToken);
+        if (existing is not null)
+        {
+            existing.Abandon(clock.UtcNow);
+            await repository.UpdateAsync(existing, cancellationToken);
+        }
+
+        var response = await sender.Send(new StartRunCommand(
+            PlayerId: playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperSandbox), cancellationToken);
+        return Results.Ok(response);
+    }
+
+    private static async Task<IResult> LaunchMapPlaytestAsync(
+        MapPlaytestRequest request,
+        ClaimsPrincipal user,
+        ISender sender,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetPlayerId(user, out var playerId))
+            return Results.Unauthorized();
+        if (request.CharacterId == Guid.Empty || request.Draft is null)
+            return Results.BadRequest(new { message = "Un personnage et une carte sont requis." });
+
+        var response = await sender.Send(new StartRunCommand(
+            playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperMapPlaytest,
+            MapDraft: request.Draft), cancellationToken);
+        return Results.Ok(response);
     }
 
     private static bool TryGetPlayerId(ClaimsPrincipal user, out Guid playerId)
@@ -87,5 +94,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
     }
 }
 
+public sealed record MapPlaytestRequest(Guid CharacterId, MapPlaytestDraft? Draft);
 public sealed record DeveloperSandboxRequest(Guid CharacterId);
 public sealed record DeveloperSandboxResponse(RunDto? Run);

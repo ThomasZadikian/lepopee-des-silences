@@ -10,6 +10,7 @@ using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
+using Leds.SharedBuildingBlocks.Time;
 
 namespace Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 
@@ -27,19 +28,22 @@ public sealed class ConfirmRoomExitCommandHandler
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
     private readonly IPlayerProfileGateway _playerProfileGateway;
+    private readonly IClock? _clock;
 
     public ConfirmRoomExitCommandHandler(
         IRunRepository runRepository,
         IRunGenerator runGenerator,
         ICatalogContentGateway catalogContentGateway,
         IAmbientPalaceLawPromulgator palaceLawPromulgator,
-        IPlayerProfileGateway playerProfileGateway)
+        IPlayerProfileGateway playerProfileGateway,
+        IClock? clock = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
         _catalogContentGateway = catalogContentGateway;
         _palaceLawPromulgator = palaceLawPromulgator;
         _playerProfileGateway = playerProfileGateway;
+        _clock = clock;
     }
 
     public async Task<ConfirmRoomExitResponse> Handle(
@@ -61,6 +65,13 @@ public sealed class ConfirmRoomExitCommandHandler
         if (exitNode.EventType != NodeEventType.Exit)
         {
             throw new DomainException("This node is not an exit.");
+        }
+
+        if (run.Mode == RunMode.DeveloperMapPlaytest)
+        {
+            run.CompleteMapPlaytest(exitNode.Id, _clock?.UtcNow ?? DateTimeOffset.UtcNow);
+            await _runRepository.UpdateAsync(run, cancellationToken);
+            return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
         }
 
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the

@@ -385,6 +385,77 @@ public sealed class DevToolsEndpointTests
             skill.Key == "skill.basic.guard" && skill.TemporarySlot == "DeveloperSandbox");
     }
 
+    [Fact]
+    public async Task MapPlaytest_PreservesExistingWorkAndResolvesTheAuthoredExit()
+    {
+        using var client = CreateClient("Development", enabled: true, includeToken: false);
+        var normal = await StartRunAsync(client);
+        var sandbox = await StartSandboxAsync(client);
+
+        const string endpoint = "/api/dev/v2/sandboxes/map-playtest";
+        var firstResponse = await client.PostAsJsonAsync(endpoint, CreateMapRequest());
+        firstResponse.StatusCode.Should().Be(HttpStatusCode.OK, await firstResponse.Content.ReadAsStringAsync());
+        var first = (await firstResponse.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
+        first.Mode.Should().Be("DeveloperMapPlaytest");
+        first.CurrentRoom.CatalogName.Should().Be("Une carte d’essai");
+
+        var invalid = await client.PostAsJsonAsync(endpoint, CreateMapRequest(valid: false));
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var saved = await client.GetFromJsonAsync<StartRunResponse>($"/api/v2/runs/{first.Id}");
+        saved!.Run.Status.Should().Be("Active");
+
+        var secondResponse = await client.PostAsJsonAsync(endpoint, CreateMapRequest());
+        secondResponse.StatusCode.Should().Be(HttpStatusCode.OK, await secondResponse.Content.ReadAsStringAsync());
+        var second = (await secondResponse.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
+        second.Id.Should().NotBe(first.Id);
+        var replaced = await client.GetFromJsonAsync<StartRunResponse>($"/api/v2/runs/{first.Id}");
+        replaced!.Run.Outcome.Should().Be("Abandon");
+        var normalRead = await client.GetFromJsonAsync<StartRunResponse>($"/api/v2/runs/{normal.Run.Id}");
+        normalRead!.Run.Status.Should().Be("Active");
+        var sandboxRead = await client.GetFromJsonAsync<StartRunResponse>($"/api/v2/runs/{sandbox.Run.Id}");
+        sandboxRead!.Run.Status.Should().Be("Active");
+
+        var root = $"/api/v2/runs/{second.Id}";
+        var exitNode = second.CurrentRoom.Nodes.Single(node => node.Type == "Exit");
+        using var premature = await client.PostAsync($"{root}/nodes/{exitNode.Id}/exit", null);
+        premature.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var moved = await client.PostAsJsonAsync($"{root}/party/move", new { TargetX = 3, TargetY = 0 });
+        moved.StatusCode.Should().Be(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync());
+        using var finished = await client.PostAsync($"{root}/nodes/{exitNode.Id}/exit", null);
+        finished.StatusCode.Should().Be(HttpStatusCode.OK, await finished.Content.ReadAsStringAsync());
+        var result = (await finished.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
+        result.Status.Should().Be("Resolved");
+        result.Outcome.Should().Be("Success");
+        result.CurrentRoom.Id.Should().Be(second.CurrentRoom.Id);
+
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        using var hiddenWithoutRole = await client.GetAsync(root);
+        hiddenWithoutRole.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task MapPlaytest_UsesTheExistingDeveloperRoutePolicy()
+    {
+        using var player = CreateClient("Development", enabled: true, includeToken: false, role: "Player");
+        using var denied = await player.PostAsJsonAsync("/api/dev/v2/sandboxes/map-playtest", CreateMapRequest());
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var production = CreateClient("Production", enabled: true, includeToken: false);
+        using var hidden = await production.PostAsJsonAsync("/api/dev/v2/sandboxes/map-playtest", CreateMapRequest());
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    private static object CreateMapRequest(bool valid = true) => new
+    {
+        CharacterId = GameEngineApiFactory.TestPlayerId,
+        Draft = new MapPlaytestDraft("Une carte d’essai", "Forest", 4, 4,
+            new(0, 0), new(3, 0), valid
+                ? [new(0, 0, 0, false, false), new(1, 0, 1, false, true, "moss", "urn"),
+                   new(2, 0, 0, false, false), new(3, 0, 0, false, false)]
+                : [new(0, 0, 0, false, false), new(3, 0, 0, false, false)])
+    };
+
     private HttpClient CreateClient(
         string environment,
         bool enabled,

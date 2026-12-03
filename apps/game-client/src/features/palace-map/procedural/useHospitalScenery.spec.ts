@@ -28,23 +28,28 @@ afterEach(() => {
 });
 
 describe('hospital scenery lifecycle', () => {
-  it('only loads in the hospital and releases its resources on exit', async () => {
+  it('loads one shared baker for any room and releases it on change or unmount', async () => {
     vi.stubGlobal('WebGL2RenderingContext', class {});
     const sprite = document.createElement('canvas');
-    const renderer = { getSprite: vi.fn(() => sprite), dispose: vi.fn() };
-    vi.mocked(createHospitalSprites).mockReturnValue(renderer);
+    const original = document.createElement('canvas');
+    const renderer = { getSprite: vi.fn(() => sprite), getGround: vi.fn(() => sprite),
+      relight: vi.fn(() => sprite), dispose: vi.fn() };
+    const next = { ...renderer, getSprite: vi.fn(() => null), dispose: vi.fn() };
+    vi.mocked(createHospitalSprites).mockReturnValueOnce(renderer).mockReturnValueOnce(next);
     const { wrapper, theme, repaint, getSprite } = setup();
-    expect(createHospitalSprites).not.toHaveBeenCalled();
-    theme.value = 'room.hopital';
+    expect(getSprite.material?.(original)).toBe(original);
     await flushPromises();
     expect(createHospitalSprites).toHaveBeenCalledOnce();
     expect(repaint).toHaveBeenCalledOnce();
-    expect(getSprite(bed)).toBe(sprite);
-    theme.value = 'room.couloirs';
+    expect(getSprite.ground?.({ kind: 'floor', tint: 'gold', theme: theme.value, elevation: 0 })).toBe(sprite);
+    expect(getSprite.material?.(original)).toBe(sprite);
+    theme.value = 'room.hopital';
     await flushPromises();
     expect(renderer.dispose).toHaveBeenCalledOnce();
+    expect(createHospitalSprites).toHaveBeenCalledTimes(2);
     expect(getSprite(bed)).toBeNull();
     wrapper.unmount();
+    expect(next.dispose).toHaveBeenCalledOnce();
   });
 
   it('does not initialise after the room is left before the lazy import resolves', async () => {

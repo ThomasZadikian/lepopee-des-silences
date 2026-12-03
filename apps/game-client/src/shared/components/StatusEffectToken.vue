@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
 
 import type { StatusEffectKind } from '../../features/combat/types/combatContracts';
 import { ticksToTurns } from '../../features/combat/constants/combatTime';
+
+const tooltipId = useId();
 
 const props = withDefaults(
   defineProps<{
@@ -28,11 +30,13 @@ const props = withDefaults(
      * `overflow` ancestor (the combat portrait row scrolls horizontally, which silently clips
      * the vertical axis too) — see TacticalCombatScene.vue's portraits. */
     teleportBubble?: boolean;
+    /** Inside a portrait button, keep the compact icon non-interactive; details are on the portrait card. */
+    insideButton?: boolean;
   }>(),
   {
     magnitude: 0, stacks: 1, px: 40, meta: false, durLabel: '',
     perTickAmount: 0, ticksRemaining: null, isPermanent: false,
-    stat: '', isMagnitudePercentOfBaseStat: false, teleportBubble: false,
+    stat: '', isMagnitudePercentOfBaseStat: false, teleportBubble: false, insideButton: false,
   },
 );
 
@@ -189,26 +193,26 @@ const statModifierLine = computed(() => {
     ref="rootEl"
     class="sigil"
     :style="{ '--sigil-px': px + 'px' }"
-    tabindex="0"
     @mouseenter="showTeleportedBubble"
     @mouseleave="hideTeleportedBubble"
-    @focus="showTeleportedBubble"
-    @blur="hideTeleportedBubble"
   >
-    <div class="sigil__chip">
-      <div class="sigil__glow" :style="{ background: `radial-gradient(circle at 50% 38%, ${glow}, transparent 72%)` }" />
-      <div class="sigil__hairline" :style="{ background: kindMeta.color }" />
+    <component :is="insideButton ? 'span' : 'button'" :type="insideButton ? undefined : 'button'"
+      class="sigil__chip" :aria-label="insideButton ? undefined : kindMeta.label"
+      :aria-describedby="!insideButton && (!teleportBubble || isHovered) ? tooltipId : undefined"
+      @click="insideButton || showTeleportedBubble()" @focus="showTeleportedBubble" @blur="hideTeleportedBubble">
+      <span class="sigil__glow" :style="{ background: `radial-gradient(circle at 50% 38%, ${glow}, transparent 72%)` }" />
+      <span class="sigil__hairline" :style="{ background: kindMeta.color }" />
 
-      <div class="sigil__mark" :style="{ width: sigPx + 'px', height: sigPx + 'px' }">
-        <div
+      <span class="sigil__mark" :style="{ width: sigPx + 'px', height: sigPx + 'px' }">
+        <span
           v-if="kindMeta.shape === 'drop'"
           class="sigil__drop"
           :style="{ width: dropD + 'px', height: dropD + 'px', background: kindMeta.color, boxShadow: `inset 0 0 5px oklch(0.10 0.03 60 / 0.4), 0 0 7px ${glow}` }"
         />
 
         <template v-else-if="kindMeta.shape === 'plus'">
-          <div class="sigil__bar sigil__bar--h" :style="{ width: plusLen + 'px', height: bar + 'px', background: kindMeta.color }" />
-          <div class="sigil__bar sigil__bar--v" :style="{ width: bar + 'px', height: plusLen + 'px', background: kindMeta.color }" />
+          <span class="sigil__bar sigil__bar--h" :style="{ width: plusLen + 'px', height: bar + 'px', background: kindMeta.color }" />
+          <span class="sigil__bar sigil__bar--v" :style="{ width: bar + 'px', height: plusLen + 'px', background: kindMeta.color }" />
         </template>
 
         <template v-else-if="kindMeta.shape === 'chevUp'">
@@ -232,41 +236,41 @@ const statModifierLine = computed(() => {
         </template>
 
         <template v-else-if="kindMeta.shape === 'silence'">
-          <div class="sigil__ring" :style="{ width: ringD + 'px', height: ringD + 'px', borderWidth: bar + 'px', borderColor: kindMeta.color }" />
+          <span class="sigil__ring" :style="{ width: ringD + 'px', height: ringD + 'px', borderWidth: bar + 'px', borderColor: kindMeta.color }" />
           <span class="sigil__slash" :style="{ width: slashLen + 'px', height: bar + 'px', background: kindMeta.color }" />
         </template>
 
         <template v-else-if="kindMeta.shape === 'lock'">
-          <div class="sigil__tube" :style="{ width: tubeW + 'px', height: tubeH + 'px', borderColor: kindMeta.color }">
-            <div class="sigil__tube-fill" :style="{ background: kindMeta.color }" />
-          </div>
+          <span class="sigil__tube" :style="{ width: tubeW + 'px', height: tubeH + 'px', borderColor: kindMeta.color }">
+            <span class="sigil__tube-fill" :style="{ background: kindMeta.color }" />
+          </span>
           <span class="sigil__lock-bar" :style="{ width: lockBar + 'px', height: bar + 'px', background: kindMeta.color }" />
         </template>
 
-        <div
+        <span
           v-else-if="kindMeta.shape === 'ring'"
           class="sigil__ring"
           :style="{ width: ringD + 'px', height: ringD + 'px', borderWidth: bar + 'px', borderColor: kindMeta.color }"
         />
 
-        <div
+        <span
           v-else-if="kindMeta.shape === 'diamond'"
           class="sigil__diamond"
           :style="{ width: diamondD + 'px', height: diamondD + 'px', background: kindMeta.color }"
         />
-      </div>
+      </span>
 
-      <div v-if="showStacks" class="sigil__stacks" :style="{ background: kindMeta.color }">{{ stacks }}</div>
-      <div
+      <span v-if="showStacks" class="sigil__stacks" :style="{ background: kindMeta.color }">{{ stacks }}</span>
+      <span
         v-if="turnsRemaining !== null"
         class="sigil__ticks"
         :style="{ background: kindMeta.color }"
-      >{{ turnsRemaining }}</div>
-    </div>
+      >{{ turnsRemaining }}</span>
+    </component>
 
     <div v-if="meta" class="sigil__meta">{{ label }}</div>
 
-    <div v-if="!teleportBubble" class="sigil__bubble" role="tooltip">
+    <div v-if="!teleportBubble" :id="tooltipId" class="sigil__bubble" role="tooltip">
       <div class="sigil__bubble-title">{{ showStacks ? `${kindMeta.label} ×${stacks}` : kindMeta.label }}</div>
       <div v-if="statModifierLine" class="sigil__bubble-line">{{ statModifierLine }}</div>
       <div v-if="perTickLine" class="sigil__bubble-line">{{ perTickLine }}</div>
@@ -276,6 +280,7 @@ const statModifierLine = computed(() => {
     <Teleport v-if="teleportBubble" to="body">
       <div
         v-if="isHovered"
+        :id="tooltipId"
         class="sigil__bubble sigil__bubble--teleported"
         role="tooltip"
         :style="{
@@ -306,6 +311,8 @@ const statModifierLine = computed(() => {
 }
 
 .sigil__chip {
+  padding: 0;
+  cursor: help;
   position: relative;
   width: var(--sigil-px);
   height: var(--sigil-px);
@@ -436,7 +443,7 @@ const statModifierLine = computed(() => {
 }
 
 .sigil:hover .sigil__bubble,
-.sigil:focus-visible .sigil__bubble {
+.sigil:focus-within .sigil__bubble {
   opacity: 1;
   visibility: visible;
   transform: translateX(-50%) translateY(0);

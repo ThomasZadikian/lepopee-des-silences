@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Leds.Player.Application.Internal.ConsumeRunOutcome;
 using Leds.Player.Api.Security;
 using MediatR;
@@ -44,8 +45,8 @@ public sealed class InternalProjectionsController : ControllerBase
 }
 
 public sealed record RunOutcomeRequest(
-    Guid EventId,
+    [property: JsonRequired] Guid EventId,
     string Type,
     string EventVersion,
-    DateTime OccurredAtUtc,
+    [property: JsonRequired] DateTime OccurredAtUtc,
     string PayloadJson);

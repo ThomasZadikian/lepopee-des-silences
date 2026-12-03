@@ -148,6 +148,7 @@ export const useRunStore = defineStore('run', () => {
     if (!currentRun.value) return 'Loading';
 
     if (isRunResolved.value) {
+      if (currentRun.value.mode === 'DeveloperMapPlaytest') return 'Completed';
       if (permanentItemCandidates.value.length > 0 && !isPermanentItemSelectionResolved.value) {
         return 'ItemSelection';
       }
@@ -204,6 +205,7 @@ export const useRunStore = defineStore('run', () => {
   // Guarded so it only fires the network call the first time a terminal state is seen —
   // every subsequent execute() call after that is a cheap no-op.
   async function refreshPermanentItemCandidatesIfNeeded() {
+    if (currentRun.value?.mode === 'DeveloperMapPlaytest') return;
     if (!currentRun.value) return;
     if (isPermanentItemSelectionResolved.value) return;
     if (permanentItemCandidates.value.length > 0) return;

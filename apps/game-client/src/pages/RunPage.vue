@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
 import TacticalCombatScene from '../features/combat/components/TacticalCombatScene.vue';
+import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
 import EventChoiceResultPanel from '../features/events/components/EventChoiceResultPanel.vue';
 import EventOutcomePanel from '../features/events/components/EventOutcomePanel.vue';
@@ -35,6 +36,10 @@ const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const uiStore = useGameUiStore();
 const playerStore = usePlayerStore();
+const isWorkshopPlaytest = computed(() => isDevToolsEnabled()
+  && runStore.currentRun?.mode === 'DeveloperMapPlaytest'
+  && runStore.currentRun?.id === getRouteRunId());
+
 
 // ── Synthetic "Choix accompli" transition ──────────────────────────────────
 const showingTransition = ref(false);
@@ -116,9 +121,10 @@ async function handleExitMidRoom() {
 }
 
 async function handleLeaveRun() {
+  const destination = isWorkshopPlaytest.value ? 'map-editor' : 'threshold';
   tacticalCombatStore.clearCombat();
   runStore.clearCurrentRun();
-  await router.replace({ name: 'threshold' });
+  await router.replace({ name: destination });
 }
 
 async function startNewRun() {
@@ -246,6 +252,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
 <template>
   <GameShellLayout :hide-top-bar="isCombatPhase">
+    <RouterLink v-if="isWorkshopPlaytest" class="workshop-return" :to="{ name: 'map-editor' }">
+      ‹ Retour à l’atelier
+    </RouterLink>
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
       <RoomClimateEffects :climate="activeRoomClimate" />
       <div
@@ -335,6 +344,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
           <!-- Bottom ribbon -->
           <RunStatusRibbon
+            v-if="!isWorkshopPlaytest"
             :run="runStore.currentRun"
             :is-safe-point="isSafePoint"
             @save-and-exit="handleSaveAndExit"
@@ -529,9 +539,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
       <!-- ── Completed / Failed ── -->
       <template v-else>
         <section class="phase-center">
-          <p class="es-kicker">Run terminée</p>
-          <h3 class="es-h2">{{ runStore.isRunDefeat ? 'Défaite définitive' : 'Le Tome se referme' }}</h3>
-          <p class="es-lede es-dim">
+          <p class="es-kicker">{{ isWorkshopPlaytest ? 'Essai de carte terminé' : 'Run terminée' }}</p>
+          <h3 class="es-h2">
+            {{ isWorkshopPlaytest ? (runStore.isRunDefeat ? 'Rencontre perdue' : 'Salle testée') : (runStore.isRunDefeat ? 'Défaite définitive' : 'Le Tome se referme') }}
+          </h3>
+          <p v-if="isWorkshopPlaytest" class="es-lede es-dim">Ton brouillon reste disponible dans l’atelier.</p>
+          <p v-else class="es-lede es-dim">
             {{ runStore.isRunDefeat ? 'Tous les alliés ont été vaincus. Cette run est perdue définitivement.' : 'La traversée est terminée. Le bilan détaillé sera intégré dans une prochaine version.' }}
           </p>
           <button
@@ -539,7 +552,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             :class="runStore.isRunDefeat ? 'es-btn--danger' : 'es-btn--mint'"
             @click="handleLeaveRun"
           >
-            Quitter la run
+            {{ isWorkshopPlaytest ? 'Retour à l’atelier' : 'Quitter la run' }}
           </button>
         </section>
       </template>
@@ -547,7 +560,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
       <!-- ── Micro-menu (Équipe/Statistiques/Grimoire/Équipement) ── -->
       <!-- Masqué en combat : ne doit apparaître qu'en exploration. -->
       <Teleport to="body">
-        <TeamMicroMenu v-if="!isCombatPhase" />
+        <TeamMicroMenu v-if="!isCombatPhase && !isWorkshopPlaytest" />
       </Teleport>
 
       <!-- ── Abandon confirmation diptych ── -->
@@ -585,6 +598,21 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 </template>
 
 <style scoped>
+.workshop-return {
+  position: fixed;
+  top: 50px;
+  right: 12px;
+  z-index: 31;
+  border: 1px solid var(--line-soft, #4d5966);
+  color: var(--ink, #e7edf4);
+  background: #101522;
+  border-radius: 6px;
+  padding: .5rem .85rem;
+  font-size: .8rem;
+  text-decoration: none;
+}
+.workshop-return:focus-visible { outline: 2px solid #a9d8ec; outline-offset: 3px; }
+
 .phase-veil {
   position: absolute;
   z-index: 8990;

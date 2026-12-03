@@ -24,6 +24,7 @@ import {
   anchorRatioAt,
   TERRAIN_SPRITE_CONSTANTS,
   type FloorTint,
+  type SpriteKey,
 } from './composables/useTerrainSprites';
 import {
   buildAmbientDecorLayout,
@@ -35,9 +36,10 @@ import {
 } from './composables/useTerrainDrawPlan';
 import { useCamera } from './composables/useCamera';
 import { useHospitalScenery } from './procedural/useHospitalScenery';
+import { walkingPose } from './procedural/walkingPose';
 import { buildHospitalWard, type HospitalWardPlacement } from './procedural/hospitalWard';
 import { buildHospitalLighting, paintHospitalTile } from './procedural/hospitalLighting';
-import { buildMovementRange } from './composables/useMovementRange';
+import { buildMovementRange, type Route } from './composables/useMovementRange';
 import { getCombatantSprite } from './composables/bestiaire';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 
@@ -597,7 +599,7 @@ const composedDecor = computed(() => {
 
 const ambientDecor = computed(() => {
   const g = grid.value;
-  if (!g || hospitalWard.value) return [];
+  if (!g || hospitalWard.value || room.value.layoutTemplateKey === 'developer.map-playtest') return [];
   return buildAmbientDecorLayout({
     roomId: room.value.id,
     cells: cells.value,
@@ -671,6 +673,20 @@ function elevationLiftPx(elevationLevel: number): number {
   return elevationLevel * TERRAIN_SPRITE_CONSTANTS.BASE_STEP_PX * scale;
 }
 
+function resolveMapArtwork(key: SpriteKey, elevation: number, time: number, partyMoving: boolean): HTMLCanvasElement {
+  const withMaterial = (source: HTMLCanvasElement) => getHospitalSprite.material?.(source) ?? source;
+  if (key.kind === 'party' || key.kind === 'actor') {
+    const figureId = key.kind === 'party' ? PARTY_FIGURE_ID : key.figureId;
+    const variant = key.kind === 'party' ? 0 : key.variant;
+    const pose = key.kind === 'party' ? walkingPose(time, partyMoving, partyReducedMotion) : variant;
+    return getHospitalSprite({ kind: 'actor', theme: paintedTheme.value, elevation, figureId, variant: pose })
+      ?? withMaterial(getCombatantSprite(figureId, variant));
+  }
+  if (key.kind === 'prop') return getHospitalSprite(key) ?? getHospitalSprite.ground?.(key) ?? withMaterial(getSprite(key));
+  if (key.kind === 'highlight') return getSprite(key);
+  return getHospitalSprite.ground?.(key) ?? withMaterial(getSprite(key));
+}
+
 function paintCanvas(timestamp: number) {
   const canvas = canvasEl.value;
   const g = grid.value;
@@ -700,14 +716,10 @@ function paintCanvas(timestamp: number) {
       : undefined,
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
 
+  const partyMoving = g.partyX !== displayPartyX.value || g.partyY !== displayPartyY.value;
   for (const entry of drawPlan.value) {
     const key = entry.spriteKey;
-    const sprite = key.kind === 'party' || key.kind === 'actor'
-      ? getHospitalSprite({ kind: 'actor', theme: paintedTheme.value, elevation: entry.elevation,
-          figureId: key.kind === 'party' ? PARTY_FIGURE_ID : key.figureId,
-          variant: key.kind === 'actor' ? key.variant : 0 })
-        ?? (key.kind === 'party' ? getCombatantSprite(PARTY_FIGURE_ID) : getCombatantSprite(key.figureId, key.variant))
-      : key.kind === 'prop' ? getHospitalSprite(key) ?? getSprite(key) : getSprite(key);
+    const sprite = resolveMapArtwork(key, entry.elevation, timestamp, partyMoving);
     const dx = entry.screenX - (destW / 2);
 
     const occludes = seeThroughTargets.some((target) => occludesTarget(entry, target, destW, destH));
@@ -760,7 +772,7 @@ function paintCanvas(timestamp: number) {
       ctx.drawImage(sprite, dx, highlightDy, destW, destH);
       // Layer only ordinary procedural tiles. The original cliffs, node cues and hit-tests
       // remain authoritative; lift is already included in the Canvas underlay.
-      if (key.kind === 'floor' && !nodesByCell.value.has(entry.cellKey)) {
+      if (key.kind === 'floor' && hospitalLights.value && !nodesByCell.value.has(entry.cellKey)) {
         const lights = hospitalLights.value;
         const window = lights?.window;
         const warm = lights?.tiles.get(entry.cellKey);
@@ -996,7 +1008,7 @@ function canvasPointToCell(event: MouseEvent): Cell | null {
   });
 }
 
-function onCellClick(cell: Cell) {
+function onCellClick(cell: Cell, route: Route | null = hoveredRoute.value) {
   if (props.interactionLocked) return;
   if (!isRevealed(cell.x, cell.y)) return;
 
@@ -1017,7 +1029,6 @@ function onCellClick(cell: Cell) {
 
   // Record the exact cells the party will walk, before the move commits: once the new position
   // lands, the pathfinder is rebuilt around it and can no longer say how the party got there.
-  const route = hoveredRoute.value;
   planRoute(route?.path ?? null);
   emit('moveRequest', cell.x, cell.y, route?.path.length ?? 0);
 }
@@ -1025,6 +1036,23 @@ function onCellClick(cell: Cell) {
 function onCanvasClick(event: MouseEvent) {
   const cell = canvasPointToCell(event);
   if (cell) onCellClick(cell);
+}
+
+const keyboardMovement = new Map<string, Cell>([
+  ['ArrowLeft', { x: -1, y: 0 }], ['ArrowRight', { x: 1, y: 0 }],
+  ['ArrowUp', { x: 0, y: -1 }], ['ArrowDown', { x: 0, y: 1 }],
+]);
+
+function onCanvasKeyDown(event: KeyboardEvent) {
+  const offset = keyboardMovement.get(event.key);
+  const g = grid.value;
+  if (!offset || !g || props.interactionLocked || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  event.preventDefault();
+  const cell = { x: g.partyX + offset.x, y: g.partyY + offset.y };
+  if (!isRevealed(cell.x, cell.y)) return;
+  const route = movementRange.value?.routeTo(cell.x, cell.y);
+  if (route) onCellClick(cell, route);
 }
 
 // ── Hover tooltip ────────────────────────────────────────────────────────────────
@@ -1183,7 +1211,7 @@ function toggleInfoCollapsed() {
 </script>
 
 <template>
-  <section class="tgrid">
+  <section class="tgrid" aria-label="Plateau d’exploration tactique">
     <div
       v-if="grid"
       ref="canvasContainerEl"
@@ -1193,9 +1221,11 @@ function toggleInfoCollapsed() {
       <canvas
         ref="canvasEl"
         class="tgrid__terrain-canvas"
-        role="img"
-        aria-label="Plateau d'exploration tactique"
+        :role="interactionLocked ? undefined : 'application'"
+        :tabindex="interactionLocked ? undefined : 0"
+        :aria-label="interactionLocked ? undefined : 'Déplacement dans la salle avec les flèches'"
         @click="onCanvasClick"
+        @keydown="onCanvasKeyDown"
         @mousemove="onCanvasMouseMove"
         @mouseleave="onCanvasMouseLeave"
       />
@@ -1393,6 +1423,8 @@ function toggleInfoCollapsed() {
   width: 100%;
   height: 100%;
 }
+
+.tgrid__terrain-canvas:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 @keyframes tgrid-node-pulse {
   0%, 100% { transform: scale(1); }

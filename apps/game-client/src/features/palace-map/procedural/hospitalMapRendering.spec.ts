@@ -75,5 +75,9 @@ it('uses the hospital layout without ambient props, and stable ambient props out
   await wrapper.setProps({ room: { ...otherRoom, grid: { ...otherRoom.grid!, partyX: 2, partyY: 2 } } });
   repaint!();
   expect(plan.mock.lastCall?.[0].ambientDecor).toEqual(stableDecor);
+  await wrapper.setProps({ room: { ...otherRoom, layoutTemplateKey: 'developer.map-playtest' } });
+  repaint!();
+  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);
+  expect(plan.mock.lastCall?.[0].decorPlacements?.get('1,0')).toBe('cot');
   wrapper.unmount();
 });

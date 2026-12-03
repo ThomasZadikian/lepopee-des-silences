@@ -11,7 +11,7 @@ using System.Text;
 const string CorsPolicyName = "LedsCorsPolicy";
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<MapPlaytestAccessFilter>());
 builder.Services.AddHealthChecks();
 
 builder.Services.AddEndpointsApiExplorer();
@@ -93,6 +93,6 @@ app.MapHealthChecks("/health/live");
 app.MapGameEngineDevTools();
 app.MapDeveloperSandbox();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

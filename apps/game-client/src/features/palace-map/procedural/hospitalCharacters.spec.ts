@@ -12,6 +12,7 @@ const signatures = [
   ['infirmiere-deni', 'eyeless-cap', 'trolley'],
   ['souvenir-alite', 'hospital-bed', 'empty-shroud'],
   ['regisseur-blanc', 'long-white-coat', 'long-keyring'],
+  ['veilleur-tapis', 'sewn-carpet', 'faceless-head'],
 ] as const;
 
 function meshes(figure: Group) {

@@ -986,40 +986,8 @@ public sealed class Run
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
         RunMode mode = RunMode.Normal)
     {
-        if (playerId == Guid.Empty)
-        {
-            throw new DomainException("Player id is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(seed))
-        {
-            throw new DomainException("Run seed is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(generatorVersion))
-        {
-            throw new DomainException("Generator version is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(markovMatrixVersion))
-        {
-            throw new DomainException("Markov matrix version is required.");
-        }
-
-        if (initialRoom.Depth != 0)
-        {
-            throw new DomainException("Initial room depth must be 0.");
-        }
-
-        if (initialRoom.CurrentNodeDepth != 0)
-        {
-            throw new DomainException("Initial room node depth must be 0.");
-        }
-
-        if (initialRoom.ContentNodeCount is < 1 or > 30)
-        {
-            throw new DomainException("A new run must start with a room containing between 1 and 30 nodes.");
-        }
+        ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
+        ValidateInitialRoom(initialRoom, mode);
 
         if (currentHp <= 0)
         {
@@ -1098,6 +1066,55 @@ public sealed class Run
         run._roomSnapshot = run.CreateSnapshot();
 
         return run;
+    }
+
+    private static void ValidateStartIdentity(
+        Guid playerId,
+        string seed,
+        string generatorVersion,
+        string markovMatrixVersion)
+    {
+        if (playerId == Guid.Empty)
+        {
+            throw new DomainException("Player id is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(seed))
+        {
+            throw new DomainException("Run seed is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(generatorVersion))
+        {
+            throw new DomainException("Generator version is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(markovMatrixVersion))
+        {
+            throw new DomainException("Markov matrix version is required.");
+        }
+    }
+
+    private static void ValidateInitialRoom(Room initialRoom, RunMode mode)
+    {
+        if (initialRoom.Depth != 0)
+        {
+            throw new DomainException("Initial room depth must be 0.");
+        }
+
+        if (initialRoom.CurrentNodeDepth != 0)
+        {
+            throw new DomainException("Initial room node depth must be 0.");
+        }
+
+        // An authored workshop room can be an exploration-only test. The exit is not
+        // counted as a content node and remains required for this narrow exception.
+        var explorationOnlyPlaytest = mode == RunMode.DeveloperMapPlaytest
+            && initialRoom.Nodes.Any(node => node.EventType == NodeEventType.Exit);
+        if (initialRoom.ContentNodeCount > 30 || (!explorationOnlyPlaytest && initialRoom.ContentNodeCount < 1))
+        {
+            throw new DomainException("A new run must start with a room containing between 1 and 30 nodes.");
+        }
     }
 
     private static IReadOnlyCollection<PlayerRuntimeSkill> CreateDefaultPlayerSkills()
@@ -1293,6 +1310,18 @@ public sealed class Run
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
+    }
+
+    public void CompleteMapPlaytest(NodeId exitNodeId, DateTimeOffset endedAt)
+    {
+        EnsureActive();
+        if (Mode != RunMode.DeveloperMapPlaytest || HasActiveCombat || HasPendingRewardOffer ||
+            CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
+            throw new DomainException("Le test doit être en exploration pour emprunter cette sortie.");
+
+        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
+        CurrentRoom.ResolveSelectedNodeEvent();
+        CompleteRun(endedAt);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)
