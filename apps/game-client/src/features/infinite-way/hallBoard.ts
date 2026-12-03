@@ -1,0 +1,225 @@
+import {
+  AmbientLight, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  Float32BufferAttribute, FogExp2, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera,
+  Points, PointsMaterial, Scene, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
+} from 'three';
+
+export type HallPosition = { id: string; x: number; y: number };
+
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void) {
+  const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
+  renderer.setClearColor('#100f1a');
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  host.append(renderer.domElement);
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 60);
+  camera.position.z = 16;
+  scene.fog = new FogExp2(new Color('#141020'), 0.027);
+  scene.add(new AmbientLight('#b8a4ff', 2.4));
+  const light = new DirectionalLight('#ffe3b5', 2.6);
+  light.position.set(-6, 8, 10);
+  scene.add(light);
+
+  const geometry = new Set<BufferGeometry>();
+  const materials = new Set<Material>();
+  function track<T extends BufferGeometry>(shape: T): T { geometry.add(shape); return shape; }
+  function paint(color: string, metalness = 0.08): MeshStandardMaterial {
+    const m = new MeshStandardMaterial({ color, roughness: 0.57, metalness });
+    materials.add(m);
+    return m;
+  }
+  const marble = paint('#7a6e94'), grout = paint('#30283e'), slate = paint('#44384f');
+  const carpet = paint('#73374d'), brass = paint('#dfb56c', 0.34), ivory = paint('#ded0b8');
+  const wood = paint('#623a40'), velvet = paint('#43387a'), purple = paint('#a684d4');
+  const base = paint('#302746'), lit = paint('#e0b778');
+  lit.emissive.set('#6c4420');
+  const box = track(new BoxGeometry(1, 1, 1));
+  const cylinder = track(new CylinderGeometry(0.5, 0.5, 1, 16));
+  const cup = track(new CylinderGeometry(0.57, 0.40, 1, 16));
+  const ring = track(new TorusGeometry(0.36, 0.085, 8, 20));
+  const crystal = track(new ConeGeometry(0.36, 0.83, 4));
+  function put(g: Group, shape: BufferGeometry, material: Material,
+    x: number, y: number, z: number, w = 1, h = 1, d = 1): Mesh {
+    const mesh = new Mesh(shape, material);
+    mesh.position.set(x, y, z); mesh.scale.set(w, h, d);
+    g.add(mesh);
+    return mesh;
+  }
+  const room = new Group();
+  scene.add(room);
+  put(room, box, grout, 0, 0, -2.05, 14.8, 8.45, 0.30);
+  const tilePositions = new Map([
+    [carpet, [] as [number, number][]], [marble, [] as [number, number][]], [slate, [] as [number, number][]],
+  ]);
+  for (let i = 0; i < 14; i++) {
+    for (let j = 0; j < 8; j++) {
+      const strip = i >= 5 && i <= 8;
+      tilePositions.get(strip ? carpet : i % 2 === j % 2 ? marble : slate)?.push([i - 6.5, j - 3.5]);
+    }
+  }
+  const tileMeshes: InstancedMesh[] = [];
+  const matrix = new Matrix4();
+  for (const [material, tiles] of tilePositions) {
+    const mesh = new InstancedMesh(box, material, tiles.length);
+    tiles.forEach(([x, y], i) => mesh.setMatrixAt(i, matrix.makeScale(0.97, 0.97, 0.08).setPosition(x, y, -1.86)));
+    mesh.instanceMatrix.needsUpdate = true;
+    room.add(mesh);
+    tileMeshes.push(mesh);
+  }
+  // The straight burgundy carpet and the four marble pillars are the Hall's authored landmarks.
+  for (const x of [-2.15, 2.15]) {
+    put(room, box, brass, x, 0, -1.79, 0.04, 8.1, 0.05);
+    for (const y of [-1.6, 1.55]) {
+      put(room, box, grout, x * 1.60, y - 0.08, -1.57, 0.65, 0.60, 0.27);
+      const column = put(room, cylinder, ivory, x * 1.60, y + 0.01, -1.24, 0.42, 0.85, 0.42);
+      column.rotation.x = Math.PI / 2.95;
+      put(room, box, marble, x * 1.60, y + 0.31, -1.02, 0.53, 0.31, 0.39);
+    }
+  }
+  put(room, box, slate, -7.16, 0, -1.56, 0.48, 8.25, 0.65);
+  put(room, box, slate, 7.16, 0, -1.56, 0.48, 8.25, 0.65);
+  put(room, box, slate, 0, 4.12, -1.56, 14.55, 0.32, 0.65);
+
+  const arch = new Shape();
+  arch.moveTo(-0.88, 0); arch.lineTo(-0.88, 0.78);
+  arch.absarc(0, 0.78, 0.88, Math.PI, 0, true); arch.lineTo(0.88, 0); arch.closePath();
+  const archMesh = track(new ShapeGeometry(arch, 20));
+  const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh }>();
+  for (const pos of positions) {
+    const anchor = new Group();
+    const sculpture = new Group();
+    sculpture.rotation.x = 0.48;
+    sculpture.rotation.y = -0.29;
+    sculpture.position.y = 0.12;
+    anchor.add(sculpture);
+    scene.add(anchor);
+    const disk = put(anchor, cylinder, base, 0, -0.04, 0, 1.1, 0.16, 1.02);
+    disk.rotation.x = 1.16;
+    const piece = (shape: BufferGeometry, material: Material,
+      x: number, y: number, z: number, w = 1, h = 1, d = 1) =>
+      put(sculpture, shape, material, x, y, z, w, h, d);
+
+    if (pos.id === 'the') {
+      piece(cylinder, brass, 0, 0.10, 0, 0.77, 0.10, 0.68);
+      piece(cup, ivory, 0, 0.31, 0, 0.52, 0.37, 0.52);
+      piece(cylinder, wood, 0, 0.50, 0, 0.46, 0.018, 0.46);
+      piece(ring, brass, 0.28, 0.33, 0, 0.47, 0.56, 0.56);
+    } else if (pos.id === 'registre') {
+      const left = piece(box, ivory, -0.22, 0.23, 0, 0.47, 0.19, 0.65);
+      const right = piece(box, ivory, 0.22, 0.23, 0, 0.47, 0.19, 0.65);
+      left.rotation.z = -0.20; right.rotation.z = 0.20;
+      piece(box, velvet, 0, 0.09, 0, 1.00, 0.13, 0.69);
+      piece(box, brass, 0.08, 0.30, 0.05, 0.07, 0.04, 0.54);
+    } else if (pos.id === 'salon') {
+      piece(box, wood, 0, 0.27, 0, 0.86, 0.40, 0.49);
+      piece(box, brass, 0, 0.51, 0, 0.93, 0.16, 0.55);
+      piece(box, ivory, 0, 0.34, 0.27, 0.17, 0.20, 0.06);
+    } else if (pos.id === 'tapis') {
+      const rug = piece(box, carpet, 0, 0.17, 0, 0.88, 0.13, 0.70);
+      rug.rotation.z = 0.11;
+      piece(cylinder, brass, -0.31, 0.28, 0, 0.19, 0.60, 0.19).rotation.x = Math.PI / 2;
+      piece(box, ivory, 0.19, 0.25, 0, 0.052, 0.04, 0.58);
+    } else if (pos.id === 'majordome' || pos.id === 'veilleur') {
+      const guard = pos.id === 'veilleur';
+      piece(crystal, guard ? purple : velvet, 0, 0.34, 0, 0.87, 0.82, 0.69);
+      piece(cylinder, ivory, 0, 0.76, 0, 0.43, 0.34, 0.43);
+      piece(box, guard ? lit : brass, 0.14, 0.51, 0.21, 0.11, 0.12, 0.12);
+      if (guard) piece(crystal, brass, -0.36, 0.65, 0.15, 0.6, 0.66, 0.6);
+    } else {
+      piece(archMesh, brass, 0, 0.08, 0, 0.60, 0.51, 1);
+      piece(archMesh, velvet, 0, 0.11, 0.025, 0.44, 0.42, 1);
+      piece(box, ivory, 0, 0.07, 0.07, 0.93, 0.15, 0.19);
+    }
+    props.set(pos.id, { anchor, sculpture, disk });
+  }
+
+
+  const dust = track(new BufferGeometry());
+  const cloud: number[] = [];
+  for (let i = 0; i < 80; i++) {
+    cloud.push(Math.sin(i * 35.6), Math.sin(i * 24.7) * 4.65, -0.6 + Math.cos(i * 32.2) * 0.55);
+  }
+  dust.setAttribute('position', new Float32BufferAttribute(cloud, 3));
+  const dustMat = new PointsMaterial({ color: '#f5cb92', size: 0.034, transparent: true, opacity: 0.5 });
+  materials.add(dustMat);
+  const dustPoints = new Points(dust, dustMat);
+  scene.add(dustPoints);
+
+  let width = 8; let lost = false; let active = true; let frame = 0; let reduced = false; let last = -100;
+  let focus: string | null = null;
+  let available = new Set<string>();
+  function draw(time: number) {
+    if (lost || !active) return;
+    dustPoints.visible = !reduced;
+    dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * 0.12;
+    for (const [id, prop] of props) {
+      const visible = id === focus || available.has(id);
+      prop.sculpture.visible = visible;
+      prop.disk.material = id === focus ? lit : visible ? brass : base;
+      prop.disk.visible = visible;
+      prop.sculpture.rotation.y = -0.29 + (reduced || id !== focus ? 0 : Math.sin(time / 1700) * 0.12);
+    }
+    renderer.render(scene, camera);
+  }
+
+  function tick(time: number) {
+    if (lost || !active || reduced || document.hidden) return;
+    if (time - last >= 32) { last = time; draw(time); }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frame);
+    draw(0);
+    if (!reduced && !lost && active && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h || lost) return;
+    width = 5 * w / h;
+    camera.left = -width; camera.right = width;
+    camera.updateProjectionMatrix();
+    room.scale.x = width / 8;
+    dustPoints.scale.x = width * 0.9;
+    for (const pos of positions) {
+      const p = props.get(pos.id);
+      if (p) p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + 0.28, 0);
+    }
+    renderer.setSize(w, h, false);
+    draw(0);
+  }
+
+  function contextLoss() {
+    lost = true;
+    cancelAnimationFrame(frame);
+    onContextLoss();
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  renderer.domElement.addEventListener('webglcontextlost', contextLoss);
+  document.addEventListener('visibilitychange', refresh);
+  resize();
+  return {
+    update({ current, reachable, motion }: { current: string; reachable: string[]; motion: boolean }) {
+      focus = current;
+      available = new Set(reachable);
+      reduced = !motion;
+      refresh();
+    },
+    dispose() {
+      active = false;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', refresh);
+      renderer.domElement.removeEventListener('webglcontextlost', contextLoss);
+      tileMeshes.forEach(mesh => mesh.dispose());
+      geometry.forEach(g => g.dispose());
+      materials.forEach(m => m.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
+  };
+}

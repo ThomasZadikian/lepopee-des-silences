@@ -25,6 +25,10 @@ export const router = createRouter({
     ...(import.meta.env.DEV ? [{
       path: '/infinite-way',
       name: 'infinite-way',
+      component: () => import('../../pages/InfiniteWayHallPage.vue'),
+    }, {
+      path: '/infinite-way/arborescence',
+      name: 'infinite-way-tree',
       component: () => import('../../pages/InfiniteWayPage.vue'),
     }] : []),
     {

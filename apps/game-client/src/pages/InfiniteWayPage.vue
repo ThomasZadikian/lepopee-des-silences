@@ -94,7 +94,7 @@ onMounted(() => { void request(); });
 <template>
   <main class="way">
     <div class="top">
-      <RouterLink class="back" to="/palais">‹ Retour au jeu</RouterLink>
+      <RouterLink class="back" to="/infinite-way">‹ Retour au Hall pilote</RouterLink>
       <span class="test-tag">ATELIER DE JEU · POC 02</span>
       <span v-if="state" class="seed">Graine {{ state.seed }}</span>
     </div>
