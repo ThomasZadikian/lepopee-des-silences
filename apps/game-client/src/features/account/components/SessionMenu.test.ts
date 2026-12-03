@@ -36,6 +36,13 @@ describe('SessionMenu', () => {
     expect(router.replace).toHaveBeenCalledWith({ name: 'login' });
   });
 
+  it('opens the same sign-out controls when placed inline in the combat toolbar', async () => {
+    const wrapper = mount(SessionMenu, { props: { inline: true } });
+    expect(wrapper.get('aside').classes()).toContain('session-menu--inline');
+    await wrapper.get('button[aria-label="Ouvrir le menu de session"]').trigger('click');
+    expect(wrapper.get('.session-menu__logout').text()).toBe('Se déconnecter');
+  });
+
   it('still clears the local session when no access token remains', async () => {
     auth.getAccessToken.mockReturnValueOnce(null);
     const wrapper = mount(SessionMenu);

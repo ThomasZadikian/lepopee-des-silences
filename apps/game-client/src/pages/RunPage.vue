@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
+import SessionMenu from '../features/account/components/SessionMenu.vue';
 import TacticalCombatScene from '../features/combat/components/TacticalCombatScene.vue';
 import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
@@ -252,8 +253,11 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 </script>
 
 <template>
-  <GameShellLayout :hide-top-bar="isCombatPhase">
-    <RouterLink v-if="isWorkshopPlaytest" class="workshop-return" :to="{ name: 'map-editor' }">
+  <GameShellLayout
+    :hide-top-bar="isCombatPhase"
+    :hide-session-menu="isCombatPhase && !!tacticalCombatStore.combat"
+  >
+    <RouterLink v-if="isWorkshopPlaytest && !(isCombatPhase && tacticalCombatStore.combat)" class="workshop-return" :to="{ name: 'map-editor' }">
       ‹ Retour à l’atelier
     </RouterLink>
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
@@ -505,7 +509,14 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           @combat-completed="runStore.handleCombatCompleted"
           @combat-failed="runStore.handleCombatFailed"
           @combat-escaped="runStore.handleCombatEscaped"
-        />
+        >
+          <template #toolbar-extra>
+            <RouterLink v-if="isWorkshopPlaytest" class="workshop-return workshop-return--inline" :to="{ name: 'map-editor' }">
+              ‹ Retour à l’atelier
+            </RouterLink>
+            <SessionMenu inline />
+          </template>
+        </TacticalCombatScene>
       </template>
 
       <template v-else-if="isCombatPhase">
@@ -618,6 +629,10 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
   padding: .5rem .85rem;
   font-size: .8rem;
   text-decoration: none;
+}
+.workshop-return--inline {
+  position: static;
+  z-index: auto;
 }
 .workshop-return:focus-visible { outline: 2px solid #a9d8ec; outline-offset: 3px; }
 

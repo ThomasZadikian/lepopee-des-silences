@@ -70,7 +70,10 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
   vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 
-  const wrapper = mount(TacticalCombatScene, { props: { runId: 'run' }, global: { plugins: [pinia] } });
+  const wrapper = mount(TacticalCombatScene, {
+    props: { runId: 'run' }, global: { plugins: [pinia] },
+    slots: { 'toolbar-extra': '<button data-test="session">Session</button>' },
+  });
   try {
     const grid = wrapper.get('canvas[tabindex="0"]');
     await grid.trigger('focus');
@@ -83,6 +86,7 @@ it('uses the normal move, skill and item actions from a keyboard-selected cell',
     await grid.trigger('keydown', { key: 'Enter' });
     expect(move).toHaveBeenCalledExactlyOnceWith('run', 2, 0);
 
+    expect(wrapper.get('.tbattle__log-dock [data-test="session"]').text()).toBe('Session');
     expect(wrapper.find('#combat-log').exists()).toBe(false);
     await wrapper.get('button[aria-controls="combat-log"]').trigger('click');
     expect(wrapper.find('#combat-log').exists()).toBe(true);

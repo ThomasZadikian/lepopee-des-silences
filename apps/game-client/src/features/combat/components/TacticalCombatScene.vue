@@ -2273,50 +2273,53 @@ onBeforeUnmount(() => {
       <p class="visually-hidden" role="status">
         <template v-if="keyboardCell">Case {{ keyboardCell.x + 1 }}, {{ keyboardCell.y + 1 }}</template>
       </p>
-      <div class="tbattle__log-dock">
-        <button
-          type="button"
-          class="tbattle__journal-toggle"
-          aria-controls="combat-log"
-          :aria-expanded="combatLogOpen"
-          @click="combatLogOpen = !combatLogOpen"
-        >Journal du combat</button>
-        <button
-          type="button"
-          class="tbattle__journal-toggle"
-          :aria-pressed="cameraInOverview"
-          :disabled="cameraControlsDisabled"
-          aria-keyshortcuts="V"
-          @click="toggleCameraOverview"
-        ><kbd aria-hidden="true">V</kbd> Vue d’ensemble</button>
-        <button
-          type="button"
-          class="tbattle__journal-toggle"
-          :disabled="cameraControlsDisabled"
-          aria-keyshortcuts="R"
-          @click="recenterCombatCamera"
-        ><kbd aria-hidden="true">R</kbd> Recentrer</button>
-      </div>
-      <aside v-if="combatLogOpen" id="combat-log" class="tbattle__log-rail" aria-label="Journal du combat">
-        <div class="tbattle__log">
-          <p
-            v-for="(entry, index) in store.logEntries.slice(-10)"
-            :key="index"
-            class="tbattle__log-entry"
-          >
-            {{ entry.message }}
-            <button
-              v-if="entry.skillKey"
-              type="button"
-              class="tbattle__log-skill-link"
-              title="Voir le descriptif du sort"
-              @click="openSkillDetail(entry.skillKey)"
-            >
-              ⓘ
-            </button>
-          </p>
+      <div class="tbattle__tools">
+        <div class="tbattle__log-dock">
+          <button
+            type="button"
+            class="tbattle__journal-toggle"
+            aria-controls="combat-log"
+            :aria-expanded="combatLogOpen"
+            @click="combatLogOpen = !combatLogOpen"
+          >Journal du combat</button>
+          <button
+            type="button"
+            class="tbattle__journal-toggle"
+            :aria-pressed="cameraInOverview"
+            :disabled="cameraControlsDisabled"
+            aria-keyshortcuts="V"
+            @click="toggleCameraOverview"
+          ><kbd aria-hidden="true">V</kbd> Vue d’ensemble</button>
+          <button
+            type="button"
+            class="tbattle__journal-toggle"
+            :disabled="cameraControlsDisabled"
+            aria-keyshortcuts="R"
+            @click="recenterCombatCamera"
+          ><kbd aria-hidden="true">R</kbd> Recentrer</button>
+          <slot name="toolbar-extra" />
         </div>
-      </aside>
+        <aside v-if="combatLogOpen" id="combat-log" class="tbattle__log-rail" aria-label="Journal du combat">
+          <div class="tbattle__log">
+            <p
+              v-for="(entry, index) in store.logEntries.slice(-10)"
+              :key="index"
+              class="tbattle__log-entry"
+            >
+              {{ entry.message }}
+              <button
+                v-if="entry.skillKey"
+                type="button"
+                class="tbattle__log-skill-link"
+                title="Voir le descriptif du sort"
+                @click="openSkillDetail(entry.skillKey)"
+              >
+                ⓘ
+              </button>
+            </p>
+          </div>
+        </aside>
+      </div>
 
     </div>
 
@@ -2639,7 +2642,6 @@ onBeforeUnmount(() => {
 }
 
 /* ── Log rail (right) ───────────────────────────────────────────────────── */
-.tbattle__log-dock { position: absolute; right: 0.8rem; top: 0.55rem; z-index: 3; }
 .tbattle__journal-toggle {
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -2654,12 +2656,8 @@ onBeforeUnmount(() => {
 .tbattle__journal-toggle:focus-visible { outline: 2px solid var(--tactical-cursor); outline-offset: 3px; }
 .tbattle__target-actions { display: flex; align-items: center; gap: 0.35rem; }
 .tbattle__log-rail {
-  position: absolute;
-  z-index: 4;
-  top: 3rem;
-  right: 0.8rem;
-  width: min(18rem, 75%);
-  max-height: 48%;
+  width: min(18rem, 100%);
+  max-height: 48vh;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--line);
   background: var(--panel);

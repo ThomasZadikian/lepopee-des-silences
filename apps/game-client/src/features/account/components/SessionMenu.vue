@@ -6,6 +6,8 @@ import { clearAuthenticatedSession, getAccessToken } from '../authSession';
 import { useRunStore } from '../../runs/stores/runStore';
 import { playerApi } from '../../../shared/api/playerApi';
 
+defineProps<{ inline?: boolean }>();
+
 const router = useRouter();
 const runStore = useRunStore();
 const isOpen = ref(false);
@@ -33,7 +35,7 @@ async function logout() {
 </script>
 
 <template>
-  <aside class="session-menu">
+  <aside class="session-menu" :class="{ 'session-menu--inline': inline }">
     <button
       type="button"
       class="session-menu__toggle"
@@ -69,6 +71,18 @@ async function logout() {
   justify-items: end;
   gap: 6px;
   font-family: var(--font);
+}
+
+.session-menu--inline {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+}
+
+.session-menu--inline .session-menu__panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
 }
 
 .session-menu__toggle,
