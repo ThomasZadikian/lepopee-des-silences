@@ -20,7 +20,7 @@ public sealed class ProgressRunEndpointTests : RunIntegrationTestBase
         var (run, chosenNode) = await StartRunWithCombatNodeAsync();
 
         var runId = run.Id;
-        await MovePartyToNodeAsync(runId, chosenNode);
+        await EnterNodeAsync(runId, chosenNode);
 
         await ResolveCombatDeterministicallyAsync(runId, selectReward: true);
 
@@ -84,7 +84,7 @@ public sealed class ProgressRunEndpointTests : RunIntegrationTestBase
         var (run, chosenNode) = await StartRunWithCombatNodeAsync();
 
         var runId = run.Id;
-        await MovePartyToNodeAsync(runId, chosenNode);
+        await EnterNodeAsync(runId, chosenNode);
 
         // Resolve event to create a combat (don't complete it)
         var resolveResponse = await Client.PostAsync(
@@ -114,7 +114,7 @@ public sealed class ProgressRunEndpointTests : RunIntegrationTestBase
     {
         var (run, chosenNode) = await StartRunWithCombatNodeAsync();
         var runId = run.Id;
-        await MovePartyToNodeAsync(runId, chosenNode);
+        await EnterNodeAsync(runId, chosenNode);
 
         // Resolve and complete a combat without claiming its guaranteed reward offer.
         await ResolveCombatDeterministicallyAsync(runId, selectReward: false);
@@ -138,7 +138,7 @@ public sealed class ProgressRunEndpointTests : RunIntegrationTestBase
         var (run, firstNode) = await StartRunWithCombatNodeAsync();
 
         var runId = run.Id;
-        await MovePartyToNodeAsync(runId, firstNode);
+        await EnterNodeAsync(runId, firstNode);
         await ResolveCombatDeterministicallyAsync(runId, selectReward: true);
 
         var firstProgress = await Client.PostAsync($"/api/v2/runs/{runId}/progress", null);

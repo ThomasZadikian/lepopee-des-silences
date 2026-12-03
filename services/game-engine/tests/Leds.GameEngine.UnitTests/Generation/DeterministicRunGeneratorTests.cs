@@ -12,23 +12,16 @@ namespace Leds.GameEngine.UnitTests.Generation;
 public sealed class DeterministicRunGeneratorTests
 {
     [Fact]
-    public async Task GenerateInitialRoom_ShouldAttachStructurelessPalaceNotice_WhenNoWorldIsConfigured()
+    public async Task GenerateInitialRoom_RequiresAnEntryInTheCatalog()
     {
-        // Default stub gateway has no Worlds/RoomDefinitions configured — the legacy
-        // fallback path this whole test file otherwise exercises implicitly.
-        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
-
-        var room = await generator.GenerateInitialRoomAsync("seed-no-world");
-
-        room.CatalogBinding.Should().NotBeNull();
-        room.CatalogBinding!.DisplayName.Should().BeEmpty(
-            because: "an empty DisplayName keeps the top bar showing the theme/room type, not a fake canon name.");
-        room.CatalogBinding!.NarrativeText.Should().Be(
-            DeterministicRunGenerator.StructurelessPalaceNotice);
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(
+            new StubCatalogContentGateway { WorldDefinitions = [] });
+        var start = () => generator.GenerateInitialRoomAsync("seed-no-world");
+        await start.Should().ThrowAsync<InvalidOperationException>().WithMessage("*palais*");
     }
 
     [Fact]
-    public async Task GenerateInitialRoom_ShouldBindTheRealEntryRoom_AndNotAttachTheNotice_WhenAWorldIsConfigured()
+    public async Task GenerateInitialRoom_ShouldBindTheRealEntryRoom()
     {
         var catalogGateway = new StubCatalogContentGateway
         {
@@ -67,8 +60,6 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.Key.Should().Be("room.halldentree");
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
-        room.CatalogBinding!.NarrativeText.Should().NotBe(
-            DeterministicRunGenerator.StructurelessPalaceNotice);
     }
 
     [Fact]
@@ -92,6 +83,8 @@ public sealed class DeterministicRunGeneratorTests
             "seed-developer-island",
             "developer-island");
 
+        room.UsesInfiniteWay.Should().BeTrue();
+        room.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
         room.CatalogBinding!.Key.Should().Be("room.developer-island.hub");
         room.CatalogBinding.DisplayName.Should().Be("Île des développeurs");
         room.Nodes.Should().Contain(node =>
@@ -111,13 +104,8 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
-    public async Task GenerateInitialRoom_ShouldUseTheEntryRoomsOwnTemplate_WhenItIsCatalogProfiled()
+    public async Task GenerateInitialRoom_ShouldUseInfiniteWayForCatalogRooms()
     {
-        // Regression guard for the catalog-before-geometry inversion (Chantier 1): the entry
-        // room's CatalogRoomDefinition is resolved before geometry generation even runs — this
-        // proves that SAME resolved definition (not just its metadata, attached afterward) is
-        // what actually drove the grid shape, by asserting on the room-specific template that
-        // only a threaded "room.jardin" key could have selected.
         var catalogGateway = new StubCatalogContentGateway
         {
             WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", "room.jardin")],
@@ -152,9 +140,9 @@ public sealed class DeterministicRunGeneratorTests
         var room = await generator.GenerateInitialRoomAsync("seed-jardin-entry");
 
         room.CatalogBinding!.Key.Should().Be("room.jardin");
-        room.LayoutTemplateKey.Should().Be("room.jardin-v1");
-        room.Grid!.Width.Should().Be(26);
-        room.Grid.Height.Should().Be(18);
+        room.UsesInfiniteWay.Should().BeTrue();
+        room.Grid!.Width.Should().Be(11);
+        room.Grid.Height.Should().Be(9);
     }
 
     private static StubCatalogContentGateway GatewayWithPalaisAndDeveloperIsland() => new()
@@ -198,52 +186,6 @@ public sealed class DeterministicRunGeneratorTests
             ReachableRoomKeys: []);
 
     [Fact]
-    public async Task GenerateInitialRoom_ShouldGenerateAGridRoom_ForACatalogBoundEntryRoom()
-    {
-        // Regression: GenerateRoomShapeAsync used to forward the Classic generator version
-        // ("room-map-layout-1.0.0") to the grid generator unconditionally, which only knows
-        // its own version ("grid-room-layout-1.0.0") — the very first room crashed with
-        // KeyNotFoundException regardless of RoomType. Exercised through the catalog-bound
-        // entry-room path (the one that actually crashed in production — the entry room's
-        // theme doesn't parse as a RoomType, so it resolves to RoomType.Memory via
-        // MapThemeToScaffold).
-        var catalogGateway = new StubCatalogContentGateway
-        {
-            WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", "room.halldentree")],
-            RoomDefinitions =
-            [
-                new CatalogRoomDefinition(
-                    Key: "room.halldentree",
-                    DisplayName: "Hall d'entrée",
-                    Description: "Le hall d'entrée du Palais.",
-                    NarrativeText: "Un tapis rouge et quatre piliers de marbre.",
-                    RoomFamily: "Palais intérieur",
-                    RoomRarity: "Epic",
-                    Theme: "Welcome",
-                    MinDepth: 0,
-                    MaxDepth: 9,
-                    BaseWeight: 1,
-                    EnemyPoolKey: null,
-                    RewardPoolKey: null,
-                    LawPoolKey: null,
-                    CursePoolKey: null,
-                    BossDefinitionKey: null,
-                    IsUnique: false,
-                    WorldKey: "palais",
-                    IsWorldEntryRoom: true,
-                    TriggersStrictChain: false,
-                    ReachableRoomKeys: [])
-            ]
-        };
-
-        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalogGateway);
-
-        var room = await generator.GenerateInitialRoomAsync("seed-with-world");
-
-        room.Grid.Should().NotBeNull();
-    }
-
-    [Fact]
     public async Task GenerateInitialRoom_ShouldCreateVisibleRoomPlan()
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
@@ -255,7 +197,8 @@ public sealed class DeterministicRunGeneratorTests
         room.Theme.Should().Be("Threshold");
         room.State.Should().Be(RoomState.Active);
 
-        room.TotalNodeCount.Should().BeInRange(22, 30);
+        room.TotalNodeCount.Should().Be(13);
+        room.AvailableNodes.Should().HaveCount(4);
         room.Nodes.Should().HaveCount(room.TotalNodeCount);
         room.Nodes.Should().NotContain(node => node.IsBoss);
         room.Nodes.Should().OnlyContain(node => node.State == NodeState.Available);
@@ -323,7 +266,7 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
-    public async Task GenerateInitialRoom_ShouldPlaceEveryNodeOnADistinctCell_WithinGridBounds()
+    public async Task GenerateInitialRoom_ShouldGiveEveryNodeADistinctGraphPosition()
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
 
@@ -347,7 +290,7 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
-    public async Task GenerateNextRoom_ShouldGenerateAGridRoom()
+    public async Task GenerateNextRoom_ShouldContinueOnInfiniteWay()
     {
         var generator = TestGeneratorFactory.CreateDeterministicRunGenerator();
         var initialRoom = await generator.GenerateInitialRoomAsync("seed-next");
@@ -362,7 +305,7 @@ public sealed class DeterministicRunGeneratorTests
 
         var nextRoom = await generator.GenerateNextRoomAsync(run);
 
-        nextRoom.Grid.Should().NotBeNull();
+        nextRoom.UsesInfiniteWay.Should().BeTrue();
     }
 
     [Fact]

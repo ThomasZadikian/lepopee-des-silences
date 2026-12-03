@@ -7,8 +7,6 @@ using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 
 namespace Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 
-public sealed record InfiniteWayRunOptions(bool Enabled);
-
 /// <summary>Mode normal : la salle contient un graphe ; le petit terrain fixe ne sert qu’au combat.</summary>
 public static class InfiniteWayRoomGraph
 {
@@ -18,7 +16,8 @@ public static class InfiniteWayRoomGraph
 
     public static Room Create(
         int depth, RoomType type, PalaceRoomState state, string theme, bool isHall, RoomBossProfile? boss,
-        RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations)
+        RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations,
+        bool training = false)
     {
         const int width = 11;
         const int height = 9;
@@ -44,7 +43,8 @@ public static class InfiniteWayRoomGraph
             };
 
         for (var i = 0; i < HallEntry.Length; i++)
-            opening.Add(Event(isHall ? HallEntry[i] : Pick(HallEntry[i]), 0, 2 + i * 2, []));
+            opening.Add(Event(training && i == 0 ? NodeEventType.Combat : isHall ? HallEntry[i] : Pick(HallEntry[i]),
+                0, 2 + i * 2, []));
 
         for (var i = 0; i < HallMiddle.Length; i++)
         {
@@ -74,7 +74,7 @@ public static class InfiniteWayRoomGraph
         for (var y = 4; y <= 6; y++)
             relief[y * width + 8] = 1;
         return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. exits],
-            width, height, 0, 5, 7, Room.InfiniteWayLayout, "1",
+            width, height, 0, 9, 1, Room.InfiniteWayLayout, "1",
             elevation: relief, obstacles: [(3, 5), (7, 5)]);
     }
 }

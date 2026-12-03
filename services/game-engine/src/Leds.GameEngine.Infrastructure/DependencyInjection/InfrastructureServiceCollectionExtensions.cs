@@ -16,7 +16,6 @@ using Leds.GameEngine.Application.Markov;
 using Leds.GameEngine.Application.PalaceLaws.Ports;
 using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
-using Leds.GameEngine.Application.Protocol;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.RoomMaps;
 using Leds.GameEngine.Application.Selection.Ports;
@@ -28,7 +27,6 @@ using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
-using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 using Leds.GameEngine.Infrastructure.Generation.Psyche;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
@@ -85,15 +83,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRoomThemeResolver, RoomThemeResolver>();
         services.AddSingleton<IRoomBossProfileResolver, RoomBossProfileResolver>();
 
-        services.AddSingleton(new InfiniteWayRunOptions(configuration.GetValue("InfiniteWay:Enabled", true)));
         services.AddSingleton<IRunGenerator, DeterministicRunGenerator>();
 
         services.AddSingleton<IRoomTypeGenerationProfileProvider, HardcodedRoomTypeGenerationProfileProvider>();
-        services.AddSingleton<IRoomStructuralProfileProvider, HardcodedRoomStructuralProfileProvider>();
-        services.AddSingleton<IGridRoomLayoutTemplateProvider, GridRoomLayoutTemplateProvider>();
-        services.AddSingleton<ILocalRuleProvider, HardcodedLocalRuleProvider>();
-        services.AddSingleton<LocalRuleProtocolEvaluator>();
-        services.AddSingleton<IGridRoomGenerator, GridRoomGenerator>();
 
         services.Configure<CatalogGatewayOptions>(
             configuration.GetSection(CatalogGatewayOptions.SectionName));

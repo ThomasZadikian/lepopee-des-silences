@@ -74,7 +74,7 @@ public sealed class CurrentRoomIndexHandlerTests
     {
         var run = TestGameEngineFactory.CreateRun(NodeEventType.Item);
         var selectedNode = run.CurrentRoom.AvailableNodes.First();
-        run.MoveParty(selectedNode.Lane, selectedNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(run.CurrentRoom, selectedNode.Lane, selectedNode.Row);
 
         var repository = new Mock<IRunRepository>();
         repository

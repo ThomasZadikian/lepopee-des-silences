@@ -150,26 +150,6 @@ public sealed class Room
     public IReadOnlyCollection<MapNode> VisibleNodes =>
         _nodes.Where(n => (UsesInfiniteWay || Grid.RevealedNodeIds.Contains(n.Id)) && !n.IsHidden).ToArray();
 
-    /// <summary>
-    /// Cells holding a cache nobody has found yet — position only, deliberately without the
-    /// node behind it. The room shows a slab that rings hollow; what is underneath stays
-    /// unknown until it is searched, which is the whole point of spending budget on a search.
-    /// Revealed once found, so it drops out of this list and the node itself becomes visible.
-    /// </summary>
-    public IReadOnlyCollection<(int X, int Y)> HintCells => _nodes
-        .Where(node => node.IsHidden)
-        .Select(node => (node.Lane, node.Row))
-        .ToArray();
-
-    /// <summary>
-    /// Hidden nodes close enough to the party to be searched out. Kept separate from
-    /// <see cref="VisibleNodes"/>: the client is told a search would find something nearby, never
-    /// what or exactly where.
-    /// </summary>
-    public IReadOnlyCollection<MapNode> SearchableNodes => _nodes
-        .Where(n => n.IsHidden && IsWithinSearchRange(n))
-        .ToArray();
-
     /// <summary>The single node currently in <see cref="NodeState.Selected"/>, if any.</summary>
     public MapNode? CurrentSelectedNode => CurrentGridInteractionNode(NodeState.Selected);
 
@@ -276,7 +256,7 @@ public sealed class Room
             throw new DomainException("Grid start position must be within the grid bounds.");
         }
 
-        if (nodeList.Any(n => n.Lane == startX && n.Row == startY))
+        if (layoutTemplateKey != InfiniteWayLayout && nodeList.Any(n => n.Lane == startX && n.Row == startY))
         {
             throw new DomainException("No node can occupy the party's starting cell.");
         }
@@ -285,25 +265,28 @@ public sealed class Room
             gridWidth, gridHeight, movementBudget, startX, startY, nodeList,
             elevation, obstacles, floorCells, doorCells, surfaceOverrides, decorPlacements);
 
-        // A node standing on a hole in the room's shape would be unreachable and unpaintable.
-        // Checked after the grid exists because the floor mask is validated/defaulted there.
-        foreach (var node in nodeList)
+        if (layoutTemplateKey != InfiniteWayLayout)
         {
-            if (!grid.IsFloor(node.Lane, node.Row))
+            // A node standing on a hole in the room's shape would be unreachable and unpaintable.
+            // Checked after the grid exists because the floor mask is validated/defaulted there.
+            foreach (var node in nodeList)
             {
-                throw new DomainException("Every grid node must stand on one of the room's floor cells.");
+                if (!grid.IsFloor(node.Lane, node.Row))
+                {
+                    throw new DomainException("Every grid node must stand on one of the room's floor cells.");
+                }
             }
-        }
 
-        // Defense-in-depth: generation is expected to guarantee every node is reachable from the
-        // start (obstacle placement is connectivity-checked at generation time), but a room built
-        // by hand (tests, future authoring tools) gets the same guarantee enforced here.
-        foreach (var node in nodeList)
-        {
-            if (grid.FindPath(node.Lane, node.Row) is null)
+            // Defense-in-depth: generation is expected to guarantee every node is reachable from the
+            // start (obstacle placement is connectivity-checked at generation time), but a room built
+            // by hand (tests, future authoring tools) gets the same guarantee enforced here.
+            foreach (var node in nodeList)
             {
-                throw new DomainException(
-                    "Every grid node must be reachable from the party's starting position.");
+                if (grid.FindPath(node.Lane, node.Row) is null)
+                {
+                    throw new DomainException(
+                        "Every grid node must be reachable from the party's starting position.");
+                }
             }
         }
 
@@ -447,20 +430,6 @@ public sealed class Room
         _roomNpcs.Add(npc);
     }
 
-    /// <summary>Registers a spatially valid direct interaction and returns the actor to the Run.</summary>
-    public RoomNpc InteractWithRoomNpc(RoomNpcId id)
-    {
-        var npc = _roomNpcs.FirstOrDefault(n => n.Id == id)
-            ?? throw new DomainException("Room NPC does not belong to this room.");
-
-        var distance = Math.Abs(npc.X - Grid.PartyX) + Math.Abs(npc.Y - Grid.PartyY);
-        if (distance > 1)
-            throw new DomainException("The party must stand next to a room NPC to interact.");
-
-        npc.NoticeParty();
-        return npc;
-    }
-
     /// <summary>
     /// Registers a <see cref="LocalRule"/>'s run-scoped tracking for this room instance — mirrors
     /// <see cref="AddRoomNpc"/>'s shape but keyed rather than position-validated, since a rule's
@@ -499,308 +468,7 @@ public sealed class Room
         }
     }
 
-    /// <summary>
-    /// Cells the party cannot walk THROUGH right now: unresolved blocking nodes. A lock stops
-    /// blocking once it has been dealt with, otherwise resolving it would leave the room
-    /// permanently severed. Hidden nodes are excluded — an undiscovered node cannot bar a
-    /// corridor the party has no way of knowing about.
-    /// </summary>
-    private IReadOnlySet<(int X, int Y)> CurrentTransitBlockers => _nodes
-        .Where(node => node.BlocksTransit && !node.IsHidden && node.State != NodeState.Resolved)
-        .Select(node => (node.Lane, node.Row))
-        .ToHashSet();
-
-    /// <summary>
-    /// Moves the party across the grid along the cheapest walkable route (obstacles and holes
-    /// routed around, neutral NPC cells allowed only in transit, elevation climbs priced in,
-    /// unresolved blocking nodes never crossed — see <see cref="RoomGrid.FindPath"/>), revealing
-    /// fog of war along the way.
-    /// Traversal cost is reported for pacing/telemetry but is not a consumable exploration resource.
-    /// <para>
-    /// If the walk steps onto a contact-triggered node it stops there, is charged only for the
-    /// ground actually covered, and the node is selected immediately — the same interaction
-    /// <see cref="EnterNodeAtPartyPosition"/> performs, minus the choice.
-    /// </para>
-    /// </summary>
-    public sealed record PartyMoveResult(
-        IReadOnlyList<(int X, int Y)> TraversedCells,
-        int SpentMovement,
-        NodeId? TriggeredNodeId);
-
-    public PartyMoveResult MoveParty(int targetX, int targetY)
-    {
-        if (UsesInfiniteWay)
-            throw new DomainException("Dans Infinite Way, le groupe avance en choisissant un nœud.");
-        if (State is not RoomState.Active)
-        {
-            throw new DomainException("Room is not waiting for party movement.");
-        }
-
-        if (targetX < 0 || targetX >= Grid.Width || targetY < 0 || targetY >= Grid.Height)
-        {
-            throw new DomainException("Target position is outside the grid bounds.");
-        }
-
-        if (targetX == Grid.PartyX && targetY == Grid.PartyY)
-        {
-            throw new DomainException("The party is already at the target position.");
-        }
-
-        if (_roomNpcs.Any(npc => npc.X == targetX && npc.Y == targetY))
-        {
-            throw new DomainException("The target position is occupied by a room NPC.");
-        }
-
-        // Neutral NPCs may be crossed in transit so one of them cannot seal a one-cell-wide
-        // corridor. Their cell remains an invalid destination (guard above), which preserves
-        // adjacency interaction and prevents the party and an NPC from ending on the same cell.
-        var transitBlockers = CurrentTransitBlockers;
-
-        var route = Grid.FindPath(targetX, targetY, transitBlockers)
-            ?? throw new DomainException("No walkable path to the target position.");
-
-        var (startX, startY) = (Grid.PartyX, Grid.PartyY);
-        var triggered = Grid.MoveTo(route.Path, route.Cost, _nodes);
-        var traversed = route.Path
-            .TakeWhile(cell =>
-                cell != (Grid.PartyX, Grid.PartyY))
-            .Append((Grid.PartyX, Grid.PartyY))
-            .ToArray();
-
-        if (triggered is not null)
-        {
-            triggered.Select();
-            _currentGridNodeId = triggered.Id;
-            State = RoomState.NodeSelected;
-        }
-
-        // Player movement freezes neutral actors. Awareness may still change as the party crosses
-        // their sightline, but spatial simulation resumes only through AdvanceActors after the
-        // player's animation has finished.
-        foreach (var (stepX, stepY) in traversed)
-        {
-            foreach (var npc in _roomNpcs)
-            {
-                npc.RefreshAwareness(Grid, stepX, stepY);
-            }
-        }
-
-        var traversalCost = 0;
-        var (previousX, previousY) = (startX, startY);
-        foreach (var (x, y) in traversed)
-        {
-            traversalCost += 1 + Math.Max(0, Grid.ElevationAt(x, y) - Grid.ElevationAt(previousX, previousY));
-            (previousX, previousY) = (x, y);
-        }
-
-        return new PartyMoveResult(traversed, traversalCost, triggered?.Id);
-    }
-
-    /// <summary>
-    /// Advances ambient actors by one atomic exploration step. Neutral actors are optional so
-    /// the client can grant hostiles their mandatory reaction after the player's animation.
-    /// Every collision decision is made here; callers receive only movements that really landed.
-    /// </summary>
-    public ActorAdvanceResult AdvanceActors(ActorAdvanceMode mode)
-    {
-        if (UsesInfiniteWay)
-            throw new DomainException("Dans Infinite Way, les acteurs n’avancent pas sur une grille d’exploration.");
-        if (!Enum.IsDefined(mode))
-        {
-            throw new DomainException("Unknown actor advance mode.");
-        }
-
-        if (State is not RoomState.Active)
-        {
-            throw new DomainException("Room is not waiting for actor movement.");
-        }
-
-        var movements = new List<ActorMovement>();
-        var occupied = _roomNpcs.Select(npc => (npc.X, npc.Y))
-            .Concat(_nodes
-                .Where(node => node.State != NodeState.Resolved)
-                .Select(node => (node.Lane, node.Row)))
-            .ToHashSet();
-
-        if (mode == ActorAdvanceMode.All)
-        {
-            var unseenCells = new HashSet<(int X, int Y)>();
-            for (var y = 0; y < Grid.Height; y++)
-            {
-                for (var x = 0; x < Grid.Width; x++)
-                {
-                    if (!Grid.RevealedCells.Contains((x, y))) unseenCells.Add((x, y));
-                }
-            }
-
-            foreach (var npc in _roomNpcs.OrderBy(candidate => candidate.Id.Value))
-            {
-                npc.RefreshAwareness(Grid, Grid.PartyX, Grid.PartyY);
-                var distance = Manhattan(npc.X, npc.Y, Grid.PartyX, Grid.PartyY);
-                if (distance <= 2)
-                {
-                    continue;
-                }
-
-                var from = (npc.X, npc.Y);
-                occupied.Remove(from);
-                // A neutral NPC that walks into fog disappears from the room DTO. Treat unseen
-                // cells as temporarily occupied so an actor already introduced to the player
-                // remains visible instead of blinking out on the next idle tick.
-                var npcBlockedCells = occupied.Concat(unseenCells).ToHashSet();
-                npc.Step(Grid, Grid.PartyX, Grid.PartyY, npcBlockedCells);
-                occupied.Add((npc.X, npc.Y));
-
-                if (from != (npc.X, npc.Y))
-                {
-                    movements.Add(new ActorMovement(
-                        npc.Id.Value,
-                        ActorKind.Npc,
-                        from.X,
-                        from.Y,
-                        npc.X,
-                        npc.Y));
-                }
-            }
-        }
-
-        foreach (var hostile in _nodes
-                     .Where(node => node.CanRoamAsHostile)
-                     .OrderBy(node => node.Id.Value))
-        {
-            if (Manhattan(hostile.Lane, hostile.Row, Grid.PartyX, Grid.PartyY) <= 1)
-            {
-                return SelectHostileContact(hostile, movements);
-            }
-
-            var from = (X: hostile.Lane, Y: hostile.Row);
-            occupied.Remove(from);
-
-            foreach (var candidate in HostileCandidates(hostile))
-            {
-                if (candidate == (Grid.PartyX, Grid.PartyY)
-                    || occupied.Contains(candidate)
-                    || !Grid.IsWalkable(candidate.X, candidate.Y))
-                {
-                    continue;
-                }
-
-                hostile.MoveExplorationActorTo(candidate.X, candidate.Y);
-                movements.Add(new ActorMovement(
-                    hostile.Id.Value,
-                    ActorKind.Enemy,
-                    from.X,
-                    from.Y,
-                    candidate.X,
-                    candidate.Y));
-                break;
-            }
-
-            occupied.Add((hostile.Lane, hostile.Row));
-            if (Manhattan(hostile.Lane, hostile.Row, Grid.PartyX, Grid.PartyY) <= 1)
-            {
-                return SelectHostileContact(hostile, movements);
-            }
-        }
-
-        return new ActorAdvanceResult(movements, null);
-    }
-
-    private ActorAdvanceResult SelectHostileContact(
-        MapNode hostile,
-        IReadOnlyCollection<ActorMovement> movements)
-    {
-        hostile.Select();
-        _currentGridNodeId = hostile.Id;
-        State = RoomState.NodeSelected;
-        return new ActorAdvanceResult(movements, hostile.Id);
-    }
-
-    private IEnumerable<(int X, int Y)> HostileCandidates(MapNode hostile)
-    {
-        var deltaX = Grid.PartyX - hostile.Lane;
-        var deltaY = Grid.PartyY - hostile.Row;
-        var distance = Math.Abs(deltaX) + Math.Abs(deltaY);
-
-        if (distance <= 3)
-        {
-            var horizontal = (X: hostile.Lane + Math.Sign(deltaX), Y: hostile.Row);
-            var vertical = (X: hostile.Lane, Y: hostile.Row + Math.Sign(deltaY));
-            if (Math.Abs(deltaX) >= Math.Abs(deltaY))
-            {
-                if (deltaX != 0) yield return horizontal;
-                if (deltaY != 0) yield return vertical;
-            }
-            else
-            {
-                if (deltaY != 0) yield return vertical;
-                if (deltaX != 0) yield return horizontal;
-            }
-
-            yield break;
-        }
-
-        var directions = new (int X, int Y)[]
-        {
-            (hostile.Lane + 1, hostile.Row),
-            (hostile.Lane - 1, hostile.Row),
-            (hostile.Lane, hostile.Row + 1),
-            (hostile.Lane, hostile.Row - 1),
-        };
-        var bytes = hostile.Id.Value.ToByteArray();
-        var offset = (bytes[0] + hostile.Lane + (hostile.Row * 3)) % directions.Length;
-        for (var index = 0; index < directions.Length; index++)
-        {
-            yield return directions[(offset + index) % directions.Length];
-        }
-    }
-
-    private static int Manhattan(int x1, int y1, int x2, int y2) =>
-        Math.Abs(x1 - x2) + Math.Abs(y1 - y2);
-
-    // BALANCE KNOB — how far a search reaches, in cells (Chebyshev: the 8 cells around the
-    // party plus its own). Deliberately tight: finding something has to be about standing in
-    // the right place, not about sweeping the room from a distance.
-    public const int SearchRadius = 1;
-
-    private bool IsWithinSearchRange(MapNode node) =>
-        Math.Abs(node.Lane - Grid.PartyX) <= SearchRadius
-        && Math.Abs(node.Row - Grid.PartyY) <= SearchRadius;
-
-    /// <summary>
-    /// True when searching from where the party stands would actually turn something up.
-    /// </summary>
-    public bool CanSearchAtPartyPosition =>
-        State is RoomState.Active && SearchableNodes.Count > 0;
-
-    /// <summary>
-    /// Searches the ground around the party, revealing every hidden node within
-    /// <see cref="SearchRadius"/>. Search is an interaction, not an arbitrary global-resource
-    /// sink; the room simply refuses it when there is nothing to find.
-    /// </summary>
-    public void SearchAtPartyPosition()
-    {
-        if (State is not RoomState.Active)
-        {
-            throw new DomainException("Room is not waiting for party movement.");
-        }
-
-        var found = SearchableNodes;
-
-        if (found.Count == 0)
-        {
-            throw new DomainException("There is nothing to find here.");
-        }
-
-        foreach (var node in found)
-        {
-            node.Reveal();
-        }
-
-        Grid.RefreshVisibility(_nodes);
-    }
-
-    /// <summary>Selects the node currently occupied by the party.</summary>
+    /// <summary>Selects a reachable node on the current path.</summary>
     public void EnterNodeAtPartyPosition(NodeId nodeId)
     {
         if (State is not RoomState.Active)
@@ -814,8 +482,6 @@ public sealed class Room
         {
             if (node.State != NodeState.Available || !IsReachableGraphNode(node))
                 throw new DomainException("Ce nœud n’est pas relié à ton chemin.");
-            // The position feeds the retained tactical arena and ground-loot placement only.
-            Grid.PlaceAtGraphNode(node, _nodes);
             CurrentNodeDepth = node.Row;
         }
         else if (node.Lane != Grid.PartyX || node.Row != Grid.PartyY)
@@ -852,8 +518,7 @@ public sealed class Room
         State = RoomState.NodeResolved;
     }
 
-    /// <summary>There is no next layer to unlock in free exploration — this simply returns the
-    /// room to free movement.</summary>
+    /// <summary>Closes the resolved event and exposes the next graph branches.</summary>
     public void ReturnToExploration()
     {
         if (State != RoomState.NodeResolved)

@@ -19,7 +19,6 @@ import PalaceJournalButton from '../features/runs/components/PalaceJournalButton
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
-import TacticalGridMap from '../features/palace-map/TacticalGridMap.vue';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
@@ -38,7 +37,6 @@ const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const uiStore = useGameUiStore();
-const usesInfiniteWay = computed(() => runStore.currentRoom?.layoutTemplateKey === 'infinite-way-v1');
 const graphMotion = ref(true);
 const playerStore = usePlayerStore();
 const isWorkshopPlaytest = computed(() => isDevToolsEnabled()
@@ -49,28 +47,9 @@ const isWorkshopPlaytest = computed(() => isDevToolsEnabled()
 // ── Synthetic "Choix accompli" transition ──────────────────────────────────
 const showingTransition = ref(false);
 const transitionResult = ref<CurrentEventChoiceResultDto | null>(null);
-const transitionAfterChoice = ref(false);
 const phaseVeilVisible = ref(false);
 const phaseVeilKey = ref(0);
 let phaseVeilTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
-let actorTickTimer: ReturnType<typeof globalThis.setInterval> | null = null;
-const ACTOR_IDLE_TICK_MS = 1800;
-
-async function handleEventContinue() {
-  if (usesInfiniteWay.value) {
-    await runStore.continueAfterOutcome();
-    return;
-  }
-  const outcome = runStore.lastOutcome;
-  transitionResult.value = {
-    title: outcome?.title ?? 'Résolu',
-    description: outcome?.description ?? undefined,
-    outcomeKind: outcome?.resolutionKind ?? undefined,
-    state: 'Résolu',
-  };
-  showingTransition.value = true;
-  transitionAfterChoice.value = false;
-}
 
 async function handleSelectChoice(choiceId: string) {
   const outcome = runStore.lastOutcome;
@@ -83,19 +62,13 @@ async function handleSelectChoice(choiceId: string) {
       state: 'Choix effectué',
     };
     showingTransition.value = true;
-    transitionAfterChoice.value = true;
   }
 }
 
 async function handleTransitionContinue() {
   showingTransition.value = false;
   transitionResult.value = null;
-  if (transitionAfterChoice.value) {
-    await runStore.progressRun();
-  } else {
-    await runStore.continueAfterOutcome();
-  }
-  transitionAfterChoice.value = false;
+  await runStore.progressRun();
 }
 
 // Safe point: nothing in progress — no boss dependency anymore (see runStore/backend
@@ -143,14 +116,6 @@ async function startNewRun() {
 }
 
 const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
-// activeModifiers deliberately excluded — a law's mechanical effect is mirrored
-// there under the hood, so counting it too double-counts the same influence
-// (LawsPopover no longer displays modifiers separately for the same reason).
-const totalInfluenceCount = computed(() => {
-  const run = runStore.currentRun;
-  if (!run) return 0;
-  return (run.activePalaceLaws?.length ?? 0) + (run.activeCurses?.length ?? 0);
-});
 const isCombatPhase = computed(() => runStore.gameplayPhase === 'Combat');
 const showInventoryDrawer = computed(() => uiStore.activeDrawer === 'besace');
 const showPartyDrawer = computed(() => uiStore.activeDrawer === 'party' && !isCombatPhase.value);
@@ -243,20 +208,7 @@ async function loadRunFromRoute() {
   await runStore.loadRun(runId);
 }
 
-onMounted(() => {
-  void loadRunFromRoute();
-  actorTickTimer = globalThis.setInterval(() => {
-    if (runStore.gameplayPhase !== 'Map'
-      || usesInfiniteWay.value
-      || runStore.currentRoom?.state !== 'Active'
-      || runStore.isLoading
-      || runStore.actorsAdvancing) return;
-    void runStore.advanceRoomActors('All');
-  }, ACTOR_IDLE_TICK_MS);
-});
-onBeforeUnmount(() => {
-  if (actorTickTimer !== null) globalThis.clearInterval(actorTickTimer);
-});
+onMounted(() => { void loadRunFromRoute(); });
 watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 </script>
 
@@ -269,9 +221,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
       ‹ Retour à l’atelier
     </RouterLink>
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
-      <RoomClimateEffects v-if="!usesInfiniteWay || graphMotion" :climate="activeRoomClimate" />
+      <RoomClimateEffects v-if="graphMotion" :climate="activeRoomClimate" />
       <div
-        v-if="phaseVeilVisible && (!usesInfiniteWay || graphMotion)"
+        v-if="phaseVeilVisible && graphMotion"
         :key="phaseVeilKey"
         class="phase-veil"
         aria-hidden="true"
@@ -290,7 +242,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           <!-- Map canvas -->
           <div class="phase-map__canvas">
             <InfiniteWayRunBoard
-              v-if="usesInfiniteWay"
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
@@ -301,32 +252,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             />
-            <TacticalGridMap
-              v-else
-              :room="runStore.currentRun.currentRoom"
-              :influence-count="totalInfluenceCount"
-              :interaction-locked="isNodeOverlayPhase || runStore.isLoading || runStore.actorsAdvancing || !!pendingGroundItem"
-              @move-request="runStore.movePartyTo"
-              @interact-room-npc="runStore.interactWithRoomNpc"
-              @enter-node="runStore.enterGridNode"
-              @wager-node="runStore.wagerNode"
-              @confirm-exit="runStore.confirmRoomExit"
-              @set-room-risk-tier="runStore.setRoomRiskTier"
-              @search="runStore.searchParty"
-              @toggle-laws="uiStore.toggleLaws"
-            />
           </div>
           <Transition name="fade">
             <p v-if="runStore.groundPickupNotice" class="ground-pickup-notice">
               {{ runStore.groundPickupNotice }}
             </p>
           </Transition>
-          <Transition name="fade">
-            <p v-if="runStore.actorInteractionNotice" class="ground-pickup-notice">
-              {{ runStore.actorInteractionNotice }}
-            </p>
-          </Transition>
-
           <Teleport to="body">
             <section
               v-if="pendingGroundItem"
@@ -468,21 +399,21 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             :outcome="runStore.lastOutcome"
             :is-loading="runStore.isLoading"
             :active-laws="runStore.currentRun.activePalaceLaws"
-            @continue="handleEventContinue"
+            @continue="runStore.continueAfterOutcome"
             @select-choice="handleSelectChoice"
           />
           <MerchantPanel
             v-else-if="runStore.lastOutcome.resolutionKind === 'TradeOffered'"
             :outcome="runStore.lastOutcome"
             :is-loading="runStore.isLoading"
-            @continue="handleEventContinue"
+            @continue="runStore.continueAfterOutcome"
             @select-choice="handleSelectChoice"
           />
           <EventOutcomePanel
             v-else
             :outcome="runStore.lastOutcome"
             :is-loading="runStore.isLoading"
-            @continue="handleEventContinue"
+            @continue="runStore.continueAfterOutcome"
             @select-choice="handleSelectChoice"
           />
         </NodeOverlay>

@@ -1436,10 +1436,25 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     /// Overridable per-test — defaults to empty so every existing test keeps exercising the
     /// legacy "no World configured" fallback path unchanged.
     /// </summary>
-    public IReadOnlyCollection<CatalogRoomDefinition> RoomDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogRoomDefinition> RoomDefinitions { get; set; } =
+    [
+        TestEntry("room.integration-seuil", "palais", "Threshold"),
+        TestEntry("room.developer-island.hub", "developer-island", "Peace"),
+    ];
+
+    private static CatalogRoomDefinition TestEntry(string key, string world, string theme) =>
+        new(Key: key, DisplayName: key, Description: key, NarrativeText: null,
+            RoomFamily: world, RoomRarity: "Common", Theme: theme, MinDepth: 0,
+            MaxDepth: 999, BaseWeight: 1, EnemyPoolKey: null, RewardPoolKey: null, LawPoolKey: null,
+            CursePoolKey: null, BossDefinitionKey: null, IsUnique: false, WorldKey: world,
+            IsWorldEntryRoom: true, TriggersStrictChain: false, ReachableRoomKeys: [key]);
 
     /// <summary>Overridable per-test — see <see cref="RoomDefinitions"/>.</summary>
-    public IReadOnlyCollection<CatalogWorldDefinition> WorldDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogWorldDefinition> WorldDefinitions { get; set; } =
+    [
+        new("palais", "Palais", "room.integration-seuil"),
+        new("developer-island", "Île des développeurs", "room.developer-island.hub"),
+    ];
 
     public Task<IReadOnlyCollection<CatalogRoomDefinition>> ListRoomDefinitionsAsync(
     CancellationToken cancellationToken = default)

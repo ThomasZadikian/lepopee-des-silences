@@ -39,7 +39,7 @@ public sealed class StartRunEndpointTests
         payload!.Run.Id.Should().NotBeEmpty();
         payload.Run.PlayerId.Should().Be(playerId);
         payload.Run.Seed.Should().Be(GameEngineApiFactory.TestRunSeed);
-        payload.Run.GeneratorVersion.Should().Be("grid-room-layout-1.0.0");
+        payload.Run.GeneratorVersion.Should().Be("infinite-way-v1");
         payload.Run.MarkovMatrixVersion.Should().Be("markov-room-type-0.1.0");
         payload.Run.Status.Should().Be("Active");
         payload.Run.CurrentDepth.Should().Be(0);
@@ -53,15 +53,18 @@ public sealed class StartRunEndpointTests
         payload.Run.CurrentRoom.MaxNodeDepth.Should().BeGreaterThan(0);
 
         payload.Run.CurrentRoom.BossPreview.Should().BeNull(
-            because: "the entrance Hall is a spatial hub, not a mandatory boss room");
+            because: "a traversable entrance does not require a boss");
 
         var allNodes = payload.Run.CurrentRoom.Nodes.ToArray();
 
-        payload.Run.CurrentRoom.TotalNodeCount.Should().BeGreaterThan(0,
-            because: "authored rooms may legitimately contain more nodes than procedural rooms");
-        allNodes.Should().NotBeEmpty();
-        allNodes.Count().Should().BeLessThanOrEqualTo(payload.Run.CurrentRoom.TotalNodeCount,
-            because: "fog of war deliberately withholds hidden and unrevealed content");
+        payload.Run.CurrentRoom.LayoutTemplateKey.Should().Be("infinite-way-v1");
+        allNodes.Should().HaveCount(payload.Run.CurrentRoom.TotalNodeCount);
+        payload.Run.CurrentRoom.AvailableNodes.Should().HaveCount(4)
+            .And.OnlyContain(node => node.ParentNodeIds.Count == 0);
+        var later = allNodes.First(node => node.ParentNodeIds.Count > 0 && node.Type != "Exit");
+        using var rejected = await _client.PostAsync($"/api/v2/runs/{payload.Run.Id}/nodes/{later.Id}/enter", null);
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         allNodes.Should().OnlyContain(node => node.State == "Available");
         allNodes.Should().NotContain(node => node.IsBoss);
 

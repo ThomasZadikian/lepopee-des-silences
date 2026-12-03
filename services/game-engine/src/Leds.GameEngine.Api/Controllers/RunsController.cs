@@ -2,8 +2,6 @@ using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Runs.AbandonRun;
-using Leds.GameEngine.Application.Runs.AdvanceRoomActors;
-using Leds.GameEngine.Application.Runs.ChooseRoomNpcDialogueChoice;
 using Leds.GameEngine.Application.Runs.ConfirmPermanentItemSelection;
 using Leds.GameEngine.Application.Runs.EmptyRunItemContainer;
 using Leds.GameEngine.Application.Runs.EnterGridNode;
@@ -14,11 +12,8 @@ using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
 using Leds.GameEngine.Application.Runs.GetRunInventory;
 using Leds.GameEngine.Application.Runs.GetRunReputation;
 using Leds.GameEngine.Application.Runs.GetUpcomingRooms;
-using Leds.GameEngine.Application.Runs.MoveParty;
-using Leds.GameEngine.Application.Runs.InteractWithRoomNpc;
 using Leds.GameEngine.Application.Runs.SwapGroundItem;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
-using Leds.GameEngine.Application.Runs.Search;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.PourRunItemLiquid;
 using Leds.GameEngine.Application.Runs.ProgressRun;
@@ -403,77 +398,6 @@ public sealed class RunsController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{runId:guid}/party/move")]
-    [ProducesResponseType(typeof(MovePartyResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<MovePartyResponse>> MoveParty(
-        Guid runId,
-        [FromBody] MovePartyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new MovePartyCommand(runId, request.TargetX, request.TargetY);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/actors/advance")]
-    [ProducesResponseType(typeof(AdvanceRoomActorsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AdvanceRoomActorsResponse>> AdvanceRoomActors(
-        Guid runId,
-        [FromBody] AdvanceRoomActorsRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!Enum.GetNames<ActorAdvanceMode>()
-                .Contains(request.Mode, StringComparer.OrdinalIgnoreCase)
-            || !Enum.TryParse<ActorAdvanceMode>(request.Mode, ignoreCase: true, out var mode))
-        {
-            return BadRequest($"Unknown actor advance mode '{request.Mode}'.");
-        }
-
-        var response = await _sender.Send(
-            new AdvanceRoomActorsCommand(runId, mode),
-            cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/npcs/{roomNpcId:guid}/interact")]
-    [ProducesResponseType(typeof(InteractWithRoomNpcResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<InteractWithRoomNpcResponse>> InteractWithRoomNpc(
-        Guid runId,
-        Guid roomNpcId,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(
-            new InteractWithRoomNpcCommand(runId, roomNpcId),
-            cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/npcs/{roomNpcId:guid}/dialogue/choices")]
-    [ProducesResponseType(typeof(ChooseCurrentEventOptionResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ChooseCurrentEventOptionResponse>> ChooseRoomNpcDialogueChoice(
-        Guid runId,
-        Guid roomNpcId,
-        [FromBody] RoomNpcDialogueChoiceRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(
-            new ChooseRoomNpcDialogueChoiceCommand(runId, roomNpcId, request.ChoiceId),
-            cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{runId:guid}/ground-items/{groundItemId:guid}/swap")]
     [ProducesResponseType(typeof(SwapGroundItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -487,24 +411,6 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(
             new SwapGroundItemCommand(runId, groundItemId, request.HeldItemId),
             cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>
-    /// Searches the ground around the party for hidden nodes, spending movement budget.
-    /// No body: the party can only ever search where it already stands.
-    /// </summary>
-    [HttpPost("{runId:guid}/party/search")]
-    [ProducesResponseType(typeof(SearchResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SearchResponse>> Search(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var command = new SearchCommand(runId);
-        var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }
@@ -672,11 +578,6 @@ public sealed record StartRunRequest(
     int? DifficultyLevel = null,
     Guid? CharacterId = null);
 
-public sealed record MovePartyRequest(
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY);
-public sealed record AdvanceRoomActorsRequest(string Mode);
-public sealed record RoomNpcDialogueChoiceRequest(string ChoiceId);
 public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
 public sealed record SetRoomRiskTierRequest(string Tier);
 

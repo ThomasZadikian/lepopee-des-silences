@@ -80,8 +80,8 @@ public sealed record RoomDto(
             room.CatalogBinding?.NarrativeText,
             RoomGridDto.FromDomain(
                 room.Grid,
-                room.CanSearchAtPartyPosition,
-                room.HintCells,
+                false,
+                [],
                 (groundItems ?? [])
                     .Where(item => item.GroundRoomId == room.Id.Value)
                     .ToArray()));

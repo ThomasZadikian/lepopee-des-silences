@@ -481,21 +481,6 @@ public sealed class Run
         return relationship;
     }
 
-    /// <summary>
-    /// Bridges the room simulation actor to the run-scoped dialogue relationship. The physical
-    /// NPC remains owned by Room while dialogue memory remains owned by Run.
-    /// </summary>
-    public RoomNpc InteractWithRoomNpc(RoomNpcId roomNpcId)
-    {
-        EnsureActive();
-        if (HasActiveCombat)
-            throw new DomainException("A room NPC cannot be approached during tactical combat.");
-
-        var npc = CurrentRoom.InteractWithRoomNpc(roomNpcId);
-        BeginOrResumeNpcEncounter(npc.CatalogNpcKey);
-        return npc;
-    }
-
     public void EndNpcEncounter() => _activeNpcKey = null;
 
     /// <summary>
@@ -1168,65 +1153,6 @@ public sealed class Run
         EnsureActive();
 
         CurrentRoom.SetDesiredRiskTierForPendingCombatNodes(tier);
-    }
-
-    /// <summary>
-    /// Moves the party toward the given cell within the current grid room. Delegates entirely
-    /// to <see cref="Room.MoveParty"/>.
-    /// </summary>
-    public sealed record GroundPickupResult(
-        IReadOnlyCollection<RunItemId> CollectedItemIds,
-        IReadOnlyCollection<RunItemId> BlockedItemIds,
-        IReadOnlyList<(int X, int Y)> TraversedCells);
-
-    public GroundPickupResult MoveParty(int targetX, int targetY)
-    {
-        EnsureActive();
-
-        var move = CurrentRoom.MoveParty(targetX, targetY);
-        var collected = new List<RunItemId>();
-        var blocked = new List<RunItemId>();
-
-        foreach (var cell in move.TraversedCells)
-        {
-            foreach (var item in _runItems
-                         .Where(candidate =>
-                             candidate.GroundRoomId == CurrentRoom.Id.Value
-                             && candidate.GroundX == cell.X
-                             && candidate.GroundY == cell.Y)
-                         .ToArray())
-            {
-                if (TryCollectGroundItem(item))
-                    collected.Add(item.Id);
-                else
-                    blocked.Add(item.Id);
-            }
-        }
-
-        return new GroundPickupResult(collected, blocked, move.TraversedCells);
-    }
-
-    /// <summary>Advances the current room's autonomous exploration actors by one atomic step.</summary>
-    public ActorAdvanceResult AdvanceRoomActors(ActorAdvanceMode mode)
-    {
-        EnsureActive();
-        if (HasActiveCombat)
-        {
-            throw new DomainException("Exploration actors cannot move during tactical combat.");
-        }
-
-        return CurrentRoom.AdvanceActors(mode);
-    }
-
-    /// <summary>
-    /// Searches the ground around the party for hidden nodes, at the cost of movement budget.
-    /// Delegates to the current room — see <see cref="Room.SearchAtPartyPosition"/>.
-    /// </summary>
-    public void SearchAtPartyPosition()
-    {
-        EnsureActive();
-
-        CurrentRoom.SearchAtPartyPosition();
     }
 
     /// <summary>

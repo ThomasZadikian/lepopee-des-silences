@@ -133,15 +133,6 @@ public sealed class RunDeepBranchCoverageTests
     }
 
     [Fact]
-    public void AdvanceRoomActors_ShouldCoverNormalAndActiveCombatGuards()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        run.AdvanceRoomActors(ActorAdvanceMode.All).Should().NotBeNull();
-        run.StartTacticalCombat(CreateCombat(run, run.CurrentRoom.Nodes.First().Id));
-        Assert.Throws<DomainException>(() => run.AdvanceRoomActors(ActorAdvanceMode.HostilesOnly));
-    }
-
-    [Fact]
     public void SwapGroundItemIntoInventory_ShouldCoverValidationAndSuccessfulModifierTransfer()
     {
         var run = TestGameEngineFactory.CreateRun();

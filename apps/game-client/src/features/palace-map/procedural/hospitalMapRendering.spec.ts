@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import TacticalGridMap from '../TacticalGridMap.vue';
+import ArenaPreview from '../../devtools/map-editor/ArenaPreview.vue';
 import { useHospitalScenery } from './useHospitalScenery';
 import * as terrain from '../composables/useTerrainDrawPlan';
 import type { RoomDto } from '../../runs/types/runTypes';
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('uses the hospital layout without ambient props, and stable ambient props outside the hospital', async () => {
+it('paints authored arenas without injecting ambient decor, with a Canvas fallback', async () => {
   const plan = vi.spyOn(terrain, 'buildDrawPlan');
   const sprite = document.createElement('canvas');
   const getHospitalSprite = vi.fn<(_key: SpriteKey) => HTMLCanvasElement | null>(() => sprite);
@@ -23,10 +23,8 @@ it('uses the hospital layout without ambient props, and stable ambient props out
     repaint = render;
     return getHospitalSprite;
   });
-  let frame: FrameRequestCallback | undefined;
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frame = cb; return 1; });
-  vi.stubGlobal('cancelAnimationFrame', vi.fn());
-
+  vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
+  vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(480);
   const drawImage = vi.fn();
   const context = new Proxy<Record<string, unknown>>({
     drawImage, createLinearGradient: () => ({ addColorStop() {} }),
@@ -50,14 +48,13 @@ it('uses the hospital layout without ambient props, and stable ambient props out
       decorPlacements: [{ x: 1, y: 0, key: 'cot' }], hintCells: [], canSearch: false,
     },
   } as unknown as RoomDto;
-  const wrapper = mount(TacticalGridMap, { props: { room } });
-  expect(frame).toBeTypeOf('function');
-  frame!(0);
+  const wrapper = mount(ArenaPreview, { props: { room } });
+  expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain('terrain de combat');
   expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'floor', theme: 'room.hopital' }));
   expect(getHospitalSprite).toHaveBeenCalledWith({ kind: 'prop', theme: 'room.hopital', prop: 'cot' });
   expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);
   expect(getHospitalSprite).toHaveBeenCalledWith(expect.objectContaining({ kind: 'actor', figureId: 'porteur', theme: 'room.hopital' }));
-  expect(getHospitalSprite.mock.calls.filter(([key]) => key.kind === 'floor')).toHaveLength(8);
+  expect(getHospitalSprite.mock.calls.filter(([key]) => key.kind === 'floor')).toHaveLength(9);
   expect(drawImage).toHaveBeenCalledWith(sprite, expect.any(Number), expect.any(Number),
     expect.any(Number), expect.any(Number));
   // The same assembled room is still painted if the pilot returns no replacement.
@@ -70,11 +67,10 @@ it('uses the hospital layout without ambient props, and stable ambient props out
   const otherRoom = { ...room, id: 'memory-fixture', catalogRoomKey: undefined, theme: 'Memory', roomType: 'Memory' as const };
   await wrapper.setProps({ room: otherRoom });
   repaint!();
-  const stableDecor = plan.mock.lastCall?.[0].ambientDecor;
-  expect(stableDecor?.length).toBeGreaterThan(0);
+  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);
   await wrapper.setProps({ room: { ...otherRoom, grid: { ...otherRoom.grid!, partyX: 2, partyY: 2 } } });
   repaint!();
-  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual(stableDecor);
+  expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);
   await wrapper.setProps({ room: { ...otherRoom, layoutTemplateKey: 'developer.map-playtest' } });
   repaint!();
   expect(plan.mock.lastCall?.[0].ambientDecor).toEqual([]);

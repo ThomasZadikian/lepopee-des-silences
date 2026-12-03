@@ -4,13 +4,7 @@ using Leds.GameEngine.Domain.Nodes;
 
 namespace Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 
-/// <summary>
-/// Node-type/reward-profile selection rules shared by every room generator, regardless of
-/// whether the room's spatial shape is the Classic row/lane DAG (<see cref="MapRoomGenerator"/>)
-/// or a Tactical free-movement grid (<see cref="GridRoomGenerator"/>) — <see cref="RoomTypeGenerationProfile"/>
-/// only describes node-type weights/risk range/reward pools, which are independent of shape.
-/// Extracted from <see cref="MapRoomGenerator"/> (pure refactor, no behavior change).
-/// </summary>
+/// <summary>Common event weights and risk bands for Infinite Way.</summary>
 public static class NodeGenerationHeuristics
 {
     public static NodeEventType PickWeightedNodeType(RoomTypeGenerationProfile profile, Random random)

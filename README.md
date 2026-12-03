@@ -49,41 +49,12 @@ La v2 vise à construire progressivement :
 
 ## État actuel
 
-Le jeu se joue de bout en bout aujourd'hui : une run s'ouvre sur le Hall d'entrée, s'explore sur une
-grille tactique libre, se peuple de PNJ qui perçoivent ou non le joueur, se heurte à des règles
-locales avant de basculer en combat tactique complet. Ce qui suit décrit ce qui est réellement
-construit — pas une intention.
+Une traversée **Infinite Way** commence dans le Hall. Chaque choix emprunte une branche et
+déclenche un événement. Les branches convergent vers les portes du Catalogue. Le jeu valide
+les liens et sauvegarde la progression de la traversée. La grille sert au combat uniquement.
 
-### Exploration et génération de salle
-
-* grille tactique à mouvement libre (`RoomGrid`) : élévation sur plusieurs paliers (montée coûteuse,
-  descente gratuite), obstacles, budget de mouvement, recherche de chemin ;
-* brouillard de guerre par case révélée, rayon de vision et ligne de vue — restitué côté client comme
-  une mémoire d'enceinte (jamais vue / visitée / actuellement occupée) ;
-* overrides de surface et placements de décor authored par cellule (tapis, piliers…), génériques à
-  toute salle plutôt que réservés au Hall ;
-* deux styles de génération pilotés par salle catalogue (`RoomStructuralProfile`) : `Rectangular`
-  (avec sous-pièces et portes) et `Organic` (carving par rayon, jamais de sous-pièces) ;
-* sorties de salle multiples posées à la génération — chaque branche accessible est visible du
-  joueur, pas de tirage pondéré caché ;
-* **Hall d'entrée** : première salle canon à géométrie et casting entièrement authored (grille 26×18,
-  quatre piliers, escalier à sept marches, salons et alcôves, bande de tapis, seuil vers la Pièce des
-  émotions) — premier consommateur concret du moteur générique ci-dessous, pas un algorithme dédié.
-
-### PNJ positionnés et moteur d'awareness
-
-* `RoomNpc` : PNJ physiquement présents sur la grille, avec un état de perception
-  (`Unaware` / `Aware` / `Alert`) et un archétype de comportement (`Fixed` / `Guardian` / `Patrol` /
-  `Hunter` / `Passive`) ;
-* peints côté client par le bestiaire, famille « habitants » : Majordome, Him'Lit, Le Premier Invité,
-  Échos d'Émotion (un par registre émotionnel), habitants et animaux d'ambiance.
-
-### Règles locales et moteur de protocole
-
-* moteur générique condition → information/avertissement → transgression → gravité → conséquences
-  (`LocalRule`), data-driven et indépendant de toute salle ;
-* première instance concrète : le protocole du Hall (le tapis qu'il faut essuyer, le seuil des
-  émotions qu'il ne faut pas franchir).
+Voir le [fonctionnement d’Infinite Way](docs/design/infinite-way.md) et
+l’[Atelier de terrains tactiques](docs/design/atelier-cartes-v1.md).
 
 ### Dialogue et relations aux PNJ
 
@@ -112,8 +83,7 @@ combat de personnage, mondes.
 
 ### `apps/game-client`
 
-* carte tactique isométrique peinte (`TacticalGridMap`) avec caméra, éclairage par enceinte, décor
-  authored et ambiant ;
+* plateau de nœuds Infinite Way, miniatures procédurales Three.js et repli sans WebGL ;
 * HUD de combat : rail de portraits, garde/mana/focus, statuts, menu d'objets et de sorts ;
 * panneau de dialogue PNJ ;
 * panneau DevTools complet, à accès contrôlé par jeton.
@@ -131,11 +101,7 @@ bout en bout.
   encore posé ;
 * les pools d'événements du Hall (scénaristique, signature, protocole, PNJ, micro, conditionnel) et la
   rencontre signature Le Premier Invité — la donnée existe, le tirage n'est pas câblé ;
-* l'interaction directe avec un `RoomNpc` (« parler à » depuis son état d'awareness) — les conséquences
-  `LocalRule` qui en dépendent (changement d'attitude, fermeture d'accès, approche de Veilleurs,
-  combat déclenché) restent des données correctes non encore consommées ;
-* toute salle canon au-delà du Hall avec géométrie authored — les autres salles restent procédurales
-  génériques ;
+* un parcours d’événements scénarisé pour chacune des pièces du Catalogue ;
 * `apps/player-portal` et `apps/admin-portal` — dossiers réservés dans le repository, aucun code.
 
 ---
@@ -408,7 +374,6 @@ Le frontend envoie des intentions :
 
 ```text
 StartRun
-MoveParty
 EnterNode
 ResolveEventChoice
 ChooseCombatAction
@@ -591,7 +556,7 @@ docs/design/sfd-combat-trpg-canonique.md          # SFD combat tactique, canoniq
 docs/design/brief-design-par-salle.md             # brief de design par salle
 docs/design/brief-direction-artistique-combat.md
 docs/design/brief-direction-artistique-ui-ux.md
-docs/design/brief-murs-et-decor-exploration.md
+docs/design/infinite-way.md
 docs/design/brief-superposition-noeuds.md         # popover de résolution au-dessus de la carte
 docs/design/brief-tiroirs-et-popovers.md
 docs/design/direction-visuelle-palais-respire.md

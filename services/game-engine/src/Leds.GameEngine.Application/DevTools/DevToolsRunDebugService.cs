@@ -70,17 +70,10 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         if (run.CurrentRoom.State != RoomState.Active)
             throw new DomainException("The current room must be in exploration state before starting a combat scenario.");
 
-        var combatPlan = FindReachableCombatNode(run.CurrentRoom)
+        var node = run.CurrentRoom.AvailableNodes.FirstOrDefault(node => node.EventType == NodeEventType.Combat)
             ?? throw new DomainException("The current room has no available standard combat node.");
-        var (node, path, cost) = combatPlan;
 
         node.SetCombatRiskTier(parsedRiskTier);
-        if (run.CurrentRoom.Grid.PartyX != node.Lane || run.CurrentRoom.Grid.PartyY != node.Row)
-        {
-            // Explicit developer teleport along a valid path. Supplying only the target node keeps
-            // unrelated exploration events from intercepting the scenario launcher.
-            run.CurrentRoom.Grid.MoveTo(path, cost, [node]);
-        }
         run.EnterGridNode(node.Id.Value);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
@@ -99,37 +92,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             draft,
             combat,
             resolved.TacticalEvents ?? []);
-    }
-
-    private static (MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?
-        FindReachableCombatNode(Room room)
-    {
-        var occupiedDestinations = room.RoomNpcs
-            .Select(npc => (npc.X, npc.Y))
-            .ToHashSet();
-
-        return room.Nodes
-            .Where(node =>
-                node.EventType == NodeEventType.Combat
-                && node.State == NodeState.Available
-                && !node.IsHidden
-                && !occupiedDestinations.Contains((node.Lane, node.Row)))
-            .Select(node =>
-            {
-                if (node.Lane == room.Grid.PartyX && node.Row == room.Grid.PartyY)
-                    return (Node: node, Route: ((IReadOnlyList<(int X, int Y)> Path, int Cost)?)([], 0));
-
-                return (Node: node, Route: room.Grid.FindPath(node.Lane, node.Row));
-            })
-            .Where(candidate => candidate.Route is not null)
-            .OrderBy(candidate => candidate.Route!.Value.Cost)
-            .ThenBy(candidate => candidate.Node.Id.Value)
-            .Select(candidate =>
-                ((MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?) (
-                    candidate.Node,
-                    candidate.Route!.Value.Path,
-                    candidate.Route.Value.Cost))
-            .FirstOrDefault();
     }
 
     public async Task<DevToolsRunDebugResult> AdvanceRoomAsync(
@@ -156,21 +118,21 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             if (IsClosed(run) || run.CurrentDepth >= 10)
                 break;
 
-            // Advancing rooms is an explicit debug fast-forward: keep the real walkable grid,
-            // destination resolution, room generation and exit confirmation, but deliberately
-            // suppress intermediate content interactions. Otherwise a contact node can stop the
-            // move and make the tool incapable of crossing an authored hub such as the Hall.
-            var exitPlan = FindReachableExit(run.CurrentRoom);
-            if (exitPlan is null)
+            // The authorized developer command skips events, not the graph's links.
+            // Use the ordinary room transition after replaying a path with no effects.
+            if (run.HasActiveCombat || run.HasPendingRewardOffer || run.CurrentRoom.State != RoomState.Active)
+                break;
+            var exitPath = FindExitPath(run.CurrentRoom);
+            if (exitPath.Count == 0)
                 break;
 
-            var (exitNode, path, cost) = exitPlan.Value;
-            var grid = run.CurrentRoom.Grid;
-            if (grid.PartyX != exitNode.Lane || grid.PartyY != exitNode.Row)
+            foreach (var node in exitPath.SkipLast(1))
             {
-                grid.MoveTo(path, cost, [exitNode]);
+                run.EnterGridNode(node.Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
             }
-
+            var exitNode = exitPath[^1];
             var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
             run.ConfirmRoomExit(exitNode.Id, nextRoom);
@@ -184,28 +146,24 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             RunDto.FromDomain(run));
     }
 
-    private static (MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?
-        FindReachableExit(Room room)
+    private static IReadOnlyList<MapNode> FindExitPath(Room room)
     {
-        var occupiedDestinations = room.RoomNpcs
-            .Select(npc => (npc.X, npc.Y))
-            .ToHashSet();
+        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(node => node.Lane)
+            .Select(node => new[] { node }));
+        var visited = new HashSet<NodeId>();
+        while (pending.TryDequeue(out var path))
+        {
+            var last = path[^1];
+            if (!visited.Add(last.Id))
+                continue;
+            if (last.EventType == NodeEventType.Exit)
+                return path;
+            foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available && !node.IsHidden
+                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
+                pending.Enqueue([.. path, next]);
+        }
 
-        return room.Nodes
-            .Where(node =>
-                node.EventType == NodeEventType.Exit
-                && node.State == NodeState.Available
-                && !occupiedDestinations.Contains((node.Lane, node.Row)))
-            .Select(node =>
-                (Node: node, Route: room.Grid.FindPath(node.Lane, node.Row)))
-            .Where(candidate => candidate.Route is not null)
-            .OrderBy(candidate => candidate.Route!.Value.Cost)
-            .Select(candidate =>
-                ((MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?)(
-                    candidate.Node,
-                    candidate.Route!.Value.Path,
-                    candidate.Route.Value.Cost))
-            .FirstOrDefault();
+        return [];
     }
 
     public async Task<DevToolsRunDebugResult> ForceCurrentRoomPalaceStateAsync(

@@ -7,9 +7,9 @@ beforeEach(() => {
   useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
 });
 
-// paintGroundItems() (TacticalGridMap.vue) delegates its ground-loot glow color straight to
+// paintGroundItems() (ArenaPreview.vue) delegates its ground-loot glow color straight to
 // this function — canvas painting itself isn't unit-testable through jsdom (see
-// TacticalGridMap.test.ts's header comment), so this is what actually guards that every
+// terrain tactique.test.ts's header comment), so this is what actually guards that every
 // RunItemRarity tier the backend can drop on the ground gets its own distinct color instead
 // of collapsing back to the old 2-tier Legendary/everything-else check.
 describe('itemRarityMeta', () => {

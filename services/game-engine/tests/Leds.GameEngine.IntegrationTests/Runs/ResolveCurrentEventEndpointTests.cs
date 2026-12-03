@@ -17,7 +17,7 @@ public sealed class ResolveCurrentEventEndpointTests : RunIntegrationTestBase
     public async Task ResolveCurrentEvent_ShouldStartCombat_WhenEventIsCombat()
     {
         var (run, nodeToChoose) = await StartRunWithCombatNodeAsync();
-        await MovePartyToNodeAsync(run.Id, nodeToChoose);
+        await EnterNodeAsync(run.Id, nodeToChoose);
 
         var resolveResponse = await Client.PostAsync(
             $"/api/v2/runs/{run.Id}/current-event/resolve",
@@ -41,7 +41,7 @@ public sealed class ResolveCurrentEventEndpointTests : RunIntegrationTestBase
     public async Task ResolveCurrentEvent_ShouldResolveNode_AfterCombatCompleted()
     {
         var (run, nodeToChoose) = await StartRunWithCombatNodeAsync();
-        await MovePartyToNodeAsync(run.Id, nodeToChoose);
+        await EnterNodeAsync(run.Id, nodeToChoose);
 
         var resolvePayload = await ResolveAndHandleCombatAsync(run.Id);
 

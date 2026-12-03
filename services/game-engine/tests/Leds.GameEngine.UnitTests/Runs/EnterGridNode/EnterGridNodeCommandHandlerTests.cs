@@ -18,7 +18,7 @@ public sealed class EnterGridNodeCommandHandlerTests
     {
         var run = TestGameEngineFactory.CreateGridRun(NodeEventType.Item);
         var node = run.CurrentRoom.Nodes.First(n => !n.IsBoss);
-        run.MoveParty(node.Lane, node.Row);
+        TestGameEngineFactory.MoveFixtureParty(run.CurrentRoom, node.Lane, node.Row);
 
         var repo = new Mock<IRunRepository>();
         repo.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>())).ReturnsAsync(run);

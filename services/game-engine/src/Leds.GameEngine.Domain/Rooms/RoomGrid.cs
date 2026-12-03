@@ -118,24 +118,10 @@ public sealed class RoomGrid
     /// </summary>
     public IReadOnlyCollection<(int X, int Y)> Doors => _doors;
 
-    /// <summary>
-    /// Authored per-cell floor-material overrides — e.g. a carpet band running over an otherwise
-    /// plank floor. Purely a rendering hint: walkability, pathing cost and every other mechanic
-    /// ignore it entirely. Generic across any room, not a Hall-only concept — the Hall's tapis
-    /// (SFD Hall d'entrée §III/§VIII) is its first consumer, populated from
-    /// <c>HallEntreeLayout.TapisCells</c>. Empty for a procedurally-generated room, which paints
-    /// its whole floor from a single per-room surface instead. Immutable for the room's lifetime.
-    /// </summary>
+    /// <summary>Floor material overrides on the arena.</summary>
     public IReadOnlyDictionary<(int X, int Y), string> SurfaceOverrides => _surfaceOverrides;
 
-    /// <summary>
-    /// Authored per-cell decor placements — e.g. the Hall's four marble pillars, or a unique prop
-    /// like a stopped clock. Purely a rendering hint, same as <see cref="SurfaceOverrides"/>: no
-    /// mechanic reads this. A cell here is deliberately NOT an <see cref="Obstacles"/> entry
-    /// unless the generator also adds it there — decor and collision are independent (see
-    /// <c>HallEntreeLayout.Pillars</c>'s own remarks on why the pillars aren't obstacles).
-    /// Immutable for the room's lifetime.
-    /// </summary>
+    /// <summary>Visual props independent of collision on the arena.</summary>
     public IReadOnlyDictionary<(int X, int Y), string> DecorPlacements => _decorPlacements;
 
     public int ElevationAt(int x, int y) => _elevation[(y * Width) + x];
@@ -448,18 +434,7 @@ public sealed class RoomGrid
         return (path, distance[targetIndex]);
     }
 
-    /// <summary>
-    /// Walks the party along an already-validated <paramref name="path"/> (see
-    /// <see cref="FindPath"/> — reachability already checked by
-    /// <see cref="Room.MoveParty"/>), revealing fog of war at every cell walked through rather
-    /// than only at the destination.
-    /// <para>
-    /// The walk stops early on the first cell holding a contact-triggered node, and only the
-    /// distance actually covered is reported by the caller. Returns that node, or null if the party
-    /// walked the whole way; the caller turns a non-null result into the node interaction (see
-    /// <see cref="Room.MoveParty"/>).
-    /// </para>
-    /// </summary>
+    /// <summary>Repositions on a validated arena route. Not used for Infinite Way traversal.</summary>
     public MapNode? MoveTo(
         IReadOnlyList<(int X, int Y)> path,
         int cost,
@@ -479,7 +454,6 @@ public sealed class RoomGrid
             // node, that throws, and the WHOLE move is refused — so every contact node the
             // player resolved quietly turned its cell into a wall that FindPath still routed
             // through, making more and more of an explored room unreachable. Same filter
-            // Room.CurrentTransitBlockers already applies, and the same one Select() enforces.
             triggered = nodes.FirstOrDefault(node =>
                 node.Lane == x
                 && node.Row == y
@@ -501,13 +475,6 @@ public sealed class RoomGrid
         }
 
         return triggered;
-    }
-
-    internal void PlaceAtGraphNode(MapNode node, IReadOnlyCollection<MapNode> nodes)
-    {
-        PartyX = node.Lane;
-        PartyY = node.Row;
-        RevealAround(PartyX, PartyY, nodes);
     }
 
     /// <summary>Refreshes visibility after an interaction reveals content in place.</summary>

@@ -24,7 +24,7 @@ public sealed class ResumeRunEndpointTests : RunIntegrationTestBase
         var runId = run.Id;
         var initialGrid = run.CurrentRoom.Grid!;
 
-        await MovePartyAndEnterNodeAsync(runId, nodeToChoose);
+        await EnterNodeAsync(runId, nodeToChoose);
 
         var exitResponse = await Client.PostAsync(
             $"/api/v2/runs/{runId}/exit-mid-room",
@@ -63,7 +63,7 @@ public sealed class ResumeRunEndpointTests : RunIntegrationTestBase
         var (run, firstNode) = await StartRunWithConfirmableNodeAsync();
         var runId = run.Id;
 
-        await MovePartyAndEnterNodeAsync(runId, firstNode);
+        await EnterNodeAsync(runId, firstNode);
 
         var exitResponse = await Client.PostAsync(
             $"/api/v2/runs/{runId}/exit-mid-room",
@@ -80,7 +80,7 @@ public sealed class ResumeRunEndpointTests : RunIntegrationTestBase
         resumePayload!.Run.Status.Should().Be("Active");
 
         var resumedNode = resumePayload.Run.CurrentRoom.Nodes.Single(node => node.Id == firstNode.Id);
-        await MovePartyAndEnterNodeAsync(runId, resumedNode);
+        await EnterNodeAsync(runId, resumedNode);
 
         var continuedRun = await GetRunAsync(runId);
         continuedRun.CurrentRoom.State.Should().Be("NodeSelected");

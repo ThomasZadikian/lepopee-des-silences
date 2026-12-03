@@ -6,7 +6,7 @@ import {
   sameMapCell, validateMapDraft, type MapCoordinate, type MapDraft, type MapDraftCell, type MapTool,
 } from './mapDraft';
 
-const TacticalGridMap = defineAsyncComponent(() => import('../../palace-map/TacticalGridMap.vue'));
+const ArenaPreview = defineAsyncComponent(() => import('./ArenaPreview.vue'));
 const MapDecorPreview = defineAsyncComponent(() => import('./MapDecorPreview.vue'));
 const props = defineProps<{ characterId: string; isLoading?: boolean; launchError?: string | null }>();
 const emit = defineEmits<{ playtest: [draft: MapDraft] }>();
@@ -274,7 +274,7 @@ function launch() {
         <output v-if="actionMessage" class="atelier__hint">{{ actionMessage }}</output>
       </div>
       <div v-if="showPreview" class="atelier__preview">
-        <TacticalGridMap :room="preview" interaction-locked />
+        <ArenaPreview :room="preview" />
       </div>
     </div>
   </section>

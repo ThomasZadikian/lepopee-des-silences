@@ -1,15 +1,9 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
-import type { ChooseCurrentEventOptionResponse } from '../../events/types/eventTypes';
 
 import type {
-  ActorAdvanceMode,
-  AdvanceRoomActorsResponse,
   ConfirmPermanentItemSelectionResponse,
-  GenerateNextNodesResponse,
   GetOpenRunResponse,
   GetPermanentItemCandidatesResponse,
-  InteractWithRoomNpcResponse,
-  MovePartyResponse,
   ResolveCurrentEventResponse,
   RunResponse,
   StartRunResponse,
@@ -65,14 +59,8 @@ export const runApi = {
   },
 
   progressRun(runId: string) {
-    return gameEngineApi.post<GenerateNextNodesResponse>(
+    return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/progress`,
-    );
-  },
-
-  generateNextNodes(runId: string) {
-    return gameEngineApi.post<GenerateNextNodesResponse>(
-      `/api/v2/runs/${runId}/nodes/next`,
     );
   },
 
@@ -142,44 +130,11 @@ export const runApi = {
     );
   },
 
-  moveParty(runId: string, targetX: number, targetY: number) {
-    return gameEngineApi.post<MovePartyResponse, { targetX: number; targetY: number }>(
-      `/api/v2/runs/${runId}/party/move`,
-      { targetX, targetY },
-    );
-  },
-
-  advanceRoomActors(runId: string, mode: ActorAdvanceMode) {
-    return gameEngineApi.post<AdvanceRoomActorsResponse, { mode: ActorAdvanceMode }>(
-      `/api/v2/runs/${runId}/rooms/current/actors/advance`,
-      { mode },
-    );
-  },
-
-  interactWithRoomNpc(runId: string, roomNpcId: string) {
-    return gameEngineApi.post<InteractWithRoomNpcResponse>(
-      `/api/v2/runs/${runId}/rooms/current/npcs/${roomNpcId}/interact`,
-    );
-  },
-
-  chooseRoomNpcDialogueChoice(runId: string, roomNpcId: string, choiceId: string) {
-    return gameEngineApi.post<ChooseCurrentEventOptionResponse, { choiceId: string }>(
-      `/api/v2/runs/${runId}/rooms/current/npcs/${roomNpcId}/dialogue/choices`,
-      { choiceId },
-    );
-  },
-
   swapGroundItem(runId: string, groundItemId: string, heldItemId: string) {
     return gameEngineApi.post<SwapGroundItemResponse, { heldItemId: string }>(
       `/api/v2/runs/${runId}/ground-items/${groundItemId}/swap`,
       { heldItemId },
     );
-  },
-
-  /** Searches the ground around the party for hidden nodes. No body — the party can only
-   * ever search where it already stands. */
-  searchParty(runId: string) {
-    return gameEngineApi.post<RunResponse>(`/api/v2/runs/${runId}/party/search`);
   },
 
   enterGridNode(runId: string, nodeId: string) {

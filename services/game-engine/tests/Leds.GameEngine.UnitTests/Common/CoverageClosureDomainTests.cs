@@ -4,7 +4,6 @@ using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.NodeEvents;
 using Leds.GameEngine.Domain.Nodes;
-using Leds.GameEngine.Domain.RoomMapLayouts;
 using Leds.GameEngine.Domain.Rooms;
 
 namespace Leds.GameEngine.UnitTests.Common;
@@ -70,40 +69,6 @@ public sealed class CoverageClosureDomainTests
         snapshot.IsDefeated.Should().BeTrue();
         snapshot.CurrentHealth.Should().Be(0);
         FluentActions.Invoking(() => snapshot.ReceiveDamage(1)).Should().Throw<DomainException>();
-    }
-
-    [Fact]
-    public void GridRoomLayoutTemplate_ShouldValidateEveryBoundary()
-    {
-        static GridRoomLayoutTemplate Build(
-            string key = "grid",
-            string version = "1",
-            int width = 3,
-            int height = 3,
-            int movement = 0,
-            int min = 1,
-            int max = 3,
-            int x = 0,
-            int y = 0) =>
-            new(key, version, default, width, height, movement, min, max, x, y);
-
-        FluentActions.Invoking(() => Build(key: " ")).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(version: " ")).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(width: 0)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(height: 0)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(movement: -1)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(min: 0)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(min: 3, max: 2)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(width: 2, height: 2, max: 5)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(x: -1)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(x: 3)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(y: -1)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => Build(y: 3)).Should().Throw<DomainException>();
-
-        var valid = Build(key: " grid ", version: " 1 ", movement: 2, x: 1, y: 2);
-        valid.Key.Should().Be("grid");
-        valid.Version.Should().Be("1");
-        valid.MovementBudget.Should().Be(2);
     }
 
     [Fact]

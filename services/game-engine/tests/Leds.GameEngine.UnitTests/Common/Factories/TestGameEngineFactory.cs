@@ -40,13 +40,20 @@ public static class TestGameEngineFactory
 
         if (grid.PartyX != node.Lane || grid.PartyY != node.Row)
         {
-            run.MoveParty(node.Lane, node.Row);
+            MoveFixtureParty(run.CurrentRoom, node.Lane, node.Row);
         }
 
         if (node.State != NodeState.Selected)
         {
             run.EnterGridNode(node.Id.Value);
         }
+    }
+
+    public static void MoveFixtureParty(Room room, int x, int y)
+    {
+        var route = room.Grid.FindPath(x, y)
+            ?? throw new InvalidOperationException("The tactical test fixture has disconnected cells.");
+        room.Grid.MoveTo(route.Path, route.Cost, []);
     }
 
     public static Room CreateThresholdRoom(
@@ -309,7 +316,7 @@ public static class TestGameEngineFactory
 
         if (run.CurrentRoom.Grid.PartyX != exitNode.Lane || run.CurrentRoom.Grid.PartyY != exitNode.Row)
         {
-            run.MoveParty(exitNode.Lane, exitNode.Row);
+            MoveFixtureParty(run.CurrentRoom, exitNode.Lane, exitNode.Row);
         }
 
         var nextRoom = CreateThresholdRoom(depth: run.CurrentDepth + 1);

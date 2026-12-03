@@ -15,12 +15,13 @@ public sealed class InfiniteWayRunGraphTests
         var room = Create();
         Assert.True(room.UsesInfiniteWay);
         Assert.Equal(4, room.AvailableNodes.Count);
+        var arenaStart = (room.Grid.PartyX, room.Grid.PartyY);
         var opening = room.AvailableNodes.First();
         var later = room.Nodes.First(node => node.Row == 1);
         Assert.Throws<DomainException>(() => room.EnterNodeAtPartyPosition(later.Id));
-        Assert.Throws<DomainException>(() => room.MoveParty(1, 1));
         room.EnterNodeAtPartyPosition(opening.Id);
         Assert.Empty(room.AvailableNodes);
+        Assert.Equal(arenaStart, (room.Grid.PartyX, room.Grid.PartyY));
         room.ResolveSelectedNodeEvent();
         room.ReturnToExploration();
         Assert.Equal(3, room.AvailableNodes.Count);

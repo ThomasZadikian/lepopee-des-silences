@@ -33,7 +33,6 @@ vi.mock('../../api/runApi', () => ({
     getRun: vi.fn(),
     resolveCurrentEvent: vi.fn(),
     progressRun: vi.fn(),
-    generateNextNodes: vi.fn(),
     confirmRoomExit: vi.fn(),
     saveAndExitRun: vi.fn(),
     resumeRun: vi.fn(),

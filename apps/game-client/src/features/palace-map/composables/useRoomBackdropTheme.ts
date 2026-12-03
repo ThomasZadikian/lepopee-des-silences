@@ -6,7 +6,7 @@ import { resolveRoomVisual, type RenderTheme } from './useTerrainSprites';
  * Resolves a room's theme into the two things the renderer needs from it: the painted-tile
  * theme (materials, palette, backdrop scenery) and the accent token the UI chrome borrows.
  *
- * The room backdrop used to be seven stacks of CSS gradients declared in TacticalGridMap.vue,
+ * The room backdrop used to be seven stacks of CSS gradients declared in l’interface,
  * nuanced per room by a hue-rotate. It is now painted into the canvas by the tile engine
  * (`drawBackdrop`), which takes the room id as its own seed — so the CSS class table and the
  * hue-drift helper that fed it are gone rather than kept unused.

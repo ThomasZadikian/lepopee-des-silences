@@ -1,3 +1,4 @@
+using Leds.GameEngine.UnitTests.Common.Factories;
 using FluentAssertions;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
@@ -97,44 +98,11 @@ public sealed class RoomGridLifecycleTests
     }
 
     [Fact]
-    public void MoveParty_ShouldMoveWithoutConsumingGlobalBudget()
-    {
-        var room = CreateGridRoom();
-
-        room.MoveParty(1, 0);
-
-        room.Grid!.PartyX.Should().Be(1);
-        room.Grid.PartyY.Should().Be(0);
-        room.Grid.MovementBudgetRemaining.Should().Be(10);
-    }
-
-    [Fact]
-    public void MoveParty_ShouldRemainPossibleRegardlessOfLegacyBudget()
-    {
-        var room = CreateGridRoom(movementBudget: 10);
-        room.MoveParty(4, 3);
-
-        var act = () => room.MoveParty(0, 0);
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void MoveParty_ShouldThrow_WhenTargetOutsideBounds()
-    {
-        var room = CreateGridRoom();
-
-        var act = () => room.MoveParty(10, 10);
-
-        act.Should().Throw<DomainException>();
-    }
-
-    [Fact]
     public void EnterNodeAtPartyPosition_ShouldSelectTheNode_WhenPartyIsOnItsCell()
     {
         var room = CreateGridRoom();
         var itemNode = room.Nodes.Single(n => !n.IsBoss);
-        room.MoveParty(itemNode.Lane, itemNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, itemNode.Lane, itemNode.Row);
 
         room.EnterNodeAtPartyPosition(itemNode.Id);
 
@@ -158,7 +126,7 @@ public sealed class RoomGridLifecycleTests
     {
         var room = CreateGridRoom();
         var itemNode = room.Nodes.Single(n => !n.IsBoss);
-        room.MoveParty(itemNode.Lane, itemNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, itemNode.Lane, itemNode.Row);
         room.EnterNodeAtPartyPosition(itemNode.Id);
 
         room.ResolveSelectedNodeEvent();
@@ -174,7 +142,8 @@ public sealed class RoomGridLifecycleTests
         // resolving it is just another resolved node, same as any other.
         var room = CreateGridRoom();
         var boss = room.Nodes.Single(n => n.IsBoss);
-        room.MoveParty(boss.Lane, boss.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, boss.Lane, boss.Row);
+        room.EnterNodeAtPartyPosition(boss.Id);
 
         room.ResolveSelectedNodeEvent();
 
@@ -186,7 +155,7 @@ public sealed class RoomGridLifecycleTests
     {
         var room = CreateGridRoom();
         var itemNode = room.Nodes.Single(n => !n.IsBoss);
-        room.MoveParty(itemNode.Lane, itemNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, itemNode.Lane, itemNode.Row);
         room.EnterNodeAtPartyPosition(itemNode.Id);
         room.ResolveSelectedNodeEvent();
 
@@ -220,7 +189,7 @@ public sealed class RoomGridLifecycleTests
 
     private static void EnterMoveResolveAndReturn(Room room, MapNode node)
     {
-        room.MoveParty(node.Lane, node.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, node.Lane, node.Row);
         room.EnterNodeAtPartyPosition(node.Id);
         room.ResolveSelectedNodeEvent();
         room.ReturnToExploration();
@@ -234,7 +203,7 @@ public sealed class RoomGridLifecycleTests
         var secondNode = room.Nodes.Where(n => !n.IsBoss).Skip(1).First();
         EnterMoveResolveAndReturn(room, firstNode);
 
-        room.MoveParty(secondNode.Lane, secondNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, secondNode.Lane, secondNode.Row);
         room.EnterNodeAtPartyPosition(secondNode.Id);
         room.ResolveSelectedNodeEvent();
 
@@ -248,25 +217,11 @@ public sealed class RoomGridLifecycleTests
     }
 
     [Fact]
-    public void MoveParty_ShouldStillWork_AfterResolvingASecondNode()
-    {
-        var room = CreateGridRoomWithTwoItemNodes();
-        var firstNode = room.Nodes.First(n => !n.IsBoss);
-        var secondNode = room.Nodes.Where(n => !n.IsBoss).Skip(1).First();
-        EnterMoveResolveAndReturn(room, firstNode);
-        EnterMoveResolveAndReturn(room, secondNode);
-
-        room.State.Should().Be(RoomState.Active);
-        var act = () => room.MoveParty(0, 1);
-        act.Should().NotThrow();
-    }
-
-    [Fact]
     public void ResetProgress_ShouldRestoreGridPositionAndNodeStates()
     {
         var room = CreateGridRoom();
         var itemNode = room.Nodes.Single(n => !n.IsBoss);
-        room.MoveParty(itemNode.Lane, itemNode.Row);
+        TestGameEngineFactory.MoveFixtureParty(room, itemNode.Lane, itemNode.Row);
         room.EnterNodeAtPartyPosition(itemNode.Id);
         room.ResolveSelectedNodeEvent();
 

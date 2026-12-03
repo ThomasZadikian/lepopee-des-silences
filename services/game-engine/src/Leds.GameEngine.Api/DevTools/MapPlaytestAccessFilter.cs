@@ -16,8 +16,6 @@ public sealed class MapPlaytestAccessFilter(
     {
         nameof(RunsController.GetRunById),
         nameof(RunsController.GetCurrentTacticalCombat),
-        nameof(RunsController.MoveParty),
-        nameof(RunsController.AdvanceRoomActors),
         nameof(RunsController.EnterGridNode),
         nameof(RunsController.ResolveCurrentEvent),
         nameof(RunsController.ProgressRun),

@@ -30,6 +30,15 @@ public sealed class MapPlaytestRoomFactoryTests
         room.Grid.DecorAt(1, 0).Should().Be("urn");
         room.Grid.FindPath(3, 0)!.Value.Cost.Should().Be(5);
         room.Nodes.Select(node => node.EventType).Should().BeEquivalentTo([NodeEventType.Exit, NodeEventType.Combat]);
+        room.UsesInfiniteWay.Should().BeTrue();
+        var encounter = room.AvailableNodes.Should().ContainSingle().Subject;
+        encounter.EventType.Should().Be(NodeEventType.Combat);
+        room.EnterNodeAtPartyPosition(encounter.Id);
+        room.Grid.PartyX.Should().Be(Draft.Start!.X);
+        room.Grid.PartyY.Should().Be(Draft.Start.Y);
+        room.ResolveSelectedNodeEvent();
+        room.ReturnToExploration();
+        room.AvailableNodes.Should().ContainSingle(n => n.EventType == NodeEventType.Exit);
     }
 
     [Fact]

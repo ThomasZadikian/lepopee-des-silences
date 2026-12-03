@@ -10,7 +10,7 @@
  * Migration notes
  * ───────────────
  * • `SPRITE_H` grows (130 → 170) because verticals need headroom. Nothing to change in
- *   `TacticalGridMap.vue` / `useTerrainDrawPlan.ts`: both derive their destination rect from
+ *   `ArenaPreview.vue` / `useTerrainDrawPlan.ts`: both derive their destination rect from
  *   `spriteAspectRatio` + `GROUND_ANCHOR_RATIO`.
  * • `SpriteKey.floor` gains OPTIONAL fields (`theme`, `surfaceSeed`, `cliffLeft`, `cliffRight`,
  *   `hidden`, `danger`). Existing call sites keep working unchanged; pass `theme` to get the
@@ -175,7 +175,7 @@ export type SpriteKey =
       kind: 'actor';
       /** Bestiaire ROSTER figure id (e.g. `'majordome'`, `'habitant'`) resolved from a RoomNpc's
        * catalogNpcKey by `roomNpcActorFor`. Never routed through the terrain forge below —
-       * TacticalGridMap.vue resolves it directly via bestiaire.js's getCombatantSprite, exactly
+       * ArenaPreview.vue resolves it directly via bestiaire.js's getCombatantSprite, exactly
        * like `'party'` already does. */
       figureId: string;
       variant: number;

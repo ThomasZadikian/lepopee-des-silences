@@ -78,7 +78,6 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
                 ["PlayerGateway:BaseUrl"] = "http://player.test",
                 ["Outbox:DispatcherEnabled"] = "false",
                 ["DevTools:Enabled"] = "true",
-                ["InfiniteWay:Enabled"] = "false",
                 ["DevTools:Token"] = DevToolsToken
             });
         });

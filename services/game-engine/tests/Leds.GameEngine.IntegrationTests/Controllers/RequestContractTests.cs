@@ -19,7 +19,6 @@ public sealed class RequestContractTests
     {
         AssertRequired(new StartRunRequest(Id), "playerId");
         AssertRequired(new SelectRewardRequest(Id), "choiceId");
-        AssertRequired(new MovePartyRequest(0, 0), "targetX", "targetY");
         AssertRequired(new SwapGroundItemRequest(Id), "heldItemId");
         AssertRequired(new MoveTacticalCombatantRequest(0, 0), "targetX", "targetY");
         AssertRequired(new UseTacticalSkillRequest("skill.basic.guard", 0, 0), "targetX", "targetY");

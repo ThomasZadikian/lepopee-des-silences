@@ -204,7 +204,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var run = Run.StartNew(
             request.PlayerId,
             seed,
-            initialRoom.UsesInfiniteWay ? Room.InfiniteWayLayout : _runGenerator.GeneratorVersion,
+            request.Mode == RunMode.DeveloperMapPlaytest ? Room.InfiniteWayLayout : _runGenerator.GeneratorVersion,
             _runGenerator.MarkovMatrixVersion,
             initialRoom,
             _clock.UtcNow,

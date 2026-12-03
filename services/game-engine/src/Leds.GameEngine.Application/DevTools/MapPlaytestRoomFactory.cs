@@ -48,12 +48,13 @@ public static class MapPlaytestRoomFactory
         var exit = draft.Exit ?? throw new DomainException("Place une sortie.");
         ValidateAnchors(layout, start, exit);
 
-        // Room.Create also applies the production RoomGrid.FindPath check from the start to
-        // both nodes. A blocking encounter may be the only passage to the exit: it is resolvable.
         var room = Room.Create(0, roomType, PalaceRoomState.Neutral, roomType.ToString(), null,
-            CreateNodes(exit, layout.Encounter), draft.Width, draft.Height, 0,
-            start.X, start.Y, "developer.map-playtest", "v1",
+            CreateNodes(layout.Encounter is not null), draft.Width, draft.Height, 0,
+            start.X, start.Y, Room.InfiniteWayLayout, "1",
             layout.Elevations, layout.Obstacles, layout.Floors, layout.Doors, layout.SurfaceOverrides, layout.DecorPlacements);
+        if (room.Grid.FindPath(exit.X, exit.Y) is null ||
+            (layout.Encounter is { } encounter && room.Grid.FindPath(encounter.X, encounter.Y) is null))
+            throw new DomainException("Le départ doit être relié à la sortie et à la rencontre sur le terrain.");
         room.AttachCatalogBinding(new CatalogRoomBinding("developer.map-playtest", name,
             null, null, null, null, null, false));
         return room;
@@ -103,20 +104,15 @@ public static class MapPlaytestRoomFactory
             throw new DomainException("Le départ, la sortie et la rencontre doivent être sur des cases distinctes.");
     }
 
-    private static List<MapNode> CreateNodes(MapPlaytestPoint exit, MapPlaytestPoint? encounter)
+    private static IReadOnlyCollection<MapNode> CreateNodes(bool hasEncounter)
     {
-        var nodes = new List<MapNode>
-        {
-            MapNode.Create(NodeEventType.Exit, 0, "standard", exit.Y, exit.X, [],
-                exitDestinationDisplayName: "Fin du test")
-        };
-        if (encounter is not null)
-        {
-            nodes.Add(MapNode.Create(NodeEventType.Combat, 15, "standard", encounter.Y, encounter.X, [],
-                combatRiskTier: RiskTier.Tendu, dangerTell: DangerTell.Tracks, contactBehavior: ContactBehavior.Blocking));
-        }
+        if (!hasEncounter)
+            return [MapNode.Create(NodeEventType.Exit, 0, "exit", 0, 1, [], exitDestinationDisplayName: "Fin du test")];
 
-        return nodes;
+        var encounter = MapNode.Create(NodeEventType.Combat, 15, "standard", 0, 1, [],
+            combatRiskTier: RiskTier.Tendu);
+        return [encounter, MapNode.Create(NodeEventType.Exit, 0, "exit", 1, 1, [encounter.Id],
+            exitDestinationDisplayName: "Fin du test")];
     }
 
     private sealed class MapLayout

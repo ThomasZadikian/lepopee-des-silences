@@ -97,7 +97,7 @@ export const DEFAULT_ZOOM = 1;
 
 export type CameraParams = {
   /** Grid-space focus point the camera centers on — fractional so it can sit mid-step during
-   * party movement, in lockstep with usePartyTokenPath's own animated coordinates. */
+   * party movement, in sync with the animation coordinates. */
   camX: number;
   camY: number;
   /** Multiplier on BASE_TILE_PX. 1 = default scale. */
@@ -238,7 +238,7 @@ export type ScreenToCellInput = {
 /**
  * Inverse of what's actually PAINTED, not of the flat projection: a tile at elevation > 0 is
  * drawn shifted up on screen by its own lift (see useTerrainSprites' diamondCenterY /
- * TacticalGridMap's elevationLiftPx) while `projectToScreen`/`unprojectFromScreen` only know
+ * terrain tactique's elevationLiftPx) while `projectToScreen`/`unprojectFromScreen` only know
  * about the flat, elevation-0 grid. Using the flat inverse for click hit-testing meant an
  * elevated tile could only be clicked by aiming at its unlifted footprint — visibly offset
  * below where the tile is actually drawn. This tests each cell's real lifted top-face diamond
@@ -263,7 +263,7 @@ function hitTestCells(
 ): Cell | null {
   if (isoUnitX === 0) return null;
 
-  // Mirrors TacticalGridMap's spriteDest/elevationLiftPx exactly (destW/destH/lift scale) —
+  // Mirrors terrain tactique's spriteDest/elevationLiftPx exactly (destW/destH/lift scale) —
   // kept in lockstep by formula here rather than threaded through as extra parameters, since
   // every one of these is fully derived from isoUnitX and the fixed sprite constants.
   const { BASE_TILE_W, BASE_TILE_H, BASE_STEP_PX, SPRITE_H } = TERRAIN_SPRITE_CONSTANTS;
@@ -421,7 +421,7 @@ export type BuildDrawPlanInput = {
   /** Resolves a node's own tint (see NODE_TILE_TONE), 'neutral' for unmapped types. */
   nodeTintFor: (node: NodeDto) => FloorTint;
   /** The party's current (possibly mid-step-animation) cell — always integer grid
-   * coordinates, see usePartyTokenPath. Null before a grid exists. */
+   * coordinates. Null before a grid exists. */
   party: { x: number; y: number } | null;
   /** Positioned, physically-present NPCs (RoomDto.roomNpcs) — painted as bestiaire figures via
    * roomNpcActorFor, same depth layer as the party since they are creatures standing on their
@@ -454,7 +454,7 @@ export type BuildDrawPlanInput = {
    * own diamond at its own elevation. Null when the pointer is off the board. */
   hoveredCell?: { x: number; y: number } | null;
   /** When present, every position in this plan is projected through the camera (see
-   * useCamera.ts) instead of the fit-to-canvas grid projection. Absent means today's behavior:
+   * camera projection) instead of the fit-to-canvas grid projection. Absent means today's behavior:
    * the whole grid scaled to fit the canvas, centered on its own middle. */
   camera?: CameraParams;
   /** Restricts which cells are even considered, before any per-cell work (sprite key
@@ -622,7 +622,7 @@ export function buildDrawPlan(input: BuildDrawPlanInput): DrawPlanEntry[] {
     });
   }
 
-  // A sub-room's threshold (PartitionSubRooms) — the one cell of its ring left open. Painted as
+  // A sub-room's threshold (décor édité) — the one cell of its ring left open. Painted as
   // a literal doorway so the partition actually reads as "a chamber behind a door" rather than
   // as an arbitrary gap in the wall.
   if (input.doorCells) {

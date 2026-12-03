@@ -417,11 +417,9 @@ public sealed class DevToolsEndpointTests
 
         var root = $"/api/v2/runs/{second.Id}";
         var exitNode = second.CurrentRoom.Nodes.Single(node => node.Type == "Exit");
-        using var premature = await client.PostAsync($"{root}/nodes/{exitNode.Id}/exit", null);
-        premature.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        using var moved = await client.PostAsJsonAsync($"{root}/party/move", new { TargetX = 3, TargetY = 0 });
-        moved.StatusCode.Should().Be(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync());
+        second.CurrentRoom.AvailableNodes.Should().ContainSingle(node => node.Id == exitNode.Id);
+        using var removedMovement = await client.PostAsJsonAsync($"{root}/party/move", new { TargetX = 3, TargetY = 0 });
+        removedMovement.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var finished = await client.PostAsync($"{root}/nodes/{exitNode.Id}/exit", null);
         finished.StatusCode.Should().Be(HttpStatusCode.OK, await finished.Content.ReadAsStringAsync());
         var result = (await finished.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;

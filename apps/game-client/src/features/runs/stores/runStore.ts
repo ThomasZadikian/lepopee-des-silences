@@ -10,15 +10,10 @@ import {
 import { runApi } from '../api/runApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
 import { combatApi } from '../../combat/api/combatApi';
-import {
-  partyWalkDurationMs,
-  prefersReducedMotion,
-} from '../../palace-map/composables/usePartyTokenPath';
 import { getAccessToken, getAuthenticatedAccountId } from '../../account/authSession';
 import { getSelectedCharacterId } from '../../account/selectedCharacter';
 import {
   unwrapRunResponse,
-  type ActorAdvanceMode,
   type NarrativeFragmentDto,
   type NpcDialogueViewDto,
   type PermanentItemCandidateDto,
@@ -47,11 +42,6 @@ export function getActivePlayerId(): string {
 
 const SUSPENDED_RUN_KEY = 'rpg:suspended_run_id';
 
-// Matches TacticalGridMap's actor interpolation. The per-actor stagger prevents a whole room
-// from moving on the same frame while keeping one logical tick compact.
-const ACTOR_STEP_MS = 420;
-const ACTOR_STAGGER_MS = 70;
-
 function getSuspendedRunId(): string | null {
   try { return localStorage.getItem(SUSPENDED_RUN_KEY); } catch { return null; }
 }
@@ -62,11 +52,6 @@ function setSuspendedRunId(runId: string): void {
 
 function clearSuspendedRunId(): void {
   try { localStorage.removeItem(SUSPENDED_RUN_KEY); } catch {}
-}
-
-/** Resolves after `ms`, and immediately when there is nothing to wait for. */
-function delay(ms: number): Promise<void> {
-  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
 export const useRunStore = defineStore('run', () => {
@@ -80,7 +65,6 @@ export const useRunStore = defineStore('run', () => {
   const npcDialogue = ref<NpcDialogueViewDto | null>(null);
   const npcDialogueEchoes = ref<NarrativeFragmentDto[]>([]);
   const npcDialogueEnded = ref(false);
-  const activeRoomNpcId = ref<string | null>(null);
   const lastChoiceResult = ref<CurrentEventChoiceResultDto | null>(null);
 
   const isConfirmingRoomExit = ref(false);
@@ -101,8 +85,6 @@ export const useRunStore = defineStore('run', () => {
   const runActionError = ref<string | null>(null);
   const groundPickupNotice = ref<string | null>(null);
   const pendingGroundPickupIds = ref<string[]>([]);
-  const actorsAdvancing = ref(false);
-  const actorInteractionNotice = ref<string | null>(null);
 
   const isLoading = ref(false);
   const error = ref<string | null>(null);
@@ -183,7 +165,6 @@ export const useRunStore = defineStore('run', () => {
     npcDialogue.value = null;
     npcDialogueEchoes.value = [];
     npcDialogueEnded.value = false;
-    activeRoomNpcId.value = null;
   }
 
   async function execute(action: () => Promise<void>) {
@@ -279,103 +260,9 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  // -------------------------------------------------------------------------
-  // Tactical grid exploration
-  // -------------------------------------------------------------------------
-
-  async function movePartyTo(x: number, y: number, plannedSteps = 0) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const before = currentRun.value!.currentRoom?.grid;
-      const from = { x: before?.partyX ?? 0, y: before?.partyY ?? 0 };
-
-      const response = await runApi.moveParty(currentRun.value!.id, x, y);
-      currentRun.value = unwrapRunResponse(response);
-      pendingGroundPickupIds.value = response.blockedItemIds;
-      groundPickupNotice.value = response.blockedItemIds.length > 0
-        ? 'Besace pleine : choisissez l’objet à conserver.'
-        : response.collectedItemIds.length > 0
-          ? `${response.collectedItemIds.length} objet${response.collectedItemIds.length > 1 ? 's' : ''} ramassé${response.collectedItemIds.length > 1 ? 's' : ''}.`
-          : null;
-
-      // Walking onto a contact node selects it server-side mid-move (an ambush does not wait
-      // to be clicked), which leaves the room in NodeSelected exactly like enterGridNode does.
-      // Without resolving it here the event never fires and the next move is refused by the
-      // domain guard — the room would simply appear stuck.
-      const after = currentRun.value.currentRoom.grid;
-      const walkDuration = plannedSteps > 0
-        ? partyWalkDurationMs(0, 0, plannedSteps, 0)
-        : partyWalkDurationMs(from.x, from.y, after?.partyX ?? from.x, after?.partyY ?? from.y);
-
-      if (currentRun.value?.currentRoom?.state === 'NodeSelected') {
-        // Let the party actually walk there first. Resolving immediately swaps the board out
-        // for the event screen before the token has moved a single frame, so an ambush read as
-        // a teleport onto the thing that sprang it — losing the approach, which is the only
-        // part of a contact node the player gets to watch.
-        // Step count from the board when it has one: a route that detours around a wall is
-        // longer than the straight-line distance, and waiting only the latter would fire the
-        // event while the party is still walking.
-        await delay(walkDuration);
-      } else {
-        // Neutral NPCs remain frozen for the whole party animation. Hostiles then receive one
-        // reaction step so repeatedly clicking movement cannot permanently freeze pursuit.
-        await delay(walkDuration);
-        await advanceRoomActors('HostilesOnly');
-      }
-
-      await resolveSelectedNodeIfAny();
-    });
-  }
-
-  async function advanceRoomActors(mode: ActorAdvanceMode = 'All') {
-    if (!currentRun.value || actorsAdvancing.value) return;
-    if (currentRun.value.currentRoom?.state !== 'Active') return;
-
-    actorsAdvancing.value = true;
-    try {
-      const response = await runApi.advanceRoomActors(currentRun.value.id, mode);
-      currentRun.value = response.run;
-      const duration = response.movements.length === 0 || prefersReducedMotion()
-        ? 0
-        : ACTOR_STEP_MS + ((response.movements.length - 1) * ACTOR_STAGGER_MS);
-      await delay(duration);
-      await resolveSelectedNodeIfAny();
-    } catch (caught) {
-      error.value = caught instanceof Error
-        ? caught.message
-        : 'Le déplacement des acteurs a échoué.';
-    } finally {
-      actorsAdvancing.value = false;
-    }
-  }
-
-  async function interactWithRoomNpc(roomNpcId: string) {
-    if (!currentRun.value || actorsAdvancing.value) return;
-
-    await execute(async () => {
-      const response = await runApi.interactWithRoomNpc(currentRun.value!.id, roomNpcId);
-      currentRun.value = response.run;
-      resetNpcDialogue();
-      if (response.npcDialogue) {
-        activeRoomNpcId.value = roomNpcId;
-        npcDialogue.value = response.npcDialogue;
-        npcDialogueEnded.value = !response.npcDialogue.encounterActive;
-      }
-      actorInteractionNotice.value = response.localRuleNotices
-        .map(notice => notice.message || notice.ruleName)
-        .filter(Boolean)
-        .join(' · ') || 'Le personnage vous accorde son attention.';
-      const displayedNotice = actorInteractionNotice.value;
-      globalThis.setTimeout(() => {
-        if (actorInteractionNotice.value === displayedNotice) actorInteractionNotice.value = null;
-      }, 3500);
-    });
-  }
-
   function inspectInfiniteWayGroundItem(groundItemId: string) {
     const room = currentRun.value?.currentRoom;
-    if (room?.layoutTemplateKey !== 'infinite-way-v1' || room.state !== 'Active'
+    if (room?.state !== 'Active'
       || !room.grid?.groundItems?.some(item => item.id === groundItemId)) return;
     if (!pendingGroundPickupIds.value.includes(groundItemId))
       pendingGroundPickupIds.value = [...pendingGroundPickupIds.value, groundItemId];
@@ -407,16 +294,8 @@ export const useRunStore = defineStore('run', () => {
       : 'Objet laissé au sol.';
   }
 
-  /** Turns a server-side node selection into an actual outcome. Shared by every path that can
-   * leave the room in NodeSelected: entering deliberately, challenging the boss remotely, or
-   * stepping onto a node that triggers on contact. */
   async function resolveSelectedNodeIfAny() {
     if (currentRun.value?.currentRoom?.state !== 'NodeSelected') return;
-    // A combat deliberately keeps its source node selected until victory/defeat resolves it.
-    // Hostile pursuit is resolved inside advanceRoomActors(), then movePartyTo() reaches this
-    // helper once more after the reaction step. Without this guard that second pass asks the
-    // server to start the same encounter again, receives "combat already active", and leaves
-    // the exploration UI looking frozen at the moment of contact.
     if (currentRun.value.activeCombatId) {
       const tactical = useTacticalCombatStore();
       if (tactical.combat?.id !== currentRun.value.activeCombatId) {
@@ -453,22 +332,6 @@ export const useRunStore = defineStore('run', () => {
     await refreshPendingRewardIfNeeded();
   }
 
-  /** Searches around the party for hidden nodes. Optimistic like every other grid action:
-   * the domain rejects it when there is nothing to find
-   * and the message surfaces through `error`. */
-  async function searchParty() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.searchParty(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
-  // Entering a grid node only *selects* it server-side; resolving it into an outcome is a
-  // separate step, so we chain the resolve call
-  // immediately after. Without this, the room stays in NodeSelected forever and the
-  // next move/action is rejected by the domain guard ("Room is not waiting for party movement.").
   async function enterGridNode(nodeId: string) {
     if (!currentRun.value) return;
 
@@ -652,18 +515,6 @@ export const useRunStore = defineStore('run', () => {
       lastOutcome.value = null;
       resetNpcDialogue();
 
-      await refreshPendingRewardIfNeeded();
-    });
-  }
-
-  async function generateNextNodes() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.generateNextNodes(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-      lastOutcome.value = null;
-      resetNpcDialogue();
       await refreshPendingRewardIfNeeded();
     });
   }
@@ -1024,16 +875,10 @@ export const useRunStore = defineStore('run', () => {
     if (!currentRun.value) return;
 
     await execute(async () => {
-      const response = activeRoomNpcId.value
-        ? await runApi.chooseRoomNpcDialogueChoice(
-            currentRun.value!.id,
-            activeRoomNpcId.value,
-            choiceId,
-          )
-        : await eventChoiceApi.chooseCurrentEventOption(
-            currentRun.value!.id,
-            { choiceId, optionId: choiceId, eventChoiceId: choiceId },
-          );
+      const response = await eventChoiceApi.chooseCurrentEventOption(
+        currentRun.value!.id,
+        { choiceId, optionId: choiceId, eventChoiceId: choiceId },
+      );
 
       const run = unwrapRunFromEventChoiceResponse(response);
       const choiceResult = unwrapChoiceResultFromEventChoiceResponse(response);
@@ -1062,9 +907,8 @@ export const useRunStore = defineStore('run', () => {
   }
 
   async function continueAfterNpcDialogue() {
-    const wasRoomActorDialogue = activeRoomNpcId.value !== null;
     resetNpcDialogue();
-    if (!wasRoomActorDialogue) await progressRun();
+    await progressRun();
   }
 
   // -------------------------------------------------------------------------
@@ -1100,9 +944,7 @@ export const useRunStore = defineStore('run', () => {
     isRunDefeat,
     gameplayPhase,
     isLoading,
-    actorsAdvancing,
     error,
-    actorInteractionNotice,
     permanentItemCandidates,
     isPermanentItemSelectionResolved,
     isLoadingPermanentItemCandidates,
@@ -1114,7 +956,6 @@ export const useRunStore = defineStore('run', () => {
     resetDeveloperSandbox,
     loadRun,
     progressRun,
-    generateNextNodes,
     loadPendingReward,
     selectReward,
     handleCombatCompleted,
@@ -1132,13 +973,9 @@ export const useRunStore = defineStore('run', () => {
     removePalaceLaw,
     wagerNode,
     setRoomRiskTier,
-    movePartyTo,
-    advanceRoomActors,
-    interactWithRoomNpc,
     swapGroundItem,
     keepInventoryForGroundItem,
     inspectInfiniteWayGroundItem,
-    searchParty,
     enterGridNode,
     useCaliceInfini,
     syncPartySkills,

@@ -249,7 +249,7 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
     {
         var (run, combatNode) = await StartRunWithCombatNodeAsync();
         var runId = run.Id;
-        await MovePartyToNodeAsync(runId, combatNode);
+        await EnterNodeAsync(runId, combatNode);
 
         var response = await _client.GetAsync($"/api/v2/runs/{runId}");
 

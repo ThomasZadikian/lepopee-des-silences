@@ -261,41 +261,6 @@ export type RunItemDto = {
   equipSlot?: string | null;
 };
 
-export type MovePartyResponse = {
-  run: RunDto;
-  collectedItemIds: string[];
-  blockedItemIds: string[];
-};
-
-export type ActorAdvanceMode = 'All' | 'HostilesOnly';
-
-export type ActorMovementDto = {
-  actorId: string;
-  actorKind: 'Npc' | 'Enemy';
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
-};
-
-export type AdvanceRoomActorsResponse = {
-  run: RunDto;
-  movements: ActorMovementDto[];
-  triggeredNodeId?: string | null;
-};
-
-export type InteractWithRoomNpcResponse = {
-  run: RunDto;
-  actor: RoomNpcDto;
-  npcDialogue?: NpcDialogueViewDto | null;
-  localRuleNotices: {
-    ruleKey: string;
-    ruleName: string;
-    outcome: string;
-    message?: string | null;
-  }[];
-};
-
 export type SwapGroundItemResponse = {
   run: RunDto;
 };
@@ -438,7 +403,6 @@ export type StartRunResponse = RunResponse;
 
 export type GetOpenRunResponse = { run: RunDto | null };
 
-export type GenerateNextNodesResponse = RunResponse;
 
 function isRunDto(value: unknown): value is RunDto {
   return (

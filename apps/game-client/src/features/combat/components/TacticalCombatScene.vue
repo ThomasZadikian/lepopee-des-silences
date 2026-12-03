@@ -432,7 +432,7 @@ function elevationLiftPx(level: number): number {
 const FIGURE_BASE_OFFSET = 4 / TERRAIN_SPRITE_CONSTANTS.SPRITE_H; // 4/170 ≈ 0.0235
 
 // ── Backdrop : peint, mis en cache ──────────────────────────────────────────
-// Identique au cache de TacticalGridMap : le backdrop est la chose la plus chère peinte par
+// Identique au cache de terrain tactique : le backdrop est la chose la plus chère peinte par
 // frame ET celle dont le contenu ne bouge presque pas, donc on le cuit hors-écran et on le
 // re-blitte — invalidé au redimensionnement ou au changement de salle, jamais par frame.
 const backdropCache = { canvas: null as HTMLCanvasElement | null, key: '' };

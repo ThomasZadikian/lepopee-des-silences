@@ -16,7 +16,6 @@ const lifecycleError = computed(() => runStore.runActionError || runStore.error)
 
 onMounted(() => runStore.loadResumableRun());
 
-const showPrototype = import.meta.env.DEV;
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
@@ -120,10 +119,6 @@ const TOTAL_ROOMS = 27;
           <span class="threshold-link__label">Nouvelle traversée</span>
         </button>
 
-        <RouterLink v-if="showPrototype" class="threshold-link" :to="{ name: 'infinite-way' }">
-          <span class="threshold-link__glyph">⌘</span>
-          <span class="threshold-link__label">Infinite Way · Prototype</span>
-        </RouterLink>
       </div>
 
       <div v-if="resumableRun" class="threshold-info">

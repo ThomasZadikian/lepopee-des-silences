@@ -1,4 +1,4 @@
-# Atelier de cartes V1
+# Atelier de terrains tactiques
 
 ## Entrer dans l’atelier
 
@@ -18,14 +18,13 @@ Développeur ou Administrateur, puis ouvrir **Île des développeurs → Atelier
   enregistré dans ce navigateur pour le personnage sélectionné. **Exporter le JSON** sert
   à le sauvegarder ailleurs ou à l’importer dans une autre session.
 - **Jouer la salle** valide le départ, les cases franchissables, l’accès à l’éventuelle
-  rencontre et à la sortie, puis crée une partie d’essai indépendante. La sortie
-  termine l’essai sur place. **Retour à l’atelier** retrouve le brouillon.
+  rencontre et à la sortie, puis crée une traversée Infinite Way indépendante. La rencontre, si présente, se joue sur le terrain dessiné. Son nœud mène à **Fin du test**, qui termine l’essai sur place. **Retour à l’atelier** retrouve le brouillon.
 
 ## Frontières
 
-Le Game Engine reconstruit la salle avec ses règles de grille et contrôle les données
+Le Game Engine reconstruit le terrain de combat et contrôle les données
 invalides côté serveur, indépendamment de l’aperçu. Chaque compte a son essai de carte
 actif ; un nouveau brouillon valide remplace uniquement cet essai. La partie normale et
-le bac à sable développeur classique ne sont pas modifiés. Les résultats d’un combat
+le bac à sable développeur gardent leurs propres parties. Les résultats d’un combat
 d’essai ne font pas progresser le profil. Aucun brouillon n’écrit dans le catalogue ;
 la publication et l’enchaînement de plusieurs salles ne font pas partie de cette version.
