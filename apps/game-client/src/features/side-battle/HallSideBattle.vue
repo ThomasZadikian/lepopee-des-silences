@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
           <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
           <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
             {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
-          <span v-if="isLive && fighter.hp && (fighter.guard || fighter.mana != null)" class="rank-tag">
+          <span v-if="isLive && fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
         </div>
@@ -651,14 +651,17 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .trajectory-light { stroke:var(--coral); stroke-width:2.6; stroke-dasharray:6 6; animation:trace 1.6s linear infinite }
 @keyframes trace { to { stroke-dashoffset:-24 } }
 .fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
-  border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:6px; padding:4px 8px; white-space:nowrap; font-size:12px }
-.fighter.clay,.fighter.mask,.fighter.wayfinder { font-size:11px; padding:3px 6px }
+  display:grid; gap:3px; box-sizing:border-box; min-width:90px; max-width:clamp(124px,12vw,166px);
+  border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:7px; padding:6px 10px;
+  font-size:12px; line-height:1.2 }
+.fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
-  text-transform:uppercase; color:#b8dfdc; line-height:1 }
+  text-transform:uppercase; color:#b8dfdc; line-height:1.2 }
+.fighter-resources { font-size:10px; line-height:1.2; color:#b8dfdc }
 .rank-tag[data-rank="front"] { color:#ffe19b }
 .rank-tag[data-rank="back"] { color:#e1c0ff }
 .fighter.unreachable { border-color:#adb2b4; background:#262e36ed; color:#e3e7e8 }
-.fighter.unreachable .rank-tag { color:#c7ccd0 }
+.fighter.unreachable :is(.rank-tag,.fighter-resources) { color:#c7ccd0 }
 .silhouette.unreachable { filter:grayscale(1) }
 .targets .range-note { color:#d5c9c4; letter-spacing:0; text-transform:none; font-size:10px }
 .rank-menu button:disabled { opacity:.62; cursor:default }
@@ -666,8 +669,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
 .fighter.threatened { border-color:var(--coral) }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
-.fighter-life { display:flex; align-items:center; gap:5px; margin-top:1px; min-width:62px }
-.fighter meter { width:100%; min-width:33px; height:8px; accent-color:var(--cyan) }
+.fighter-life { display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.fighter meter { flex:1; min-width:32px; width:0; height:9px; accent-color:var(--cyan) }
 .ground-ring { position:absolute; width:clamp(35px,8vw,95px); height:19px; transform:translate(-50%,-50%); z-index:2; pointer-events:none;
   border:2px solid var(--cyan); border-radius:50%; box-shadow:0 0 14px #76ffeea9 }
 .ground-ring.warning { border-color:var(--coral); box-shadow:0 0 15px #fd6f6287 }
