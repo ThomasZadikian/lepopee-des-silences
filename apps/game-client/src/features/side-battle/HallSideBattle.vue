@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
+import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
 import type { BattleAnchors, createSideBattleScene } from './scene';
 
-const props = defineProps<{ motion: boolean }>();
+const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string }>(), { returnLabel: 'Retour au graphe' });
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
@@ -128,21 +129,21 @@ onBeforeUnmount(() => {
       </svg>
       <template v-if="!hasScene">
         <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp }]"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }" viewBox="0 0 85 115" aria-hidden="true">
-          <ellipse cx="42" cy="107" rx="33" ry="5" fill="#123548" opacity=".66" />
-          <template v-if="fighter.side === 'ally'">
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }"
+          :viewBox="fighter.id === 'pilgrim' ? '-1.75 -2.25 2.8 2.3' : fighter.id === 'watcher' ? '-1.9 -3.2 4.2 3.25' : '0 0 85 115'"
+          aria-hidden="true">
+          <template v-if="fighter.id === 'pilgrim' || fighter.id === 'watcher'">
+            <path v-for="layer in (fighter.id === 'pilgrim' ? pilgrimProfile : watcherProfile)" :key="layer.name"
+              :d="asSvgPath(layer)" :fill="layer.color" />
+          </template>
+          <template v-else>
+            <ellipse cx="42" cy="107" rx="33" ry="5" fill="#123548" opacity=".66" />
             <path d="m27 78 12-4 3 28H24zm18 0 13-1 6 25H48z" fill="#26223a"/>
             <path d="m31 39 23 1 12 51-51-1zM31 39 3 70l12 15z" fill="currentColor" />
             <path d="M30 33Q26 10 46 12Q66 14 60 35L47 44Z" fill="currentColor" />
             <path d="M49 22 61 24 59 35 48 36Z" fill="#ffca99" />
             <path v-if="fighter.id === 'guardian'" d="m52 45 26 6-4 24-22 20-16-22-3-22Z" fill="#ad4831" stroke="#ffcd84" stroke-width="3"/>
-            <path v-else-if="fighter.id === 'scribe'" d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
-            <path v-else d="M63 63h15l4 24H59z" fill="#ffe480" stroke="#925735" stroke-width="3"/>
-          </template>
-          <template v-else>
-            <path d="m8 74 9-28 18 2 6-25 16 6 8-11 13 40-6 44H61L56 80 37 75 29 101H12l13-52Z" fill="#2b183d"/>
-            <path d="m47 27 12 25 8-34 7 37-6 33-16-26-16 5 8-21z" fill="#7944a9"/>
-            <path d="m14 50 7-6 7 7-7 9zM54 46l6-14 4 22-10 13z" fill="#fb5c67"/>
+            <path v-else d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
           </template>
         </svg>
       </template>
@@ -178,7 +179,7 @@ onBeforeUnmount(() => {
         <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
           :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ icons[fighter.id] }}</b>{{ fighter.name }}</span>
       </div>
-      <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>Retour au graphe</span></button>
+      <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>{{ returnLabel }}</span></button>
     </header>
 
     <section class="hud" aria-label="Actions du combat">
@@ -272,7 +273,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .ground-ring span { position:absolute; bottom:14px; right:-8px; padding:0 6px; background:#153f55; color:var(--gold);
   border:1px solid var(--gold); border-radius:7px; font-size:22px; line-height:1 }
 .silhouette { position:absolute; transform:translate(-50%,-100%); width:clamp(58px,10vw,145px); color:#eda137; z-index:1 }
-.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { width:clamp(106px,21vw,290px) }
+.silhouette.pilgrim { width:clamp(83px,15vw,218px) }.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { width:clamp(106px,21vw,290px) }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
 .commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;

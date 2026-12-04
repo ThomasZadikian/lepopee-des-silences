@@ -18,7 +18,7 @@ const motion = ref(true);
 const HallSideBattle = defineAsyncComponent(() => import('../side-battle/HallSideBattle.vue'));
 const prototypeOpen = ref(false);
 const prototypeTrigger = ref<HTMLButtonElement>();
-const canTestPrototype = computed(() => import.meta.env.DEV && props.room.catalogRoomKey === 'room.halldentree');
+const canTestPrototype = computed(() => props.room.catalogRoomKey === 'room.halldentree');
 function closePrototype() {
   prototypeOpen.value = false;
   void nextTick(() => prototypeTrigger.value?.focus());

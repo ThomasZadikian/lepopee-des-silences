@@ -1,7 +1,8 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry,
-  DoubleSide, Mesh, MeshStandardMaterial, TorusGeometry, type Material,
+  DoubleSide, ExtrudeGeometry, Mesh, MeshStandardMaterial, Shape, TorusGeometry, type Material,
 } from 'three';
+import { pilgrimProfile, watcherProfile } from './figureProfiles';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 
 type Vec = [number, number, number];
@@ -41,32 +42,30 @@ export function makeConstellationArt() {
   }
   function figure(id: string) {
     const g = new Group();
-    // Allies are deliberately authored in profile, facing +X.
-    if (id === 'veilleur-tapis') {
-      part(g, 'stone', '#251439', [.22, 1.48, -.04], [1.46, 1.45, .96], -.37);
-      part(g, 'stone', '#4e2275', [.76, 1.12, -.18], [1.08, 1.12, .95], -.36);
-      part(g, 'stone', '#27152d', [-.47, 1.42, .07], [.84, .93, .73], .24);
-      part(g, 'stone', '#fc4658', [-.65, 1.56, .46], [.14, .23, .046], 0, true);
-      part(g, 'ring', '#ef5064', [-.47, 1.55, .46], [.25, .25, .25], 0, true);
-      for (const [x, z] of [[-.62, .4], [.98, -.28]] as const) {
-        part(g, 'rod', '#301744', [x, .62, z], [.28, 1.29, .3], x < 0 ? -.38 : .34);
-        part(g, 'stone', '#211833', [x - .19, .13, z], [.64, .25, .43]);
-        part(g, 'cone', '#fd6654', [x - .61, .10, z + .08], [.15, .31, .12], -1.11);
+    if (id === 'porteur' || id === 'veilleur-tapis') {
+      const relief = id === 'porteur' ? pilgrimProfile : watcherProfile;
+      for (const layer of relief) {
+        const profile = new Shape();
+        layer.outline.forEach(([x, y], i) => i ? profile.lineTo(x, y) : profile.moveTo(x, y));
+        profile.closePath();
+        const bevel = Math.min(layer.depth * .19, .051);
+        const geometry = new ExtrudeGeometry(profile, {
+          depth: layer.depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1,
+        });
+        shapes.push(geometry);
+        const mesh = new Mesh(geometry, paint(layer.color, layer.glow));
+        mesh.name = layer.name;
+        mesh.position.z = layer.z;
+        g.add(mesh);
       }
-      for (let i = 0; i < 4; i++) {
-        const x = .02 + i * .29;
-        part(g, 'cone', i % 2 ? '#f74960' : '#aa5df2', [x, 2.26 - i * .1, -.02],
-          [.38, .77, .31], -.69 + i * .08);
-        facets(g, [x, 1.84, .36, x + .24, 1.95, .53, x + .08, .74 + i * .14, .60],
-          i % 2 ? '#df3563' : '#7b47c0');
-      }
-      part(g, 'cone', '#45215b', [-.94, 1.86, .02], [.22, .82, .25], .51);
-    } else {
-      const pilgrim = id === 'porteur';
+      applyCelLighting(g);
+      return g;
+    }
+    {
       const sentinel = id === 'mane';
-      const main = pilgrim ? '#f6ab30' : sentinel ? '#d95b48' : '#a66de1';
-      const light = pilgrim ? '#ffd16a' : sentinel ? '#e78155' : '#d9acf4';
-      const shade = pilgrim ? '#84522c' : sentinel ? '#813730' : '#563680';
+      const main = sentinel ? '#d95b48' : '#a66de1';
+      const light = sentinel ? '#e78155' : '#d9acf4';
+      const shade = sentinel ? '#813730' : '#563680';
       for (const side of [-1, 1]) {
         const x = side * .14;
         part(g, 'rod', '#34283e', [x, .34, side * .13], [.19, .65, .21], -side * .14);
@@ -80,15 +79,7 @@ export function makeConstellationArt() {
       part(g, 'stone', '#f0af82', [.19, 1.64, .05], [.33, .38, .38]);
       part(g, 'box', '#331e28', [.265, 1.72, .215], [.076, .028, .013]);
       facets(g, [-.15, 1.43, .22, -.53, .57, .32, -.74, .62, -.20, -.15, 1.43, .22, -.74, .62, -.20, -.18, 1.46, -.24], main);
-      if (pilgrim) {
-        part(g, 'stone', main, [0, 1.76, 0], [.70, .56, .58], -.26);
-        part(g, 'stone', '#342031', [.21, 1.64, .10], [.41, .32, .35]);
-        part(g, 'cone', light, [-.30, 1.39, .03], [.83, .25, .58], -.87);
-        part(g, 'rod', '#412d33', [.47, .80, .24], [.065, .74, .067], -.27);
-        part(g, 'box', '#4d3025', [.59, .54, .26], [.29, .43, .28]);
-        part(g, 'box', '#ffdf71', [.59, .55, .408], [.19, .29, .025], 0, true);
-        part(g, 'box', '#b27230', [.59, .60, .426], [.21, .044, .014], -.75);
-      } else if (sentinel) {
+      if (sentinel) {
         part(g, 'stone', shade, [-.12, 1.79, 0], [.47, .31, .48], -.21);
         part(g, 'stone', light, [-.06, 1.38, .21], [.57, .27, .33]);
         const shield: number[] = [.37,1.33,.36, .86,1.20,.36, .78,.65,.36, .37,.25,.36,

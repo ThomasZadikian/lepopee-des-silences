@@ -11,8 +11,8 @@ export function fighterPosition(fighters: Fighter[], fighter: Fighter) {
   const side = fighters.filter(other => other.side === fighter.side);
   const index = side.findIndex(other => other.id === fighter.id);
   return fighter.side === 'ally'
-    ? { x: -2.04 - index * 1.37, z: (index - 1) * -.23 }
-    : { x: 3.75 + index * .92, z: index * -.30 };
+    ? { x: ([-.88, -3.47, -5.18][index] ?? (-5.18 - (index - 2) * 1.35)), z: (index - 1) * -.23 }
+    : { x: 3.42 + index * .92, z: index * -.30 };
 }
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void) {
@@ -44,7 +44,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const point = new Vector3();
     for (const f of fighters) {
       const { x, z } = fighterPosition(fighters, f);
-      point.set(x, f.side === 'ally' ? 2.12 : 3.44, z).project(camera);
+      point.set(x, f.side === 'enemy' ? 3.9 : f.id === 'pilgrim' ? 2.31 : 2.12, z).project(camera);
       positions[f.id] = { x: (point.x + 1) * 50, y: (1 - point.y) * 50,
         feet: (1 - point.set(x, .05, z).project(camera).y) * 50 };
     }
@@ -87,7 +87,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       }
       figure.position.set(x, fighter.hp ? 0 : .28, z);
       figure.rotation.set(0, fighter.side === 'ally' ? -.06 : .04, fighter.hp ? 0 : -Math.PI / 2.6);
-      figure.scale.setScalar(fighter.side === 'enemy' ? 1.22 : 1);
+      figure.scale.setScalar(fighter.side === 'enemy' ? 1.18 : 1);
     }
     project();
     const last = battle.last;

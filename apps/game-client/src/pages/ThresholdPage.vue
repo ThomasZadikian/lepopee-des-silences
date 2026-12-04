@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
@@ -19,6 +19,25 @@ onMounted(() => runStore.loadResumableRun());
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
+const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue'));
+const prototypeOpen = ref(false);
+const prototypeMotion = ref(false);
+const prototypeTrigger = ref<HTMLButtonElement>();
+
+function openPrototype() {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  prototypeMotion.value = !reduced;
+  try {
+    const saved = localStorage.getItem('leds.infinite-way.hall.motion');
+    if (saved === 'on' || saved === 'off') prototypeMotion.value = saved === 'on';
+  } catch { /* OS setting remains the fallback */ }
+  prototypeOpen.value = true;
+}
+
+function closePrototype() {
+  prototypeOpen.value = false;
+  void nextTick(() => prototypeTrigger.value?.focus());
+}
 
 function startTransition(label: string) {
   transitionLabel.value = label;
@@ -119,6 +138,12 @@ const TOTAL_ROOMS = 27;
           <span class="threshold-link__label">Nouvelle traversée</span>
         </button>
 
+        <button ref="prototypeTrigger" type="button" class="threshold-link threshold-link--prototype"
+          data-combat-prototype :disabled="isTransitioning" @click="openPrototype">
+          <span class="threshold-link__glyph" aria-hidden="true">✦</span>
+          <span class="threshold-link__label">Tester le combat de profil</span>
+          <small>Prototype</small>
+        </button>
       </div>
 
       <div v-if="resumableRun" class="threshold-info">
@@ -133,6 +158,8 @@ const TOTAL_ROOMS = 27;
         Changer de personnage
       </button>
     </div>
+
+    <HallSideBattle v-if="prototypeOpen" :motion="prototypeMotion" return-label="Retour au menu" @close="closePrototype" />
 
     <!-- ── Modale de confirmation ── -->
     <Teleport to="body">
@@ -170,6 +197,20 @@ const TOTAL_ROOMS = 27;
 </template>
 
 <style scoped>
+.threshold-link.threshold-link--prototype {
+  margin-top: 12px;
+  color: #b6ffe9;
+  border: 1px solid #6be4cb80;
+  background: #123942;
+  border-radius: 6px;
+}
+.threshold-link--prototype small {
+  margin-left:auto;
+  color:#ffe19d;
+  font:700 10px/1.1 system-ui;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
 .threshold-screen {
   position: relative;
   width: 100%;
