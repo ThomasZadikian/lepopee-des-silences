@@ -1,36 +1,83 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { createHallBattle, currentActor, intentFor, legalTargets, playAction, type BattleAction } from './battle';
-import type { createSideBattleScene } from './scene';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
+import type { BattleAnchors, createSideBattleScene } from './scene';
 
 const props = defineProps<{ motion: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
+const actionBar = ref<HTMLElement>();
+const targetBar = ref<HTMLElement>();
 const hasScene = ref(false);
 const battle = shallowRef(createHallBattle());
 const selected = ref<BattleAction | null>(null);
+const hovered = ref<string | null>(null);
+const anchors = shallowRef<BattleAnchors>({});
+const fallback: BattleAnchors = {
+  pilgrim: { x: 34, y: 51, feet: 68 }, guardian: { x: 24, y: 51, feet: 68 },
+  scribe: { x: 14, y: 51, feet: 68 }, watcher: { x: 76, y: 40, feet: 68 },
+};
+const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback);
 const actor = computed(() => currentActor(battle.value));
 const threat = computed(() => intentFor(battle.value));
+const availableTargets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
+const defaultTarget = computed(() => availableTargets.value.find(f => f.id === threat.value?.target)?.id
+  ?? availableTargets.value[0]?.id ?? null);
+const preview = computed(() => previewThreat(battle.value, selected.value, hovered.value ?? defaultTarget.value));
 const threatName = computed(() => battle.value.fighters.find(f => f.id === threat.value?.target)?.name);
-const targets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
+const enemy = computed(() => battle.value.fighters.find(f => f.side === 'enemy' && f.hp > 0));
+const threatPath = computed(() => {
+  const from = enemy.value && points.value[enemy.value.id];
+  const to = threat.value && points.value[threat.value.target];
+  if (!from || !to) return null;
+  const x = (from.x + to.x) / 2;
+  const baseline = Math.min(from.y, to.y) - 13;
+  return `M ${from.x-2} ${from.y+8} C ${x+4} ${baseline}, ${x-4} ${baseline}, ${to.x+2} ${to.y+5}`;
+});
 const order = computed(() => [
   ...battle.value.fighters.slice(battle.value.cursor), ...battle.value.fighters.slice(0, battle.value.cursor),
 ].filter(f => f.hp > 0));
+const icons: Record<string, string> = { pilgrim: '✦', guardian: '◈', scribe: '✧', watcher: '❖' };
 let scene: ReturnType<typeof createSideBattleScene> | undefined;
 let alive = true;
 
+function select(action: BattleAction, keyboard = false) {
+  selected.value = action;
+  hovered.value = null;
+  if (keyboard) void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
+}
+function focusAction() {
+  void nextTick(() => actionBar.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
+}
 function act(action: BattleAction, target?: string) {
-  battle.value = playAction(battle.value, action, target);
-  selected.value = null;
+  const next = playAction(battle.value, action, target);
+  if (next === battle.value) return;
+  battle.value = next;
+  selected.value = hovered.value = null;
+  focusAction();
 }
 function retry() {
   battle.value = createHallBattle();
-  selected.value = null;
+  selected.value = hovered.value = null;
+  focusAction();
 }
 function exit() {
   dialog.value?.close();
   emit('close');
+}
+function cancel() {
+  if (!selected.value) { exit(); return; }
+  selected.value = hovered.value = null;
+  focusAction();
+}
+function keyboard(event: KeyboardEvent) {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
+  if (event.key === '1') select('strike', true);
+  else if (event.key === '2' && actor.value.talent) select(actor.value.talent, true);
+  else if (event.key === '3') act('pass');
+  else return;
+  event.preventDefault();
 }
 function releaseScene() {
   scene?.dispose();
@@ -40,7 +87,7 @@ function releaseScene() {
 
 watch([battle, () => props.motion], ([state, motion], _previous, onCleanup) => {
   if (currentActor(state)?.side === 'enemy') {
-    // The delay is visual only: there is no real-time action or time limit.
+    // The delay animates an already determined turn; the player never races a timer.
     const timer = window.setTimeout(() => act('enemy'), motion ? 420 : 0);
     onCleanup(() => window.clearTimeout(timer));
   }
@@ -51,7 +98,7 @@ onMounted(async () => {
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
-    scene = makeScene(stage.value, releaseScene);
+    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
     scene.update(battle.value, false);
     hasScene.value = true;
   } catch { releaseScene(); }
@@ -63,80 +110,192 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="side-battle" aria-labelledby="side-battle-title" @cancel.prevent="exit">
-    <header>
-      <div>
-        <p>Infinite Way · Prototype</p>
-        <h2 id="side-battle-title">Le Veilleur du Hall</h2>
-      </div>
-      <button type="button" class="return" autofocus @click="exit">Retour au graphe</button>
-    </header>
-    <div class="order" aria-label="Ordre des tours">
-      <strong>Round {{ battle.round }}</strong>
-      <span v-for="fighter in order" :key="fighter.id" :class="{ active: actor?.id === fighter.id }"
-        :aria-current="actor?.id === fighter.id ? 'step' : undefined">{{ fighter.name }}</span>
-    </div>
+  <dialog ref="dialog" class="side-battle" :class="{ still: !motion }"
+    aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
-      <div v-if="!hasScene" class="silhouettes" aria-hidden="true">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" viewBox="0 0 64 96"
-          :class="[fighter.side, fighter.id, { fallen: !fighter.hp }]">
-          <ellipse cx="32" cy="90" rx="25" ry="5" fill="#12101a" opacity=".8" />
-          <path d="M22 65h9v23H20zm12 0h9l5 23H36z" fill="#231e31" />
-          <path d="M19 36 42 36 52 73 12 73Z" fill="currentColor" />
-          <path d="m31 35 11 1 10 37H31z" fill="#161121" opacity=".4" />
-          <path d="M18 30Q15 11 33 8Q50 12 46 32L35 40Z" fill="currentColor" />
-          <path d="M33 16 45 21 43 33 34 36Z" fill="#e1af91" />
-          <path d="M21 57 43 40" stroke="#fdcc81" stroke-width="2.5" />
+      <svg v-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 437H1200V650H0Z" fill="#287d90" />
+        <path d="M0 437H1200L1080 465H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />
+        <g v-for="column in 8" :key="column" :transform="`translate(${column*154-80} 0)`">
+          <path d="M0 437V147a77 97 0 0 1 154 0" fill="none" stroke="#f9dda9" stroke-width="21" />
+          <path d="M-19 436H19V413H-19Z" fill="#e6ab74" />
+        </g>
+        <circle cx="785" cy="210" r="106" fill="#ffe2a5" opacity=".8" />
+        <path v-for="(colour,i) in ['#ffe296','#f29680','#d876a6','#a5dccc','#74cdd2','#ffbd97']" :key="colour"
+          d="M785 210 L785 112 A98 98 0 0 1 870 161Z" :fill="colour" :transform="`rotate(${i*60} 785 210)`" />
+        <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
+      </svg>
+      <template v-if="!hasScene">
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp }]"
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }" viewBox="0 0 85 115" aria-hidden="true">
+          <ellipse cx="42" cy="107" rx="33" ry="5" fill="#123548" opacity=".66" />
+          <template v-if="fighter.side === 'ally'">
+            <path d="m27 78 12-4 3 28H24zm18 0 13-1 6 25H48z" fill="#26223a"/>
+            <path d="m31 39 23 1 12 51-51-1zM31 39 3 70l12 15z" fill="currentColor" />
+            <path d="M30 33Q26 10 46 12Q66 14 60 35L47 44Z" fill="currentColor" />
+            <path d="M49 22 61 24 59 35 48 36Z" fill="#ffca99" />
+            <path v-if="fighter.id === 'guardian'" d="m52 45 26 6-4 24-22 20-16-22-3-22Z" fill="#ad4831" stroke="#ffcd84" stroke-width="3"/>
+            <path v-else-if="fighter.id === 'scribe'" d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
+            <path v-else d="M63 63h15l4 24H59z" fill="#ffe480" stroke="#925735" stroke-width="3"/>
+          </template>
+          <template v-else>
+            <path d="m8 74 9-28 18 2 6-25 16 6 8-11 13 40-6 44H61L56 80 37 75 29 101H12l13-52Z" fill="#2b183d"/>
+            <path d="m47 27 12 25 8-34 7 37-6 33-16-26-16 5 8-21z" fill="#7944a9"/>
+            <path d="m14 50 7-6 7 7-7 9zM54 46l6-14 4 22-10 13z" fill="#fb5c67"/>
+          </template>
         </svg>
-      </div>
-      <div v-if="threat" class="intent" aria-live="polite">
-        {{ threat.weakened ? 'Élan brisé' : 'Attaque annoncée' }} : {{ threatName }} · {{ threat.damage }} dégâts avant protection
-      </div>
+      </template>
+      <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 8 4 0 8Z" fill="#ff785f"/>
+          </marker>
+        </defs>
+        <path class="trajectory-shadow" :d="threatPath" vector-effect="non-scaling-stroke" />
+        <path class="trajectory-light" :d="threatPath" marker-end="url(#constellation-arrow)" vector-effect="non-scaling-stroke" />
+      </svg>
+      <template v-for="fighter in battle.fighters" :key="fighter.id">
+        <div v-if="points[fighter.id]" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
+          threatened: threat?.target === fighter.id, gone: !fighter.hp }]"
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
+          <strong>{{ fighter.name }}</strong>
+          <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
+            {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
+        </div>
+        <span v-if="fighter.hp && points[fighter.id] && (threat?.target === fighter.id || actor?.id === fighter.id)"
+          class="ground-ring" :class="{ warning: threat?.target === fighter.id, protected: preview?.protected && threat?.target === fighter.id }"
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true">
+          <span v-if="preview?.protected && threat?.target === fighter.id">⬡</span>
+        </span>
+      </template>
     </div>
-    <ul class="roster" aria-label="Vitalité des combattants">
-      <li v-for="fighter in battle.fighters" :key="fighter.id">
-        <strong>{{ fighter.name }}</strong>
-        <meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
-        <small>{{ fighter.hp ? `${fighter.hp} / ${fighter.maxHp} PV` : 'K.O.' }}{{ battle.covered === fighter.id ? ' · Protection' : '' }}</small>
-      </li>
-    </ul>
-    <section class="actions" aria-label="Actions du combat">
-      <template v-if="actor?.side === 'ally'">
-        <strong>Au tour de {{ actor.name }}</strong>
-        <div class="buttons">
-          <button type="button" :aria-pressed="selected === 'strike'" @click="selected = 'strike'">Attaquer</button>
-          <button v-if="actor.talent === 'cover'" type="button" :aria-pressed="selected === 'cover'" @click="selected = 'cover'">Couvrir</button>
-          <button v-if="actor.talent === 'interrupt'" type="button" :aria-pressed="selected === 'interrupt'" @click="selected = 'interrupt'">Briser l’élan</button>
-          <button type="button" @click="act('pass')">Attendre</button>
-        </div>
-        <div v-if="selected" class="buttons" aria-label="Choisir une cible">
-          <button v-for="target in targets" :key="target.id" type="button" @click="act(selected!, target.id)">
-            Cibler : {{ target.name }}
-          </button>
-          <button type="button" @click="selected = null">Annuler</button>
-        </div>
-      </template>
-      <template v-else-if="actor">
-        <strong>Au tour de {{ actor.name }}</strong>
-        <span>Le Veilleur passe à l’action…</span>
-      </template>
-      <template v-else>
-        <strong role="status">{{ battle.outcome === 'victory' ? 'Victoire' : 'Défaite' }}</strong>
-        <button type="button" @click="retry">Rejouer le test</button>
-      </template>
+
+    <header class="top">
+      <div class="title"><p>INFINITE WAY · PROTOTYPE</p><h2 id="side-battle-title">Le Veilleur du Hall</h2></div>
+      <div class="order" aria-label="Ordre des tours">
+        <strong>Round {{ battle.round }}</strong>
+        <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
+          :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ icons[fighter.id] }}</b>{{ fighter.name }}</span>
+      </div>
+      <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>Retour au graphe</span></button>
+    </header>
+
+    <section class="hud" aria-label="Actions du combat">
+      <div class="commands">
+        <section ref="actionBar" class="actions">
+          <template v-if="actor?.side === 'ally'">
+            <strong>Tour : {{ actor.name }}</strong>
+            <div class="buttons">
+              <button type="button" class="strike" aria-keyshortcuts="1" :aria-pressed="selected === 'strike'" @click="select('strike')">
+                <kbd aria-hidden="true">1</kbd> Attaquer
+              </button>
+              <button v-if="actor.talent === 'cover'" type="button" class="cover" aria-keyshortcuts="2"
+                :aria-pressed="selected === 'cover'" @click="select('cover')"><kbd aria-hidden="true">2</kbd> Couvrir</button>
+              <button v-if="actor.talent === 'interrupt'" type="button" class="interrupt" aria-keyshortcuts="2"
+                :aria-pressed="selected === 'interrupt'" @click="select('interrupt')"><kbd aria-hidden="true">2</kbd> Briser l’élan</button>
+              <button type="button" class="pass" aria-keyshortcuts="3" @click="act('pass')"><kbd aria-hidden="true">3</kbd> Attendre</button>
+            </div>
+            <div v-if="selected" ref="targetBar" class="targets buttons" aria-label="Choisir une cible">
+              <button v-for="target in availableTargets" :key="target.id" type="button"
+                :data-primary="target.id === defaultTarget ? '' : undefined"
+                @focus="hovered = target.id" @blur="hovered = null"
+                @pointermove="hovered = target.id" @pointerleave="hovered = null" @click="act(selected!, target.id)">
+                Cibler : {{ target.name }}
+              </button>
+              <button type="button" @click="cancel">Annuler</button>
+            </div>
+          </template>
+          <template v-else-if="actor"><strong>Tour : {{ actor.name }}</strong><p>Le Veilleur passe à l’action…</p></template>
+          <template v-else>
+            <strong class="result" role="status">{{ battle.outcome === 'victory' ? 'Victoire' : 'Défaite' }}</strong>
+            <button type="button" @click="retry">Rejouer le test</button>
+          </template>
+        </section>
+        <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis une cible.' }}</p>
+      </div>
+      <div v-if="preview" class="intent" :class="{ protected: preview.protected, weakened: preview.weakened }" aria-live="polite">
+        <span>{{ preview.weakened ? 'ÉLAN BRISÉ' : 'ATTAQUE ANNONCÉE' }} · {{ threatName }}</span>
+        <strong><template v-if="preview.raw !== preview.damage">{{ preview.raw }} → </template>{{ preview.damage }} <small>dégâts</small></strong>
+      </div>
     </section>
-    <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis une cible.' }}</p>
-    <footer>Combat de test. La traversée et les récompenses ne sont pas modifiées.</footer>
+    <footer>Combat de test · Sans progression ni récompense</footer>
   </dialog>
 </template>
 
 <style scoped>
-.side-battle{box-sizing:border-box;width:min(960px,94vw);max-height:92dvh;overflow:auto;background:#1e1729;border:1px solid #806688;border-radius:16px;color:#f6eeff;padding:clamp(10px,2vw,24px);font:14px/1.35 system-ui;color-scheme:dark;box-shadow:0 12px 80px #09060f}
-.side-battle::backdrop{background:#100b18db}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h2{font:clamp(24px,4vw,36px)/1.1 Georgia,serif;margin:3px 0 8px}header p{margin:0;color:#e3b978;text-transform:uppercase;letter-spacing:.14em;font-size:11px}
-.order,.buttons{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.order span{color:#d9cfe5;border:1px solid #66566d;border-radius:999px;padding:3px 9px}.order .active{color:#211625;background:#ffd298}
-.stage{position:relative;overflow:hidden;height:clamp(146px,38vh,330px);margin:10px 0;background:radial-gradient(ellipse at 50% 70%,#755569,#2b203f 68%,#21172e);border-radius:8px}.canvas,.silhouettes{position:absolute;inset:0}.canvas :deep(canvas){width:100%;height:100%;display:block}.silhouettes{display:flex;gap:3%;align-items:end;justify-content:center;padding-bottom:7%}.silhouettes svg{width:12%;max-height:64%;color:#957453}.silhouettes .guardian{color:#559889}.silhouettes .scribe{color:#9e698e}.silhouettes .enemy{margin-left:18%;color:#7d77a9;transform:scaleX(-1)}.silhouettes .fallen{opacity:.34}
-.intent{position:absolute;top:8px;left:8px;right:8px;margin:auto;width:fit-content;max-width:95%;box-sizing:border-box;background:#25182bec;color:#f9deb4;padding:4px 10px;border-radius:6px;text-align:center}
-.roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:0 0 9px}.roster li{display:grid;gap:2px;background:#30253c;border-radius:5px;padding:5px 8px}.roster meter{width:100%;height:10px}.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:44px}.actions>strong{margin-right:5px}.actions button,.return{background:#463452;border:1px solid #806688;color:#fff4ff;font:inherit;border-radius:6px;padding:5px 8px;cursor:pointer}.actions button:hover,.return:hover,.actions button[aria-pressed=true]{background:#765686}.side-battle button:focus-visible{outline:2px solid #ffdf9f;outline-offset:2px}
-.log{min-height:1.35em;margin:4px 0;color:#f5ce9c}footer{color:#c6b7cd;font-size:12px}
+.side-battle:not([open]) { display:none }
+.side-battle {
+  --ink:#061f30; --pale:#ffedd5; --cyan:#5de9dc; --coral:#ff806b; --gold:#ffe098;
+  box-sizing:border-box; position:fixed; margin:0; inset:0; isolation:isolate;
+  width:100vw; max-width:none; height:100dvh; max-height:none; border:0; padding:0;
+  overflow:auto; color:var(--pale); color-scheme:dark; background:#07485b; font:14px/1.35 system-ui;
+}
+.stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
+.stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
+  background:linear-gradient(180deg,#071d30b0 0,transparent 23% 70%,#09243ba0 87%,#071c2a 100%) }
+.canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }
+.canvas :deep(canvas) { width:100%; height:100%; display:block }
+.top,.hud,footer { position:absolute; z-index:3; left:clamp(16px,4vw,70px); right:clamp(16px,4vw,70px) }
+.top { top:clamp(16px,4vh,46px); display:grid; grid-template-columns:1fr auto 1fr; align-items:start; gap:18px }
+.title p { margin:0 0 5px; font-size:11px; color:var(--gold); font-weight:800; letter-spacing:.19em }
+.title h2 { margin:0; font:700 clamp(22px,3vw,42px)/1.04 system-ui; letter-spacing:-.05em; text-shadow:0 2px 6px var(--ink) }
+.order { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; max-width:max-content; color:#fff9e9;
+  padding:6px 9px; border:1px solid #6bd8c979; border-radius:9px; background:#09293be8 }
+.order strong { margin-right:4px; color:var(--gold) }
+.order span { padding:3px 6px; white-space:nowrap; font-size:12px; border:1px solid #c1e6e34d; border-radius:6px }
+.order span.active { background:var(--cyan); color:var(--ink); border-color:var(--cyan); font-weight:850 }
+.order b { margin-right:4px; color:var(--gold) }
+.order .active b { color:#16645f }
+button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; background:#0b3145; color:#fff7e7;
+  font:750 13px/1.2 system-ui; cursor:pointer }
+button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
+button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
+.return { justify-self:end; white-space:nowrap }
+.return span { margin-left:3px }
+.trajectory { z-index:2; pointer-events:none; overflow:visible }
+.trajectory-shadow,.trajectory-light { fill:none; stroke-linecap:round }
+.trajectory-shadow { stroke:#3a2545; stroke-width:5.7 }
+.trajectory-light { stroke:var(--coral); stroke-width:2.6; stroke-dasharray:6 6; animation:trace 1.6s linear infinite }
+@keyframes trace { to { stroke-dashoffset:-24 } }
+.fighter { position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
+  border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:6px; padding:4px 8px; white-space:nowrap; font-size:12px }
+.fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
+.fighter.threatened { border-color:var(--coral) }
+.fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
+.fighter-life { display:flex; align-items:center; gap:5px; margin-top:1px; min-width:62px }
+.fighter meter { width:100%; min-width:33px; height:8px; accent-color:var(--cyan) }
+.ground-ring { position:absolute; width:clamp(35px,8vw,95px); height:19px; transform:translate(-50%,-50%); z-index:2; pointer-events:none;
+  border:2px solid var(--cyan); border-radius:50%; box-shadow:0 0 14px #76ffeea9 }
+.ground-ring.warning { border-color:var(--coral); box-shadow:0 0 15px #fd6f6287 }
+.ground-ring.protected { border-color:var(--gold); box-shadow:0 0 17px #ffe0a6 }
+.ground-ring span { position:absolute; bottom:14px; right:-8px; padding:0 6px; background:#153f55; color:var(--gold);
+  border:1px solid var(--gold); border-radius:7px; font-size:22px; line-height:1 }
+.silhouette { position:absolute; transform:translate(-50%,-100%); width:clamp(58px,10vw,145px); color:#eda137; z-index:1 }
+.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { width:clamp(106px,21vw,290px) }
+.silhouette.fallen { rotate:-35deg; opacity:.38 }
+.hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
+.commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
+  border:1px solid #74d7ce80; border-left:3px solid var(--cyan); border-radius:8px }
+.actions>strong { display:block; margin-bottom:5px; color:var(--gold); font-weight:850 }
+.actions p,.log { margin:5px 0 0 }.actions .result { font-size:20px; color:#ffeb99 }
+.buttons { display:flex; flex-wrap:wrap; gap:6px }.targets { margin-top:6px }.targets [data-primary] { border-color:var(--gold) }
+.buttons .strike { background:#903e3b; border-color:#ff997d }
+.buttons .cover { background:#0b635f; border-color:#69f1d8 }
+.buttons .interrupt { background:#613d83; border-color:#d0a4ff }
+.buttons [aria-pressed=true] { border-color:#fff1b6; box-shadow:inset 0 0 0 1px #fff1b6 }
+.buttons button:hover { filter:brightness(1.2) }
+kbd { font:700 11px/1.12 system-ui; display:inline-block; padding:2px 4px; border:1px solid #fae7c977; border-radius:4px; margin-right:4px }
+.log { color:#cdeddf; font-size:12px }
+.intent { background:#0b293dfa; border:1px solid var(--coral); border-right:4px solid var(--coral);
+  border-radius:8px; padding:8px 13px; min-width:170px; color:#ffe7c0 }
+.intent.protected,.intent.weakened { border-color:var(--gold) }
+.intent span { display:block; font-size:11px; font-weight:800; letter-spacing:.06em }
+.intent strong { font-size:clamp(24px,4vw,38px); line-height:1.04; color:#fff3dc; font-variant-numeric:tabular-nums }
+.intent small { font-size:13px; color:var(--gold) }
+footer { bottom:15px; color:#bedacf; font-size:11px }
+.still .trajectory-light { animation:none }
+@media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
+@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.order { grid-row:2; grid-column:1/-1 }.commands { max-width:100% } }
+@media(max-height:630px) { .hud { bottom:28px }.top { top:10px }.commands { padding:6px 9px } }
 </style>

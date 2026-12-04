@@ -1,70 +1,66 @@
 import {
-  AmbientLight, BoxGeometry, CylinderGeometry, DirectionalLight, Group, Mesh, MeshStandardMaterial,
-  OrthographicCamera, Scene, TorusGeometry, WebGLRenderer,
+  AmbientLight, CircleGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial, OrthographicCamera,
+  Scene, Vector3, WebGLRenderer,
 } from 'three';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
-import { makeHospitalCharacters } from '../palace-map/procedural/hospitalCharacters';
+import { makeConstellationArt } from './constellationArt';
 import type { Battle, Fighter } from './battle';
+
+export type BattleAnchors = Record<string, { x: number; y: number; feet: number }>;
 
 export function fighterPosition(fighters: Fighter[], fighter: Fighter) {
   const side = fighters.filter(other => other.side === fighter.side);
   const index = side.findIndex(other => other.id === fighter.id);
-  const sign = fighter.side === 'ally' ? -1 : 1;
-  return { x: sign * (2.05 + index * 1.15), z: -.25 + index * .42 };
+  return fighter.side === 'ally'
+    ? { x: -2.04 - index * 1.37, z: (index - 1) * -.23 }
+    : { x: 3.75 + index * .92, z: index * -.30 };
 }
 
-export function createSideBattleScene(host: HTMLElement, onLost: () => void) {
+export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
   const camera = new OrthographicCamera(-6, 6, 3.2, -3.2, .1, 50);
-  camera.position.set(0, 3.2, 13);
-  camera.lookAt(0, 1.65, 0);
-  const stage = new Group();
-  const characters = makeHospitalCharacters();
+  camera.position.set(0, 3.20, 15);
+  camera.lookAt(0, 1.93, 0);
+  camera.updateMatrixWorld();
+  const art = makeConstellationArt();
   const figures = new Map<string, Group>();
-  const cube = new BoxGeometry();
-  const column = new CylinderGeometry(.29, .33, 3.15, 8);
-  const arch = new TorusGeometry(.9, .14, 7, 24, Math.PI);
-  const rock = new MeshStandardMaterial({ color: '#453e59' });
-  const brass = new MeshStandardMaterial({ color: '#987451' });
-  const floor = new MeshStandardMaterial({ color: '#61536a' });
+  const shadowGeometry = new CircleGeometry(.62, 18);
+  const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
   let previous: Battle['last'];
   let disposed = false;
-  function block(geometry: BoxGeometry | CylinderGeometry | TorusGeometry, material: MeshStandardMaterial,
-    x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    stage.add(mesh);
-  }
-  block(cube, floor, 0, -.16, 0, 12.6, .3, 5);
-  block(cube, rock, 0, .45, -2.25, 12.6, 1.1, .2);
-  for (const x of [-4.7, -2.9, -.9, .9, 2.9, 4.7]) {
-    block(column, rock, x, 1.55, -2.15);
-    block(cube, brass, x, .12, -2.15, .87, .23, .79);
-    block(cube, brass, x, 3.11, -2.15, .87, .23, .79);
-  }
-  for (const x of [-3.8, 0, 3.8]) block(arch, rock, x, 2.84, -2.15);
-  for (let i = -5; i <= 5; i++) block(cube, brass, i * 1.17, .003, 1.9, .22, .024, .17);
-  scene.add(stage, new AmbientLight('#b8b2e8', 1.35));
-  const key = new DirectionalLight('#ffe4b9', 2.45);
-  key.position.set(-3, 5, 5);
-  scene.add(key);
-  applyCelLighting(stage);
+  let fighters: Battle['fighters'] = [];
+  scene.add(art.hall(), new AmbientLight('#cfebed', 1.25));
+  const key = new DirectionalLight('#fff0c4', 2.25);
+  key.position.set(-5, 6, 6);
+  const rim = new DirectionalLight('#f89189', .5);
+  rim.position.set(3, 5, -4);
+  scene.add(key, rim);
 
   function render() { if (!disposed) renderer.render(scene, camera); }
+  function project() {
+    const positions: BattleAnchors = {};
+    const point = new Vector3();
+    for (const f of fighters) {
+      const { x, z } = fighterPosition(fighters, f);
+      point.set(x, f.side === 'ally' ? 2.12 : 3.44, z).project(camera);
+      positions[f.id] = { x: (point.x + 1) * 50, y: (1 - point.y) * 50,
+        feet: (1 - point.set(x, .05, z).project(camera).y) * 50 };
+    }
+    onAnchors(positions);
+  }
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height || disposed) return;
     const aspect = width / height;
-    const vertical = Math.max(2.4, 6 / aspect);
+    const vertical = Math.max(3.24, 6.45 / aspect);
     camera.top = vertical; camera.bottom = -vertical;
     camera.left = -vertical * aspect; camera.right = vertical * aspect;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
+    project();
     render();
   }
   const observer = new ResizeObserver(resize);
@@ -75,22 +71,25 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void) {
 
   function update(battle: Battle, motion: boolean) {
     cancelAnimationFrame(frame);
-    for (const fighter of battle.fighters) {
+    fighters = battle.fighters;
+    for (const fighter of fighters) {
+      const { x, z } = fighterPosition(fighters, fighter);
       let figure = figures.get(fighter.id);
       if (!figure) {
-        const model = characters.build(fighter.figure);
-        if (!model) continue;
-        figure = model;
-        applyCelLighting(figure);
+        figure = art.figure(fighter.figure);
         figures.set(fighter.id, figure);
         scene.add(figure);
+        const shadow = new Mesh(shadowGeometry, shadowMaterial);
+        shadow.position.set(x, .012, z);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.scale.set(fighter.side === 'enemy' ? 1.9 : .8, .54, 1);
+        scene.add(shadow);
       }
-      const { x, z } = fighterPosition(battle.fighters, fighter);
-      figure.position.set(x, 0, z);
-      figure.rotation.set(0, fighter.side === 'ally' ? 1.02 : -1.02, fighter.hp ? 0 : -Math.PI / 2.6);
-      if (!fighter.hp) figure.position.y = .3;
-      figure.scale.setScalar(fighter.side === 'enemy' ? 1.32 : 1.04);
+      figure.position.set(x, fighter.hp ? 0 : .28, z);
+      figure.rotation.set(0, fighter.side === 'ally' ? -.06 : .04, fighter.hp ? 0 : -Math.PI / 2.6);
+      figure.scale.setScalar(fighter.side === 'enemy' ? 1.22 : 1);
     }
+    project();
     const last = battle.last;
     const swing = !!last && last !== previous && motion && ['strike', 'enemy', 'interrupt'].includes(last.action);
     previous = last;
@@ -100,8 +99,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void) {
     const start = performance.now();
     function animate(now: number) {
       if (!attacker || disposed) return;
-      const progress = Math.min(1, (now - start) / 340);
-      attacker.position.x = origin + (origin < 0 ? 1 : -1) * Math.sin(progress * Math.PI) * .65;
+      const progress = Math.min(1, (now - start) / 320);
+      attacker.position.x = origin + (origin < 0 ? 1 : -1) * Math.sin(progress * Math.PI) * .55;
       render();
       if (progress < 1) frame = requestAnimationFrame(animate);
     }
@@ -115,8 +114,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void) {
     observer.disconnect();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.remove();
-    characters.dispose();
-    for (const asset of [cube, column, arch, rock, brass, floor]) asset.dispose();
+    art.dispose();
+    shadowGeometry.dispose();
+    shadowMaterial.dispose();
     renderer.dispose();
   } };
 }

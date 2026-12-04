@@ -50,6 +50,22 @@ export function legalTargets(b: Battle, action: BattleAction): Fighter[] {
   return [];
 }
 
+function impact(power: number, weakened: boolean, protectedTarget: boolean): number {
+  const damage = weakened ? Math.ceil(power / 3) : power;
+  return protectedTarget ? Math.ceil(damage * .3) : damage;
+}
+
+export function previewThreat(b: Battle, action?: BattleAction | null, target?: string | null) {
+  const enemy = b.fighters.find(f => f.side === 'enemy' && f.hp > 0);
+  const intent = intentFor(b, enemy);
+  if (!enemy || !intent) return null;
+  const valid = action != null && target != null && legalTargets(b, action).some(f => f.id === target);
+  const protectedTarget = (valid && action === 'cover' ? target : b.covered) === intent.target;
+  const weakened = intent.weakened || (valid && action === 'interrupt' && target === enemy.id);
+  return { target: intent.target, raw: enemy.power, protected: protectedTarget, weakened,
+    damage: impact(enemy.power, weakened, protectedTarget) };
+}
+
 export function playAction(b: Battle, action: BattleAction, targetId?: string): Battle {
   const actor = currentActor(b);
   if (!actor) return b;
@@ -65,7 +81,7 @@ export function playAction(b: Battle, action: BattleAction, targetId?: string): 
     if (action !== 'enemy' || !intent) return b;
     target = b.fighters.find(f => f.id === intent.target)!;
     const blocks = covered === target.id;
-    const damage = blocks ? Math.ceil(intent.damage * .3) : intent.damage;
+    const damage = impact(actor.power, intent.weakened, blocks);
     fighters = wound(target.id, damage);
     if (blocks) covered = null;
     weakened = weakened.filter(id => id !== actor.id);

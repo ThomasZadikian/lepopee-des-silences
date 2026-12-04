@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHallBattle, currentActor, intentFor, playAction, type Battle } from './battle';
+import { createHallBattle, currentActor, intentFor, previewThreat, playAction, type Battle } from './battle';
 
 function step(battle: Battle, action: Parameters<typeof playAction>[1], target?: string) {
   return playAction(battle, action, target);
@@ -50,6 +50,15 @@ describe('combat de profil du Hall', () => {
     expect(b.outcome).toBe('defeat');
     expect(currentActor(b)).toBeNull();
     expect(step(b, 'enemy')).toBe(b);
+  });
+  it('forecasts the real impact of covering the announced target, without spending the turn', () => {
+    const b = step(createHallBattle(), 'strike', 'watcher');
+    expect(previewThreat(b, 'cover', 'pilgrim')?.damage).toBe(20);
+    expect(previewThreat(b, 'cover', 'scribe')).toMatchObject({ raw: 20, damage: 6, protected: true });
+    expect(currentActor(b)?.id).toBe('guardian');
+    expect(b.covered).toBeNull();
+    const covered = step(b, 'cover', 'scribe');
+    expect(previewThreat(covered, 'interrupt', 'watcher')?.damage).toBe(3);
   });
   it('can win and retry independently', () => {
     const start = createHallBattle();
