@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
-import type { BattleAnchors, createSideBattleScene } from './scene';
+import { actionDuration, projectFormation, type BattleAnchors } from './formation';
+import type { createSideBattleScene } from './scene';
 
 const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string }>(), { returnLabel: 'Retour au graphe' });
 const emit = defineEmits<{ close: [] }>();
@@ -15,14 +16,31 @@ const battle = shallowRef(createHallBattle());
 const selected = ref<BattleAction | null>(null);
 const hovered = ref<string | null>(null);
 const anchors = shallowRef<BattleAnchors>({});
-const fallback: BattleAnchors = {
-  pilgrim: { x: 34, y: 51, feet: 68 }, guardian: { x: 24, y: 51, feet: 68 },
-  scribe: { x: 14, y: 51, feet: 68 }, watcher: { x: 76, y: 40, feet: 68 },
-};
-const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback);
+const aspect = ref(16 / 9);
+const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
+const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
+const motionOverride = ref<boolean>();
+const motionEnabled = computed(() => motionOverride.value ?? props.motion);
+const effect = shallowRef<{ id: number; actor: string; target: string; kind: BattleAction; damage: number }>();
+let effectId = 0;
+let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
 const threat = computed(() => intentFor(battle.value));
 const availableTargets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
+const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
+function targetOnStage(id: string) {
+  if (selected.value && targetIds.value.has(id)) act(selected.value, id);
+}
+function targetStyle(id: string) {
+  const point = points.value[id];
+  if (!point) return {};
+  return { left: `${point.x}%`, top: `${point.y}%`,
+    height: `${point.feet - point.y}%`, width: `${point.width ?? 8}%` };
+}
+function toggleMotion() {
+  motionOverride.value = !motionEnabled.value;
+  if (!motionEnabled.value) effect.value = undefined;
+}
 const defaultTarget = computed(() => availableTargets.value.find(f => f.id === threat.value?.target)?.id
   ?? availableTargets.value[0]?.id ?? null);
 const preview = computed(() => previewThreat(battle.value, selected.value, hovered.value ?? defaultTarget.value));
@@ -54,11 +72,18 @@ function focusAction() {
 function act(action: BattleAction, target?: string) {
   const next = playAction(battle.value, action, target);
   if (next === battle.value) return;
+  if (motionEnabled.value && next.last && action !== 'pass') {
+    const targetId = next.last.target;
+    const before = battle.value.fighters.find(f => f.id === targetId)?.hp ?? 0;
+    const after = next.fighters.find(f => f.id === targetId)?.hp ?? 0;
+    effect.value = { id: ++effectId, actor: next.last.actor, target: targetId, kind: action, damage: before - after };
+  } else effect.value = undefined;
   battle.value = next;
   selected.value = hovered.value = null;
   focusAction();
 }
 function retry() {
+  effect.value = undefined;
   battle.value = createHallBattle();
   selected.value = hovered.value = null;
   focusAction();
@@ -86,16 +111,23 @@ function releaseScene() {
   hasScene.value = false;
 }
 
-watch([battle, () => props.motion], ([state, motion], _previous, onCleanup) => {
+watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
   if (currentActor(state)?.side === 'enemy') {
     // The delay animates an already determined turn; the player never races a timer.
-    const timer = window.setTimeout(() => act('enemy'), motion ? 420 : 0);
+    const timer = window.setTimeout(() => act('enemy'), motion ? actionDuration + 70 : 0);
     onCleanup(() => window.clearTimeout(timer));
   }
   try { scene?.update(state, motion); } catch { releaseScene(); }
 });
 onMounted(async () => {
   dialog.value?.showModal();
+  const host = stage.value;
+  if (host && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => {
+      if (host.clientHeight) aspect.value = host.clientWidth / host.clientHeight;
+    });
+    observer.observe(host);
+  }
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
@@ -106,12 +138,13 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   alive = false;
+  observer?.disconnect();
   releaseScene();
 });
 </script>
 
 <template>
-  <dialog ref="dialog" class="side-battle" :class="{ still: !motion }"
+  <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
@@ -128,8 +161,9 @@ onBeforeUnmount(() => {
         <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp }]"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }"
+        <svg v-for="fighter in battle.fighters" :key="`${fighter.id}-${effect?.id ?? 0}`" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
+            recoiling: effect?.target === fighter.id && effect.damage > 0 }]"
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
           :viewBox="fighter.id === 'pilgrim' ? '-1.75 -2.25 2.8 2.3' : fighter.id === 'watcher' ? '-1.9 -3.2 4.2 3.25' : '0 0 85 115'"
           aria-hidden="true">
           <template v-if="fighter.id === 'pilgrim' || fighter.id === 'watcher'">
@@ -157,6 +191,11 @@ onBeforeUnmount(() => {
         <path class="trajectory-light" :d="threatPath" marker-end="url(#constellation-arrow)" vector-effect="non-scaling-stroke" />
       </svg>
       <template v-for="fighter in battle.fighters" :key="fighter.id">
+        <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
+          tabindex="-1" :aria-label="`Viser ${fighter.name}`" :data-stage-target="fighter.id"
+          :class="{ aiming: hovered === fighter.id }" :style="targetStyle(fighter.id)"
+          @pointerenter="hovered = fighter.id" @pointerleave="hovered = null"
+          @click="targetOnStage(fighter.id)" />
         <div v-if="points[fighter.id]" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: threat?.target === fighter.id, gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
@@ -170,6 +209,11 @@ onBeforeUnmount(() => {
           <span v-if="preview?.protected && threat?.target === fighter.id">⬡</span>
         </span>
       </template>
+      <div v-if="effect && points[effect.target]" :key="effect.id" class="impact" :class="effect.kind"
+        :style="{ left: `${points[effect.target]?.x}%`, top: `${((points[effect.target]?.y ?? 0) + (points[effect.target]?.feet ?? 0)) / 2}%` }"
+        aria-hidden="true" @animationend="effect = undefined">
+        <b>{{ effect.damage ? `−${effect.damage}` : effect.kind === 'cover' ? '⬡' : '✦' }}</b>
+      </div>
     </div>
 
     <header class="top">
@@ -179,7 +223,10 @@ onBeforeUnmount(() => {
         <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
           :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ icons[fighter.id] }}</b>{{ fighter.name }}</span>
       </div>
-      <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>{{ returnLabel }}</span></button>
+      <div class="top-controls">
+        <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>{{ returnLabel }}</span></button>
+        <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
+      </div>
     </header>
 
     <section class="hud" aria-label="Actions du combat">
@@ -213,7 +260,7 @@ onBeforeUnmount(() => {
             <button type="button" @click="retry">Rejouer le test</button>
           </template>
         </section>
-        <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis une cible.' }}</p>
+        <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis clique sur un personnage ou sur son bouton.' }}</p>
       </div>
       <div v-if="preview" class="intent" :class="{ protected: preview.protected, weakened: preview.weakened }" aria-live="polite">
         <span>{{ preview.weakened ? 'ÉLAN BRISÉ' : 'ATTAQUE ANNONCÉE' }} · {{ threatName }}</span>
@@ -252,14 +299,15 @@ button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; backgr
   font:750 13px/1.2 system-ui; cursor:pointer }
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
-.return { justify-self:end; white-space:nowrap }
+.top-controls { justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
+.return { white-space:nowrap }
 .return span { margin-left:3px }
 .trajectory { z-index:2; pointer-events:none; overflow:visible }
 .trajectory-shadow,.trajectory-light { fill:none; stroke-linecap:round }
 .trajectory-shadow { stroke:#3a2545; stroke-width:5.7 }
 .trajectory-light { stroke:var(--coral); stroke-width:2.6; stroke-dasharray:6 6; animation:trace 1.6s linear infinite }
 @keyframes trace { to { stroke-dashoffset:-24 } }
-.fighter { position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
+.fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
   border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:6px; padding:4px 8px; white-space:nowrap; font-size:12px }
 .fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
 .fighter.threatened { border-color:var(--coral) }
@@ -272,9 +320,23 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .ground-ring.protected { border-color:var(--gold); box-shadow:0 0 17px #ffe0a6 }
 .ground-ring span { position:absolute; bottom:14px; right:-8px; padding:0 6px; background:#153f55; color:var(--gold);
   border:1px solid var(--gold); border-radius:7px; font-size:22px; line-height:1 }
-.silhouette { position:absolute; transform:translate(-50%,-100%); width:clamp(58px,10vw,145px); color:#eda137; z-index:1 }
-.silhouette.pilgrim { width:clamp(83px,15vw,218px) }.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { width:clamp(106px,21vw,290px) }
+.silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; --direction:1 }
+.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { --direction:-1 }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
+.silhouette.lunging { animation: lunge 350ms ease-in-out both }
+.silhouette.recoiling { animation: recoil 350ms ease-out both }
+@keyframes lunge { 0%,100% { translate:0 0 } 46% { translate:calc(var(--direction)*34px) 0 } }
+@keyframes recoil { 0%,44%,100% { translate:0 0 } 64% { translate:calc(var(--direction)*-11px) 0 } }
+.stage-target { position:absolute; z-index:2; transform:translateX(-50%); background:transparent; border:1px solid transparent;
+  cursor:crosshair; min-width:28px; min-height:32px; border-radius:22%; padding:0 }
+.stage-target:hover,.stage-target.aiming,.stage-target:focus-visible { background:#7be4d72a; border-color:var(--cyan);
+  box-shadow:0 0 16px #75ffde82 }
+.impact { pointer-events:none; z-index:2; position:absolute; transform:translate(-50%,-50%); animation:impact-rise 350ms ease-out both;
+  display:grid; place-items:center; width:60px; height:60px; border-radius:50%; color:#fff0cc;
+  background:radial-gradient(circle,#fff6c442,transparent 71%); font-size:clamp(20px,3vw,34px); text-shadow:0 2px 6px #051423 }
+.impact.cover { border:2px solid #6cffdf; box-shadow:0 0 18px #65ffde; color:#98ffea }
+.impact.interrupt { color:#f6cbff; box-shadow:0 0 23px #d077ff; border:2px solid #d88df8 }
+@keyframes impact-rise { 0%,37% { opacity:0; translate:0 8px; scale:.76 } 56% { opacity:1 } 100% { opacity:0; translate:0 -26px; scale:1.28 } }
 .hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
 .commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
   border:1px solid #74d7ce80; border-left:3px solid var(--cyan); border-radius:8px }

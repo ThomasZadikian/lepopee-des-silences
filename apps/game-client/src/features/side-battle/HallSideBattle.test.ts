@@ -65,6 +65,34 @@ describe('prototype de combat du Hall', () => {
     view.unmount();
   });
 
+  it('clicks only valid fighters on the stage, previews cover and respects the motion toggle', async () => {
+    const view = mount(HallSideBattle, { props: { motion: true } });
+    await vi.dynamicImportSettled();
+    expect(view.find('[data-stage-target]').exists()).toBe(false);
+    await view.get('.buttons button.strike').trigger('click');
+    expect(view.findAll('[data-stage-target]').map(t => t.attributes('data-stage-target'))).toEqual(['watcher']);
+    await view.get('[data-stage-target="watcher"]').trigger('click');
+    expect(view.get('.impact.strike').text()).toBe('−12');
+    await view.get('.impact').trigger('animationend');
+    expect(view.find('.impact').exists()).toBe(false);
+    await view.get('.buttons button.cover').trigger('click');
+    expect(view.find('[data-stage-target="watcher"]').exists()).toBe(false);
+    await view.get('[data-stage-target="guardian"]').trigger('pointerenter');
+    expect(view.get('.intent strong').text()).not.toContain('→');
+    await view.get('[data-stage-target="scribe"]').trigger('pointerenter');
+    expect(view.get('.intent strong').text()).toContain('20 → 6');
+    await view.get('[data-stage-target="scribe"]').trigger('click');
+    expect(view.get('.impact.cover').text()).toBe('⬡');
+    expect(view.get('.log').text()).toContain('couvre La Scribe');
+    await view.get('.top-controls [aria-pressed]').trigger('click');
+    expect(view.find('.impact').exists()).toBe(false);
+    expect(view.get('dialog').classes()).toContain('still');
+    await view.get('.buttons button.interrupt').trigger('click');
+    await view.get('[data-stage-target="watcher"]').trigger('click');
+    expect(view.find('.impact').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('keeps combat playable after WebGL loss and cancels pending turns on unmount', async () => {
     const view = mount(HallSideBattle, { props: { motion: false } });
     await vi.dynamicImportSettled();

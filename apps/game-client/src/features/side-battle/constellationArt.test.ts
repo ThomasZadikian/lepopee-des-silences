@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Mesh } from 'three';
 import { makeConstellationArt } from './constellationArt';
 import { createHallBattle } from './battle';
-import { fighterPosition } from './scene';
+import { fighterPosition } from './formation';
 
 describe('géométrie de Constellation', () => {
   it('constructs untextured, distinct silhouettes and a procedural palace, and releases geometry', () => {
