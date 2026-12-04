@@ -177,11 +177,13 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
     if (!move) return;
     enemyCursor.value = motion ? (move.index + 1) % enemyOptions.length : move.index;
     enemyLocked.value = !motion;
+    const scanIntervalMs = 500;
+    const confirmedReadMs = 900;
     const timers = motion ? [
-      window.setTimeout(() => { enemyCursor.value = (move.index + 2) % enemyOptions.length; }, 245),
-      window.setTimeout(() => { enemyCursor.value = move.index; enemyLocked.value = true; }, 510),
+      window.setTimeout(() => { enemyCursor.value = (move.index + 2) % enemyOptions.length; }, scanIntervalMs),
+      window.setTimeout(() => { enemyCursor.value = move.index; enemyLocked.value = true; }, 2 * scanIntervalMs),
     ] : [];
-    timers.push(window.setTimeout(() => act('enemy'), motion ? 820 : 220));
+    timers.push(window.setTimeout(() => act('enemy'), confirmedReadMs + (motion ? 2 * scanIntervalMs : 0)));
     onCleanup(() => timers.forEach(timer => window.clearTimeout(timer)));
   }
   try { scene?.update(state, motion); } catch { releaseScene(); }
