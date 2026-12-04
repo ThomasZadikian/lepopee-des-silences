@@ -93,6 +93,32 @@ describe('prototype de combat du Hall', () => {
     view.unmount();
   });
 
+  it('describes the hovered command without selecting it, and dismisses the tooltip before closing', async () => {
+    const view = mount(HallSideBattle, { props: { motion: false } });
+    await vi.dynamicImportSettled();
+    view.get('dialog').element.setAttribute('open', '');
+    const [attack, wait] = view.findAll('.command-row');
+    const tip = () => attack!.get('[role="tooltip"]');
+    expect((tip().element as HTMLElement).style.display).toBe('none');
+    await attack!.trigger('pointerenter');
+    expect((tip().element as HTMLElement).style.display).not.toBe('none');
+    expect(attack!.get('button').attributes('aria-describedby')).toBe(tip().attributes('id'));
+    expect(tip().text()).toContain('12 dégâts');
+    expect(view.find('.targets').exists()).toBe(false);
+    await view.get('dialog').trigger('cancel');
+    expect((tip().element as HTMLElement).style.display).toBe('none');
+    expect(view.emitted('close')).toBeUndefined();
+    await attack!.trigger('pointerleave');
+    await wait!.trigger('pointerenter');
+    expect(wait!.get('[role="tooltip"]').text()).toContain('sans effectuer d’action');
+    await wait!.get('button').trigger('click');
+    expect(view.get('.turn-heading strong').text()).toBe('La Sentinelle');
+    const cover = view.get('button.cover').element.parentElement!;
+    expect(cover.querySelector('[role="tooltip"]')?.textContent).toContain('30 %');
+    expect(view.findAll('[role="tooltip"]').every(tooltip => (tooltip.element as HTMLElement).style.display === 'none')).toBe(true);
+    view.unmount();
+  });
+
   it('moves the active indicator and lets the enemy browse then confirm without player input', async () => {
     const view = mount(HallSideBattle, { props: { motion: true } });
     await vi.dynamicImportSettled();

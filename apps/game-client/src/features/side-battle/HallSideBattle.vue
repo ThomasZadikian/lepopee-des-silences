@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
 import { projectFormation, type BattleAnchors } from './formation';
@@ -36,6 +36,36 @@ const layerMotion = Object.fromEntries(
 let effectId = 0;
 let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
+type Command = Exclude<BattleAction, 'enemy'>;
+const hintId = useId();
+const pointerHint = ref<Command | null>(null);
+const keyboardHint = ref<Command | null>(null);
+const hintDismissed = ref(false);
+const hint = computed(() => hintDismissed.value ? null : pointerHint.value ?? keyboardHint.value);
+const commandLabels: Record<Command, [label: string, key: string]> = {
+  strike: ['Attaquer', '1'], cover: ['Couvrir', '2'], interrupt: ['Briser l’élan', '2'], pass: ['Attendre', '3'],
+};
+const commandDescriptions = computed<Record<Command, string>>(() => ({
+  strike: `Inflige ${actor.value?.power ?? 0} dégâts à un ennemi au choix.`,
+  cover: 'Ramène à 30 % les dégâts du prochain coup reçu par l’allié choisi, jusqu’à la fin du round.',
+  interrupt: 'Ramène à un tiers les dégâts de la prochaine attaque de l’ennemi ciblé, pour ce round.',
+  pass: 'Passe le tour de ce personnage sans effectuer d’action.',
+}));
+const commands = computed<Command[]>(() => actor.value?.talent
+  ? ['strike', actor.value.talent, 'pass'] : ['strike', 'pass']);
+function describeWithPointer(action: Command | null) {
+  pointerHint.value = action;
+  if (action) hintDismissed.value = false;
+}
+function describeWithKeyboard(action: Command, event: FocusEvent) {
+  if (!(event.currentTarget as HTMLButtonElement).matches(':focus-visible')) return;
+  keyboardHint.value = action;
+  hintDismissed.value = false;
+}
+function resetHints() {
+  pointerHint.value = keyboardHint.value = null;
+  hintDismissed.value = false;
+}
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
 const menuStyle = computed(() => {
   const point = actorPoint.value;
@@ -103,6 +133,7 @@ function act(action: BattleAction, target?: string) {
     const after = next.fighters.find(f => f.id === targetId)?.hp ?? 0;
     effect.value = { id: ++effectId, actor: next.last.actor, target: targetId, kind: action, damage: before - after };
   } else effect.value = undefined;
+  resetHints();
   battle.value = next;
   selected.value = hovered.value = null;
   focusAction();
@@ -121,6 +152,10 @@ function cancel() {
   if (!selected.value) { exit(); return; }
   selected.value = hovered.value = null;
   focusAction();
+}
+function cancelDialog() {
+  if (hint.value) { hintDismissed.value = true; return; }
+  cancel();
 }
 function keyboard(event: KeyboardEvent) {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
@@ -177,7 +212,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }"
-    aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
+    aria-labelledby="side-battle-title" @cancel.prevent="cancelDialog" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <svg v-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -276,17 +311,21 @@ onBeforeUnmount(() => {
       </div>
       <template v-if="actor.side === 'ally'">
         <div class="turn-buttons">
-          <button type="button" class="strike" aria-keyshortcuts="1" :aria-pressed="selected === 'strike'"
-            :aria-expanded="selected === 'strike'" @click="select('strike')">
-            <kbd aria-hidden="true">1</kbd> Attaquer <span aria-hidden="true">›</span>
-          </button>
-          <button v-if="actor.talent === 'cover'" type="button" class="cover" aria-keyshortcuts="2"
-            :aria-pressed="selected === 'cover'" :aria-expanded="selected === 'cover'"
-            @click="select('cover')"><kbd aria-hidden="true">2</kbd> Couvrir <span aria-hidden="true">›</span></button>
-          <button v-if="actor.talent === 'interrupt'" type="button" class="interrupt" aria-keyshortcuts="2"
-            :aria-pressed="selected === 'interrupt'" :aria-expanded="selected === 'interrupt'"
-            @click="select('interrupt')"><kbd aria-hidden="true">2</kbd> Briser l’élan <span aria-hidden="true">›</span></button>
-          <button type="button" class="pass" aria-keyshortcuts="3" @click="act('pass')"><kbd aria-hidden="true">3</kbd> Attendre</button>
+          <div v-for="command in commands" :key="command" class="command-row"
+            @pointerenter="describeWithPointer(command)" @pointerleave="describeWithPointer(null)">
+            <button type="button" :class="command" :aria-keyshortcuts="commandLabels[command][1]"
+              :aria-pressed="command !== 'pass' ? selected === command : undefined"
+              :aria-expanded="command !== 'pass' ? selected === command : undefined"
+              :aria-describedby="`${hintId}-${command}`"
+              @focus="describeWithKeyboard(command, $event)" @blur="keyboardHint = null"
+              @click="command === 'pass' ? act(command) : select(command)">
+              <kbd aria-hidden="true">{{ commandLabels[command][1] }}</kbd> {{ commandLabels[command][0] }}
+              <span v-if="command !== 'pass'" aria-hidden="true">›</span>
+            </button>
+            <div v-show="hint === command" :id="`${hintId}-${command}`" class="command-tip" role="tooltip">
+              {{ commandDescriptions[command] }}
+            </div>
+          </div>
         </div>
         <div v-if="selected" ref="targetBar" class="targets" aria-label="Choisir une cible">
           <small>Sur la scène ou ici</small>
@@ -445,6 +484,15 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-heading strong { display:block; font-size:15px; color:#fff4db; margin-top:3px }
 .turn-buttons,.targets,.enemy-options { display:grid; gap:4px }
 .turn-buttons button,.targets button,.enemy-options li { min-height:28px; text-align:left; padding:4px 7px; border-radius:3px 7px 3px 3px }
+.command-row { position:relative }
+.command-row>button { width:100% }
+.command-tip {
+  box-sizing:border-box; position:absolute; z-index:5; left:calc(100% + 10px); top:50%;
+  transform:translateY(-50%); width:clamp(148px,18vw,220px); padding:7px 9px;
+  pointer-events:auto; background:#0a2335; color:#fff5df; border:1px solid #78c4ba;
+  border-left:2px solid var(--cyan); border-radius:4px; box-shadow:0 6px 16px #071522a6; font:500 12px/1.35 system-ui;
+}
+.command-tip::before { content:""; position:absolute; top:0; bottom:0; width:12px; right:100% }
 .turn-buttons button { position:relative; padding-right:19px; background:#103548; border-color:#7bbebb68 }
 .turn-buttons button:hover,.turn-buttons button[aria-expanded=true] { border-color:#ffe4a4; background:#22505c }
 .turn-buttons button span { position:absolute; right:6px; color:var(--gold) }
