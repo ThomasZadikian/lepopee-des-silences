@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 
-const scene = vi.hoisted(() => ({ update: vi.fn(), setFormation: vi.fn(), setUnavailable: vi.fn(), dispose: vi.fn() }));
+const scene = vi.hoisted(() => ({ update: vi.fn(), setUnavailable: vi.fn(), dispose: vi.fn() }));
 const setupScene = vi.hoisted(() => vi.fn((_host: HTMLElement, _fallback: () => void, _project: (p: Record<string, { x: number; y: number; feet: number }>) => void) => scene));
 vi.mock('./scene', () => ({ createSideBattleScene: setupScene }));
 
@@ -185,22 +185,17 @@ describe('prototype de combat du Hall', () => {
     view.unmount();
   });
 
-  it('switches the formation without replaying the turn and retains it in the fallback', async () => {
+  it('shows all six lanes even without WebGL, including unoccupied ranks', async () => {
     const view = mount(HallSideBattle, { props: { motion: false } });
     await vi.dynamicImportSettled();
-    await view.get('.turn-buttons button.strike').trigger('click');
-    const before = view.get('[data-stage-target="watcher"]').attributes('style');
-    expect(view.get('select[aria-label="Placement ennemi"]').element.value).toBe('depth');
-    await view.get('select[aria-label="Placement ennemi"]').setValue('diagonal');
-    expect(scene.setFormation).toHaveBeenCalledWith('diagonal');
-    expect(scene.update).toHaveBeenCalledOnce();
-    expect(view.get('.turn-heading strong').text()).toBe('Le Pèlerin');
-    expect(view.get('[data-stage-target="watcher"]').attributes('style')).not.toBe(before);
+    expect(view.findAll('.rank-lanes line')).toHaveLength(6);
+    expect(view.findAll('.lane-label').map(label => label.text())).toEqual([
+      'Avant', 'Milieu', 'Arrière', 'Avant', 'Milieu', 'Arrière',
+    ]);
     setupScene.mock.calls[0]![1]();
     await flushPromises();
-    expect(view.find('.silhouette.watcher').exists()).toBe(true);
-    await view.get('[data-stage-target="watcher"]').trigger('click');
-    expect(view.get('.log').text()).toContain('−12 PV');
+    expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
+    expect(view.findAll('.rank-lanes line')).toHaveLength(6);
     view.unmount();
   });
 

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { createHallBattle, currentActor, enemyAdvanceRank, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, profileDesigns } from './figureProfiles';
-import { defaultEnemyFormation, enemyFormations, projectFormation, type BattleAnchors, type EnemyFormation } from './formation';
+import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { actionDuration, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { chooseEnemyMove } from './enemyTurn';
@@ -20,8 +20,8 @@ const selected = ref<BattleAction | null>(null);
 const hovered = ref<string | null>(null);
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
-const enemyFormation = ref<EnemyFormation>(defaultEnemyFormation);
-const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, enemyFormation.value));
+const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
+const lanes = computed(() => projectRankLanes(aspect.value));
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
 const motionOverride = ref<boolean>();
 const motionEnabled = computed(() => motionOverride.value ?? props.motion);
@@ -212,9 +212,6 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
 });
-watch(enemyFormation, formation => {
-  try { scene?.setFormation(formation); } catch { releaseScene(); }
-});
 onMounted(async () => {
   dialog.value?.showModal();
   const host = stage.value;
@@ -227,7 +224,7 @@ onMounted(async () => {
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
-    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; }, enemyFormation.value);
+    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
     scene.update(battle.value, motionEnabled.value);
     scene.setUnavailable(unavailableIds.value);
     hasScene.value = true;
@@ -242,26 +239,33 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }"
-    :data-enemy-formation="enemyFormation" aria-labelledby="side-battle-title" @cancel.prevent="cancelDialog" @keydown="keyboard">
+    aria-labelledby="side-battle-title" @cancel.prevent="cancelDialog" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <svg v-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d="M0 437H1200V650H0Z" fill="#287d90" />
-        <path d="M0 437H1200L1080 465H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />
+        <path d="M0 252H1200V650H0Z" fill="#287d90" />
+        <path d="M0 265H1200L1080 293H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />
         <g v-for="column in 8" :key="column" :transform="`translate(${column*154-80} 0)`">
-          <path d="M0 437V147a77 97 0 0 1 154 0" fill="none" stroke="#f9dda9" stroke-width="21" />
-          <path d="M-19 436H19V413H-19Z" fill="#e6ab74" />
+          <path d="M0 252V104a77 75 0 0 1 154 0" fill="none" stroke="#f9dda9" stroke-width="21" />
+          <path d="M-19 252H19V229H-19Z" fill="#e6ab74" />
         </g>
-        <circle cx="785" cy="210" r="106" fill="#ffe2a5" opacity=".8" />
+        <circle cx="785" cy="144" r="106" fill="#ffe2a5" opacity=".8" />
         <path v-for="(colour,i) in ['#ffe296','#f29680','#d876a6','#a5dccc','#74cdd2','#ffbd97']" :key="colour"
-          d="M785 210 L785 112 A98 98 0 0 1 870 161Z" :fill="colour" :transform="`rotate(${i*60} 785 210)`" />
+          d="M785 144 L785 46 A98 98 0 0 1 870 95Z" :fill="colour" :transform="`rotate(${i*60} 785 144)`" />
         <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
+      <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <line v-for="lane in lanes" :key="lane.side + lane.rank" :data-rank="lane.rank"
+          :x1="lane.far.x" :y1="lane.far.y" :x2="lane.near.x" :y2="lane.near.y"
+          vector-effect="non-scaling-stroke" />
+      </svg>
+      <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
+        :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
         <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
             recoiling: effect?.target === fighter.id && effect.damage > 0,
             gesturing: effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind) }]"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
+          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
           :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
           <template v-if="profileDesigns[fighter.figure]">
@@ -310,7 +314,7 @@ onBeforeUnmount(() => {
         </div>
         <span v-if="fighter.hp && points[fighter.id] && (threat?.target === fighter.id || actor?.id === fighter.id)"
           class="ground-ring" :class="{ warning: threat?.target === fighter.id, protected: preview?.protected && threat?.target === fighter.id }"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true">
+          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true">
           <span v-if="preview?.protected && threat?.target === fighter.id">⬡</span>
         </span>
       </template>
@@ -331,12 +335,6 @@ onBeforeUnmount(() => {
       <div class="top-controls">
         <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>{{ returnLabel }}</span></button>
         <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
-        <label class="formation-control">
-          <span>Placement ennemi</span>
-          <select v-model="enemyFormation" aria-label="Placement ennemi">
-            <option v-for="layout in enemyFormations" :key="layout.id" :value="layout.id">{{ layout.label }}</option>
-          </select>
-        </label>
       </div>
     </header>
 
@@ -449,11 +447,16 @@ button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; backgr
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .top-controls { justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
-.formation-control { display:flex; flex-basis:100%; align-items:center; justify-content:end; gap:7px; color:#d5eeea; font-size:11px }
-.formation-control select { background:#0b3145; color:#fff7e7; border:1px solid #a8ded6a8; border-radius:5px; padding:4px 5px; font:inherit }
-.formation-control select:focus-visible { outline:2px solid #fff4bc; outline-offset:2px }
 .return { white-space:nowrap }
 .return span { margin-left:3px }
+.rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
+.rank-lanes,.lane-label { --rank-tint:#b5eee7 }
+.rank-lanes [data-rank="front"],.lane-label[data-rank="front"] { --rank-tint:#ffe19b }
+.rank-lanes [data-rank="back"],.lane-label[data-rank="back"] { --rank-tint:#e1c0ff }
+.lane-label { position:absolute; transform:translateX(-50%); margin-top:5px; pointer-events:none;
+  padding:2px 6px; border-radius:4px; background:#09293be8; color:var(--rank-tint);
+  font-size:clamp(8px,1vw,11px); font-weight:800; letter-spacing:.06em; text-transform:uppercase }
 .trajectory { z-index:2; pointer-events:none; overflow:visible }
 .trajectory-shadow,.trajectory-light { fill:none; stroke-linecap:round }
 .trajectory-shadow { stroke:#3a2545; stroke-width:5.7 }
@@ -533,9 +536,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-menu.front-menu {
   left:clamp(14px,calc(var(--actor-x,40%) + var(--front-offset,34px)),calc(100% - var(--menu-width) - 14px));
   top:clamp(119px,calc(var(--actor-y,55%) - 305px),calc(100% - 340px));
-}
-@media(max-width:1100px) {
-  .side-battle[data-enemy-formation="diagonal"] .front-menu { --front-offset:5px }
 }
 .cover-menu .targets {
   box-sizing:border-box; position:absolute; left:calc(100% + 6px); top:calc(100% - 40px); z-index:2;

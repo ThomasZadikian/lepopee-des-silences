@@ -169,8 +169,3 @@ export function playAction(b: Battle, action: BattleAction, targetId?: string): 
   } while (fighters[cursor]!.hp === 0);
   return { ...b, fighters, cursor, round, last, covered, weakened };
 }
-
-const initialRanks = new Map([...heroes, ...hallEnemies].map(f => [f.id, f.rank]));
-export function initialRankOf(fighter: Fighter) {
-  return initialRanks.get(fighter.id) ?? fighter.rank;
-}

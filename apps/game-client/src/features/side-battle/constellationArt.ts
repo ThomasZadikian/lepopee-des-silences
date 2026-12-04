@@ -123,11 +123,11 @@ export function makeConstellationArt() {
   }
   function hall() {
     const g = new Group();
-    part(g, 'box', '#22868c', [0, -.19, -2.35], [31, .33, 17]);
+    part(g, 'box', '#22868c', [0, -.19, 3.45], [45, .33, 29]);
     const floorColors = ['#297f91', '#348c9a', '#4d9ba4', '#61a5a9'];
     const tiles = floorColors.map((): Matrix4[] => []);
-    for (let x = -13; x <= 13; x++) for (let z = -8; z <= 6; z++) {
-      tiles[(x + z + 36) % 4]!.push(new Matrix4().makeScale(1.054, .032, .844).setPosition(x * 1.07, -.017, z * .86));
+    for (let x = -15; x <= 15; x++) for (let z = -8; z <= 14; z++) {
+      tiles[(x + z + 36) % 4]!.push(new Matrix4().makeScale(1.414, .032, 1.124).setPosition(x * 1.43, -.017, z * 1.14));
     }
     for (const [i, batch] of tiles.entries()) {
       const floor = new InstancedMesh(geo.box, paint(floorColors[i]!), batch.length);
@@ -142,12 +142,12 @@ export function makeConstellationArt() {
         .rotation.y = .29;
     }
     for (const [z, y, interval, ivory] of [[-8.8, 0, 2.25, '#9ccdc4'], [-5.9, 0, 2.82, '#f2ddb2']] as const) {
-      for (let index = -5; index <= 5; index++) {
+      for (let index = -8; index <= 8; index++) {
         const x = (index + (z < -7 ? .42 : 0)) * interval;
         part(g, 'column', ivory, [x, 2.32+y, z], [.43, 4.65,.43]);
         part(g, 'box', '#e5be84', [x,.16,z], [.64,.32,.63]);
         part(g, 'box', ivory, [x,4.40+y,z], [.64,.26,.54]);
-        if (index < 5) part(g, 'arch', ivory, [x+interval/2,4.35+y,z], [interval/2,1.18,.86]);
+        if (index < 8) part(g, 'arch', ivory, [x+interval/2,4.35+y,z], [interval/2,1.18,.86]);
         if (z > -7 && index % 3 === 1) {
           part(g, 'box', '#e9625e', [x+.42,3.54,z+.27], [.34,1.42,.022]);
           part(g, 'ring', '#ffcf79', [x+.42,3.65,z+.29], [.115,.115,.115], 0, true);

@@ -1,94 +1,84 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { createHallBattle, playAction } from './battle';
-import { cameraFor, combatMotion, enemyFormations, fieldOfView, fighterPosition, projectFormation } from './formation';
+import { createHallBattle, legalTargets, playAction } from './battle';
+import { battleCamera, combatMotion, fieldOfView, fighterPosition, projectFormation, projectRankLanes } from './formation';
+import { combatRanks } from './ranks';
 
+const aspect = 16 / 9;
 const { fighters } = createHallBattle();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
 
 describe('formation du combat de profil', () => {
-  it('puts smaller heroes on staggered ground ranks with room to select them', () => {
-    const near = fighterPosition(fighters, pilgrim), far = fighterPosition(fighters, scribe);
-    expect(near.scale).toBeLessThan(.8);
-    expect(near.x).toBeGreaterThan(far.x);
-    expect(near.z - far.z).toBeGreaterThan(2.5);
-    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
-      const points = projectFormation(fighters, aspect);
-      expect(points.pilgrim!.feet).toBeGreaterThan(points.scribe!.feet + 7);
-      expect(points.pilgrim!.width).toBeGreaterThan(points.scribe!.width!);
-      for (const pair of [[pilgrim, fighters[1]!], [fighters[1]!, scribe], [scribe, fighters[3]!]]) {
-        const [right, left] = pair.map(fighter => points[fighter.id]!);
-        expect(right!.x - right!.width! / 2).toBeGreaterThan(left!.x + left!.width! / 2);
-      }
-      expect(points.watcher!.feet).toBeGreaterThan(points.clay!.feet);
-      expect(points.clay!.feet).toBeGreaterThan(points.mask!.feet);
-      for (const point of Object.values(points)) {
-        expect(point.x - point.width! / 2).toBeGreaterThan(0);
-        expect(point.x + point.width! / 2).toBeLessThan(100);
-      }
-    }
-  });
-
-  it('separates the three enemies without changing party size in world units', () => {
-    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
-      const original = projectFormation(fighters, aspect);
-      for (const formation of enemyFormations.slice(1)) {
-        const points = projectFormation(fighters, aspect, formation.id);
-        for (const hero of fighters.filter(f => f.side === 'ally')) {
-          expect(fighterPosition(fighters, hero, formation.id).scale).toBe(fighterPosition(fighters, hero).scale);
-          if (formation.id === 'diagonal') expect(points[hero.id]).toEqual(original[hero.id]);
+  it('uses the same straight ground lane for any fighter at the same rank', () => {
+    for (const rank of combatRanks) {
+      const lineup = fighters.map(fighter => ({ ...fighter, rank }));
+      const ally = lineup.filter(f => f.side === 'ally').map(f => fighterPosition(lineup, f));
+      const enemy = lineup.filter(f => f.side === 'enemy').map(f => fighterPosition(lineup, f));
+      expect(new Set(ally.map(p => p.x)).size).toBe(1);
+      expect(new Set(enemy.map(p => p.x)).size).toBe(1);
+      expect(ally[0]!.x).toBe(-enemy[0]!.x);
+      expect(new Set(ally.map(p => p.z)).size).toBe(4);
+      expect(new Set(enemy.map(p => p.z)).size).toBe(3);
+      for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
+        const points = projectFormation(lineup, screenAspect);
+        for (const f of lineup) {
+          const point = points[f.id]!;
+          const {near, far} = projectRankLanes(screenAspect).find(lane => lane.side === f.side && lane.rank === rank)!;
+          const groundX = far.x + (near.x - far.x) * (point.feet - far.y) / (near.y - far.y);
+          expect(point.groundX).toBeCloseTo(groundX, 8);
+          expect(point.x - point.width! / 2).toBeGreaterThan(0);
+          expect(point.x + point.width! / 2).toBeLessThan(100);
+          expect(point.y).toBeGreaterThan(0);
+          expect(point.feet).toBeLessThan(100);
         }
-        const enemies = fighters.filter(f => f.side === 'enemy');
-        for (const fighter of enemies) {
-          if (fighter.id !== 'watcher' || formation.id !== 'depth')
-            expect(fighterPosition(fighters, fighter, formation.id).scale).toBe(fighterPosition(fighters, fighter).scale);
-          expect(points[fighter.id]!.x + points[fighter.id]!.width! / 2).toBeLessThan(100);
-        }
-        for (const [a, b] of [[points.watcher!, points.clay!], [points.watcher!, points.mask!], [points.clay!, points.mask!]]) {
-          const horizontalGap = Math.abs(a!.x - b!.x) - (a!.width! + b!.width!) / 2;
-          const depthGap = Math.max(a!.y - b!.feet, b!.y - a!.feet);
-          expect(Math.max(horizontalGap, depthGap)).toBeGreaterThan(0);
+        for (const side of ['ally', 'enemy']) {
+          const slots = lineup.filter(f => f.side === side).map(f => points[f.id]!).sort((a, b) => a.feet - b.feet);
+          slots.slice(1).forEach((slot, i) => expect(slot.y).toBeGreaterThan(slots[i]!.feet));
         }
       }
     }
   });
 
-  it('opens a visible gap and preserves the Veilleur’s scale in the wide composition', () => {
-    const aspect = 16 / 9;
-    const points = projectFormation(fighters, aspect, 'depth');
-    const nearestEnemyEdge = Math.min(...['clay', 'watcher', 'mask'].map(id => points[id]!.x - points[id]!.width! / 2));
-    expect(nearestEnemyEdge - (points.pilgrim!.x + points.pilgrim!.width! / 2)).toBeGreaterThan(16);
-    const height = (id: string) => points[id]!.feet - points[id]!.y;
-    expect(height('watcher')).toBeGreaterThan(height('clay') * 1.75);
-    expect(points.watcher!.feet).toBeLessThan(points.clay!.y);
+  it('frames both teams with a more distant camera and smaller models', () => {
+    expect(battleCamera.distanceZ).toBeGreaterThan(17.6);
+    expect(fighterPosition(fighters, pilgrim).scale).toBeLessThan(.61);
+    expect(fighterPosition(fighters, watcher).scale).toBeLessThan(.92);
+    const points = projectFormation(fighters, aspect);
+    const closestAlly = Math.max(...fighters.filter(f => f.side === 'ally').map(f => points[f.id]!.x + points[f.id]!.width! / 2));
+    const closestEnemy = Math.min(...fighters.filter(f => f.side === 'enemy').map(f => points[f.id]!.x - points[f.id]!.width! / 2));
+    expect(closestEnemy - closestAlly).toBeGreaterThan(17);
   });
 
-  it('moves a fighter on the ground in every view after a real rank change', () => {
-    const moved = playAction(createHallBattle(), 'move', 'back');
-    for (const {id} of enemyFormations) {
-      const before = projectFormation(fighters, 16 / 9, id);
-      const after = projectFormation(moved.fighters, 16 / 9, id);
-      expect(after.pilgrim!.feet).toBeLessThan(before.pilgrim!.feet);
-      expect(after.watcher).toEqual(before.watcher);
-    }
+  it('changing rank moves the character to a different lane and changes its reach', () => {
+    const initial = createHallBattle();
+    expect(legalTargets(initial, 'strike').map(f => f.id)).toContain(watcher.id);
+    const moved = playAction(initial, 'move', 'back');
+    const before = fighterPosition(initial.fighters, pilgrim);
+    const after = fighterPosition(moved.fighters, moved.fighters[0]!);
+    expect(after.x).toBe(fighterPosition(moved.fighters, scribe).x);
+    expect(after.x).toBeLessThan(before.x);
+    expect(after.z).toBe(before.z);
+    const later = { ...moved, cursor: initial.cursor };
+    expect(legalTargets(later, 'strike').map(f => f.id)).toEqual(['clay']);
   });
 
-  it('aligns click areas to both camera geometries', () => {
-    const aspect = 16 / 9;
-    for (const layout of enemyFormations) {
-      const {height, distanceZ, aim} = cameraFor(layout.id);
-      const camera = new PerspectiveCamera(fieldOfView(aspect, layout.id), aspect, .1, 55);
-      camera.position.set(0, height, distanceZ);
-      camera.lookAt(0, aim, 0);
-      camera.updateMatrixWorld();
-      const points = projectFormation(fighters, aspect, layout.id);
-      for (const f of fighters) {
-        const {x, z, scale, head} = fighterPosition(fighters, f, layout.id);
-        const screen = (y: number) => 50 - 50 * new Vector3(x, y, z).project(camera).y;
-        expect(points[f.id]!.y).toBeCloseTo(screen(head * scale), 8);
-        expect(points[f.id]!.feet).toBeCloseTo(screen(.05), 8);
-      }
+  it('aligns the click areas and rank guides to the perspective camera', () => {
+    const {height, distanceZ, aim} = battleCamera;
+    const camera = new PerspectiveCamera(fieldOfView(aspect), aspect, .1, 64);
+    camera.position.set(0, height, distanceZ);
+    camera.lookAt(0, aim, 0);
+    camera.updateMatrixWorld();
+    const points = projectFormation(fighters, aspect);
+    for (const f of fighters) {
+      const {x, z, scale, head} = fighterPosition(fighters, f);
+      const screen = (y: number) => 50 - 50 * new Vector3(x, y, z).project(camera).y;
+      expect(points[f.id]!.y).toBeCloseTo(screen(head * scale), 8);
+      expect(points[f.id]!.feet).toBeCloseTo(screen(.05), 8);
     }
+    const lane = projectRankLanes(aspect).find(l => l.side === 'enemy' && l.rank === watcher.rank)!;
+    const world = new Vector3(fighterPosition(fighters, watcher).x, .05, 5.85).project(camera);
+    expect(lane.near.x).toBeCloseTo(50 + 50 * world.x, 8);
+    expect(lane.near.y).toBeCloseTo(50 - 50 * world.y, 8);
   });
 
   it('lunges into the target’s depth, recoils after contact and returns to rest', () => {
