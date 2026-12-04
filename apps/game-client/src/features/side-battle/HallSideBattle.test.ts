@@ -27,7 +27,7 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.stage').attributes('data-renderer')).toBe('three');
     expect(view.get('.intent').text()).toContain('La Scribe');
     const click = async (label: string) => {
-      const button = view.findAll('button').find(candidate => candidate.text().replace(/^‹\s*/, '').replace(/^\d\s+/, '') === label);
+      const button = view.findAll('button').find(candidate => candidate.text().replace(/^‹\s*/, '').replace(/^\d\s+/, '').replace(/\s*›$/, '') === label);
       expect(button).toBeDefined();
       await button!.trigger('click');
     };
@@ -38,7 +38,7 @@ describe('prototype de combat du Hall', () => {
     await click('Cibler : La Scribe');
     await click('Briser l’élan');
     await click('Cibler : Le Veilleur');
-    expect(view.get('.actions').text()).toContain('Tour : Le Veilleur');
+    expect(view.get('.actions').text()).toContain('Le Veilleur');
     await vi.runAllTimersAsync();
     expect(view.get('.order').text()).toContain('Round 2');
     expect(view.get('.log').text()).toContain('−3 PV (couvert)');
@@ -69,13 +69,13 @@ describe('prototype de combat du Hall', () => {
     const view = mount(HallSideBattle, { props: { motion: true } });
     await vi.dynamicImportSettled();
     expect(view.find('[data-stage-target]').exists()).toBe(false);
-    await view.get('.buttons button.strike').trigger('click');
+    await view.get('.turn-buttons button.strike').trigger('click');
     expect(view.findAll('[data-stage-target]').map(t => t.attributes('data-stage-target'))).toEqual(['watcher']);
     await view.get('[data-stage-target="watcher"]').trigger('click');
     expect(view.get('.impact.strike').text()).toBe('−12');
     await view.get('.impact').trigger('animationend');
     expect(view.find('.impact').exists()).toBe(false);
-    await view.get('.buttons button.cover').trigger('click');
+    await view.get('.turn-buttons button.cover').trigger('click');
     expect(view.find('[data-stage-target="watcher"]').exists()).toBe(false);
     await view.get('[data-stage-target="guardian"]').trigger('pointerenter');
     expect(view.get('.intent strong').text()).not.toContain('→');
@@ -87,9 +87,34 @@ describe('prototype de combat du Hall', () => {
     await view.get('.top-controls [aria-pressed]').trigger('click');
     expect(view.find('.impact').exists()).toBe(false);
     expect(view.get('dialog').classes()).toContain('still');
-    await view.get('.buttons button.interrupt').trigger('click');
+    await view.get('.turn-buttons button.interrupt').trigger('click');
     await view.get('[data-stage-target="watcher"]').trigger('click');
     expect(view.find('.impact').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('moves the active indicator and lets the enemy browse then confirm without player input', async () => {
+    const view = mount(HallSideBattle, { props: { motion: true } });
+    await vi.dynamicImportSettled();
+    expect(scene.update.mock.calls[0]?.[1]).toBe(true);
+    expect(view.get('.turn-menu').attributes('style')).toContain('--actor-x');
+    expect(view.findAll('.turn-light')).toHaveLength(1);
+    vi.useFakeTimers();
+    for (let i = 0; i < 3; i++)
+      await view.get('.turn-buttons button.pass').trigger('click');
+    expect(view.get('.turn-light').classes()).toContain('enemy-light');
+    expect(view.get('.enemy-options .scanning').text()).toContain('Frappe sur la garde');
+    expect(view.find('.enemy-options .locked').exists()).toBe(false);
+    expect(view.find('.turn-menu button').exists()).toBe(false);
+    await view.get('dialog').trigger('keydown', { key: '3' });
+    await vi.advanceTimersByTimeAsync(245);
+    expect(view.get('.enemy-options .scanning').text()).toContain('Frappe entravée');
+    await vi.advanceTimersByTimeAsync(265);
+    expect(view.get('.enemy-options .locked').text()).toContain('Balayage');
+    expect(view.get('.enemy-choice').text()).toContain('La Scribe');
+    await vi.advanceTimersByTimeAsync(310);
+    expect(view.find('.enemy-options').exists()).toBe(false);
+    expect(view.get('.log').text()).toContain('−20 PV');
     view.unmount();
   });
 

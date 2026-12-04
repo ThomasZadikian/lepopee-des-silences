@@ -4,6 +4,7 @@ import { createHallBattle, currentActor, intentFor, legalTargets, playAction, pr
 import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
 import { projectFormation, type BattleAnchors } from './formation';
 import { actionDuration, reliefRig } from './poses';
+import { chooseEnemyMove, enemyOptions } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
 
 const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string }>(), { returnLabel: 'Retour au graphe' });
@@ -35,6 +36,20 @@ const layerMotion = Object.fromEntries(
 let effectId = 0;
 let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
+const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
+const menuStyle = computed(() => {
+  const point = actorPoint.value;
+  const enemyTurn = actor.value?.side === 'enemy';
+  // The hero menus open toward the centre; the Veilleur’s menu opens to his left.
+  return point ? {
+    '--actor-x': `${point.x}%`,
+    '--actor-y': `${point.y}%`,
+    '--actor-side': `${(point.width ?? 8) * (enemyTurn ? .32 : .47)}%`,
+  } : {};
+});
+const enemyMove = computed(() => chooseEnemyMove(battle.value));
+const enemyCursor = ref(0);
+const enemyLocked = ref(false);
 const threat = computed(() => intentFor(battle.value));
 const availableTargets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
@@ -123,9 +138,16 @@ function releaseScene() {
 
 watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
   if (currentActor(state)?.side === 'enemy') {
-    // The delay animates an already determined turn; the player never races a timer.
-    const timer = window.setTimeout(() => act('enemy'), motion ? actionDuration + 70 : 0);
-    onCleanup(() => window.clearTimeout(timer));
+    const move = chooseEnemyMove(state);
+    if (!move) return;
+    enemyCursor.value = motion ? (move.index + 1) % enemyOptions.length : move.index;
+    enemyLocked.value = !motion;
+    const timers = motion ? [
+      window.setTimeout(() => { enemyCursor.value = (move.index + 2) % enemyOptions.length; }, 245),
+      window.setTimeout(() => { enemyCursor.value = move.index; enemyLocked.value = true; }, 510),
+    ] : [];
+    timers.push(window.setTimeout(() => act('enemy'), motion ? 820 : 220));
+    onCleanup(() => timers.forEach(timer => window.clearTimeout(timer)));
   }
   try { scene?.update(state, motion); } catch { releaseScene(); }
 });
@@ -142,7 +164,7 @@ onMounted(async () => {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
-    scene.update(battle.value, false);
+    scene.update(battle.value, motionEnabled.value);
     hasScene.value = true;
   } catch { releaseScene(); }
 });
@@ -208,6 +230,11 @@ onBeforeUnmount(() => {
           :class="{ aiming: hovered === fighter.id }" :style="targetStyle(fighter.id)"
           @pointerenter="hovered = fighter.id" @pointerleave="hovered = null"
           @click="targetOnStage(fighter.id)" />
+        <span v-if="actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
+          :class="{ 'enemy-light': fighter.side === 'enemy' }" :style="targetStyle(fighter.id)" aria-hidden="true" />
+        <span v-if="actor?.id === fighter.id && points[fighter.id]" class="turn-light"
+          :class="{ 'enemy-light': fighter.side === 'enemy' }"
+          :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
         <div v-if="points[fighter.id]" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: threat?.target === fighter.id, gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
@@ -241,36 +268,56 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <section class="hud" aria-label="Actions du combat">
+    <section v-if="actor" :key="actor.id" ref="actionBar" class="turn-menu actions"
+      :class="{ 'enemy-turn': actor.side === 'enemy', 'cover-menu': actor.talent === 'cover' }" :style="menuStyle" aria-label="Actions du combat">
+      <div class="turn-heading">
+        <b aria-hidden="true">{{ icons[actor.id] }}</b>
+        <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
+      </div>
+      <template v-if="actor.side === 'ally'">
+        <div class="turn-buttons">
+          <button type="button" class="strike" aria-keyshortcuts="1" :aria-pressed="selected === 'strike'"
+            :aria-expanded="selected === 'strike'" @click="select('strike')">
+            <kbd aria-hidden="true">1</kbd> Attaquer <span aria-hidden="true">›</span>
+          </button>
+          <button v-if="actor.talent === 'cover'" type="button" class="cover" aria-keyshortcuts="2"
+            :aria-pressed="selected === 'cover'" :aria-expanded="selected === 'cover'"
+            @click="select('cover')"><kbd aria-hidden="true">2</kbd> Couvrir <span aria-hidden="true">›</span></button>
+          <button v-if="actor.talent === 'interrupt'" type="button" class="interrupt" aria-keyshortcuts="2"
+            :aria-pressed="selected === 'interrupt'" :aria-expanded="selected === 'interrupt'"
+            @click="select('interrupt')"><kbd aria-hidden="true">2</kbd> Briser l’élan <span aria-hidden="true">›</span></button>
+          <button type="button" class="pass" aria-keyshortcuts="3" @click="act('pass')"><kbd aria-hidden="true">3</kbd> Attendre</button>
+        </div>
+        <div v-if="selected" ref="targetBar" class="targets" aria-label="Choisir une cible">
+          <small>Sur la scène ou ici</small>
+          <button v-for="target in availableTargets" :key="target.id" type="button"
+            :data-primary="target.id === defaultTarget ? '' : undefined"
+            @focus="hovered = target.id" @blur="hovered = null"
+            @pointermove="hovered = target.id" @pointerleave="hovered = null" @click="act(selected!, target.id)">
+            Cibler : {{ target.name }}
+          </button>
+          <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
+        </div>
+      </template>
+      <template v-else-if="enemyMove">
+        <ul class="enemy-options" aria-label="Options du Veilleur">
+          <li v-for="(option, index) in enemyOptions" :key="option.label"
+            :class="{ scanning: enemyCursor === index, locked: enemyLocked && enemyMove.index === index }"
+            :aria-current="enemyLocked && enemyMove.index === index ? 'true' : undefined">
+            <span aria-hidden="true">{{ option.glyph }}</span>{{ option.label }}
+          </li>
+        </ul>
+        <div class="enemy-choice" aria-live="polite">
+          <template v-if="enemyLocked">◈ {{ enemyMove.label }} · {{ threatName }}</template>
+          <template v-else>Le Veilleur jauge le groupe…</template>
+        </div>
+      </template>
+    </section>
+    <section class="hud" aria-label="Journal et menace">
       <div class="commands">
-        <section ref="actionBar" class="actions">
-          <template v-if="actor?.side === 'ally'">
-            <strong>Tour : {{ actor.name }}</strong>
-            <div class="buttons">
-              <button type="button" class="strike" aria-keyshortcuts="1" :aria-pressed="selected === 'strike'" @click="select('strike')">
-                <kbd aria-hidden="true">1</kbd> Attaquer
-              </button>
-              <button v-if="actor.talent === 'cover'" type="button" class="cover" aria-keyshortcuts="2"
-                :aria-pressed="selected === 'cover'" @click="select('cover')"><kbd aria-hidden="true">2</kbd> Couvrir</button>
-              <button v-if="actor.talent === 'interrupt'" type="button" class="interrupt" aria-keyshortcuts="2"
-                :aria-pressed="selected === 'interrupt'" @click="select('interrupt')"><kbd aria-hidden="true">2</kbd> Briser l’élan</button>
-              <button type="button" class="pass" aria-keyshortcuts="3" @click="act('pass')"><kbd aria-hidden="true">3</kbd> Attendre</button>
-            </div>
-            <div v-if="selected" ref="targetBar" class="targets buttons" aria-label="Choisir une cible">
-              <button v-for="target in availableTargets" :key="target.id" type="button"
-                :data-primary="target.id === defaultTarget ? '' : undefined"
-                @focus="hovered = target.id" @blur="hovered = null"
-                @pointermove="hovered = target.id" @pointerleave="hovered = null" @click="act(selected!, target.id)">
-                Cibler : {{ target.name }}
-              </button>
-              <button type="button" @click="cancel">Annuler</button>
-            </div>
-          </template>
-          <template v-else-if="actor"><strong>Tour : {{ actor.name }}</strong><p>Le Veilleur passe à l’action…</p></template>
-          <template v-else>
-            <strong class="result" role="status">{{ battle.outcome === 'victory' ? 'Victoire' : 'Défaite' }}</strong>
-            <button type="button" @click="retry">Rejouer le test</button>
-          </template>
+        <section v-if="!actor" ref="actionBar" class="actions">
+          <strong class="result" role="status">{{ battle.outcome === 'victory' ? 'Victoire' : 'Défaite' }}</strong>
+          <button type="button" @click="retry">Rejouer le test</button>
         </section>
         <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis clique sur un personnage ou sur son bouton.' }}</p>
       </div>
@@ -367,15 +414,67 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
   border:1px solid #74d7ce80; border-left:3px solid var(--cyan); border-radius:8px }
 .actions>strong { display:block; margin-bottom:5px; color:var(--gold); font-weight:850 }
-.actions p,.log { margin:5px 0 0 }.actions .result { font-size:20px; color:#ffeb99 }
-.buttons { display:flex; flex-wrap:wrap; gap:6px }.targets { margin-top:6px }.targets [data-primary] { border-color:var(--gold) }
-.buttons .strike { background:#903e3b; border-color:#ff997d }
-.buttons .cover { background:#0b635f; border-color:#69f1d8 }
-.buttons .interrupt { background:#613d83; border-color:#d0a4ff }
-.buttons [aria-pressed=true] { border-color:#fff1b6; box-shadow:inset 0 0 0 1px #fff1b6 }
-.buttons button:hover { filter:brightness(1.2) }
-kbd { font:700 11px/1.12 system-ui; display:inline-block; padding:2px 4px; border:1px solid #fae7c977; border-radius:4px; margin-right:4px }
-.log { color:#cdeddf; font-size:12px }
+.log { margin:0; color:#cdeddf; font-size:12px }.actions .result { font-size:20px; color:#ffeb99 }
+.commands:has(.result) .log { margin-top:5px }
+.turn-menu {
+  --frame:#70d9cb; --surface:#071f32f5; --menu-width:clamp(154px,17vw,224px);
+  position:absolute; z-index:4; box-sizing:border-box; width:var(--menu-width);
+  left:clamp(14px,calc(var(--actor-x,50%) + var(--actor-side,5%) + 13px),calc(100% - var(--menu-width) - 14px));
+  top:clamp(112px,calc(var(--actor-y,48%) - 170px),calc(100% - 350px));
+  color:#fff6e3; background:var(--surface); padding:7px; border:1px solid #639fa3;
+  border-top:2px solid var(--frame); border-radius:2px 10px 5px 5px; box-shadow:0 10px 28px #071522a6;
+}
+/* Cover reveals three allies; reserve the space above them before opening its drawer. */
+.turn-menu.cover-menu { top:clamp(109px,calc(var(--actor-y,48%) - 245px),calc(100% - 355px)) }
+.turn-menu::before {
+  content:""; position:absolute; height:1px; width:16px; left:-16px; top:36px;
+  background:var(--frame); box-shadow:0 0 7px var(--frame); opacity:.8; pointer-events:none;
+}
+.turn-menu.enemy-turn {
+  --frame:var(--coral); --surface:#201a30f5; border-color:#af766f; border-top-color:var(--frame);
+  left:clamp(14px,calc(var(--actor-x,75%) - var(--actor-side,9%) - var(--menu-width) - 22px),calc(100% - var(--menu-width) - 14px));
+  top:clamp(116px,calc(var(--actor-y,31%) + 21px),calc(100% - 300px));
+}
+.turn-menu.enemy-turn::before { left:auto; right:-16px }
+.turn-heading { display:flex; gap:9px; align-items:center; padding:2px 5px 8px; line-height:1.13 }
+.turn-heading>b { font-size:23px; color:var(--frame) }
+.turn-heading small,.targets small {
+  display:block; color:#add7d5; font:750 9px/1.3 system-ui; text-transform:uppercase; letter-spacing:.14em;
+}
+.enemy-turn .turn-heading small { color:#f8bcab }
+.turn-heading strong { display:block; font-size:15px; color:#fff4db; margin-top:3px }
+.turn-buttons,.targets,.enemy-options { display:grid; gap:4px }
+.turn-buttons button,.targets button,.enemy-options li { min-height:28px; text-align:left; padding:4px 7px; border-radius:3px 7px 3px 3px }
+.turn-buttons button { position:relative; padding-right:19px; background:#103548; border-color:#7bbebb68 }
+.turn-buttons button:hover,.turn-buttons button[aria-expanded=true] { border-color:#ffe4a4; background:#22505c }
+.turn-buttons button span { position:absolute; right:6px; color:var(--gold) }
+.turn-buttons .strike kbd { color:#ffae97 }.turn-buttons .cover kbd { color:#91ffe8 }.turn-buttons .interrupt kbd { color:#dfbaff }
+.targets { margin-top:7px; border-top:1px solid #83c6bf75; padding-top:6px }
+.targets [data-primary] { border-color:var(--gold) }
+.targets .cancel-target { border-color:transparent; color:#bdd9dc; background:transparent }
+.targets .cancel-target kbd { margin-left:3px }
+kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1px solid #fae7c977; border-radius:3px; margin-right:4px }
+.enemy-options { margin:0; padding:0; list-style:none }
+.enemy-options li { border:1px solid #89778165; color:#ebd1c9; font-size:12px; box-sizing:border-box }
+.enemy-options li>span { margin-right:6px; opacity:.8 }
+.enemy-options .scanning { border-color:#f7a495; background:#623747; color:#fff4dd }
+.enemy-options .locked { border-color:#ffd785; background:#6d4348; color:#fff0c2; font-weight:800 }
+.enemy-choice { margin:7px 2px 0; color:#ffe4b2; font-size:11px; min-height:2em }
+.turn-aura { position:absolute; z-index:1; pointer-events:none; transform:translateX(-50%); opacity:.5;
+  background:radial-gradient(ellipse,#adffef4d 0%,#8fead529 36%,transparent 73%); mix-blend-mode:screen }
+.turn-aura.enemy-light { background:radial-gradient(ellipse,#ff956452 0%,#ffc58629 38%,transparent 73%) }
+.turn-light {
+  position:absolute; z-index:2; transform:translate(-50%,-50%); pointer-events:none;
+  min-width:36px; border:2px solid #9bfff5; border-radius:50%;
+  box-shadow:0 0 9px #80ffe9, inset 0 0 9px #80ffe9; opacity:.85;
+}
+.turn-light.enemy-light { border-color:#ffd299; box-shadow:0 0 12px #ff8e69,inset 0 0 9px #ff8e69 }
+.side-battle:not(.still) :is(.turn-light,.turn-aura) { animation:turn-pulse 1.65s ease-in-out infinite }
+.side-battle:not(.still) .turn-menu { animation:turn-reveal 180ms ease-out both }
+.side-battle:not(.still) .targets { animation:turn-reveal 135ms ease-out both }
+@keyframes turn-pulse { 50% { opacity:.36; scale:.9 } }
+@keyframes turn-reveal { from { opacity:0; translate:-5px 4px } }
+@media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets { animation:none } }
 .intent { background:#0b293dfa; border:1px solid var(--coral); border-right:4px solid var(--coral);
   border-radius:8px; padding:8px 13px; min-width:170px; color:#ffe7c0 }
 .intent.protected,.intent.weakened { border-color:var(--gold) }
