@@ -5,7 +5,7 @@ import {
 import { makeConstellationArt } from './constellationArt';
 import type { Battle } from './battle';
 import { cameraAim, cameraDistance, cameraHeight, combatMotion, fieldOfView, fighterPosition, projectFormation,
-  type BattleAnchors } from './formation';
+  type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
@@ -14,7 +14,7 @@ type Rig = {
   joints: Partial<Record<Joint, { node: Group; y: number }>>;
 };
 
-export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void) {
+export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void, initialFormation: EnemyFormation = 'original') {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
@@ -31,6 +31,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let lastRender = Number.NaN;
   let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean } | undefined;
   let idle = false;
+  let currentMotion = false;
+  let formation = initialFormation;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(art.hall(), new AmbientLight('#cfebed', 1.25));
@@ -41,7 +43,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   scene.add(key, rim);
 
   function render() { if (!disposed) renderer.render(scene, camera); }
-  function project() { onAnchors(projectFormation(fighters, camera.aspect)); }
+  function project() { onAnchors(projectFormation(fighters, camera.aspect, formation)); }
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height || disposed) return;
@@ -65,12 +67,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
     const offsets = active && source && target
-      ? combatMotion(active.action, fighterPosition(fighters, source), fighterPosition(fighters, target), progress)
+      ? combatMotion(active.action, fighterPosition(fighters, source, formation), fighterPosition(fighters, target, formation), progress)
       : undefined;
     for (const [index, fighter] of fighters.entries()) {
       const rig = figures.get(fighter.id);
       if (!rig) continue;
-      const pos = fighterPosition(fighters, fighter);
+      const pos = fighterPosition(fighters, fighter, formation);
       const isAttacking = !!offsets && fighter.id === source?.id;
       const isTarget = !!offsets && fighter.id === target?.id && !isAttacking;
       const direction = fighter.side === 'enemy' ? -1 : 1;
@@ -113,10 +115,11 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const last = battle.last;
     const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
     fighters = battle.fighters;
+    currentMotion = motion;
     idle = motion && battle.outcome === 'active';
     for (const fighter of fighters) {
       if (figures.has(fighter.id)) continue;
-      const { scale } = fighterPosition(fighters, fighter);
+      const { scale } = fighterPosition(fighters, fighter, formation);
       const root = art.figure(fighter.figure);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
@@ -142,8 +145,15 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (idle || action) frame = requestAnimationFrame(tick);
   }
 
+  function setFormation(next: EnemyFormation) {
+    formation = next;
+    project();
+    pose(performance.now(), currentMotion);
+    render();
+  }
+
   resize();
-  return { update, dispose() {
+  return { update, setFormation, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();

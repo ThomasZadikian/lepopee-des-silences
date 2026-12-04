@@ -11,11 +11,17 @@ const cos = cameraDistance / distance;
 
 export type BattleAnchors = Record<string, { x: number; y: number; feet: number; width?: number }>;
 
-export function fighterPosition(fighters: Fighter[], fighter: Fighter) {
+export const enemyFormations = [
+  { id: 'original', label: 'Actuel', slots: [{ x: 2.08, z: 1.65 }, { x: 4.25, z: -.40 }, { x: 6.05, z: -2.40 }] },
+  { id: 'diagonal', label: 'Diagonale ouverte', slots: [{ x: 1.25, z: 1.35 }, { x: 4.32, z: -1.05 }, { x: 6.36, z: -2.20 }] },
+  { id: 'depth', label: 'Deux plans', slots: [{ x: 3.63, z: -3.60 }, { x: 1.30, z: 1.67 }, { x: 5.12, z: .62 }] },
+] as const;
+export type EnemyFormation = typeof enemyFormations[number]['id'];
+
+export function fighterPosition(fighters: Fighter[], fighter: Fighter, formation: EnemyFormation = 'original') {
   const index = fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
   if (fighter.side === 'enemy') {
-    // Leader in the foreground, two smaller silhouettes behind and to his right.
-    const slots = [{ x: 2.08, z: 1.65 }, { x: 4.25, z: -.40 }, { x: 6.05, z: -2.40 }];
+    const slots = (enemyFormations.find(option => option.id === formation) ?? enemyFormations[0]).slots;
     const pos = slots[index] ?? slots[2]!;
     if (fighter.id === 'clay') return { ...pos, scale: .80, head: 1.43, width: 2.20 };
     if (fighter.id === 'mask') return { ...pos, scale: .74, head: 2.17, width: 1.68 };
@@ -36,7 +42,7 @@ export function fieldOfView(aspect: number) {
   return (2 * Math.atan(verticalFraming(aspect) / distance)) * 180 / Math.PI;
 }
 
-export function projectFormation(fighters: Fighter[], aspect: number): BattleAnchors {
+export function projectFormation(fighters: Fighter[], aspect: number, formation: EnemyFormation = 'original'): BattleAnchors {
   const vertical = verticalFraming(aspect) / distance;
   function project(x: number, y: number, z: number) {
     const dy = y - cameraAim;
@@ -44,7 +50,7 @@ export function projectFormation(fighters: Fighter[], aspect: number): BattleAnc
     return { x: 50 + 50 * x / (depth * vertical * aspect), y: 50 - 50 * (dy * cos - z * sin) / (depth * vertical) };
   }
   return Object.fromEntries(fighters.map(fighter => {
-    const { x, z, scale, head, width } = fighterPosition(fighters, fighter);
+    const { x, z, scale, head, width } = fighterPosition(fighters, fighter, formation);
     const top = project(x, head * scale, z);
     const feet = project(x, .05, z);
     const centerY = (head * scale + .05) / 2;

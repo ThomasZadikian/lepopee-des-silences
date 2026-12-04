@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, profileDesigns } from './figureProfiles';
-import { projectFormation, type BattleAnchors } from './formation';
+import { enemyFormations, projectFormation, type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, reliefRig } from './poses';
 import { chooseEnemyMove } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
@@ -19,7 +19,8 @@ const selected = ref<BattleAction | null>(null);
 const hovered = ref<string | null>(null);
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
-const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
+const enemyFormation = ref<EnemyFormation>('original');
+const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, enemyFormation.value));
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
 const motionOverride = ref<boolean>();
 const motionEnabled = computed(() => motionOverride.value ?? props.motion);
@@ -169,6 +170,7 @@ function cancelDialog() {
   cancel();
 }
 function keyboard(event: KeyboardEvent) {
+  if (event.target instanceof HTMLSelectElement) return;
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
   if (event.key === '1') select('strike', true);
   else if (event.key === '2' && actor.value.talent) select(actor.value.talent, true);
@@ -199,6 +201,9 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
   }
   try { scene?.update(state, motion); } catch { releaseScene(); }
 });
+watch(enemyFormation, formation => {
+  try { scene?.setFormation(formation); } catch { releaseScene(); }
+});
 onMounted(async () => {
   dialog.value?.showModal();
   const host = stage.value;
@@ -211,7 +216,7 @@ onMounted(async () => {
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
-    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
+    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; }, enemyFormation.value);
     scene.update(battle.value, motionEnabled.value);
     hasScene.value = true;
   } catch { releaseScene(); }
@@ -225,7 +230,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }"
-    aria-labelledby="side-battle-title" @cancel.prevent="cancelDialog" @keydown="keyboard">
+    :data-enemy-formation="enemyFormation" aria-labelledby="side-battle-title" @cancel.prevent="cancelDialog" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <svg v-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -313,6 +318,12 @@ onBeforeUnmount(() => {
       <div class="top-controls">
         <button type="button" class="return" autofocus @click="exit"><span aria-hidden="true">‹</span> <span>{{ returnLabel }}</span></button>
         <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
+        <label class="formation-control">
+          <span>Placement ennemi</span>
+          <select v-model="enemyFormation" aria-label="Placement ennemi">
+            <option v-for="layout in enemyFormations" :key="layout.id" :value="layout.id">{{ layout.label }}</option>
+          </select>
+        </label>
       </div>
     </header>
 
@@ -411,6 +422,9 @@ button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; backgr
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .top-controls { justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
+.formation-control { display:flex; flex-basis:100%; align-items:center; justify-content:end; gap:7px; color:#d5eeea; font-size:11px }
+.formation-control select { background:#0b3145; color:#fff7e7; border:1px solid #a8ded6a8; border-radius:5px; padding:4px 5px; font:inherit }
+.formation-control select:focus-visible { outline:2px solid #fff4bc; outline-offset:2px }
 .return { white-space:nowrap }
 .return span { margin-left:3px }
 .trajectory { z-index:2; pointer-events:none; overflow:visible }
@@ -480,8 +494,11 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 /* Four allies stay selectable: cover opens a side drawer above the ground ranks. */
 .turn-menu.cover-menu { top:clamp(109px,calc(var(--actor-y,48%) - 245px),calc(100% - 355px)) }
 .turn-menu.front-menu {
-  left:clamp(14px,calc(var(--actor-x,40%) + 34px),calc(100% - var(--menu-width) - 14px));
+  left:clamp(14px,calc(var(--actor-x,40%) + var(--front-offset,34px)),calc(100% - var(--menu-width) - 14px));
   top:clamp(119px,calc(var(--actor-y,55%) - 305px),calc(100% - 340px));
+}
+@media(max-width:1100px) {
+  .side-battle[data-enemy-formation="diagonal"] .front-menu { --front-offset:5px }
 }
 .cover-menu .targets {
   box-sizing:border-box; position:absolute; left:calc(100% + 6px); top:calc(100% - 40px); z-index:2;

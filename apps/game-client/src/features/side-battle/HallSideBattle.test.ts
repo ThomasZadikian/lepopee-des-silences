@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 
-const scene = vi.hoisted(() => ({ update: vi.fn(), dispose: vi.fn() }));
+const scene = vi.hoisted(() => ({ update: vi.fn(), setFormation: vi.fn(), dispose: vi.fn() }));
 const setupScene = vi.hoisted(() => vi.fn((_host: HTMLElement, _fallback: () => void, _project: (p: Record<string, { x: number; y: number; feet: number }>) => void) => scene));
 vi.mock('./scene', () => ({ createSideBattleScene: setupScene }));
 
@@ -160,6 +160,24 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.turn-heading strong').text()).toBe('L’Éclat d’argile');
     expect(view.get('.log').text()).toContain('−20 PV');
     expect(view.get('.enemy-options .scanning').text()).toContain('Choc sur la garde');
+    view.unmount();
+  });
+
+  it('switches the formation without replaying the turn and retains it in the fallback', async () => {
+    const view = mount(HallSideBattle, { props: { motion: false } });
+    await vi.dynamicImportSettled();
+    await view.get('.turn-buttons button.strike').trigger('click');
+    const before = view.get('[data-stage-target="watcher"]').attributes('style');
+    await view.get('select[aria-label="Placement ennemi"]').setValue('depth');
+    expect(scene.setFormation).toHaveBeenCalledWith('depth');
+    expect(scene.update).toHaveBeenCalledOnce();
+    expect(view.get('.turn-heading strong').text()).toBe('Le Pèlerin');
+    expect(view.get('[data-stage-target="watcher"]').attributes('style')).not.toBe(before);
+    setupScene.mock.calls[0]![1]();
+    await flushPromises();
+    expect(view.find('.silhouette.watcher').exists()).toBe(true);
+    await view.get('[data-stage-target="watcher"]').trigger('click');
+    expect(view.get('.log').text()).toContain('−12 PV');
     view.unmount();
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { createHallBattle, playAction } from './battle';
-import { cameraAim, cameraDistance, cameraHeight, combatMotion, fieldOfView, fighterPosition, projectFormation } from './formation';
+import { cameraAim, cameraDistance, cameraHeight, combatMotion, enemyFormations, fieldOfView, fighterPosition, projectFormation } from './formation';
 
 const { fighters } = createHallBattle();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
@@ -25,6 +25,26 @@ describe('formation du combat de profil', () => {
       for (const point of Object.values(points)) {
         expect(point.x - point.width! / 2).toBeGreaterThan(0);
         expect(point.x + point.width! / 2).toBeLessThan(100);
+      }
+    }
+  });
+
+  it('separates the three enemies in X or depth without shifting the party or scaling the models', () => {
+    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const original = projectFormation(fighters, aspect);
+      for (const formation of enemyFormations.slice(1)) {
+        const points = projectFormation(fighters, aspect, formation.id);
+        for (const hero of fighters.filter(f => f.side === 'ally')) expect(points[hero.id]).toEqual(original[hero.id]);
+        const enemies = fighters.filter(f => f.side === 'enemy');
+        for (const fighter of enemies) {
+          expect(fighterPosition(fighters, fighter, formation.id).scale).toBe(fighterPosition(fighters, fighter).scale);
+          expect(points[fighter.id]!.x + points[fighter.id]!.width! / 2).toBeLessThan(100);
+        }
+        for (const [a, b] of [[points.watcher!, points.clay!], [points.watcher!, points.mask!], [points.clay!, points.mask!]]) {
+          const horizontalGap = Math.abs(a!.x - b!.x) - (a!.width! + b!.width!) / 2;
+          const depthGap = Math.max(a!.y - b!.feet, b!.y - a!.feet);
+          expect(Math.max(horizontalGap, depthGap)).toBeGreaterThan(0);
+        }
       }
     }
   });
