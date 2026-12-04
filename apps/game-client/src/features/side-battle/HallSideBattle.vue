@@ -5,6 +5,7 @@ import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { actionDuration, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
+import { placeActionMenu, type Rect } from './menuPlacement';
 import { chooseEnemyMove } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
 
@@ -69,16 +70,64 @@ function resetHints() {
   hintDismissed.value = false;
 }
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
-const menuStyle = computed(() => {
+const menuPosition = shallowRef<ReturnType<typeof placeActionMenu>>();
+let menuObserver: ResizeObserver | undefined;
+function positionMenu() {
+  const root = dialog.value;
+  const panel = actionBar.value;
+  const active = actor.value;
   const point = actorPoint.value;
-  const enemyTurn = actor.value?.side === 'enemy';
-  // The hero menus open toward the centre; the Veilleur’s menu opens to his left.
-  return point ? {
-    '--actor-x': `${point.x}%`,
-    '--actor-y': `${point.y}%`,
-    '--actor-side': `${(point.width ?? 8) * (enemyTurn ? .32 : .47)}%`,
-  } : {};
+  if (!root || !panel || !active || !point || !panel.offsetWidth) return;
+  const viewport = root.getBoundingClientRect();
+  const header = root.querySelector('.top')?.getBoundingClientRect();
+  const footer = root.querySelector('footer')?.getBoundingClientRect();
+  const bounds = {
+    left: 12, right: viewport.width - 12,
+    top: (header?.bottom ?? viewport.top + 96) - viewport.top + 10,
+    bottom: (footer?.top ?? viewport.bottom - 20) - viewport.top - 7,
+  };
+  function sprite(anchor: NonNullable<typeof point>): Rect {
+    const x = anchor.x * viewport.width / 100;
+    const half = Math.max(20, (anchor.width ?? 6) * viewport.width / 200);
+    return { left: x - half, right: x + half, top: anchor.y * viewport.height / 100, bottom: anchor.feet * viewport.height / 100 };
+  }
+  const obstacles = battle.value.fighters.flatMap(f => {
+    const anchor = points.value[f.id];
+    if (!f.hp || f.id === active.id || !anchor) return [];
+    const box = sprite(anchor);
+    const label = root?.querySelector(`.fighter.${f.id}`)?.getBoundingClientRect();
+    if (label) {
+      box.left = Math.min(box.left, label.left - viewport.left);
+      box.right = Math.max(box.right, label.right - viewport.left);
+      box.top = Math.min(box.top, label.top - viewport.top);
+    }
+    return [box];
+  });
+  for (const hud of root.querySelectorAll('.hud .commands, .hud .intent')) {
+    const rect = hud.getBoundingClientRect();
+    obstacles.push({ left: rect.left - viewport.left, right: rect.right - viewport.left, top: rect.top - viewport.top, bottom: rect.bottom - viewport.top });
+  }
+  const result = placeActionMenu(sprite(point), bounds, { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy');
+  menuPosition.value = result;
+}
+const menuStyle = computed(() => {
+  const pos = menuPosition.value;
+  const point = actorPoint.value;
+  return {
+    '--actor-x': `${point?.x ?? 50}%`, '--actor-y': `${point?.y ?? 42}%`,
+    ...(pos && { left: `${pos.left}px`, top: `${pos.top}px`, '--link-y': `${pos.linkY}px` }),
+  };
 });
+watch([points, selected, actor], positionMenu, { flush: 'post' });
+watch(actionBar, panel => {
+  menuObserver?.disconnect();
+  if (!panel) return;
+  positionMenu();
+  if (typeof ResizeObserver !== 'undefined') {
+    menuObserver = new ResizeObserver(positionMenu);
+    menuObserver.observe(panel);
+  }
+}, { flush: 'post' });
 const enemyMove = computed(() => chooseEnemyMove(battle.value));
 const enemyCursor = ref(0);
 const enemyLocked = ref(false);
@@ -233,6 +282,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   alive = false;
   observer?.disconnect();
+  menuObserver?.disconnect();
   releaseScene();
 });
 </script>
@@ -339,7 +389,7 @@ onBeforeUnmount(() => {
     </header>
 
     <section v-if="actor" :key="actor.id" ref="actionBar" class="turn-menu actions"
-      :class="{ 'enemy-turn': actor.side === 'enemy', 'cover-menu': actor.talent === 'cover', 'front-menu': actor.id === 'pilgrim' }" :style="menuStyle" aria-label="Actions du combat">
+      :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPosition?.align === 'left' }" :style="menuStyle" aria-label="Actions du combat">
       <div class="turn-heading">
         <b aria-hidden="true">{{ icons[actor.id] }}</b>
         <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
@@ -526,32 +576,19 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-menu {
   --frame:#70d9cb; --surface:#071f32f5; --menu-width:clamp(154px,16vw,204px);
   position:absolute; z-index:4; box-sizing:border-box; width:var(--menu-width);
-  left:clamp(14px,calc(var(--actor-x,50%) + var(--actor-side,5%) + 13px),calc(100% - var(--menu-width) - 14px));
-  top:clamp(112px,calc(var(--actor-y,48%) - 170px),calc(100% - 350px));
+  left:clamp(12px,calc(var(--actor-x,50%) + 25px),calc(100% - var(--menu-width) - 12px));
+  top:clamp(110px,var(--actor-y,42%),calc(100% - 190px));
   color:#fff6e3; background:var(--surface); padding:7px; border:1px solid #639fa3;
   border-top:2px solid var(--frame); border-radius:2px 10px 5px 5px; box-shadow:0 10px 28px #071522a6;
 }
-/* Four allies stay selectable: cover opens a side drawer above the ground ranks. */
-.turn-menu.cover-menu { top:clamp(109px,calc(var(--actor-y,48%) - 245px),calc(100% - 355px)) }
-.turn-menu.front-menu {
-  left:clamp(14px,calc(var(--actor-x,40%) + var(--front-offset,34px)),calc(100% - var(--menu-width) - 14px));
-  top:clamp(119px,calc(var(--actor-y,55%) - 305px),calc(100% - 340px));
-}
-.cover-menu .targets {
-  box-sizing:border-box; position:absolute; left:calc(100% + 6px); top:calc(100% - 40px); z-index:2;
-  width:clamp(155px,17vw,198px); padding:7px; margin:0; border:1px solid #639fa3;
-  border-radius:4px; background:var(--surface); box-shadow:0 10px 24px #071522a6;
-}
 .turn-menu::before {
-  content:""; position:absolute; height:1px; width:16px; left:-16px; top:36px;
+  content:""; position:absolute; height:1px; width:9px; left:-9px; top:var(--link-y,24px);
   background:var(--frame); box-shadow:0 0 7px var(--frame); opacity:.8; pointer-events:none;
 }
+.turn-menu.menu-left::before { left:auto; right:-9px }
 .turn-menu.enemy-turn {
   --frame:var(--coral); --surface:#201a30f5; border-color:#af766f; border-top-color:var(--frame);
-  left:clamp(14px,calc(var(--actor-x,75%) - var(--actor-side,9%) - var(--menu-width) - 22px),calc(100% - var(--menu-width) - 14px));
-  top:clamp(116px,calc(var(--actor-y,31%) + 21px),calc(100% - 300px));
 }
-.turn-menu.enemy-turn::before { left:auto; right:-16px }
 .turn-heading { display:flex; gap:9px; align-items:center; padding:2px 5px 8px; line-height:1.13 }
 .turn-heading>b { font-size:23px; color:var(--frame) }
 .turn-heading small,.targets small {
