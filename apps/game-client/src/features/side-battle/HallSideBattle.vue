@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
-import { actionDuration, projectFormation, type BattleAnchors } from './formation';
+import { projectFormation, type BattleAnchors } from './formation';
+import { actionDuration, reliefRig } from './poses';
 import type { createSideBattleScene } from './scene';
 
 const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string }>(), { returnLabel: 'Retour au graphe' });
@@ -22,6 +23,15 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const motionOverride = ref<boolean>();
 const motionEnabled = computed(() => motionOverride.value ?? props.motion);
 const effect = shallowRef<{ id: number; actor: string; target: string; kind: BattleAction; damage: number }>();
+const layerMotion = Object.fromEntries(
+  [[reliefRig.porteur, -1.75, -2.25, 2.8, 2.3], [reliefRig['veilleur-tapis'], -1.9, -3.2, 4.2, 3.25]]
+    .flatMap(([rig, left, top, width, height]) =>
+      Object.entries(rig).flatMap(([joint, {parts, pivot}]) => parts.map((name: string) => [name, {
+        className: 'joint-' + joint,
+        style: { transformBox: 'view-box' as const,
+          transformOrigin: `${100 * (pivot[0] - Number(left)) / Number(width)}% ${100 * (-pivot[1] - Number(top)) / Number(height)}%` },
+      }]))),
+);
 let effectId = 0;
 let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
@@ -161,23 +171,25 @@ onBeforeUnmount(() => {
         <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="`${fighter.id}-${effect?.id ?? 0}`" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
-            recoiling: effect?.target === fighter.id && effect.damage > 0 }]"
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
+            recoiling: effect?.target === fighter.id && effect.damage > 0,
+            gesturing: effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind) }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
           :viewBox="fighter.id === 'pilgrim' ? '-1.75 -2.25 2.8 2.3' : fighter.id === 'watcher' ? '-1.9 -3.2 4.2 3.25' : '0 0 85 115'"
           aria-hidden="true">
           <template v-if="fighter.id === 'pilgrim' || fighter.id === 'watcher'">
             <path v-for="layer in (fighter.id === 'pilgrim' ? pilgrimProfile : watcherProfile)" :key="layer.name"
-              :d="asSvgPath(layer)" :fill="layer.color" />
+              :d="asSvgPath(layer)" :fill="layer.color" :class="layerMotion[layer.name]?.className" :style="layerMotion[layer.name]?.style" />
           </template>
           <template v-else>
             <ellipse cx="42" cy="107" rx="33" ry="5" fill="#123548" opacity=".66" />
-            <path d="m27 78 12-4 3 28H24zm18 0 13-1 6 25H48z" fill="#26223a"/>
+            <path class="joint-rear" d="m27 78 12-4 3 28H24z" fill="#26223a"/>
+            <path class="joint-front" d="m45 78 13-1 6 25H48z" fill="#26223a"/>
             <path d="m31 39 23 1 12 51-51-1zM31 39 3 70l12 15z" fill="currentColor" />
             <path d="M30 33Q26 10 46 12Q66 14 60 35L47 44Z" fill="currentColor" />
             <path d="M49 22 61 24 59 35 48 36Z" fill="#ffca99" />
-            <path v-if="fighter.id === 'guardian'" d="m52 45 26 6-4 24-22 20-16-22-3-22Z" fill="#ad4831" stroke="#ffcd84" stroke-width="3"/>
-            <path v-else d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
+            <path v-if="fighter.id === 'guardian'" class="joint-gesture" d="m52 45 26 6-4 24-22 20-16-22-3-22Z" fill="#ad4831" stroke="#ffcd84" stroke-width="3"/>
+            <path v-else class="joint-gesture" d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
           </template>
         </svg>
       </template>
@@ -210,7 +222,7 @@ onBeforeUnmount(() => {
         </span>
       </template>
       <div v-if="effect && points[effect.target]" :key="effect.id" class="impact" :class="effect.kind"
-        :style="{ left: `${points[effect.target]?.x}%`, top: `${((points[effect.target]?.y ?? 0) + (points[effect.target]?.feet ?? 0)) / 2}%` }"
+        :style="{ animationDuration: `${actionDuration}ms`, left: `${points[effect.target]?.x}%`, top: `${((points[effect.target]?.y ?? 0) + (points[effect.target]?.feet ?? 0)) / 2}%` }"
         aria-hidden="true" @animationend="effect = undefined">
         <b>{{ effect.damage ? `−${effect.damage}` : effect.kind === 'cover' ? '⬡' : '✦' }}</b>
       </div>
@@ -320,23 +332,37 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .ground-ring.protected { border-color:var(--gold); box-shadow:0 0 17px #ffe0a6 }
 .ground-ring span { position:absolute; bottom:14px; right:-8px; padding:0 6px; background:#153f55; color:var(--gold);
   border:1px solid var(--gold); border-radius:7px; font-size:22px; line-height:1 }
-.silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; --direction:1 }
+.silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; overflow:visible; --direction:1 }
 .silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { --direction:-1 }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
-.silhouette.lunging { animation: lunge 350ms ease-in-out both }
-.silhouette.recoiling { animation: recoil 350ms ease-out both }
-@keyframes lunge { 0%,100% { translate:0 0 } 46% { translate:calc(var(--direction)*34px) 0 } }
-@keyframes recoil { 0%,44%,100% { translate:0 0 } 64% { translate:calc(var(--direction)*-11px) 0 } }
+.silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
+.silhouette.watcher .joint-gesture { transform-origin:90% 5% }
+.side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 2.8s ease-in-out infinite }
+.side-battle:not(.still) .silhouette:not(.fallen) .joint-gesture { animation: joint-sway 2.4s ease-in-out infinite }
+.side-battle:not(.still) .silhouette.guardian:not(.fallen) .joint-gesture { animation-duration:3.15s }
+.side-battle:not(.still) .silhouette.scribe:not(.fallen) .joint-gesture { animation-duration:2.85s }
+.side-battle:not(.still) .silhouette.watcher:not(.fallen) .joint-gesture { animation-duration:3.7s }
+.side-battle:not(.still) .silhouette:not(.fallen):is(.lunging,.gesturing) .joint-gesture { animation: swing 480ms ease-in-out both }
+.side-battle:not(.still) .silhouette.lunging .joint-front { animation:step-leg 480ms ease-in-out both }
+.side-battle:not(.still) .silhouette.lunging .joint-rear { animation:step-leg 480ms ease-in-out reverse both }
+.side-battle:not(.still) .silhouette.lunging { animation:lunge 480ms ease-in-out both }
+.side-battle:not(.still) .silhouette.recoiling { animation:recoil 480ms ease-out both }
+@keyframes cloth-sway { 0%,100% { rotate:-2.7deg } 50% { rotate:2.7deg } }
+@keyframes joint-sway { 0%,100% { rotate:-3.5deg } 50% { rotate:3.5deg } }
+@keyframes swing { 0%,100% { rotate:0deg } 20% { rotate:calc(var(--direction)*13deg) } 49%,59% { rotate:calc(var(--direction)*-26deg) } }
+@keyframes step-leg { 0%,100% { rotate:0deg } 26% { rotate:-12deg } 71% { rotate:10deg } }
+@keyframes lunge { 0%,100% { translate:0 0 } 18% { translate:calc(var(--direction)*-7px) 0 } 50%,62% { translate:calc(var(--direction)*43px) 0 } }
+@keyframes recoil { 0%,46%,100% { translate:0 0 } 62% { translate:calc(var(--direction)*-11px) 0 } }
 .stage-target { position:absolute; z-index:2; transform:translateX(-50%); background:transparent; border:1px solid transparent;
   cursor:crosshair; min-width:28px; min-height:32px; border-radius:22%; padding:0 }
 .stage-target:hover,.stage-target.aiming,.stage-target:focus-visible { background:#7be4d72a; border-color:var(--cyan);
   box-shadow:0 0 16px #75ffde82 }
-.impact { pointer-events:none; z-index:2; position:absolute; transform:translate(-50%,-50%); animation:impact-rise 350ms ease-out both;
+.impact { pointer-events:none; z-index:2; position:absolute; transform:translate(-50%,-50%); animation:impact-rise ease-out both;
   display:grid; place-items:center; width:60px; height:60px; border-radius:50%; color:#fff0cc;
   background:radial-gradient(circle,#fff6c442,transparent 71%); font-size:clamp(20px,3vw,34px); text-shadow:0 2px 6px #051423 }
 .impact.cover { border:2px solid #6cffdf; box-shadow:0 0 18px #65ffde; color:#98ffea }
 .impact.interrupt { color:#f6cbff; box-shadow:0 0 23px #d077ff; border:2px solid #d88df8 }
-@keyframes impact-rise { 0%,37% { opacity:0; translate:0 8px; scale:.76 } 56% { opacity:1 } 100% { opacity:0; translate:0 -26px; scale:1.28 } }
+@keyframes impact-rise { 0%,46% { opacity:0; translate:0 8px; scale:.76 } 56% { opacity:1 } 100% { opacity:0; translate:0 -26px; scale:1.28 } }
 .hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
 .commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
   border:1px solid #74d7ce80; border-left:3px solid var(--cyan); border-radius:8px }

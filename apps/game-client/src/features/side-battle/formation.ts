@@ -1,4 +1,5 @@
 import type { Battle, Fighter } from './battle';
+import { actionPose } from './poses';
 
 export const cameraHeight = 5.3;
 export const cameraDistance = 15;
@@ -7,7 +8,6 @@ const cameraOffset = cameraHeight - cameraAim;
 const distance = Math.hypot(cameraOffset, cameraDistance);
 const sin = cameraOffset / distance;
 const cos = cameraDistance / distance;
-export const actionDuration = 350;
 
 export type BattleAnchors = Record<string, { x: number; y: number; feet: number; width?: number }>;
 
@@ -47,14 +47,10 @@ export function projectFormation(fighters: Fighter[], aspect: number): BattleAnc
 }
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
-  const pulse = (t: number) => t > 0 && t < 1 ? Math.sin(t * Math.PI) : 0;
-  const bodyHit = action?.action === 'strike' || action?.action === 'enemy';
-  const advance = bodyHit ? pulse(progress) ** 2 : 0;
-  const brace = action?.action === 'cover' || action?.action === 'interrupt';
-  const impact = bodyHit || action?.action === 'interrupt' ? pulse((progress - .44) / .56) : 0;
+  const pose = actionPose(action?.action ?? 'pass', progress);
   const dx = target.x - actor.x, dz = target.z - actor.z;
-  const reach = Math.min(.38, 1.65 / Math.max(1, Math.hypot(dx, dz)));
-  return { x: dx * reach * advance, z: dz * reach * advance,
-    tilt: -Math.sign(dx) * (.21 * advance + (brace ? .16 * pulse(progress) : 0)),
-    recoil: Math.sign(dx) * impact * .20 };
+  const reach = Math.min(.38, 1.6 / Math.max(1, Math.hypot(dx, dz)));
+  return { x: dx * reach * pose.drive, z: dz * reach * pose.drive,
+    tilt: -Math.sign(dx) * (.16 * pose.drive + (action?.action === 'cover' ? .09 * pose.swing : 0)), recoil: Math.sign(dx) * pose.contact * .24,
+    ...pose };
 }

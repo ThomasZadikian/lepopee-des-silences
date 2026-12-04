@@ -4,8 +4,15 @@ import {
 } from 'three';
 import { makeConstellationArt } from './constellationArt';
 import type { Battle } from './battle';
-import { actionDuration, cameraAim, cameraDistance, cameraHeight, combatMotion, fieldOfView, fighterPosition, projectFormation,
+import { cameraAim, cameraDistance, cameraHeight, combatMotion, fieldOfView, fighterPosition, projectFormation,
   type BattleAnchors } from './formation';
+import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+
+type Rig = {
+  root: Group;
+  shadow: Mesh;
+  joints: Partial<Record<Joint, { node: Group; y: number }>>;
+};
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -16,11 +23,14 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   camera.lookAt(0, cameraAim, 0);
   camera.updateMatrixWorld();
   const art = makeConstellationArt();
-  const figures = new Map<string, Group>();
+  const figures = new Map<string, Rig>();
   const shadowGeometry = new CircleGeometry(.62, 18);
   const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
   let previous: Battle['last'];
+  let lastRender = Number.NaN;
+  let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean } | undefined;
+  let idle = false;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(art.hall(), new AmbientLight('#cfebed', 1.25));
@@ -49,48 +59,87 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   host.appendChild(canvas);
   observer.observe(host);
 
+  function pose(now: number, motion: boolean) {
+    const active = motion ? action : undefined;
+    const progress = active ? Math.min(1, (now - active.start) / actionDuration) : 1;
+    const source = active && fighters.find(f => f.id === active.action.actor);
+    const target = active && fighters.find(f => f.id === active.action.target);
+    const offsets = active && source && target
+      ? combatMotion(active.action, fighterPosition(fighters, source), fighterPosition(fighters, target), progress)
+      : undefined;
+    for (const [index, fighter] of fighters.entries()) {
+      const rig = figures.get(fighter.id);
+      if (!rig) continue;
+      const pos = fighterPosition(fighters, fighter);
+      const isAttacking = !!offsets && fighter.id === source?.id;
+      const isTarget = !!offsets && fighter.id === target?.id && !isAttacking;
+      const direction = fighter.side === 'enemy' ? -1 : 1;
+      const fall = !fighter.hp
+        ? active?.knockOut && isTarget ? Math.max(0, (progress - .52) / .48) : 1
+        : 0;
+      const waiting = motion && idle && (fighter.hp || (isTarget && fall === 0))
+        ? idlePose(fighter.id, now / 1000 + index * .37) : { lean: 0, cloth: 0, gesture: 0 };
+      const swing = isAttacking ? offsets.swing : 0;
+      const hit = isTarget ? offsets.recoil : 0;
+      const step = isAttacking ? offsets.x : 0;
+      const depth = isAttacking ? offsets.z : 0;
+      rig.root.position.set(pos.x + step + hit, .26 * fall, pos.z + depth);
+      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36 - Math.PI / 2.6 * fall;
+      rig.shadow.position.set(pos.x + step + hit, .012, pos.z + depth);
+      for (const joint of joints) {
+        const part = rig.joints[joint];
+        if (!part) continue;
+        part.node.rotation.z = joint === 'cloth' ? waiting.cloth - direction * swing * .13
+          : joint === 'gesture' ? waiting.gesture + direction * swing * (fighter.side === 'enemy' ? .63 : .48)
+          : isAttacking ? direction * offsets[joint] : 0;
+        part.node.position.y = part.y + (joint === 'front' && isAttacking ? .29 * Math.abs(offsets.front) : 0);
+      }
+    }
+    if (progress === 1) action = undefined;
+  }
+
+  function tick(now: number) {
+    if (disposed) return;
+    if (action || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
+      lastRender = now;
+      pose(now, true);
+      render();
+    }
+    if (action || idle) frame = requestAnimationFrame(tick);
+  }
+
   function update(battle: Battle, motion: boolean) {
     cancelAnimationFrame(frame);
-    fighters = battle.fighters;
-    for (const fighter of fighters) {
-      const { x, z, scale } = fighterPosition(fighters, fighter);
-      let figure = figures.get(fighter.id);
-      if (!figure) {
-        figure = art.figure(fighter.figure);
-        figures.set(fighter.id, figure);
-        scene.add(figure);
-        const shadow = new Mesh(shadowGeometry, shadowMaterial);
-        shadow.position.set(x, .012, z);
-        shadow.rotation.x = -Math.PI / 2;
-        shadow.scale.set(fighter.side === 'enemy' ? 1.8 : .66, .54, 1);
-        scene.add(shadow);
-      }
-      figure.position.set(x, fighter.hp ? 0 : .28, z);
-      figure.rotation.set(0, fighter.side === 'ally' ? -.06 : .04, fighter.hp ? 0 : -Math.PI / 2.6);
-      figure.scale.setScalar(scale);
-    }
-    project();
     const last = battle.last;
-    const animated = motion && last && last !== previous && last.action !== 'pass';
-    previous = last;
-    const attacker = animated ? figures.get(last.actor) : undefined;
-    const target = animated ? figures.get(last.target) : undefined;
-    if (!attacker || !target) { render(); return; }
-    const origin = attacker.position.clone();
-    const destination = target.position.clone();
-    const start = performance.now();
-    function animate(now: number) {
-      if (!attacker || !target || disposed) return;
-      const progress = Math.min(1, (now - start) / actionDuration);
-      const offsets = combatMotion(last, origin, destination, progress);
-      attacker.position.x = origin.x + offsets.x;
-      attacker.position.z = origin.z + offsets.z;
-      attacker.rotation.z = offsets.tilt;
-      if (target !== attacker) target.position.x = destination.x + offsets.recoil;
-      render();
-      if (progress < 1) frame = requestAnimationFrame(animate);
+    const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
+    fighters = battle.fighters;
+    idle = motion && battle.outcome === 'active';
+    for (const fighter of fighters) {
+      if (figures.has(fighter.id)) continue;
+      const { scale } = fighterPosition(fighters, fighter);
+      const root = art.figure(fighter.figure);
+      root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
+      root.scale.setScalar(scale);
+      const shadow = new Mesh(shadowGeometry, shadowMaterial);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.scale.set(fighter.side === 'enemy' ? 1.8 : .66, .54, 1);
+      scene.add(root, shadow);
+      const pivots: Rig['joints'] = {};
+      for (const joint of joints) {
+        const node = root.getObjectByName('pose-' + joint);
+        if (node instanceof Group) pivots[joint] = {node, y: node.position.y};
+      }
+      figures.set(fighter.id, { root, shadow, joints: pivots });
     }
-    frame = requestAnimationFrame(animate);
+    const now = performance.now();
+    action = motion && last && last !== previous && last.action !== 'pass'
+      ? { action: last, start: now, knockOut: wasAlive && fighters.some(f => f.id === last.target && !f.hp) } : undefined;
+    previous = last;
+    project();
+    pose(now, motion);
+    render();
+    lastRender = now;
+    if (idle || action) frame = requestAnimationFrame(tick);
   }
 
   resize();

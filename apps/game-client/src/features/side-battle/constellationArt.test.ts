@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Mesh } from 'three';
+import { InstancedMesh, Mesh, Vector3 } from 'three';
 import { makeConstellationArt } from './constellationArt';
 import { createHallBattle } from './battle';
 import { fighterPosition } from './formation';
@@ -10,12 +10,19 @@ describe('géométrie de Constellation', () => {
     const groups = createHallBattle().fighters.map(f => art.figure(f.figure));
     const hall = art.hall();
     expect(hall.children.length).toBeGreaterThan(100);
-    expect(groups.every(g => g.children.length >= 10)).toBe(true);
-    const meshes = [...groups, hall].flatMap(g => g.children).filter(f => f instanceof Mesh);
+    const meshes: Mesh[] = [];
+    for (const group of [...groups, hall]) group.traverse(part => {
+      if (part instanceof Mesh) meshes.push(part);
+    });
+    const floor = hall.children.filter(f => f instanceof InstancedMesh);
+    expect(floor).toHaveLength(4);
+    expect(floor.reduce((count, batch) => count + batch.count, 0)).toBe(207);
+    const floorDisposal = vi.spyOn(floor[0]!, 'dispose');
     expect(meshes.every(f => !f.material.map)).toBe(true);
     const geometry = vi.spyOn(meshes[0]!.geometry, 'dispose');
     art.dispose();
     expect(geometry).toHaveBeenCalledOnce();
+    expect(floorDisposal).toHaveBeenCalledOnce();
   });
   it('places each ally on the left and the enemy on the other side', () => {
     const { fighters } = createHallBattle();
@@ -42,6 +49,24 @@ it('preserves the recognisable contours without attachment to materials or light
     const box = mesh.geometry.boundingBox!;
     expect(box.max.x - box.min.x).toBeGreaterThan(minWidth);
     expect(box.max.z).toBeGreaterThan(.30);
+  }
+  art.dispose();
+});
+
+it('pivots the lantern, boots, shield, book and the Veilleur’s leading arm independently', () => {
+  const art = makeConstellationArt();
+  for (const id of ['porteur', 'mane', 'elise', 'veilleur-tapis']) {
+    const figure = art.figure(id);
+    const arm = figure.getObjectByName('pose-gesture')!;
+    const prop = arm.children[0]!;
+    const at = prop.getWorldPosition(new Vector3());
+    arm.rotation.z = .4;
+    expect(at.distanceTo(prop.getWorldPosition(new Vector3()))).toBeGreaterThan(.1);
+    expect(figure.getObjectByName('pose-cloth')).toBeDefined();
+    if (id !== 'veilleur-tapis') {
+      expect(figure.getObjectByName('pose-front')?.children.length).toBeGreaterThan(0);
+      expect(figure.getObjectByName('pose-rear')?.children.length).toBeGreaterThan(0);
+    }
   }
   art.dispose();
 });

@@ -1,7 +1,8 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry,
-  DoubleSide, ExtrudeGeometry, Mesh, MeshStandardMaterial, Shape, TorusGeometry, type Material,
+  DoubleSide, ExtrudeGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Shape, TorusGeometry, type Material, type Object3D,
 } from 'three';
+import { reliefRig, type Joint } from './poses';
 import { pilgrimProfile, watcherProfile } from './figureProfiles';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 
@@ -18,6 +19,7 @@ export function makeConstellationArt() {
     ring: new TorusGeometry(1, .024, 5, 36),
   };
   const shapes: BufferGeometry[] = [];
+  const instances: InstancedMesh[] = [];
   const palette = new Map<string, Material>();
   function paint(color: string, glow = false) {
     const key = color + (glow ? '*' : '');
@@ -40,6 +42,16 @@ export function makeConstellationArt() {
     shapes.push(shape);
     group.add(new Mesh(shape, paint(color, glow)));
   }
+  function joint(g: Group, name: Joint, x: number, y: number, parts: readonly Object3D[]) {
+    const pivot = new Group();
+    pivot.name = 'pose-' + name;
+    pivot.position.set(x, y, 0);
+    g.add(pivot);
+    for (const mesh of parts) {
+      mesh.position.sub(pivot.position);
+      pivot.add(mesh);
+    }
+  }
   function figure(id: string) {
     const g = new Group();
     if (id === 'porteur' || id === 'veilleur-tapis') {
@@ -58,6 +70,9 @@ export function makeConstellationArt() {
         mesh.position.z = layer.z;
         g.add(mesh);
       }
+      for (const [name, { pivot: [x, y], parts }] of Object.entries(reliefRig[id])) {
+        joint(g, name as Joint, x, y, g.children.filter(mesh => parts.includes(mesh.name)));
+      }
       applyCelLighting(g);
       return g;
     }
@@ -68,8 +83,10 @@ export function makeConstellationArt() {
       const shade = sentinel ? '#813730' : '#563680';
       for (const side of [-1, 1]) {
         const x = side * .14;
+        const first = g.children.length;
         part(g, 'rod', '#34283e', [x, .34, side * .13], [.19, .65, .21], -side * .14);
         part(g, 'box', '#241e2a', [x + .09, .09, side * .13], [.35, .15, .23]);
+        joint(g, side > 0 ? 'front' : 'rear', x, .63, g.children.slice(first));
       }
       part(g, 'column', shade, [-.04, .91, 0], [.65, .88, .52], -.13);
       part(g, 'box', main, [0, 1.15, 0], [.52, .68, .47], -.11);
@@ -78,10 +95,14 @@ export function makeConstellationArt() {
       part(g, 'stone', shade, [.04, 1.69, -.02], [.54, .52, .51]);
       part(g, 'stone', '#f0af82', [.19, 1.64, .05], [.33, .38, .38]);
       part(g, 'box', '#331e28', [.265, 1.72, .215], [.076, .028, .013]);
+      const cloth = g.children.length;
       facets(g, [-.15, 1.43, .22, -.53, .57, .32, -.74, .62, -.20, -.15, 1.43, .22, -.74, .62, -.20, -.18, 1.46, -.24], main);
+      joint(g, 'cloth', -.15, 1.43, g.children.slice(cloth));
+      let accessory: number;
       if (sentinel) {
         part(g, 'stone', shade, [-.12, 1.79, 0], [.47, .31, .48], -.21);
         part(g, 'stone', light, [-.06, 1.38, .21], [.57, .27, .33]);
+        accessory = g.children.length;
         const shield: number[] = [.37,1.33,.36, .86,1.20,.36, .78,.65,.36, .37,.25,.36,
           -.01,.65,.36, -.10,1.20,.36];
         for (let i = 0; i < 6; i++) facets(g, [.37,.83,.50,
@@ -90,10 +111,12 @@ export function makeConstellationArt() {
       } else {
         part(g, 'stone', '#f0d7f0', [0, 1.80, 0], [.58, .34, .55]);
         part(g, 'cone', '#e3bff0', [-.26, 1.57, -.11], [.36, .62, .34], -.73);
+        accessory = g.children.length;
         part(g, 'box', '#542a83', [.49, 1.12, .22], [.47, .38, .098], .48);
         part(g, 'box', '#fff0d6', [.50, 1.16, .271], [.38, .27, .025], .48);
         part(g, 'box', '#ca81e4', [.50, 1.16, .289], [.027, .27, .013], .48);
       }
+      joint(g, 'gesture', .18, 1.25, g.children.slice(accessory));
     }
     applyCelLighting(g);
     return g;
@@ -101,9 +124,17 @@ export function makeConstellationArt() {
   function hall() {
     const g = new Group();
     part(g, 'box', '#22868c', [0, -.19, -2.35], [26, .33, 13]);
+    const floorColors = ['#297f91', '#348c9a', '#4d9ba4', '#61a5a9'];
+    const tiles = floorColors.map((): Matrix4[] => []);
     for (let x = -11; x <= 11; x++) for (let z = -5; z <= 3; z++) {
-      const c = ['#297f91', '#348c9a', '#4d9ba4', '#61a5a9'][(x + z + 36) % 4]!;
-      part(g, 'box', c, [x * 1.07, -.017, z * .86], [1.054, .032, .844]);
+      tiles[(x + z + 36) % 4]!.push(new Matrix4().makeScale(1.054, .032, .844).setPosition(x * 1.07, -.017, z * .86));
+    }
+    for (const [i, batch] of tiles.entries()) {
+      const floor = new InstancedMesh(geo.box, paint(floorColors[i]!), batch.length);
+      floor.name = 'dalles du Hall';
+      batch.forEach((transform, index) => floor.setMatrixAt(index, transform));
+      g.add(floor);
+      instances.push(floor);
     }
     for (let i = 0; i < 12; i++) {
       const colors = ['#f69d7f', '#f7d38a', '#70d4bf', '#c4a4dc'];
@@ -142,6 +173,7 @@ export function makeConstellationArt() {
     return g;
   }
   return { figure, hall, dispose() {
+    for (const mesh of instances) mesh.dispose();
     for (const geometry of [...Object.values(geo), ...shapes]) geometry.dispose();
     for (const material of palette.values()) material.dispose();
   } };
