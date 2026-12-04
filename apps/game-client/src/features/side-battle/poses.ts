@@ -17,6 +17,65 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
     cloth: { pivot: [.86, 1.83], parts: ['ourlet de traîne', 'pli carmin de la traîne'] },
     gesture: { pivot: [-.49, 1.6], parts: ['bras avant articulé'] },
   },
+  'porteur-plateau': {
+    gesture: { pivot: [-.13, 1.59], parts: ['main de service', 'plateau d’argent', 'tasse 1', 'tasse 2', 'tasse retournée', 'vapeur en lacet'] },
+  },
+  'sentinelle-seuil': {
+    front: { pivot: [-.26, .85], parts: ['pied avant de marbre'] },
+    rear: { pivot: [.42, .94], parts: ['pied arrière de marbre'] },
+    gesture: { pivot: [-.54, 1.77], parts: ['poing monumental'] },
+  },
+  'oeil-du-visionnaire': {
+    cloth: { pivot: [.17, .81], parts: ['fil sous la cornée'] },
+    gesture: { pivot: [.23, 1.27], parts: ['iris violet', 'pupille fendue', 'reflet jaune'] },
+  },
+  homoncule: {
+    front: { pivot: [-.23, .79], parts: ['appui avant nacré'] },
+    rear: { pivot: [.37, .82], parts: ['appui arrière nacré'] },
+    cloth: { pivot: [.02, 1.74], parts: ['flamme froide'] },
+    gesture: { pivot: [-.40, 1.38], parts: ['main tendue'] },
+  },
+  'enfant-argile': {
+    front: { pivot: [-.29, .57], parts: ['pied d’argile avant'] },
+    rear: { pivot: [.24, .60], parts: ['pied d’argile arrière'] },
+    gesture: { pivot: [-.33, 1.00], parts: ['bras rapiécé', 'étincelle réparatrice'] },
+  },
+  'echo-colere': {
+    cloth: { pivot: [.48, 1.72], parts: ['déchirure incandescente', 'goutte de colère'] },
+    gesture: { pivot: [-.13, 1.33], parts: ['geste suspendu', 'arêtes du poing'] },
+  },
+  'imperatrice-vipere': {
+    cloth: { pivot: [.14, 1.33], parts: ['traîne de vipère', 'écaille de traîne'] },
+    gesture: { pivot: [-.37, 1.61], parts: ['main semblable à une griffe'] },
+  },
+  'echo-politesse': {
+    cloth: { pivot: [.28, 1.56], parts: ['tourbillon de révérence'] },
+    gesture: { pivot: [-.34, 1.90], parts: ['mouchoir de brume'] },
+  },
+  thomas: {
+    front: { pivot: [.20, .84], parts: ['botte avant de Thomas'] },
+    rear: { pivot: [-.25, .85], parts: ['botte arrière de Thomas'] },
+    gesture: { pivot: [.34, 1.55], parts: ['bras marqué', 'marque d’architecte'] },
+  },
+  'mane-canon': {
+    front: { pivot: [.22, .76], parts: ['botte avant de Mané'] },
+    rear: { pivot: [-.13, .72], parts: ['botte arrière de Mané'] },
+    cloth: { pivot: [.11, 1.57], parts: ['écharpe de Mané'] },
+    gesture: { pivot: [.28, 1.47], parts: ['manche tendue', 'paume ouverte'] },
+  },
+  mina: {
+    gesture: { pivot: [.24, .81], parts: ['petit bras', 'peluche serrée', 'tête de la peluche', 'oreille de peluche'] },
+  },
+  'elise-canon': {
+    cloth: { pivot: [-.16, 1.87], parts: ['long voile d’Élise'] },
+    gesture: { pivot: [.20, 1.49], parts: ['manche longue', 'main calme'] },
+  },
+  john: {
+    front: { pivot: [.22, .73], parts: ['botte avant de John'] },
+    rear: { pivot: [-.12, .74], parts: ['botte arrière de John'] },
+    cloth: { pivot: [-.44, 1.39], parts: ['pan de manteau de John'] },
+    gesture: { pivot: [.28, 1.36], parts: ['bras bandé de John', 'relique des ruines', 'cœur de relique'] },
+  },
   wayfinder: {
     cloth: { pivot: [-.13, 1.91], parts: ['pan vert de l’Arpenteuse'] },
     gesture: { pivot: [.19, 1.78], parts: ['main de l’Arpenteuse', 'instrument de l’Arpenteuse', 'compas lumineux de l’Arpenteuse'] },

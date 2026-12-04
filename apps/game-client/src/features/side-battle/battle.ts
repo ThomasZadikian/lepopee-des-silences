@@ -6,6 +6,8 @@ export type Fighter = {
   id: string; name: string; side: Side; figure: string;
   hp: number; maxHp: number; power: number; initiative: number;
   rank: CombatRank;
+  slot?: number;
+  mana?: number; maxMana?: number; guard?: number; charge?: number;
   magical?: boolean;
   talent?: 'cover' | 'interrupt';
   targetPolicy?: 'toughest' | 'strongest';

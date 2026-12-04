@@ -103,6 +103,9 @@ public sealed class TacticalCombat : ICombatContext
     public int RoundNumber { get; private set; }
 
     public IReadOnlyCollection<Combatant> Allies => _allies.AsReadOnly();
+    public Combatant? Protagonist => _allies.FirstOrDefault(ally =>
+        ally.Side == CombatantSide.Player && (!Battlefield.IsSideBattle || PositionOf(ally.Id.Value).Y == 0));
+
     public IReadOnlyCollection<Combatant> Enemies => _enemies.AsReadOnly();
     public EmotionalAffinityMatrixSnapshot EmotionalAffinityMatrix { get; }
 
@@ -196,6 +199,9 @@ public sealed class TacticalCombat : ICombatContext
 
     public TacticalAttackArc AttackArcOf(Guid attackerId, Guid targetId)
     {
+        if (Battlefield.IsSideBattle)
+            return TacticalAttackArc.Face;
+
         var attacker = PositionOf(attackerId);
         var target = PositionOf(targetId);
         var dx = Math.Sign(attacker.X - target.X);
@@ -330,6 +336,13 @@ public sealed class TacticalCombat : ICombatContext
         if (_cannotRevive.Contains(defeatedAllyId))
             throw new DomainException("This ally cannot be revived during this combat.");
 
+        if (Battlefield.IsSideBattle)
+        {
+            // The slot remains reserved for its owner. A revived ally rejoins next round.
+            ally.Revive(vitality);
+            return PositionOf(defeatedAllyId);
+        }
+
         var origin = PositionOf(userId);
         var occupied = OccupiedCells();
         var destination = Enumerable.Range(0, Battlefield.Height)
@@ -398,6 +411,23 @@ public sealed class TacticalCombat : ICombatContext
             }
         }
 
+        if (Battlefield.IsSideBattle)
+        {
+            // Keep the outgoing slot until the action (including sacrifices) finishes.
+            // Removing a fighter who already acted must not shift the active fighter.
+            if (!wasActive)
+            {
+                var removedIndex = _initiativeOrder.IndexOf(combatantId);
+                if (removedIndex >= 0)
+                {
+                    _initiativeOrder.RemoveAt(removedIndex);
+                    if (removedIndex < _activeIndex)
+                        _activeIndex--;
+                }
+            }
+            return;
+        }
+
         // Retirer le combattant de l'ordre d'initiative
         _initiativeOrder.Remove(combatantId);
 
@@ -430,6 +460,10 @@ public sealed class TacticalCombat : ICombatContext
 
         if (ActiveCombatantId is { } completedId)
             RequireCombatant(completedId).AdvanceEmotionalAffinityModifiers();
+
+        if (Battlefield.IsSideBattle
+            && ActiveCombatantId is { } defeatedId && IsDefeated(defeatedId))
+            _activeIndex--;
 
         // Filtrer les combattants vaincus de l'ordre d'initiative pour éviter les incohérences
         _initiativeOrder = _initiativeOrder.Where(id => !IsDefeated(id)).ToList();
@@ -496,6 +530,8 @@ public sealed class TacticalCombat : ICombatContext
             OnCombatantDefeated(combatantId);
             CompleteIfAllEnemiesDefeated();
             FailIfAllAlliesDefeated();
+            if (Battlefield.IsSideBattle && Status == CombatStatus.Active)
+                AdvanceToNextCombatant();
             return;
         }
 
@@ -663,6 +699,30 @@ public sealed class TacticalCombat : ICombatContext
         int FallDamage,
         bool EliminatedByVoid);
 
+    public SideBattleRank RankOf(Combatant combatant) =>
+        SideBattleRanks.At(combatant.Side, PositionOf(combatant.Id.Value));
+
+    public TacticalMoveResult MoveActiveCombatantToRank(SideBattleRank rank)
+    {
+        EnsureActive();
+
+        if (!Battlefield.IsSideBattle || !Enum.IsDefined(rank))
+            throw new DomainException("This combat does not support the requested rank.");
+
+        var id = ActiveCombatantId ?? throw new DomainException("No combatant is currently active.");
+        var fighter = RequireCombatant(id);
+        var origin = PositionOf(id);
+        var destination = SideBattleRanks.Position(fighter.Side, rank, origin.Y);
+        if (destination == origin)
+            throw new DomainException("This combatant already occupies this rank.");
+
+        MarkActiveCombatantActed();
+        _positions[id] = destination;
+        _turnStates[id] = TurnStateOf(id) with { HasMoved = true };
+        ConsumeBasicAttackRestriction();
+        return new TacticalMoveResult(1, [destination]);
+    }
+
     /// <summary>
     /// Déplace le combattant actif. Échoue si la case est hors de portée, occupée, ou s'il s'est
     /// déjà déplacé ce tour. Ne consomme pas son action : se déplacer et agir sont indépendants.
@@ -680,6 +740,20 @@ public sealed class TacticalCombat : ICombatContext
 
         var combatant = RequireCombatant(combatantId);
         var origin = PositionOf(combatantId);
+
+        if (Battlefield.IsSideBattle)
+        {
+            if (destination != EscapePosition || combatant.Side != CombatantSide.Player
+                || RankOf(combatant) != SideBattleRank.Back || state.HasActed)
+            {
+                throw new DomainException("A side battle can only be fled from the back rank.");
+            }
+
+            // Preserve the last valid rank for rendering even after the run escapes.
+            MarkActiveCombatantActed();
+            Status = CombatStatus.Escaped;
+            return new TacticalMoveResult(1, [destination]);
+        }
 
         var occupied = OccupiedCells().ToHashSet();
         occupied.Remove(origin); // on ne se bloque pas soi-même
@@ -741,6 +815,19 @@ public sealed class TacticalCombat : ICombatContext
             throw new DomainException("A defeated combatant cannot be pushed.");
 
         var current = PositionOf(combatantId);
+        if (Battlefield.IsSideBattle)
+        {
+            // A push retreats one rank per step; the edges are not pits in a side-view fight.
+            var rank = RankOf(pushed);
+            var ranksMoved = Math.Min(distance, (int)SideBattleRank.Back - (int)rank);
+            var sidePath = Enumerable.Range(1, ranksMoved)
+                .Select(step => SideBattleRanks.Position(pushed.Side, (SideBattleRank)((int)rank + step), current.Y))
+                .ToArray();
+            if (sidePath.Length > 0)
+                _positions[combatantId] = sidePath[^1];
+            return new TacticalForcedMoveResult(sidePath, 0, 0, false);
+        }
+
         var path = new List<GridPosition>();
         var fallDamage = 0;
 
@@ -833,7 +920,9 @@ public sealed class TacticalCombat : ICombatContext
     }
 
     /// <summary>Portée effective entre deux combattants, en distance de Manhattan.</summary>
-    public int DistanceBetween(Guid a, Guid b) => PositionOf(a).ManhattanDistanceTo(PositionOf(b));
+    public int DistanceBetween(Guid a, Guid b) => Battlefield.IsSideBattle
+        ? Math.Abs(PositionOf(a).X - PositionOf(b).X)
+        : PositionOf(a).ManhattanDistanceTo(PositionOf(b));
 
     /// <summary>
     /// Un tir depuis une position dominante gagne en précision et en puissance (SFD v2, §11).

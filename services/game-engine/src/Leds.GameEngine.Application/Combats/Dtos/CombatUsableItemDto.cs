@@ -15,4 +15,6 @@ public sealed record CombatUsableItemDto(
     string TargetingType,
     int TacticalRange,
     string TacticalAreaShape,
-    bool RequiresLineOfSight);
+    bool RequiresLineOfSight,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<Guid>? LegalTargetIds = null);

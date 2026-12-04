@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { BufferGeometry, ExtrudeGeometry, Mesh } from 'three';
+import { battleFigureFor, battleFigureMetrics, hallEnemyFigures } from './battleArtRegistry';
+import { asSvgPath, profileDesigns } from './figureProfiles';
+import { makeConstellationArt } from './constellationArt';
+import { reliefRig } from './poses';
+
+const party = [
+  'character.player.self',
+  'character.thomas',
+  'character.mane',
+  'character.mina',
+  'character.elise',
+  'character.john',
+] as const;
+// Grounded in CatalogSeedRunner's Hall bindings, unbound Memory candidates, and Memory boss.
+const foes = [
+  'canon.enemy.veilleur-tapis',
+  'canon.enemy.porteur-plateau',
+  'canon.enemy.sentinelle-seuil',
+  'canon.enemy.oeil-du-visionnaire',
+  'canon.enemy.homoncule',
+  'canon.enemy.enfant-argile',
+  'canon.enemy.echo-colere',
+  'canon.enemy.imperatrice-vipere',
+] as const;
+
+describe('habillages procéduraux des combats du Hall', () => {
+  it('resolves every authored roster identity to a distinct skin, separate from the display name', () => {
+    expect(Object.keys(hallEnemyFigures)).toEqual(expect.arrayContaining(foes));
+    const ids = [...party.map(key => battleFigureFor(key, 'ally')), ...foes.map(key => battleFigureFor(key, 'enemy'))];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(battleFigureFor(' ARCHETYPE.PORTEUR ', 'ally')).toBe('porteur');
+    expect(battleFigureFor('canon.enemy.porteur-plateau', 'enemy')).not.toBe('porteur');
+    expect(battleFigureFor('outside.catalog', 'enemy')).toBe('unknown-enemy');
+    expect(battleFigureFor(undefined, 'ally')).toBe('porteur');
+    expect(battleFigureFor('__proto__', 'enemy')).toBe('unknown-enemy');
+    expect(battleFigureMetrics('__proto__', 'enemy')).toEqual(battleFigureMetrics('unknown-enemy', 'enemy'));
+  });
+
+  it('renders the same procedural contour layers and bounded stage geometry in both renderers', () => {
+    const art = makeConstellationArt();
+    try {
+      for (const [keys, side] of [[party, 'ally'], [[...foes, 'developer.enemy.rare-training-dummy', 'canon.enemy.echo-politesse', 'unknown'], 'enemy']] as const) {
+        for (const key of keys) {
+          const id = battleFigureFor(key, side);
+          const design = profileDesigns[id]!;
+          const {head, width, scale} = battleFigureMetrics(id, side);
+          const rig = art.figure(id);
+          const layers = design.layers;
+          expect(scale, key).toBeGreaterThan(0);
+          expect(layers.length, key).toBeGreaterThanOrEqual(3);
+          expect(new Set(layers.map(l => asSvgPath(l))).size, key).toBe(layers.length);
+          for (const layer of layers) {
+            const mesh = rig.getObjectByName(layer.name);
+            expect(mesh, `${key} · ${layer.name}`).toBeInstanceOf(Mesh);
+            expect((mesh as Mesh<BufferGeometry>).geometry).toBeInstanceOf(ExtrudeGeometry);
+            expect(layer.outline.every(([x,y]) => Number.isFinite(x) && y >= 0 && y <= head), key).toBe(true);
+          }
+          if (id !== 'veilleur-tapis' && id !== 'porteur') {
+            const [minX, minY, boxWidth, boxHeight] = design.viewBox;
+            expect(boxWidth).toBeGreaterThanOrEqual(width * .86);
+            for (const {outline} of layers) {
+              expect(outline.every(([x,y]) => x >= minX && x <= minX + boxWidth && -y >= minY && -y <= minY + boxHeight), key).toBe(true);
+            }
+          }
+          for (const [joint, data] of Object.entries(reliefRig[id] ?? {})) {
+            const pivot = rig.getObjectByName('pose-' + joint);
+            expect(pivot?.children.map(child => child.name).sort(), `${key} · ${joint}`).toEqual([...data.parts].sort());
+          }
+        }
+      }
+    } finally { art.dispose(); }
+  });
+
+  it('builds the distinctive visual landmarks of the new Hall residents', () => {
+    const hall = {
+      'porteur-plateau': ['plateau d’argent', 'tasse 1', 'tasse 2', 'tasse retournée'],
+      'sentinelle-seuil': ['chapiteau brisé', 'veine de flamme froide'],
+      'veilleur-tapis': ['capeline tombante', 'bras avant articulé'],
+    };
+    for (const [figure, landmarks] of Object.entries(hall)) {
+      expect(profileDesigns[figure]?.layers.map(layer => layer.name)).toEqual(expect.arrayContaining(landmarks));
+    }
+  });
+});

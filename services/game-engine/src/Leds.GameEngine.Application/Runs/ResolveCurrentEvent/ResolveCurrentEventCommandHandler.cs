@@ -6,6 +6,7 @@ using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.Combats.Ports;
+using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Events.Contracts;
@@ -42,6 +43,7 @@ public sealed class ResolveCurrentEventCommandHandler
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly Leds.GameEngine.Application.Rewards.RewardOfferFactory.RewardOfferFactory _rewardOfferFactory;
     private readonly IClock _clock;
+    private readonly ICombatResolutionService? _combatResolution;
 
     public ResolveCurrentEventCommandHandler(
         IRunRepository runRepository,
@@ -54,7 +56,8 @@ public sealed class ResolveCurrentEventCommandHandler
         ITacticalEnemyTurnDriver tacticalEnemyTurns,
         IRewardOfferRepository rewardOfferRepository,
         Leds.GameEngine.Application.Rewards.RewardOfferFactory.RewardOfferFactory rewardOfferFactory,
-        IClock clock)
+        IClock clock,
+        ICombatResolutionService? combatResolution = null)
     {
         _runRepository = runRepository;
         _nodeEventResolverDispatcher = nodeEventResolverDispatcher;
@@ -67,6 +70,7 @@ public sealed class ResolveCurrentEventCommandHandler
         _rewardOfferRepository = rewardOfferRepository;
         _rewardOfferFactory = rewardOfferFactory;
         _clock = clock;
+        _combatResolution = combatResolution;
     }
 
     public async Task<ResolveCurrentEventResponse> Handle(
@@ -215,8 +219,24 @@ public sealed class ResolveCurrentEventCommandHandler
             var openingTurns = _tacticalEnemyTurns.PlayWhileEnemyHasInitiative(tacticalCombat);
             tacticalEvents = openingTurns.Events;
 
+            if (tacticalCombat.Battlefield.IsSideBattle)
+            {
+                if (tacticalCombat.Protagonist is { } protagonist)
+                    run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+
+                // Opening enemy turns may already decide the encounter, for example when
+                // the party enters exhausted. Resolve that outcome like a player's action.
+                if (tacticalCombat.Status is CombatStatus.Completed or CombatStatus.Failed)
+                {
+                    var resolution = _combatResolution
+                        ?? throw new InvalidOperationException("Side battle requires combat settlement.");
+                    pendingRewardOffer = await resolution.ApplyOutcomeAsync(
+                        run, tacticalCombat, _clock.UtcNow, cancellationToken);
+                }
+            }
+
             tacticalCombatDto = TacticalCombatRuntimeDto.FromDomain(
-                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run));
+                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat));
         }
         else if (selectedNode.EventType == NodeEventType.Item)
         {
@@ -406,7 +426,7 @@ public sealed class ResolveCurrentEventCommandHandler
             RoomIndex: room.Depth,
             RiskLevel: catalogRiskLevel,
             EncounterType: encounterType,
-            EnemyCount: enemyCount,
+            EnemyCount: Math.Min(enemyCount, TacticalCombatFactory.MaxSideBattleEnemies),
             NodeDepth: selectedNode.Row,
             ActivePalaceLaws: run.ActivePalaceLaws,
             PalaceRoomState: room.PalaceState,
@@ -417,7 +437,7 @@ public sealed class ResolveCurrentEventCommandHandler
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
         // Keep the real Catalog stats/abilities and standard combat path, but use one
         // opponent and one selected character so a narrow connected draft remains playable.
-        return isMapPlaytest ? draft with { Enemies = draft.Enemies.Take(1).ToArray() } : draft;
+        return draft with { Enemies = draft.Enemies.Take(isMapPlaytest ? 1 : TacticalCombatFactory.MaxSideBattleEnemies).ToArray() };
     }
 
     // Builds the combat party from the run roster: Characters[0] is the protagonist

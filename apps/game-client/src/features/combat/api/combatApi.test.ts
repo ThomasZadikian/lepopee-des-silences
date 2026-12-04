@@ -31,6 +31,28 @@ describe('combatApi', () => {
     );
   });
 
+  it('sends the rank and expected active actor for side movement', async () => {
+    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
+
+    await combatApi.moveTacticalRank('run-1', 'back', 'actor-1');
+
+    expect(gameEngineApi.post).toHaveBeenCalledWith(
+      '/api/v2/runs/run-1/tactical-combat/rank', { rank: 'back', actorId: 'actor-1' },
+    );
+  });
+
+  it('binds passing and fleeing to the expected actor in real combat', async () => {
+    vi.mocked(gameEngineApi.post).mockResolvedValue({});
+    await combatApi.endTacticalTurn('run-1', 'actor-1');
+    await combatApi.moveTacticalCombatant('run-1', 0, 0, 'actor-1');
+    expect(gameEngineApi.post).toHaveBeenNthCalledWith(
+      1, '/api/v2/runs/run-1/tactical-combat/end-turn?actorId=actor-1', {},
+    );
+    expect(gameEngineApi.post).toHaveBeenNthCalledWith(
+      2, '/api/v2/runs/run-1/tactical-combat/move', { targetX: 0, targetY: 0, actorId: 'actor-1' },
+    );
+  });
+
   it('does not confirm a sacrifice implicitly', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
 

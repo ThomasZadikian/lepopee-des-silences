@@ -1,3 +1,5 @@
+import { catalogProfiles } from './catalogProfiles';
+
 export type ProfilePoint = readonly [number, number];
 export type ReliefProfile = {
   name: string;
@@ -154,6 +156,7 @@ const maskProfile: readonly ReliefProfile[] = [
 ];
 
 export const profileDesigns: Record<string, { viewBox: readonly [number, number, number, number]; layers: readonly ReliefProfile[] }> = {
+  ...catalogProfiles,
   porteur: {viewBox:[-1.75, -2.25, 2.8, 2.3], layers:pilgrimProfile},
   'veilleur-tapis': {viewBox:[-1.9, -3.2, 4.2, 3.25], layers:watcherProfile},
   wayfinder: {viewBox:[-1, -2.58, 2.08, 2.65], layers:wayfinderProfile},

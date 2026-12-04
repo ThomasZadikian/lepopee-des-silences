@@ -1,3 +1,5 @@
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
@@ -11,7 +13,9 @@ public sealed record TacticalCombatantRuntimeDto(
     bool HasActed,
     int MovementBudget,
     string Facing,
-    IReadOnlyDictionary<string, int> SkillCooldowns);
+    IReadOnlyDictionary<string, int> SkillCooldowns,
+    string? Rank = null,
+    int? Slot = null);
 
 /// <summary>
 /// Le terrain une fois la salle vidée de ses nœuds : reliefs et trous, rien d'autre.
@@ -50,7 +54,8 @@ public sealed record TacticalCombatRuntimeDto(
     IReadOnlyCollection<CombatUsableItemDto> UsableBattleItems,
     IReadOnlyCollection<string> UsedOnceSkillKeys,
     TacticalEscapeDto? Escape,
-    string RiskTier)
+    string RiskTier,
+    string Mode = "tactical")
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -77,6 +82,9 @@ public sealed record TacticalCombatRuntimeDto(
             }
         }
 
+        var sideBattle = field.IsSideBattle;
+        var activeAlly = combat.Allies.FirstOrDefault(c => c.Id.Value == combat.ActiveCombatantId && !c.IsDefeated);
+        var items = usableItems ?? [];
         return new TacticalCombatRuntimeDto(
             Id: combat.Id.Value,
             Status: combat.Status.ToString(),
@@ -87,12 +95,16 @@ public sealed record TacticalCombatRuntimeDto(
                 field.Width, field.Height, elevation, walkable, floor),
             Allies: [.. combat.Allies.Select(c => Project(combat, c))],
             Enemies: [.. combat.Enemies.Select(c => Project(combat, c))],
-            UsableBattleItems: usableItems ?? [],
+            UsableBattleItems: sideBattle
+                ? [.. items.Select(item => item with { LegalTargetIds = ItemTargets(combat, activeAlly, item) })]
+                : items,
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             Escape: combat.EscapePosition is { } exit
+                && (!sideBattle || (activeAlly is not null && combat.RankOf(activeAlly) == SideBattleRank.Back))
                 ? new TacticalEscapeDto(exit.X, exit.Y)
                 : null,
-            RiskTier: combat.RiskTier.ToString());
+            RiskTier: combat.RiskTier.ToString(),
+            Mode: sideBattle ? "side" : "tactical");
     }
 
     private static TacticalCombatantRuntimeDto Project(
@@ -101,12 +113,24 @@ public sealed record TacticalCombatRuntimeDto(
         var position = combat.PositionOf(combatant.Id.Value);
         var turn = combat.TurnStateOf(combatant.Id.Value);
 
+        var runtime = CombatantRuntimeDto.FromDomain(combatant, combat.CurrentTick, combat.EmotionalAffinityMatrix);
+        var sideBattle = combat.Battlefield.IsSideBattle;
+        if (sideBattle)
+        {
+            var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
+            runtime = runtime with
+            {
+                Skills = [.. runtime.Skills.Select(skill => skill with
+                {
+                    LegalTargetIds = !IsSkillAvailable(combat, combatant, targets[skill.Key])
+                        ? []
+                        : [.. SideBattleTargeting.LegalCenters(combat, combatant, targets[skill.Key]).Select(c => c.Id.Value)]
+                })]
+            };
+        }
+
         return new TacticalCombatantRuntimeDto(
-            // Même bestiaire, mêmes stats et mêmes statuts, enrichis du placement tactique.
-            Combatant: CombatantRuntimeDto.FromDomain(
-                combatant,
-                combat.CurrentTick,
-                combat.EmotionalAffinityMatrix),
+            Combatant: runtime,
             X: position.X,
             Y: position.Y,
             HasMoved: turn.HasMoved,
@@ -115,8 +139,56 @@ public sealed record TacticalCombatRuntimeDto(
                 ? Math.Max(1, combatant.EffectiveMovement / 2)
                 : combatant.EffectiveMovement),
             Facing: combat.FacingOf(combatant.Id.Value).ToString(),
-            SkillCooldowns: combat.CooldownsOf(combatant.Id.Value));
+            SkillCooldowns: combat.CooldownsOf(combatant.Id.Value),
+            Rank: sideBattle ? SideBattleRanks.WireName(combat.RankOf(combatant)) : null,
+            Slot: sideBattle ? position.Y : null);
     }
+
+    private static bool IsSkillAvailable(TacticalCombat combat, Combatant actor, CombatantSkill skill)
+    {
+        if (actor.IsDefeated || combat.Status != CombatStatus.Active
+            || (combat.ActiveCombatantId == actor.Id.Value && combat.TurnStateOf(actor.Id.Value).HasActed)
+            || combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0
+            || (TacticalSkillProfile.For(skill).OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
+            || string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)
+            || (combat.NextActionRestrictedToBasicAttack
+                && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        return !combat.TapisPropreEnabled || actor.HasActedThisCombat
+            || !string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyCollection<Guid> ItemTargets(
+        TacticalCombat combat, Combatant? actor, CombatUsableItemDto item)
+    {
+        if (actor is null || combat.Status != CombatStatus.Active
+            || combat.TurnStateOf(actor.Id.Value).HasActed || combat.NextActionRestrictedToBasicAttack)
+            return [];
+
+        var allies = combat.Allies;
+        var enemies = combat.Enemies.Where(enemy => !enemy.IsDefeated).ToArray();
+        if (TacticalEquipmentAbilityCatalog.TryResolve(combat, actor.Id.Value, item.ItemId, out var ability))
+        {
+            return ability.BehaviorCode switch
+            {
+                "tactical-temporal-slow" => [actor.Id.Value],
+                "tactical-extend-periodic-duration" => [.. enemies.Where(e => e.StatusEffects.Any(
+                    effect => effect.Kind == Domain.Combats.StatusEffects.StatusEffectKind.DamageOverTime)).Select(e => e.Id.Value)],
+                "tactical-mind-control" when enemies.Length >= 2 => [.. enemies.Select(e => e.Id.Value)],
+                _ => []
+            };
+        }
+
+        if (item.EffectType == "RevivePercent")
+            return [.. allies.Where(ally => ally.IsDefeated && !combat.CannotRevive.Contains(ally.Id.Value)).Select(ally => ally.Id.Value)];
+
+        return [.. allies.Where(ally => !ally.IsDefeated
+            && (item.TargetingType != "Self" || ally.Id == actor.Id)).Select(ally => ally.Id.Value)];
+    }
+
 }
 
 public sealed record TacticalEscapeDto(int X, int Y);

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 
 import { HttpError } from '../../../shared/api/httpClient';
 import { combatApi } from '../api/combatApi';
@@ -11,9 +11,19 @@ import type {
   CombatUsableItemDto,
   CombatantSkillRuntimeDto,
   TacticalCombatEventDto,
+  SideCombatRank,
   TacticalCombatRuntimeDto,
   TacticalCombatantRuntimeDto,
 } from '../types/combatContracts';
+
+export type SidePlaybackBatch = {
+  before: TacticalCombatRuntimeDto | null;
+  after: TacticalCombatRuntimeDto;
+  events: TacticalCombatEventDto[];
+};
+
+export const isSideCombat = (combat?: TacticalCombatRuntimeDto | null) =>
+  combat?.mode === 'side' || Boolean(combat?.allies.some(unit => unit.rank != null));
 
 /**
  * L'état d'un combat tactique côté client.
@@ -25,6 +35,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   const playback = useCombatPlayback();
 
   const combat = ref<TacticalCombatRuntimeDto | null>(null);
+  const sidePlaybackBatch = shallowRef<SidePlaybackBatch | null>(null);
   const logEntries = ref<CombatLogEntryDto[]>([]);
   const isLoading = ref(false);
   const error = ref<string | null>(null);
@@ -144,6 +155,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     ) ?? null;
 
   function setCombat(next: TacticalCombatRuntimeDto) {
+    sidePlaybackBatch.value = null;
     combat.value = next;
     // Une compétence armée n'a plus de sens dès que le tour change de main.
     selectedSkillKey.value = null;
@@ -154,6 +166,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
 
   function clearCombat() {
     playback.reset();
+    sidePlaybackBatch.value = null;
     combat.value = null;
     logEntries.value = [];
     selectedSkillKey.value = null;
@@ -202,13 +215,18 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     try {
       // Épingler AVANT d'appliquer : le nouvel état place déjà chaque figure à son arrivée, et
       // sans ce relevé la marche partirait de sa destination.
-      playback.pinBefore(combat.value);
+      const before = combat.value;
+      if (!isSideCombat(before)) playback.pinBefore(before);
 
       const response = await action();
       setCombat(response.combat);
       logEntries.value = [...logEntries.value, ...response.logEntries];
 
-      await playback.play(response.events ?? [], response.combat, () => performance.now());
+      if (isSideCombat(response.combat)) {
+        sidePlaybackBatch.value = { before, after: response.combat, events: response.events ?? [] };
+      } else {
+        await playback.play(response.events ?? [], response.combat, () => performance.now());
+      }
     } catch (caught) {
       playback.stop();
 
@@ -224,8 +242,11 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     }
   }
 
-  const moveTo = (runId: string, x: number, y: number) =>
-    execute(() => combatApi.moveTacticalCombatant(runId, x, y));
+  const moveTo = (runId: string, x: number, y: number, actorId?: string) =>
+    execute(() => combatApi.moveTacticalCombatant(runId, x, y, ...(actorId !== undefined ? [actorId] as const : [])));
+
+  const moveToRank = (runId: string, rank: SideCombatRank, actorId: string) =>
+    execute(() => combatApi.moveTacticalRank(runId, rank, actorId));
 
   const useSkillAt = (
     runId: string,
@@ -233,8 +254,10 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     x: number,
     y: number,
     confirmVitalitySacrifice = false,
+    actorId?: string,
   ) => execute(() => combatApi.useTacticalSkill(
     runId, skillKey, x, y, confirmVitalitySacrifice,
+    ...(actorId !== undefined ? [actorId] as const : []),
   ));
 
   const useItemAt = (
@@ -243,11 +266,14 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     x: number,
     y: number,
     targetCombatantId?: string,
+    actorId?: string,
   ) => execute(() => combatApi.useTacticalItem(
     runId, itemId, x, y, targetCombatantId,
+    ...(actorId !== undefined ? [actorId] as const : []),
   ));
 
-  const endTurn = (runId: string) => execute(() => combatApi.endTacticalTurn(runId));
+  const endTurn = (runId: string, actorId?: string) =>
+    execute(() => combatApi.endTacticalTurn(runId, ...(actorId !== undefined ? [actorId] as const : [])));
 
   /**
    * Rejoue les tours ennemis déjà résolus à l'ouverture du combat. Pas d'appel réseau : le
@@ -259,11 +285,16 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   ) {
     if (events.length === 0) return;
 
-    await playback.play(events, state, () => performance.now());
+    if (isSideCombat(state)) {
+      sidePlaybackBatch.value = { before: null, after: state, events };
+    } else {
+      await playback.play(events, state, () => performance.now());
+    }
   }
 
   return {
     combat,
+    sidePlaybackBatch,
     logEntries,
     isLoading,
     error,
@@ -289,6 +320,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     selectItem,
     cancelAction, // Exposé pour l'UI (U-001)
     moveTo,
+    moveToRank,
     useSkillAt,
     useItemAt,
     endTurn,

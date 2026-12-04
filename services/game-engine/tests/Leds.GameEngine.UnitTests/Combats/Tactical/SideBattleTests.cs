@@ -1,0 +1,305 @@
+using FluentAssertions;
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common;
+using Leds.GameEngine.UnitTests.Common.Factories;
+using Leds.SharedBuildingBlocks.Time;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.Combats.Tactical;
+
+public sealed class SideBattleTests
+{
+    [Theory]
+    [InlineData(SideBattleRank.Front, SideBattleRank.Front, true)]
+    [InlineData(SideBattleRank.Front, SideBattleRank.Middle, true)]
+    [InlineData(SideBattleRank.Front, SideBattleRank.Back, true)]
+    [InlineData(SideBattleRank.Middle, SideBattleRank.Front, true)]
+    [InlineData(SideBattleRank.Middle, SideBattleRank.Middle, true)]
+    [InlineData(SideBattleRank.Middle, SideBattleRank.Back, false)]
+    [InlineData(SideBattleRank.Back, SideBattleRank.Front, true)]
+    [InlineData(SideBattleRank.Back, SideBattleRank.Middle, false)]
+    [InlineData(SideBattleRank.Back, SideBattleRank.Back, false)]
+    public void PhysicalReachDependsOnRanksAndNotOnSlots(
+        SideBattleRank source, SideBattleRank target, bool reachable)
+    {
+        SideBattleRanks.CanReachPhysically(source, target).Should().Be(reachable);
+        var strike = Skill("test.strike", "Physical");
+        var magic = Skill("test.magic", "Magic");
+        var ally = Ally("hero", "Hero", "Fighter", 30, [strike, magic], speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, [strike], speed: 5);
+        var combat = Make([(ally, source)], [(enemy, target)]);
+
+        SideBattleTargeting.LegalCenters(combat, ally, strike).Any().Should().Be(reachable);
+        SideBattleTargeting.ResolveTargets(combat, ally, strike, combat.PositionOf(enemy.Id.Value))
+            .Any().Should().Be(reachable);
+        SideBattleTargeting.LegalCenters(combat, ally, magic).Should().ContainSingle()
+            .Which.Should().BeSameAs(enemy);
+
+        var dto = TacticalCombatRuntimeDto.FromDomain(combat);
+        dto.Mode.Should().Be("side");
+        dto.Allies.Single().Rank.Should().Be(SideBattleRanks.WireName(source));
+        dto.Allies.Single().Combatant.Skills.Single(skill => skill.Key == strike.Key).LegalTargetIds!
+            .Any().Should().Be(reachable);
+    }
+
+    [Fact]
+    public void CannotCatchAForbiddenRankWithAnAreaAttack()
+    {
+        var cross = Skill("test.swing", "Physical", TacticalAreaShape.Diamond);
+        var ally = Ally("hero", "Hero", "Fighter", 30, [cross], speed: 20);
+        var middle = Combatant.CreateEnemy("middle", "Middle", "Guard", 25);
+        var back = Combatant.CreateEnemy("back", "Back", "Caster", 25);
+        var combat = Make([(ally, SideBattleRank.Middle)],
+            [(middle, SideBattleRank.Middle), (back, SideBattleRank.Back)]);
+
+        SideBattleTargeting.ResolveTargets(combat, ally, cross, combat.PositionOf(middle.Id.Value))
+            .Should().ContainSingle().Which.Should().BeSameAs(middle);
+        SideBattleTargeting.ResolveTargets(combat, ally, cross, combat.PositionOf(back.Id.Value))
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnArenaWidePhysicalEffectCannotHitAnOpposingRearRankFromTheRear()
+    {
+        var physical = Skill("test.arena-physical", "Physical", TacticalAreaShape.Map);
+        var magic = Skill("test.arena-magic", "Magic", TacticalAreaShape.Map);
+        var ally = Ally("hero", "Hero", "Fighter", 30, [physical, magic], speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        var combat = Make([(ally, SideBattleRank.Back)], [(enemy, SideBattleRank.Back)]);
+
+        SideBattleTargeting.ResolveTargets(combat, ally, physical, combat.PositionOf(ally.Id.Value))
+            .Should().NotContain(enemy);
+        SideBattleTargeting.ResolveTargets(combat, ally, magic, combat.PositionOf(ally.Id.Value))
+            .Should().Contain(enemy);
+    }
+
+    [Fact]
+    public void ADirectMoveConsumesTheActionAndSurvivesPersistence()
+    {
+        var hero = Ally("z.hero", "Hero", "Fighter", 30, speed: 20);
+        var companion = Ally("a.companion", "Companion", "Support", 30, speed: 15);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Back)], [(enemy, SideBattleRank.Front)]);
+
+        combat.MoveActiveCombatantToRank(SideBattleRank.Back).Path.Should()
+            .Equal([SideBattleRanks.Position(CombatantSide.Player, SideBattleRank.Back, 0)]);
+        combat.TurnStateOf(hero.Id.Value).HasActed.Should().BeTrue();
+        combat.Invoking(c => c.MoveActiveCombatantToRank(SideBattleRank.Middle)).Should().Throw<DomainException>();
+        combat.Invoking(c => c.MoveActiveCombatant(new GridPosition(0, 0))).Should().Throw<DomainException>();
+
+        var restored = TacticalCombatPersistenceMapper.ToDomain(
+            TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value),
+            TestEmotionalAffinityMatrix.Create());
+        var dto = TacticalCombatRuntimeDto.FromDomain(restored);
+
+        dto.Mode.Should().Be("side");
+        dto.Allies.Single(unit => unit.Combatant.Id == hero.Id.Value).Rank.Should().Be("back");
+        dto.Allies.Single(unit => unit.Combatant.Id == hero.Id.Value).Slot.Should().Be(0);
+        dto.Allies.Single(unit => unit.Combatant.Id == companion.Id.Value).Slot.Should().Be(1);
+        restored.Protagonist!.Id.Should().Be(hero.Id);
+        restored.ActiveCombatantId.Should().Be(hero.Id.Value);
+        restored.TurnStateOf(hero.Id.Value).HasActed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ABlockedEnemyAdvancesInsteadOfStrikingInTheSameTurn()
+    {
+        var strike = Skill("test.strike", "Physical");
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, [strike], speed: 30);
+        var hero = Ally("hero", "Hero", "Fighter", 30, [strike], speed: 15);
+        var combat = Make([(hero, SideBattleRank.Back)], [(enemy, SideBattleRank.Back)]);
+        var effects = new Mock<ICombatSkillEffectResolver>(MockBehavior.Strict);
+        var driver = new TacticalEnemyTurnDriver(effects.Object, Mock.Of<IClock>(), []);
+
+        var result = driver.PlayWhileEnemyHasInitiative(combat);
+
+        result.Events.Should().ContainSingle().Which.Rank.Should().Be("middle");
+        combat.RankOf(enemy).Should().Be(SideBattleRank.Middle);
+        combat.ActiveCombatantId.Should().Be(hero.Id.Value);
+        effects.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void EnemyMayChooseAnotherReachableTargetInsteadOfTheBestUnreachableOne()
+    {
+        var strike = Skill("test.strike", "Physical");
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, [strike], speed: 30);
+        var support = Ally("support", "Support", "Support", 30, speed: 15);
+        var guard = Ally("guard", "Guard", "Guard", 80, speed: 14);
+        var combat = Make([(support, SideBattleRank.Back), (guard, SideBattleRank.Front)], [(enemy, SideBattleRank.Back)]);
+        var effects = new Mock<ICombatSkillEffectResolver>(MockBehavior.Strict);
+        effects.Setup(resolver => resolver.Resolve(combat, enemy, strike,
+                It.Is<IReadOnlyCollection<Combatant>>(targets => targets.Count == 1 && targets.Single() == guard)))
+            .Returns(new CombatSkillEffectResolution([]));
+        var driver = new TacticalEnemyTurnDriver(effects.Object, Mock.Of<IClock>(), []);
+
+        var result = driver.PlayWhileEnemyHasInitiative(combat);
+
+        var action = result.Events.Should().ContainSingle().Which;
+        action.Kind.Should().Be(TacticalCombatEventDto.SkillKind);
+        action.Options.Should().Equal([strike.DisplayName]);
+        combat.RankOf(enemy).Should().Be(SideBattleRank.Back);
+        effects.VerifyAll();
+    }
+
+    [Fact]
+    public void DefeatingAFighterDoesNotSkipTheNextActivation()
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 30, speed: 30);
+        var companion = Ally("companion", "Companion", "Guard", 25, speed: 15);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 20);
+        var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Middle)],
+            [(enemy, SideBattleRank.Front)]);
+
+        combat.AdvanceToNextCombatant();
+        hero.ApplyVitalityDamage(hero.CurrentVitality);
+        combat.OnCombatantDefeated(hero.Id.Value);
+        combat.ActiveCombatantId.Should().Be(enemy.Id.Value);
+        combat.AdvanceToNextCombatant();
+        combat.ActiveCombatantId.Should().Be(companion.Id.Value);
+    }
+
+    [Fact]
+    public void RevivingRestoresTheReservedSpotWithoutMovingInitiative()
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 30, speed: 30);
+        var companion = Ally("companion", "Companion", "Guard", 25, speed: 15);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 20);
+        var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Back)],
+            [(enemy, SideBattleRank.Front)]);
+        var slot = combat.PositionOf(companion.Id.Value);
+        companion.ApplyVitalityDamage(companion.CurrentVitality);
+        combat.OnCombatantDefeated(companion.Id.Value);
+
+        combat.ReviveNear(companion.Id.Value, hero.Id.Value, 10).Should().Be(slot);
+        combat.ActiveCombatantId.Should().Be(hero.Id.Value);
+        combat.InitiativeOrder.Should().NotContain(companion.Id.Value);
+        combat.AdvanceToNextCombatant();
+        combat.AdvanceToNextCombatant();
+        combat.InitiativeOrder.Should().Contain(companion.Id.Value);
+    }
+
+    [Fact]
+    public void OnlyAnUnspentRearActivationCanFleeANormalEncounter()
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 30, speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        var escape = new GridPosition(0, 0);
+        var combat = Make([(hero, SideBattleRank.Back)], [(enemy, SideBattleRank.Front)], escape);
+        TacticalCombatRuntimeDto.FromDomain(combat).Escape.Should().NotBeNull();
+
+        combat.MoveActiveCombatant(escape);
+
+        combat.Status.Should().Be(CombatStatus.Escaped);
+        combat.RankOf(hero).Should().Be(SideBattleRank.Back);
+    }
+
+    [Fact]
+    public async Task SkillEndpointRejectsPhysicalReachAndAdvancesAfterAValidSpell()
+    {
+        var strike = Skill("test.strike", "Physical");
+        var magic = Skill("test.magic", "Magic");
+        var hero = Ally("hero", "Hero", "Fighter", 30, [strike, magic], speed: 30);
+        var companion = Ally("companion", "Companion", "Support", 30, speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, [strike], speed: 5);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(hero, SideBattleRank.Back), (companion, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Back)], run: run);
+        var repo = RepositoryWith(run);
+        var effects = new Mock<ICombatSkillEffectResolver>(MockBehavior.Strict);
+        effects.Setup(resolver => resolver.Resolve(combat, hero, magic,
+                It.Is<IReadOnlyCollection<Combatant>>(targets => targets.Count == 1 && targets.Single() == enemy)))
+            .Returns(new CombatSkillEffectResolution([]));
+        var handler = new UseTacticalSkillCommandHandler(repo, effects.Object,
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
+        var cell = combat.PositionOf(enemy.Id.Value);
+
+        await FluentActions.Awaiting(() => handler.Handle(
+            new(run.Id.Value, strike.Key, cell.X, cell.Y, ActorId: hero.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>();
+        combat.ActiveCombatantId.Should().Be(hero.Id.Value);
+
+        var result = await handler.Handle(new(run.Id.Value, magic.Key, cell.X, cell.Y, ActorId: hero.Id.Value), default);
+        result.Combat.ActiveCombatantId.Should().Be(companion.Id.Value);
+        result.Events.Should().ContainSingle().Which.SkillKey.Should().Be(magic.Key);
+        effects.VerifyAll();
+    }
+
+    [Fact]
+    public async Task ItemEndpointAllowsARearAllyToHealAndHandsOffTheActivation()
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 100, speed: 30);
+        var companion = Ally("companion", "Companion", "Support", 100, speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        companion.ApplyVitalityDamage(50);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Back)],
+            [(enemy, SideBattleRank.Front)], run: run);
+        var heal = RunItem.Create("item.heal", "Soin", "Test", RunItemType.Consumable,
+            default, 1, RunItemEffectType.Heal, 10);
+        run.AddRunItem(heal);
+        var handler = new UseTacticalItemCommandHandler(RepositoryWith(run), Mock.Of<ICombatResolutionService>(),
+            Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), Mock.Of<ICombatSkillEffectResolver>(), EmptyDriver());
+        var cell = combat.PositionOf(companion.Id.Value);
+
+        var result = await handler.Handle(new(run.Id.Value, heal.Id.Value, cell.X, cell.Y,
+            companion.Id.Value, hero.Id.Value), default);
+
+        companion.CurrentVitality.Should().Be(60);
+        result.Combat.ActiveCombatantId.Should().Be(companion.Id.Value);
+        result.Events.Should().ContainSingle().Which.Impacts.Should().ContainSingle()
+            .Which.CombatantId.Should().Be(companion.Id.Value);
+    }
+
+    private static IRunRepository RepositoryWith(Run run)
+    {
+        var repo = new Mock<IRunRepository>();
+        repo.Setup(repository => repository.GetByIdAsync(run.Id, It.IsAny<CancellationToken>())).ReturnsAsync(run);
+        return repo.Object;
+    }
+
+    private static ITacticalEnemyTurnDriver EmptyDriver() =>
+        Mock.Of<ITacticalEnemyTurnDriver>(driver => driver.PlayWhileEnemyHasInitiative(It.IsAny<TacticalCombat>())
+            == new TacticalEnemyTurnsResult(Array.Empty<Leds.GameEngine.Application.Combats.Actions.CombatLogEntryDto>(),
+                Array.Empty<TacticalCombatEventDto>()));
+
+    private static Combatant Ally(string key, string name, string role, int vitality,
+        IReadOnlyCollection<CombatantSkill>? skills = null, int speed = 10) =>
+        Combatant.Create(CombatantId.New(), key, name, CombatantSide.Player, role, vitality,
+            vitality, 0, 0, 0, 0, skills, speed: speed);
+
+    private static CombatantSkill Skill(string key, string category,
+        TacticalAreaShape shape = TacticalAreaShape.Single) => CombatantSkill.Create(
+        key, key, "Damage", "SingleEnemy", "Damage",
+        manaCost: 0, chargeCost: 0, basePower: 5, category: category,
+        tacticalAreaShape: shape, emotionalRegister: "Neutral");
+
+    private static TacticalCombat Make(
+        (Combatant Actor, SideBattleRank Rank)[] allies,
+        (Combatant Actor, SideBattleRank Rank)[] enemies, GridPosition? escape = null, Run? run = null)
+    {
+        var combat = TacticalCombat.Create(
+            CombatId.New(), run?.Id ?? RunId.New(), run?.CurrentRoom.Id ?? RoomId.New(),
+            run?.CurrentRoom.Nodes.First().Id ?? NodeId.New(),
+            TacticalBattlefield.ForSideBattle(Math.Max(allies.Length, enemies.Length)),
+            [.. allies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],
+            [.. enemies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],
+            DateTime.UtcNow, escapePosition: escape, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        run?.StartTacticalCombat(combat);
+        return combat;
+    }
+}

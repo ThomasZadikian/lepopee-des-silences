@@ -22,7 +22,9 @@ public sealed record CombatantSkillRuntimeDto(
     bool RequiresLineOfSight = false,
     int Cooldown = 0,
     bool IsUltimate = false,
-    int? EffectiveManaCost = null)
+    int? EffectiveManaCost = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<Guid>? LegalTargetIds = null)
 {
     public static CombatantSkillRuntimeDto FromDomain(CombatantSkill skill)
     {

@@ -63,8 +63,6 @@ public static class TacticalEnemyAi
         if (!combat.Enemies.Any(e => e.Id.Value == actorId))
             throw new DomainException($"Combatant '{actorId}' is not an enemy of this combat.");
 
-        var origin = combat.PositionOf(actorId);
-
         return combat.Allies
             .Where(a => !a.IsDefeated)
             .Select(a => new
@@ -72,7 +70,7 @@ public static class TacticalEnemyAi
                 Candidate = a,
                 Score = ScoreTarget(
                     a,
-                    origin.ManhattanDistanceTo(combat.PositionOf(a.Id.Value)),
+                    combat.DistanceBetween(actorId, a.Id.Value),
                     combat.RiskTier),
             })
             .OrderByDescending(x => x.Score)

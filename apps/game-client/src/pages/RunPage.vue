@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
-import TacticalCombatScene from '../features/combat/components/TacticalCombatScene.vue';
+const TacticalCombatScene = defineAsyncComponent(() => import('../features/combat/components/TacticalCombatScene.vue'));
+const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue'));
 import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
 import EventChoiceResultPanel from '../features/events/components/EventChoiceResultPanel.vue';
@@ -38,6 +39,13 @@ const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const uiStore = useGameUiStore();
 const graphMotion = ref(true);
+function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
+  if (runStore.isLoading) return;
+  if (status === 'Completed') void runStore.handleCombatCompleted();
+  else if (status === 'Failed') void runStore.handleCombatFailed();
+  else void runStore.handleCombatEscaped();
+}
+
 const playerStore = usePlayerStore();
 const isWorkshopPlaytest = computed(() => isDevToolsEnabled()
   && runStore.currentRun?.mode === 'DeveloperMapPlaytest'
@@ -450,7 +458,18 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
       </template>
 
       <!-- ── Combat phase ── -->
-      <!-- Le T-RPG est l'unique scène de combat jouable. -->
+      <template v-else-if="isCombatPhase && tacticalCombatStore.combat?.mode === 'side'">
+        <HallSideBattle
+          :key="tacticalCombatStore.combat.id"
+          :motion="graphMotion"
+          :run-id="runStore.currentRun.id"
+          :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
+          @finished="finishSideCombat"
+        >
+          <template #session><SessionMenu inline /></template>
+        </HallSideBattle>
+      </template>
+      <!-- Un ancien combat sauvegardé termine sa rencontre avec son moteur d’origine. -->
       <template v-else-if="isCombatPhase && tacticalCombatStore.combat">
         <TacticalCombatScene
           :run-id="runStore.currentRun.id"
@@ -473,7 +492,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
       <template v-else-if="isCombatPhase">
         <section class="phase-center">
-          <p class="es-kicker">Combat tactique</p>
+          <p class="es-kicker">Combat</p>
           <h3 class="es-h2">Le champ de bataille se met en place.</h3>
           <p class="es-lede es-dim">Préparation de l'ordre d'initiative…</p>
         </section>

@@ -12,5 +12,6 @@ public sealed record UseTacticalSkillCommand(
     string SkillKey,
     int TargetX,
     int TargetY,
-    bool ConfirmVitalitySacrifice = false)
+    bool ConfirmVitalitySacrifice = false,
+    Guid? ActorId = null)
     : IRequest<TacticalCombatResponse>;

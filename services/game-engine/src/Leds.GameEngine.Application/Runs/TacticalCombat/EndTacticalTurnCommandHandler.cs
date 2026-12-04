@@ -67,6 +67,11 @@ public sealed class EndTacticalTurnCommandHandler
 
         var combat = run.RequireActiveTacticalCombat();
 
+        if (combat.Battlefield.IsSideBattle
+            && (combat.Enemies.Any(enemy => enemy.Id.Value == combat.ActiveCombatantId)
+                || (request.ActorId is { } actorId && actorId != combat.ActiveCombatantId)))
+            throw new ConflictException("Ce combattant n’a plus la main.");
+
         // L'issue se fige à la fin du tour actif. La défaite a priorité si un
         // sacrifice élimine simultanément le dernier allié et le dernier ennemi.
         combat.FailIfAllAlliesDefeated();
@@ -92,7 +97,7 @@ public sealed class EndTacticalTurnCommandHandler
             ? enemyTurns.Events
             : (IReadOnlyList<TacticalCombatEventDto>)[handoffTick, .. enemyTurns.Events];
 
-        var protagonist = combat.Allies.FirstOrDefault(a => a.Side == CombatantSide.Player);
+        var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
             run.PlayerState.SyncFromCombat(

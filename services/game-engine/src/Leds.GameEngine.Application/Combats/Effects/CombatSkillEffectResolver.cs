@@ -771,6 +771,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var opposingSide = defeated.Side == CombatantSide.Player ? CombatantSide.Enemy : CombatantSide.Player;
         var nearestTarget = combat.Allies.Concat(combat.Enemies)
             .Where(c => !c.IsDefeated && c.Side == opposingSide)
+            .Where(c => !combat.Battlefield.IsSideBattle
+                || SideBattleTargeting.CanReach(combat, defeated, signatureSkill, c))
             .OrderBy(c => combat.DistanceBetween(defeated.Id.Value, c.Id.Value))
             .FirstOrDefault();
         if (nearestTarget is null)

@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils';
+import { ref, shallowRef } from 'vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import HallSideBattle from './HallSideBattle.vue';
+import { createHallBattle, type Battle } from './battle';
+import type { LiveCommand } from './liveBattle';
+
+const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
+vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
+vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
+
+const ally = '11111111-1111-4111-8111-111111111111';
+const front = '22222222-2222-4222-8222-222222222222';
+const back = '33333333-3333-4333-8333-333333333333';
+const command = (partial: Partial<LiveCommand>): LiveCommand => ({
+  key: 'skill:hit', label: 'Assaut', description: 'Une attaque physique', action: 'strike',
+  needsTarget: true, disabled: false, targetIds: [front], unavailableTargetIds: [back], ...partial,
+});
+function liveSetup() {
+  const b = createHallBattle();
+  const battle = shallowRef<Battle>({
+    ...b, fighters: [
+      { ...b.fighters[0]!, id: ally, name: 'Élise', mana: 5, maxMana: 10, guard: 2 },
+      { ...b.fighters[5]!, id: front, name: 'Porteur de Plateau' },
+      { ...b.fighters[4]!, id: back, name: 'Veilleur du Tapis' },
+    ],
+  });
+  const commands = ref([
+    command({ manaCost: 2, chargeCost: 1 }),
+    command({ key: 'move', label: 'Se déplacer', action: 'move', targetIds: [], unavailableTargetIds: [] }),
+    command({ key: 'pass', label: 'Attendre', action: 'pass', needsTarget: false }),
+    command({ key: 'item:flask', label: 'Fiole', action: 'cover', quantity: 2, targetIds: [ally], unavailableTargetIds: [] }),
+    command({ key: 'skill:sacrifice', label: 'Sacrifice', vitalitySacrifice: 4, requiresVitalityConfirmation: true }),
+  ]);
+  const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
+  const enemyPreview = ref<{actorId:string; label:string; targetId?:string}|null>(null);
+  bindings.apply.mockResolvedValue(undefined);
+  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, apply: bindings.apply });
+  const view = mount(HallSideBattle, { props: { runId: 'live-run', motion: false, roomName: 'Hall réel' } });
+  return { view, battle, busy, terminal, error, enemyPreview };
+}
+const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
+  view.findAll('button').find(button => button.text().startsWith(label))!;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value: vi.fn() },
+    close: { configurable: true, value: vi.fn() },
+  });
+});
+
+describe('combat de profil dans une traversée', () => {
+  it('uses the real actors, arms the exact server target list and does not close the run on Escape', async () => {
+    const {view} = liveSetup();
+    await flushPromises();
+    expect(view.get('h2').text()).toBe('Hall réel');
+    expect(view.text()).toContain('2 garde');
+    expect(view.text()).toContain('5/10 mana');
+    await buttons(view, 'Assaut').trigger('click');
+    expect(view.get('.action-description').text()).toContain('attaque physique');
+    expect(view.get('[data-stage-target]').attributes('data-stage-target')).toBe(front);
+    expect(view.get('.silhouette.unreachable').classes()).toContain(back);
+    expect(view.get('.range-note').text()).toContain('Veilleur du Tapis');
+    await view.get('dialog').trigger('cancel');
+    expect(view.find('.live-targets').exists()).toBe(false);
+    expect(view.emitted('close')).toBeUndefined();
+    await buttons(view, 'Assaut').trigger('click');
+    await view.get('[data-stage-target]').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('skill:hit', front, false);
+    view.unmount();
+  });
+
+  it('submits a rank and item using the selected real unit, and blocks controls when waiting', async () => {
+    const {view, busy, error} = liveSetup();
+    await view.get('dialog').trigger('keydown', { key:'4' });
+    expect(view.get('.rank-menu button:disabled').text()).toContain('Avant');
+    await buttons(view, 'Arrière').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('move', 'back', false);
+    await buttons(view, 'Objets').trigger('click');
+    expect(buttons(view, 'Fiole').text()).toContain('×2');
+    await buttons(view, 'Fiole').trigger('click');
+    await view.get('[data-stage-target]').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('item:flask', ally, false);
+    busy.value = true;
+    error.value = 'Action refusée';
+    await flushPromises();
+    expect(buttons(view, 'Assaut').attributes('disabled')).toBeDefined();
+    expect(view.get('[role=alert]').text()).toBe('Action refusée');
+    view.unmount();
+  });
+
+  it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
+    const {view, battle, enemyPreview, terminal} = liveSetup();
+    battle.value = { ...battle.value, cursor: 1 };
+    enemyPreview.value = { actorId: front, label: 'Charge', targetId: ally };
+    await flushPromises();
+    expect(view.get('.enemy-choice').text()).toContain('Charge');
+    expect(view.find('.trajectory').exists()).toBe(true);
+    expect(view.find('.turn-buttons').exists()).toBe(false);
+    enemyPreview.value = null;
+    terminal.value = 'Escaped';
+    battle.value = { ...battle.value, outcome: 'defeat' };
+    await flushPromises();
+    expect(view.get('[role=status]').text()).toBe('Fuite réussie');
+    await buttons(view, 'Continuer').trigger('click');
+    expect(view.emitted('finished')).toEqual([['Escaped']]);
+    view.unmount();
+  });
+
+  it('requires explicit consent before spending vitality on a skill', async () => {
+    const {view} = liveSetup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await buttons(view, 'Sacrifice').trigger('click');
+    await view.get('[data-stage-target]').trigger('click');
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('4 PV'));
+    expect(bindings.apply).not.toHaveBeenCalled();
+    await view.get('[data-stage-target]').trigger('click');
+    expect(bindings.apply).toHaveBeenCalledWith('skill:sacrifice', front, true);
+    confirm.mockRestore();
+    view.unmount();
+  });
+});

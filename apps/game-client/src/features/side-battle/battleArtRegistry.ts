@@ -1,0 +1,67 @@
+type BattleSide = 'ally' | 'enemy';
+type Metrics = { scale: number; head: number; width: number };
+
+const allies = new Map([
+  ['character.player.self', 'porteur'],
+  ['archetype.porteur', 'porteur'],
+  ['character.thomas', 'thomas'],
+  ['character.mane', 'mane-canon'],
+  ['character.mina', 'mina'],
+  ['character.elise', 'elise-canon'],
+  ['character.john', 'john'],
+]);
+
+// The Hall falls back to the Memory scaffold: include its bound residents,
+// unbound Memory enemies and the Memory boss, not just the common opening draw.
+export const hallEnemyFigures = {
+  'canon.enemy.veilleur-tapis': 'veilleur-tapis',
+  'canon.enemy.porteur-plateau': 'porteur-plateau',
+  'canon.enemy.sentinelle-seuil': 'sentinelle-seuil',
+  'canon.enemy.oeil-du-visionnaire': 'oeil-du-visionnaire',
+  'canon.enemy.homoncule': 'homoncule',
+  'canon.enemy.enfant-argile': 'enfant-argile',
+  'canon.enemy.echo-colere': 'echo-colere',
+  'canon.enemy.imperatrice-vipere': 'imperatrice-vipere',
+} as const;
+
+const enemies = new Map([
+  ...Object.entries(hallEnemyFigures),
+  ['canon.enemy.echo-politesse', 'echo-politesse'],
+  ['developer.enemy.rare-training-dummy', 'training-dummy'],
+]);
+
+export function battleFigureFor(sourceKey: string | null | undefined, side: BattleSide): string {
+  const key = sourceKey?.trim().toLowerCase() ?? '';
+  return side === 'ally'
+    ? allies.get(key) ?? 'porteur'
+    : enemies.get(key) ?? 'unknown-enemy';
+}
+
+const metrics: Record<string, Metrics> = {
+  porteur: { scale: .49, head: 2.26, width: 2.68 },
+  mane: { scale: .49, head: 2.08, width: 1.55 },
+  elise: { scale: .49, head: 2.08, width: 1.55 },
+  wayfinder: { scale: .49, head: 2.55, width: 1.68 },
+  thomas: { scale: .53, head: 2.39, width: 1.85 },
+  'mane-canon': { scale: .52, head: 2.10, width: 2.02 },
+  mina: { scale: .51, head: 1.60, width: 1.47 },
+  'elise-canon': { scale: .51, head: 2.23, width: 1.70 },
+  john: { scale: .51, head: 1.98, width: 2.10 },
+  'veilleur-tapis': { scale: .74, head: 3.24, width: 4.15 },
+  'porteur-plateau': { scale: .61, head: 2.53, width: 2.57 },
+  'sentinelle-seuil': { scale: .7, head: 2.64, width: 2.66 },
+  'oeil-du-visionnaire': { scale: .58, head: 2.10, width: 2.64 },
+  homoncule: { scale: .62, head: 2.44, width: 2.16 },
+  'enfant-argile': { scale: .56, head: 1.71, width: 1.48 },
+  'echo-colere': { scale: .62, head: 2.52, width: 2.41 },
+  'imperatrice-vipere': { scale: .72, head: 2.91, width: 3.47 },
+  'echo-politesse': { scale: .60, head: 2.44, width: 2.34 },
+  'training-dummy': { scale: .64, head: 1.98, width: 1.32 },
+  'unknown-enemy': { scale: .60, head: 1.84, width: 1.91 },
+  clay: { scale: .64, head: 1.43, width: 2.20 },
+  mask: { scale: .59, head: 2.17, width: 1.68 },
+};
+
+export function battleFigureMetrics(figure: string, side: BattleSide): Metrics {
+  return Object.hasOwn(metrics, figure) ? metrics[figure]! : metrics[side === 'ally' ? 'porteur' : 'unknown-enemy']!;
+}

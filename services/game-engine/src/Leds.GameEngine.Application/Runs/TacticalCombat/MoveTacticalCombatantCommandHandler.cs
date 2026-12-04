@@ -33,6 +33,9 @@ public sealed class MoveTacticalCombatantCommandHandler
         var combat = run.RequireActiveTacticalCombat();
 
         var actorId = combat.ActiveCombatantId;
+        if (combat.Battlefield.IsSideBattle && request.ActorId is { } expected && actorId != expected)
+            throw new ConflictException("Ce combattant n’a plus la main.");
+
         var destination = new GridPosition(request.TargetX, request.TargetY);
 
         // Le domaine valide portée, praticabilité et occupation, et renvoie le coût réel du
@@ -40,14 +43,24 @@ public sealed class MoveTacticalCombatantCommandHandler
         var move = combat.MoveActiveCombatant(destination);
 
         if (combat.Status == Leds.GameEngine.Domain.Combats.CombatStatus.Escaped)
+        {
+            if (combat.Battlefield.IsSideBattle)
+            {
+                if (combat.Protagonist is { } protagonist)
+                    run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+                run.CapturePartyResources(combat.Allies);
+            }
             run.EscapeActiveCombat();
+        }
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 
         var logEntry = new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,
             Type: "TacticalMove",
-            Message: $"Déplacement en ({destination.X}, {destination.Y}) pour {move.Cost} de mouvement.",
+            Message: combat.Battlefield.IsSideBattle
+                ? "Le groupe se retire du combat."
+                : $"Déplacement en ({destination.X}, {destination.Y}) pour {move.Cost} de mouvement.",
             ActorId: actorId,
             SkillKey: null,
             TargetIds: []);

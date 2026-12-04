@@ -7,5 +7,6 @@ public sealed record UseTacticalItemCommand(
     Guid ItemId,
     int TargetX,
     int TargetY,
-    Guid? TargetCombatantId = null)
+    Guid? TargetCombatantId = null,
+    Guid? ActorId = null)
     : IRequest<TacticalCombatResponse>;

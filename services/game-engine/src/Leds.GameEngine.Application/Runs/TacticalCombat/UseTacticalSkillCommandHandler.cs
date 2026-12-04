@@ -4,6 +4,7 @@ using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Application.Common.Exceptions;
@@ -34,19 +35,22 @@ public sealed class UseTacticalSkillCommandHandler
     private readonly ICombatResolutionService _combatResolution;
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly IClock _clock;
+    private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public UseTacticalSkillCommandHandler(
         IRunRepository runRepository,
         ICombatSkillEffectResolver effectResolver,
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
-        IClock clock)
+        IClock clock,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
         _effectResolver = effectResolver;
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _clock = clock;
+        _enemyTurns = enemyTurns;
     }
 
     public async Task<TacticalCombatResponse> Handle(
@@ -64,6 +68,10 @@ public sealed class UseTacticalSkillCommandHandler
         var actor = combat.Allies.Concat(combat.Enemies)
             .FirstOrDefault(c => c.Id.Value == actorId)
             ?? throw new DomainException($"Combatant '{actorId}' is not part of this combat.");
+
+        if (combat.Battlefield.IsSideBattle
+            && (actor.Side != CombatantSide.Player || (request.ActorId is { } expected && expected != actorId)))
+            throw new ConflictException("Ce combattant n’a plus la main.");
 
         if (combat.TurnStateOf(actorId).HasActed)
             throw new ConflictException("This combatant has already acted this turn.");
@@ -133,7 +141,8 @@ public sealed class UseTacticalSkillCommandHandler
         if (tactical.OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
             throw new ConflictException($"« {skill.DisplayName} » a déjà été utilisé dans ce combat.");
 
-        if (!TacticalTargeting.IsInRange(
+        var sideBattle = combat.Battlefield.IsSideBattle;
+        if (!sideBattle && !TacticalTargeting.IsInRange(
                 combat.Battlefield,
                 origin,
                 intendedTarget,
@@ -146,20 +155,20 @@ public sealed class UseTacticalSkillCommandHandler
 
         var shape = tactical.AreaShape;
         var hostile = TacticalTargeting.IsHostile(skill.TargetingType);
-        var interceptor = tactical.RequiresLineOfSight && shape != TacticalAreaShape.Map
+        var interceptor = !sideBattle && tactical.RequiresLineOfSight && shape != TacticalAreaShape.Map
             ? TacticalTargeting.FindInterceptor(combat, origin, intendedTarget)
             : null;
         var target = interceptor is null
             ? intendedTarget
             : combat.PositionOf(interceptor.Id.Value);
 
-        var affectedCells = shape == TacticalAreaShape.Map
+        var affectedCells = sideBattle || shape == TacticalAreaShape.Map
             ? null
             : TacticalTargeting.CellsInArea(combat.Battlefield, target, shape);
 
-        var targets = TacticalTargeting.ResolveTargets(
-                combat, affectedCells, actor.Side, hostile, shape)
-            .ToList();
+        var targets = sideBattle
+            ? SideBattleTargeting.ResolveTargets(combat, actor, skill, target).ToList()
+            : TacticalTargeting.ResolveTargets(combat, affectedCells, actor.Side, hostile, shape).ToList();
 
         if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
             targets.Add(interceptor);
@@ -217,6 +226,17 @@ public sealed class UseTacticalSkillCommandHandler
                     .ToList();
             }
 
+            if (sideBattle)
+            {
+                var center = SideBattleTargeting.LegalCenters(combat, mirror, skill)
+                    .OrderBy(candidate => combat.DistanceBetween(mirror.Id.Value, candidate.Id.Value))
+                    .ThenBy(candidate => candidate.Id.Value)
+                    .FirstOrDefault();
+                mirrorTargets = center is null
+                    ? []
+                    : [.. SideBattleTargeting.ResolveTargets(combat, mirror, skill, combat.PositionOf(center.Id.Value))];
+            }
+
             if (mirrorTargets.Count > 0)
             {
                 var mirrorTarget = tactical.AreaShape == TacticalAreaShape.Map
@@ -257,6 +277,13 @@ public sealed class UseTacticalSkillCommandHandler
 
         combat.MarkActiveCombatantActed(skill);
 
+        if (sideBattle)
+        {
+            var following = SideBattleTurn.Apply(combat, _enemyTurns);
+            logEntries.AddRange(following.LogEntries);
+            events.AddRange(following.Events);
+        }
+
         var rewardOffer = await SettleAsync(run, combat, cancellationToken);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
@@ -296,7 +323,7 @@ public sealed class UseTacticalSkillCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat,
         CancellationToken cancellationToken)
     {
-        var protagonist = combat.Allies.FirstOrDefault(a => a.Side == CombatantSide.Player);
+        var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
             run.PlayerState.SyncFromCombat(

@@ -1,0 +1,302 @@
+import { computed, shallowRef, watch } from 'vue';
+import {
+  isSideCombat, useTacticalCombatStore, type SidePlaybackBatch,
+} from '../combat/stores/useTacticalCombatStore';
+import type {
+  CombatantSkillRuntimeDto,
+  TacticalCombatantRuntimeDto,
+  TacticalCombatEventDto,
+  TacticalCombatRuntimeDto,
+} from '../combat/types/combatContracts';
+import { battleFigureFor } from './battleArtRegistry';
+import type { Battle, BattleAction, Fighter } from './battle';
+import { asCombatRank, rankLabels, type CombatRank } from './ranks';
+import { actionDuration } from './poses';
+
+export type LiveCommand = {
+  key: string;
+  label: string;
+  description: string;
+  action: BattleAction;
+  targetIds: string[];
+  needsTarget: boolean;
+  unavailableTargetIds: string[];
+  disabled: boolean;
+  manaCost?: number;
+  chargeCost?: number;
+  quantity?: number;
+  requiresVitalityConfirmation?: boolean;
+  vitalitySacrifice?: number;
+};
+
+type Terminal = 'Completed' | 'Failed' | 'Escaped';
+type Snapshot = { fighters: Fighter[]; cursor: number; round: number };
+type Announcement = {
+  actorId: string; label: string; targetId?: string;
+  options?: string[]; locked?: boolean; cursor?: number;
+};
+
+const liveAnimationMs = actionDuration;
+const enemyReadMs = 900;
+const enemyScanMs = 500;
+
+const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
+const activeUnit = (combat: TacticalCombatRuntimeDto) =>
+  allUnits(combat).find(unit => unit.combatant.id === combat.activeCombatantId);
+
+function targetSide(targeting: string) {
+  return targeting === 'SingleEnemy' || targeting === 'AllEnemies' ? 'Enemy' : 'Player';
+}
+
+function inferredTargets(combat: TacticalCombatRuntimeDto, targeting: string, active: TacticalCombatantRuntimeDto) {
+  if (targeting === 'Self') return [active.combatant.id];
+  return allUnits(combat).filter(unit => unit.combatant.side === targetSide(targeting)
+    && (targeting === 'DefeatedAlly' ? unit.combatant.status === 'Defeated' : unit.combatant.status !== 'Defeated'))
+    .map(unit => unit.combatant.id);
+}
+
+const skillEffects: Record<CombatantSkillRuntimeDto['skillType'], string> = {
+  Damage: 'Inflige des dégâts', Guard: 'Confère de la garde', Heal: 'Restaure de la vitalité',
+  Buff: 'Renforce la cible', Debuff: 'Affaiblit la cible', Status: 'Applique un effet',
+  CopySkills: 'Copie les compétences', ExtendDotDuration: 'Prolonge les dégâts continus',
+  Weaken: 'Affaiblit la cible', Disrupt: 'Perturbe la cible',
+};
+
+function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatantRuntimeDto, skill: CombatantSkillRuntimeDto): LiveCommand {
+  const candidates = inferredTargets(combat, skill.targetingType, actor);
+  // Real combat publishes legal unit IDs. Never fall back to raw X/Y distance for an attack.
+  const mapWide = skill.tacticalAreaShape === 'Map';
+  const needsTarget = skill.targetingType !== 'Self' && !mapWide;
+  const targetIds = skill.legalTargetIds ?? (!needsTarget ? [actor.combatant.id] : []);
+  const manaCost = skill.effectiveManaCost ?? skill.manaCost;
+  const cooldown = actor.skillCooldowns[skill.key] ?? 0;
+  const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
+  const physical = skill.category === 'Physical';
+  const damage = skill.skillType === 'Damage';
+  const description = [
+    skillEffects[skill.skillType] ?? 'Utilise cette compétence',
+    damage ? physical ? 'Physique' : 'Magique' : '',
+    skill.basePower > 0 ? `Puissance de base : ${skill.basePower}` : '',
+    mapWide ? 'Toute l’arène' : skill.tacticalAreaShape === 'Cross' ? 'Sur le même rang'
+      : skill.tacticalAreaShape === 'Diamond' ? 'Rang visé et rangs voisins' : '',
+    manaCost > 0 ? `${manaCost} mana` : '',
+    skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
+    cooldown > 0 ? `Recharge : ${cooldown}` : '',
+  ].filter(Boolean).join(' · ');
+  return {
+    key: `skill:${skill.key}`, label: skill.displayName, description,
+    action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
+      : damage ? 'strike' : 'interrupt',
+    needsTarget, targetIds,
+    unavailableTargetIds: needsTarget ? candidates.filter(id => !targetIds.includes(id)) : [],
+    disabled: actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
+      || actor.combatant.charge < skill.chargeCost || (!needsTarget && !targetIds.length),
+    manaCost, chargeCost: skill.chargeCost, requiresVitalityConfirmation: vitalitySacrifice > 0, vitalitySacrifice,
+  };
+}
+
+export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
+  const actor = activeUnit(combat);
+  if (!actor || actor.combatant.side !== 'Player' || combat.status !== 'Active') return [];
+  const skills = actor.combatant.skills.map(skill => skillCommand(combat, actor, skill));
+  const items = combat.usableBattleItems.map((item): LiveCommand => {
+    const candidates = inferredTargets(combat, item.targetingType, actor);
+    const targetIds = item.legalTargetIds ?? (item.targetingType === 'Self' ? candidates : []);
+    return {
+      key: `item:${item.itemId}`, label: item.displayName,
+      description: [item.effectType === 'Heal' ? `Restaure ${item.effectAmount} PV` : item.displayName, `Stock : ${item.quantity}`].join(' · '),
+      action: targetSide(item.targetingType) === 'Enemy' ? 'strike' : 'cover',
+      needsTarget: item.targetingType !== 'Self', targetIds,
+      unavailableTargetIds: candidates.filter(id => id !== actor.combatant.id && !targetIds.includes(id)),
+      disabled: actor.hasActed || item.quantity <= 0 || (item.targetingType === 'Self' && !targetIds.length), quantity: item.quantity,
+    };
+  });
+  const commands: LiveCommand[] = [
+    ...skills, ...items,
+    { key: 'move', label: 'Se déplacer', description: 'Choisis un autre rang. Le déplacement utilise toute l’action du tour.',
+      action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasMoved || actor.hasActed },
+    { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
+      action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: false },
+  ];
+  if (combat.escape) commands.push({
+    key: 'flee', label: 'Fuir', description: 'L’équipe quitte le combat sans récupérer de récompense.',
+    action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: actor.hasMoved || actor.hasActed,
+  });
+  return commands;
+}
+
+function rankAt(side: Fighter['side'], x: number | undefined): CombatRank | undefined {
+  if (side === 'ally') return x === 3 ? 'front' : x === 2 ? 'middle' : x === 1 ? 'back' : undefined;
+  return x === 4 ? 'front' : x === 5 ? 'middle' : x === 6 ? 'back' : undefined;
+}
+
+function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
+  const order = new Map(combat.initiativeOrder.map((id, i) => [id, i]));
+  const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
+    units.map((unit, index): Fighter => {
+      const entity = unit.combatant;
+      return {
+        id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side),
+        rank: unit.rank ?? rankAt(side, unit.x) ?? 'front',
+        slot: unit.slot ?? index, maxHp: entity.maxVitality,
+        hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
+        power: entity.attackPower ?? 0, initiative: entity.speed ?? 0,
+        mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
+      };
+    }),
+  ).sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+  return { fighters, cursor: fighters.findIndex(f => f.id === combat.activeCombatantId), round: combat.roundNumber };
+}
+
+function eventTarget(event: TacticalCombatEventDto, state: Snapshot): string | undefined {
+  if (event.kind === 'Move') return undefined;
+  // The chosen centre matters more than the first damage entry for a multi-target spell.
+  const center = state.fighters.find(unit => typeof event.targetX === 'number' && unit.slot === event.targetY
+    && rankAt(unit.side, event.targetX) === unit.rank);
+  return event.targetId ?? center?.id ?? event.impacts[0]?.combatantId;
+}
+
+export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
+  if (batch.before) return projectCombat(batch.before);
+  const end = projectCombat(batch.after);
+  const fighters = batch.events.reduceRight((lineup, event) =>
+    lineup.map(unit => {
+      const reversed = event.impacts.filter(impact => impact.combatantId === unit.id)
+        .reduceRight((hp, impact) => Math.min(unit.maxHp, Math.max(0, hp + impact.vitalityDelta)), unit.hp);
+      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? rankAt(unit.side, event.path[0]?.x) : undefined;
+      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank };
+    }), end.fighters);
+  return { ...end, fighters, round: 1 };
+}
+
+export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto): Snapshot {
+  const fighters = snapshot.fighters.map(unit => {
+    const hp = event.impacts.filter(impact => impact.combatantId === unit.id)
+      .reduce((current, impact) => Math.min(unit.maxHp, Math.max(0, current - impact.vitalityDelta)), unit.hp);
+    const rank = event.kind === 'Move' && unit.id === event.actorId
+      ? event.rank ?? rankAt(unit.side, event.path.at(-1)?.x) : undefined;
+    return hp === unit.hp && !rank ? unit : { ...unit, hp, rank: rank ?? unit.rank };
+  });
+  // This is a playback cursor, never a gameplay actor used to decide legality.
+  const cursor = fighters.findIndex(unit => unit.id === event.actorId);
+  return { fighters, cursor, round: Math.min(snapshot.round || 1, state.roundNumber) };
+}
+
+const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', covered: null, weakened: [], last: null };
+
+export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean) {
+  const store = useTacticalCombatStore();
+  const replay = shallowRef<Snapshot | null>(null);
+  const enemyPreview = shallowRef<Announcement | null>(null);
+  const last = shallowRef<Battle['last']>(null);
+  const live = computed(() => runId() && isSideCombat(store.combat) ? store.combat : null);
+  const busy = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
+  const terminal = computed<Terminal | null>(() =>
+    !busy.value && live.value && live.value.status !== 'Active' ? live.value.status : null);
+  const error = computed(() => store.error);
+  const commands = computed(() => live.value ? liveCommands(live.value) : []);
+  const battle = computed<Battle>(() => {
+    const state = live.value;
+    if (!state) return empty;
+    const projected = replay.value ?? projectCombat(state);
+    return {
+      ...projected, covered: null, weakened: [],
+      outcome: terminal.value === 'Completed' ? 'victory' : terminal.value ? 'defeat' : 'active',
+      last: last.value,
+    };
+  });
+
+  watch([() => store.sidePlaybackBatch, runId], ([batch, activeRun], _previous, onCleanup) => {
+    let cancelled = false;
+    let cancelWait: (() => void) | undefined;
+    const wait = (ms: number) => new Promise<void>(resolve => {
+      const timer = globalThis.setTimeout(resolve, ms);
+      cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
+    });
+    onCleanup(() => { cancelled = true; cancelWait?.(); });
+    replay.value = enemyPreview.value = null;
+    if (!activeRun || !batch) {
+      last.value = null;
+      return;
+    }
+    const message = () => store.logEntries.at(-1)?.message;
+    if (batch.events.length === 0) {
+      const actorId = batch.before?.activeCombatantId;
+      if (actorId && message()) last.value = { actor: actorId, target: actorId, action: 'pass', message: message()! };
+      return;
+    }
+    void (async () => {
+      replay.value = openingSnapshot(batch);
+      for (const event of batch.events) {
+        const previous = replay.value;
+        const actor = previous.fighters.find(unit => unit.id === event.actorId);
+        if (!actor) continue;
+        const targetId = eventTarget(event, previous);
+        const rank = event.rank ?? (event.kind === 'Move' ? rankAt(actor.side, event.path.at(-1)?.x) : undefined);
+        const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
+          : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
+        if (actor.side === 'enemy' && event.kind !== 'Tick') {
+          replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
+          const options = [...new Set([...(event.options ?? []).filter(option => option && option !== label).slice(0, 2), label])];
+          if (options.length > 1 && motionEnabled()) {
+            for (let cursor = 0; cursor < options.length - 1; cursor++) {
+              if (!motionEnabled()) break;
+              enemyPreview.value = { actorId: actor.id, label, options, cursor, locked: false };
+              await wait(enemyScanMs);
+              if (cancelled) return;
+            }
+          }
+          enemyPreview.value = {
+            actorId: actor.id, label, ...(targetId && { targetId }),
+            ...(options.length > 1 && { options, cursor: options.length - 1, locked: true }),
+          };
+          await wait(enemyReadMs);
+          if (cancelled) return;
+        }
+        const target = targetId ?? actor.id;
+        const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
+          : event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed || (impact.guardAbsorbed ?? 0) > 0)
+          ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
+        const targetName = previous.fighters.find(unit => unit.id === target)?.name;
+        last.value = { actor: actor.id, target, action,
+          message: target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}` };
+        replay.value = settleEvent(replay.value, event, batch.after);
+        if (motionEnabled()) {
+          await wait(liveAnimationMs);
+          if (cancelled) return;
+        }
+        enemyPreview.value = null;
+      }
+      // Preserve action identity so switching to the settled server snapshot does not replay the final pose.
+      if (last.value && message()) last.value.message = message()!;
+      replay.value = null;
+    })();
+  }, { immediate: true });
+
+  async function apply(key: string, targetIdOrRank?: string, confirmVitalitySacrifice = false) {
+    const id = runId();
+    const combat = live.value;
+    if (!id || !combat || busy.value || terminal.value) return;
+    const actor = activeUnit(combat);
+    const command = commands.value.find(entry => entry.key === key);
+    if (!actor || !command || command.disabled || (command.requiresVitalityConfirmation && !confirmVitalitySacrifice)) return;
+    if (key === 'pass') return store.endTurn(id, actor.combatant.id);
+    if (key === 'move') {
+      const rank = asCombatRank(targetIdOrRank);
+      if (rank && rank !== actor.rank) await store.moveToRank(id, rank, actor.combatant.id);
+      return;
+    }
+    if (key === 'flee') {
+      const exit = combat.escape;
+      if (exit) await store.moveTo(id, exit.x, exit.y, actor.combatant.id);
+      return;
+    }
+    const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
+    const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
+    if (!target) return;
+    if (key.startsWith('skill:')) await store.useSkillAt(id, key.slice('skill:'.length), target.x, target.y, confirmVitalitySacrifice, actor.combatant.id);
+    else if (key.startsWith('item:')) await store.useItemAt(id, key.slice('item:'.length), target.x, target.y, target.combatant.id, actor.combatant.id);
+  }
+
+  return { battle, commands, busy, error, enemyPreview, terminal, apply };
+}

@@ -154,6 +154,12 @@ public abstract class RunIntegrationTestBase
             {
                 var activeAlly = combat.Allies.Single(a =>
                     a.Combatant.Id == combat.ActiveCombatantId);
+                if (combat.Mode == "side")
+                {
+                    combat = await PlaySideBattleActivationAsync(runId, combat, activeAlly);
+                    continue;
+                }
+
                 var enemy = combat.Enemies
                     .Where(e => e.Combatant.CurrentVitality > 0)
                     .OrderBy(e => ManhattanDistance(activeAlly.X, activeAlly.Y, e.X, e.Y))
@@ -250,6 +256,39 @@ public abstract class RunIntegrationTestBase
         if (selectReward)
         {
             await SelectPendingRewardIfAnyAsync(runId);
+        }
+    }
+
+    private async Task<TacticalCombatRuntimeDto> PlaySideBattleActivationAsync(
+        Guid runId, TacticalCombatRuntimeDto combat, TacticalCombatantRuntimeDto ally)
+    {
+        var strike = ally.Combatant.Skills.Single(skill => skill.Key == "skill.basic.strike");
+        var target = combat.Enemies.FirstOrDefault(e => strike.LegalTargetIds?.Contains(e.Combatant.Id) == true);
+        if (target is null && ally.Rank == "front")
+        {
+            return await EndTacticalTurnAsync(runId);
+        }
+
+        var path = $"/api/v2/runs/{runId}/tactical-combat";
+        HttpResponseMessage response;
+        if (target is null)
+        {
+            response = await Client.PostAsJsonAsync(path + "/rank",
+                new { Rank = "front", ActorId = ally.Combatant.Id });
+        }
+        else
+        {
+            response = await Client.PostAsJsonAsync(path + "/skill", new
+            {
+                SkillKey = strike.Key, TargetX = target.X, TargetY = target.Y,
+                ConfirmVitalitySacrifice = true, ActorId = ally.Combatant.Id
+            });
+        }
+        using (response)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            return (await response.Content.ReadFromJsonAsync<TacticalCombatResponse>())!.Combat;
         }
     }
 

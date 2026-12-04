@@ -69,7 +69,10 @@ public sealed record TacticalCombatEventDto(
     /// cibles réellement retenues — et parce qu'une cible manquée doit tout de même figurer
     /// dans la zone annoncée. Pour un déplacement, c'est le trajet lui-même.
     /// </remarks>
-    IReadOnlyList<TacticalStepDto>? TelegraphCells = null)
+    IReadOnlyList<TacticalStepDto>? TelegraphCells = null,
+    string? Rank = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? Options = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
@@ -81,13 +84,15 @@ public sealed record TacticalCombatEventDto(
         [.. cells.Select(p => new TacticalStepDto(p.X, p.Y))];
 
     public static TacticalCombatEventDto Move(
-        Guid actorId, string actorName, IEnumerable<Domain.Combats.Tactical.GridPosition> path)
+        Guid actorId, string actorName, IEnumerable<Domain.Combats.Tactical.GridPosition> path,
+        Domain.Combats.Tactical.SideBattleRank? rank = null)
     {
         // Le trajet EST l'annonce : le montrer avant de l'emprunter dit d'où la créature va
         // surgir, ce qui devient illisible une fois qu'elle est arrivée.
         var steps = Cells(path);
 
-        return new(MoveKind, actorId, actorName, steps, null, null, null, null, [], steps);
+        return new(MoveKind, actorId, actorName, steps, null, null, null, null, [], steps,
+            rank is { } sideRank ? Domain.Combats.Tactical.SideBattleRanks.WireName(sideRank) : null);
     }
 
     public static TacticalCombatEventDto Skill(
@@ -97,9 +102,11 @@ public sealed record TacticalCombatEventDto(
         string skillName,
         Domain.Combats.Tactical.GridPosition target,
         IReadOnlyList<TacticalImpactDto> impacts,
-        IEnumerable<Domain.Combats.Tactical.GridPosition>? telegraphCells = null) =>
+        IEnumerable<Domain.Combats.Tactical.GridPosition>? telegraphCells = null,
+        IReadOnlyList<string>? options = null) =>
         new(SkillKind, actorId, actorName, [], skillKey, skillName, target.X, target.Y, impacts,
-            telegraphCells is null ? [new TacticalStepDto(target.X, target.Y)] : Cells(telegraphCells));
+            telegraphCells is null ? [new TacticalStepDto(target.X, target.Y)] : Cells(telegraphCells),
+            Options: options);
 
     public static TacticalCombatEventDto Item(
         Guid actorId,

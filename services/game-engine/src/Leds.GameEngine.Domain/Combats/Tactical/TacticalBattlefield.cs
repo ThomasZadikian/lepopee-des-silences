@@ -53,6 +53,21 @@ public sealed class TacticalBattlefield
     /// <summary>Voir <see cref="OriginX"/>.</summary>
     public int OriginY { get; }
 
+    // Existing snapshots persist both origins. Room grids always have nonnegative origins;
+    // (-1,-1) is the explicit format marker for rank battles, with no terrain dependency.
+    private const int SideBattleOrigin = -1;
+    public bool IsSideBattle => OriginX == SideBattleOrigin && OriginY == SideBattleOrigin;
+
+    public static TacticalBattlefield ForSideBattle(int slots)
+    {
+        if (slots <= 0)
+            throw new DomainException("A side battle requires at least one unit slot.");
+
+        var width = SideBattleRanks.Width;
+        var floor = Enumerable.Repeat(true, width * slots).ToArray();
+        return Rehydrate(width, slots, new int[floor.Length], floor, floor, SideBattleOrigin, SideBattleOrigin);
+    }
+
     /// <summary>Nombre de cases praticables — la surface réellement disponible pour déployer.</summary>
     public int WalkableCellCount => _walkable.Count(w => w);
 

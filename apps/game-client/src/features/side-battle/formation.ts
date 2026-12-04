@@ -1,6 +1,7 @@
 import type { Battle, Fighter } from './battle';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose } from './poses';
+import { battleFigureMetrics } from './battleArtRegistry';
 
 const height = 16, distanceZ = 25, aim = 1.2;
 const distance = Math.hypot(height - aim, distanceZ);
@@ -12,21 +13,11 @@ type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
 
 export function fighterPosition(fighters: Fighter[], fighter: Fighter) {
-  const index = fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
+  const index = fighter.slot ?? fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
   // A rank is a real lane on the floor; moving changes lanes, not a relative offset from home.
-  // Stable depth slots let the whole party choose one rank without sharing a location.
   const x = rankX(fighter.side, fighter.rank);
-  if (fighter.side === 'enemy') {
-    const z = [-3.6, 3.6, 0][index] ?? 0;
-    if (fighter.id === 'clay') return { x, z, scale: .64, head: 1.43, width: 2.20 };
-    if (fighter.id === 'mask') return { x, z, scale: .59, head: 2.17, width: 1.68 };
-    return { x, z, scale: .74, head: 3.24, width: 4.15 };
-  }
-  return {
-    x, z: 4.65 - index * 3.1, scale: .49,
-    head: fighter.id === 'pilgrim' ? 2.26 : fighter.id === 'wayfinder' ? 2.55 : 2.08,
-    width: fighter.id === 'pilgrim' ? 2.68 : fighter.id === 'wayfinder' ? 1.68 : 1.55,
-  };
+  const z = fighter.side === 'enemy' ? ([-3.6, 3.6, 0][index] ?? 0) : 4.65 - index * 3.1;
+  return { x, z, ...battleFigureMetrics(fighter.figure, fighter.side) };
 }
 
 function verticalFraming(aspect: number) {

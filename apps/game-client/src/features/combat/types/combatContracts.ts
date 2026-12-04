@@ -1,6 +1,7 @@
 export type CombatantStatus = 'Active' | 'Defeated';
 
 export type CombatSide = 'Player' | 'Enemy';
+export type SideCombatRank = 'front' | 'middle' | 'back';
 
 export type SkillType =
   | 'Damage' | 'Guard' | 'Heal' | 'Buff' | 'Debuff' | 'Status'
@@ -42,6 +43,8 @@ export type CombatantSkillRuntimeDto = {
   isUltimate: boolean;
   /** Cost after the active combatant's equipment and statuses have been applied. */
   effectiveManaCost?: number | null;
+  /** Unit ids the server accepts as the center of this command in side combat. */
+  legalTargetIds?: string[] | null;
 };
 
 export type CombatantRuntimeDto = {
@@ -124,6 +127,7 @@ export type CombatUsableItemDto = {
   effectType: string;
   effectAmount: number;
   quantity: number;
+  legalTargetIds?: string[] | null;
   targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies';
   tacticalRange: number;
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';
@@ -231,6 +235,8 @@ export type TacticalBattlefieldDto = {
 
 export type TacticalCombatantRuntimeDto = {
   combatant: CombatantRuntimeDto;
+  rank?: SideCombatRank | null;
+  slot?: number | null;
   x: number;
   y: number;
   /** Les deux sont indépendants : renoncer à l'un ne pénalise pas l'autre. */
@@ -245,6 +251,7 @@ export type TacticalCombatantRuntimeDto = {
 
 export type TacticalCombatRuntimeDto = {
   id: string;
+  mode?: 'side' | 'tactical' | null;
   status: CombatStatus;
   roundNumber: number;
   activeCombatantId: string | null;
@@ -299,6 +306,9 @@ export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick';
   actorId: string;
   actorName: string;
+  rank?: SideCombatRank | null;
+  targetId?: string | null;
+  options?: string[] | null;
   path: Array<{ x: number; y: number }>;
   skillKey: string | null;
   skillName: string | null;

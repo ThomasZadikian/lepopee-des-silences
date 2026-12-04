@@ -443,9 +443,21 @@ public sealed class RunsController : ControllerBase
         [FromBody] MoveTacticalCombatantRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new MoveTacticalCombatantCommand(runId, request.TargetX, request.TargetY);
+        var command = new MoveTacticalCombatantCommand(runId, request.TargetX, request.TargetY, request.ActorId);
         var response = await _sender.Send(command, cancellationToken);
 
+        return Ok(response);
+    }
+
+    [HttpPost("{runId:guid}/tactical-combat/rank")]
+    [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TacticalCombatResponse>> MoveSideBattleRank(
+        Guid runId, [FromBody] MoveSideBattleRankRequest request, CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(new MoveSideBattleRankCommand(
+            runId, request.Rank, request.ActorId), cancellationToken);
         return Ok(response);
     }
 
@@ -466,7 +478,8 @@ public sealed class RunsController : ControllerBase
             request.SkillKey,
             request.TargetX,
             request.TargetY,
-            request.ConfirmVitalitySacrifice);
+            request.ConfirmVitalitySacrifice,
+            request.ActorId);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -489,7 +502,7 @@ public sealed class RunsController : ControllerBase
             request.ItemId,
             request.TargetX,
             request.TargetY,
-            request.TargetCombatantId), cancellationToken);
+            request.TargetCombatantId, request.ActorId), cancellationToken);
 
         return Ok(response);
     }
@@ -504,9 +517,10 @@ public sealed class RunsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TacticalCombatResponse>> EndTacticalTurn(
         Guid runId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? actorId = null)
     {
-        var response = await _sender.Send(new EndTacticalTurnCommand(runId), cancellationToken);
+        var response = await _sender.Send(new EndTacticalTurnCommand(runId, actorId), cancellationToken);
 
         return Ok(response);
     }
@@ -583,19 +597,24 @@ public sealed record SetRoomRiskTierRequest(string Tier);
 
 public sealed record MoveTacticalCombatantRequest(
     [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY);
+    [property: JsonRequired] int TargetY,
+    Guid? ActorId = null);
+
+public sealed record MoveSideBattleRankRequest(string Rank, [property: JsonRequired] Guid ActorId);
 
 public sealed record UseTacticalSkillRequest(
     string SkillKey,
     [property: JsonRequired] int TargetX,
     [property: JsonRequired] int TargetY,
-    bool ConfirmVitalitySacrifice = false);
+    bool ConfirmVitalitySacrifice = false,
+    Guid? ActorId = null);
 
 public sealed record UseTacticalItemRequest(
     [property: JsonRequired] Guid ItemId,
     [property: JsonRequired] int TargetX,
     [property: JsonRequired] int TargetY,
-    Guid? TargetCombatantId = null);
+    Guid? TargetCombatantId = null,
+    Guid? ActorId = null);
 
 public sealed record UseGrimoireRequest([property: JsonRequired] Guid CharacterId);
 

@@ -51,7 +51,7 @@ La v2 vise à construire progressivement :
 
 Une traversée **Infinite Way** commence dans le Hall. Chaque choix emprunte une branche et
 déclenche un événement. Les branches convergent vers les portes du Catalogue. Le jeu valide
-les liens et sauvegarde la progression de la traversée. La grille sert au combat uniquement.
+les liens et sauvegarde la progression de la traversée.
 
 Voir le [fonctionnement d’Infinite Way](docs/design/infinite-way.md) et
 l’[Atelier de terrains tactiques](docs/design/atelier-cartes-v1.md).
@@ -64,11 +64,17 @@ l’[Atelier de terrains tactiques](docs/design/atelier-cartes-v1.md).
   mensonge selon personnalité et relation, conversations ambiantes déclenchées par contexte, priorité
   scénaristique > urgence > contextuelle > ambiance.
 
-### Combat tactique
+### Combat de profil
 
-* combat sur grille tactique dédiée : déploiement, ciblage (zones d'effet, tir ami compris),
-  mouvement, IA ennemie utilitaire, garde, mana, focus, effets de statut, typage émotionnel avec
-  matrice d'affinité ;
+* les nouvelles rencontres s'ouvrent en vue de côté, au tour par tour. Chaque camp dispose de trois
+  rangs : Avant, Milieu, Arrière. Depuis l'Avant, une attaque physique atteint tous les rangs
+  adverses ; depuis le Milieu, l'Avant et le Milieu ; depuis l'Arrière, l'Avant uniquement ;
+* changer de rang prend une action entière. Le Game Engine calcule les cibles légales et
+  sauvegarde les rangs avec l'initiative et les PV. Il conserve les compétences, les objets,
+  les zones d'effet, les affinités émotionnelles et les récompenses. Un ancien combat sauvegardé
+  sur grille peut se terminer sans être converti ;
+* les silhouettes procédurales du Hall et des personnages jouables sont choisies par leur
+  identifiant Catalog et partagées entre le rendu Three.js et le repli SVG ;
 * onze familles de boss canon avec comportements dédiés (Créations du Forgeron, Faux Habitants du
   Jardin, Veilleurs du Seuil, Impératrice de la Falaise, Gardiens de Crystal, Squelettes de Souvenirs,
   Échos d'Émotions, Copistes, Pénitents de la Montagne, Chimères des Plaines, Blouses Blanches).
@@ -84,7 +90,7 @@ combat de personnage, mondes.
 ### `apps/game-client`
 
 * plateau de nœuds Infinite Way, miniatures procédurales Three.js et repli sans WebGL ;
-* HUD de combat : rail de portraits, garde/mana/focus, statuts, menu d'objets et de sorts ;
+* HUD de combat de profil : ordre d'initiative, menu d'action ancré à l'unité, objets, sorts, annonce ennemie et ciblage à la souris ;
 * panneau de dialogue PNJ ;
 * panneau DevTools complet, à accès contrôlé par jeton.
 
