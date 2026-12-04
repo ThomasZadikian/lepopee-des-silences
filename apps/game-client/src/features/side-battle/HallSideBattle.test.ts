@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 
-const scene = vi.hoisted(() => ({ update: vi.fn(), setFormation: vi.fn(), dispose: vi.fn() }));
+const scene = vi.hoisted(() => ({ update: vi.fn(), setFormation: vi.fn(), setUnavailable: vi.fn(), dispose: vi.fn() }));
 const setupScene = vi.hoisted(() => vi.fn((_host: HTMLElement, _fallback: () => void, _project: (p: Record<string, { x: number; y: number; feet: number }>) => void) => scene));
 vi.mock('./scene', () => ({ createSideBattleScene: setupScene }));
 
@@ -25,7 +25,7 @@ describe('prototype de combat du Hall', () => {
     const view = mount(HallSideBattle, { props: { motion: false } });
     await vi.dynamicImportSettled();
     expect(view.get('.stage').attributes('data-renderer')).toBe('three');
-    expect(view.get('.intent').text()).toContain('La Scribe');
+    expect(view.get('.intent').text()).toContain('Le Pèlerin');
     const click = async (label: string) => {
       const button = view.findAll('button').find(candidate => candidate.text().replace(/^‹\s*/, '').replace(/^\d\s+/, '').replace(/\s*›$/, '') === label);
       expect(button).toBeDefined();
@@ -35,7 +35,7 @@ describe('prototype de combat du Hall', () => {
     await click('Attaquer');
     await click('Cibler : Le Veilleur');
     await click('Couvrir');
-    await click('Cibler : La Scribe');
+    await click('Cibler : Le Pèlerin');
     await click('Briser l’élan');
     await click('Cibler : Le Veilleur');
     expect(view.get('.turn-heading strong').text()).toBe('L’Arpenteuse');
@@ -43,7 +43,7 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.actions').text()).toContain('Le Veilleur');
     expect(view.get('.enemy-options .locked').text()).toContain('Frappe entravée');
     await vi.advanceTimersByTimeAsync(899);
-    expect(view.get('.enemy-choice').text()).toContain('La Scribe');
+    expect(view.get('.enemy-choice').text()).toContain('Le Pèlerin');
     await vi.advanceTimersByTimeAsync(1);
     expect(view.get('.log').text()).toContain('−3 PV (couvert)');
     expect(view.get('.turn-heading strong').text()).toBe('L’Éclat d’argile');
@@ -61,7 +61,7 @@ describe('prototype de combat du Hall', () => {
   it('previews cover by keyboard, anchors the warning to the actors and confirms the focused target', async () => {
     const view = mount(HallSideBattle, { props: { motion: false }, attachTo: document.body });
     await vi.dynamicImportSettled();
-    setupScene.mock.calls[0]![2]({ watcher: { x: 80, y: 30, feet: 70 }, scribe: { x: 20, y: 45, feet: 70 } });
+    setupScene.mock.calls[0]![2]({ watcher: { x: 80, y: 30, feet: 70 }, pilgrim: { x: 20, y: 45, feet: 70 } });
     await flushPromises();
     expect(view.get('.trajectory-light').attributes('d')).toMatch(/^M 78 38.*22 50$/);
     await view.get('dialog').trigger('keydown', { key: '1' });
@@ -69,9 +69,9 @@ describe('prototype de combat du Hall', () => {
     await view.get('dialog').trigger('keydown', { key: '2' });
     expect(view.get('.intent strong').text()).toContain('20 → 6');
     expect(view.get('.ground-ring.protected').exists()).toBe(true);
-    expect(document.activeElement?.textContent?.trim()).toBe('Cibler : La Scribe');
+    expect(document.activeElement?.textContent?.trim()).toBe('Cibler : Le Pèlerin');
     await view.get('[data-primary]').trigger('click');
-    expect(view.get('.log').text()).toContain('couvre La Scribe');
+    expect(view.get('.log').text()).toContain('couvre Le Pèlerin');
     view.unmount();
   });
 
@@ -92,11 +92,11 @@ describe('prototype de combat du Hall', () => {
     expect(view.find('[data-stage-target="watcher"]').exists()).toBe(false);
     await view.get('[data-stage-target="guardian"]').trigger('pointerenter');
     expect(view.get('.intent strong').text()).not.toContain('→');
-    await view.get('[data-stage-target="scribe"]').trigger('pointerenter');
+    await view.get('[data-stage-target="pilgrim"]').trigger('pointerenter');
     expect(view.get('.intent strong').text()).toContain('20 → 6');
-    await view.get('[data-stage-target="scribe"]').trigger('click');
+    await view.get('[data-stage-target="pilgrim"]').trigger('click');
     expect(view.get('.impact.cover').text()).toBe('⬡');
-    expect(view.get('.log').text()).toContain('couvre La Scribe');
+    expect(view.get('.log').text()).toContain('couvre Le Pèlerin');
     await view.get('.top-controls [aria-pressed]').trigger('click');
     expect(view.find('.impact').exists()).toBe(false);
     expect(view.get('dialog').classes()).toContain('still');
@@ -152,7 +152,7 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.enemy-options .scanning').text()).toContain('Frappe entravée');
     await vi.advanceTimersByTimeAsync(500);
     expect(view.get('.enemy-options .locked').text()).toContain('Balayage');
-    expect(view.get('.enemy-choice').text()).toContain('La Scribe');
+    expect(view.get('.enemy-choice').text()).toContain('Le Pèlerin');
     await vi.advanceTimersByTimeAsync(899);
     expect(view.get('.enemy-options .locked').text()).toContain('Balayage');
     expect(view.get('.turn-heading strong').text()).toBe('Le Veilleur');
@@ -160,6 +160,28 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.turn-heading strong').text()).toBe('L’Éclat d’argile');
     expect(view.get('.log').text()).toContain('−20 PV');
     expect(view.get('.enemy-options .scanning').text()).toContain('Choc sur la garde');
+    view.unmount();
+  });
+
+  it('spends a turn on a rank change and greys unavailable skins in either renderer', async () => {
+    const view = mount(HallSideBattle, { props: { motion: false } });
+    await vi.dynamicImportSettled();
+    await view.get('dialog').trigger('keydown', { key: '4' });
+    expect(view.get('.rank-menu button:disabled').text()).toContain('Avant');
+    await view.findAll('.rank-menu button').find(button => button.text() === 'Arrière')!.trigger('click');
+    expect(view.get('.fighter.pilgrim [data-rank]').text()).toBe('Arrière');
+    expect(view.get('.turn-heading strong').text()).toBe('La Sentinelle');
+    await view.get('.turn-buttons button.pass').trigger('click');
+    await view.get('.turn-buttons button.strike').trigger('click');
+    expect(scene.setUnavailable).toHaveBeenLastCalledWith(['watcher', 'mask']);
+    expect(view.findAll('[data-stage-target]').map(t => t.attributes('data-stage-target'))).toEqual(['clay']);
+    expect(view.get('.range-note').text()).toContain('hors de portée');
+    setupScene.mock.calls[0]![1]();
+    await flushPromises();
+    expect(view.findAll('.silhouette.unreachable')).toHaveLength(2);
+    await view.get('.turn-buttons button.interrupt').trigger('click');
+    expect(view.findAll('.silhouette.unreachable')).toHaveLength(0);
+    expect(view.findAll('[data-stage-target]')).toHaveLength(3);
     view.unmount();
   });
 

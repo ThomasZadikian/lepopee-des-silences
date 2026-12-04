@@ -63,6 +63,16 @@ describe('formation du combat de profil', () => {
     expect(points.watcher!.feet).toBeLessThan(points.clay!.y);
   });
 
+  it('moves a fighter on the ground in every view after a real rank change', () => {
+    const moved = playAction(createHallBattle(), 'move', 'back');
+    for (const {id} of enemyFormations) {
+      const before = projectFormation(fighters, 16 / 9, id);
+      const after = projectFormation(moved.fighters, 16 / 9, id);
+      expect(after.pilgrim!.feet).toBeLessThan(before.pilgrim!.feet);
+      expect(after.watcher).toEqual(before.watcher);
+    }
+  });
+
   it('aligns click areas to both camera geometries', () => {
     const aspect = 16 / 9;
     for (const layout of enemyFormations) {

@@ -1,4 +1,5 @@
-import type { Battle, Fighter } from './battle';
+import { initialRankOf, type Battle, type Fighter } from './battle';
+import { rankDistance } from './ranks';
 import { actionPose } from './poses';
 
 function cameraGeometry(height: number, distanceZ: number, aim: number, width: number) {
@@ -23,15 +24,21 @@ export const defaultEnemyFormation: EnemyFormation = 'depth';
 
 export function fighterPosition(fighters: Fighter[], fighter: Fighter, formation: EnemyFormation = 'original') {
   const index = fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
+  // The chosen visual formation supplies each actor’s home slot. The combat rank
+  // displaces that slot without changing permissions when the view changes.
+  const shift = rankDistance(initialRankOf(fighter)) - rankDistance(fighter.rank);
+  const towards = fighter.side === 'ally' ? 1 : -1;
+  const dx = shift * towards * .28, dz = shift * .96;
   if (fighter.side === 'enemy') {
     const slots = (enemyFormations.find(option => option.id === formation) ?? enemyFormations[0]).slots;
-    const pos = slots[index] ?? slots[2]!;
+    const slot = slots[index] ?? slots[2]!;
+    const pos = { x: slot.x + dx, z: slot.z + dz };
     if (fighter.id === 'clay') return { ...pos, scale: .80, head: 1.43, width: 2.20 };
     if (fighter.id === 'mask') return { ...pos, scale: .74, head: 2.17, width: 1.68 };
     return { ...pos, scale: formation === 'depth' ? .92 : .66, head: 3.24, width: 4.15 };
   }
   return {
-    x: -1.05 - index * 1.57 - (formation === 'depth' ? .48 : 0), z: 1.68 - index * 1.30,
+    x: -1.05 - index * 1.57 - (formation === 'depth' ? .48 : 0) + dx, z: 1.68 - index * 1.30 + dz,
     scale: .61, head: fighter.id === 'pilgrim' ? 2.26 : fighter.id === 'wayfinder' ? 2.55 : 2.08,
     width: fighter.id === 'pilgrim' ? 2.68 : fighter.id === 'wayfinder' ? 1.68 : 1.55,
   };

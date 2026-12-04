@@ -3,7 +3,8 @@ import {
   Scene, WebGLRenderer,
 } from 'three';
 import { makeConstellationArt } from './constellationArt';
-import type { Battle } from './battle';
+import { createFigureTone } from './figureTone';
+import type { Battle, Fighter } from './battle';
 import { cameraFor, combatMotion, defaultEnemyFormation, fieldOfView, fighterPosition, projectFormation,
   type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from './poses';
@@ -11,6 +12,7 @@ import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from 
 type Rig = {
   root: Group;
   shadow: Mesh;
+  mute: (muted: boolean) => void;
   joints: Partial<Record<Joint, { node: Group; y: number }>>;
 };
 
@@ -21,12 +23,14 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const camera = new PerspectiveCamera(fieldOfView(16 / 9, initialFormation), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const figures = new Map<string, Rig>();
+  const tone = createFigureTone();
+  let muted = new Set<string>();
   const shadowGeometry = new CircleGeometry(.62, 18);
   const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
   let previous: Battle['last'];
   let lastRender = Number.NaN;
-  let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean } | undefined;
+  let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean; previousFighter?: Fighter } | undefined;
   let idle = false;
   let currentMotion = false;
   let formation = initialFormation;
@@ -90,11 +94,16 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const hit = isTarget ? offsets.recoil : 0;
       const step = isAttacking ? offsets.x : 0;
       const depth = isAttacking ? offsets.z : 0;
+      const before = active?.previousFighter && isAttacking
+        ? fighterPosition(fighters, active.previousFighter, formation) : undefined;
+      const settle = 1 - progress * progress * (3 - 2 * progress);
+      const shiftX = before ? (before.x - pos.x) * settle : 0;
+      const shiftZ = before ? (before.z - pos.z) * settle : 0;
       rig.root.scale.setScalar(pos.scale);
       if (fighter.id === 'watcher') rig.shadow.scale.x = 1.19 * pos.scale / .66;
-      rig.root.position.set(pos.x + step + hit, .26 * fall, pos.z + depth);
+      rig.root.position.set(pos.x + step + hit + shiftX, .26 * fall, pos.z + depth + shiftZ);
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36 - Math.PI / 2.6 * fall;
-      rig.shadow.position.set(pos.x + step + hit, .012, pos.z + depth);
+      rig.shadow.position.set(pos.x + step + hit + shiftX, .012, pos.z + depth + shiftZ);
       for (const joint of joints) {
         const part = rig.joints[joint];
         if (!part) continue;
@@ -121,6 +130,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     cancelAnimationFrame(frame);
     const last = battle.last;
     const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
+    const previousFighter = last?.action === 'move' ? fighters.find(f => f.id === last.actor) : undefined;
     fighters = battle.fighters;
     currentMotion = motion;
     idle = motion && battle.outcome === 'active';
@@ -139,17 +149,27 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         const node = root.getObjectByName('pose-' + joint);
         if (node instanceof Group) pivots[joint] = {node, y: node.position.y};
       }
-      figures.set(fighter.id, { root, shadow, joints: pivots });
+      const mute = tone.register(root);
+      if (muted.has(fighter.id)) mute(true);
+      figures.set(fighter.id, { root, shadow, joints: pivots, mute });
     }
     const now = performance.now();
     action = motion && last && last !== previous && last.action !== 'pass'
-      ? { action: last, start: now, knockOut: wasAlive && fighters.some(f => f.id === last.target && !f.hp) } : undefined;
+      ? { action: last, start: now, previousFighter, knockOut: wasAlive && fighters.some(f => f.id === last.target && !f.hp) } : undefined;
     previous = last;
     project();
     pose(now, motion);
     render();
     lastRender = now;
     if (idle || action) frame = requestAnimationFrame(tick);
+  }
+
+  function setUnavailable(ids: readonly string[]) {
+    const next = new Set(ids);
+    for (const [id, rig] of figures)
+      if (next.has(id) !== muted.has(id)) rig.mute(next.has(id));
+    muted = next;
+    render();
   }
 
   function setFormation(next: EnemyFormation) {
@@ -161,12 +181,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   resize();
-  return { update, setFormation, dispose() {
+  return { update, setFormation, setUnavailable, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.remove();
+    tone.dispose();
     art.dispose();
     shadowGeometry.dispose();
     shadowMaterial.dispose();

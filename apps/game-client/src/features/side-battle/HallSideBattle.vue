@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
-import { createHallBattle, currentActor, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
+import { createHallBattle, currentActor, enemyAdvanceRank, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { defaultEnemyFormation, enemyFormations, projectFormation, type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, reliefRig } from './poses';
+import { combatRanks, rankLabels } from './ranks';
 import { chooseEnemyMove } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
 
@@ -43,16 +44,17 @@ const keyboardHint = ref<Command | null>(null);
 const hintDismissed = ref(false);
 const hint = computed(() => hintDismissed.value ? null : pointerHint.value ?? keyboardHint.value);
 const commandLabels: Record<Command, [label: string, key: string]> = {
-  strike: ['Attaquer', '1'], cover: ['Couvrir', '2'], interrupt: ['Briser l’élan', '2'], pass: ['Attendre', '3'],
+  strike: ['Attaquer', '1'], cover: ['Couvrir', '2'], interrupt: ['Briser l’élan', '2'], pass: ['Attendre', '3'], move: ['Se déplacer', '4'],
 };
 const commandDescriptions = computed<Record<Command, string>>(() => ({
-  strike: `Inflige ${actor.value?.power ?? 0} dégâts à un ennemi au choix.`,
+  strike: `Inflige ${actor.value?.power ?? 0} dégâts physiques. Avant : tous les rangs. Milieu : Avant et Milieu. Arrière : Avant seulement.`,
   cover: 'Ramène à 30 % les dégâts du prochain coup reçu par l’allié choisi, jusqu’à la fin du round.',
-  interrupt: 'Ramène à un tiers les dégâts de la prochaine attaque de l’ennemi ciblé, pour ce round.',
+  interrupt: 'Ramène à un tiers les dégâts de la prochaine attaque de l’ennemi ciblé, quel que soit son rang.',
   pass: 'Passe le tour de ce personnage sans effectuer d’action.',
+  move: 'Choisis Avant, Milieu ou Arrière. Le déplacement utilise toute ton action du tour.',
 }));
 const commands = computed<Command[]>(() => actor.value?.talent
-  ? ['strike', actor.value.talent, 'pass'] : ['strike', 'pass']);
+  ? ['strike', actor.value.talent, 'pass', 'move'] : ['strike', 'pass', 'move']);
 function describeWithPointer(action: Command | null) {
   pointerHint.value = action;
   if (action) hintDismissed.value = false;
@@ -83,6 +85,10 @@ const enemyLocked = ref(false);
 const primaryEnemy = computed(() => nextEnemy(battle.value));
 const availableTargets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
+const unavailable = computed(() => selected.value === 'strike'
+  ? battle.value.fighters.filter(f => f.side === 'enemy' && f.hp > 0 && !targetIds.value.has(f.id)) : []);
+const unavailableIds = computed(() => unavailable.value.map(f => f.id));
+const advances = computed(() => enemyAdvanceRank(battle.value, enemy.value));
 function targetOnStage(id: string) {
   if (selected.value && targetIds.value.has(id)) act(selected.value, id);
 }
@@ -139,7 +145,7 @@ function focusAction() {
 function act(action: BattleAction, target?: string) {
   const next = playAction(battle.value, action, target);
   if (next === battle.value) return;
-  if (motionEnabled.value && next.last && action !== 'pass') {
+  if (motionEnabled.value && next.last && next.last.action !== 'pass' && next.last.action !== 'move') {
     const targetId = next.last.target;
     const before = battle.value.fighters.find(f => f.id === targetId)?.hp ?? 0;
     const after = next.fighters.find(f => f.id === targetId)?.hp ?? 0;
@@ -175,6 +181,7 @@ function keyboard(event: KeyboardEvent) {
   if (event.key === '1') select('strike', true);
   else if (event.key === '2' && actor.value.talent) select(actor.value.talent, true);
   else if (event.key === '3') act('pass');
+  else if (event.key === '4') select('move', true);
   else return;
   event.preventDefault();
 }
@@ -188,18 +195,22 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
   if (currentActor(state)?.side === 'enemy') {
     const move = chooseEnemyMove(state);
     if (!move) return;
-    enemyCursor.value = motion ? (move.index + 1) % move.options.length : move.index;
-    enemyLocked.value = !motion;
+    const scans = motion && move.options.length > 1;
+    enemyCursor.value = scans ? (move.index + 1) % move.options.length : move.index;
+    enemyLocked.value = !scans;
     const scanIntervalMs = 500;
     const confirmedReadMs = 900;
-    const timers = motion ? [
+    const timers = scans ? [
       window.setTimeout(() => { enemyCursor.value = (move.index + 2) % move.options.length; }, scanIntervalMs),
       window.setTimeout(() => { enemyCursor.value = move.index; enemyLocked.value = true; }, 2 * scanIntervalMs),
     ] : [];
-    timers.push(window.setTimeout(() => act('enemy'), confirmedReadMs + (motion ? 2 * scanIntervalMs : 0)));
+    timers.push(window.setTimeout(() => act('enemy'), confirmedReadMs + (scans ? 2 * scanIntervalMs : 0)));
     onCleanup(() => timers.forEach(timer => window.clearTimeout(timer)));
   }
   try { scene?.update(state, motion); } catch { releaseScene(); }
+});
+watch(unavailableIds, ids => {
+  try { scene?.setUnavailable(ids); } catch { releaseScene(); }
 });
 watch(enemyFormation, formation => {
   try { scene?.setFormation(formation); } catch { releaseScene(); }
@@ -218,6 +229,7 @@ onMounted(async () => {
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; }, enemyFormation.value);
     scene.update(battle.value, motionEnabled.value);
+    scene.setUnavailable(unavailableIds.value);
     hasScene.value = true;
   } catch { releaseScene(); }
 });
@@ -246,7 +258,7 @@ onBeforeUnmount(() => {
         <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
             recoiling: effect?.target === fighter.id && effect.damage > 0,
             gesturing: effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind) }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
@@ -289,9 +301,10 @@ onBeforeUnmount(() => {
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
         <div v-if="points[fighter.id]" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
-          threatened: threat?.target === fighter.id, gone: !fighter.hp }]"
+          threatened: threat?.target === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
           <strong>{{ fighter.name }}</strong>
+          <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
           <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
             {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
         </div>
@@ -351,7 +364,14 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-        <div v-if="selected" ref="targetBar" class="targets" aria-label="Choisir une cible">
+        <div v-if="selected === 'move'" ref="targetBar" class="targets rank-menu" aria-label="Choisir un rang">
+          <small>Déplacement · utilise l’action du tour</small>
+          <button v-for="rank in combatRanks" :key="rank" type="button" :disabled="actor.rank === rank"
+            :data-primary="rank === combatRanks.find(candidate => candidate !== actor?.rank) ? '' : undefined"
+            @click="act('move', rank)">{{ rankLabels[rank] }}<span v-if="actor.rank === rank"> · actuel</span></button>
+          <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
+        </div>
+        <div v-else-if="selected" ref="targetBar" class="targets" aria-label="Choisir une cible">
           <small>Sur la scène ou ici</small>
           <button v-for="target in availableTargets" :key="target.id" type="button"
             :data-primary="target.id === defaultTarget ? '' : undefined"
@@ -359,6 +379,9 @@ onBeforeUnmount(() => {
             @pointermove="hovered = target.id" @pointerleave="hovered = null" @click="act(selected!, target.id)">
             Cibler : {{ target.name }}
           </button>
+          <small v-for="target in unavailable" :key="target.id" class="range-note">
+            {{ target.name }} · hors de portée
+          </small>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
       </template>
@@ -371,7 +394,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
         <div class="enemy-choice" aria-live="polite">
-          <template v-if="enemyLocked">◈ {{ enemyMove.label }} · {{ threatName }}</template>
+          <template v-if="enemyLocked">◈ {{ enemyMove.label }}<template v-if="enemyMove.targetId"> · {{ threatName }}</template></template>
           <template v-else>{{ actor.name }} jauge le groupe…</template>
         </div>
       </template>
@@ -387,6 +410,10 @@ onBeforeUnmount(() => {
       <div v-if="preview" class="intent" :class="{ protected: preview.protected, weakened: preview.weakened }" aria-live="polite">
         <span>{{ preview.weakened ? 'ÉLAN BRISÉ' : 'ATTAQUE ANNONCÉE' }} · {{ enemy?.name }} → {{ threatName }}</span>
         <strong><template v-if="preview.raw !== preview.damage">{{ preview.raw }} → </template>{{ preview.damage }} <small>dégâts</small></strong>
+      </div>
+      <div v-else-if="advances" class="intent advance" aria-live="polite">
+        <span>{{ enemy?.name }} · HORS DE PORTÉE</span>
+        <strong>Avance <small>vers {{ rankLabels[advances] }}</small></strong>
       </div>
     </section>
     <footer>Combat de test · Sans progression ni récompense</footer>
@@ -435,6 +462,16 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
   border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:6px; padding:4px 8px; white-space:nowrap; font-size:12px }
 .fighter.clay,.fighter.mask,.fighter.wayfinder { font-size:11px; padding:3px 6px }
+.rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
+  text-transform:uppercase; color:#b8dfdc; line-height:1 }
+.rank-tag[data-rank="front"] { color:#ffe19b }
+.rank-tag[data-rank="back"] { color:#e1c0ff }
+.fighter.unreachable { border-color:#adb2b4; background:#262e36ed; color:#e3e7e8 }
+.fighter.unreachable .rank-tag { color:#c7ccd0 }
+.silhouette.unreachable { filter:grayscale(1) }
+.targets .range-note { color:#d5c9c4; letter-spacing:0; text-transform:none; font-size:10px }
+.rank-menu button:disabled { opacity:.62; cursor:default }
+.intent.advance strong { font-size:clamp(17px,2.4vw,25px) }
 .fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
 .fighter.threatened { border-color:var(--coral) }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
