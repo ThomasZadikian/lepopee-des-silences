@@ -7,3 +7,9 @@ Lancer `.\scripts\dev\start-dev.ps1`, se connecter, choisir un personnage puis *
 - La grille est réservée au combat tactique. La position d’un nœud à l’écran n’influe pas sur l’arène. L’Atelier teste un terrain personnalisé via un nœud de combat facultatif puis un nœud de sortie, sans progression permanente.
 - **Animations** règle les effets du graphe. Le graphe reste utilisable sans WebGL.
 - Les anciennes parties d’exploration sur grille ne sont pas reprises. Démarrer avec des bases de développement propres pour ne pas conserver ces parties. Le lanceur ne réinitialise pas les données et le schéma historique n’est pas écrasé.
+
+## Prototype : Le Veilleur du Hall
+
+Lancer le client en développement (par exemple avec `scripts/dev/start-dev.ps1`), démarrer une **Nouvelle traversée** et cliquer sur **Tester le combat de profil** dans le Hall. Le test démarre avec le Pèlerin, la Sentinelle et la Scribe. Le Veilleur annonce sa cible ; protéger un allié ou briser l’élan du Veilleur réduit les dégâts. Le tour adverse se résout automatiquement. Rejouer après une victoire ou une défaite, ou revenir au graphe à tout moment avec **Retour au graphe** ou Échap.
+
+Le prototype tourne côté client, sans sauvegarde, récompense ni progression. Il ne remplace pas le combat tactique des nœuds. Les figures et le décor sont construits en Three.js avec cel shading ; des silhouettes dessinées par le code prennent le relais sans WebGL. Le réglage **Animations** du graphe s’applique aussi au test. Le bouton n’est pas inclus dans le jeu de production.

@@ -1,0 +1,106 @@
+export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'enemy';
+type Side = 'ally' | 'enemy';
+export type Fighter = {
+  id: string; name: string; side: Side; figure: string;
+  hp: number; maxHp: number; power: number; initiative: number;
+  talent?: 'cover' | 'interrupt';
+};
+export type Battle = {
+  fighters: Fighter[];
+  cursor: number;
+  round: number;
+  outcome: 'active' | 'victory' | 'defeat';
+  covered: string | null;
+  weakened: string[];
+  last: { actor: string; target: string; action: BattleAction; message: string } | null;
+};
+
+export function createHallBattle(): Battle {
+  const lineup: Omit<Fighter, 'hp'>[] = [
+    { id: 'pilgrim', name: 'Le Pèlerin', side: 'ally', figure: 'porteur', maxHp: 34, power: 12, initiative: 30 },
+    { id: 'guardian', name: 'La Sentinelle', side: 'ally', figure: 'mane', maxHp: 30, power: 7, initiative: 20, talent: 'cover' },
+    { id: 'scribe', name: 'La Scribe', side: 'ally', figure: 'elise', maxHp: 22, power: 8, initiative: 10, talent: 'interrupt' },
+    { id: 'watcher', name: 'Le Veilleur', side: 'enemy', figure: 'veilleur-tapis', maxHp: 69, power: 20, initiative: 5 },
+  ];
+  return {
+    fighters: lineup.sort((a, b) => b.initiative - a.initiative).map(f => ({ ...f, hp: f.maxHp })),
+    cursor: 0, round: 1, outcome: 'active', covered: null, weakened: [], last: null,
+  };
+}
+
+export function currentActor(b: Battle): Fighter | null {
+  return b.outcome === 'active' ? b.fighters[b.cursor] ?? null : null;
+}
+
+export function intentFor(b: Battle, enemy = b.fighters.find(f => f.side === 'enemy' && f.hp > 0)) {
+  const allies = b.fighters.filter(f => f.side === 'ally' && f.hp > 0);
+  if (!enemy || !allies.length || b.outcome !== 'active') return null;
+  const target = allies.reduce((lowest, fighter) => fighter.hp < lowest.hp ? fighter : lowest);
+  const weakened = b.weakened.includes(enemy.id);
+  return { target: target.id, damage: weakened ? Math.ceil(enemy.power / 3) : enemy.power, weakened };
+}
+
+export function legalTargets(b: Battle, action: BattleAction): Fighter[] {
+  const actor = currentActor(b);
+  if (!actor || actor.side !== 'ally') return [];
+  if (action === 'strike' || (action === 'interrupt' && actor.talent === 'interrupt'))
+    return b.fighters.filter(f => f.side === 'enemy' && f.hp > 0);
+  if (action === 'cover' && actor.talent === 'cover')
+    return b.fighters.filter(f => f.side === 'ally' && f.hp > 0);
+  return [];
+}
+
+export function playAction(b: Battle, action: BattleAction, targetId?: string): Battle {
+  const actor = currentActor(b);
+  if (!actor) return b;
+  let target = actor;
+  let covered = b.covered;
+  let weakened = b.weakened;
+  let fighters = b.fighters;
+  const wound = (id: string, damage: number) => b.fighters.map(f =>
+    f.id === id ? { ...f, hp: Math.max(0, f.hp - damage) } : f);
+  let message: string;
+  if (actor.side === 'enemy') {
+    const intent = intentFor(b, actor);
+    if (action !== 'enemy' || !intent) return b;
+    target = b.fighters.find(f => f.id === intent.target)!;
+    const blocks = covered === target.id;
+    const damage = blocks ? Math.ceil(intent.damage * .3) : intent.damage;
+    fighters = wound(target.id, damage);
+    if (blocks) covered = null;
+    weakened = weakened.filter(id => id !== actor.id);
+    message = `${actor.name} frappe ${target.name} : −${damage} PV${blocks ? ' (couvert)' : ''}.`;
+  } else if (action === 'pass') {
+    message = `${actor.name} attend.`;
+  } else {
+    const chosen = legalTargets(b, action).find(f => f.id === targetId);
+    if (!chosen) return b;
+    target = chosen;
+    if (action === 'strike') {
+      fighters = wound(target.id, actor.power);
+      message = `${actor.name} frappe ${target.name} : −${actor.power} PV.`;
+    } else if (action === 'cover') {
+      covered = target.id;
+      message = `${actor.name} couvre ${target.name} jusqu’à la fin du round.`;
+    } else {
+      weakened = [...new Set([...weakened, target.id])];
+      message = `${actor.name} brise l’élan de ${target.name}.`;
+    }
+  }
+
+  const outcome = !fighters.some(f => f.side === 'enemy' && f.hp > 0) ? 'victory'
+    : !fighters.some(f => f.side === 'ally' && f.hp > 0) ? 'defeat' : 'active';
+  const last = { actor: actor.id, target: target.id, action, message };
+  if (outcome !== 'active') return { ...b, fighters, outcome, last, covered, weakened };
+  let cursor = b.cursor;
+  let round = b.round;
+  do {
+    cursor = (cursor + 1) % fighters.length;
+    if (cursor === 0) {
+      round++;
+      covered = null;
+      weakened = [];
+    }
+  } while (fighters[cursor]!.hp === 0);
+  return { ...b, fighters, cursor, round, last, covered, weakened };
+}

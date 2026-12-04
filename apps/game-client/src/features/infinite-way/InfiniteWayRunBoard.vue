@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
 
@@ -15,6 +15,14 @@ const labels: Record<string, [string, string, string]> = {
 type Plotted = { id: string; x: number; y: number; asset: string; name: string; glyph: string; node?: NodeDto };
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
+const HallSideBattle = defineAsyncComponent(() => import('../side-battle/HallSideBattle.vue'));
+const prototypeOpen = ref(false);
+const prototypeTrigger = ref<HTMLButtonElement>();
+const canTestPrototype = computed(() => import.meta.env.DEV && props.room.catalogRoomKey === 'room.halldentree');
+function closePrototype() {
+  prototypeOpen.value = false;
+  void nextTick(() => prototypeTrigger.value?.focus());
+}
 const canvas = ref<HTMLDivElement>();
 const renderer = ref('flat');
 let preference: MediaQueryList | undefined;
@@ -62,7 +70,7 @@ const ancestry = computed(() => {
 });
 
 function updateScene() {
-  scene?.update({ current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy });
+  scene?.update({ current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy && !prototypeOpen.value });
 }
 async function replaceScene() {
   const token = ++generation;
@@ -89,9 +97,12 @@ function choose(node?: NodeDto) {
   if (node.type === 'Exit') emit('exit', node.id);
   else emit('enter', node.id);
 }
-watch([current, reachable, motion, () => props.busy], updateScene);
+watch([current, reachable, motion, prototypeOpen, () => props.busy], updateScene);
 watch(motion, value => emit('motion', value));
-watch(() => props.room.id, replaceScene);
+watch(() => props.room.id, () => {
+  prototypeOpen.value = false;
+  void replaceScene();
+});
 onMounted(() => {
   preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   try {
@@ -117,6 +128,8 @@ onBeforeUnmount(() => {
       <div class="tools">
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button type="button" @click="emit('laws')">Lois</button>
+        <button v-if="canTestPrototype" ref="prototypeTrigger" type="button" :disabled="busy"
+          @click="prototypeOpen = true">Tester le combat de profil</button>
         <button v-if="room.grid?.groundItems?.[0]" type="button" :disabled="busy"
           @click="emit('compareLoot', room.grid.groundItems[0].id)">Butin à comparer</button>
         <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
@@ -142,6 +155,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <p class="reading">Choisis un nœud éclairé. Les branches se rejoignent, mais tes choix et leurs conséquences restent.</p>
+    <HallSideBattle v-if="prototypeOpen" :motion="motion" @close="closePrototype" />
   </section>
 </template>
 

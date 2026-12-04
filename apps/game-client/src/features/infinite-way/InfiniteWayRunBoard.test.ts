@@ -42,6 +42,23 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('opens the isolated Hall prototype only in the Hall and returns without choosing a node', async () => {
+    const view = mount(InfiniteWayRunBoard, {
+      props: { room: room([memory]), busy: false },
+      global: { stubs: { HallSideBattle: { template: '<button class="close-test" @click="$emit(\'close\')">Retour</button>' } } },
+    });
+    const opener = () => view.findAll('button').find(button => button.text() === 'Tester le combat de profil');
+    expect(opener()).toBeDefined();
+    await opener()!.trigger('click');
+    await vi.dynamicImportSettled();
+    await view.get('.close-test').trigger('click');
+    expect(view.find('.close-test').exists()).toBe(false);
+    expect(view.emitted('enter')).toBeUndefined();
+    await view.setProps({ room: { ...room([memory]), catalogRoomKey: 'room.couloir' } });
+    expect(opener()).toBeUndefined();
+    view.unmount();
+  });
+
   it('initializes without animation from the OS and applies the saved override', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await vi.dynamicImportSettled();
