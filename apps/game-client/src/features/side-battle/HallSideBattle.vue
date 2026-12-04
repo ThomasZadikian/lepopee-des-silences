@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { createHallBattle, currentActor, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
 import { asSvgPath, profileDesigns } from './figureProfiles';
-import { enemyFormations, projectFormation, type BattleAnchors, type EnemyFormation } from './formation';
+import { defaultEnemyFormation, enemyFormations, projectFormation, type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, reliefRig } from './poses';
 import { chooseEnemyMove } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
@@ -19,7 +19,7 @@ const selected = ref<BattleAction | null>(null);
 const hovered = ref<string | null>(null);
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
-const enemyFormation = ref<EnemyFormation>('original');
+const enemyFormation = ref<EnemyFormation>(defaultEnemyFormation);
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, enemyFormation.value));
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
 const motionOverride = ref<boolean>();

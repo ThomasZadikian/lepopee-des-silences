@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { makeConstellationArt } from './constellationArt';
 import type { Battle } from './battle';
-import { cameraAim, cameraDistance, cameraHeight, combatMotion, fieldOfView, fighterPosition, projectFormation,
+import { cameraFor, combatMotion, defaultEnemyFormation, fieldOfView, fighterPosition, projectFormation,
   type BattleAnchors, type EnemyFormation } from './formation';
 import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
@@ -14,14 +14,11 @@ type Rig = {
   joints: Partial<Record<Joint, { node: Group; y: number }>>;
 };
 
-export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void, initialFormation: EnemyFormation = 'original') {
+export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void, initialFormation: EnemyFormation = defaultEnemyFormation) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 50);
-  camera.position.set(0, cameraHeight, cameraDistance);
-  camera.lookAt(0, cameraAim, 0);
-  camera.updateMatrixWorld();
+  const camera = new PerspectiveCamera(fieldOfView(16 / 9, initialFormation), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const figures = new Map<string, Rig>();
   const shadowGeometry = new CircleGeometry(.62, 18);
@@ -44,12 +41,20 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() { if (!disposed) renderer.render(scene, camera); }
   function project() { onAnchors(projectFormation(fighters, camera.aspect, formation)); }
+  function configureCamera() {
+    const { height, distanceZ, aim } = cameraFor(formation);
+    camera.position.set(0, height, distanceZ);
+    camera.lookAt(0, aim, 0);
+    camera.fov = fieldOfView(camera.aspect, formation);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+  }
+  configureCamera();
   function resize() {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height || disposed) return;
     camera.aspect = width / height;
-    camera.fov = fieldOfView(camera.aspect);
-    camera.updateProjectionMatrix();
+    configureCamera();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
     project();
@@ -85,6 +90,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const hit = isTarget ? offsets.recoil : 0;
       const step = isAttacking ? offsets.x : 0;
       const depth = isAttacking ? offsets.z : 0;
+      rig.root.scale.setScalar(pos.scale);
+      if (fighter.id === 'watcher') rig.shadow.scale.x = 1.19 * pos.scale / .66;
       rig.root.position.set(pos.x + step + hit, .26 * fall, pos.z + depth);
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36 - Math.PI / 2.6 * fall;
       rig.shadow.position.set(pos.x + step + hit, .012, pos.z + depth);
@@ -147,6 +154,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function setFormation(next: EnemyFormation) {
     formation = next;
+    configureCamera();
     project();
     pose(performance.now(), currentMotion);
     render();

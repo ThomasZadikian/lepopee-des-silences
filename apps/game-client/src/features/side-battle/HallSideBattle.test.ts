@@ -168,8 +168,9 @@ describe('prototype de combat du Hall', () => {
     await vi.dynamicImportSettled();
     await view.get('.turn-buttons button.strike').trigger('click');
     const before = view.get('[data-stage-target="watcher"]').attributes('style');
-    await view.get('select[aria-label="Placement ennemi"]').setValue('depth');
-    expect(scene.setFormation).toHaveBeenCalledWith('depth');
+    expect(view.get('select[aria-label="Placement ennemi"]').element.value).toBe('depth');
+    await view.get('select[aria-label="Placement ennemi"]').setValue('diagonal');
+    expect(scene.setFormation).toHaveBeenCalledWith('diagonal');
     expect(scene.update).toHaveBeenCalledOnce();
     expect(view.get('.turn-heading strong').text()).toBe('Le Pèlerin');
     expect(view.get('[data-stage-target="watcher"]').attributes('style')).not.toBe(before);

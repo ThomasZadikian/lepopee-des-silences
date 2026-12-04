@@ -16,7 +16,7 @@ describe('géométrie de Constellation', () => {
     });
     const floor = hall.children.filter(f => f instanceof InstancedMesh);
     expect(floor).toHaveLength(4);
-    expect(floor.reduce((count, batch) => count + batch.count, 0)).toBe(207);
+    expect(floor.reduce((count, batch) => count + batch.count, 0)).toBe(405);
     const floorDisposal = vi.spyOn(floor[0]!, 'dispose');
     expect(meshes.every(f => !f.material.map)).toBe(true);
     const geometry = vi.spyOn(meshes[0]!.geometry, 'dispose');
