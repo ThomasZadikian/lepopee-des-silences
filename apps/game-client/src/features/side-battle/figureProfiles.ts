@@ -122,3 +122,41 @@ export const watcherProfile: readonly ReliefProfile[] = [
 export function asSvgPath(layer: ReliefProfile): string {
   return `M${layer.outline.map(([x, y]) => `${x} ${-y}`).join('L')}Z`;
 }
+
+const wayfinderProfile: readonly ReliefProfile[] = [
+  {name:'pan vert de l’Arpenteuse', depth:.24, z:-.23, color:'#1d6b60', outline:[[-.13,1.93],[.27,1.82],[.14,1.05],[-.10,.35],[-.68,.37],[-.55,.71],[-.91,.73],[-.45,1.18]]},
+  {name:'botte arrière de l’Arpenteuse', depth:.23, z:-.09, color:'#242649', outline:[[-.32,.88],[.02,.92],[-.14,.20],[-.40,.07],[-.73,.07],[-.69,.22],[-.44,.24]]},
+  {name:'botte avant de l’Arpenteuse', depth:.25, z:.15, color:'#333154', outline:[[.02,.92],[.29,.89],[.24,.23],[.51,.13],[.52,.04],[.13,.04],[.04,.16]]},
+  {name:'tunique de l’Arpenteuse', depth:.40, z:-.16, color:'#47a79a', outline:[[-.37,1.72],[-.13,2.00],[.30,1.88],[.39,1.57],[.20,1.13],[.35,.76],[-.28,.79],[-.40,1.17]]},
+  {name:'plastron de l’Arpenteuse', depth:.065, z:.26, color:'#f2cf89', outline:[[-.25,1.84],[.16,1.86],[.27,1.68],[.11,1.50],[-.08,1.62],[-.32,1.66]]},
+  {name:'joue de l’Arpenteuse', depth:.25, z:.05, color:'#d89f70', outline:[[-.19,2.33],[.21,2.34],[.32,2.12],[.19,1.95],[-.08,1.95],[-.19,2.07]]},
+  {name:'coiffe de l’Arpenteuse', depth:.38, z:-.09, color:'#284d64', outline:[[-.30,2.21],[-.26,2.42],[.04,2.50],[.28,2.36],[.48,2.25],[.10,2.18],[-.41,2.14]]},
+  {name:'tresse de l’Arpenteuse', depth:.115, z:.34, color:'#eeb176', outline:[[-.25,2.24],[-.02,2.23],[-.16,1.77],[-.49,1.56],[-.56,1.65],[-.35,1.83]]},
+  {name:'main de l’Arpenteuse', depth:.18, z:.27, color:'#66d0ba', outline:[[.04,1.76],[.32,1.83],[.44,1.43],[.75,1.51],[.77,1.30],[.38,1.24],[.24,1.39]]},
+  {name:'instrument de l’Arpenteuse', depth:.10, z:.38, color:'#7b5361', outline:[[.73,.34],[.82,.33],[.80,2.03],[.71,2.03]]},
+  {name:'compas lumineux de l’Arpenteuse', depth:.085, z:.46, color:'#98fcdb', glow:true, outline:[[.76,1.88],[.49,2.16],[.73,2.45],[1.00,2.18],[.78,1.95],[.94,2.18],[.74,2.36],[.56,2.17]]},
+];
+const clayProfile: readonly ReliefProfile[] = [
+  {name:'patte arrière d’argile', depth:.41, z:-.23, color:'#734452', outline:[[.32,.83],[.70,.82],[.62,.31],[.92,.17],[.91,.04],[.37,.04],[.26,.19]]},
+  {name:'patte avant d’argile', depth:.44, z:.12, color:'#8a4c48', outline:[[-.68,.65],[-.35,.67],[-.47,.26],[-.35,.09],[-.42,.02],[-.98,.02],[-.88,.18]]},
+  {name:'dos d’argile', depth:.58, z:-.31, color:'#aa4c44', outline:[[-1.07,.63],[-.70,1.05],[-.31,1.37],[.22,1.26],[.53,1.35],[.98,.99],[.92,.48],[.45,.29],[-.30,.30],[-.77,.38]]},
+  {name:'crête d’argile', depth:.19, z:.32, color:'#e98056', outline:[[-.52,1.05],[-.27,1.38],[.13,1.29],[.43,1.36],[.80,1.13],[.30,.97],[-.11,1.1]]},
+  {name:'mâchoire d’argile', depth:.38, z:.22, color:'#c66d52', outline:[[-.84,1.01],[-.48,.88],[-.31,.60],[-.71,.41],[-1.09,.49],[-1.20,.69]]},
+  {name:'œil d’argile', depth:.045, z:.65, color:'#ffce81', glow:true, outline:[[-1.07,.75],[-.80,.82],[-.69,.74],[-.89,.65]]},
+];
+const maskProfile: readonly ReliefProfile[] = [
+  {name:'ruban du Masque', depth:.17, z:-.12, color:'#454478', outline:[[.16,1.54],[.46,1.38],[.60,1.09],[.39,.68],[.70,.43],[.46,.21],[.10,.64],[.25,1.01],[.02,1.28]]},
+  {name:'traînée du Masque', depth:.13, z:.20, color:'#8e70a5', outline:[[-.25,1.20],[-.01,1.28],[.08,.91],[-.18,.59],[.07,.23],[-.24,.35],[-.40,.59],[-.16,.93]]},
+  {name:'coque du Masque', depth:.42, z:-.19, color:'#837bb7', outline:[[-.84,1.79],[-.37,2.12],[.32,2.08],[.65,1.81],[.51,1.45],[.21,1.14],[-.28,1.17],[-.64,1.48]]},
+  {name:'visage du Masque', depth:.105, z:.24, color:'#d5b9dd', outline:[[-.78,1.79],[-.40,2.03],[.20,2.01],[.25,1.66],[.12,1.31],[-.24,1.27],[-.56,1.49]]},
+  {name:'ouverture du Masque', depth:.055, z:.37, color:'#2b234f', outline:[[-.68,1.75],[-.54,1.88],[-.10,1.81],[.05,1.66],[-.13,1.53],[-.48,1.55]]},
+  {name:'iris du Masque', depth:.042, z:.46, color:'#fbbbfd', glow:true, outline:[[-.49,1.72],[-.33,1.84],[-.15,1.71],[-.31,1.57]]},
+];
+
+export const profileDesigns: Record<string, { viewBox: readonly [number, number, number, number]; layers: readonly ReliefProfile[] }> = {
+  porteur: {viewBox:[-1.75, -2.25, 2.8, 2.3], layers:pilgrimProfile},
+  'veilleur-tapis': {viewBox:[-1.9, -3.2, 4.2, 3.25], layers:watcherProfile},
+  wayfinder: {viewBox:[-1, -2.58, 2.08, 2.65], layers:wayfinderProfile},
+  clay: {viewBox:[-1.24, -1.43, 2.28, 1.48], layers:clayProfile},
+  mask: {viewBox:[-.94, -2.20, 1.75, 2.24], layers:maskProfile},
+};

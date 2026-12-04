@@ -13,10 +13,18 @@ export type BattleAnchors = Record<string, { x: number; y: number; feet: number;
 
 export function fighterPosition(fighters: Fighter[], fighter: Fighter) {
   const index = fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
-  if (fighter.side === 'enemy') return { x: 3.42 + index * .92, z: .30 - index * 1.15, scale: 1.12, head: 3.28, width: 3.95 };
+  if (fighter.side === 'enemy') {
+    // Leader in the foreground, two smaller silhouettes behind and to his right.
+    const slots = [{ x: 2.08, z: 1.65 }, { x: 4.25, z: -.40 }, { x: 6.05, z: -2.40 }];
+    const pos = slots[index] ?? slots[2]!;
+    if (fighter.id === 'clay') return { ...pos, scale: .80, head: 1.43, width: 2.20 };
+    if (fighter.id === 'mask') return { ...pos, scale: .74, head: 2.17, width: 1.68 };
+    return { ...pos, scale: .66, head: 3.24, width: 4.15 };
+  }
   return {
-    x: -1.32 - index * 1.75, z: 1.52 - index * 1.64,
-    scale: .72, head: fighter.id === 'pilgrim' ? 2.26 : 2.08, width: fighter.id === 'pilgrim' ? 2.52 : 1.55,
+    x: -1.05 - index * 1.57, z: 1.68 - index * 1.30,
+    scale: .61, head: fighter.id === 'pilgrim' ? 2.26 : fighter.id === 'wayfinder' ? 2.55 : 2.08,
+    width: fighter.id === 'pilgrim' ? 2.68 : fighter.id === 'wayfinder' ? 1.68 : 1.55,
   };
 }
 

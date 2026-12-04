@@ -4,6 +4,7 @@ export type Fighter = {
   id: string; name: string; side: Side; figure: string;
   hp: number; maxHp: number; power: number; initiative: number;
   talent?: 'cover' | 'interrupt';
+  targetPolicy?: 'toughest' | 'strongest';
 };
 export type Battle = {
   fighters: Fighter[];
@@ -15,13 +16,23 @@ export type Battle = {
   last: { actor: string; target: string; action: BattleAction; message: string } | null;
 };
 
-export function createHallBattle(): Battle {
-  const lineup: Omit<Fighter, 'hp'>[] = [
-    { id: 'pilgrim', name: 'Le Pèlerin', side: 'ally', figure: 'porteur', maxHp: 34, power: 12, initiative: 30 },
-    { id: 'guardian', name: 'La Sentinelle', side: 'ally', figure: 'mane', maxHp: 30, power: 7, initiative: 20, talent: 'cover' },
-    { id: 'scribe', name: 'La Scribe', side: 'ally', figure: 'elise', maxHp: 22, power: 8, initiative: 10, talent: 'interrupt' },
-    { id: 'watcher', name: 'Le Veilleur', side: 'enemy', figure: 'veilleur-tapis', maxHp: 69, power: 20, initiative: 5 },
-  ];
+export const maxHallEnemies = 3;
+
+const heroes: Omit<Fighter, 'hp'>[] = [
+  { id: 'pilgrim', name: 'Le Pèlerin', side: 'ally', figure: 'porteur', maxHp: 34, power: 12, initiative: 30 },
+  { id: 'guardian', name: 'La Sentinelle', side: 'ally', figure: 'mane', maxHp: 30, power: 7, initiative: 20, talent: 'cover' },
+  { id: 'scribe', name: 'La Scribe', side: 'ally', figure: 'elise', maxHp: 22, power: 8, initiative: 10, talent: 'interrupt' },
+  { id: 'wayfinder', name: 'L’Arpenteuse', side: 'ally', figure: 'wayfinder', maxHp: 28, power: 9, initiative: 8 },
+];
+const hallEnemies: Omit<Fighter, 'hp'>[] = [
+  { id: 'watcher', name: 'Le Veilleur', side: 'enemy', figure: 'veilleur-tapis', maxHp: 48, power: 20, initiative: 5 },
+  { id: 'clay', name: 'L’Éclat d’argile', side: 'enemy', figure: 'clay', maxHp: 14, power: 7, initiative: 4, targetPolicy: 'toughest' },
+  { id: 'mask', name: 'Le Masque creux', side: 'enemy', figure: 'mask', maxHp: 17, power: 9, initiative: 3, targetPolicy: 'strongest' },
+];
+
+export function createHallBattle(enemyCount = maxHallEnemies): Battle {
+  const count = Number.isFinite(enemyCount) ? Math.min(maxHallEnemies, Math.max(1, Math.floor(enemyCount))) : maxHallEnemies;
+  const lineup = [...heroes, ...hallEnemies.slice(0, count)];
   return {
     fighters: lineup.sort((a, b) => b.initiative - a.initiative).map(f => ({ ...f, hp: f.maxHp })),
     cursor: 0, round: 1, outcome: 'active', covered: null, weakened: [], last: null,
@@ -32,10 +43,20 @@ export function currentActor(b: Battle): Fighter | null {
   return b.outcome === 'active' ? b.fighters[b.cursor] ?? null : null;
 }
 
-export function intentFor(b: Battle, enemy = b.fighters.find(f => f.side === 'enemy' && f.hp > 0)) {
+export function nextEnemy(b: Battle): Fighter | undefined {
+  const next = [...b.fighters.slice(b.cursor), ...b.fighters.slice(0, b.cursor)];
+  return next.find(f => f.side === 'enemy' && f.hp > 0);
+}
+
+export function intentFor(b: Battle, enemy = nextEnemy(b)) {
   const allies = b.fighters.filter(f => f.side === 'ally' && f.hp > 0);
-  if (!enemy || !allies.length || b.outcome !== 'active') return null;
-  const target = allies.reduce((lowest, fighter) => fighter.hp < lowest.hp ? fighter : lowest);
+  if (!enemy?.hp || enemy.side !== 'enemy' || !allies.length || b.outcome !== 'active') return null;
+  const target = allies.reduce((best, fighter) => {
+    const policy = enemy.targetPolicy;
+    if (policy === 'toughest') return fighter.hp > best.hp ? fighter : best;
+    if (policy === 'strongest') return fighter.power > best.power ? fighter : best;
+    return fighter.hp < best.hp ? fighter : best;
+  });
   const weakened = b.weakened.includes(enemy.id);
   return { target: target.id, damage: weakened ? Math.ceil(enemy.power / 3) : enemy.power, weakened };
 }
@@ -55,8 +76,9 @@ function impact(power: number, weakened: boolean, protectedTarget: boolean): num
   return protectedTarget ? Math.ceil(damage * .3) : damage;
 }
 
-export function previewThreat(b: Battle, action?: BattleAction | null, target?: string | null) {
-  const enemy = b.fighters.find(f => f.side === 'enemy' && f.hp > 0);
+export function previewThreat(b: Battle, action?: BattleAction | null, target?: string | null, source?: Fighter) {
+  const enemy = source ?? (action === 'strike' || action === 'interrupt'
+    ? b.fighters.find(f => f.id === target && f.side === 'enemy' && f.hp > 0) : undefined) ?? nextEnemy(b);
   const intent = intentFor(b, enemy);
   if (!enemy || !intent) return null;
   const valid = action != null && target != null && legalTargets(b, action).some(f => f.id === target);

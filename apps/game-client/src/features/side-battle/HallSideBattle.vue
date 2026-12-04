@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
-import { createHallBattle, currentActor, intentFor, legalTargets, playAction, previewThreat, type BattleAction } from './battle';
-import { asSvgPath, pilgrimProfile, watcherProfile } from './figureProfiles';
+import { createHallBattle, currentActor, intentFor, legalTargets, nextEnemy, playAction, previewThreat, type BattleAction } from './battle';
+import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, type BattleAnchors } from './formation';
 import { actionDuration, reliefRig } from './poses';
-import { chooseEnemyMove, enemyOptions } from './enemyTurn';
+import { chooseEnemyMove } from './enemyTurn';
 import type { createSideBattleScene } from './scene';
 
 const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string }>(), { returnLabel: 'Retour au graphe' });
@@ -24,15 +24,14 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const motionOverride = ref<boolean>();
 const motionEnabled = computed(() => motionOverride.value ?? props.motion);
 const effect = shallowRef<{ id: number; actor: string; target: string; kind: BattleAction; damage: number }>();
-const layerMotion = Object.fromEntries(
-  [[reliefRig.porteur, -1.75, -2.25, 2.8, 2.3], [reliefRig['veilleur-tapis'], -1.9, -3.2, 4.2, 3.25]]
-    .flatMap(([rig, left, top, width, height]) =>
-      Object.entries(rig).flatMap(([joint, {parts, pivot}]) => parts.map((name: string) => [name, {
-        className: 'joint-' + joint,
-        style: { transformBox: 'view-box' as const,
-          transformOrigin: `${100 * (pivot[0] - Number(left)) / Number(width)}% ${100 * (-pivot[1] - Number(top)) / Number(height)}%` },
-      }]))),
-);
+const layerMotion = Object.fromEntries(Object.entries(reliefRig).flatMap(([figure, rig]) => {
+  const [left, top, width, height] = profileDesigns[figure]!.viewBox;
+  return Object.entries(rig).flatMap(([joint, {parts, pivot}]) => parts.map(name => [name, {
+    className: 'joint-' + joint,
+    style: { transformBox: 'view-box' as const,
+      transformOrigin: `${100 * (pivot[0] - left) / width}% ${100 * (-pivot[1] - top) / height}%` },
+  }]));
+}));
 let effectId = 0;
 let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
@@ -80,7 +79,7 @@ const menuStyle = computed(() => {
 const enemyMove = computed(() => chooseEnemyMove(battle.value));
 const enemyCursor = ref(0);
 const enemyLocked = ref(false);
-const threat = computed(() => intentFor(battle.value));
+const primaryEnemy = computed(() => nextEnemy(battle.value));
 const availableTargets = computed(() => selected.value ? legalTargets(battle.value, selected.value) : []);
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
 function targetOnStage(id: string) {
@@ -96,11 +95,23 @@ function toggleMotion() {
   motionOverride.value = !motionEnabled.value;
   if (!motionEnabled.value) effect.value = undefined;
 }
-const defaultTarget = computed(() => availableTargets.value.find(f => f.id === threat.value?.target)?.id
-  ?? availableTargets.value[0]?.id ?? null);
-const preview = computed(() => previewThreat(battle.value, selected.value, hovered.value ?? defaultTarget.value));
+const defaultTarget = computed(() => {
+  const id = selected.value === 'cover' ? intentFor(battle.value, primaryEnemy.value)?.target : primaryEnemy.value?.id;
+  return availableTargets.value.find(f => f.id === id)?.id ?? availableTargets.value[0]?.id ?? null;
+});
+const enemy = computed(() => {
+  const candidate = hovered.value ?? defaultTarget.value;
+  if (selected.value === 'strike' || selected.value === 'interrupt') {
+    return availableTargets.value.find(f => f.id === candidate) ?? primaryEnemy.value;
+  }
+  if (selected.value === 'cover' && candidate) {
+    return battle.value.fighters.find(f => f.side === 'enemy' && intentFor(battle.value, f)?.target === candidate) ?? primaryEnemy.value;
+  }
+  return primaryEnemy.value;
+});
+const threat = computed(() => intentFor(battle.value, enemy.value));
+const preview = computed(() => previewThreat(battle.value, selected.value, hovered.value ?? defaultTarget.value, enemy.value));
 const threatName = computed(() => battle.value.fighters.find(f => f.id === threat.value?.target)?.name);
-const enemy = computed(() => battle.value.fighters.find(f => f.side === 'enemy' && f.hp > 0));
 const threatPath = computed(() => {
   const from = enemy.value && points.value[enemy.value.id];
   const to = threat.value && points.value[threat.value.target];
@@ -112,7 +123,7 @@ const threatPath = computed(() => {
 const order = computed(() => [
   ...battle.value.fighters.slice(battle.value.cursor), ...battle.value.fighters.slice(0, battle.value.cursor),
 ].filter(f => f.hp > 0));
-const icons: Record<string, string> = { pilgrim: '✦', guardian: '◈', scribe: '✧', watcher: '❖' };
+const icons: Record<string, string> = { pilgrim: '✦', guardian: '◈', scribe: '✧', wayfinder: '✥', watcher: '❖', clay: '⬡', mask: '◉' };
 let scene: ReturnType<typeof createSideBattleScene> | undefined;
 let alive = true;
 
@@ -175,12 +186,12 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
   if (currentActor(state)?.side === 'enemy') {
     const move = chooseEnemyMove(state);
     if (!move) return;
-    enemyCursor.value = motion ? (move.index + 1) % enemyOptions.length : move.index;
+    enemyCursor.value = motion ? (move.index + 1) % move.options.length : move.index;
     enemyLocked.value = !motion;
     const scanIntervalMs = 500;
     const confirmedReadMs = 900;
     const timers = motion ? [
-      window.setTimeout(() => { enemyCursor.value = (move.index + 2) % enemyOptions.length; }, scanIntervalMs),
+      window.setTimeout(() => { enemyCursor.value = (move.index + 2) % move.options.length; }, scanIntervalMs),
       window.setTimeout(() => { enemyCursor.value = move.index; enemyLocked.value = true; }, 2 * scanIntervalMs),
     ] : [];
     timers.push(window.setTimeout(() => act('enemy'), confirmedReadMs + (motion ? 2 * scanIntervalMs : 0)));
@@ -230,14 +241,14 @@ onBeforeUnmount(() => {
         <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
             recoiling: effect?.target === fighter.id && effect.damage > 0,
             gesturing: effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind) }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
-          :viewBox="fighter.id === 'pilgrim' ? '-1.75 -2.25 2.8 2.3' : fighter.id === 'watcher' ? '-1.9 -3.2 4.2 3.25' : '0 0 85 115'"
+          :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
-          <template v-if="fighter.id === 'pilgrim' || fighter.id === 'watcher'">
-            <path v-for="layer in (fighter.id === 'pilgrim' ? pilgrimProfile : watcherProfile)" :key="layer.name"
+          <template v-if="profileDesigns[fighter.figure]">
+            <path v-for="layer in profileDesigns[fighter.figure]?.layers" :key="layer.name"
               :d="asSvgPath(layer)" :fill="layer.color" :class="layerMotion[layer.name]?.className" :style="layerMotion[layer.name]?.style" />
           </template>
           <template v-else>
@@ -293,7 +304,7 @@ onBeforeUnmount(() => {
     </div>
 
     <header class="top">
-      <div class="title"><p>INFINITE WAY · PROTOTYPE</p><h2 id="side-battle-title">Le Veilleur du Hall</h2></div>
+      <div class="title"><p>INFINITE WAY · PROTOTYPE</p><h2 id="side-battle-title">Les Gardiens du Hall</h2></div>
       <div class="order" aria-label="Ordre des tours">
         <strong>Round {{ battle.round }}</strong>
         <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
@@ -306,7 +317,7 @@ onBeforeUnmount(() => {
     </header>
 
     <section v-if="actor" :key="actor.id" ref="actionBar" class="turn-menu actions"
-      :class="{ 'enemy-turn': actor.side === 'enemy', 'cover-menu': actor.talent === 'cover' }" :style="menuStyle" aria-label="Actions du combat">
+      :class="{ 'enemy-turn': actor.side === 'enemy', 'cover-menu': actor.talent === 'cover', 'front-menu': actor.id === 'pilgrim' }" :style="menuStyle" aria-label="Actions du combat">
       <div class="turn-heading">
         <b aria-hidden="true">{{ icons[actor.id] }}</b>
         <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
@@ -341,8 +352,8 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <template v-else-if="enemyMove">
-        <ul class="enemy-options" aria-label="Options du Veilleur">
-          <li v-for="(option, index) in enemyOptions" :key="option.label"
+        <ul class="enemy-options" :aria-label="`Options : ${actor.name}`">
+          <li v-for="(option, index) in enemyMove.options" :key="option.label"
             :class="{ scanning: enemyCursor === index, locked: enemyLocked && enemyMove.index === index }"
             :aria-current="enemyLocked && enemyMove.index === index ? 'true' : undefined">
             <span aria-hidden="true">{{ option.glyph }}</span>{{ option.label }}
@@ -350,7 +361,7 @@ onBeforeUnmount(() => {
         </ul>
         <div class="enemy-choice" aria-live="polite">
           <template v-if="enemyLocked">◈ {{ enemyMove.label }} · {{ threatName }}</template>
-          <template v-else>Le Veilleur jauge le groupe…</template>
+          <template v-else>{{ actor.name }} jauge le groupe…</template>
         </div>
       </template>
     </section>
@@ -363,7 +374,7 @@ onBeforeUnmount(() => {
         <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis clique sur un personnage ou sur son bouton.' }}</p>
       </div>
       <div v-if="preview" class="intent" :class="{ protected: preview.protected, weakened: preview.weakened }" aria-live="polite">
-        <span>{{ preview.weakened ? 'ÉLAN BRISÉ' : 'ATTAQUE ANNONCÉE' }} · {{ threatName }}</span>
+        <span>{{ preview.weakened ? 'ÉLAN BRISÉ' : 'ATTAQUE ANNONCÉE' }} · {{ enemy?.name }} → {{ threatName }}</span>
         <strong><template v-if="preview.raw !== preview.damage">{{ preview.raw }} → </template>{{ preview.damage }} <small>dégâts</small></strong>
       </div>
     </section>
@@ -385,10 +396,10 @@ onBeforeUnmount(() => {
 .canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }
 .canvas :deep(canvas) { width:100%; height:100%; display:block }
 .top,.hud,footer { position:absolute; z-index:3; left:clamp(16px,4vw,70px); right:clamp(16px,4vw,70px) }
-.top { top:clamp(16px,4vh,46px); display:grid; grid-template-columns:1fr auto 1fr; align-items:start; gap:18px }
+.top { top:clamp(16px,4vh,46px); display:grid; grid-template-columns:minmax(210px,1fr) minmax(0,510px) minmax(115px,1fr); align-items:start; gap:16px }
 .title p { margin:0 0 5px; font-size:11px; color:var(--gold); font-weight:800; letter-spacing:.19em }
-.title h2 { margin:0; font:700 clamp(22px,3vw,42px)/1.04 system-ui; letter-spacing:-.05em; text-shadow:0 2px 6px var(--ink) }
-.order { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; max-width:max-content; color:#fff9e9;
+.title h2 { margin:0; font:700 clamp(22px,2.7vw,37px)/1.04 system-ui; letter-spacing:-.05em; text-shadow:0 2px 6px var(--ink) }
+.order { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; max-width:100%; justify-self:center; color:#fff9e9;
   padding:6px 9px; border:1px solid #6bd8c979; border-radius:9px; background:#09293be8 }
 .order strong { margin-right:4px; color:var(--gold) }
 .order span { padding:3px 6px; white-space:nowrap; font-size:12px; border:1px solid #c1e6e34d; border-radius:6px }
@@ -409,6 +420,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 @keyframes trace { to { stroke-dashoffset:-24 } }
 .fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
   border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:6px; padding:4px 8px; white-space:nowrap; font-size:12px }
+.fighter.clay,.fighter.mask,.fighter.wayfinder { font-size:11px; padding:3px 6px }
 .fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
 .fighter.threatened { border-color:var(--coral) }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
@@ -421,7 +433,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .ground-ring span { position:absolute; bottom:14px; right:-8px; padding:0 6px; background:#153f55; color:var(--gold);
   border:1px solid var(--gold); border-radius:7px; font-size:22px; line-height:1 }
 .silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; overflow:visible; --direction:1 }
-.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.watcher { --direction:-1 }
+.silhouette.guardian { color:#df7256 }.silhouette.scribe { color:#b275de }.silhouette.enemy { --direction:-1 }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
 .silhouette.watcher .joint-gesture { transform-origin:90% 5% }
@@ -458,15 +470,24 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .log { margin:0; color:#cdeddf; font-size:12px }.actions .result { font-size:20px; color:#ffeb99 }
 .commands:has(.result) .log { margin-top:5px }
 .turn-menu {
-  --frame:#70d9cb; --surface:#071f32f5; --menu-width:clamp(154px,17vw,224px);
+  --frame:#70d9cb; --surface:#071f32f5; --menu-width:clamp(154px,16vw,204px);
   position:absolute; z-index:4; box-sizing:border-box; width:var(--menu-width);
   left:clamp(14px,calc(var(--actor-x,50%) + var(--actor-side,5%) + 13px),calc(100% - var(--menu-width) - 14px));
   top:clamp(112px,calc(var(--actor-y,48%) - 170px),calc(100% - 350px));
   color:#fff6e3; background:var(--surface); padding:7px; border:1px solid #639fa3;
   border-top:2px solid var(--frame); border-radius:2px 10px 5px 5px; box-shadow:0 10px 28px #071522a6;
 }
-/* Cover reveals three allies; reserve the space above them before opening its drawer. */
+/* Four allies stay selectable: cover opens a side drawer above the ground ranks. */
 .turn-menu.cover-menu { top:clamp(109px,calc(var(--actor-y,48%) - 245px),calc(100% - 355px)) }
+.turn-menu.front-menu {
+  left:clamp(14px,calc(var(--actor-x,40%) + 34px),calc(100% - var(--menu-width) - 14px));
+  top:clamp(119px,calc(var(--actor-y,55%) - 305px),calc(100% - 340px));
+}
+.cover-menu .targets {
+  box-sizing:border-box; position:absolute; left:calc(100% + 6px); top:calc(100% - 40px); z-index:2;
+  width:clamp(155px,17vw,198px); padding:7px; margin:0; border:1px solid #639fa3;
+  border-radius:4px; background:var(--surface); box-shadow:0 10px 24px #071522a6;
+}
 .turn-menu::before {
   content:""; position:absolute; height:1px; width:16px; left:-16px; top:36px;
   background:var(--frame); box-shadow:0 0 7px var(--frame); opacity:.8; pointer-events:none;
@@ -534,6 +555,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 footer { bottom:15px; color:#bedacf; font-size:11px }
 .still .trajectory-light { animation:none }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
-@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.order { grid-row:2; grid-column:1/-1 }.commands { max-width:100% } }
+@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
 @media(max-height:630px) { .hud { bottom:28px }.top { top:10px }.commands { padding:6px 9px } }
 </style>

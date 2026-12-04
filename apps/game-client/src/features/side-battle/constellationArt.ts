@@ -3,7 +3,7 @@ import {
   DoubleSide, ExtrudeGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Shape, TorusGeometry, type Material, type Object3D,
 } from 'three';
 import { reliefRig, type Joint } from './poses';
-import { pilgrimProfile, watcherProfile } from './figureProfiles';
+import { profileDesigns } from './figureProfiles';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 
 type Vec = [number, number, number];
@@ -54,8 +54,8 @@ export function makeConstellationArt() {
   }
   function figure(id: string) {
     const g = new Group();
-    if (id === 'porteur' || id === 'veilleur-tapis') {
-      const relief = id === 'porteur' ? pilgrimProfile : watcherProfile;
+    const relief = profileDesigns[id]?.layers;
+    if (relief) {
       for (const layer of relief) {
         const profile = new Shape();
         layer.outline.forEach(([x, y], i) => i ? profile.lineTo(x, y) : profile.moveTo(x, y));
@@ -70,7 +70,7 @@ export function makeConstellationArt() {
         mesh.position.z = layer.z;
         g.add(mesh);
       }
-      for (const [name, { pivot: [x, y], parts }] of Object.entries(reliefRig[id])) {
+      for (const [name, { pivot: [x, y], parts }] of Object.entries(reliefRig[id] ?? {})) {
         joint(g, name as Joint, x, y, g.children.filter(mesh => parts.includes(mesh.name)));
       }
       applyCelLighting(g);

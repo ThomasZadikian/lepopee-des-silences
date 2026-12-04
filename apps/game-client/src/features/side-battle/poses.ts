@@ -5,7 +5,7 @@ export const idleFrameInterval = 1000 / 24;
 export type Joint = 'cloth' | 'gesture' | 'front' | 'rear';
 export const joints: Joint[] = ['cloth', 'gesture', 'front', 'rear'];
 
-export const reliefRig = {
+export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, number]; parts: string[] }>>> = {
   porteur: {
     cloth: { pivot: [-.12, 1.56], parts: ['manteau au vent', 'pli du manteau', 'écharpe au vent'] },
     gesture: { pivot: [.16, 1.4], parts: ['bras vers la lanterne', 'main sur la poignée', 'poignée de lanterne',
@@ -17,7 +17,23 @@ export const reliefRig = {
     cloth: { pivot: [.86, 1.83], parts: ['ourlet de traîne', 'pli carmin de la traîne'] },
     gesture: { pivot: [-.49, 1.6], parts: ['bras avant articulé'] },
   },
-} satisfies Record<string, Partial<Record<Joint, { pivot: [number, number]; parts: string[] }>>>;
+  wayfinder: {
+    cloth: { pivot: [-.13, 1.91], parts: ['pan vert de l’Arpenteuse'] },
+    gesture: { pivot: [.19, 1.78], parts: ['main de l’Arpenteuse', 'instrument de l’Arpenteuse', 'compas lumineux de l’Arpenteuse'] },
+    front: { pivot: [.15, .89], parts: ['botte avant de l’Arpenteuse'] },
+    rear: { pivot: [-.21, .89], parts: ['botte arrière de l’Arpenteuse'] },
+  },
+  clay: {
+    cloth: { pivot: [.27, 1.20], parts: ['crête d’argile'] },
+    gesture: { pivot: [-.49, .85], parts: ['mâchoire d’argile', 'œil d’argile'] },
+    front: { pivot: [-.64, .62], parts: ['patte avant d’argile'] },
+    rear: { pivot: [.5, .76], parts: ['patte arrière d’argile'] },
+  },
+  mask: {
+    cloth: { pivot: [.04, 1.29], parts: ['ruban du Masque', 'traînée du Masque'] },
+    gesture: { pivot: [-.13, 1.7], parts: ['coque du Masque', 'visage du Masque', 'ouverture du Masque', 'iris du Masque'] },
+  },
+};
 
 type Key = readonly [at: number, value: number];
 function sample(keys: readonly Key[], t: number) {
@@ -40,6 +56,9 @@ const sway: Record<string, [seconds: number, lead: number, cloth: number]> = {
   guardian: [3.15, .12, .047],
   scribe: [2.85, .15, .065],
   watcher: [3.7, .043, .048],
+  wayfinder: [2.7, .08, .11],
+  clay: [2.2, .085, .06],
+  mask: [3.4, .11, .13],
 };
 
 export function idlePose(id: string, seconds: number) {

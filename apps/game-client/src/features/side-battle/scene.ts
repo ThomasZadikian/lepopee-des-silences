@@ -122,7 +122,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       root.scale.setScalar(scale);
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
-      shadow.scale.set(fighter.side === 'enemy' ? 1.8 : .66, .54, 1);
+      shadow.scale.set(fighter.id === 'watcher' ? 1.19 : fighter.id === 'clay' ? .85 : .58, .48, 1);
       scene.add(root, shadow);
       const pivots: Rig['joints'] = {};
       for (const joint of joints) {

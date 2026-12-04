@@ -38,13 +38,20 @@ describe('prototype de combat du Hall', () => {
     await click('Cibler : La Scribe');
     await click('Briser l’élan');
     await click('Cibler : Le Veilleur');
+    expect(view.get('.turn-heading strong').text()).toBe('L’Arpenteuse');
+    await click('Attendre');
     expect(view.get('.actions').text()).toContain('Le Veilleur');
     expect(view.get('.enemy-options .locked').text()).toContain('Frappe entravée');
     await vi.advanceTimersByTimeAsync(899);
     expect(view.get('.enemy-choice').text()).toContain('La Scribe');
     await vi.advanceTimersByTimeAsync(1);
-    expect(view.get('.order').text()).toContain('Round 2');
     expect(view.get('.log').text()).toContain('−3 PV (couvert)');
+    expect(view.get('.turn-heading strong').text()).toBe('L’Éclat d’argile');
+    await vi.advanceTimersByTimeAsync(900);
+    expect(view.get('.turn-heading strong').text()).toBe('Le Masque creux');
+    expect(view.get('.enemy-options .locked').text()).toContain('Écho creux');
+    await vi.advanceTimersByTimeAsync(900);
+    expect(view.get('.order').text()).toContain('Round 2');
     await click('Retour au graphe');
     expect(view.emitted('close')).toHaveLength(1);
     view.unmount();
@@ -73,7 +80,10 @@ describe('prototype de combat du Hall', () => {
     await vi.dynamicImportSettled();
     expect(view.find('[data-stage-target]').exists()).toBe(false);
     await view.get('.turn-buttons button.strike').trigger('click');
-    expect(view.findAll('[data-stage-target]').map(t => t.attributes('data-stage-target'))).toEqual(['watcher']);
+    expect(view.findAll('[data-stage-target]').map(t => t.attributes('data-stage-target'))).toEqual(['watcher', 'clay', 'mask']);
+    await view.get('[data-stage-target="mask"]').trigger('pointerenter');
+    expect(view.get('.intent strong').text()).toContain('9');
+    expect(view.get('.intent').text()).toContain('Le Masque creux → Le Pèlerin');
     await view.get('[data-stage-target="watcher"]').trigger('click');
     expect(view.get('.impact.strike').text()).toBe('−12');
     await view.get('.impact').trigger('animationend');
@@ -129,7 +139,7 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.turn-menu').attributes('style')).toContain('--actor-x');
     expect(view.findAll('.turn-light')).toHaveLength(1);
     vi.useFakeTimers();
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       await view.get('.turn-buttons button.pass').trigger('click');
     expect(view.get('.turn-light').classes()).toContain('enemy-light');
     expect(view.get('.enemy-options .scanning').text()).toContain('Frappe sur la garde');
@@ -147,8 +157,9 @@ describe('prototype de combat du Hall', () => {
     expect(view.get('.enemy-options .locked').text()).toContain('Balayage');
     expect(view.get('.turn-heading strong').text()).toBe('Le Veilleur');
     await vi.advanceTimersByTimeAsync(1);
-    expect(view.find('.enemy-options').exists()).toBe(false);
+    expect(view.get('.turn-heading strong').text()).toBe('L’Éclat d’argile');
     expect(view.get('.log').text()).toContain('−20 PV');
+    expect(view.get('.enemy-options .scanning').text()).toContain('Choc sur la garde');
     view.unmount();
   });
 
@@ -158,9 +169,9 @@ describe('prototype de combat du Hall', () => {
     setupScene.mock.calls[0]![1]();
     await flushPromises();
     expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
-    expect(view.findAll('.silhouette')).toHaveLength(4);
+    expect(view.findAll('.silhouette')).toHaveLength(7);
     vi.useFakeTimers();
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       await view.findAll('button').find(b => b.text().endsWith('Attendre'))!.trigger('click');
     expect(vi.getTimerCount()).toBe(1);
     view.unmount();

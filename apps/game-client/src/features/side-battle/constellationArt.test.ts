@@ -28,8 +28,8 @@ describe('géométrie de Constellation', () => {
     const { fighters } = createHallBattle();
     const positions = fighters.map(f => fighterPosition(fighters, f).x);
     expect(new Set(positions).size).toBe(fighters.length);
-    expect(positions.slice(0, 3).every(x => x < 0)).toBe(true);
-    expect(positions.at(-1)).toBeGreaterThan(0);
+    expect(positions.slice(0, 4).every(x => x < 0)).toBe(true);
+    expect(positions.slice(4).every(x => x > 0)).toBe(true);
   });
 });
 
@@ -55,7 +55,7 @@ it('preserves the recognisable contours without attachment to materials or light
 
 it('pivots the lantern, boots, shield, book and the Veilleur’s leading arm independently', () => {
   const art = makeConstellationArt();
-  for (const id of ['porteur', 'mane', 'elise', 'veilleur-tapis']) {
+  for (const id of ['porteur', 'mane', 'elise', 'wayfinder', 'veilleur-tapis', 'clay', 'mask']) {
     const figure = art.figure(id);
     const arm = figure.getObjectByName('pose-gesture')!;
     const prop = arm.children[0]!;
@@ -63,7 +63,7 @@ it('pivots the lantern, boots, shield, book and the Veilleur’s leading arm ind
     arm.rotation.z = .4;
     expect(at.distanceTo(prop.getWorldPosition(new Vector3()))).toBeGreaterThan(.1);
     expect(figure.getObjectByName('pose-cloth')).toBeDefined();
-    if (id !== 'veilleur-tapis') {
+    if (id !== 'veilleur-tapis' && id !== 'mask') {
       expect(figure.getObjectByName('pose-front')?.children.length).toBeGreaterThan(0);
       expect(figure.getObjectByName('pose-rear')?.children.length).toBeGreaterThan(0);
     }
