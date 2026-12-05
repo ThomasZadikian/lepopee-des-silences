@@ -23,3 +23,5 @@ Le Hall propose six événements dès l’entrée. Chaque choix ouvre deux suite
 Survole un nœud disponible, ou amène le focus clavier dessus : le trajet depuis ta position s’illumine, ainsi que les chemins vers les prochaines possibilités. L’aperçu ne sélectionne aucun événement. Clique ou appuie sur Entrée pour t’engager. Les losanges discrets indiquent les nœuds plus lointains : ils ne sont pas directement accessibles. La carte ne promet pas un objet, un adversaire ou un résultat précis avant la rencontre.
 
 La projection du Hall reprend l’ambiance et les figures procédurales du combat lorsqu’une figure existe. Les indications et contrôles restent disponibles sans WebGL et sans animations. Les autres pièces conservent leur carte actuelle.
+
+Les rangées de la projection se resserrent vers un point de fuite commun avec l’architecture du Hall. Les figurines lointaines diminuent de taille, mais les boutons et leurs libellés restent lisibles. Le tapis, les quatre piliers, l’escalier et la table du Majordome évoquent le Hall du roman sans ajouter de rencontre. Le repli sans WebGL conserve les mêmes positions et les mêmes choix.

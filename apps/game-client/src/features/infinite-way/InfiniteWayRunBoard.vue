@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
+import { hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number }>();
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
@@ -12,7 +13,7 @@ const labels: Record<string, [string, string, string]> = {
   Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '◔', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
 };
-type Plotted = { id: string; x: number; y: number; asset: string; name: string; glyph: string; node?: NodeDto };
+type Plotted = { id: string; x: number; y: number; miniatureScale?: number; asset: string; name: string; glyph: string; node?: NodeDto };
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
 const isHall = computed(() => props.room.catalogRoomKey === 'room.halldentree');
@@ -56,10 +57,13 @@ const plotted = computed(() => {
     if (!rows.has(node.row)) rows.set(node.row, []);
     rows.get(node.row)?.push(node);
   }
-  return [start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
+  return [isHall.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
     nodes.sort((a, b) => a.lane - b.lane).map((node, slot): Plotted => {
       const [name, glyph, asset] = display(node);
-      return { id: node.id, x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum),
+      const position = isHall.value
+        ? projectHallStop(slot, nodes.length, row, maximum)
+        : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
+      return { id: node.id, ...position,
         name: name ?? '', glyph: glyph ?? '◇', asset: asset ?? 'registre', node };
     }))];
 });
@@ -173,11 +177,23 @@ onBeforeUnmount(() => {
     </header>
     <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint }">
       <div ref="canvas" class="view" aria-hidden="true"></div>
+      <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"
+        preserveAspectRatio="none" aria-hidden="true">
+        <path class="flat-wall" d="M 28 15 H 72 V 46 H 28 Z M 0 0 L 28 15 V 46 L 0 81 Z
+          M 100 0 L 72 15 V 46 L 100 81 Z" />
+        <path class="flat-columns" d="M 8 15 H 13 V 75 H 8 Z M 87 15 H 92 V 75 H 87 Z
+          M 24 24 H 27 V 56 H 24 Z M 73 24 H 76 V 56 H 73 Z" vector-effect="non-scaling-stroke" />
+        <path class="flat-stairs" d="M 43 40 H 57 L 61 51 H 39 Z M 42 43 H 58 M 41 46 H 59 M 40 49 H 60"
+          vector-effect="non-scaling-stroke" />
+        <path class="aisle" d="M 39 51 H 61 L 80 100 H 20 Z" vector-effect="non-scaling-stroke" />
+        <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
+          M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
+      </svg>
       <div class="shade" aria-hidden="true"></div>
       <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <template v-for="{ key, from, to } in ancestry" :key="key">
           <path :class="pathClass(from, to)" :data-route="key"
-            :d="`M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
+            :d="isHall ? hallRoutePath(from, to) : `M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
             pathLength="1" vector-effect="non-scaling-stroke" />
         </template>
       </svg>
@@ -237,6 +253,10 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-way .tools button{background:#0b283ae8;border-color:#76b9b1;color:#e3faf4}
 .hall-way .tools button:hover{background:#19465b}
 .hall-way .graph{border-color:#71bdb88c;background:radial-gradient(ellipse at 54% 17%,#63baa6 0,#207c88 38%,#123b53 83%);box-shadow:0 12px 28px #0615217d}
+.depth-fallback .flat-wall{fill:#104057;stroke:none;opacity:.52}
+.depth-fallback .flat-columns{fill:#467a7b;stroke:#eac484;opacity:.5}
+.depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
+.depth-fallback .aisle{fill:#94644960;stroke:#eebd7355;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
 .hall-way .shade{background:linear-gradient(180deg,#061f2e21,#08283805 26%,#08233933 62%,#061827b0),radial-gradient(ellipse at 50% 45%,transparent 34%,#0821388f 95%)}
 .hall-way .paths path{stroke:#90c7bb;opacity:.20;stroke-width:1.35}
 .hall-way .paths .lit{stroke:#b6ffea;opacity:.83;stroke-width:2}

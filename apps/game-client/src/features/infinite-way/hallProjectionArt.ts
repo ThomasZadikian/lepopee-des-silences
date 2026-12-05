@@ -6,6 +6,7 @@ import {
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { createHallInterior, frameHallInterior } from './hallInterior';
 
 export function hallCombatFigure(asset: string) {
   switch (asset) {
@@ -20,24 +21,23 @@ export function hallCombatFigure(asset: string) {
 }
 
 /**
- * The combat Hall is reused verbatim. It is projected once per viewport size:
- * the animated map only redraws the miniatures and the cached backdrop.
+ * The furnished Hall is projected once per viewport size: the animated map
+ * only redraws the combat miniatures and the cached backdrop.
  */
 export function createHallProjectionArt() {
   const combatArt = makeConstellationArt();
   const background = new Scene();
-  background.background = new Color('#205a71');
-  background.fog = new Fog('#247e8f', 24, 57);
-  const hall = combatArt.hall();
-  background.add(hall, new AmbientLight('#cfebed', .82));
-  const key = new DirectionalLight('#fff0c4', 1.65);
+  background.background = new Color('#113148');
+  background.fog = new Fog('#245c6b', 22, 46);
+  const hall = createHallInterior();
+  background.add(hall.group, new AmbientLight('#cfeaf2', .99));
+  const key = new DirectionalLight('#fff0c4', 1.37);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
   background.add(key, rim);
   const camera = new PerspectiveCamera(38, 1, .1, 80);
-  camera.position.set(0, 10.1, 19.8);
-  camera.lookAt(0, 2.67, -2.7);
+  frameHallInterior(camera, 1, 1);
 
   const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
   const canvas = new Scene();
@@ -116,8 +116,7 @@ export function createHallProjectionArt() {
   return {
     figure,
     resize(renderer: WebGLRenderer, width: number, height: number) {
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
+      frameHallInterior(camera, width, height);
       // The muted static architecture does not need the device pixel ratio.
       buffer.setSize(width, height);
       renderer.setRenderTarget(buffer);
@@ -134,6 +133,7 @@ export function createHallProjectionArt() {
       renderer.clearDepth();
     },
     dispose() {
+      hall.dispose();
       combatArt.dispose();
       buffer.dispose();
       geometry.dispose();

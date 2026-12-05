@@ -6,7 +6,7 @@ import {
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 import { createHallProjectionArt } from './hallProjectionArt';
 
-export type HallPosition = { id: string; x: number; y: number; asset?: string };
+export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number };
 
 export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
@@ -104,7 +104,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     sculpture.rotation.x = hall ? 0.13 : 0.48;
     sculpture.rotation.y = hall ? .12 : -0.29;
     sculpture.position.y = 0.12;
-    if (hall && pos.y < 18) sculpture.scale.setScalar(.68);
+    if (hall) anchor.scale.setScalar(pos.miniatureScale ?? 1);
     anchor.add(sculpture);
     scene.add(anchor);
     const disk = put(anchor, cylinder, base, 0, -0.04, 0, 1.1, 0.16, 1.02);
@@ -223,7 +223,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     dustPoints.scale.x = width * 0.9;
     for (const pos of positions) {
       const p = props.get(pos.id);
-      if (p) p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + 0.28, 0);
+      if (p) {
+        const baseLift = hall ? .24 * (pos.miniatureScale ?? 1) : .28;
+        p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + baseLift, 0);
+      }
     }
     renderer.setSize(w, h, false);
     hall?.resize(renderer, w, h);
