@@ -22,7 +22,7 @@ using Moq;
 
 namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
-public sealed class SideBattleTests
+public sealed partial class SideBattleTests
 {
     [Theory]
     [InlineData(SideBattleRank.Front, SideBattleRank.Front, true)]
@@ -368,7 +368,7 @@ public sealed class SideBattleTests
     {
         var combat = TacticalCombat.Create(
             CombatId.New(), run?.Id ?? RunId.New(), run?.CurrentRoom.Id ?? RoomId.New(),
-            run?.CurrentRoom.Nodes.First().Id ?? NodeId.New(),
+            run?.CurrentRoom.CurrentSelectedNode?.Id ?? run?.CurrentRoom.Nodes.First().Id ?? NodeId.New(),
             TacticalBattlefield.ForSideBattle(Math.Max(allies.Length, enemies.Length)),
             [.. allies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],
             [.. enemies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],

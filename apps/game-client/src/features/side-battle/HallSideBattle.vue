@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { currentActor } from './battle';
+import BattleVerdict from './BattleVerdict.vue';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { reliefRig } from './poses';
@@ -35,6 +36,12 @@ if (typeof window !== 'undefined') {
 }
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
 const battle = live.battle;
+const verdict = computed(() => {
+  if (live.busy.value) return null;
+  if (live.terminal.value === 'Completed') return 'victory';
+  if (live.terminal.value === 'Failed') return 'defeat';
+  return null;
+});
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const liveItems = computed(() => live.commands.value.filter(command => command.key.startsWith('item:')) ?? []);
 const visibleLiveCommands = computed(() => live.commands.value.filter(command => showItems.value
@@ -247,7 +254,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }"
+  <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
@@ -343,18 +350,18 @@ onBeforeUnmount(() => {
 
     <header class="top">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
-      <div class="order" aria-label="Ordre des tours">
+      <div v-if="!verdict" class="order" aria-label="Ordre des tours">
         <strong>Round {{ battle.round }}</strong>
         <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
           :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ fighter.side === 'ally' ? '✦' : '❖' }}</b>{{ fighter.name }}</span>
       </div>
-      <div class="top-controls">
+      <div v-if="!verdict" class="top-controls">
         <slot name="session" />
         <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
       </div>
     </header>
 
-    <section v-if="actor" :key="actor.id" ref="actionBar" class="turn-menu actions"
+    <section v-if="actor && !verdict" :key="actor.id" ref="actionBar" class="turn-menu actions"
       :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPosition?.align === 'left' }" :style="menuStyle" aria-label="Actions du combat">
       <div class="turn-heading">
         <b aria-hidden="true">{{ actor.side === 'ally' ? '✦' : '❖' }}</b>
@@ -422,17 +429,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
-    <section class="hud" aria-label="Journal du combat">
+    <section v-if="!verdict" class="hud" aria-label="Journal du combat">
       <div class="commands">
         <section v-if="!actor" ref="actionBar" class="actions">
-          <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : battle.outcome === 'victory' ? 'Victoire' : battle.outcome === 'defeat' ? 'Défaite' : 'Combat en cours' }}</strong>
+          <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : 'Combat en cours' }}</strong>
           <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
         </section>
         <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
         <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis clique sur un personnage ou sur son bouton.' }}</p>
       </div>
     </section>
-    <footer>Combat de profil · Avant / Milieu / Arrière</footer>
+    <footer v-if="!verdict">Combat de profil · Avant / Milieu / Arrière</footer>
+    <Transition name="verdict" :css="motionEnabled">
+      <BattleVerdict v-if="verdict" :result="verdict" @continue="finish" />
+    </Transition>
   </dialog>
 </template>
 
@@ -445,6 +455,15 @@ onBeforeUnmount(() => {
   overflow:auto; color:var(--pale); color-scheme:dark; background:#07485b; font:14px/1.35 system-ui;
 }
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
+.side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
+.side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
+.side-battle:not(.still) :is(.stage,.title) { transition:filter 360ms ease, opacity 360ms ease; }
+.verdict-enter-active { transition:opacity 360ms ease, transform 420ms ease-out; }
+.verdict-enter-from { opacity:0; transform:scaleX(.94); }
+@media(prefers-reduced-motion:reduce) {
+  .side-battle:not(.still) :is(.stage,.title), .verdict-enter-active { transition:none; }
+  .verdict-enter-from { opacity:1; transform:none; }
+}
 .stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
   background:linear-gradient(180deg,#071d30b0 0,transparent 23% 70%,#09243ba0 87%,#071c2a 100%) }
 .canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }

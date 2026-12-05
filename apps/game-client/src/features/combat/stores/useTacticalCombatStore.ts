@@ -40,6 +40,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   const isLoading = ref(false);
   const error = ref<string | null>(null);
   const isExecuting = ref(false); // Verrou pour éviter les actions concurrentielles
+  let encounterEpoch = 0;
 
   /** La compétence armée, en attente d'une case. `null` = mode déplacement. */
   const selectedSkillKey = ref<string | null>(null);
@@ -154,7 +155,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
       (c) => c.x === x && c.y === y && c.combatant.status !== 'Defeated',
     ) ?? null;
 
-  function setCombat(next: TacticalCombatRuntimeDto) {
+  function installCombat(next: TacticalCombatRuntimeDto) {
     sidePlaybackBatch.value = null;
     combat.value = next;
     // Une compétence armée n'a plus de sens dès que le tour change de main.
@@ -164,7 +165,25 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     reachableCellsCache.value.clear();
   }
 
+  function invalidateEncounterActions() {
+    encounterEpoch += 1;
+    isExecuting.value = false;
+    isLoading.value = false;
+  }
+
+  function setCombat(next: TacticalCombatRuntimeDto) {
+    const stopPlayback = isExecuting.value || playback.isPlaying.value;
+    invalidateEncounterActions();
+    if (stopPlayback) playback.reset();
+    if (combat.value?.id !== next.id) {
+      logEntries.value = [];
+      error.value = null;
+    }
+    installCombat(next);
+  }
+
   function clearCombat() {
+    invalidateEncounterActions();
     playback.reset();
     sidePlaybackBatch.value = null;
     combat.value = null;
@@ -208,6 +227,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     // Si une action est déjà en cours, ignorer (O-004)
     if (isExecuting.value) return;
 
+    const epoch = encounterEpoch;
     isExecuting.value = true;
     isLoading.value = true;
     error.value = null;
@@ -219,7 +239,10 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
       if (!isSideCombat(before)) playback.pinBefore(before);
 
       const response = await action();
-      setCombat(response.combat);
+      // A late response can land after the player left the encounter. Do not revive
+      // its combat, journal or playback in the view for another encounter.
+      if (epoch !== encounterEpoch) return;
+      installCombat(response.combat);
       logEntries.value = [...logEntries.value, ...response.logEntries];
 
       if (isSideCombat(response.combat)) {
@@ -228,6 +251,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
         await playback.play(response.events ?? [], response.combat, () => performance.now());
       }
     } catch (caught) {
+      if (epoch !== encounterEpoch) return;
       playback.stop();
 
       // Le code HTTP accompagne le message : un refus du domaine (409) et une panne serveur
@@ -237,8 +261,11 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
         ? `[${caught.status}] ${caught.message}`
         : caught instanceof Error ? caught.message : String(caught);
     } finally {
-      isExecuting.value = false;
-      isLoading.value = false;
+      // The new encounter may already be sending its own action.
+      if (epoch === encounterEpoch) {
+        isExecuting.value = false;
+        isLoading.value = false;
+      }
     }
   }
 

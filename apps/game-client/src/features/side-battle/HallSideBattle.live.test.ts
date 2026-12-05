@@ -18,7 +18,7 @@ const command = (partial: Partial<LiveCommand>): LiveCommand => ({
   key: 'skill:hit', label: 'Assaut', description: 'Une attaque physique', action: 'strike',
   needsTarget: true, disabled: false, targetIds: [front], unavailableTargetIds: [back], ...partial,
 });
-function liveSetup() {
+function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const b = makeBattleFixture();
   const battle = shallowRef<Battle>({
     ...b, fighters: [
@@ -40,7 +40,10 @@ function liveSetup() {
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   bindings.apply.mockResolvedValue(undefined);
   bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, poseCue, apply: bindings.apply });
-  const view = mount(HallSideBattle, { props: { runId: 'live-run', motion: false, roomName: 'Hall réel' } });
+  const view = mount(HallSideBattle, {
+    props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
+    ...(attach && { attachTo: document.body }),
+  });
   return { view, battle, busy, terminal, error, enemyPreview, impactFeedback, poseCue };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
@@ -120,8 +123,38 @@ describe('combat de profil dans une traversée', () => {
     battle.value = { ...battle.value, outcome: 'defeat' };
     await flushPromises();
     expect(view.get('[role=status]').text()).toBe('Fuite réussie');
+    expect(view.find('.battle-verdict').exists()).toBe(false);
     await buttons(view, 'Continuer').trigger('click');
     expect(view.emitted('finished')).toEqual([['Escaped']]);
+    view.unmount();
+  });
+
+  it.each([
+    ['Completed', 'victory', 'Victoire'],
+    ['Failed', 'defeat', 'Défaite'],
+  ] as const)('shows a %s verdict only after playback, without leaving the combat automatically', async (status, result, title) => {
+    const {view, battle, busy, terminal} = liveSetup({ attach: true });
+    const stage = view.get('.stage').element;
+    busy.value = true;
+    terminal.value = status;
+    await flushPromises();
+    expect(view.find('.battle-verdict').exists()).toBe(false);
+
+    busy.value = false;
+    battle.value = { ...battle.value, outcome: result };
+    await flushPromises();
+    expect(view.get('dialog').attributes('data-result')).toBe(result);
+    expect(view.get('.battle-verdict [role=status]').text()).toBe(title);
+    expect(view.get('.stage').element).toBe(stage);
+    expect(view.find('.turn-menu').exists()).toBe(false);
+    expect(view.find('.top-controls').exists()).toBe(false);
+    expect(view.emitted('finished')).toBeUndefined();
+    const continueButton = view.get('.verdict-continue');
+    expect(document.activeElement).toBe(continueButton.element);
+    await view.get('dialog').trigger('cancel');
+    expect(view.emitted('finished')).toBeUndefined();
+    await continueButton.trigger('click');
+    expect(view.emitted('finished')).toEqual([[status]]);
     view.unmount();
   });
 

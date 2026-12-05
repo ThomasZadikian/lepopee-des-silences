@@ -117,6 +117,7 @@ function state(activeCombatantId: string | null = 'ally'): TacticalCombatRuntime
 }
 
 const responseFor = (combat: TacticalCombatRuntimeDto) => ({
+  run: {},
   combat,
   logEntries: [{
     occurredAtUtc: '2026-08-26T00:00:00Z',
@@ -132,7 +133,7 @@ const responseFor = (combat: TacticalCombatRuntimeDto) => ({
 describe('useTacticalCombatStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     playback.isPlaying.value = false;
   });
 
@@ -219,6 +220,59 @@ describe('useTacticalCombatStore', () => {
     finish(responseFor(state()));
     await Promise.all([first, ignored]);
     expect(store.isExecuting).toBe(false);
+  });
+
+  it('does not rehydrate a cleared profile fight from its pending API response', async () => {
+    const store = useTacticalCombatStore();
+    const old = { ...state(), id: 'old', mode: 'side' as const };
+    let respond!: (payload: ReturnType<typeof responseFor>) => void;
+    vi.mocked(combatApi.endTacticalTurn).mockReturnValueOnce(new Promise(resolve => { respond = resolve; }));
+    store.setCombat(old);
+    const pending = store.endTurn('old-run', 'ally');
+    expect(store.isExecuting).toBe(true);
+    store.clearCombat();
+    const flagsAfterClear = [store.isLoading, store.isExecuting];
+    respond(responseFor({ ...old, roundNumber: 2 }));
+    await pending;
+    expect(store.combat).toBeNull();
+    expect(flagsAfterClear).toEqual([false, false]);
+    expect(store.sidePlaybackBatch).toBeNull();
+    expect(store.logEntries).toEqual([]);
+  });
+
+  it.each(['response', 'error'])('ignores a replaced fight’s late %s without releasing the new action lock', async (outcome) => {
+    const store = useTacticalCombatStore();
+    const old = { ...state(), id: 'old', mode: 'side' as const };
+    const next = { ...state(), id: 'next', mode: 'side' as const };
+    let resolveOld!: (payload: ReturnType<typeof responseFor>) => void;
+    let rejectOld!: (error: Error) => void;
+    let resolveNext!: (payload: ReturnType<typeof responseFor>) => void;
+    const turn = vi.mocked(combatApi.endTacticalTurn);
+    turn.mockReturnValueOnce(new Promise((resolve, reject) => {
+      resolveOld = resolve;
+      rejectOld = reject;
+    })).mockReturnValueOnce(new Promise(resolve => { resolveNext = resolve; }));
+    store.setCombat(old);
+    const pending = store.endTurn('old-run', 'ally');
+    store.setCombat(next);
+    const current = store.endTurn('new-run', 'ally');
+    expect(turn).toHaveBeenCalledTimes(2);
+    if (outcome === 'response') resolveOld(responseFor({ ...old, roundNumber: 8 }));
+    else rejectOld(new HttpError('Refus de l’autre combat', 409, null));
+    await pending;
+    expect(store.isExecuting).toBe(true);
+    expect(store.isLoading).toBe(true);
+    expect(store.error).toBeNull();
+    expect(store.combat?.id).toBe('next');
+    expect(store.sidePlaybackBatch).toBeNull();
+    expect(store.logEntries).toEqual([]);
+    resolveNext(responseFor({ ...next, roundNumber: 2 }));
+    await current;
+    expect(store.combat).toMatchObject({ id: 'next', roundNumber: 2 });
+    expect(store.sidePlaybackBatch?.after.id).toBe('next');
+    expect(store.logEntries).toHaveLength(1);
+    expect(store.isExecuting).toBe(false);
+    expect(store.isLoading).toBe(false);
   });
 
   it('surfaces typed and generic failures and resets transient state', async () => {
