@@ -125,10 +125,17 @@ describe('adaptateur du combat de profil en jeu', () => {
     await ui.apply('pass');
     expect(ui.terminal.value).toBeNull();
     expect(ui.battle.value.fighters[0]!.hp).toBe(10);
-    expect(ui.enemyPreview.value).toEqual({ actorId: 'e1', label: 'Griffe', targetId: 'ally1' });
-    await vi.advanceTimersByTimeAsync(899);
-    expect(ui.busy.value).toBe(true);
+    expect(ui.enemyPreview.value).toEqual({
+      actorId: 'e1', label: 'Griffe', targetId: 'ally1', options: ['Griffe'], cursor: 0, locked: true,
+    });
+    await vi.advanceTimersByTimeAsync(1149);
+    expect(ui.battle.value.fighters[0]!.hp).toBe(10);
     await vi.advanceTimersByTimeAsync(1);
+    expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.battle.value.fighters[0]!.hp).toBe(0);
+    expect(ui.terminal.value).toBeNull();
+    expect(ui.impactFeedback.value?.targets).toEqual([{ targetId: 'ally1', labels: [{ kind: 'damage', text: '−10 PV' }] }]);
+    await vi.advanceTimersByTimeAsync(720);
     expect(ui.terminal.value).toBe('Failed');
     expect(ui.battle.value.outcome).toBe('defeat');
     expect(ui.battle.value.fighters[0]!.hp).toBe(0);
@@ -177,11 +184,13 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.enemyPreview.value).toEqual({ actorId: 'e2', label: 'Se déplace : Milieu' });
     expect(ui.battle.value.fighters.find(f => f.id === 'e2')?.rank).toBe('back');
     expect(ui.battle.value.fighters.find(f => f.id === 'ally1')?.hp).toBe(10);
-    await vi.advanceTimersByTimeAsync(900);
-    expect(ui.enemyPreview.value).toEqual({ actorId: 'e1', label: 'Griffe', targetId: 'ally1' });
+    await vi.advanceTimersByTimeAsync(1150);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', label: 'Griffe', targetId: 'ally1', locked: true });
     expect(ui.battle.value.fighters.find(f => f.id === 'e2')?.rank).toBe('middle');
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(1150);
     expect(ui.battle.value.fighters.find(f => f.id === 'ally1')?.hp).toBe(6);
+    expect(ui.busy.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(720);
     expect(ui.busy.value).toBe(false);
   });
 
@@ -206,8 +215,42 @@ describe('adaptateur du combat de profil en jeu', () => {
     scope = effectScope();
     const still = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     expect(still.enemyPreview.value).toMatchObject({ cursor: 2, locked: true });
-    await vi.advanceTimersByTimeAsync(900);
+    await vi.advanceTimersByTimeAsync(1150);
     expect(still.enemyPreview.value).toBeNull();
+  });
+
+  it('shows authoritative impacts on every affected unit without animations, including guard, misses and immunities', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    const after = state();
+    after.enemies[0]!.combatant.currentVitality = 6;
+    after.allies[1] = unit('ally2', 'Player', 'middle', 1, 2, 4);
+    const impacts = [
+      { combatantId: 'e1', x: 4, y: 0, vitalityDelta: 4, defeated: false, missed: false, guardAbsorbed: 3 },
+      { combatantId: 'e2', x: 6, y: 1, vitalityDelta: 0, defeated: false, missed: true },
+      { combatantId: 'ally2', x: 2, y: 1, vitalityDelta: -4, defeated: false, missed: false },
+      { combatantId: 'ally1', x: 1, y: 0, vitalityDelta: 0, defeated: false, missed: false, effectiveness: 'Immune' as const },
+    ];
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'strike', skillName: 'Frappe', targetX: 4, targetY: 0, impacts }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.impactFeedback.value?.targets).toEqual([
+      { targetId: 'e1', labels: [{ kind: 'damage', text: '−4 PV' }, { kind: 'guard', text: '3 absorbés' }] },
+      { targetId: 'e2', labels: [{ kind: 'miss', text: 'Raté' }] },
+      { targetId: 'ally2', labels: [{ kind: 'heal', text: '+4 PV' }] },
+      { targetId: 'ally1', labels: [{ kind: 'immune', text: 'Immunisé' }] },
+    ]);
+    await vi.advanceTimersByTimeAsync(719);
+    expect(ui.impactFeedback.value).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.impactFeedback.value).toBeNull();
+    expect(ui.battle.value.last?.message).toContain('e1 : −4 PV, 3 absorbés');
+    expect(ui.battle.value.last?.message).toContain('ally2 : +4 PV');
+    expect(ui.busy.value).toBe(false);
   });
 
   it('restores tactical initiative and rank after reload without an invented active enemy', async () => {

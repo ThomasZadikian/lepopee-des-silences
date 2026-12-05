@@ -4,7 +4,7 @@ import { ref, shallowRef } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import { createHallBattle, type Battle } from './battle';
-import type { LiveCommand } from './liveBattle';
+import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
@@ -34,11 +34,12 @@ function liveSetup() {
     command({ key: 'skill:sacrifice', label: 'Sacrifice', vitalitySacrifice: 4, requiresVitalityConfirmation: true }),
   ]);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
-  const enemyPreview = ref<{actorId:string; label:string; targetId?:string}|null>(null);
+  const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
+  const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, apply: bindings.apply });
   const view = mount(HallSideBattle, { props: { runId: 'live-run', motion: false, roomName: 'Hall réel' } });
-  return { view, battle, busy, terminal, error, enemyPreview };
+  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -94,9 +95,11 @@ describe('combat de profil dans une traversée', () => {
   it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
     const {view, battle, enemyPreview, terminal} = liveSetup();
     battle.value = { ...battle.value, cursor: 1 };
-    enemyPreview.value = { actorId: front, label: 'Charge', targetId: ally };
+    enemyPreview.value = { actorId: front, label: 'Charge', targetId: ally, options: ['Charge'], cursor: 0, locked: true };
     await flushPromises();
-    expect(view.get('.enemy-choice').text()).toContain('Charge');
+    expect(view.get('.enemy-choice').text()).toContain('Sort choisi : Charge');
+    expect(view.get('.enemy-choice').text()).toContain('Cible : Élise');
+    expect(view.get('.enemy-options [aria-current="true"]').text()).toBe('Charge');
     expect(view.find('.trajectory').exists()).toBe(true);
     expect(view.find('.turn-buttons').exists()).toBe(false);
     enemyPreview.value = null;
@@ -106,6 +109,22 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('[role=status]').text()).toBe('Fuite réussie');
     await buttons(view, 'Continuer').trigger('click');
     expect(view.emitted('finished')).toEqual([['Escaped']]);
+    view.unmount();
+  });
+
+  it('renders independent damage and healing at their actual targets in reduced motion', async () => {
+    const {view, impactFeedback} = liveSetup();
+    impactFeedback.value = { id: 1, targets: [
+      { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
+      { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
+    ] };
+    await flushPromises();
+    expect(view.get('dialog').classes()).toContain('still');
+    expect(view.get(`[data-impact-target="${front}"]`).text()).toBe('−8 PV');
+    expect(view.get(`[data-impact-target="${ally}"]`).text()).toBe('+3 PV');
+    impactFeedback.value = null;
+    await flushPromises();
+    expect(view.find('.live-impact').exists()).toBe(false);
     view.unmount();
   });
 

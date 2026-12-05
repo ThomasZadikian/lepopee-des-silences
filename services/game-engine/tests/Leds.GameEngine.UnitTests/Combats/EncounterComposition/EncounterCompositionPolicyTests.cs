@@ -146,6 +146,113 @@ public sealed class EncounterCompositionPolicyTests
             RoomKey: roomKey);
     }
 
+    [Fact]
+    public void InfiniteWay_RollsOneToThreeDistinctResidentsDeterministically()
+    {
+        const string hall = "room.halldentree";
+        CatalogEnemyDefinition[] enemies =
+        [
+            FragileEnemy with { BoundRoomKeys = [hall] },
+            GuardEnemy with { BoundRoomKeys = [hall] },
+            SupportEnemy with { BoundRoomKeys = [hall] },
+            SkirmisherEnemy with { BoundRoomKeys = ["room.couloirs"] },
+            DisruptorEnemy,
+            HighDifficultyEnemy with { BoundRoomKeys = [hall], MinRiskLevel = 1 }
+        ];
+        var counts = new HashSet<int>();
+        var compositions = new HashSet<string>();
+        var runId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        for (var index = 1; index <= 60; index++)
+        {
+            var roll = new InfiniteWayEncounterRoll(
+                "a fixed seed", runId, new Guid(index, 0, 0, new byte[8]));
+            var context = CreateContext(1, enemies: enemies, roomKey: hall) with { InfiniteWayRoll = roll };
+            var result = Policy.Compose(context);
+            var selection = result.SelectedEnemies.Select(e => e.Key).ToArray();
+
+            result.EnemyCount.Should().BeInRange(1, 3).And.Be(result.SelectedEnemies.Count);
+            result.SelectedEnemies.Should().OnlyContain(e =>
+                e.Key == FragileEnemy.Key || e.Key == GuardEnemy.Key || e.Key == SupportEnemy.Key);
+            selection.Should().OnlyHaveUniqueItems();
+            Policy.Compose(context with { AvailableEnemies = enemies.Reverse().ToArray() })
+                .SelectedEnemies.Select(e => e.Key).Should().Equal(selection);
+            counts.Add(result.EnemyCount);
+            compositions.Add(string.Join(",", selection));
+        }
+
+        counts.Should().BeEquivalentTo(new[] { 1, 2, 3 });
+        compositions.Count.Should().BeGreaterThan(3);
+    }
+
+    [Fact]
+    public void InfiniteWay_PrefersNearestRiskResidentEvenWithoutItsLegacyScaffold()
+    {
+        const string room = "room.laboratoire";
+        var resident = GuardEnemy with { BoundRoomKeys = [room], MinRiskLevel = 3, MaxRiskLevel = 4 };
+        var farther = SupportEnemy with { BoundRoomKeys = [room], MinRiskLevel = 5, MaxRiskLevel = 5 };
+        var context = CreateContext(1, enemies: [resident, farther, FragileEnemy], roomKey: room) with
+        {
+            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
+        };
+
+        var result = Policy.Compose(context);
+        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key == resident.Key);
+    }
+
+    [Fact]
+    public void InfiniteWay_WithoutResidentsUsesOnlyCompatibleUnboundEnemies()
+    {
+        var compatible = GuardEnemy with { CompatibleRoomTypes = ["Threshold"] };
+        var elsewhere = SupportEnemy with { BoundRoomKeys = ["room.other"] };
+        var incompatible = FragileEnemy with { CompatibleRoomTypes = ["Fear"] };
+        var dummy = SkirmisherEnemy with { Tags = ["training-dummy"] };
+        var context = CreateContext(1, enemies: [compatible, elsewhere, incompatible, dummy], roomKey: "room.hall") with
+        {
+            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
+        };
+
+        var result = Policy.Compose(context);
+        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key == compatible.Key);
+        var blocked = () => Policy.Compose(context with { AvailableEnemies = [elsewhere, incompatible, dummy] });
+        blocked.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void InfiniteWay_UsesWanderingEchoesWhenTheRoomHasNoCompatiblePool()
+    {
+        var wandering = FragileEnemy with { Tags = ["echos-d-emotions"], CompatibleRoomTypes = ["Memory"] };
+        var localToAnotherRoom = SupportEnemy with
+        {
+            BoundRoomKeys = ["room.feelings"],
+            Tags = ["echos-d-emotions"],
+            CompatibleRoomTypes = ["Silence"]
+        };
+        var context = CreateContext(1, enemies: [wandering, localToAnotherRoom], roomKey: "room.faille") with
+        {
+            RoomType = "Silence",
+            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
+        };
+
+        Policy.Compose(context).SelectedEnemies.Should().NotBeEmpty().And
+            .OnlyContain(enemy => enemy.Key == wandering.Key);
+    }
+
+    [Theory]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public void InfiniteWay_PreservesThePreferredEnemyForSpecialNonBossNodes(string encounterType)
+    {
+        const string room = "room.hall";
+        var featured = TaggedEliteEnemy with { BoundRoomKeys = [room], Rarity = "Rare" };
+        var context = CreateContext(3, encounterType, enemies: [featured, FragileEnemy with { BoundRoomKeys = [room] }],
+            roomKey: room) with { InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty) };
+
+        var result = Policy.Compose(context);
+        result.PreferredEnemyKey.Should().Be(featured.Key);
+        result.SelectedEnemies.First().Key.Should().Be(featured.Key);
+        result.EnemyCount.Should().BeInRange(1, 3);
+    }
+
     // --- Validation ---
 
     [Fact]

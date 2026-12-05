@@ -333,16 +333,6 @@ watch([battle, motionEnabled], ([state, motion], _previous, onCleanup) => {
     timers.push(window.setTimeout(() => act('enemy'), confirmedReadMs + (scans ? 2 * scanIntervalMs : 0)));
     onCleanup(() => timers.forEach(timer => window.clearTimeout(timer)));
   }
-  if (isLive.value) {
-    const last = state.last;
-    if (motion && last && last !== _previous?.[0]?.last && last.action !== 'move' && last.action !== 'pass') {
-      const before = _previous?.[0]?.fighters.find(f => f.id === last.target)?.hp;
-      const after = state.fighters.find(f => f.id === last.target)?.hp;
-      if (before != null && after != null && before !== after) effect.value = {
-        id: ++effectId, actor: last.actor, target: last.target, kind: last.action, damage: before - after,
-      };
-    }
-  }
   try { scene?.update(state, motion); } catch { releaseScene(); }
 });
 watch(unavailableIds, ids => {
@@ -389,7 +379,6 @@ onBeforeUnmount(() => {
         <circle cx="785" cy="144" r="106" fill="#ffe2a5" opacity=".8" />
         <path v-for="(colour,i) in ['#ffe296','#f29680','#d876a6','#a5dccc','#74cdd2','#ffbd97']" :key="colour"
           d="M785 144 L785 46 A98 98 0 0 1 870 95Z" :fill="colour" :transform="`rotate(${i*60} 785 144)`" />
-        <g fill="#e89576"><path d="M820 470h98l-34 19H792Z"/><path d="M562 545h98l-34 15H534Z"/></g>
       </svg>
       <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <line v-for="lane in lanes" :key="lane.side + lane.rank" :data-rank="lane.rank"
@@ -458,6 +447,14 @@ onBeforeUnmount(() => {
           <span v-if="preview?.protected && threat?.target === fighter.id">⬡</span>
         </span>
       </template>
+      <template v-if="live?.impactFeedback.value">
+        <div v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
+          v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
+          :style="{ left: `${points[impact.targetId]?.x}%`, top: `${((points[impact.targetId]?.y ?? 0) + (points[impact.targetId]?.feet ?? 0)) / 2}%` }"
+          aria-hidden="true">
+          <b v-for="label in impact.labels" :key="label.kind" :class="label.kind">{{ label.text }}</b>
+        </div>
+      </template>
       <div v-if="effect && points[effect.target]" :key="effect.id" class="impact" :class="effect.kind"
         :style="{ animationDuration: `${actionDuration}ms`, left: `${points[effect.target]?.x}%`, top: `${((points[effect.target]?.y ?? 0) + (points[effect.target]?.feet ?? 0)) / 2}%` }"
         aria-hidden="true" @animationend="effect = undefined">
@@ -524,10 +521,12 @@ onBeforeUnmount(() => {
             :aria-current="announcement.locked && announcement.cursor === index ? 'true' : undefined">{{ option }}</li>
         </ul>
         <div class="enemy-choice" aria-live="polite">
-          <template v-if="announcement.locked !== false">◈ {{ announcement.label }}
-            <template v-if="announcement.targetId"> · {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
+          <template v-if="announcement.locked === false">{{ actor.name }} choisit son sort…</template>
+          <template v-else>
+            <template v-if="!announcement.options?.length">{{ announcement.label }}</template>
+            <template v-else>Sort choisi : {{ announcement.label }}</template>
+            <template v-if="announcement.targetId && announcement.targetId !== actor.id"> · Cible : {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
           </template>
-          <template v-else>{{ actor.name }} jauge le groupe…</template>
         </div>
       </template>
       <template v-else-if="actor.side === 'ally'">
@@ -707,6 +706,15 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   background:radial-gradient(circle,#fff6c442,transparent 71%); font-size:clamp(20px,3vw,34px); text-shadow:0 2px 6px #051423 }
 .impact.cover { border:2px solid #6cffdf; box-shadow:0 0 18px #65ffde; color:#98ffea }
 .impact.interrupt { color:#f6cbff; box-shadow:0 0 23px #d077ff; border:2px solid #d88df8 }
+.live-impact { position:absolute; z-index:4; pointer-events:none; transform:translate(-50%,-50%);
+  display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
+  font-variant-numeric:tabular-nums; color:#fff1b8; }
+.live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
+.live-impact .damage { color:#ffd0c8 }
+.live-impact .heal { color:#9cf4c5 }
+.live-impact :is(.miss,.immune) { color:#e4dcff }
+.side-battle:not(.still) .live-impact { animation:live-impact-rise 620ms ease-out both }
+@keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
 @keyframes impact-rise { 0%,46% { opacity:0; translate:0 8px; scale:.76 } 56% { opacity:1 } 100% { opacity:0; translate:0 -26px; scale:1.28 } }
 .hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
 .commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
@@ -780,7 +788,7 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .side-battle:not(.still) .targets { animation:turn-reveal 135ms ease-out both }
 @keyframes turn-pulse { 50% { opacity:.36; scale:.9 } }
 @keyframes turn-reveal { from { opacity:0; translate:-5px 4px } }
-@media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets { animation:none } }
+@media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets,.side-battle .live-impact { animation:none } }
 .intent { background:#0b293dfa; border:1px solid var(--coral); border-right:4px solid var(--coral);
   border-radius:8px; padding:8px 13px; min-width:170px; color:#ffe7c0 }
 .intent.protected,.intent.weakened { border-color:var(--gold) }

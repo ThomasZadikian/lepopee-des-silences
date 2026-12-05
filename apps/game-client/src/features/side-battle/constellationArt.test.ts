@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InstancedMesh, Mesh, Vector3 } from 'three';
+import { BoxGeometry, InstancedMesh, Mesh, Vector3 } from 'three';
 import { makeConstellationArt } from './constellationArt';
 import { createHallBattle } from './battle';
 import { fighterPosition } from './formation';
@@ -23,6 +23,14 @@ describe('géométrie de Constellation', () => {
     art.dispose();
     expect(geometry).toHaveBeenCalledOnce();
     expect(floorDisposal).toHaveBeenCalledOnce();
+  });
+  it('leaves the arena floor clear of raised decorative pieces', () => {
+    const art = makeConstellationArt();
+    const hall = art.hall();
+    const floorDetail = hall.children.filter(part => part instanceof Mesh && !(part instanceof InstancedMesh) && part.geometry instanceof BoxGeometry
+      && Math.abs(part.position.x) < 4 && Math.abs(part.position.z) < 3 && part.position.y >= 0);
+    expect(floorDetail).toEqual([]);
+    art.dispose();
   });
   it('places each ally on the left and the enemy on the other side', () => {
     const { fighters } = createHallBattle();

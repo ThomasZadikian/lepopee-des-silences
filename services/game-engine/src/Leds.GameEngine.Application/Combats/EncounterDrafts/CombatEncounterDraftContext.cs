@@ -17,4 +17,5 @@ public sealed record CombatEncounterDraftContext(
     PalaceRoomState PalaceRoomState = PalaceRoomState.Neutral,
     string? RoomClimate = null,
     IReadOnlyCollection<CombatEncounterDraftAlly>? PartyAllies = null,
-    string? RoomKey = null);
+    string? RoomKey = null,
+    string? InfiniteWayEncounterSeed = null);

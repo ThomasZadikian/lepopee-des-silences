@@ -264,12 +264,33 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.Outcome.Description.Should().NotBeNullOrWhiteSpace();
     }
 
-    [Fact]
-    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent()
+    [Theory]
+    [InlineData(false, RunMode.Normal)]
+    [InlineData(true, RunMode.Normal)]
+    [InlineData(true, RunMode.DeveloperSandbox)]
+    [InlineData(true, RunMode.DeveloperMapPlaytest)]
+    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(bool infiniteWay, RunMode mode)
     {
-        var run = TestGameEngineFactory.CreateRun(NodeEventType.Combat);
-        var selectedNode = run.CurrentRoom.AvailableNodes.First();
-        TestGameEngineFactory.EnterNode(run, selectedNode);
+        Run run;
+        MapNode selectedNode;
+        if (infiniteWay)
+        {
+            selectedNode = TestGameEngineFactory.CreateMapNode(row: 0, lane: 1);
+            var room = Room.Create(0, RoomType.Memory, PalaceRoomState.Neutral, "Welcome",
+                null, [selectedNode], 4, 4, 0, 0, 0, Room.InfiniteWayLayout, "1");
+            room.AttachCatalogBinding(new CatalogRoomBinding(
+                "room.halldentree", "Hall", null, null, null, null, null, false));
+            run = Run.StartNew(Guid.NewGuid(), "infinite-way-seed", "gen-test", "markov-test",
+                room, DateTimeOffset.UtcNow, mode: mode,
+                emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+            run.EnterGridNode(selectedNode.Id.Value);
+        }
+        else
+        {
+            run = TestGameEngineFactory.CreateRun(NodeEventType.Combat);
+            selectedNode = run.CurrentRoom.AvailableNodes.First();
+            TestGameEngineFactory.EnterNode(run, selectedNode);
+        }
 
         var repository = new Mock<IRunRepository>();
         repository
@@ -349,6 +370,14 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.EncounterDraft.Allies.Should().NotBeEmpty();
         response.EncounterDraft.Enemies.Should().Contain(e =>
             e.EnemyKey == "enemy.threshold.doubt-fragment");
+
+        var expectedRoomKey = infiniteWay && mode != RunMode.DeveloperMapPlaytest ? "room.halldentree" : null;
+        var expectedSeed = infiniteWay && mode == RunMode.Normal ? run.Seed : null;
+        draftGenerator.Verify(generator => generator.GenerateAsync(
+            It.Is<CombatEncounterDraftContext>(context => context.RoomKey == expectedRoomKey
+                && context.InfiniteWayEncounterSeed == expectedSeed
+                && context.NodeId == selectedNode.Id.Value),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

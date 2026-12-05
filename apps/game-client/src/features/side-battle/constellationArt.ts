@@ -136,11 +136,6 @@ export function makeConstellationArt() {
       g.add(floor);
       instances.push(floor);
     }
-    for (let i = 0; i < 12; i++) {
-      const colors = ['#f69d7f', '#f7d38a', '#70d4bf', '#c4a4dc'];
-      part(g, 'box', colors[i % 4]!, [3.8 - i * .59, .005, 1.4 - i * .34], [.91, .008, .29], 0, true)
-        .rotation.y = .29;
-    }
     for (const [z, y, interval, ivory] of [[-8.8, 0, 2.25, '#9ccdc4'], [-5.9, 0, 2.82, '#f2ddb2']] as const) {
       for (let index = -8; index <= 8; index++) {
         const x = (index + (z < -7 ? .42 : 0)) * interval;

@@ -14,4 +14,7 @@ public sealed record EncounterCompositionContext(
     IReadOnlyCollection<ActivePalaceLaw>? ActivePalaceLaws = null,
     PalaceRoomState PalaceRoomState = PalaceRoomState.Neutral,
     string? RoomClimate = null,
-    string? RoomKey = null);
+    string? RoomKey = null,
+    InfiniteWayEncounterRoll? InfiniteWayRoll = null);
+
+public sealed record InfiniteWayEncounterRoll(string Seed, Guid RunId, Guid NodeId);

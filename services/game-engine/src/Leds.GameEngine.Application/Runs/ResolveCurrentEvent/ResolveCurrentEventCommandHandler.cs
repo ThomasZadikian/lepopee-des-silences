@@ -432,7 +432,9 @@ public sealed class ResolveCurrentEventCommandHandler
             PalaceRoomState: room.PalaceState,
             RoomClimate: ResolveActiveClimate(run, room),
             PartyAllies: BuildPartyAllies(run),
-            RoomKey: isMapPlaytest ? null : room.CatalogBinding?.Key);
+            RoomKey: isMapPlaytest ? null : room.CatalogBinding?.Key,
+            InfiniteWayEncounterSeed: run.Mode == RunMode.Normal && room.UsesInfiniteWay
+                && encounterType is "Combat" or "Elite" or "Rare" ? run.Seed : null);
 
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
         // Keep the real Catalog stats/abilities and standard combat path, but use one

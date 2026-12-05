@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 
@@ -64,6 +65,9 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         }
 
         var budget = CalculateBudget(context);
+        if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
+            return ComposeInfiniteWay(context, roll, budget);
+
         var eligible = FilterEligibleEnemies(context);
 
         if (eligible.Count == 0)
@@ -94,6 +98,82 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             EnemyCount: selected.Count,
             SelectedEnemies: selected,
             PreferredEnemyKey: preferredEnemyKey);
+    }
+
+    private static EncounterCompositionResult ComposeInfiniteWay(
+        EncounterCompositionContext context, InfiniteWayEncounterRoll roll, int budget)
+    {
+        var regular = context.AvailableEnemies
+            .Where(enemy => !string.Equals(enemy.Archetype, "Boss", StringComparison.OrdinalIgnoreCase)
+                && !enemy.Tags.Contains("boss", StringComparer.OrdinalIgnoreCase)
+                && !enemy.Tags.Contains("training-dummy", StringComparer.OrdinalIgnoreCase))
+            .ToArray();
+
+        // Exact Bestiaire bindings take precedence over a coarse scaffold (e.g. Memory
+        // shared by several different rooms). Only enemies WITHOUT links can be fallback.
+        var residents = regular.Where(enemy => IsPreciselyBoundToRoom(enemy, context.RoomKey)).ToArray();
+        if (residents.Length == 0)
+        {
+            var unbound = regular.Where(enemy => enemy.BoundRoomKeys is not { Count: > 0 }).ToArray();
+            residents = unbound.Where(enemy =>
+                enemy.CompatibleRoomTypes.Contains(context.RoomType, StringComparer.OrdinalIgnoreCase)
+                || enemy.CompatibleRoomTypes.Contains("Any", StringComparer.OrdinalIgnoreCase)).ToArray();
+
+            // Some rooms (e.g. La faille) have neither an exact binding nor a
+            // compatible local pool. Wandering echoes/neutral foes are safe across
+            // rooms; a creature with any authored room restriction never is.
+            if (residents.Length == 0)
+                residents = unbound.Where(enemy =>
+                    enemy.Tags.Contains("echos-d-emotions", StringComparer.OrdinalIgnoreCase)
+                    || string.Equals(enemy.Registre, "neutral", StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+
+        if (residents.Length == 0)
+            throw new DomainException("No compatible enemy definitions were found for encounter composition.");
+
+        // Risk still controls scaling. If no authored resident covers this tier, use
+        // the nearest resident tier rather than importing another room's creatures.
+        int RiskDistance(CatalogEnemyDefinition enemy) => Math.Max(
+            0, Math.Max(enemy.MinRiskLevel - context.RiskLevel, context.RiskLevel - enemy.MaxRiskLevel));
+        var nearest = residents.Min(RiskDistance);
+        var pool = residents.Where(enemy => RiskDistance(enemy) == nearest)
+            .OrderBy(enemy => enemy.Key, StringComparer.Ordinal)
+            .ToArray();
+
+        const int stream = 3000;
+        decimal Sample(int offset) =>
+            DeterministicSampler.NextUnitInterval(roll.Seed, roll.RunId, roll.NodeId, stream + offset);
+
+        // Roll the count independently of the catalog response order and the old
+        // grid budget, including at the first floor. Enemies are weakened by the
+        // existing per-group multiplier downstream.
+        var count = 1 + Math.Min(2, (int)(Sample(0) * 3m));
+        var candidates = pool.Select((enemy, index) => (Enemy: enemy, Order: Sample(index + 1)))
+            .OrderBy(candidate => candidate.Order)
+            .ThenBy(candidate => candidate.Enemy.Key, StringComparer.Ordinal)
+            .Select(candidate => candidate.Enemy)
+            .ToArray();
+
+        CatalogEnemyDefinition? preferred = context.EncounterType switch
+        {
+            "Elite" => candidates
+                .OrderByDescending(enemy => enemy.Tags.Contains("elite", StringComparer.OrdinalIgnoreCase)
+                    || string.Equals(enemy.Archetype, "Elite", StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(enemy => enemy.BaseDifficulty)
+                .First(),
+            "Rare" => candidates.FirstOrDefault(enemy =>
+                string.Equals(enemy.Rarity, "Rare", StringComparison.OrdinalIgnoreCase)),
+            _ => null,
+        };
+        var order = preferred is null ? candidates : candidates
+            .OrderByDescending(enemy => enemy == preferred)
+            .ThenByDescending(enemy => context.EncounterType == "Elite" && enemy.BaseDifficulty < preferred.BaseDifficulty)
+            .ToArray();
+
+        // Prefer distinct creatures. Rooms with one or two defined residents can
+        // still roll three opponents, reusing local definitions as separate instances.
+        var selected = Enumerable.Range(0, count).Select(i => order[i % order.Length]).ToArray();
+        return new EncounterCompositionResult(budget, selected.Length, selected, preferred?.Key);
     }
 
     private static int CalculateBudget(EncounterCompositionContext context)

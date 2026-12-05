@@ -10,7 +10,7 @@ namespace Leds.GameEngine.UnitTests.Common;
 
 public sealed class StubCatalogContentGateway : ICatalogContentGateway
 {
-    public IReadOnlyCollection<CatalogEnemyDefinition> ActiveEnemyDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogEnemyDefinition> ActiveEnemyDefinitions { get; set; } = EnemyDefinitions.Values.ToArray();
 
     public Task<IReadOnlyCollection<CatalogEnemyDefinition>> ListActiveEnemyDefinitionsAsync(
         CancellationToken cancellationToken = default) =>

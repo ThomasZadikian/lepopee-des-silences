@@ -36,8 +36,11 @@ type Announcement = {
   options?: string[]; locked?: boolean; cursor?: number;
 };
 
-const liveAnimationMs = actionDuration;
-const enemyReadMs = 900;
+type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune';
+type ImpactLabel = { kind: ImpactKind; text: string };
+type ImpactFeedback = { targetId: string; labels: ImpactLabel[] };
+const impactReadMs = 720;
+const enemyReadMs = 1150;
 const enemyScanMs = 500;
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
@@ -156,6 +159,31 @@ function eventTarget(event: TacticalCombatEventDto, state: Snapshot): string | u
   return event.targetId ?? center?.id ?? event.impacts[0]?.combatantId;
 }
 
+// The server reports actual HP lost (after guard, resistance, etc.), not the
+// attack's estimated power. Keep separate effects when a single beat hits several
+// units or it resolves a mix of periodic healing and damage.
+function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
+  const targets = new Map<string, { damage: number; heal: number; guard: number; missed: boolean; immune: boolean }>();
+  for (const impact of event.impacts) {
+    const entry = targets.get(impact.combatantId) ?? { damage: 0, heal: 0, guard: 0, missed: false, immune: false };
+    entry.damage += Math.max(0, impact.vitalityDelta);
+    entry.heal += Math.max(0, -impact.vitalityDelta);
+    entry.guard += impact.guardAbsorbed ?? 0;
+    entry.missed ||= impact.missed;
+    entry.immune ||= impact.effectiveness === 'Immune';
+    targets.set(impact.combatantId, entry);
+  }
+  return [...targets].flatMap(([targetId, entry]) => {
+    const labels: ImpactLabel[] = [];
+    if (entry.damage) labels.push({ kind: 'damage', text: `−${entry.damage} PV` });
+    if (entry.heal) labels.push({ kind: 'heal', text: `+${entry.heal} PV` });
+    if (entry.guard) labels.push({ kind: 'guard', text: `${entry.guard} absorbés` });
+    if (entry.missed) labels.push({ kind: 'miss', text: 'Raté' });
+    if (entry.immune) labels.push({ kind: 'immune', text: 'Immunisé' });
+    return labels.length ? [{ targetId, labels }] : [];
+  });
+}
+
 export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
   if (batch.before) return projectCombat(batch.before);
   const end = projectCombat(batch.after);
@@ -188,6 +216,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const store = useTacticalCombatStore();
   const replay = shallowRef<Snapshot | null>(null);
   const enemyPreview = shallowRef<Announcement | null>(null);
+  const impactFeedback = shallowRef<{ id: number; targets: ImpactFeedback[] } | null>(null);
+  let impactId = 0;
   const last = shallowRef<Battle['last']>(null);
   const live = computed(() => runId() && isSideCombat(store.combat) ? store.combat : null);
   const busy = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
@@ -214,7 +244,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
-    replay.value = enemyPreview.value = null;
+    replay.value = enemyPreview.value = impactFeedback.value = null;
     if (!activeRun || !batch) {
       last.value = null;
       return;
@@ -237,7 +267,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         if (actor.side === 'enemy' && event.kind !== 'Tick') {
           replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
-          const options = [...new Set([...(event.options ?? []).filter(option => option && option !== label).slice(0, 2), label])];
+          const options = event.kind === 'Skill'
+            ? [...[...new Set((event.options ?? []).filter(option => option && option !== label))].slice(0, 2), label]
+            : [];
           if (options.length > 1 && motionEnabled()) {
             for (let cursor = 0; cursor < options.length - 1; cursor++) {
               if (!motionEnabled()) break;
@@ -248,7 +280,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
           enemyPreview.value = {
             actorId: actor.id, label, ...(targetId && { targetId }),
-            ...(options.length > 1 && { options, cursor: options.length - 1, locked: true }),
+            ...(options.length > 0 && { options, cursor: options.length - 1, locked: true }),
           };
           await wait(enemyReadMs);
           if (cancelled) return;
@@ -257,18 +289,25 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
           : event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed || (impact.guardAbsorbed ?? 0) > 0)
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
+        enemyPreview.value = null;
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
-        last.value = { actor: actor.id, target, action,
-          message: target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}` };
+        const impacts = describeImpacts(event);
+        const summary = impacts.map(({ targetId, labels }) => {
+          const name = previous.fighters.find(unit => unit.id === targetId)?.name;
+          return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
+        }).join(' · ');
+        const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
+        last.value = { actor: actor.id, target, action, message: summary ? `${actionText} · ${summary}` : actionText };
         replay.value = settleEvent(replay.value, event, batch.after);
-        if (motionEnabled()) {
-          await wait(liveAnimationMs);
+
+        if (impacts.length) impactFeedback.value = { id: ++impactId, targets: impacts };
+        const dwellMs = impacts.length ? impactReadMs : motionEnabled() ? actionDuration : 0;
+        if (dwellMs) {
+          await wait(dwellMs);
           if (cancelled) return;
         }
-        enemyPreview.value = null;
+        impactFeedback.value = null;
       }
-      // Preserve action identity so switching to the settled server snapshot does not replay the final pose.
-      if (last.value && message()) last.value.message = message()!;
       replay.value = null;
     })();
   }, { immediate: true });
@@ -298,5 +337,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     else if (key.startsWith('item:')) await store.useItemAt(id, key.slice('item:'.length), target.x, target.y, target.combatant.id, actor.combatant.id);
   }
 
-  return { battle, commands, busy, error, enemyPreview, terminal, apply };
+  return { battle, commands, busy, error, enemyPreview, impactFeedback, terminal, apply };
 }

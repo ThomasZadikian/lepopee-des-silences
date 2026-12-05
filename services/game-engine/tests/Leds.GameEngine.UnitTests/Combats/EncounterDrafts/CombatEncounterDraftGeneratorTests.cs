@@ -179,6 +179,35 @@ public sealed class CombatEncounterDraftGeneratorTests
     }
 
     [Fact]
+    public async Task GenerateAsync_InfiniteWayUsesExactRoomResidentsBeforeCoarseCatalogFilters()
+    {
+        const string room = "room.couloirs";
+        var resident = ResistanceInterieure with
+        {
+            CompatibleRoomTypes = ["Memory"],
+            BoundRoomKeys = [room],
+            MinRiskLevel = 3
+        };
+        var gateway = CreateGatewayWithSkills([FragmentDoute]);
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([FragmentDoute, resident]);
+
+        var policy = new Mock<IEncounterCompositionPolicy>();
+        var realPolicy = new Leds.GameEngine.Infrastructure.Combats.EncounterComposition.EncounterCompositionPolicy();
+        policy.Setup(p => p.Compose(It.IsAny<EncounterCompositionContext>()))
+            .Returns((EncounterCompositionContext context) => realPolicy.Compose(context));
+
+        var draft = await CreateGenerator(gateway, policy).GenerateAsync(
+            DefaultContext with { RoomKey = room, InfiniteWayEncounterSeed = "test-seed" });
+
+        draft.Enemies.Count.Should().BeInRange(1, 3);
+        draft.Enemies.Should().OnlyContain(enemy => enemy.EnemyKey == resident.Key);
+        draft.Enemies.SelectMany(enemy => enemy.Skills).Should().Contain(skill => skill.Key == SkillShield.Key);
+        gateway.Verify(g => g.ListCompatibleEnemyDefinitionsAsync(
+            It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task GenerateAsync_ShouldCreatePlayerAlly()
     {
         var gateway = CreateGatewayWithSkills([FragmentDoute]);

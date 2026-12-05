@@ -53,23 +53,28 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         CombatEncounterDraftContext context,
         CancellationToken cancellationToken = default)
     {
-        var compatibleEnemies = await _catalogContentGateway
-            .ListCompatibleEnemyDefinitionsAsync(
-                context.RoomType,
-                context.RiskLevel,
-                cancellationToken);
+        // For Infinite Way we need the actual room's residents even when the
+        // legacy scaffold or selected risk would hide them from the compatible endpoint.
+        var infiniteWayRoll = context.InfiniteWayEncounterSeed is { } seed
+            ? new InfiniteWayEncounterRoll(seed, context.RunId, context.NodeId)
+            : null;
+        var availableEnemies = infiniteWayRoll is not null
+            ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
+            : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
+                context.RoomType, context.RiskLevel, cancellationToken);
 
         var compositionContext = new EncounterCompositionContext(
             RoomType: context.RoomType,
             RoomIndex: context.RoomIndex,
             RiskLevel: context.RiskLevel,
             EncounterType: context.EncounterType,
-            AvailableEnemies: compatibleEnemies,
+            AvailableEnemies: availableEnemies,
             NodeDepth: context.NodeDepth,
             ActivePalaceLaws: context.ActivePalaceLaws,
             PalaceRoomState: context.PalaceRoomState,
             RoomClimate: context.RoomClimate,
-            RoomKey: context.RoomKey);
+            RoomKey: context.RoomKey,
+            InfiniteWayRoll: infiniteWayRoll);
 
         var compositionResult = _compositionPolicy.Compose(compositionContext);
 
@@ -100,10 +105,11 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             Math.Clamp(selected.Count, 1, 7), 0.62);
 
         var enemies = selected
-            .Select(e =>
+            .Select((e, index) =>
             {
                 // Only the Elite/Rare "preferred" pick gets a stat bonus — never its escort.
                 var preferredBonus = e.Key == compositionResult.PreferredEnemyKey
+                    && (infiniteWayRoll is null || index == 0)
                     ? context.EncounterType switch
                     {
                         "Elite" => EliteStatMultiplier,
