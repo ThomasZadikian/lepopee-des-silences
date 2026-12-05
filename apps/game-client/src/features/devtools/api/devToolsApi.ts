@@ -39,7 +39,9 @@ async function request<TResponse>(
       if (error.status === 401)
         throw new Error('Session expirée : reconnecte-toi au compte développeur.');
       if (error.status === 403)
-        throw new Error('Accès refusé : vérifie le jeton local et utilise ta propre Île des développeurs.');
+        throw new Error('Accès refusé : vérifie le jeton local et le rôle du compte, puis ouvre ta propre traversée.');
+      if (error.status === 409)
+        throw new Error('Cette traversée n’est plus active. Reprends-la ou ouvre une autre traversée.');
       if (error.status === 404 && path === '/api/dev/v2/status')
         throw new Error('DevTools désactivés sur cette API. Relance le jeu avec le script de développement.');
     }

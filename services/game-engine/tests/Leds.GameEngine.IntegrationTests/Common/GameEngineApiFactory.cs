@@ -234,8 +234,11 @@ public sealed class TestAuthenticationHandler : AuthenticationHandler<Authentica
         if (string.IsNullOrWhiteSpace(role))
             return Task.FromResult(AuthenticateResult.NoResult());
 
+        var playerId = Guid.TryParse(Request.Headers["X-Test-Player-Id"].ToString(), out var requestedPlayerId)
+            ? requestedPlayerId
+            : GameEngineApiFactory.TestPlayerId;
         var identity = new ClaimsIdentity(
-            [new Claim("sub", GameEngineApiFactory.TestPlayerId.ToString()), new Claim(ClaimTypes.Role, role)],
+            [new Claim("sub", playerId.ToString()), new Claim(ClaimTypes.Role, role)],
             Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));

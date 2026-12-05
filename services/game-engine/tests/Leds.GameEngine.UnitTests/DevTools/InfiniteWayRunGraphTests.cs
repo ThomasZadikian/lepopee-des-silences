@@ -136,8 +136,8 @@ public sealed class InfiniteWayRunGraphTests
         bool isHall, bool training)
     {
         var room = Create(14, isHall, training);
-        var expectedOpenings = isHall ? 6 : 4;
-        var expectedNodes = isHall ? 23 : 13;
+        var expectedOpenings = isHall || training ? 6 : 4;
+        var expectedNodes = isHall || training ? 23 : 13;
         Assert.Equal(14, room.Depth);
         Assert.Equal(expectedNodes, room.Nodes.Count);
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);

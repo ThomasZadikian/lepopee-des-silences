@@ -27,6 +27,8 @@ export const hallEnemyFigures = {
 const enemies = new Map([
   ...Object.entries(hallEnemyFigures),
   ['canon.enemy.echo-politesse', 'echo-politesse'],
+  ['developer.enemy.training-dummy', 'training-dummy'],
+  ['developer.enemy.training-warden', 'training-warden'],
   ['developer.enemy.rare-training-dummy', 'training-dummy'],
 ]);
 
@@ -57,6 +59,7 @@ const metrics: Record<string, Metrics> = {
   'imperatrice-vipere': { scale: .72, head: 2.91, width: 3.47 },
   'echo-politesse': { scale: .60, head: 2.44, width: 2.34 },
   'training-dummy': { scale: .64, head: 1.98, width: 1.32 },
+  'training-warden': { scale: .66, head: 2.36, width: 2.36 },
   'unknown-enemy': { scale: .60, head: 1.84, width: 1.91 },
   clay: { scale: .64, head: 1.43, width: 2.20 },
   mask: { scale: .59, head: 2.17, width: 1.68 },

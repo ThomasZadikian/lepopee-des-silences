@@ -23,6 +23,18 @@ public static class InfiniteWayRoomGraph
         (NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat),
         (NodeEventType.Combat, NodeEventType.Rest, NodeEventType.Item),
     ];
+    // La première entrée reste un Combat standard pour le lanceur de scénarios.
+    private static readonly (NodeEventType Entry, NodeEventType Left, NodeEventType Right)[] TrainingBranches =
+    [
+        (NodeEventType.Combat, NodeEventType.Rest, NodeEventType.Item),
+        (NodeEventType.Npc, NodeEventType.Rest, NodeEventType.Merchant),
+        (NodeEventType.Item, NodeEventType.Merchant, NodeEventType.Npc),
+        (NodeEventType.Rest, NodeEventType.Item, NodeEventType.Combat),
+        (NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat),
+        (NodeEventType.Memory, NodeEventType.Npc, NodeEventType.Item),
+    ];
+    private static readonly NodeEventType[] TrainingLast = [NodeEventType.Memory, NodeEventType.Elite, NodeEventType.Rest];
+
     private static readonly NodeEventType[] HallMiddle = [NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Item, NodeEventType.Combat];
     private static readonly NodeEventType[] HallLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
 
@@ -52,16 +64,17 @@ public static class InfiniteWayRoomGraph
                 var picked => picked,
             };
 
-        if (isHall)
+        if (isHall || training)
         {
-            for (var i = 0; i < HallBranches.Length; i++)
-                opening.Add(Event(HallBranches[i].Entry, 0, i * 2, []));
+            var branches = training ? TrainingBranches : HallBranches;
+            for (var i = 0; i < branches.Length; i++)
+                opening.Add(Event(branches[i].Entry, 0, i * 2, []));
 
             for (var i = 0; i < HallMiddle.Length; i++)
             {
                 var eventType = HallMiddle[i];
                 var parents = opening.Where((_, j) =>
-                    HallBranches[j].Left == eventType || HallBranches[j].Right == eventType)
+                    branches[j].Left == eventType || branches[j].Right == eventType)
                     .Select(p => p.Id).ToArray();
                 middle.Add(Event(eventType, 1, 1 + i * 2, parents));
             }
@@ -69,7 +82,7 @@ public static class InfiniteWayRoomGraph
         else
         {
             for (var i = 0; i < DefaultEntry.Length; i++)
-                opening.Add(Event(training && i == 0 ? NodeEventType.Combat : Pick(DefaultEntry[i]),
+                opening.Add(Event(Pick(DefaultEntry[i]),
                     0, 2 + i * 2, []));
 
             for (var i = 0; i < HallMiddle.Length; i++)
@@ -88,15 +101,15 @@ public static class InfiniteWayRoomGraph
                 isHall && boss is not null && j % 3 == 1
                     ? i != 1
                     : (i - j % 3 + 3) % 3 < 2).Select(p => p.Id).ToArray();
-            var eventType = boss is not null && i == 1
+            var eventType = training ? TrainingLast[i] : boss is not null && i == 1
                 ? NodeEventType.RoomBoss : isHall ? HallLast[i] : Pick(HallLast[i]);
             last.Add(Event(eventType, 2, 2 + i * 3, parents));
         }
 
         var exitRow = 3;
         var exitSources = last;
-        var hallExtension = new List<MapNode>();
-        if (isHall)
+        var depthExtension = new List<MapNode>();
+        if (isHall || training)
         {
             // Les deux derniers paliers prolongent les embranchements existants. Un choix
             // pacifique reste possible depuis chaque nœud, même en sortant d'un combat.
@@ -105,7 +118,7 @@ public static class InfiniteWayRoomGraph
                 Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id]),
                 Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id]),
                 Event(NodeEventType.Npc, 3, 7, [last[1].Id]),
-                Event(NodeEventType.Combat, 3, 9, [last[2].Id])
+                Event(training ? NodeEventType.Rare : NodeEventType.Combat, 3, 9, [last[2].Id])
             };
             var landing = new List<MapNode>
             {
@@ -114,8 +127,8 @@ public static class InfiniteWayRoomGraph
                 Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
                 Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
             };
-            hallExtension.AddRange(gallery);
-            hallExtension.AddRange(landing);
+            depthExtension.AddRange(gallery);
+            depthExtension.AddRange(landing);
             exitSources = landing;
             exitRow = 5;
         }
@@ -127,6 +140,6 @@ public static class InfiniteWayRoomGraph
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. hallExtension, .. exits]);
+        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
     }
 }

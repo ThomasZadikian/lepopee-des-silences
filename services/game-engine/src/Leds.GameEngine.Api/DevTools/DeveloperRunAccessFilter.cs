@@ -5,10 +5,10 @@ using Leds.GameEngine.Domain.Runs;
 namespace Leds.GameEngine.Api.DevTools;
 
 /// <summary>
-/// Prevents debug mutations from escaping the authenticated developer's sandbox.
+/// Restricts debug actions to the authenticated developer’s own run.
 /// Routes without a run or player identifier (for example /status) are left untouched.
 /// </summary>
-public sealed class DeveloperSandboxAccessFilter : IEndpointFilter
+public sealed class DeveloperRunAccessFilter : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(
         EndpointFilterInvocationContext context,
@@ -36,8 +36,11 @@ public sealed class DeveloperSandboxAccessFilter : IEndpointFilter
         if (run is null)
             return Results.NotFound();
 
-        if (run.PlayerId != authenticatedPlayerId || run.Mode != RunMode.DeveloperSandbox)
+        if (run.PlayerId != authenticatedPlayerId)
             return Results.Forbid();
+
+        if (!HttpMethods.IsGet(httpContext.Request.Method) && run.Status != RunStatus.Active)
+            return Results.Conflict();
 
         return await next(context);
     }

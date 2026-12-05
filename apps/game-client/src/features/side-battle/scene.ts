@@ -1,8 +1,10 @@
 import {
-  AmbientLight, CircleGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
+  AmbientLight, CircleGeometry, Color, DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
   Scene, WebGLRenderer,
 } from 'three';
 import { createSharedHallStage } from './sharedHallStage';
+import { createIslandBattleStage } from '../infinite-way/islandInterior';
+import { ISLAND_PALETTE as islandPalette } from '../infinite-way/islandDecor';
 import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
@@ -19,13 +21,18 @@ type Rig = {
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean }) {
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
-  const hall = room ? createSharedHallStage(room.doors) : undefined;
+  const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
+  const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
+  if (island) {
+    scene.background = new Color(islandPalette.sky);
+    scene.fog = new Fog(islandPalette.haze, 29, 68);
+  }
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
   const ambient = new AmbientLight('#cfebed', candlesLit ? 1.25 : .78);
@@ -43,7 +50,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let openingAt: number | null = null;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
-  scene.add(hall?.group ?? art.hall(), ambient);
+  scene.add(hall?.group ?? island?.group ?? art.hall(), ambient);
   const key = new DirectionalLight('#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
@@ -218,6 +225,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     tone.dispose();
     lights?.dispose();
     hall?.dispose();
+    island?.dispose();
     art.dispose();
     shadowGeometry.dispose();
     shadowMaterial.dispose();

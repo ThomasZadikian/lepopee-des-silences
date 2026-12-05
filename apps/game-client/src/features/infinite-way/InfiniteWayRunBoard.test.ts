@@ -111,6 +111,36 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('projects Island choices and exits onto the coastal scene in reduced motion and SVG fallback', async () => {
+    const training = node('training', 'Combat', 0, []);
+    const gate = { ...exit, parentNodeIds: [training.id], exitDestinationDisplayName: 'Retour au quai' };
+    const island = { ...room([training], [training, gate]), catalogRoomKey: 'room.developer-island.hub',
+      catalogName: 'Île des développeurs' };
+    const view = mount(InfiniteWayRunBoard, { props: { room: island, busy: false } });
+    await vi.dynamicImportSettled();
+    expect(view.get('.route-caption').text()).toContain('Terrasse des essais');
+    expect(view.find('.hall-way').exists()).toBe(false);
+    loseContext();
+    await flushPromises();
+    expect(view.get('.island-scenery').attributes('data-view')).toBe('route');
+    expect(view.get('.island-arch').attributes('transform')).toBe('translate(50, 41)');
+    expect(view.find('.comfort-motes').exists()).toBe(false);
+
+    const button = view.get('.reachable button');
+    await button.trigger('focus');
+    expect(button.attributes('aria-describedby')).toBe('island-route-preview');
+    expect(view.get('.route-caption').text()).toContain('Un combat d’essai');
+    expect(view.get('.route-chip').text()).toContain('Retour au quai');
+    expect(view.findAll('.reachable button')).toHaveLength(1);
+    await button.trigger('click');
+    expect(view.emitted('enter')).toEqual([['training']]);
+    await view.setProps({ room: { ...island, nodes: [{ ...training, state: 'Resolved' }, gate], availableNodes: [gate] } });
+    expect(view.get('.door-point').attributes('style')).toContain('top: 41%');
+    await view.get('.door-point button').trigger('click');
+    expect(view.emitted('exit')).toEqual([['end']]);
+    view.unmount();
+  });
+
   it('leaves other rooms on their existing map presentation', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: { ...room([memory]), catalogRoomKey: 'room.autre' }, busy: false } });
     await flushPromises();

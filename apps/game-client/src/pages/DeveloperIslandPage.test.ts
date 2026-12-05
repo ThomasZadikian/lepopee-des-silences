@@ -5,6 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DeveloperIslandPage from './DeveloperIslandPage.vue';
 
 const router = { replace: vi.fn() };
+const stubs = {
+  LivingWalls: true,
+  SessionMenu: true,
+  RouterLink: {
+    props: ['to'],
+    template: '<a :data-route="to.name"><slot /></a>',
+  },
+};
 const runStore = {
   findDeveloperSandbox: vi.fn(),
   resetDeveloperSandbox: vi.fn(),
@@ -26,7 +34,7 @@ describe('DeveloperIslandPage', () => {
 
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {
     const wrapper = mount(DeveloperIslandPage, {
-      global: { stubs: { LivingWalls: true, SessionMenu: true } },
+      global: { stubs },
     });
     await flushPromises();
 
@@ -35,6 +43,7 @@ describe('DeveloperIslandPage', () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('Reprendre');
     expect(wrapper.text()).toContain('Réinitialiser');
+    expect(wrapper.get('[data-route="threshold"]').text()).toBe('Au seuil du Palais');
 
     await wrapper.get('[data-testid="resume-sandbox"]').trigger('click');
     expect(router.replace).toHaveBeenCalledWith('/run/sandbox-1');
@@ -44,7 +53,7 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
 
     const wrapper = mount(DeveloperIslandPage, {
-      global: { stubs: { LivingWalls: true, SessionMenu: true } },
+      global: { stubs },
     });
     await flushPromises();
 
@@ -61,7 +70,7 @@ describe('DeveloperIslandPage', () => {
 
   it('requires confirmation before replacing an existing sandbox', async () => {
     const wrapper = mount(DeveloperIslandPage, {
-      global: { stubs: { LivingWalls: true, SessionMenu: true } },
+      global: { stubs },
     });
     await flushPromises();
 
@@ -80,7 +89,7 @@ describe('DeveloperIslandPage', () => {
     runStore.error = 'Sandbox indisponible';
 
     const wrapper = mount(DeveloperIslandPage, {
-      global: { stubs: { LivingWalls: true, SessionMenu: true } },
+      global: { stubs },
     });
     await flushPromises();
 

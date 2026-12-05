@@ -184,6 +184,25 @@ public sealed class EncounterCompositionPolicyTests
         compositions.Count.Should().BeGreaterThan(3);
     }
 
+    [Theory]
+    [InlineData("Combat")]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public void TrainingTerrace_UsesOnlyPlayableLocalOpponents(string encounterType)
+    {
+        const string room = "room.developer-island.hub";
+        var dummy = FragileEnemy with { BoundRoomKeys = [room], MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var guardian = GuardEnemy with { BoundRoomKeys = [room], Tags = ["elite"], MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var rare = SupportEnemy with { BoundRoomKeys = [room], Rarity = "Rare", MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var visitor = FragileEnemy with { Key = "generic", MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var result = Policy.Compose(CreateContext(5, encounterType, enemies: [dummy, guardian, rare, visitor], roomKey: room));
+        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key != visitor.Key);
+        if (encounterType == "Rare")
+            result.PreferredEnemyKey.Should().Be(rare.Key);
+        if (encounterType == "Elite")
+            result.PreferredEnemyKey.Should().Be(guardian.Key);
+    }
+
     [Fact]
     public void InfiniteWay_PrefersNearestRiskResidentEvenWithoutItsLegacyScaffold()
     {

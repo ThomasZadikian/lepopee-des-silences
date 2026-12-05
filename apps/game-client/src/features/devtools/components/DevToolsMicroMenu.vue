@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import type { PlayerCharacterView } from '../../party/types/playerTypes';
+import type { DevToolsSkillTarget } from '../types/devToolsTypes';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
@@ -20,7 +20,7 @@ import CombatDevToolsWindow from '../windows/CombatDevToolsWindow.vue';
 const props = defineProps<{
   disabled: boolean;
   isLoading: boolean;
-  characters: PlayerCharacterView[];
+  characters: DevToolsSkillTarget[];
   allSkills: SkillDefinitionView[];
   allItems: ItemDefinitionView[];
   allLaws: PalaceLawDefinitionView[];

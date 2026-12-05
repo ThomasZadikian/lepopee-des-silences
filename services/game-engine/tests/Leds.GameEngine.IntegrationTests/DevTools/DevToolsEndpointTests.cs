@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
 using Leds.GameEngine.Application.Runs.StartRun;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -146,6 +147,23 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
+    public async Task ResetSandbox_ShouldNotReplaceNormalRun()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: false);
+        var sandbox = await StartSandboxAsync(client);
+        var normalRun = await StartRunAsync(client);
+        var reset = await StartSandboxAsync(client);
+
+        var openResponse = await client.GetAsync($"/api/v2/runs/open?playerId={GameEngineApiFactory.TestPlayerId}");
+        openResponse.EnsureSuccessStatusCode();
+        var openRun = await openResponse.Content.ReadFromJsonAsync<GetOpenRunForPlayerResponse>();
+
+        reset.Run.Id.Should().NotBe(sandbox.Run.Id);
+        openRun!.Run!.Id.Should().Be(normalRun.Run.Id);
+        openRun.Run.Status.Should().Be("Active");
+    }
+
+    [Fact]
     public async Task CurrentSandbox_ShouldReturnExistingSandboxWithoutResettingIt()
     {
         using var client = CreateClient(
@@ -220,17 +238,76 @@ public sealed class DevToolsEndpointTests
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    [Fact]
-    public async Task RunMutation_ShouldReturnForbidden_WhenRunIsNotADeveloperSandbox()
+    [Theory]
+    [InlineData("Developer")]
+    [InlineData("Administrator")]
+    public async Task RunMutation_ShouldAffectOwnedNormalRun(string role)
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, role: role);
         var run = await StartRunAsync(client);
+        run.Run.Mode.Should().Be("Normal");
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
+            new { Climate = "Heatwave" });
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+        var payload = await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
+        payload!.Run.Id.Should().Be(run.Run.Id);
+        payload.Run.Mode.Should().Be("Normal");
+        payload.Run.CurrentRoom.ActiveClimate.Should().Be("Heatwave");
+    }
+
+    [Theory]
+    [InlineData("Production", true, "Administrator", true, HttpStatusCode.NotFound)]
+    [InlineData("Development", false, "Developer", true, HttpStatusCode.NotFound)]
+    [InlineData("Development", true, "Developer", false, HttpStatusCode.Forbidden)]
+    [InlineData("Development", true, "Player", true, HttpStatusCode.Forbidden)]
+    public async Task RunMutation_ShouldStillRequireAllDevToolsGuards(
+        string environment, bool enabled, string requestRole, bool useToken, HttpStatusCode expectedStatus)
+    {
+        using var client = CreateClient(environment, enabled, includeToken: useToken);
+        var run = await StartRunAsync(client);
+        client.DefaultRequestHeaders.Remove("X-Test-Role");
+        client.DefaultRequestHeaders.Add("X-Test-Role", requestRole);
 
         var response = await client.PostAsJsonAsync(
             $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
             new { Climate = "Heatwave" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(expectedStatus);
+    }
+
+    [Fact]
+    public async Task RunAccess_ShouldForbidAnotherOwnersRunEvenForAdministrator()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, role: "Administrator");
+        var run = await StartRunAsync(client);
+        client.DefaultRequestHeaders.Add("X-Test-Player-Id", Guid.NewGuid().ToString());
+
+        var mutation = await client.PostAsJsonAsync(
+            $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
+            new { Climate = "Heatwave" });
+        var inspection = await client.GetAsync($"/api/dev/v2/runs/{run.Run.Id}/psyche");
+
+        mutation.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        inspection.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task RunMutation_ShouldConflict_WhenOwnedRunWasSuspended()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
+        var run = await StartRunAsync(client);
+        var suspension = await client.PostAsync($"/api/v2/runs/{run.Run.Id}/save-and-exit", null);
+        suspension.EnsureSuccessStatusCode();
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
+            new { Climate = "Heatwave" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -367,11 +444,13 @@ public sealed class DevToolsEndpointTests
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    [Fact]
-    public async Task UnlockSkill_ShouldAddSkillToSandboxSnapshotOnly()
+    [Theory]
+    [InlineData(true, "DeveloperSandbox")]
+    [InlineData(false, "DevTools")]
+    public async Task UnlockSkill_ShouldAddSkillToRunSnapshotOnly(bool sandbox, string temporarySlot)
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
+        var run = sandbox ? await StartSandboxAsync(client) : await StartRunAsync(client);
 
         var response = await client.PostAsync(
             $"/api/dev/v2/runs/{run.Run.Id}/characters/{GameEngineApiFactory.TestPlayerId}/skills/skill.basic.guard/unlock",
@@ -382,7 +461,7 @@ public sealed class DevToolsEndpointTests
         var payload = await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
         var protagonist = payload!.Run.Party!.Members.Single(member => member.IsActive);
         protagonist.Skills.Should().ContainSingle(skill =>
-            skill.Key == "skill.basic.guard" && skill.TemporarySlot == "DeveloperSandbox");
+            skill.Key == "skill.basic.guard" && skill.TemporarySlot == temporarySlot);
     }
 
     private HttpClient CreateClient(

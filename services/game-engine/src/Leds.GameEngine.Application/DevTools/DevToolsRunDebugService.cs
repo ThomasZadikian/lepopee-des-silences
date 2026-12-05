@@ -64,7 +64,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var run = await GetRunAsync(runId, cancellationToken);
         if (run.HasActiveCombat)
-            throw new DomainException("A combat is already active in this sandbox.");
+            throw new DomainException("A combat is already active in this run.");
         if (run.HasPendingRewardOffer)
             throw new DomainException("Select or discard the pending reward before starting another combat.");
         if (run.CurrentRoom.State != RoomState.Active)
@@ -405,9 +405,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var itemDef = itemResult.Value;
 
-        // DevTools inventory is deliberately run-scoped, including items normally eligible
-        // for the permanent backpack. Resetting the sandbox must leave the player profile
-        // untouched.
+        // Add only to the current run inventory. This endpoint never writes the player profile,
+        // even for an item otherwise eligible for permanent ownership through normal game rules.
         run.AddRunItem(RunItem.Create(
             itemDef.Key, itemDef.DisplayName, itemDef.Description,
             CatalogRunItemMapper.MapType(itemDef.Category),
@@ -425,7 +424,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             RunDto.FromDomain(run));
     }
 
-    public async Task<DevToolsRunDebugResult> UnlockSandboxSkillAsync(
+    public async Task<DevToolsRunDebugResult> GrantRunSkillAsync(
         Guid runId,
         Guid characterId,
         string skillKey,
@@ -442,7 +441,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             skillKey.Trim(), cancellationToken)
             ?? throw new NotFoundException("Skill definition", skillKey);
 
-        var snapshotSkill = ToSnapshotSkill(skill, temporarySlot: "DeveloperSandbox");
+        var snapshotSkill = ToSnapshotSkill(skill, temporarySlot: run.Mode == RunMode.DeveloperSandbox ? "DeveloperSandbox" : "DevTools");
         var snapshotSkills = character.Skills
             .Where(existing => !string.Equals(
                 existing.SkillDefinitionKey, skill.Key, StringComparison.OrdinalIgnoreCase))
@@ -461,7 +460,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         await _runRepository.UpdateAsync(run, cancellationToken);
         return new DevToolsRunDebugResult(
-            $"Skill '{skill.DisplayName}' unlocked for this sandbox.",
+            $"Skill '{skill.DisplayName}' unlocked for this run.",
             RunDto.FromDomain(run));
     }
 

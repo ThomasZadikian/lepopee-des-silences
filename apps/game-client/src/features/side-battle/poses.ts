@@ -65,6 +65,10 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
     cloth: { pivot: [.48, 1.72], parts: ['déchirure incandescente', 'goutte de colère'] },
     gesture: { pivot: [-.13, 1.33], parts: ['geste suspendu', 'arêtes du poing'] },
   },
+  'training-warden': {
+    cloth: { pivot: [.24, 1.41], parts: ['pan du gardien'] },
+    gesture: { pivot: [-.30, 1.33], parts: ['parade du gardien', 'bord de la parade', 'émail de la parade', 'marque du belvédère'] },
+  },
   'imperatrice-vipere': {
     cloth: { pivot: [.14, 1.33], parts: ['traîne de vipère', 'écaille de traîne'] },
     gesture: { pivot: [-.37, 1.61], parts: ['main semblable à une griffe'] },

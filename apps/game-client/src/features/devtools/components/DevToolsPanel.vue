@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { useRunStore } from '../../runs/stores/runStore';
 import { skillsApi } from '../../party/api/skillsApi';
@@ -28,6 +28,10 @@ const emit = defineEmits<{
 
 const runStore = useRunStore();
 const playerStore = usePlayerStore();
+const isSandbox = computed(() => runStore.currentRun?.mode === 'DeveloperSandbox');
+const skillTargets = computed(() =>
+  (runStore.currentRun?.party?.members ?? []).map(({ id, displayName }) => ({ id, displayName })),
+);
 const tacticalCombatStore = useTacticalCombatStore();
 const devTools = useDevTools();
 const psyche = ref<DevToolsRunPsycheResponse | null>(null);
@@ -181,7 +185,7 @@ function startCombatScenario(riskTier: DevToolsCombatRiskTier) {
 function unlockSkill(characterId: string, skillKey: string) {
   void execute(
     (token) => devToolsApi.unlockSkill(token, props.runId, characterId, skillKey),
-    'Sort débloqué pour cette sandbox.',
+    'Sort débloqué pour cette traversée.',
   );
 }
 
@@ -220,16 +224,20 @@ function applyStatus(
 </script>
 
 <template>
-  <aside class="devtools-panel carnet-paper" aria-label="Game client devtools">
+  <aside class="devtools-panel carnet-paper" aria-label="Outils de développement">
     <header class="devtools-panel__header">
       <div>
-        <p class="devtools-kicker">Game client</p>
+        <p class="devtools-kicker">{{ isSandbox ? "Île des développeurs" : "Traversée normale · Développement" }}</p>
         <h2>DevTools</h2>
       </div>
       <button class="devtools-close" type="button" aria-label="Fermer devtools" @click="emit('close')">
         x
       </button>
     </header>
+
+    <p v-if="!isSandbox" class="devtools-muted">
+      Les commandes modifient cette traversée locale. Les règles normales de sauvegarde et de progression restent actives.
+    </p>
 
     <DevToolsTokenGate
       :has-token="devTools.hasToken.value"
@@ -251,7 +259,7 @@ function applyStatus(
     <DevToolsMicroMenu
       :disabled="devTools.status.value !== 'available'"
       :is-loading="devTools.isLoading.value"
-      :characters="playerStore.profile?.characters ?? []"
+      :characters="skillTargets"
       :all-skills="allSkills"
       :all-items="allItems"
       :all-laws="allLaws"

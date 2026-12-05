@@ -6,23 +6,27 @@ import {
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 import type { HallDoorAnchor } from './hallDecor';
 import { createHallProjectionArt } from './hallProjectionArt';
+import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; doors?: HallDoorAnchor[] }) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[] }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
-  const hall = options?.hall ? createHallProjectionArt(options?.doors ?? positions.filter(pos => pos.door)) : undefined;
-  if (hall) renderer.autoClear = false;
-  renderer.setClearColor(hall ? '#122a41' : '#100f1a');
+  const doors = options?.doors ?? positions.filter(pos => pos.door);
+  const backdrop = options?.island ? createIslandProjectionArt(doors)
+    : options?.hall ? createHallProjectionArt(doors) : undefined;
+  const depth = !!backdrop;
+  if (depth) renderer.autoClear = false;
+  renderer.setClearColor(depth ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   host.append(renderer.domElement);
   const scene = new Scene();
   const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 60);
   camera.position.z = 16;
-  if (!hall) scene.fog = new FogExp2(new Color('#141020'), 0.027);
-  scene.add(new AmbientLight(hall ? '#bdebf4' : '#b8a4ff', hall ? 1.42 : 2.4));
-  const light = new DirectionalLight('#ffe3b5', hall ? 2.18 : 2.6);
+  if (!depth) scene.fog = new FogExp2(new Color('#141020'), 0.027);
+  scene.add(new AmbientLight(depth ? '#bdebf4' : '#b8a4ff', depth ? 1.42 : 2.4));
+  const light = new DirectionalLight('#ffe3b5', depth ? 2.18 : 2.6);
   light.position.set(-6, 8, 10);
   scene.add(light);
 
@@ -41,8 +45,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const carpet = paint('#73374d'), brass = paint('#dfb56c', 0.34), ivory = paint('#ded0b8');
   const wood = paint('#623a40'), velvet = paint('#43387a'), purple = paint('#a684d4');
   const base = paint('#302746'), lit = paint('#e0b778');
-  const medallion = hall ? paint('#173446', .35) : null;
-  const ghost = hall ? paint('#8ddad0', .24) : null;
+  const medallion = depth ? paint('#173446', .35) : null;
+  const ghost = depth ? paint('#8ddad0', .24) : null;
   ghost?.emissive.set('#1a797a');
   lit.emissive.set('#6c4420');
   const box = track(new BoxGeometry(1, 1, 1));
@@ -50,7 +54,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const cup = track(new CylinderGeometry(0.57, 0.40, 1, 16));
   const ring = track(new TorusGeometry(0.36, 0.085, 8, 20));
   const crystal = track(new ConeGeometry(0.36, 0.83, 4));
-  const engraving = hall ? track(new TorusGeometry(.47, .015, 6, 32)) : null;
+  const engraving = depth ? track(new TorusGeometry(.47, .015, 6, 32)) : null;
   function put(g: Group, shape: BufferGeometry, material: Material,
     x: number, y: number, z: number, w = 1, h = 1, d = 1): Mesh {
     const mesh = new Mesh(shape, material);
@@ -60,7 +64,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   }
   const room = new Group();
   const tileMeshes: InstancedMesh[] = [];
-  if (!hall) {
+  if (!depth) {
     scene.add(room);
     put(room, box, grout, 0, 0, -2.05, 14.8, 8.45, 0.30);
     const tilePositions = new Map([
@@ -99,28 +103,28 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   arch.moveTo(-0.88, 0); arch.lineTo(-0.88, 0.78);
   arch.absarc(0, 0.78, 0.88, Math.PI, 0, true); arch.lineTo(0.88, 0); arch.closePath();
   const archMesh = track(new ShapeGeometry(arch, 20));
-  const figures = new Set(['majordome', 'marchand', 'veilleur', 'sentinelle', 'viper']);
+  const figures = new Set(['majordome', 'marchand', 'veilleur', 'sentinelle', 'viper', 'training-dummy', 'training-warden', 'island-keeper']);
   const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh; halo?: Mesh;
     phase: number; isFigure: boolean; detail?: (sway: number, motion: boolean) => void }>();
-  const steamPaint = hall ? new MeshStandardMaterial({
+  const steamPaint = depth ? new MeshStandardMaterial({
     color: '#f5ead0', emissive: '#e5c4a4', emissiveIntensity: .35, transparent: true, opacity: .43, depthWrite: false,
   }) : undefined;
   if (steamPaint) materials.add(steamPaint);
   for (const pos of positions) {
-    if (hall && pos.door) continue;
+    if (depth && pos.door) continue;
     const anchor = new Group();
     anchor.name = pos.id;
     const sculpture = new Group();
-    sculpture.rotation.x = hall ? 0.13 : 0.48;
-    sculpture.rotation.y = hall ? .12 : -0.29;
+    sculpture.rotation.x = depth ? 0.13 : 0.48;
+    sculpture.rotation.y = depth ? .12 : -0.29;
     sculpture.position.y = 0.12;
-    if (hall) anchor.scale.setScalar(pos.miniatureScale ?? 1);
+    if (depth) anchor.scale.setScalar(pos.miniatureScale ?? 1);
     anchor.add(sculpture);
     scene.add(anchor);
     const disk = put(anchor, cylinder, base, 0, -0.04, 0, 1.1, 0.16, 1.02);
     disk.rotation.x = 1.16;
     let halo: Mesh | undefined;
-    if (hall && engraving) {
+    if (depth && engraving) {
       disk.scale.multiplyScalar(.84);
       disk.rotation.x = .55;
       if (medallion) disk.material = medallion;
@@ -132,7 +136,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
 
     const asset = pos.asset ?? pos.id;
     let detail: ((sway: number, motion: boolean) => void) | undefined;
-    const figure = hall?.figure(asset);
+    const figure = backdrop?.figure(asset);
     if (figure) {
       sculpture.add(figure);
     } else if (asset === 'the') {
@@ -158,7 +162,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       left.rotation.z = -0.20; right.rotation.z = 0.20;
       piece(box, velvet, 0, 0.09, 0, 1.00, 0.13, 0.69);
       piece(box, brass, 0.08, 0.30, 0.05, 0.07, 0.04, 0.54);
-      if (hall) {
+      if (depth) {
         const binding = new Group();
         binding.name = 'page';
         binding.position.set(0, .35, 0);
@@ -166,9 +170,15 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         put(binding, box, ivory, .16, 0, -.01, .31, .018, .49);
         detail = (sway, motion) => { binding.rotation.z = motion ? .21 + (sway + 1) * .28 : .21; };
       }
+    } else if (asset === 'island-stall') {
+      piece(box, wood, 0, .28, 0, .78, .35, .50);
+      piece(box, brass, 0, .49, 0, .88, .10, .56);
+      for (const x of [-.35, .35]) piece(box, ivory, x, .67, -.15, .043, .54, .045);
+      piece(box, medallion ?? velvet, 0, .90, .016, .96, .08, .68).rotation.x = .18;
+      for (const x of [-.32, 0, .32]) piece(box, ghost ?? purple, x, .836, .34, .15, .15, .045);
     } else if (asset === 'salon') {
       piece(box, wood, 0, 0.27, 0, 0.86, 0.40, 0.49);
-      if (hall) {
+      if (depth) {
         const hinge = new Group();
         hinge.name = 'couvercle';
         hinge.position.set(0, .44, -.25);
@@ -196,7 +206,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       piece(archMesh, velvet, 0, 0.11, 0.025, 0.44, 0.42, 1);
       piece(box, ivory, 0, 0.07, 0.07, 0.93, 0.15, 0.19);
     }
-    if (hall) applyCelLighting(anchor);
+    if (depth) applyCelLighting(anchor);
     const phase = [...pos.id].reduce((hash, char) => (Math.imul(31, hash) + char.charCodeAt(0)) | 0, 0);
     props.set(pos.id, { anchor, sculpture, disk, halo, detail, isFigure: figures.has(asset), phase: (phase >>> 0) % 628 / 100 });
   }
@@ -205,7 +215,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const dust = track(new BufferGeometry());
   const cloud: number[] = [];
   let moteMaterial: ShaderMaterial | undefined;
-  if (hall) {
+  if (depth) {
     // A single points draw; the GPU supplies soft edges, independent slow
     // phases and drift without changing or reallocating geometry each frame.
     const appearance: number[] = [], colors: number[] = [];
@@ -272,7 +282,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     if (moteMaterial) moteMaterial.uniforms.seconds!.value = time / 1000;
     else dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * .12;
     for (const [id, prop] of props) {
-      const previewed = Boolean(hall && future.has(id));
+      const previewed = Boolean(depth && future.has(id));
       const accented = id === focus || id === candidate;
       const visible = id === focus || available.has(id) || previewed;
       prop.sculpture.visible = visible;
@@ -284,7 +294,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         prop.disk.material = accent;
       }
       prop.disk.visible = visible;
-      if (hall) {
+      if (depth) {
         const animating = visible && !reduced;
         const sway = animating ? Math.sin(time / 1480 + prop.phase) : 0;
         const { isFigure } = prop;
@@ -298,7 +308,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         prop.sculpture.rotation.y = -.29 + sway * .13;
       }
     }
-    hall?.render(renderer, time, !reduced, candlesLit);
+    backdrop?.render(renderer, time, !reduced, candlesLit);
     renderer.render(scene, camera);
   }
 
@@ -326,12 +336,12 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     for (const pos of positions) {
       const p = props.get(pos.id);
       if (p) {
-        const baseLift = hall ? .24 * (pos.miniatureScale ?? 1) : .28;
+        const baseLift = depth ? .24 * (pos.miniatureScale ?? 1) : .28;
         p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + baseLift, 0);
       }
     }
     renderer.setSize(w, h, false);
-    hall?.resize(renderer, w, h);
+    backdrop?.resize(renderer, w, h);
     draw(reduced ? 0 : performance.now());
   }
 
@@ -354,9 +364,9 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       focus = current;
       available = new Set(reachable);
       future = new Set(preview);
-      candidate = hall ? hovered ?? null : null;
+      candidate = depth ? hovered ?? null : null;
       reduced = !motion;
-      suspended = !!hall && !!suspend;
+      suspended = !!depth && !!suspend;
       refresh();
     },
     dispose() {
@@ -365,7 +375,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       observer.disconnect();
       document.removeEventListener('visibilitychange', refresh);
       renderer.domElement.removeEventListener('webglcontextlost', contextLoss);
-      hall?.dispose();
+      backdrop?.dispose();
       tileMeshes.forEach(mesh => mesh.dispose());
       geometry.forEach(g => g.dispose());
       materials.forEach(m => m.dispose());

@@ -32,7 +32,7 @@ function onClosed() {
       aria-haspopup="dialog" :aria-controls="dialogId" :aria-expanded="opened" @click="open">
       DevTools
     </button>
-    <dialog :id="dialogId" ref="dialog" class="devtools-launcher__dialog" aria-label="DevTools de l’Île"
+    <dialog :id="dialogId" ref="dialog" class="devtools-launcher__dialog" aria-label="DevTools de la traversée"
       @keydown.stop @cancel.stop @close="onClosed">
       <DevToolsPanel v-if="opened" :run-id="runId" @close="close" />
     </dialog>

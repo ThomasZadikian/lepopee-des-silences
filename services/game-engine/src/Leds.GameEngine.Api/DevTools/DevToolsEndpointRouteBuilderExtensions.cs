@@ -34,7 +34,7 @@ public static class DevToolsEndpointRouteBuilderExtensions
 
                 return await next(context);
             })
-            .AddEndpointFilter(new DeveloperSandboxAccessFilter());
+            .AddEndpointFilter(new DeveloperRunAccessFilter());
 
         group.MapGet("/status", (IWebHostEnvironment env) =>
             TypedResults.Ok(new DevToolsStatusResponse(true, env.EnvironmentName)));
@@ -215,7 +215,7 @@ public static class DevToolsEndpointRouteBuilderExtensions
             IDevToolsRunDebugService service,
             CancellationToken cancellationToken) =>
         {
-            var result = await service.UnlockSandboxSkillAsync(runId, characterId, skillKey, cancellationToken);
+            var result = await service.GrantRunSkillAsync(runId, characterId, skillKey, cancellationToken);
             return TypedResults.Ok(result);
         });
 

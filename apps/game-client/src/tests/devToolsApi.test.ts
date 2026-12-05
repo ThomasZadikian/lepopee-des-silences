@@ -107,6 +107,11 @@ describe('devToolsApi', () => {
     await expect(devToolsApi.getStatus('bad-token')).rejects.toThrow(message);
   });
 
+  it('explains why a suspended run cannot be mutated', async () => {
+    vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Conflict', 409, null));
+    await expect(devToolsApi.advanceRoom('local-token', 'run-7')).rejects.toThrow('traversée n’est plus active');
+  });
+
   it('does not report a missing run as a disabled DevTools server', async () => {
     vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Run not found', 404, null));
     await expect(devToolsApi.advanceRoom('local-token', 'missing')).rejects.toThrow('Run not found');

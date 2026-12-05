@@ -12,7 +12,7 @@
 | Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
 | Combat | Interface compacte : menu auprès de l’unité active, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
 | Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
-| Île des développeurs | Parcours de test distinct du jeu normal. Le lanceur sur la traversée est conditionné au mode `DeveloperSandbox` et à l’activation des outils dans une compilation de développement ; ne pas demander au joueur normal de l’utiliser pour progresser. |
+| Île des développeurs | Parcours de test distinct du jeu normal. Le bouton **DevTools** se place près de **Session**, sur la carte et en combat, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
 
 ## Ouvrir le carnet
 

@@ -657,7 +657,7 @@ export const useRunStore = defineStore('run', () => {
         try {
           const cachedResponse = await runApi.getRun(cachedRunId);
           const cachedRun = unwrapRunResponse(cachedResponse);
-          if (cachedRun.playerId === getActivePlayerId() &&
+          if (cachedRun.playerId === getActivePlayerId() && cachedRun.mode !== 'DeveloperSandbox' &&
               (cachedRun.status === 'Active' || cachedRun.status === 'Suspended')) {
             run = cachedRun;
           }
@@ -671,7 +671,7 @@ export const useRunStore = defineStore('run', () => {
         run = response.run;
       }
 
-      if (!run || (run.status !== 'Active' && run.status !== 'Suspended')) {
+      if (!run || run.mode === 'DeveloperSandbox' || (run.status !== 'Active' && run.status !== 'Suspended')) {
         clearSuspendedRunId();
         resumableRun.value = null;
         return;
@@ -707,14 +707,17 @@ export const useRunStore = defineStore('run', () => {
       const response = await runApi.saveAndExitRun(runId);
       const run = unwrapRunResponse(response);
 
-      setSuspendedRunId(run.id);
-      resumableRun.value = {
-        id: run.id,
-        seed: run.seed,
-        savedAt: run.savedAt ?? new Date().toISOString(),
-        currentRoomNumber: run.currentRoomNumber,
-        status: run.status,
-      };
+      // La reprise de l’Île passe par son propre point d’entrée et son API.
+      if (run.mode !== 'DeveloperSandbox') {
+        setSuspendedRunId(run.id);
+        resumableRun.value = {
+          id: run.id,
+          seed: run.seed,
+          savedAt: run.savedAt ?? new Date().toISOString(),
+          currentRoomNumber: run.currentRoomNumber,
+          status: run.status,
+        };
+      }
 
       clearCurrentRun();
       return true;
@@ -739,14 +742,17 @@ export const useRunStore = defineStore('run', () => {
       const response = await runApi.exitMidRoom(runId);
       const run = unwrapRunResponse(response);
 
-      setSuspendedRunId(run.id);
-      resumableRun.value = {
-        id: run.id,
-        seed: run.seed,
-        savedAt: run.savedAt ?? new Date().toISOString(),
-        currentRoomNumber: run.currentRoomNumber,
-        status: run.status,
-      };
+      // La reprise de l’Île passe par son propre point d’entrée et son API.
+      if (run.mode !== 'DeveloperSandbox') {
+        setSuspendedRunId(run.id);
+        resumableRun.value = {
+          id: run.id,
+          seed: run.seed,
+          savedAt: run.savedAt ?? new Date().toISOString(),
+          currentRoomNumber: run.currentRoomNumber,
+          status: run.status,
+        };
+      }
 
       clearCurrentRun();
       return true;
@@ -767,7 +773,7 @@ export const useRunStore = defineStore('run', () => {
     try {
       await runApi.abandonRun(runId);
 
-      clearSuspendedRunId();
+      if (getSuspendedRunId() === runId) clearSuspendedRunId();
       if (resumableRun.value?.id === runId) {
         resumableRun.value = null;
       }

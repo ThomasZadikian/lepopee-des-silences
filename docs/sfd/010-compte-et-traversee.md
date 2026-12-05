@@ -14,7 +14,7 @@
 | `/compte` | Page de compte, distincte du carnet de jeu. |
 | `/palais`, `/run/:runId?` | Seuil, puis traversée. Une route exigeant un personnage renvoie à la sélection si aucun n’est sélectionné. |
 
-Player est propriétaire du compte, des personnages et de leur état permanent. Le nom public étiquette les courriels et les nouvelles inscriptions MFA par défaut ; un émetteur TOTP explicitement configuré est prioritaire. Ce libellé ne change ni les secrets ni la vérification des codes. Le jeton d’accès est tenu en mémoire par le client ; une nouvelle navigation peut restaurer la session via le rafraîchissement et le cookie de session, sans stocker le jeton d’accès dans le stockage local. Le personnage sélectionné est conservé dans le stockage de session de l’onglet. Une sandbox développeur ne correspond pas à la traversée normale du Seuil ; tester la progression réelle depuis `/palais`.
+Player est propriétaire du compte, des personnages et de leur état permanent. Le nom public étiquette les courriels et les nouvelles inscriptions MFA par défaut ; un émetteur TOTP explicitement configuré est prioritaire. Ce libellé ne change ni les secrets ni la vérification des codes. Le jeton d’accès est tenu en mémoire par le client ; une nouvelle navigation peut restaurer la session via le rafraîchissement et le cookie de session, sans stocker le jeton d’accès dans le stockage local. Le personnage sélectionné est conservé dans le stockage de session de l’onglet. Les rôles Developer et Administrator peuvent rejoindre le Seuil depuis l’Île en choisissant **Au seuil du Palais**. Cette navigation ouvre le parcours normal, sans réinitialiser l’Île.
 
 ## Démarrer, suspendre, reprendre
 
@@ -24,10 +24,17 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 4. **Abandonner la traversée…** est une action destructrice distincte, protégée par une confirmation dans l’interface. Ne pas la présenter comme une suspension ou une déconnexion.
 5. Les sauvegardes des anciens modes ne constituent pas une exigence de compatibilité. Ne pas promettre la reprise d’une sauvegarde TRPG ni recommander une remise à zéro pour un problème de connexion.
 
+## Accès de développement
+
+- Les **DevTools** accompagnent la traversée active en exploration et en combat, qu’elle parte du Seuil (mode normal) ou de l’Île. Il faut une compilation de développement avec les outils activés et un compte Developer ou Administrator. Chaque commande serveur vérifie aussi l’environnement Development, le jeton local et le propriétaire de la traversée. Une mutation est refusée si la traversée est suspendue ou résolue.
+- L’ajout d’un sort ou d’un objet via le panneau modifie l’instantané ou la Besace de la traversée, pas directement le profil permanent. Si les outils sont utilisés dans une traversée normale, les conséquences de ses actions et les règles usuelles de progression peuvent s’appliquer à la base locale.
+- **Réinitialiser** depuis l’Île ne remplace que la traversée de test concernée ; le Seuil ne réinitialise pas la sandbox ni la traversée normale.
+
 ## Vérification fonctionnelle
 
 - Sans session, ouvrir directement `/run` : connexion obligatoire ; avec session sans personnage, retour au choix du personnage.
 - Choisir un personnage, ouvrir le Seuil, démarrer une traversée normale, choisir un nœud, résoudre l’événement, puis sauvegarder à un point sûr. Reprendre et confirmer que la progression est conservée.
+- En développement, contrôler le bouton DevTools sur le plateau et en combat pour les deux modes, puis vérifier son absence avec un compte Player et le refus serveur sur une traversée d’un autre compte.
 - Ouvrir Pause hors résolution et vérifier le comportement de la confirmation d’abandon : annuler ne doit ni suspendre ni terminer la traversée.
 - Depuis un événement, vérifier séparément que la poursuite du parcours n’est pas remplacée par une sortie silencieuse. Les cas de refus de sauvegarde sont aussi vérifiables côté domaine.
 

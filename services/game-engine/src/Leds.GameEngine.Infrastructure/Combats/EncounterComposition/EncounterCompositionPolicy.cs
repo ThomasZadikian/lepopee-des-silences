@@ -208,6 +208,9 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             context.PalaceRoomState, []);
 
         return context.AvailableEnemies
+            // The authored testing terrace uses only its own practice opponents, even when
+            // a higher risk budget would ordinarily fill the roster with generic enemies.
+            .Where(e => context.RoomKey != "room.developer-island.hub" || IsPreciselyBoundToRoom(e, context.RoomKey))
             .Where(e => e.MinRiskLevel <= context.RiskLevel && context.RiskLevel <= e.MaxRiskLevel)
             .Where(e => IsBoundRoomCompatible(e, context.RoomKey))
             // A creature precisely bound to this room (Bestiaire) is that room's resident and

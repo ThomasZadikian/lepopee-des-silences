@@ -70,8 +70,8 @@ public interface IDevToolsRunDebugService
         CancellationToken cancellationToken = default);
 
     /// <summary>Adds a catalog skill to one character's run snapshot only. The player
-    /// profile remains untouched and resetting the sandbox removes the grant.</summary>
-    Task<DevToolsRunDebugResult> UnlockSandboxSkillAsync(
+    /// profile remains untouched; the grant is local to the current run.</summary>
+    Task<DevToolsRunDebugResult> GrantRunSkillAsync(
         Guid runId,
         Guid characterId,
         string skillKey,

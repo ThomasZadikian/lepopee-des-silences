@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { demoPlayerId, useRunStore } from './runStore';
 import { runApi } from '../api/runApi';
+import type { RunDto } from '../types/runTypes';
 import { rewardApi } from '../../rewards/api/rewardApi';
 import { eventChoiceApi } from '../../events/api/eventChoiceApi';
 import { combatApi } from '../../combat/api/combatApi';
@@ -84,6 +85,45 @@ describe('useRunStore computed properties', () => {
       status: 'Active',
       currentRoomNumber: 4,
     });
+  });
+
+  it('ignores a cached Island run when the player opens the Palace threshold', async () => {
+    const values = new Map<string, string>([['rpg:suspended_run_id', 'island-run']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    });
+    try {
+      const store = useRunStore();
+      vi.mocked(runApi.getRun).mockResolvedValue({
+        run: { id: 'island-run', playerId: demoPlayerId, mode: 'DeveloperSandbox', status: 'Suspended', currentRoom: {} },
+      } as Awaited<ReturnType<typeof runApi.getRun>>);
+      vi.mocked(runApi.getOpenRun).mockResolvedValue({
+        run: { id: 'palace-run', mode: 'Normal', status: 'Active' },
+      } as Awaited<ReturnType<typeof runApi.getOpenRun>>);
+      await store.loadResumableRun();
+      expect(store.resumableRun?.id).toBe('palace-run');
+      expect(values.get('rpg:suspended_run_id')).toBe('palace-run');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('saves an Island run without replacing the Palace continuation hint', async () => {
+    const store = useRunStore();
+    store.currentRun = {
+      id: 'island-run', mode: 'DeveloperSandbox', status: 'Active', currentRoom: {},
+    } as RunDto;
+    store.resumableRun = {
+      id: 'palace-run', seed: 'palace', savedAt: '', currentRoomNumber: 1, status: 'Suspended',
+    };
+    vi.mocked(runApi.saveAndExitRun).mockResolvedValue({
+      run: { ...store.currentRun, status: 'Suspended' },
+    } as Awaited<ReturnType<typeof runApi.saveAndExitRun>>);
+    expect(await store.saveAndExitCurrentRun()).toBe(true);
+    expect(store.currentRun).toBeNull();
+    expect(store.resumableRun?.id).toBe('palace-run');
   });
 
   it('uses the authenticated account instead of the legacy demo player', async () => {

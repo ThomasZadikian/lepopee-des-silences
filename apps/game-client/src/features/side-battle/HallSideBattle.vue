@@ -13,11 +13,15 @@ import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
+import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
+import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
 
 const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto }>();
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
+const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
+const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
 const sconcesExtinguished = computed(() => !!props.room?.hallSconcesExtinguished);
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'] }>();
 const dialog = ref<HTMLDialogElement>();
@@ -253,8 +257,8 @@ onMounted(async () => {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
-      sharedHall.value && props.room ? { doors: hallDoorAnchors(props.room.nodes),
-        sconcesExtinguished: sconcesExtinguished.value } : undefined);
+      (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
+        sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value);
     scene.setUnavailable(unavailableIds.value);
     hasScene.value = true;
@@ -272,7 +276,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
-    <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : 'classic'"
+    <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <svg v-if="!hasScene && sharedHall" class="palace-fallback hall-side-fallback"
@@ -293,6 +297,7 @@ onBeforeUnmount(() => {
           <circle v-for="x in [245,515,785,1055]" :key="x" :cx="x" cy="206" r="5" />
         </g>
       </svg>
+      <IslandScenerySvg v-else-if="!hasScene && sharedIsland" class="palace-fallback" :doors="stageDoors" side />
       <svg v-else-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <path d="M0 252H1200V650H0Z" fill="#287d90" />
         <path d="M0 265H1200L1080 293H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />

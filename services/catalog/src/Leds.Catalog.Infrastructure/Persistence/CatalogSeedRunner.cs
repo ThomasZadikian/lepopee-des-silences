@@ -6270,7 +6270,7 @@ public sealed partial class CatalogSeedRunner
         await UpsertRoomAsync(
             entryRoomKey,
             "Île des développeurs",
-            "Un espace hors du canon destiné aux essais contrôlés du combat, des archétypes et des interactions.",
+            "Une terrasse au-dessus de la mer, hors du canon. Ses chemins mènent aux essais de combat, d’équipement et de dialogue.",
             "Bac à sable",
             "Epic",
             "Peace",
@@ -6280,12 +6280,28 @@ public sealed partial class CatalogSeedRunner
             excludeFromOpenPool: true,
             isCulturalEcho: false);
 
-        // The Peace theme intentionally falls back to the neutral Memory scaffold in the
-        // game engine. That scaffold can generate Rare nodes, but every authored Rare/Memory
-        // enemy in the canonical bestiary is bound to a specific Palace room. The composition
-        // policy therefore excludes them from the developer island and cannot resolve contact.
-        // Publish a sandbox-only Rare opponent so every generated risk tier remains executable
-        // without leaking a canonical resident outside its authored room.
+        // Contenu hors canon : les trois adversaires et le PNJ sont liés à cette seule salle.
+        // Peace utilise le profil moteur Memory, y compris pour les rencontres de sandbox.
+        await UpsertEnemyAsync(
+            "developer.enemy.training-dummy", "Mannequin de l’Île",
+            "Une cible de paille et de cuir pour essayer l’équipement et les attaques.",
+            "Fragile", "Outils de test", "Common", "Fragile", isElite: false,
+            depthMin: 0, depthMax: 9, riskMin: 1, riskMax: 5,
+            roomTypes: ["Memory"], tags: ["developer-island", "training-dummy"],
+            skillKeys: ["skill.basic.strike"], vitality: 35, attack: 6, defense: 3,
+            guard: 0, speed: 5, focus: 1, cancellationToken, magicDefense: 3,
+            initiative: 4, menace: 2, registre: "Silence", boundRoomKeys: [entryRoomKey]);
+
+        await UpsertEnemyAsync(
+            "developer.enemy.training-warden", "Gardien de l’Île",
+            "Un mannequin cuirassé pour éprouver la garde et les rencontres d’élite.",
+            "Guard", "Outils de test", "Elite", "Guard", isElite: true,
+            depthMin: 0, depthMax: 9, riskMin: 1, riskMax: 5,
+            roomTypes: ["Memory"], tags: ["developer-island", "training-dummy", "elite"],
+            skillKeys: ["skill.basic.strike"], vitality: 58, attack: 10, defense: 6,
+            guard: 8, speed: 8, focus: 2, cancellationToken, magicAttack: 3, magicDefense: 7,
+            initiative: 7, menace: 4, registre: "Silence", boundRoomKeys: [entryRoomKey]);
+
         await UpsertEnemyAsync(
             "developer.enemy.rare-training-dummy", "Mannequin d'entraînement rare",
             "Une cible hors canon conçue pour éprouver les rencontres rares de l'Île des développeurs.",
@@ -6299,6 +6315,24 @@ public sealed partial class CatalogSeedRunner
             magicAttack: 4, magicDefense: 8, initiative: 6, mana: 0, menace: 5,
             rarity: "Rare", registre: "Silence",
             boundRoomKeys: new[] { entryRoomKey });
+
+        const string guideKey = "developer.npc.island-guide";
+        const string guideName = "La Gardienne du Phare";
+        var introduction = new NpcDialogueNode("accueil", guideName,
+            ["Bienvenue sur la terrasse. Ici, vous pouvez prendre la voie des mannequins ou revenir par la porte du phare."],
+            [
+                new NpcDialogueChoice("demander", "Demander conseil", [], [], "conseil"),
+                new NpcDialogueChoice("partir", "Reprendre le chemin", [], [], null)
+            ]);
+        var advice = new NpcDialogueNode("conseil", guideName,
+            ["Le chemin indique ce qui vous attend. Une autre branche ne vous ramènera pas forcément au même essai."],
+            [new NpcDialogueChoice("remercier", "Remercier la Gardienne", [], [], null)]);
+        var graph = new NpcDialogueGraph($"{guideKey}.dialogue", "1.0", "accueil",
+            new Dictionary<string, NpcDialogueNode> { ["accueil"] = introduction, ["conseil"] = advice });
+        await UpsertNpcAsync(guideKey, guideName, "La responsable du terrain d’essai, hors du canon du Palais.", "1.0",
+            EmotionalRegister.Silence, true, new NpcPersona("Pragmatique et accueillante", EmotionalRegister.Silence,
+                ["les parcours d’essai"], ["les lanternes", "la mer"]), [], graph, cancellationToken,
+            boundRoomKeys: [entryRoomKey]);
 
         await _ctx.SaveChangesAsync(cancellationToken);
         await UpsertWorldAsync(worldKey, "Île des développeurs", entryRoomKey, cancellationToken);

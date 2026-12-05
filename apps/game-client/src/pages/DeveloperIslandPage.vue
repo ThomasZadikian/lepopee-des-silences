@@ -39,14 +39,20 @@ async function resetSandbox() {
     <LivingWalls veins motes />
     <SessionMenu />
     <CarnetSpread class="developer-island-carnet" kicker="Carnet du Pèlerin" title="Tests">
+      <template #index>
+        <div class="carnet-index__links">
+          <RouterLink class="es-btn" :to="{ name: 'threshold' }">Au seuil du Palais</RouterLink>
+        </div>
+      </template>
       <section class="developer-island-entry__panel">
       <span class="developer-island-entry__kicker">Zone hors canon</span>
       <h1>Île des développeurs</h1>
+      <p>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
       <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
       <p v-else-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
       <template v-if="!isChecking && !error">
-        <p v-if="runStore.currentRun">Une sandbox existante est disponible.</p>
-        <p v-else>Aucune sandbox active pour ce compte.</p>
+        <p v-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
+        <p v-else>Aucune traversée d’essai active pour ce compte.</p>
         <div class="developer-island-entry__actions">
           <button
             v-if="runStore.currentRun"

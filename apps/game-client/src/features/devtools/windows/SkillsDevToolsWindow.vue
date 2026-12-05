@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useId, computed, ref } from 'vue';
-import type { PlayerCharacterView } from '../../party/types/playerTypes';
+import type { DevToolsSkillTarget } from '../types/devToolsTypes';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 
 const props = defineProps<{
   disabled: boolean;
   isLoading: boolean;
-  characters: PlayerCharacterView[];
+  characters: DevToolsSkillTarget[];
   allSkills: SkillDefinitionView[];
 }>();
 
@@ -15,7 +15,12 @@ const emit = defineEmits<{
 }>();
 
 const search = ref('');
-const selectedCharacterId = ref(props.characters[0]?.id ?? '');
+const requestedCharacterId = ref(props.characters[0]?.id ?? '');
+const selectedCharacterId = computed({
+  get: () => props.characters.find(({ id }) => id === requestedCharacterId.value)?.id
+    ?? props.characters[0]?.id ?? '',
+  set: (id) => { requestedCharacterId.value = id; },
+});
 const selectedSkillKey = ref<string | null>(null);
 
 const filteredSkills = computed(() => {
@@ -35,7 +40,7 @@ function selectSkill(skill: SkillDefinitionView) {
 }
 
 function unlock() {
-  const characterId = selectedCharacterId.value || props.characters[0]?.id;
+  const characterId = selectedCharacterId.value;
   if (!characterId || !selectedSkillKey.value) return;
   emit('unlockSkill', characterId, selectedSkillKey.value);
 }
@@ -47,7 +52,7 @@ const searchInputId = useId();
   <div class="devtools-window">
     <header class="devtools-window__head">
       <h2>Sorts</h2>
-      <p>Débloque un sort du grimoire directement pour un personnage, sans passer par un PNJ.</p>
+      <p>Ajoute un sort pour cette traversée, à partir du prochain combat. Ne le débloque pas dans le grimoire permanent.</p>
     </header>
 
     <div class="devtools-window__body">
@@ -97,7 +102,7 @@ const searchInputId = useId();
             :disabled="props.disabled || props.isLoading || characters.length === 0"
             @click="unlock"
           >
-            Débloquer pour {{ characters.find((c) => c.id === (selectedCharacterId || characters[0]?.id))?.displayName ?? '…' }}
+            Débloquer pour {{ characters.find((c) => c.id === selectedCharacterId)?.displayName ?? '…' }}
           </button>
         </div>
         <p v-else class="devtools-catalog-empty">Sélectionne un sort pour voir son descriptif.</p>

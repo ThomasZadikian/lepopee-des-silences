@@ -3,6 +3,8 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
+import { getAccessToken } from '../features/account/authSession';
+import { playerApi } from '../shared/api/playerApi';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue'));
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
@@ -38,6 +40,19 @@ const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(true);
 const devToolsEnabled = isDevToolsEnabled();
+const devToolsAuthorized = ref(false);
+
+async function loadDevToolsAccess() {
+  const token = devToolsEnabled ? getAccessToken() : null;
+  if (!token) return;
+  try {
+    const { role } = await playerApi.getAccount(token);
+    devToolsAuthorized.value = token === getAccessToken() && (role === 'Developer' || role === 'Administrator');
+  } catch {
+    // Fail closed; the server always rechecks role, token and run ownership.
+    devToolsAuthorized.value = false;
+  }
+}
 function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
   if (runStore.isLoading) return;
   if (status === 'Completed') void runStore.handleCombatCompleted();
@@ -84,9 +99,14 @@ const isSafePoint = computed(() =>
 
 const showConfirmAbandon = ref(false);
 
+function runEntryRoute() {
+  return runStore.currentRun?.mode === 'DeveloperSandbox' ? 'developer-island' : 'threshold';
+}
+
 async function handleSaveAndExit() {
+  const name = runEntryRoute();
   const ok = await runStore.saveAndExitCurrentRun();
-  if (ok) await router.replace({ name: 'threshold' });
+  if (ok) await router.replace({ name });
 }
 
 function requestAbandon() {
@@ -95,22 +115,29 @@ function requestAbandon() {
 
 async function confirmAbandon() {
   showConfirmAbandon.value = false;
+  const name = runEntryRoute();
   const ok = await runStore.abandonCurrentRun();
-  if (ok) await router.replace({ name: 'threshold' });
+  if (ok) await router.replace({ name });
 }
 
 async function handleExitMidRoom() {
+  const name = runEntryRoute();
   const ok = await runStore.exitMidRoom();
-  if (ok) await router.replace({ name: 'threshold' });
+  if (ok) await router.replace({ name });
 }
 
 async function handleLeaveRun() {
+  const name = runEntryRoute();
   tacticalCombatStore.clearCombat();
   runStore.clearCurrentRun();
-  await router.replace({ name: 'threshold' });
+  await router.replace({ name });
 }
 
 async function startNewRun() {
+  if (runEntryRoute() === 'developer-island') {
+    await router.replace({ name: 'developer-island' });
+    return;
+  }
   await runStore.startRun();
   const runId = runStore.currentRun?.id;
   if (runId) await router.replace(`/run/${runId}`);
@@ -155,8 +182,8 @@ function closeBook() { bookChapter.value = null; }
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));
 const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.value);
-const developerSandboxId = computed(() =>
-  devToolsEnabled && runStore.currentRun?.mode === 'DeveloperSandbox' ? runStore.currentRun.id : null,
+const devToolsRunId = computed(() =>
+  devToolsAuthorized.value && runStore.currentRun?.status === 'Active' ? runStore.currentRun.id : null,
 );
 const eventOutcomeOverlaySize = computed(() =>
   runStore.lastOutcome?.resolutionKind === 'TradeOffered' ? 'wide' : 'card',
@@ -220,7 +247,10 @@ async function loadRunFromRoute() {
   await runStore.loadRun(runId);
 }
 
-onMounted(() => { void loadRunFromRoute(); });
+onMounted(() => {
+  void loadRunFromRoute();
+  void loadDevToolsAccess();
+});
 watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 </script>
 
@@ -263,7 +293,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               @motion="graphMotion = $event"
             >
               <template #session-controls v-if="isMapPhase">
-                <DevToolsLauncher v-if="developerSandboxId" :run-id="developerSandboxId" />
+                <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
                 <SessionMenu inline />
               </template>
               <template #room-decor>
@@ -491,7 +521,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         >
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
-            <DevToolsLauncher v-if="developerSandboxId" :run-id="developerSandboxId" />
+            <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
           </template>
           <template #room-decor="{ busy }">
             <HallSconcesControl

@@ -20,7 +20,7 @@ La géométrie d’une pièce nommée est un repère. Ne permute pas ses meubles
 
 Dans le Hall, les deux modes utilisent la même définition procédurale du décor, avec une autre caméra en combat. Garde un axe au sol libre pour les poses et les animations. Masque au rendu ce qui obstrue la vue si nécessaire, plutôt que de déplacer l’architecture. Si une interaction a des effets dans les deux modes, stocke-la sur l’instance de pièce côté moteur, pas seulement sur une mesh. Les bougies en sont le cas existant : l’état est partagé, mais n’a pas d’effet tactique. La réutilisation de la fabrique n’implique ni un renderer persistant, ni un gain de mémoire GPU déjà mesuré.
 
-Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. La seule pièce de référence commune aux deux modes aujourd’hui est le Hall.
+Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. L’Île des développeurs est la seconde référence commune : une terrasse hors canon, en pierre claire et ouverte sur la mer. Elle reprend la profondeur du Hall sans en copier le mobilier. Les seuils lisibles et l’aire de combat dégagée priment également sur le décor.
 
 Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
 
@@ -36,7 +36,7 @@ Source : [SFD combat](../sfd/030-combat.md), [menu et scène de profil](../../ap
 
 ## Interface du Carnet
 
-Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, papier chaud, titres serif, texte courant sobre. Le papier sert à lire et à décider, la reliure à se repérer. Pas de barre noire pleine largeur ni une collection de raccourcis à déchiffrer. Dans la carte : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le bouton **Session** reste indépendant ; **DevTools** reste réservé à l’Île.
+Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, papier chaud, titres serif, texte courant sobre. Le papier sert à lire et à décider, la reliure à se repérer. Pas de barre noire pleine largeur ni une collection de raccourcis à déchiffrer. Dans la carte : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le bouton **Session** reste indépendant ; **DevTools** est proposé dans la traversée d’essai et la traversée normale pour les comptes habilités, uniquement avec les outils de développement activés.
 
 - Conserve le seuil et **Reprendre** comme accès rapide. Ouvre une rubrique en un clic et reste sur un seul Carnet quand on change de chapitre. Ne fais pas jouer l’animation d’un livre pour accéder à un réglage.
 - Un détail d’objet ou un comparatif doit montrer l’objet actuel, le candidat, les variations et l’action sur le même écran. Les dégâts et chiffres des maquettes sont illustratifs, pas une source de statistiques.

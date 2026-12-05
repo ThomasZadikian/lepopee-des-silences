@@ -4,6 +4,8 @@ import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
+import { isDeveloperIslandRoom } from './islandDecor';
+import IslandScenerySvg from './IslandScenerySvg.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean }>(), { showMenuControls: true });
@@ -19,6 +21,9 @@ type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
 const isHall = computed(() => props.room.catalogRoomKey === HALL_ROOM_KEY);
+const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey));
+const usesPerspective = computed(() => isHall.value || isIsland.value);
+const previewId = computed(() => isIsland.value ? 'island-route-preview' : 'hall-route-preview');
 const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
@@ -50,6 +55,13 @@ const start: Plotted = { id: 'start', x: 50, y: 90, asset: 'hall-entree', name: 
 function display(node: NodeDto) {
   const [name, glyph, asset] = labels[node.type] ?? ['Événement', '◇', 'registre'];
   if (node.type === 'Exit') return [node.exitDestinationDisplayName ?? 'Poursuivre', glyph, asset];
+  if (isIsland.value) {
+    if (node.type === 'Npc') return [node.row === 0 ? 'La Gardienne du Phare' : name, glyph, 'island-keeper'];
+    if (node.type === 'Merchant') return [name, glyph, 'island-stall'];
+    if (node.type === 'Combat') return [name, glyph, 'training-dummy'];
+    if (node.type === 'Elite' || node.type === 'RoomBoss') return [name, glyph, 'training-warden'];
+    if (node.type === 'Rare') return [name, glyph, 'training-dummy'];
+  }
   if (isHall.value && node.type === 'Merchant') return [name, glyph, 'marchand'];
   if (isHall.value && node.type === 'RoomBoss') return [name, glyph, 'viper'];
   if (isHall.value && node.type === 'Combat' && node.row === 0) return [name, glyph, 'sentinelle'];
@@ -66,13 +78,13 @@ const plotted = computed(() => {
     if (!rows.has(node.row)) rows.set(node.row, []);
     rows.get(node.row)?.push(node);
   }
-  return [isHall.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
+  return [usesPerspective.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
     nodes.sort((a, b) => a.lane - b.lane).map((node, slot): Plotted => {
       const [name, glyph, asset] = display(node);
-      const position = isHall.value
+      const position = usesPerspective.value
         ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
-      const door = isHall.value && node.type === 'Exit';
+      const door = usesPerspective.value && node.type === 'Exit';
       return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }),
         name: name ?? '', glyph: glyph ?? '◇', asset: asset ?? 'registre', node };
     }))];
@@ -91,7 +103,7 @@ const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node 
 const current = computed(() => props.room.nodes.filter(node => passed.value.has(node.id))
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
 const advanceStyle = computed(() => {
-  const target = isHall.value ? plotted.value.find(point => point.id === (advance.value?.id ?? current.value)) : undefined;
+  const target = usesPerspective.value ? plotted.value.find(point => point.id === (advance.value?.id ?? current.value)) : undefined;
   const camera = hallCameraFor(target?.node && { row: target.node.row, x: target.x }, lastRow.value);
   return {
     '--vanishing-x': `${HALL_VANISHING_POINT.x}%`,
@@ -114,7 +126,7 @@ const ancestry = computed(() => {
 
 const previewPoint = computed(() => {
   const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value);
-  return isHall.value && (!props.busy || advance.value) && id && reachable.value.has(id)
+  return usesPerspective.value && (!props.busy || advance.value) && id && reachable.value.has(id)
     ? plotted.value.find(point => point.id === id) : undefined;
 });
 const previewSteps = computed(() => ancestry.value.filter(edge => edge.from.id === previewPoint.value?.id)
@@ -140,7 +152,7 @@ function pathClass(from: Plotted, to: Plotted) {
 
 function updateScene() {
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
-    ...(isHall.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
+    ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }) });
 }
 async function replaceScene() {
@@ -150,7 +162,7 @@ async function replaceScene() {
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
-    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, doors: canonicalDoors.value });
+    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value });
     renderer.value = 'three';
     updateScene();
   } catch (error) { if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error); }
@@ -193,7 +205,7 @@ function transitionEnded(event: TransitionEvent) {
 }
 function choose(node?: NodeDto) {
   if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
-  if (!isHall.value || !motion.value) { enterNode(node); return; }
+  if (!usesPerspective.value || !motion.value) { enterNode(node); return; }
   advance.value = { id: node.id, roomId: props.room.id, committed: false };
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
@@ -240,7 +252,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'hall-way': isHall, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
     <header>
       <div>
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
@@ -281,7 +293,8 @@ onBeforeUnmount(() => {
           <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
             M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
         </svg>
-        <svg v-if="isHall && renderer === 'flat' && motion && !busy" class="comfort-motes"
+        <IslandScenerySvg v-if="isIsland && renderer === 'flat'" :doors="doors" />
+        <svg v-if="usesPerspective && renderer === 'flat' && motion && !busy" class="comfort-motes"
           viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <circle v-for="(mote, index) in flatMotes" :key="index" :cx="mote.x" :cy="mote.y"
             :r="mote.radius * .23" :fill="mote.color" :style="{ animationDelay: `-${mote.delay}s`,
@@ -291,7 +304,7 @@ onBeforeUnmount(() => {
         <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <template v-for="{ key, from, to } in ancestry" :key="key">
             <path :class="pathClass(from, to)" :data-route="key"
-              :d="isHall ? hallRoutePath(from, to) : `M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
+              :d="usesPerspective ? hallRoutePath(from, to) : `M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
               pathLength="1" vector-effect="non-scaling-stroke" />
           </template>
         </svg>
@@ -301,23 +314,25 @@ onBeforeUnmount(() => {
           :style="{ left: `${point.x}%`, top: `${point.y}%` }">
           <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
             :aria-disabled="advance ? true : undefined"
-            :aria-describedby="isHall && previewPoint?.id === point.id ? 'hall-route-preview' : undefined"
+            :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
             @click="choose(point.node)">
             <span aria-hidden="true">{{ point.glyph }}</span>{{ point.name }}<small v-if="point.node?.combatRiskTier">{{ point.node.combatRiskTier }}</small>
           </button>
-          <span v-else-if="!isHall || passed.has(point.id) || previewIds.has(point.id)" class="locked">
+          <span v-else-if="!usesPerspective || passed.has(point.id) || previewIds.has(point.id)" class="locked">
             <span aria-hidden="true">{{ point.glyph }}</span> {{ point.name }}
           </span>
           <span v-else class="waypoint" aria-hidden="true"></span>
         </div>
       </div>
     </div>
-    <div v-if="isHall" id="hall-route-preview" class="route-preview" aria-live="polite">
+    <div v-if="usesPerspective" :id="previewId" class="route-preview" aria-live="polite">
       <template v-if="previewPoint">
         <div class="route-caption"><strong>{{ previewPoint.name }}</strong>
-          <span>{{ hallHints[previewPoint.node?.type ?? ''] ?? 'Un événement à découvrir.' }}</span>
+          <span>{{ isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
+            : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
+            : hallHints[previewPoint.node?.type ?? ''] ?? 'Un événement à découvrir.' }}</span>
         </div>
         <div v-if="previewSteps.length" class="route-next">
           <span>Ensuite</span>
@@ -325,7 +340,7 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <template v-else>
-        <div class="route-caption"><strong>Projection du Hall</strong>
+        <div class="route-caption"><strong>{{ isIsland ? 'Terrasse des essais' : 'Projection du Hall' }}</strong>
           <span>Survole un nœud éclairé ou sélectionne-le au clavier pour voir où il mène.</span>
         </div>
         <div class="route-next"><span>{{ reachable.size }} {{ reachable.size === 1 ? 'choix accessible' : 'choix accessibles' }}</span></div>
@@ -342,12 +357,12 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
 .advance-scene{position:absolute;inset:0}
-.hall-way .advance-scene{
+.depth-way .advance-scene{
   transform-origin:var(--vanishing-x,50%) var(--vanishing-y,23%);
   transform:translateX(var(--camera-drift,0%)) scale(var(--camera-scale,1));
 }
-.hall-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
-.view,.shade,svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
+.depth-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
+.view,.shade,svg,.island-scenery{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.graph[data-renderer="three"] .point.reachable,.graph[data-renderer="three"] .point.active{margin-top:11px}
 .point button:focus-visible,.tools button:focus-visible{outline:2px solid #fff3cc;outline-offset:3px}.reading{margin:0;color:#d4c3df;font-size:11px}.still *{animation:none!important}
@@ -367,27 +382,27 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
 .depth-fallback .aisle{fill:#a9617480;stroke:#edb47a85;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
 .hall-way .shade{background:linear-gradient(180deg,#061f2e21,#08283805 26%,#08233933 62%,#061827b0),radial-gradient(ellipse at 50% 45%,transparent 34%,#0821388f 95%)}
-.hall-way .paths path{stroke:#83b8ad;opacity:.15;stroke-width:1.15}
-.hall-way .paths .lit{stroke:#b6ffea;opacity:.83;stroke-width:2}
-.hall-way .paths .walked{stroke:#ffd78b;opacity:.94;stroke-width:2.6}
-.hall-way .paths .previewed{stroke:#ffe8a6;opacity:1;stroke-width:3.1;filter:drop-shadow(0 0 3px #ffd074)}
-.hall-way .surveying .paths .lit:not(.previewed){opacity:.42}
-.hall-way .point button,.hall-way .locked{max-width:clamp(115px,14vw,188px);
+.depth-way .paths path{stroke:#83b8ad;opacity:.15;stroke-width:1.15}
+.depth-way .paths .lit{stroke:#b6ffea;opacity:.83;stroke-width:2}
+.depth-way .paths .walked{stroke:#ffd78b;opacity:.94;stroke-width:2.6}
+.depth-way .paths .previewed{stroke:#ffe8a6;opacity:1;stroke-width:3.1;filter:drop-shadow(0 0 3px #ffd074)}
+.depth-way .surveying .paths .lit:not(.previewed){opacity:.42}
+.depth-way .point button,.depth-way .locked{max-width:clamp(115px,14vw,188px);
   background:linear-gradient(155deg,#14394cf5,#09263cf5);border:1px solid #79c3b9;color:#e0fff3;
   box-shadow:0 4px 11px #06182592;padding:5px 9px;border-radius:4px 9px 5px 5px;font-weight:650;font-size:12px}
-.hall-way .point button:hover,.hall-way .inspected button{color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
-.hall-way .door-point button,.hall-way .door-point.foreshadowed .locked{
+.depth-way .point button:hover,.depth-way .inspected button{color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
+.depth-way .door-point button,.depth-way .door-point.foreshadowed .locked{
   background:linear-gradient(155deg,#253d45,#102937);color:#fae3aa;border-color:#c49b62}
-.hall-way [data-renderer="three"] .point.door-point{margin-top:0}
-.hall-way .point button small{color:#ffcca4}.hall-way .point.visited .locked{border-color:#caa364;color:#ffdf9a}
-.hall-way .foreshadowed{z-index:2}.hall-way .foreshadowed .locked{background:#182f3c;border-color:#e7c57f;color:#ffe9b0}
-.hall-way [data-renderer="three"] .point.foreshadowed{margin-top:11px}
-.hall-way .point.inspected{z-index:3}
+.depth-way [data-renderer="three"] .point.door-point{margin-top:0}
+.depth-way .point button small{color:#ffcca4}.depth-way .point.visited .locked{border-color:#caa364;color:#ffdf9a}
+.depth-way .foreshadowed{z-index:2}.depth-way .foreshadowed .locked{background:#182f3c;border-color:#e7c57f;color:#ffe9b0}
+.depth-way [data-renderer="three"] .point.foreshadowed{margin-top:11px}
+.depth-way .point.inspected{z-index:3}
 .comfort-motes circle{opacity:.55;animation:hallMote 8s ease-in-out infinite alternate}
 @keyframes hallMote{from{transform:translate(-.65px,1.4px);opacity:.12}to{transform:translate(.65px,-1.4px);opacity:.62}}
-.hall-way [data-renderer="flat"] .point:not(.door-point).reachable button>span{
+.depth-way [data-renderer="flat"] .point:not(.door-point).reachable button>span{
   display:inline-block;animation:hallGlyph 3.8s ease-in-out infinite}
-.hall-way [data-renderer="flat"] .point:nth-child(odd) button>span{animation-delay:-1.6s}
+.depth-way [data-renderer="flat"] .point:nth-child(odd) button>span{animation-delay:-1.6s}
 @keyframes hallGlyph{50%{transform:translateY(-1px) rotate(5deg);color:#fff3bf}}
 .waypoint{display:block;width:6px;height:6px;rotate:45deg;border:1px solid #a2dac982;background:#0a2b3a}
 .route-preview{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;
@@ -396,4 +411,16 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .route-caption,.route-next{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
 .route-caption strong{color:#ffe4a8}.route-caption span,.route-next>span:first-child{color:#b6d7dc}
 .route-next .route-chip{padding:2px 6px;border:1px solid #d5ac617c;border-radius:4px;color:#ffe1a3;background:#443a3068}
+
+.island-way{--gold:#ffdf92;--aqua:#c4f4e3;color:#f5f2dc;gap:8px;
+  background:radial-gradient(ellipse at 48% -15%,#286b79 0,#163a46 48%,#112735 100%)}
+.island-way header{border-color:#9bbbac75}.island-way header p{color:#f4d7a1}
+.island-way .tools button{background:#173340;border-color:#94ada0;color:#e3faf4}
+.island-way .tools button:hover{background:#305559}
+.island-way .graph{border-color:#afc4a590;background:#5c8183;box-shadow:0 12px 28px #102e37a0}
+.island-way .shade{background:linear-gradient(180deg,#0f344424,transparent 28%,#15323822 58%,#102d3a80 100%)}
+.island-way .paths path{stroke:#264a52;opacity:.29}
+.island-way .paths .lit{stroke:#d9ffec;opacity:.98}
+.island-way .paths .walked,.island-way .paths .previewed{stroke:#ffe09a;opacity:1}
+.island-way .paths .previewed{filter:drop-shadow(0 1px 3px #294a44)}
 </style>

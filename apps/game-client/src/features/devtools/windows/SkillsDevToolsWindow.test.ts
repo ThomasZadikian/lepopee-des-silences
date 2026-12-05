@@ -77,6 +77,17 @@ describe('SkillsDevToolsWindow', () => {
     expect(wrapper.emitted('unlockSkill')).toEqual([['char-2', 'canon.skill.strike']]);
   });
 
+  it('returns to an existing party member when the selected ally leaves the run', async () => {
+    const wrapper = mountWindow();
+    await wrapper.find('select').setValue('char-2');
+    await wrapper.setProps({ characters: [characters[0]!] });
+    await wrapper.get('.devtools-catalog-cell').trigger('click');
+
+    await wrapper.get('.devtools-catalog-sheet button').trigger('click');
+
+    expect(wrapper.emitted('unlockSkill')).toEqual([['char-1', 'canon.skill.strike']]);
+  });
+
   it('does not show a character selector when there is only one character', () => {
     const wrapper = mountWindow(false, false, [characters[0]!]);
     expect(wrapper.find('select').exists()).toBe(false);

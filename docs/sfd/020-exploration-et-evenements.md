@@ -29,15 +29,25 @@ Ne pas présenter **HF01–HF14**, leurs micro-événements historiques ou les a
 
 Le décor de référence est généré par code : architecture en perspective, piliers, tapis, table à thé, escaliers, portes, flammes et halos. Les sorties doivent correspondre visuellement aux seuils des portes ; les particules et les animations de nœuds ne portent aucune règle de jeu. Exploration et combat dans le Hall reprennent le même décor logique et son état d’appliques **par instance de salle**, avec cadrage/accentuation propres à chaque mode. Allumer ou éteindre les appliques dans un mode doit se retrouver dans l’autre ; ce contrôle n’est ni une action de combat ni un modificateur de rendement. Cette mutualisation ne démontre ni une scène Three.js unique gardée en mémoire, ni un gain de ressources mesuré.
 
+## Île des développeurs
+
+La terrasse de l’Île est une salle hors canon réservée au parcours d’essai, distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
+
+- Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants permettent notamment de tester une rencontre d’élite et une rencontre rare ; aucune n’est nécessaire pour sortir.
+- Le Catalog lie les mannequins et la Gardienne du Phare à cette salle. Choisir la Présence permet de suivre le dialogue et de revenir sur le parcours. Le combat, les objets et le marchand passent par les résolveurs existants.
+- La traversée d’essai est distincte de la traversée du Palais. Un graphe déjà enregistré ne change pas quand le Catalog ou la topologie est mis à jour. Pour voir le nouveau circuit depuis une ancienne sandbox, utiliser **Réinitialiser** sur l’Île après confirmation. Ce bouton ne réinitialise pas la traversée normale. Sauvegarder et quitter la terrasse ramène à l’Île ; le bouton **Reprendre** du Seuil reste dédié à la traversée normale.
+
 ## Vérification fonctionnelle
 
 1. Lancer une vraie traversée. Compter les six départs, vérifier au survol/focus que rien ne se valide et qu’une branche lisible se dessine. Vérifier une traversée pacifique, p. ex. Repos → Objet → Souvenir → Repos → Souvenir → sortie, en résolvant chaque événement.
 2. Répéter avec animations actives puis coupées, et contrôler le cadrage d’une sortie. Vérifier que le changement d’option ne modifie ni liens ni destination.
 3. Changer les appliques en exploration, ouvrir un combat dans le même Hall et comparer l’état ; inverser depuis le combat puis revenir en exploration.
 4. Contrôler qu’un dialogue, un objet ou un marchand impose de finir sa résolution avant le prochain choix, sans transformer la carte en une nouvelle page.
+5. Créer une traversée d’essai sur l’Île. Vérifier la Présence et les trois niveaux de rencontre, puis un itinéraire sans combat vers le retour, par exemple Repos → Objet → Souvenir → Repos → Souvenir → sortie.
 
 ## Sources de vérité
 
 - [Graphe du Hall et des salles](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [résolution de nœud](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ResolveCurrentEvent/ResolveCurrentEventCommandHandler.cs), [résolveur Repos](../../services/game-engine/src/Leds.GameEngine.Application/Events/Resolvers/RestNodeEventResolver.cs).
 - [Intérieur du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [perspective](../../apps/game-client/src/features/infinite-way/hallPerspective.ts), [chemins et entrée du nœud](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue), [appliques côté serveur](../../services/game-engine/src/Leds.GameEngine.Application/Runs/HallSconces/SetHallSconcesCommand.cs), [adaptation au combat](../../apps/game-client/src/features/side-battle/sharedHallStage.ts).
+- [Terrasse de l’Île partagée](../../apps/game-client/src/features/infinite-way/islandInterior.ts), [rendu de l’Île sans WebGL](../../apps/game-client/src/features/infinite-way/IslandScenerySvg.vue), [contenu de la terrasse dans le Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogSeedRunner.cs).
 - [Tests du plateau](../../apps/game-client/src/features/infinite-way/hallBoard.test.ts), [tests des appliques](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Runs/HallSconces/SetHallSconcesTests.cs).

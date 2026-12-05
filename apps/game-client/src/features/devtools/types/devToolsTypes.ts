@@ -1,6 +1,8 @@
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import type { RunDto } from '../../runs/types/runTypes';
 
+export type DevToolsSkillTarget = { id: string; displayName: string };
+
 export type DevToolsStatusResponse = {
   enabled: boolean;
   environment: string;

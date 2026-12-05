@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
@@ -46,5 +46,30 @@ it('previews eligible targets before applying a live action, on both the choice 
   expect(bindings.apply).not.toHaveBeenCalled();
   await view.get(`[data-stage-target="${actor.id}"]`).trigger('click');
   expect(bindings.apply).toHaveBeenCalledWith('skill:heal', actor.id, false);
+  view.unmount();
+});
+
+it('retains the Island terrace and its procedural silhouettes when WebGL is unavailable', async () => {
+  const b = makeBattleFixture();
+  const actor = b.fighters[0]!;
+  const enemy = { ...b.fighters[4]!, figure: 'training-warden', name: 'Gardien de l’Île' };
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn() });
+  bindings.use.mockReturnValue({
+    battle: ref({ ...b, fighters: [actor, enemy], cursor: 0 }),
+    commands: ref([]), busy: ref(false), entranceStartedAt: ref(null), terminal: ref(null), error: ref(null),
+    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
+  });
+  const view = mount(HallSideBattle, { props: {
+    runId: 'live', motion: false, roomName: 'Île des développeurs',
+    room: { id: 'island', catalogRoomKey: 'room.developer-island.hub', depth: 0, theme: 'Peace',
+      roomType: 'Memory', state: 'Active', currentNodeDepth: 0, maxNodeDepth: 0, totalNodeCount: 0,
+      bossPreview: null, nodes: [], groundItems: [], availableNodes: [] },
+  } });
+  await flushPromises();
+  expect(view.get('.stage').attributes('data-room-art')).toBe('shared-island');
+  expect(view.get('.stage').attributes('data-renderer')).toBe('flat');
+  expect(view.get('.island-scenery').attributes('data-view')).toBe('battle');
+  expect(view.get('svg.silhouette.enemy').findAll('path').length).toBeGreaterThan(7);
+  expect(view.get('[data-fighter-id="' + enemy.id + '"]').exists()).toBe(true);
   view.unmount();
 });
