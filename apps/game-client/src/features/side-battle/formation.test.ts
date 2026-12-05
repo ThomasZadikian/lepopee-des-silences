@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { createHallBattle, legalTargets, playAction } from './battle';
+import { makeBattleFixture } from './battle.fixture';
 import { battleCamera, combatMotion, fieldOfView, fighterPosition, projectFormation, projectRankLanes } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
-const { fighters } = createHallBattle();
+const { fighters } = makeBattleFixture();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
 
 describe('formation du combat de profil', () => {
@@ -49,17 +49,14 @@ describe('formation du combat de profil', () => {
     expect(closestEnemy - closestAlly).toBeGreaterThan(17);
   });
 
-  it('changing rank moves the character to a different lane and changes its reach', () => {
-    const initial = createHallBattle();
-    expect(legalTargets(initial, 'strike').map(f => f.id)).toContain(watcher.id);
-    const moved = playAction(initial, 'move', 'back');
+  it('changing rank moves the character to a different lane without changing depth slot', () => {
+    const initial = makeBattleFixture();
+    const moved = { ...initial, fighters: initial.fighters.map(f => f.id === pilgrim.id ? { ...f, rank: 'back' as const } : f) };
     const before = fighterPosition(initial.fighters, pilgrim);
     const after = fighterPosition(moved.fighters, moved.fighters[0]!);
     expect(after.x).toBe(fighterPosition(moved.fighters, scribe).x);
     expect(after.x).toBeLessThan(before.x);
     expect(after.z).toBe(before.z);
-    const later = { ...moved, cursor: initial.cursor };
-    expect(legalTargets(later, 'strike').map(f => f.id)).toEqual(['clay']);
   });
 
   it('aligns the click areas and rank guides to the perspective camera', () => {
@@ -82,7 +79,7 @@ describe('formation du combat de profil', () => {
   });
 
   it('lunges into the target’s depth, recoils after contact and returns to rest', () => {
-    const action = playAction(createHallBattle(), 'strike', watcher.id).last;
+    const action = { actor: pilgrim.id, target: watcher.id, action: 'strike' as const, message: '' };
     const origin = fighterPosition(fighters, pilgrim), target = fighterPosition(fighters, watcher);
     const lunge = combatMotion(action, origin, target, .42);
     expect(lunge.x).toBeGreaterThan(.8);

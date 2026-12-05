@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BoxGeometry, InstancedMesh, Mesh, Vector3 } from 'three';
 import { makeConstellationArt } from './constellationArt';
-import { createHallBattle } from './battle';
+import { makeBattleFixture } from './battle.fixture';
 import { fighterPosition } from './formation';
 
 describe('géométrie de Constellation', () => {
   it('constructs untextured, distinct silhouettes and a procedural palace, and releases geometry', () => {
     const art = makeConstellationArt();
-    const groups = createHallBattle().fighters.map(f => art.figure(f.figure));
+    const groups = makeBattleFixture().fighters.map(f => art.figure(f.figure));
     const hall = art.hall();
     expect(hall.children.length).toBeGreaterThan(100);
     const meshes: Mesh[] = [];
@@ -33,7 +33,7 @@ describe('géométrie de Constellation', () => {
     art.dispose();
   });
   it('places each ally on the left and the enemy on the other side', () => {
-    const { fighters } = createHallBattle();
+    const { fighters } = makeBattleFixture();
     const positions = fighters.map(f => fighterPosition(fighters, f).x);
     expect(positions.slice(0, 4).every(x => x < 0)).toBe(true);
     expect(positions.slice(4).every(x => x > 0)).toBe(true);

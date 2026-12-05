@@ -86,6 +86,10 @@ export const useRunStore = defineStore('run', () => {
   const groundPickupNotice = ref<string | null>(null);
   const pendingGroundPickupIds = ref<string[]>([]);
 
+  // A fast enemy or a periodic effect may settle a fight before the board mounts.
+  // Show the already resolved opening in this run before handing off to its result.
+  const terminalOpening = shallowRef<{ runId: string; combatId: string } | null>(null);
+
   const isLoading = ref(false);
   const error = ref<string | null>(null);
 
@@ -111,8 +115,13 @@ export const useRunStore = defineStore('run', () => {
 
   const shouldShowRunFailedPanel = computed(() => isRunDefeat.value);
 
+  const shouldReviewTerminalOpening = computed(() => {
+    const opening = terminalOpening.value;
+    return opening != null && opening.runId === currentRun.value?.id
+      && useTacticalCombatStore().combat?.id === opening.combatId;
+  });
   const shouldShowCombatScene = computed(() =>
-    Boolean(currentRun.value?.activeCombatId),
+    Boolean(currentRun.value?.activeCombatId) || shouldReviewTerminalOpening.value,
   );
 
   const shouldShowRewardPanel = computed(() =>
@@ -128,6 +137,7 @@ export const useRunStore = defineStore('run', () => {
 
   const gameplayPhase = computed(() => {
     if (!currentRun.value) return 'Loading';
+    if (shouldReviewTerminalOpening.value) return 'Combat';
 
     if (isRunResolved.value) {
       if (currentRun.value.mode === 'DeveloperMapPlaytest') return 'Completed';
@@ -313,6 +323,10 @@ export const useRunStore = defineStore('run', () => {
     if (resolveResponse.tacticalCombat) {
       const tactical = useTacticalCombatStore();
       tactical.setCombat(resolveResponse.tacticalCombat);
+      if (resolveResponse.tacticalCombat.mode === 'side'
+        && resolveResponse.tacticalCombat.status !== 'Active' && resolveResponse.tacticalEvents?.length) {
+        terminalOpening.value = { runId: resolveResponse.run.id, combatId: resolveResponse.tacticalCombat.id };
+      }
 
       // Quand la créature la plus rapide ouvre le bal, le serveur a déjà joué son tour : il
       // reste à le montrer, sans quoi le joueur reprend la main devant un plateau qui a bougé
@@ -415,6 +429,7 @@ export const useRunStore = defineStore('run', () => {
   // -------------------------------------------------------------------------
 
   async function activateStartedRun(run: RunDto) {
+    terminalOpening.value = null;
     lastChoiceResult.value = null;
     currentRun.value = run;
     pendingRewardOffer.value = null;
@@ -467,6 +482,7 @@ export const useRunStore = defineStore('run', () => {
   }
 
   async function loadRun(runId: string) {
+    terminalOpening.value = null;
     await execute(async () => {
       // Auto-resume suspended runs
       const initialResponse = await runApi.getRun(runId);
@@ -532,6 +548,7 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = null;
       currentRun.value = run;
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = null;
 
@@ -549,6 +566,7 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = null;
       currentRun.value = run;
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = null;
       pendingRewardOffer.value = null;
@@ -561,6 +579,7 @@ export const useRunStore = defineStore('run', () => {
     await execute(async () => {
       const response = await runApi.getRun(currentRun.value!.id);
       currentRun.value = unwrapRunResponse(response);
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = {
         nodeId: '',
@@ -795,6 +814,7 @@ export const useRunStore = defineStore('run', () => {
   }
 
   function clearCurrentRun() {
+    terminalOpening.value = null;
     currentRun.value = null;
     pendingRewardOffer.value = null;
     lastOutcome.value = null;

@@ -42,20 +42,14 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('opens the isolated Hall prototype only in the Hall and returns without choosing a node', async () => {
-    const view = mount(InfiniteWayRunBoard, {
-      props: { room: room([memory]), busy: false },
-      global: { stubs: { HallSideBattle: { template: '<button class="close-test" @click="$emit(\'close\')">Retour</button>' } } },
-    });
-    const opener = () => view.findAll('button').find(button => button.text() === 'Tester le combat de profil');
-    expect(opener()).toBeDefined();
-    await opener()!.trigger('click');
-    await vi.dynamicImportSettled();
-    await view.get('.close-test').trigger('click');
-    expect(view.find('.close-test').exists()).toBe(false);
-    expect(view.emitted('enter')).toBeUndefined();
-    await view.setProps({ room: { ...room([memory]), catalogRoomKey: 'room.couloir' } });
-    expect(opener()).toBeUndefined();
+  it('uses the normal event action for a reachable Hall combat', async () => {
+    const combat = node('hall-combat', 'Combat', 0, []);
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([combat], [combat]), busy: false } });
+    const button = view.get('.reachable button');
+    expect(button.text()).toContain('Combat');
+    await button.trigger('click');
+    expect(view.emitted('enter')).toEqual([['hall-combat']]);
+    expect(view.findAll('.tools button')).toHaveLength(2); // Laws and animations, no combat bypass.
     view.unmount();
   });
 

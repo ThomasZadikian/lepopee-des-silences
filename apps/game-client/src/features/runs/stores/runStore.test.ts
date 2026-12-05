@@ -632,6 +632,32 @@ describe('useRunStore actions', () => {
     expect(store.error).toBeNull();
   });
 
+  it('shows a terminal opening in the normal battle before handing off the defeated run', async () => {
+    const store = useRunStore();
+    const tactical = useTacticalCombatStore();
+    const failed = { id: 'run-1', status: 'Resolved', outcome: 'Defeat', currentRoom: { state: 'NodeResolved' } };
+    store.currentRun = { id: 'run-1', status: 'Active' } as any;
+    vi.mocked(runApi.enterGridNode).mockResolvedValue({
+      run: { id: 'run-1', status: 'Active', currentRoom: { state: 'NodeSelected' } },
+    } as any);
+    vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
+      run: failed, outcome: { primaryEventType: 'Combat' },
+      tacticalCombat: { id: 'combat-terminal', mode: 'side', status: 'Failed' },
+      tacticalEvents: [{ kind: 'Skill', actorId: 'sentinel', skillName: 'Chute de marbre', impacts: [] }],
+    } as any);
+    vi.mocked(runApi.getRun).mockResolvedValue({ run: failed } as any);
+    vi.mocked(runApi.getPermanentItemCandidates).mockResolvedValue({ candidates: [] });
+
+    await store.enterGridNode('combat-node');
+    expect(store.gameplayPhase).toBe('Combat');
+    expect(tactical.sidePlaybackBatch?.events[0]?.skillName).toBe('Chute de marbre');
+
+    await store.handleCombatFailed();
+    expect(store.gameplayPhase).toBe('Completed');
+    expect(store.isRunDefeat).toBe(true);
+    expect(tactical.combat).toBeNull();
+  });
+
   it('useCaliceInfini calls the API and refreshes the run', async () => {
     const store = useRunStore();
     store.currentRun = {

@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
-import { createHallBattle } from './battle';
+import { makeBattleFixture } from './battle.fixture';
 import type { LiveCommand } from './liveBattle';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
 vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
 
 it('previews eligible targets before applying a live action, on both the choice row and the hovered unit', async () => {
-  const b = createHallBattle();
+  const b = makeBattleFixture();
   const [actor, enemy, outside] = [b.fighters[0]!, b.fighters[4]!, b.fighters[5]!];
   const strike: LiveCommand = {
     key: 'skill:hit', label: 'Assaut', description: 'Physique', action: 'strike',

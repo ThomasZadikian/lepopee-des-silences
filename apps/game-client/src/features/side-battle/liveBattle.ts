@@ -154,7 +154,6 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         rank: unit.rank ?? rankAt(side, unit.x) ?? 'front',
         slot: unit.slot ?? index, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
-        power: entity.attackPower ?? 0, initiative: entity.speed ?? 0,
         mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
       };
     }),
@@ -238,7 +237,7 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
   return { fighters, cursor, round: Math.min(snapshot.round || 1, state.roundNumber) };
 }
 
-const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', covered: null, weakened: [], last: null };
+const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
 
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean) {
   const store = useTacticalCombatStore();
@@ -259,7 +258,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (!state) return empty;
     const projected = replay.value ?? projectCombat(state);
     return {
-      ...projected, covered: null, weakened: [],
+      ...projected,
       outcome: terminal.value === 'Completed' ? 'victory' : terminal.value ? 'defeat' : 'active',
       last: last.value,
     };

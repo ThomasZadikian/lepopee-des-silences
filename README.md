@@ -51,7 +51,8 @@ La v2 vise à construire progressivement :
 
 Une traversée **Infinite Way** commence dans le Hall. Chaque choix emprunte une branche et
 déclenche un événement. Les branches convergent vers les portes du Catalogue. Le jeu valide
-les liens et sauvegarde la progression de la traversée.
+les liens et sauvegarde la progression de la traversée. Les rencontres ouvrent le combat de profil
+au tour par tour, puis rendent la main à la traversée.
 
 Voir le [fonctionnement d’Infinite Way](docs/design/infinite-way.md) et
 l’[Atelier de terrains tactiques](docs/design/atelier-cartes-v1.md).

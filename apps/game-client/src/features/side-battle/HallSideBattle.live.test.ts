@@ -3,7 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref, shallowRef } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
-import { createHallBattle, type Battle } from './battle';
+import { makeBattleFixture } from './battle.fixture';
+import type { Battle } from './battle';
 import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
@@ -18,7 +19,7 @@ const command = (partial: Partial<LiveCommand>): LiveCommand => ({
   needsTarget: true, disabled: false, targetIds: [front], unavailableTargetIds: [back], ...partial,
 });
 function liveSetup() {
-  const b = createHallBattle();
+  const b = makeBattleFixture();
   const battle = shallowRef<Battle>({
     ...b, fighters: [
       { ...b.fighters[0]!, id: ally, name: 'Élise', mana: 5, maxMana: 10, guard: 2 },

@@ -64,20 +64,11 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
   });
 
-  it('opens the Hall combat prototype from the menu without starting or abandoning a traversal', async () => {
-    runStore.resumableRun = { id: 'keep-this', seed: 'seed', currentRoomNumber: 8, status: 'Active' };
-    const view = mount(ThresholdPage, {
-      attachTo: document.body,
-      global: { stubs: { HallSideBattle: { template: `<button class="close-test" @click="$emit('close')">Retour</button>` } } },
-    });
-    const opener = view.get('[data-combat-prototype]');
-    await opener.trigger('click');
-    await vi.dynamicImportSettled();
-    await view.get('.close-test').trigger('click');
-    expect(document.activeElement).toBe(opener.element);
-    expect(runStore.startRun).not.toHaveBeenCalled();
-    expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
-    expect(runStore.loadRun).not.toHaveBeenCalled();
+  it('only offers normal traversal entry points at the threshold', () => {
+    const view = mount(ThresholdPage);
+    expect(view.findAll('.threshold-link').map(button => button.get('.threshold-link__label').text())).toEqual([
+      'Reprendre la traversée', 'Nouvelle traversée',
+    ]);
     view.unmount();
   });
 
