@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <section v-if="actor && !verdict && !entering" :key="actor.id" ref="actionBar" class="turn-menu actions"
+    <section v-if="actor && !verdict && !entering" :key="actor.id" ref="actionBar" class="turn-menu actions carnet-paper"
       :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPosition?.align === 'left' }" :style="menuStyle" aria-label="Actions du combat">
       <div class="turn-heading">
         <b aria-hidden="true">{{ actor.side === 'ally' ? '✦' : '❖' }}</b>

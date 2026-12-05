@@ -70,6 +70,7 @@ const activeWindow = ref<WindowKey | null>(null);
 </script>
 
 <template>
+  <div class="devtools-carnet">
   <nav class="devtools-micro-menu" aria-label="Menu devtools">
     <button
       v-for="entry in entries"
@@ -159,6 +160,7 @@ const activeWindow = ref<WindowKey | null>(null);
         @apply-status="(combatantId, statusKey, stacks, duration) => emit('applyStatus', combatantId, statusKey, stacks, duration)"
       />
   </section>
+  </div>
 </template>
 
 <style scoped>

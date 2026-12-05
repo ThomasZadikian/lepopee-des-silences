@@ -8,6 +8,7 @@ import { useItemVocabulary } from './features/item-vocabulary/store';
 
 import './shared/styles/global.css';
 import './shared/styles/tokens.css';
+import './shared/styles/carnet.css';
 
 const app = createApp(App);
 const pinia = createPinia();

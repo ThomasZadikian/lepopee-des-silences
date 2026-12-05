@@ -27,9 +27,9 @@ const currentRoom = {
 const session = 'button[aria-label="Ouvrir le menu de session"]';
 const developer = 'button[title="DevTools"]';
 
-function mountRun(mode: RunDto['mode'], { combat = false } = {}) {
+function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false } = {}) {
   useRunStore().currentRun = {
-    id: 'run-1', mode, currentRoom, status: 'Active', activeCombatId: combat ? 'combat' : null,
+    id: 'run-1', mode, currentRoom, status: 'Active', journalEnabled, inventoryItems: [], activeModifiers: [], activePalaceLaws: [], activeCombatId: combat ? 'combat' : null,
   } as RunDto;
   if (combat) useTacticalCombatStore().combat = { id: 'combat' } as TacticalCombatRuntimeDto;
 
@@ -38,9 +38,8 @@ function mountRun(mode: RunDto['mode'], { combat = false } = {}) {
       stubs: {
         InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /></div>' },
         LivingWalls: true,
-        RunStatusRibbon: true,
         RoomClimateEffects: true,
-        TeamMicroMenu: true,
+        RouterLink: true,
         teleport: true,
       },
     },
@@ -62,6 +61,35 @@ describe('RunPage session and test controls', () => {
     expect(view.findAll(session)).toHaveLength(1);
     expect(view.find('.es-runbar-tab, .es-runbar, .es-runbar__ref-link').exists()).toBe(false);
     expect(view.find(developer).exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('uses one labelled carnet for the former drawers without offering DevTools to normal runs', async () => {
+    const view = mountRun('Normal');
+    const dock = view.get('[aria-label="Carnet de la traversée"]');
+    expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause']);
+    await dock.get('button:nth-child(3)').trigger('click');
+    expect(view.get('dialog').attributes('aria-label')).toBe('Carnet du Pèlerin');
+    expect(view.get('.carnet-spread h2').text()).toBe('Lois & climat');
+    const tabs = view.get('[aria-label="Chapitres du carnet"]');
+    await tabs.get('button:nth-child(4)').trigger('click');
+    expect(view.get('.carnet-spread h2').text()).toBe('Aide & références');
+    expect(view.get('[aria-label="Pages du chapitre"] button:first-child').attributes('disabled')).toBeDefined();
+    await tabs.get('button:nth-child(5)').trigger('click');
+    expect(view.get('.carnet-spread h2').text()).toBe('Pause');
+    await view.get('.carnet-close').trigger('click');
+    expect(view.find('dialog').exists()).toBe(false);
+    expect(view.get('.map-controls').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it('embeds the unlocked journal without creating a nested dialog', async () => {
+    const view = mountRun('Normal', { journalEnabled: true });
+    await view.get('.carnet-dock button:nth-child(4)').trigger('click');
+    expect(view.findAll('dialog')).toHaveLength(1);
+    expect(view.get('.jm-embedded').exists()).toBe(true);
+    await view.get('dialog').trigger('cancel');
+    expect(view.find('dialog').exists()).toBe(false);
     view.unmount();
   });
 

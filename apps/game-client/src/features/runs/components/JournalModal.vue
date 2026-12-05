@@ -3,7 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRunStore } from '../stores/runStore';
 import type { RunJournalEntryDto } from '../types/runTypes';
 
-defineEmits<{ close: [] }>();
+const props = defineProps<{ embedded?: boolean }>();
+const emit = defineEmits<{ close: [] }>();
 
 const runStore = useRunStore();
 const journalDialog = ref<HTMLDialogElement | null>(null);
@@ -44,10 +45,17 @@ function togglePin(key: string) {
 
 onMounted(() => {
   const dialog = journalDialog.value;
-  if (!dialog) return;
+  if (!dialog || props.embedded) return;
   if (dialog.showModal) dialog.showModal();
   else dialog.setAttribute('open', '');
 });
+
+function handleEscape(event: KeyboardEvent) {
+  if (props.embedded) return;
+  event.preventDefault();
+  event.stopPropagation();
+  emit('close');
+}
 
 type JournalPage = {
   roomIndex: number;
@@ -112,16 +120,17 @@ function goToNextPage() {
 </script>
 
 <template>
-  <dialog
+  <component
+    :is="embedded ? 'div' : 'dialog'"
     ref="journalDialog"
-    class="jm-backdrop"
+    :class="embedded ? 'jm-embedded' : 'jm-backdrop'"
     aria-labelledby="palace-journal-title"
-    @click.self="$emit('close')"
-    @keydown.esc.prevent.stop="$emit('close')"
+    @click.self="!embedded && $emit('close')"
+    @keydown.esc="handleEscape"
     @cancel.prevent="$emit('close')"
   >
-    <div class="jm-panel">
-      <button type="button" class="jm-close" @click="$emit('close')" aria-label="Fermer">✕</button>
+    <div class="jm-panel carnet-paper">
+      <button v-if="!embedded" type="button" class="jm-close" @click="$emit('close')" aria-label="Fermer">✕</button>
 
       <section class="jm-atlas">
         <span class="jm-eyebrow">L’Épopée des Silences</span>
@@ -210,7 +219,7 @@ function goToNextPage() {
 
       </section>
     </div>
-  </dialog>
+  </component>
 </template>
 
 <style scoped>

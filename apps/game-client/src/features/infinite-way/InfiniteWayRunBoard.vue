@@ -6,7 +6,7 @@ import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } f
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number }>();
+const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean }>(), { showMenuControls: true });
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -158,6 +158,8 @@ async function replaceScene() {
 function osMotion() {
   if (!manual) motion.value = !(preference?.matches ?? false);
 }
+defineExpose({ toggleMotion });
+
 function toggleMotion() {
   motion.value = !motion.value;
   manual = true;
@@ -249,11 +251,11 @@ onBeforeUnmount(() => {
       </div>
       <div class="tools">
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
-        <button type="button" @click="emit('laws')">Lois</button>
+        <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
         <slot name="room-decor" />
         <button v-if="room.groundItems[0]" type="button" :disabled="busy"
           @click="emit('compareLoot', room.groundItems[0].id)">Butin à comparer</button>
-        <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
+        <button v-if="showMenuControls !== false" type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
         <slot name="session-controls" />
       </div>
     </header>

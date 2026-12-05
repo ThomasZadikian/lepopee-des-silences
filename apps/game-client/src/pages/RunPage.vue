@@ -14,9 +14,10 @@ import MerchantPanel from '../features/events/components/MerchantPanel.vue';
 import NpcDialoguePanel from '../features/events/components/NpcDialoguePanel.vue';
 import ReputationEffectPopup from '../features/events/components/ReputationEffectPopup.vue';
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
-import InventoryDrawer from '../features/inventory/components/InventoryDrawer.vue';
+import CarnetDialog from '../shared/components/CarnetDialog.vue';
+import CarnetSpread from '../shared/components/CarnetSpread.vue';
+import TeamHubPage from './TeamHubPage.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
-import PalaceJournalButton from '../features/runs/components/PalaceJournalButton.vue';
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
@@ -27,19 +28,14 @@ import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import RoomClimateEffects from '../features/room-climate/RoomClimateEffects.vue';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
-import RunStatusRibbon from '../features/runs/components/RunStatusRibbon.vue';
-import TeamMicroMenu from '../features/runs/components/TeamMicroMenu.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
-import { useClickOutside } from '../shared/composables/useClickOutside';
-import { useGameUiStore } from '../shared/stores/useGameUiStore';
 
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
-const uiStore = useGameUiStore();
 const graphMotion = ref(true);
 const devToolsEnabled = isDevToolsEnabled();
 function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
@@ -122,22 +118,34 @@ async function startNewRun() {
 
 const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
 const isCombatPhase = computed(() => runStore.gameplayPhase === 'Combat');
-const showInventoryDrawer = computed(() => uiStore.activeDrawer === 'besace');
-const showPartyDrawer = computed(() => uiStore.activeDrawer === 'party' && !isCombatPhase.value);
-const showJournalModal = computed(() => uiStore.activeDrawer === 'journal');
-
-// Besace/Équipe/Lois n'ont pas de fond assombri (le reste du jeu doit rester lisible et
-// jouable derrière) — un clic en dehors des trois doit quand même refermer celui qui est
-// ouvert, comme n'importe quelle autre fenêtre. closeAll (pas closeDrawer) : Lois vit sur son
-// propre drapeau (isLawsOpen), indépendant d'activeDrawer — voir useGameUiStore.toggleLaws.
-// Ignore la ribbon du bas (ses propres boutons gèrent déjà ouverture/fermeture) et les autres
-// fenêtres teleportées vers <body> qui gèrent déjà leur propre fermeture (Journal, Équipe/
-// Statistiques/Grimoire/Équipement du micro-menu) : sans ça, cliquer À L'INTÉRIEUR de l'une
-// d'elles se lirait comme "en dehors" de celle-ci et la refermerait aussitôt.
-const drawersEl = ref<HTMLElement | null>(null);
-useClickOutside(drawersEl, () => uiStore.closeAll(), {
-  ignoreSelectors: ['.status-ribbon', '.status-ribbon-tab', '.jm-backdrop', '.pom-backdrop', '.palace-journal-button'],
+const board = ref<InstanceType<typeof InfiniteWayRunBoard> | null>(null);
+const chapters = {
+  party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'grimoire'] },
+  besace: { label: 'Besace', title: 'La Besace', pages: ['besace'] },
+  laws: { label: 'Lois', title: 'Lois du Palais', pages: ['laws'] },
+  journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'aide'] },
+  pause: { label: 'Pause', title: 'Traversée', pages: ['pause', 'options'] },
+} as const;
+type Chapter = keyof typeof chapters;
+type CarnetPage = typeof chapters[Chapter]['pages'][number];
+const pageLabels: Record<CarnetPage, string> = {
+  party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', grimoire: 'Grimoire',
+  besace: 'Besace de traversée', laws: 'Lois & climat', journal: 'Journal de traversée',
+  aide: 'Aide & références', pause: 'Pause', options: 'Options',
+};
+const bookChapter = ref<Chapter | null>(null);
+const bookPage = ref<CarnetPage>('party');
+const selectedChapter = computed(() => bookChapter.value && chapters[bookChapter.value]);
+const teamTab = computed(() => {
+  const page = bookPage.value;
+  return page === 'statistiques' || page === 'equipement' || page === 'grimoire' || page === 'besace' ? page : null;
 });
+const journalEnabled = computed(() => !!runStore.currentRun?.journalEnabled);
+function openChapter(chapter: Chapter) {
+  bookChapter.value = chapter;
+  bookPage.value = chapter === 'journal' && !journalEnabled.value ? 'aide' : chapters[chapter].pages[0];
+}
+function closeBook() { bookChapter.value = null; }
 
 // ── Node resolution overlay ─────────────────────────────────────────────────
 // Present (NPC), Marchand, Loi, Malédiction, Repos, Objet, Souvenir no longer replace the
@@ -155,13 +163,14 @@ const eventOutcomeOverlaySize = computed(() =>
 );
 
 watch(isNodeOverlayPhase, (active) => {
-  if (active) uiStore.closeDrawer();
+  if (active) closeBook();
 });
 
 watch(
   () => runStore.gameplayPhase,
   (phase, previous) => {
     if (!previous || phase === previous) return;
+    if (phase !== 'Map') closeBook();
     phaseVeilKey.value += 1;
     phaseVeilVisible.value = true;
     if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
@@ -176,16 +185,11 @@ onBeforeUnmount(() => {
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
 });
 
-watch(showPartyDrawer, (isOpen) => {
-  if (isOpen) void playerStore.loadProfile();
-});
-
 // Keeps the currency shown on a reward/merchant offer accurate — including right
 // after a purchase deducts shards, since selectReward() doesn't refresh playerStore itself.
 watch(() => runStore.pendingRewardOffer, (offer) => {
   if (offer) void playerStore.loadProfile();
 });
-const showLaws = computed(() => uiStore.isLawsOpen);
 const activeRoomClimate = computed(() =>
   runStore.currentRun?.currentRoom?.activeClimate
   ?? runStore.currentRun?.currentRoom?.climate
@@ -246,13 +250,15 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           <!-- Map canvas -->
           <div class="phase-map__canvas">
             <InfiniteWayRunBoard
+              ref="board"
+              :show-menu-controls="false"
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               @enter="runStore.enterNode"
               @exit="runStore.confirmRoomExit"
-              @laws="uiStore.toggleLaws"
+              @laws="openChapter('laws')"
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
@@ -283,7 +289,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               aria-modal="true"
               aria-labelledby="ground-choice-title"
             >
-              <div class="ground-choice__panel">
+              <div class="ground-choice__panel carnet-paper">
                 <p class="es-kicker">Besace pleine</p>
                 <h3 id="ground-choice-title" class="es-h2">
                   {{ pendingGroundItem.displayName }}
@@ -316,69 +322,77 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </section>
           </Teleport>
 
-          <PalaceJournalButton
-            v-if="isMapPhase && runStore.currentRun.journalEnabled"
-            :enabled="!showJournalModal && !pendingGroundItem && !showConfirmAbandon"
-            @open="uiStore.toggleJournal"
-          />
-
-          <!-- Bottom ribbon -->
-          <RunStatusRibbon
-            :run="runStore.currentRun"
-            :is-safe-point="isSafePoint"
-            @save-and-exit="handleSaveAndExit"
-            @abandon="requestAbandon"
-            @exit-mid-room="handleExitMidRoom"
-            @open-besace="uiStore.toggleBesace"
-            @open-party="uiStore.toggleParty"
-            @open-influences="uiStore.toggleLaws"
-            @open-journal="uiStore.toggleJournal"
-          />
-
-          <!-- Drawers (right, absolute positioned) — a click outside all of them closes whichever is open -->
-          <div ref="drawersEl">
-            <!-- Inventory drawer -->
-            <Transition name="slide">
-              <InventoryDrawer
-                v-if="showInventoryDrawer"
-                :items="runStore.currentRun.inventoryItems ?? []"
-                :run-id="runStore.currentRun.id"
-                :capacity="runStore.currentRun.runItemCapacity ?? null"
-                @close="uiStore.closeDrawer"
-              />
-            </Transition>
-
-            <!-- Laws / influences popover -->
-            <Transition name="slide">
-                <LawsPopover
-                  v-if="showLaws"
-                  :run-id="runStore.currentRun.id"
-                  :laws="runStore.currentRun.activePalaceLaws"
-                  :room-climate="runStore.currentRun.currentRoom.activeClimate ?? runStore.currentRun.currentRoom.climate ?? null"
-                  show-room-climate
-                  :law-denial-enabled="runStore.currentRun.lawDenialEnabled ?? false"
-                  :can-use-law-denial="runStore.currentRun.canUseLawDenial ?? false"
-                  @close="uiStore.toggleLaws"
-                  @revoke-law="runStore.removePalaceLaw"
-                />
-            </Transition>
-
-            <!-- Party drawer -->
-            <Transition name="slide">
-              <PartyDrawer
-                v-if="showPartyDrawer"
-                :allies="runStore.currentRun.party?.members ?? null"
-                :modifiers="runStore.currentRun.activeModifiers ?? null"
-                :items="runStore.currentRun.inventoryItems ?? null"
-                :calice-infini-enabled="runStore.currentRun.caliceInfiniEnabled ?? false"
-                :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false"
-                @close="uiStore.closeDrawer"
-              />
-            </Transition>
-          </div>
+          <nav v-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
+            <button v-for="(chapter, key) in chapters" :key="key" type="button" aria-haspopup="dialog"
+              @click="openChapter(key)">{{ chapter.label }}</button>
+          </nav>
 
           <Teleport to="body">
-            <JournalModal v-if="showJournalModal" @close="uiStore.closeDrawer" />
+            <CarnetDialog v-if="selectedChapter" label="Carnet du Pèlerin" @close="closeBook">
+              <nav class="carnet-tabs" aria-label="Chapitres du carnet">
+                <button v-for="(chapter, key) in chapters" :key="key" type="button"
+                  :aria-current="bookChapter === key ? 'page' : undefined" @click="openChapter(key)">
+                  {{ chapter.label }}
+                </button>
+              </nav>
+              <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" :title="selectedChapter.title"
+                description="La traversée reste ouverte derrière le carnet.">
+                <template #index>
+                  <nav aria-label="Pages du chapitre">
+                    <button v-for="page in selectedChapter.pages" :key="page" type="button"
+                      :aria-current="bookPage === page ? 'page' : undefined"
+                      :disabled="page === 'journal' && !journalEnabled"
+                      :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
+                      @click="bookPage = page">{{ pageLabels[page] }}</button>
+                  </nav>
+                </template>
+                <p class="carnet-folio">{{ selectedChapter.title }} · Salle {{ runStore.currentRun.currentRoomNumber }}</p>
+                <h2 class="carnet-heading">{{ pageLabels[bookPage] }}</h2>
+                <PartyDrawer v-if="bookPage === 'party'" embedded
+                  :allies="runStore.currentRun.party?.members ?? null"
+                  :modifiers="runStore.currentRun.activeModifiers ?? null"
+                  :items="runStore.currentRun.inventoryItems ?? null"
+                  :calice-infini-enabled="runStore.currentRun.caliceInfiniEnabled ?? false"
+                  :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false" />
+                <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true" />
+                <LawsPopover v-else-if="bookPage === 'laws'" embedded
+                  :run-id="runStore.currentRun.id" :laws="runStore.currentRun.activePalaceLaws"
+                  :room-climate="activeRoomClimate" show-room-climate
+                  :law-denial-enabled="runStore.currentRun.lawDenialEnabled ?? false"
+                  :can-use-law-denial="runStore.currentRun.canUseLawDenial ?? false"
+                  @revoke-law="runStore.removePalaceLaw" />
+                <JournalModal v-else-if="bookPage === 'journal' && journalEnabled" embedded />
+                <template v-else-if="bookPage === 'aide'">
+                  <p class="carnet-subtitle">Les références du Palais, sans multiplier les raccourcis sur la carte.</p>
+                  <nav class="carnet-actions" aria-label="Références">
+                    <RouterLink class="es-btn" :to="{ name: 'tutoriel' }">Tutoriel</RouterLink>
+                    <RouterLink class="es-btn" :to="{ name: 'statuts' }">Statuts</RouterLink>
+                    <RouterLink class="es-btn" :to="{ name: 'manifestations' }">Manifestations</RouterLink>
+                    <RouterLink class="es-btn" :to="{ name: 'reputation', params: { runId: runStore.currentRun.id } }">Réputation</RouterLink>
+                  </nav>
+                  <p v-if="!journalEnabled">Le Journal de traversée nécessite l’objet permanent Carnet de bord.</p>
+                </template>
+                <template v-else-if="bookPage === 'options'">
+                  <p class="carnet-subtitle">Les informations de jeu restent visibles quand les animations sont coupées.</p>
+                  <button class="es-btn" type="button" :aria-pressed="graphMotion" @click="board?.toggleMotion()">
+                    Animations : {{ graphMotion ? 'oui' : 'non' }}
+                  </button>
+                </template>
+                <template v-else>
+                  <p class="carnet-subtitle">{{ runStore.currentRoom?.catalogName ?? 'Traversée en cours' }}</p>
+                  <div class="carnet-actions">
+                    <button class="es-btn es-btn--mint" type="button" @click="closeBook">Reprendre</button>
+                    <button v-if="!isSafePoint" class="es-btn" type="button" @click="handleExitMidRoom">Quitter la salle</button>
+                    <button class="es-btn" type="button" :disabled="!isSafePoint || runStore.isLoading"
+                      @click="handleSaveAndExit">Sauvegarder et quitter</button>
+                    <button class="es-btn es-btn--danger" type="button" :disabled="!isSafePoint || runStore.isLoading"
+                      @click="closeBook(); requestAbandon()">Abandonner la traversée…</button>
+                  </div>
+                  <p v-if="!isSafePoint">La sauvegarde est disponible une fois revenu à un point sûr.</p>
+                  <p v-if="runStore.runActionError" role="alert">{{ runStore.runActionError }}</p>
+                </template>
+              </CarnetSpread>
+            </CarnetDialog>
           </Teleport>
         </div>
 
@@ -457,7 +471,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             :him-lit-shard-count="playerStore.profile?.progression.himLitShardCount ?? 0"
             @select-reward="runStore.selectReward"
           />
-          <section v-else class="phase-center">
+          <section v-else class="phase-center carnet-paper">
             <p class="es-kicker">Récompense</p>
             <h3 class="es-h2">Une résonance demeure.</h3>
             <p class="es-lede es-dim">Le Palais rassemble ce que tu peux emporter.</p>
@@ -489,7 +503,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         </HallSideBattle>
       </template>
       <template v-else-if="isCombatPhase">
-        <section class="phase-center">
+        <section class="phase-center carnet-paper">
           <p class="es-kicker">Combat</p>
           <h3 class="es-h2">Le champ de bataille se met en place.</h3>
           <p class="es-lede es-dim">Préparation de l'ordre d'initiative…</p>
@@ -498,7 +512,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
       <!-- ── Suspended ── -->
       <template v-else-if="runStore.gameplayPhase === 'Suspended'">
-        <section class="phase-center">
+        <section class="phase-center carnet-paper">
           <p class="es-kicker">Run suspendue · seed {{ runStore.currentRun.seed }}</p>
           <h3 class="es-h2">Run sauvegardée</h3>
           <p class="es-lede es-dim">
@@ -526,7 +540,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
       <!-- ── Completed / Failed ── -->
       <template v-else>
-        <section class="phase-center">
+        <section class="phase-center carnet-paper">
           <p class="es-kicker">Run terminée</p>
           <h3 class="es-h2">
             {{ runStore.isRunDefeat ? 'Défaite définitive' : 'Le Tome se referme' }}
@@ -544,12 +558,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         </section>
       </template>
 
-      <!-- ── Micro-menu (Équipe/Statistiques/Grimoire/Équipement) ── -->
-      <!-- Masqué en combat : ne doit apparaître qu'en exploration. -->
-      <Teleport to="body">
-        <TeamMicroMenu v-if="!isCombatPhase" />
-      </Teleport>
-
       <!-- ── Abandon confirmation diptych ── -->
       <DecisionDiptych
         v-model="showConfirmAbandon"
@@ -564,7 +572,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
     <!-- ── Loading / Error ── -->
     <template v-else>
-      <section class="phase-center">
+      <section class="phase-center carnet-paper">
         <template v-if="runStore.isLoading">
           <p class="es-kicker">Chargement</p>
           <h3 class="es-h2">Le Palais recompose la pièce…</h3>

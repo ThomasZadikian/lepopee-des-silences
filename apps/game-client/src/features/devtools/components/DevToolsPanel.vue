@@ -220,7 +220,7 @@ function applyStatus(
 </script>
 
 <template>
-  <aside class="devtools-panel" aria-label="Game client devtools">
+  <aside class="devtools-panel carnet-paper" aria-label="Game client devtools">
     <header class="devtools-panel__header">
       <div>
         <p class="devtools-kicker">Game client</p>

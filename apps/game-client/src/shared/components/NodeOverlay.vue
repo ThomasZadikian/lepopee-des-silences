@@ -20,7 +20,7 @@ onMounted(() => {
 <template>
   <div class="node-overlay" role="presentation">
     <div class="node-overlay__backdrop" aria-hidden="true" />
-    <div v-if="contentReady" class="node-overlay__stage" :class="`node-overlay__stage--${size}`">
+    <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' }]">
       <slot />
     </div>
   </div>

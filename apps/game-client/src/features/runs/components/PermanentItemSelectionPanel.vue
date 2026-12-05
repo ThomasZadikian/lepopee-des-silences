@@ -48,7 +48,7 @@ function getRarityLabel(rarity: string): string {
 </script>
 
 <template>
-  <section class="pis-screen">
+  <section class="pis-screen carnet-paper">
     <header class="pis-header">
       <p class="pis-kicker">Fin de la traversée</p>
       <h2 class="pis-title">Ce que tu emportes avec toi</h2>

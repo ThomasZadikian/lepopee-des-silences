@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CarnetSpread from '../shared/components/CarnetSpread.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -34,10 +35,11 @@ async function resetSandbox() {
 </script>
 
 <template>
-  <main class="developer-island-entry">
+  <main class="developer-island-entry carnet-page">
     <LivingWalls veins motes />
     <SessionMenu />
-    <section class="developer-island-entry__panel">
+    <CarnetSpread class="developer-island-carnet" kicker="Carnet du Pèlerin" title="Tests">
+      <section class="developer-island-entry__panel">
       <span class="developer-island-entry__kicker">Zone hors canon</span>
       <h1>Île des développeurs</h1>
       <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
@@ -69,7 +71,8 @@ async function resetSandbox() {
           </button>
         </div>
       </template>
-    </section>
+      </section>
+    </CarnetSpread>
   </main>
 </template>
 

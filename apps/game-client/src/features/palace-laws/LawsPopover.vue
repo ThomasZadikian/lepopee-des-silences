@@ -6,6 +6,7 @@ import { upcomingRoomsApi } from './api/upcomingRoomsApi';
 import type { UpcomingRoomDto } from './types/upcomingRoomsTypes';
 
 const props = defineProps<{
+  embedded?: boolean;
   laws?: ActivePalaceLawDto[] | null;
   roomClimate?: RoomClimateStateDto | null;
   showRoomClimate?: boolean;
@@ -47,13 +48,14 @@ function primaryDomain(law: ActivePalaceLawDto): string {
 <template>
   <div
     class="lp-root"
-    role="dialog"
-    aria-modal="true"
+    :class="{ 'carnet-embedded': embedded }"
+    :role="embedded ? undefined : 'dialog'"
+    :aria-modal="embedded ? undefined : true"
     aria-label="Influences actives"
     tabindex="-1"
     @keydown.escape="emit('close')"
   >
-    <button class="lp-close" @click="emit('close')" aria-label="Fermer">✕</button>
+    <button v-if="!embedded" class="lp-close" @click="emit('close')" aria-label="Fermer">✕</button>
 
     <RoomClimatePanel v-if="showRoomClimate" :climate="roomClimate" />
 

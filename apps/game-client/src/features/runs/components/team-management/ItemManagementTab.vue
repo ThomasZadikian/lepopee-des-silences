@@ -637,11 +637,17 @@ async function syncRun() {
       <p v-else class="imk-error">{{ comparisonError }}</p>
     </aside>
 
-    <div v-if="pendingPlan" class="imk-preview" role="dialog" aria-modal="true" aria-label="Aperçu d'équipement">
-      <div class="imk-preview__card">
-        <h4>{{ pendingPlan.candidateItem.displayName }}</h4>
+    <div v-if="pendingPlan" class="imk-preview" role="dialog" aria-modal="true" aria-label="Aperçu d'équipement" @keydown.esc.prevent.stop="pendingPlan = null">
+      <div class="imk-preview__card carnet-paper">
+        <p class="carnet-folio">Vestiaire · Comparaison</p>
+        <h4 class="carnet-heading">Comparer l’équipement</h4>
         <p>Emplacement : {{ visiblePositions.find((p) => p.key === pendingPlan?.targetPosition)?.label }}</p>
-        <p v-if="pendingPlan.currentlyEquippedItem">Remplace : {{ pendingPlan.currentlyEquippedItem.displayName }}</p>
+        <div class="carnet-comparison">
+          <div><span class="carnet-folio">Actuellement équipé</span>
+            <strong>{{ pendingPlan.currentlyEquippedItem?.displayName ?? 'Emplacement libre' }}</strong></div>
+          <div><span class="carnet-folio">Objet proposé</span>
+            <strong>{{ pendingPlan.candidateItem.displayName }}</strong></div>
+        </div>
         <ul v-if="pendingPlan.statDeltas.some((delta) => delta.delta !== 0)">
           <li v-for="delta in pendingPlan.statDeltas.filter((entry) => entry.delta !== 0)" :key="delta.stat">
             {{ statLabel(delta.stat) }} : {{ delta.current }} → {{ delta.projected }}

@@ -37,7 +37,7 @@ watch(() => props.modelValue, (open) => {
   <Teleport to="body">
     <Transition name="fade">
       <div v-if="modelValue" class="diptych-overlay" @click.self="onCancel" @keydown.esc.stop="onCancel">
-        <div class="diptych">
+        <div class="diptych carnet-paper">
           <button type="button" class="diptych__side diptych__side--cancel" @click="onCancel">
             <span class="diptych__label">{{ cancelLabel ?? 'Annuler' }}</span>
             <span class="diptych__glyph" aria-hidden="true">✕</span>

@@ -28,7 +28,7 @@ function onClosed() {
 
 <template>
   <div class="devtools-launcher">
-    <button ref="trigger" class="devtools-launcher__trigger" type="button" title="DevTools"
+    <button ref="trigger" class="devtools-launcher__trigger carnet-leather" type="button" title="DevTools"
       aria-haspopup="dialog" :aria-controls="dialogId" :aria-expanded="opened" @click="open">
       DevTools
     </button>

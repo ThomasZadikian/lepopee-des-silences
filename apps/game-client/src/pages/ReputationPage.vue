@@ -65,10 +65,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="reputation-page" :class="{ 'reputation-page--embedded': props.embedded }">
+  <main class="reputation-page" :class="{ 'reputation-page--embedded': props.embedded, 'carnet-page': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="reputation-page__content">
+    <div class="reputation-page__content carnet-paper carnet-standalone">
       <button v-if="!props.embedded" class="reputation-page__back" @click="router.back()">← sommaire</button>
 
       <h1 class="reputation-page__title">Réputation</h1>

@@ -40,7 +40,7 @@ watch(expanded, open => {
 </script>
 
 <template>
-  <section class="battle-journal" aria-label="Journal de combat">
+  <section class="battle-journal carnet-paper" aria-label="Journal de combat">
     <button class="journal-toggle" type="button" :aria-expanded="expanded" aria-controls="side-battle-journal"
       @click="expanded = !expanded">
       <span class="journal-title">Journal de combat</span>

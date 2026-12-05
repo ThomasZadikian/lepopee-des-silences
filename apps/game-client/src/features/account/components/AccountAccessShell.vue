@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CarnetSpread from '../../../shared/components/CarnetSpread.vue';
 import LivingWalls from '../../../shared/components/LivingWalls.vue';
 
 defineProps<{
@@ -10,10 +11,11 @@ defineProps<{
 </script>
 
 <template>
-  <main class="account-shell">
+  <main class="account-shell carnet-page">
     <LivingWalls veins motes />
 
     <section class="account-shell__content" :class="{ 'account-shell__content--narrow': narrow }">
+      <CarnetSpread kicker="Carnet du Pèlerin" :title="kicker || 'Le Palais'" description="L’Épopée des Silences">
       <header class="account-shell__header">
         <span class="account-shell__kicker">{{ kicker || 'Le Palais' }}</span>
         <h1 class="account-shell__title">{{ title }}</h1>
@@ -28,6 +30,7 @@ defineProps<{
       <footer class="account-shell__footer">
         <slot name="footer" />
       </footer>
+      </CarnetSpread>
     </section>
   </main>
 </template>

@@ -5,6 +5,7 @@ import type { RunItemDto, RunModifierDto, RunPartyMemberDto } from '../types/run
 import StatTooltip from '../../../shared/components/StatTooltip.vue';
 
 defineProps<{
+  embedded?: boolean;
   allies: RunPartyMemberDto[] | null;
   modifiers: RunModifierDto[] | null;
   items: RunItemDto[] | null;
@@ -86,8 +87,8 @@ function temporarySkill(
 </script>
 
 <template>
-  <aside class="party-drawer" aria-label="Équipe">
-    <button class="party-drawer__close" @click="$emit('close')" aria-label="Fermer">✕</button>
+  <aside class="party-drawer" :class="{ 'carnet-embedded': embedded }" aria-label="Équipe">
+    <button v-if="!embedded" class="party-drawer__close" @click="$emit('close')" aria-label="Fermer">✕</button>
 
     <div class="party-drawer__head-row">
       <span class="party-drawer__kicker">Équipe</span>

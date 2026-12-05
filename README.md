@@ -9,7 +9,7 @@ Roguelite narratif sur navigateur PC, inspiré du Palais de *L’Épopée des si
 - **Événements et progression.** Les PNJ, marchands, repos, souvenirs, objets, malédictions, récompenses et équipements sont toujours en jeu. Le Catalogue fournit le contenu ; le Game Engine valide les événements et les combats ; Player conserve les comptes, les personnages et la progression durable.
 - **Rendu.** Le décor et les personnages sont générés par code avec Three.js/WebGL 2, avec un repli sans WebGL. Le réglage **Animations** peut désactiver les déplacements visuels et les effets sans masquer les informations utiles.
 
-Voir le [guide Infinite Way](docs/design/infinite-way.md). La navigation libre et le combat sur grille ne sont plus jouables ; l’ancien Atelier de cartes est retiré. L’Île des développeurs reste accessible en local et utilise le système actuel.
+Voir le [guide Infinite Way](docs/design/infinite-way.md). Le [Carnet du Pèlerin](docs/design/carnet-menus.md) rassemble **Équipe**, **Besace**, **Lois**, **Journal** et **Pause** sans quitter la carte. Appuie sur **Échap** pour retrouver la traversée. La navigation libre et le combat sur grille ne sont plus jouables ; l’ancien Atelier de cartes est retiré. L’Île des développeurs reste accessible en local et utilise le système actuel.
 
 ## Jouer en local sur Windows
 

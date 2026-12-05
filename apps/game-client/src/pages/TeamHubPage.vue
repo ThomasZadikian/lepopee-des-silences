@@ -17,6 +17,7 @@ type TabKey = 'equipe' | 'statistiques' | 'grimoire' | 'equipement' | 'besace';
 
 const props = defineProps<{
   embedded?: boolean;
+  hideNavigation?: boolean;
   initialTab?: TabKey;
 }>();
 
@@ -68,21 +69,22 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded }">
+  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="team-hub__content">
+    <div class="team-hub__content" :class="{ 'carnet-paper carnet-standalone': !props.embedded }">
       <button v-if="!props.embedded" class="team-hub__back" @click="router.back()">← sommaire</button>
 
-      <h1 class="team-hub__title">Équipe</h1>
+      <h1 v-if="!hideNavigation" class="team-hub__title">Équipe</h1>
 
-      <nav class="team-hub__tabs" aria-label="Sections de l'équipe">
+      <nav v-if="!hideNavigation" class="team-hub__tabs" aria-label="Sections de l'équipe">
         <button
           v-for="tab in tabs"
           :key="tab.key"
           type="button"
           class="team-hub__tab"
           :class="{ 'team-hub__tab--active': activeTab === tab.key }"
+          :aria-current="activeTab === tab.key ? 'page' : undefined"
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
@@ -122,7 +124,7 @@ onMounted(async () => {
   font-family: var(--font);
 }
 
-.team-hub--embedded { min-height: 0; }
+.team-hub--embedded { min-height: 0; background: transparent; }
 
 .team-hub__content {
   position: relative;

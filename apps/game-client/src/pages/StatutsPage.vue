@@ -90,10 +90,10 @@ const groups: StatusGroup[] = [
 </script>
 
 <template>
-  <main class="statuts-page" :class="{ 'statuts-page--embedded': props.embedded }">
+  <main class="statuts-page" :class="{ 'statuts-page--embedded': props.embedded, 'carnet-page': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="statuts-page__content">
+    <div class="statuts-page__content carnet-paper carnet-standalone">
       <button v-if="!props.embedded" class="statuts-page__back" @click="router.back()">← sommaire</button>
 
       <h1 class="statuts-page__title">Les statuts</h1>

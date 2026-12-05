@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CarnetSpread from '../shared/components/CarnetSpread.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -82,14 +83,21 @@ const TOTAL_ROOMS = 27;
 </script>
 
 <template>
-  <main class="threshold-screen">
+  <main class="threshold-screen carnet-page">
     <LivingWalls veins motes />
     <SessionMenu />
 
     <div class="threshold-content">
+      <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" title="Le Seuil" description="L’Épopée des Silences">
+        <template #index>
+          <div class="carnet-index__links">
+            <button type="button" class="threshold-character-switch" @click="changeCharacter">Changer de personnage</button>
+            <RouterLink class="es-btn" :to="{ name: 'tutoriel' }">Aide & références</RouterLink>
+          </div>
+        </template>
       <div class="threshold-title-block">
         <span class="threshold-kicker">Le Palais</span>
-        <h1 class="threshold-title">L'Épopée des Silences</h1>
+        <h1 class="threshold-title">Au seuil du Palais</h1>
         <span class="threshold-subtitle">Le regard d'Elise</span>
         <div class="threshold-title-rule" />
       </div>
@@ -128,9 +136,7 @@ const TOTAL_ROOMS = 27;
 
       <p v-if="lifecycleError" class="threshold-error">{{ lifecycleError }}</p>
 
-      <button type="button" class="threshold-character-switch" @click="changeCharacter">
-        Changer de personnage
-      </button>
+      </CarnetSpread>
     </div>
 
 
@@ -138,7 +144,7 @@ const TOTAL_ROOMS = 27;
     <Teleport to="body">
       <Transition name="threshold-flood">
         <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false" @keydown.esc.stop="showConfirm = false">
-          <div class="confirm-dialog">
+          <div class="confirm-dialog carnet-paper">
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">

@@ -181,7 +181,7 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
     </div>
 
     <!-- Dialogue column, centered -->
-    <div class="npc-wrap">
+    <div class="npc-wrap carnet-paper">
       <div ref="historyEl" class="npc-history"
            @click="advance" @keydown.enter.self.prevent.stop="advance" @keydown.space.self.prevent.stop="advance">
         <div

@@ -33,7 +33,7 @@ function confirm() {
         class="dialog-backdrop"
         @click.self="close" @keydown.esc.stop="close"
       >
-        <div class="dialog panel" role="dialog" :aria-modal="true">
+        <div class="dialog panel carnet-paper" role="dialog" :aria-modal="true">
           <p class="system-label">{{ danger ? 'Action irréversible' : 'Confirmation' }}</p>
           <h3 class="dialog__title">{{ title }}</h3>
           <p class="dialog__message">{{ message }}</p>

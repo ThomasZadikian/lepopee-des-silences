@@ -71,10 +71,10 @@ const sections: TutorialSection[] = [
 </script>
 
 <template>
-  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded }">
+  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded, 'carnet-page': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="tutorial-page__content">
+    <div class="tutorial-page__content carnet-paper carnet-standalone">
       <button v-if="!props.embedded" class="tutorial-page__back" @click="router.back()">← sommaire</button>
 
       <span class="tutorial-page__kicker">Système · comprendre le Palais</span>
