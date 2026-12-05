@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
-import { hallRoutePath, projectHallStop } from './hallPerspective';
+import { HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number }>();
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
@@ -13,13 +13,17 @@ const labels: Record<string, [string, string, string]> = {
   Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '◔', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
 };
-type Plotted = { id: string; x: number; y: number; miniatureScale?: number; asset: string; name: string; glyph: string; node?: NodeDto };
+type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto };
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
 const isHall = computed(() => props.room.catalogRoomKey === 'room.halldentree');
 const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
+const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
+const advanceDuration = 240;
+let advanceTimer: ReturnType<typeof setTimeout> | undefined;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 const hallHints: Record<string, string> = {
   Rest: 'Une halte pour reprendre des forces.',
   Npc: 'Une rencontre et un choix à faire.',
@@ -63,9 +67,27 @@ const plotted = computed(() => {
       const position = isHall.value
         ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
-      return { id: node.id, ...position,
+      const door = isHall.value && node.type === 'Exit';
+      return { id: node.id, ...position, ...(door && { y: HALL_DOOR_THRESHOLD_Y, door }),
         name: name ?? '', glyph: glyph ?? '◇', asset: asset ?? 'registre', node };
     }))];
+});
+const doors = computed(() => plotted.value.filter(point => point.door));
+const flatLanding = computed(() => {
+  const anchors = doors.value.map(door => door.x);
+  const a = Math.min(50, ...anchors) - 5, b = Math.max(50, ...anchors) + 5;
+  const y = HALL_DOOR_THRESHOLD_Y;
+  return `M ${a} ${y} H ${b} L ${b + 3} 51 H ${a - 3} Z M ${a - 1} 44 H ${b + 1}
+    M ${a - 1.8} 47 H ${b + 1.8} M ${a - 2.7} 50 H ${b + 2.7}`;
+});
+const advanceStyle = computed(() => {
+  const target = plotted.value.find(point => point.id === advance.value?.id);
+  return {
+    '--vanishing-x': `${HALL_VANISHING_POINT.x}%`,
+    '--vanishing-y': `${HALL_VANISHING_POINT.y}%`,
+    '--advance-duration': `${advanceDuration}ms`,
+    '--advance-drift': `${target ? (HALL_VANISHING_POINT.x - target.x) * .095 : 0}%`,
+  };
 });
 const reachable = computed(() => new Set(props.room.availableNodes.map(node => node.id)));
 const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node =>
@@ -84,8 +106,8 @@ const ancestry = computed(() => {
 });
 
 const previewPoint = computed(() => {
-  const id = intent.value === 'keyboard' ? focused.value : hovered.value;
-  return isHall.value && !props.busy && id && reachable.value.has(id)
+  const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value);
+  return isHall.value && (!props.busy || advance.value) && id && reachable.value.has(id)
     ? plotted.value.find(point => point.id === id) : undefined;
 });
 const previewSteps = computed(() => ancestry.value.filter(edge => edge.from.id === previewPoint.value?.id)
@@ -133,17 +155,47 @@ function toggleMotion() {
   manual = true;
   try { localStorage.setItem(motionKey, motion.value ? 'on' : 'off'); } catch { /* current page only */ }
 }
-function choose(node?: NodeDto) {
-  if (!node || !reachable.value.has(node.id) || props.busy) return;
+function clearAdvance() {
+  clearTimeout(advanceTimer);
+  clearTimeout(releaseTimer);
+  advance.value = null;
+}
+function enterNode(node: NodeDto) {
   resetPreview();
   if (node.type === 'Exit') emit('exit', node.id);
   else emit('enter', node.id);
 }
+function commitAdvance() {
+  const selected = advance.value;
+  if (!selected || selected.committed) return;
+  const node = props.room.availableNodes.find(candidate => candidate.id === selected.id);
+  if (!node || selected.roomId !== props.room.id || props.busy) { clearAdvance(); return; }
+  clearTimeout(advanceTimer);
+  advance.value = { ...selected, committed: true };
+  enterNode(node);
+  // A blocking overlay will usually replace the map first. Keep a bound when
+  // a request fails or presents no overlay, so the choices are always usable.
+  releaseTimer = setTimeout(clearAdvance, 320);
+}
+function choose(node?: NodeDto) {
+  if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
+  if (!isHall.value || !motion.value) { enterNode(node); return; }
+  advance.value = { id: node.id, roomId: props.room.id, committed: false };
+  // Fallback for hidden tabs or environments that don't deliver animationend.
+  advanceTimer = setTimeout(commitAdvance, advanceDuration + 48);
+}
 watch([current, reachable, motion, previewPoint, () => props.busy], updateScene);
-watch(motion, value => emit('motion', value));
+watch(motion, value => {
+  emit('motion', value);
+  if (!value && advance.value) { commitAdvance(); clearAdvance(); }
+});
 watch(() => props.room.id, () => {
+  clearAdvance();
   resetPreview();
   void replaceScene();
+});
+watch(current, () => {
+  if (advance.value?.committed) clearAdvance();
 });
 onMounted(() => {
   preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -157,6 +209,7 @@ onMounted(() => {
   void replaceScene();
 });
 onBeforeUnmount(() => {
+  clearAdvance();
   generation++;
   scene?.dispose();
   preference?.removeEventListener('change', osMotion);
@@ -175,43 +228,50 @@ onBeforeUnmount(() => {
         <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
       </div>
     </header>
-    <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint }">
-      <div ref="canvas" class="view" aria-hidden="true"></div>
-      <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"
-        preserveAspectRatio="none" aria-hidden="true">
-        <path class="flat-wall" d="M 28 15 H 72 V 46 H 28 Z M 0 0 L 28 15 V 46 L 0 81 Z
-          M 100 0 L 72 15 V 46 L 100 81 Z" />
-        <path class="flat-columns" d="M 8 15 H 13 V 75 H 8 Z M 87 15 H 92 V 75 H 87 Z
-          M 24 24 H 27 V 56 H 24 Z M 73 24 H 76 V 56 H 73 Z" vector-effect="non-scaling-stroke" />
-        <path class="flat-stairs" d="M 43 40 H 57 L 61 51 H 39 Z M 42 43 H 58 M 41 46 H 59 M 40 49 H 60"
-          vector-effect="non-scaling-stroke" />
-        <path class="aisle" d="M 39 51 H 61 L 80 100 H 20 Z" vector-effect="non-scaling-stroke" />
-        <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
-          M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
-      </svg>
-      <div class="shade" aria-hidden="true"></div>
-      <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <template v-for="{ key, from, to } in ancestry" :key="key">
-          <path :class="pathClass(from, to)" :data-route="key"
-            :d="isHall ? hallRoutePath(from, to) : `M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
-            pathLength="1" vector-effect="non-scaling-stroke" />
-        </template>
-      </svg>
-      <div v-for="point in plotted" :key="point.id" class="point"
-        :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
-          foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id }"
-        :style="{ left: `${point.x}%`, top: `${point.y}%` }">
-        <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
-          :aria-describedby="isHall && previewPoint?.id === point.id ? 'hall-route-preview' : undefined"
-          @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
-          @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
-          @click="choose(point.node)">
-          <span aria-hidden="true">{{ point.glyph }}</span>{{ point.name }}<small v-if="point.node?.combatRiskTier">{{ point.node.combatRiskTier }}</small>
-        </button>
-        <span v-else-if="!isHall || passed.has(point.id) || previewIds.has(point.id)" class="locked">
-          <span aria-hidden="true">{{ point.glyph }}</span> {{ point.name }}
-        </span>
-        <span v-else class="waypoint" aria-hidden="true"></span>
+    <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
+      <div class="advance-scene" @animationend.self="commitAdvance">
+        <div ref="canvas" class="view" aria-hidden="true"></div>
+        <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"
+          preserveAspectRatio="none" aria-hidden="true">
+          <path class="flat-wall" d="M 28 15 H 72 V 46 H 28 Z M 0 0 L 28 15 V 46 L 0 81 Z
+            M 100 0 L 72 15 V 46 L 100 81 Z" />
+          <path class="flat-columns" d="M 8 15 H 13 V 75 H 8 Z M 87 15 H 92 V 75 H 87 Z
+            M 24 24 H 27 V 56 H 24 Z M 73 24 H 76 V 56 H 73 Z" vector-effect="non-scaling-stroke" />
+          <path class="flat-stairs" :d="flatLanding"
+            vector-effect="non-scaling-stroke" />
+          <g v-for="door in doors" :key="door.id" :transform="`translate(${door.x}, ${door.y})`" class="flat-door">
+            <path d="M -3.4 0 V -5.3 A 3.4 3.4 0 0 1 3.4 -5.3 V 0 Z" vector-effect="non-scaling-stroke" />
+            <path d="M 0 -7.5 V 0" vector-effect="non-scaling-stroke" />
+          </g>
+          <path class="aisle" d="M 39 51 H 61 L 80 100 H 20 Z" vector-effect="non-scaling-stroke" />
+          <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
+            M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
+        </svg>
+        <div class="shade" aria-hidden="true"></div>
+        <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <template v-for="{ key, from, to } in ancestry" :key="key">
+            <path :class="pathClass(from, to)" :data-route="key"
+              :d="isHall ? hallRoutePath(from, to) : `M ${from.x} ${from.y} C ${from.x} ${(from.y + to.y)/2}, ${to.x} ${(from.y + to.y)/2}, ${to.x} ${to.y}`"
+              pathLength="1" vector-effect="non-scaling-stroke" />
+          </template>
+        </svg>
+        <div v-for="point in plotted" :key="point.id" class="point"
+          :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
+            foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
+          :style="{ left: `${point.x}%`, top: `${point.y}%` }">
+          <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
+            :aria-disabled="advance ? true : undefined"
+            :aria-describedby="isHall && previewPoint?.id === point.id ? 'hall-route-preview' : undefined"
+            @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
+            @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
+            @click="choose(point.node)">
+            <span aria-hidden="true">{{ point.glyph }}</span>{{ point.name }}<small v-if="point.node?.combatRiskTier">{{ point.node.combatRiskTier }}</small>
+          </button>
+          <span v-else-if="!isHall || passed.has(point.id) || previewIds.has(point.id)" class="locked">
+            <span aria-hidden="true">{{ point.glyph }}</span> {{ point.name }}
+          </span>
+          <span v-else class="waypoint" aria-hidden="true"></span>
+        </div>
       </div>
     </div>
     <div v-if="isHall" id="hall-route-preview" class="route-preview" aria-live="polite">
@@ -240,6 +300,9 @@ onBeforeUnmount(() => {
 header{display:flex;align-items:end;justify-content:space-between;gap:10px;padding-bottom:7px;border-bottom:1px solid #6e537b}header p{font-size:10px;color:var(--gold);letter-spacing:.18em;text-transform:uppercase;margin:0;font-weight:650}h1{font:clamp(22px,3.8vw,42px)/1.07 Georgia,serif;margin:3px 0 0}
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
+.advance-scene{position:absolute;inset:0;transform-origin:var(--vanishing-x,50%) var(--vanishing-y,23%)}
+.hall-way .advancing .advance-scene{animation:walk-in var(--advance-duration,240ms) cubic-bezier(.27,.58,.48,1) both}
+@keyframes walk-in{from{transform:translateX(0) scale(1)}to{transform:translateX(var(--advance-drift,0%)) scale(1.115)}}
 .view,.shade,svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.graph[data-renderer="three"] .point.reachable,.graph[data-renderer="three"] .point.active{margin-top:11px}
@@ -255,6 +318,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-way .graph{border-color:#71bdb88c;background:radial-gradient(ellipse at 54% 17%,#63baa6 0,#207c88 38%,#123b53 83%);box-shadow:0 12px 28px #0615217d}
 .depth-fallback .flat-wall{fill:#104057;stroke:none;opacity:.52}
 .depth-fallback .flat-columns{fill:#467a7b;stroke:#eac484;opacity:.5}
+.depth-fallback .flat-door path{fill:#643948;stroke:#d9af6c;opacity:.9}.depth-fallback .flat-door path+path{fill:none;stroke:#c19358}
 .depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
 .depth-fallback .aisle{fill:#94644960;stroke:#eebd7355;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
 .hall-way .shade{background:linear-gradient(180deg,#061f2e21,#08283805 26%,#08233933 62%,#061827b0),radial-gradient(ellipse at 50% 45%,transparent 34%,#0821388f 95%)}
@@ -267,6 +331,9 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   background:linear-gradient(155deg,#14394cf5,#09263cf5);border:1px solid #79c3b9;color:#e0fff3;
   box-shadow:0 4px 11px #06182592;padding:5px 9px;border-radius:4px 9px 5px 5px;font-weight:650;font-size:12px}
 .hall-way .point button:hover,.hall-way .inspected button{color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
+.hall-way .door-point button,.hall-way .door-point.foreshadowed .locked{
+  background:linear-gradient(155deg,#253d45,#102937);color:#fae3aa;border-color:#c49b62}
+.hall-way [data-renderer="three"] .point.door-point{margin-top:0}
 .hall-way .point button small{color:#ffcca4}.hall-way .point.visited .locked{border-color:#caa364;color:#ffdf9a}
 .hall-way .foreshadowed{z-index:2}.hall-way .foreshadowed .locked{background:#182f3c;border-color:#e7c57f;color:#ffe9b0}
 .hall-way [data-renderer="three"] .point.foreshadowed{margin-top:11px}

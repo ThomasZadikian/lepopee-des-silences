@@ -25,7 +25,7 @@ describe('Infinite Way run board', () => {
     localStorage.clear(); vi.clearAllMocks();
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
@@ -98,6 +98,50 @@ describe('Infinite Way run board', () => {
     expect(view.find('.route-preview').exists()).toBe(false);
     expect(view.findAll('.locked').some(point => point.text().includes('Couloirs'))).toBe(true);
     expect(view.findAll('.previewed')).toHaveLength(0);
+    view.unmount();
+  });
+
+  it('moves the Hall projection on selection and commits once when the animation ends', async () => {
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    const button = view.get('.reachable button');
+    await button.trigger('click');
+    expect(view.get('.graph').classes()).toContain('advancing');
+    expect(button.attributes('aria-disabled')).toBe('true');
+    expect(view.findAll('.previewed')).toHaveLength(2);
+    expect(view.emitted('enter')).toBeUndefined();
+    await button.trigger('click');
+    await view.get('.advance-scene').trigger('animationend');
+    await view.get('.advance-scene').trigger('animationend');
+    expect(view.emitted('enter')).toEqual([['m']]);
+    view.unmount();
+  });
+
+  it('does not send a delayed visit into a replacement room', async () => {
+    vi.useFakeTimers();
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    await view.get('.reachable button').trigger('click');
+    await view.setProps({ room: { ...room([memory]), id: 'another-room' } });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(view.emitted('enter')).toBeUndefined();
+    expect(view.get('.graph').classes()).not.toContain('advancing');
+    view.unmount();
+  });
+
+  it('falls back to the timer for leaving the room, or skips the wait if animations are disabled', async () => {
+    vi.useFakeTimers();
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([exit]), busy: false } });
+    const toggle = view.get('.tools button[aria-pressed]');
+    expect(view.get('.door-point').attributes('style')).toContain('top: 41%');
+    await toggle.trigger('click');
+    await view.get('.reachable button').trigger('click');
+    await vi.advanceTimersByTimeAsync(288);
+    expect(view.emitted('exit')).toEqual([['end']]);
+    await toggle.trigger('click');
+    await view.get('.reachable button').trigger('click');
+    expect(view.get('.graph').classes()).not.toContain('advancing');
+    expect(view.emitted('exit')).toEqual([['end'], ['end']]);
     view.unmount();
   });
 

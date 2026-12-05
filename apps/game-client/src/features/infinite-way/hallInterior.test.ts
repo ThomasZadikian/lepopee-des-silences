@@ -21,8 +21,38 @@ describe('Hall intérieur', () => {
     expect(pathFar.y).toBeLessThan(pathNear.y);
   });
 
-  it('creates a single decorated room, with four pillars flanking its central axis', () => {
+  it.each([
+    [1366, 575, [50]], [1366, 575, [39.5, 60.5]], [1366, 575, [36, 50, 64]],
+    [1024, 420, [50]], [1024, 420, [39.5, 60.5]], [1024, 420, [36, 50, 64]],
+  ] as const)('places the physical doors exactly at their %d × %d exit anchors', (width, height, xs) => {
+    const camera = new PerspectiveCamera(38, 1, .1, 80);
+    frameHallInterior(camera, width, height);
+    const exits = xs.map((x, i) => ({ id: `exit-${i}`, x, y: 41 }));
+    const art = createHallInterior(exits);
+    try {
+      art.placeDoors(camera);
+      const doors = art.group.getObjectByName('Portes du fond')!;
+      expect(doors.children).toHaveLength(exits.length);
+      expect(art.group.getObjectByName('Vitrail')).toBeUndefined();
+      for (const exit of exits) {
+        const point = screen(doors.getObjectByName(exit.id)!.position.clone(), camera);
+        expect(point.x).toBeCloseTo(exit.x);
+        expect(point.y).toBeCloseTo(exit.y);
+      }
+    } finally { art.dispose(); }
+  });
+
+  it('does not draw a false exit if the room offers none', () => {
     const art = createHallInterior();
+    try {
+      expect(art.group.getObjectByName('Portes du fond')?.children).toHaveLength(0);
+      expect(art.group.getObjectByName('Escalier du fond')?.visible).toBe(false);
+      expect(art.candlePins.length).toBeGreaterThan(0);
+    } finally { art.dispose(); }
+  });
+
+  it('creates a single decorated room, with four pillars flanking its central axis', () => {
+    const art = createHallInterior([{ id: 'exit', x: 50, y: 41 }]);
     try {
       const pillars = art.group.getObjectByName('Quatre piliers')!;
       expect(pillars.children).toHaveLength(4);

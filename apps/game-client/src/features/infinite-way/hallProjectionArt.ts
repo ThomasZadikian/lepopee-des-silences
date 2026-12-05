@@ -6,7 +6,8 @@ import {
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
-import { createHallInterior, frameHallInterior } from './hallInterior';
+import { createHallInterior, frameHallInterior, type HallDoorAnchor } from './hallInterior';
+import { makeHallCandlelight } from './hallCandlelight';
 
 export function hallCombatFigure(asset: string) {
   switch (asset) {
@@ -24,12 +25,13 @@ export function hallCombatFigure(asset: string) {
  * The furnished Hall is projected once per viewport size: the animated map
  * only redraws the combat miniatures and the cached backdrop.
  */
-export function createHallProjectionArt() {
+export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   const combatArt = makeConstellationArt();
   const background = new Scene();
   background.background = new Color('#113148');
   background.fog = new Fog('#245c6b', 22, 46);
-  const hall = createHallInterior();
+  const hall = createHallInterior(doors);
+  const candlelight = makeHallCandlelight(hall.candlePins);
   background.add(hall.group, new AmbientLight('#cfeaf2', .99));
   const key = new DirectionalLight('#fff0c4', 1.37);
   key.position.set(-5, 6, 6);
@@ -117,6 +119,7 @@ export function createHallProjectionArt() {
     figure,
     resize(renderer: WebGLRenderer, width: number, height: number) {
       frameHallInterior(camera, width, height);
+      hall.placeDoors(camera);
       // The muted static architecture does not need the device pixel ratio.
       buffer.setSize(width, height);
       renderer.setRenderTarget(buffer);
@@ -127,12 +130,16 @@ export function createHallProjectionArt() {
         renderer.setRenderTarget(null);
       }
     },
-    render(renderer: WebGLRenderer) {
+    render(renderer: WebGLRenderer, time: number, motion: boolean) {
       renderer.clear();
       renderer.render(canvas, clipCamera);
       renderer.clearDepth();
+      candlelight.update(time, motion);
+      renderer.render(candlelight.scene, camera);
+      renderer.clearDepth();
     },
     dispose() {
+      candlelight.dispose();
       hall.dispose();
       combatArt.dispose();
       buffer.dispose();

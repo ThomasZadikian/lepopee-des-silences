@@ -1,5 +1,6 @@
 /** Shared coordinates for the graph, HTML hit targets and 3D miniatures. */
 export const HALL_VANISHING_POINT = { x: 50, y: 23 } as const;
+export const HALL_DOOR_THRESHOLD_Y = 41;
 
 export function projectHallStop(slot: number, count: number, row: number, lastRow: number) {
   const depth = Math.max(0, Math.min(1, row / Math.max(1, lastRow)));

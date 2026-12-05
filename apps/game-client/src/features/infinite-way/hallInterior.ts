@@ -1,13 +1,14 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide,
+  BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide,
   Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, type Material,
+  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3, type Material,
 } from 'three';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 
 import { HALL_VANISHING_POINT } from './hallPerspective';
 const cameraHeight = 5.05;
 const cameraDepth = 14.2;
+const rearDoorDepth = -12.43;
 
 /** Keep all parallel tracks on the Hall's central axis; do not tilt verticals. */
 export function frameHallInterior(camera: PerspectiveCamera, width: number, height: number) {
@@ -20,10 +21,19 @@ export function frameHallInterior(camera: PerspectiveCamera, width: number, heig
   camera.updateMatrixWorld();
 }
 
+export type HallDoorAnchor = { id: string; x: number; y: number };
+
+export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnchor) {
+  const sightLine = new Vector3(anchor.x / 50 - 1, 1 - anchor.y / 50, .5)
+    .unproject(camera)
+    .sub(camera.position);
+  return sightLine.multiplyScalar((rearDoorDepth - camera.position.z) / sightLine.z).add(camera.position);
+}
+
 type XYZ = [number, number, number];
 type Part = 'box' | 'rod' | 'cone' | 'bowl' | 'orb' | 'ring';
 
-export function createHallInterior() {
+export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) {
   const hall = new Group();
   hall.name = 'Hall · salon du seuil';
   const geometry: Record<Part, BufferGeometry> = {
@@ -133,9 +143,9 @@ export function createHallInterior() {
   const pillars = new Group();
   pillars.name = 'Quatre piliers';
   hall.add(pillars);
-  for (const z of [1.35, -7.67]) {
+  for (const z of [1.35, -6.00]) {
     for (const sign of [-1, 1]) {
-      const x = sign * (z > 0 ? 5.8 : 5.05);
+      const x = sign * (z > 0 ? 5.8 : 8.31);
       const column = new Group();
       column.name = 'Pilier';
       column.position.set(x, 0, z);
@@ -159,14 +169,19 @@ export function createHallInterior() {
   const stairs = new Group();
   stairs.name = 'Escalier du fond';
   hall.add(stairs);
-  for (let step = 0; step < 7; step++) {
-    const y = .19 * (step + 1), z = -8.9 - .48 * step;
-    const w = 4.55 - step * .055;
-    part(stairs, 'box', ivory, [0, y / 2, z - .25], [w, y, .59]);
-    part(stairs, 'box', wine, [0, y + .011, z - .25], [2.26, .02, .534]);
-    part(stairs, 'box', gold, [0, y + .027, z + .01], [w - .06, .037, .045]);
-  }
-  part(stairs, 'box', ivory, [0, .665, -12.30], [4.26, 1.33, .85]);
+  const stairLevels = Array.from({ length: 7 }, (_, index) => {
+    const z = -8.9 - .48 * index;
+    return {
+      stone: part(stairs, 'box', ivory, [0, 0, z - .25], [1, 1, .59]),
+      carpet: part(stairs, 'box', wine, [0, 0, z - .25], [2.26, .02, .534]),
+      trim: part(stairs, 'box', gold, [0, 0, z + .01], [1, .037, .045]),
+    };
+  });
+  const landing = part(stairs, 'box', ivory, [0, 0, -12.35], [1, 1, 1.10]);
+  stairs.visible = exitAnchors.length > 0;
+  const doors = new Group();
+  doors.name = 'Portes du fond';
+  hall.add(doors);
 
   function archShape(width: number, spring: number, inset = 0) {
     const r = width / 2 - inset;
@@ -174,61 +189,76 @@ export function createHallInterior() {
     shape.moveTo(-r, inset); shape.lineTo(r, inset); shape.lineTo(r, spring);
     shape.absarc(0, spring, r, 0, Math.PI, false);
     shape.lineTo(-r, inset);
-    const form = new ShapeGeometry(shape, 36);
+    const form = new ShapeGeometry(shape, 20);
     supplemental.push(form);
     return form;
   }
-  const portal = new Group();
-  portal.name = 'Porte et vitrail';
-  portal.position.set(0, 1.34, -12.63);
-  hall.add(portal);
-  for (const [inset, color, z] of [[0, '#927c5d', 0], [.13, highlightedIvory, .027], [.28, brass, .053], [.36, shadow, .077]] as const) {
-    const form = new Mesh(archShape(3.75, 2.12, inset), paint(color));
-    form.position.z = z;
-    portal.add(form);
-  }
-  part(portal, 'box', '#244657', [0, 1.13, .113], [2.94, 2.22, .10]);
-  part(portal, 'box', gold, [0, 1.15, .175], [.031, 2.20, .016]);
-  for (const sign of [-1, 1]) {
-    part(portal, 'box', teal, [sign * .72, 1.18, .167], [1.18, 1.92, .048]);
-    part(portal, 'box', shadow, [sign * .72, 1.18, .201], [1.04, 1.76, .027]);
-    part(portal, 'ring', gold, [sign * .19, 1.07, .228], [.18, .18, .18], .16);
+  const archLayers = [[0, '#927c5d', -.164], [.12, highlightedIvory, -.133],
+    [.24, brass, -.114], [.32, '#173243', -.094]] as const;
+  const archForms = exitAnchors.length ? archLayers.map(([inset]) => archShape(3.21, 1.97, inset)) : [];
+  const portals = exitAnchors.map(anchor => {
+    const portal = new Group();
+    portal.name = anchor.id;
+    doors.add(portal);
+    for (const [index, [, color, z]] of archLayers.entries()) {
+      const form = new Mesh(archForms[index]!, paint(color));
+      form.position.z = z;
+      portal.add(form);
+    }
+    part(portal, 'box', wine, [0, 1.05, -.062], [2.54, 2.09, .07]);
+    part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
+    for (const sign of [-1, 1]) {
+      part(portal, 'box', '#ac6470', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
+      part(portal, 'box', '#602f46', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
+      part(portal, 'box', brass, [sign * .62, .60, .036], [.77, .027, .025]);
+      part(portal, 'ring', gold, [sign * .17, 1.02, .052], [.17, .17, .15], .12);
+    }
+    part(portal, 'box', highlightedIvory, [0, -.025, 0], [3.27, .05, .32]);
+    return { anchor, portal };
+  });
+
+  // Longitudinal stone steps lead to a single landing. Its width follows the
+  // projected doors rather than drawing a fixed arch behind unrelated exits.
+  function placeDoors(camera: PerspectiveCamera) {
+    for (const { anchor, portal } of portals) portal.position.copy(hallDoorThreshold(camera, anchor));
+    if (!portals.length) return;
+    const xs = portals.map(({ portal }) => portal.position.x);
+    const min = Math.min(...xs), max = Math.max(...xs);
+    const finalWidth = Math.max(4.28, max - min + 4.12);
+    const center = (max + min) / 2;
+    const height = portals[0]!.portal.position.y;
+    landing.position.x = center;
+    landing.position.y = height / 2;
+    landing.scale.x = finalWidth;
+    landing.scale.y = height;
+    stairLevels.forEach(({ stone, trim, carpet }, index) => {
+      const ratio = (index + 1) / stairLevels.length;
+      const y = ratio * height;
+      const width = 4.7 + (finalWidth - 4.7) * ratio;
+      for (const mesh of [stone, trim, carpet]) mesh.position.x = center * ratio;
+      stone.position.y = y / 2;
+      stone.scale.x = width;
+      stone.scale.y = y;
+      trim.position.y = y + .02;
+      trim.scale.x = width - .06;
+      carpet.position.y = y + .011;
+    });
   }
 
-  const rose = new Group();
-  rose.position.set(0, 6.19, -12.48);
-  hall.add(rose);
-  const glass = ['#e7ab67', '#5bcaca', '#aa87c6', '#d96378', '#ffd790', '#72aac9'];
-  part(rose, 'rod', deep, [0, 0, -.04], [2.65, .05, 2.65]).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 16; i++) {
-    const a = (i - .465) * Math.PI / 8;
-    const b = (i + .465) * Math.PI / 8;
-    const r = 1.08, mid = (a + b) / 2;
-    const mesh = new BufferGeometry();
-    mesh.setAttribute('position', new BufferAttribute(new Float32Array([
-      .22 * Math.cos(mid), .22 * Math.sin(mid), 0,
-      r * Math.cos(a), r * Math.sin(a), 0,
-      r * Math.cos(b), r * Math.sin(b), 0,
-    ]), 3));
-    mesh.computeVertexNormals();
-    supplemental.push(mesh);
-    rose.add(new Mesh(mesh, paint(glass[i % glass.length]!, .35)));
-  }
-  part(rose, 'ring', gold, [0, 0, .03], [2.19, 2.19, .77], .16);
-  part(rose, 'ring', brass, [0, 0, .015], [2.48, 2.48, .82]);
-  part(rose, 'ring', '#ffe1a1', [0, 0, .021], [.44, .44, .6], .21);
-
+  const candlePins: Group[] = [];
   function candle(group: Group, position: XYZ, height = .29) {
     const [x, y, z] = position;
     part(group, 'rod', brass, [x, y + .018, z], [.19, .036, .19]);
     part(group, 'rod', '#efcea0', [x, y + .05 + height / 2, z], [.091, height, .09]);
-    part(group, 'orb', '#ffc066', [x, y + height + .075, z], [.073, .16, .075], .84);
-    part(group, 'orb', '#ffec9c', [x, y + height + .06, z + .015], [.041, .081, .035], .75);
+    const pin = new Group();
+    pin.position.set(x, y + height + .08, z);
+    group.add(pin);
+    candlePins.push(pin);
   }
   const decor = new Group();
   decor.name = 'Lueurs et lanternes';
   hall.add(decor);
-  for (const x of [-3.02, 3.02, -7.32, 7.32]) {
+  for (const x of [-8.84, -2.05, 2.05, 8.84]) {
     part(decor, 'box', brass, [x, 2.44, -12.54], [.22, .45, .11]);
     part(decor, 'box', '#b08b51', [x, 2.35, -12.35], [.43, .066, .56]);
     candle(decor, [x, 2.4, -12.22], .27);
@@ -288,7 +318,7 @@ export function createHallInterior() {
   part(salon, 'box', '#b98965', [4.85, .968, -1.55], [.26, .045, .32]).rotation.y = .31;
 
   applyCelLighting(hall);
-  return { group: hall, dispose() {
+  return { group: hall, candlePins, placeDoors, dispose() {
     for (const mesh of instances) mesh.dispose();
     for (const form of [...Object.values(geometry), ...supplemental]) form.dispose();
     for (const material of palette.values()) material.dispose();

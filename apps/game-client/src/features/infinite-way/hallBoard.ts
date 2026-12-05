@@ -6,11 +6,11 @@ import {
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 import { createHallProjectionArt } from './hallProjectionArt';
 
-export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number };
+export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
 export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
-  const hall = options?.hall ? createHallProjectionArt() : undefined;
+  const hall = options?.hall ? createHallProjectionArt(positions.filter(pos => pos.door)) : undefined;
   if (hall) renderer.autoClear = false;
   renderer.setClearColor(hall ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -99,6 +99,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const archMesh = track(new ShapeGeometry(arch, 20));
   const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh; halo?: Mesh }>();
   for (const pos of positions) {
+    if (hall && pos.door) continue;
     const anchor = new Group();
     const sculpture = new Group();
     sculpture.rotation.x = hall ? 0.13 : 0.48;
@@ -197,7 +198,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       prop.sculpture.rotation.y = (hall ? .12 : -.29) + motion * .13;
       if (hall) prop.sculpture.position.y = .12 + (motion + Math.abs(motion)) * .038;
     }
-    hall?.render(renderer);
+    hall?.render(renderer, time, !reduced);
     renderer.render(scene, camera);
   }
 

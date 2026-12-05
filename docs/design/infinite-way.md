@@ -25,3 +25,5 @@ Survole un nœud disponible, ou amène le focus clavier dessus : le trajet depui
 La projection du Hall reprend l’ambiance et les figures procédurales du combat lorsqu’une figure existe. Les indications et contrôles restent disponibles sans WebGL et sans animations. Les autres pièces conservent leur carte actuelle.
 
 Les rangées de la projection se resserrent vers un point de fuite commun avec l’architecture du Hall. Les figurines lointaines diminuent de taille, mais les boutons et leurs libellés restent lisibles. Le tapis, les quatre piliers, l’escalier et la table du Majordome évoquent le Hall du roman sans ajouter de rencontre. Le repli sans WebGL conserve les mêmes positions et les mêmes choix.
+
+Les nœuds de sortie sont ancrés aux vrais seuils de la projection. Cliquer sur un nœud valide après une courte avancée vers le point de fuite ; couper les animations rend le choix immédiat et arrête le vacillement des bougies.
