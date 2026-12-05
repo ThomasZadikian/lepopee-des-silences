@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
-import { HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallRoutePath, projectHallStop } from './hallPerspective';
+import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number }>();
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
@@ -21,9 +21,7 @@ const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
-const advanceDuration = 240;
 let advanceTimer: ReturnType<typeof setTimeout> | undefined;
-let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 const hallHints: Record<string, string> = {
   Rest: 'Une halte pour reprendre des forces.',
   Npc: 'Une rencontre et un choix à faire.',
@@ -80,20 +78,22 @@ const flatLanding = computed(() => {
   return `M ${a} ${y} H ${b} L ${b + 3} 51 H ${a - 3} Z M ${a - 1} 44 H ${b + 1}
     M ${a - 1.8} 47 H ${b + 1.8} M ${a - 2.7} 50 H ${b + 2.7}`;
 });
-const advanceStyle = computed(() => {
-  const target = plotted.value.find(point => point.id === advance.value?.id);
-  return {
-    '--vanishing-x': `${HALL_VANISHING_POINT.x}%`,
-    '--vanishing-y': `${HALL_VANISHING_POINT.y}%`,
-    '--advance-duration': `${advanceDuration}ms`,
-    '--advance-drift': `${target ? (HALL_VANISHING_POINT.x - target.x) * .095 : 0}%`,
-  };
-});
 const reachable = computed(() => new Set(props.room.availableNodes.map(node => node.id)));
 const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node =>
   node.state === 'Resolved' || node.state === 'Selected').map(node => node.id)]));
 const current = computed(() => props.room.nodes.filter(node => passed.value.has(node.id))
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
+const advanceStyle = computed(() => {
+  const target = isHall.value ? plotted.value.find(point => point.id === (advance.value?.id ?? current.value)) : undefined;
+  const camera = hallCameraFor(target?.node && { row: target.node.row, x: target.x });
+  return {
+    '--vanishing-x': `${HALL_VANISHING_POINT.x}%`,
+    '--vanishing-y': `${HALL_VANISHING_POINT.y}%`,
+    '--advance-duration': `${HALL_ADVANCE_MS}ms`,
+    '--camera-drift': `${camera.drift}%`,
+    '--camera-scale': camera.scale,
+  };
+});
 const ancestry = computed(() => {
   const index = new Map(plotted.value.map(point => [point.id, point]));
   return plotted.value.flatMap(to => {
@@ -133,7 +133,8 @@ function pathClass(from: Plotted, to: Plotted) {
 
 function updateScene() {
   scene?.update({ current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
-    ...(isHall.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null }) });
+    ...(isHall.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
+      suspend: !!advance.value && !advance.value.committed }) });
 }
 async function replaceScene() {
   const token = ++generation;
@@ -157,7 +158,6 @@ function toggleMotion() {
 }
 function clearAdvance() {
   clearTimeout(advanceTimer);
-  clearTimeout(releaseTimer);
   advance.value = null;
 }
 function enterNode(node: NodeDto) {
@@ -173,29 +173,35 @@ function commitAdvance() {
   clearTimeout(advanceTimer);
   advance.value = { ...selected, committed: true };
   enterNode(node);
-  // A blocking overlay will usually replace the map first. Keep a bound when
-  // a request fails or presents no overlay, so the choices are always usable.
-  releaseTimer = setTimeout(clearAdvance, 320);
+  // Hold the final frame while the actual request resolves. The confirmed
+  // position is derived from the same node so the transform does not reset.
+  void nextTick(() => {
+    if (advance.value?.committed && !props.busy) clearAdvance();
+  });
+}
+function transitionEnded(event: TransitionEvent) {
+  if (event.propertyName === 'transform') commitAdvance();
 }
 function choose(node?: NodeDto) {
   if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
   if (!isHall.value || !motion.value) { enterNode(node); return; }
   advance.value = { id: node.id, roomId: props.room.id, committed: false };
-  // Fallback for hidden tabs or environments that don't deliver animationend.
-  advanceTimer = setTimeout(commitAdvance, advanceDuration + 48);
+  // Fallback for hidden tabs or environments that don't deliver transitionend.
+  advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, previewPoint, () => props.busy], updateScene);
+watch([current, reachable, motion, previewPoint, advance, () => props.busy], updateScene);
 watch(motion, value => {
   emit('motion', value);
-  if (!value && advance.value) { commitAdvance(); clearAdvance(); }
+  if (!value && advance.value) commitAdvance();
 });
 watch(() => props.room.id, () => {
   clearAdvance();
   resetPreview();
   void replaceScene();
 });
-watch(current, () => {
-  if (advance.value?.committed) clearAdvance();
+watch([current, () => props.busy], ([now, busy], [, wasBusy]) => {
+  const selected = advance.value;
+  if (selected?.committed && (now === selected.id || (wasBusy && !busy))) clearAdvance();
 });
 onMounted(() => {
   preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -229,7 +235,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
-      <div class="advance-scene" @animationend.self="commitAdvance">
+      <div class="advance-scene" @transitionend.self="transitionEnded">
         <div ref="canvas" class="view" aria-hidden="true"></div>
         <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"
           preserveAspectRatio="none" aria-hidden="true">
@@ -300,9 +306,12 @@ onBeforeUnmount(() => {
 header{display:flex;align-items:end;justify-content:space-between;gap:10px;padding-bottom:7px;border-bottom:1px solid #6e537b}header p{font-size:10px;color:var(--gold);letter-spacing:.18em;text-transform:uppercase;margin:0;font-weight:650}h1{font:clamp(22px,3.8vw,42px)/1.07 Georgia,serif;margin:3px 0 0}
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
-.advance-scene{position:absolute;inset:0;transform-origin:var(--vanishing-x,50%) var(--vanishing-y,23%)}
-.hall-way .advancing .advance-scene{animation:walk-in var(--advance-duration,240ms) cubic-bezier(.27,.58,.48,1) both}
-@keyframes walk-in{from{transform:translateX(0) scale(1)}to{transform:translateX(var(--advance-drift,0%)) scale(1.115)}}
+.advance-scene{position:absolute;inset:0}
+.hall-way .advance-scene{
+  transform-origin:var(--vanishing-x,50%) var(--vanishing-y,23%);
+  transform:translateX(var(--camera-drift,0%)) scale(var(--camera-scale,1));
+}
+.hall-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
 .view,.shade,svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.graph[data-renderer="three"] .point.reachable,.graph[data-renderer="three"] .point.active{margin-top:11px}

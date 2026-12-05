@@ -13,6 +13,16 @@ export function projectHallStop(slot: number, count: number, row: number, lastRo
   };
 }
 
+export const HALL_ADVANCE_MS = 620;
+const cameraSteps = [1, 1.12, 1.25, 1.40, 1.55] as const;
+
+/** A room snapshot is enough to reconstruct the camera after an event or reload. */
+export function hallCameraFor(stop?: { row: number; x: number }) {
+  const scale = stop ? cameraSteps[Math.max(0, Math.min(stop.row + 1, cameraSteps.length - 1))]! : 1;
+  const drift = stop ? Math.max(-4, Math.min(4, (HALL_VANISHING_POINT.x - stop.x) * .10)) : 0;
+  return { scale, drift };
+}
+
 type Point = { x: number; y: number };
 
 export function hallRoutePath(from: Point, to: Point) {

@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import InfiniteWayRunBoard from './InfiniteWayRunBoard.vue';
+import { HALL_ADVANCE_MS } from './hallPerspective';
 
 const update = vi.fn();
 const dispose = vi.fn();
@@ -101,19 +102,22 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('moves the Hall projection on selection and commits once when the animation ends', async () => {
+  it('moves the Hall projection on selection and commits once when the camera transition ends', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    await vi.dynamicImportSettled();
     await view.get('.tools button[aria-pressed]').trigger('click');
     const button = view.get('.reachable button');
     await button.trigger('click');
     expect(view.get('.graph').classes()).toContain('advancing');
     expect(button.attributes('aria-disabled')).toBe('true');
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ suspend: true }));
     expect(view.findAll('.previewed')).toHaveLength(2);
     expect(view.emitted('enter')).toBeUndefined();
     await button.trigger('click');
-    await view.get('.advance-scene').trigger('animationend');
-    await view.get('.advance-scene').trigger('animationend');
+    await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
+    await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
     expect(view.emitted('enter')).toEqual([['m']]);
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ suspend: false }));
     view.unmount();
   });
 
@@ -123,7 +127,7 @@ describe('Infinite Way run board', () => {
     await view.get('.tools button[aria-pressed]').trigger('click');
     await view.get('.reachable button').trigger('click');
     await view.setProps({ room: { ...room([memory]), id: 'another-room' } });
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 200);
     expect(view.emitted('enter')).toBeUndefined();
     expect(view.get('.graph').classes()).not.toContain('advancing');
     view.unmount();
@@ -136,12 +140,62 @@ describe('Infinite Way run board', () => {
     expect(view.get('.door-point').attributes('style')).toContain('top: 41%');
     await toggle.trigger('click');
     await view.get('.reachable button').trigger('click');
-    await vi.advanceTimersByTimeAsync(288);
+    await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 80);
     expect(view.emitted('exit')).toEqual([['end']]);
     await toggle.trigger('click');
     await view.get('.reachable button').trigger('click');
     expect(view.get('.graph').classes()).not.toContain('advancing');
     expect(view.emitted('exit')).toEqual([['end'], ['end']]);
+    view.unmount();
+  });
+
+  it('holds the same viewpoint through a slow response, then restores it from the resolved node', async () => {
+    vi.useFakeTimers();
+    const checked = { ...memory, state: 'Resolved' };
+    const next = { ...exit, type: 'Item' };
+    const view = mount(InfiniteWayRunBoard, {
+      props: { room: room([memory], [memory, next]), busy: false,
+        onEnter: () => { void view.setProps({ busy: true }); } },
+    });
+    const scale = () => view.get('.graph').element.style.getPropertyValue('--camera-scale');
+    expect(scale()).toBe('1');
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    await view.get('.reachable button').trigger('click');
+    expect(scale()).toBe('1.12');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(view.emitted('enter')).toBeUndefined();
+    await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(scale()).toBe('1.12');
+    expect(view.get('.graph').classes()).toContain('advancing');
+    const reached = room([next], [checked, next]);
+    await view.setProps({ room: reached, busy: true });
+    expect(scale()).toBe('1.12');
+    expect(view.get('.graph').classes()).not.toContain('advancing');
+    await view.setProps({ busy: false });
+    expect(scale()).toBe('1.12');
+    await view.get('.reachable button').trigger('click');
+    expect(scale()).toBe('1.25');
+    view.unmount();
+
+    const reopened = mount(InfiniteWayRunBoard, { props: { room: reached, busy: false } });
+    expect(reopened.get('.graph').element.style.getPropertyValue('--camera-scale')).toBe('1.12');
+    reopened.unmount();
+  });
+
+  it('releases the choice after a refused request without advancing the confirmed viewpoint', async () => {
+    const view = mount(InfiniteWayRunBoard, {
+      props: { room: room([memory]), busy: false, onEnter: () => { void view.setProps({ busy: true }); } },
+    });
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    await view.get('.reachable button').trigger('click');
+    await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
+    expect(view.get('.graph').classes()).toContain('advancing');
+    await view.setProps({ busy: false });
+    expect(view.get('.graph').classes()).not.toContain('advancing');
+    expect(view.get('.graph').element.style.getPropertyValue('--camera-scale')).toBe('1');
+    await view.get('.reachable button').trigger('click');
+    expect(view.get('.graph').classes()).toContain('advancing');
     view.unmount();
   });
 

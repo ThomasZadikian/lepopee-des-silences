@@ -246,6 +246,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   }
 
   const candlePins: Group[] = [];
+  const wallCandlePins: Group[] = [];
   function candle(group: Group, position: XYZ, height = .29) {
     const [x, y, z] = position;
     part(group, 'rod', brass, [x, y + .018, z], [.19, .036, .19]);
@@ -254,6 +255,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     pin.position.set(x, y + height + .08, z);
     group.add(pin);
     candlePins.push(pin);
+    return pin;
   }
   const decor = new Group();
   decor.name = 'Lueurs et lanternes';
@@ -261,8 +263,9 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   for (const x of [-8.84, -2.05, 2.05, 8.84]) {
     part(decor, 'box', brass, [x, 2.44, -12.54], [.22, .45, .11]);
     part(decor, 'box', '#b08b51', [x, 2.35, -12.35], [.43, .066, .56]);
-    candle(decor, [x, 2.4, -12.22], .27);
-    const glow = new PointLight('#ffc58d', 14, 4.8, 2);
+    wallCandlePins.push(candle(decor, [x, 2.4, -12.22], .27));
+    // Keep only a small baked bounce; the visible pool is relit in the composite.
+    const glow = new PointLight('#ffc58d', 1.6, 3.2, 2);
     glow.position.set(x, 2.85, -12.10);
     decor.add(glow);
   }
@@ -318,7 +321,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   part(salon, 'box', '#b98965', [4.85, .968, -1.55], [.26, .045, .32]).rotation.y = .31;
 
   applyCelLighting(hall);
-  return { group: hall, candlePins, placeDoors, dispose() {
+  return { group: hall, candlePins, wallCandlePins, placeDoors, dispose() {
     for (const mesh of instances) mesh.dispose();
     for (const form of [...Object.values(geometry), ...supplemental]) form.dispose();
     for (const material of palette.values()) material.dispose();

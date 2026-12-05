@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HALL_VANISHING_POINT, hallRoutePath, projectHallStop } from './hallPerspective';
+import { HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 describe('Perspective du Hall', () => {
   it('narrows and reduces miniatures toward the same centered vanishing point', () => {
@@ -15,6 +15,14 @@ describe('Perspective du Hall', () => {
     expect(far.miniatureScale).toBeLessThan(middle.miniatureScale);
     expect(middle.miniatureScale).toBeLessThan(near.miniatureScale);
     expect(projectHallStop(5, 6, 3, 3).x + far.x).toBeCloseTo(100);
+  });
+
+  it('derives progressively closer and bounded views from confirmed stop coordinates', () => {
+    expect(hallCameraFor()).toEqual({ scale: 1, drift: 0 });
+    const levels = [0, 1, 2, 3].map(row => hallCameraFor({ row, x: 50 }).scale);
+    expect(levels).toEqual([1.12, 1.25, 1.4, 1.55]);
+    expect(hallCameraFor({ row: 0, x: 9 }).drift).toBe(4);
+    expect(hallCameraFor({ row: 42, x: 95 })).toEqual({ scale: 1.55, drift: -4 });
   });
 
   it('keeps every highlighted path anchored to the same projected stop as its target', () => {

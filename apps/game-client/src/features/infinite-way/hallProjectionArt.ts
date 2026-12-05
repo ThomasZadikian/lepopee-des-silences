@@ -1,13 +1,13 @@
 import {
-  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog,
-  Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
-  PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
+  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, Fog,
+  Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, OrthographicCamera,
+  PerspectiveCamera, PlaneGeometry, Scene, UnsignedIntType, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
 } from 'three';
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
 import { applyCelLighting } from '../palace-map/procedural/celLighting';
 import { createHallInterior, frameHallInterior, type HallDoorAnchor } from './hallInterior';
-import { makeHallCandlelight } from './hallCandlelight';
+import { makeHallCandlelight, makeHallLightSurface } from './hallCandlelight';
 
 export function hallCombatFigure(asset: string) {
   switch (asset) {
@@ -31,7 +31,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   background.background = new Color('#113148');
   background.fog = new Fog('#245c6b', 22, 46);
   const hall = createHallInterior(doors);
-  const candlelight = makeHallCandlelight(hall.candlePins);
+  const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
   background.add(hall.group, new AmbientLight('#cfeaf2', .99));
   const key = new DirectionalLight('#fff0c4', 1.37);
   key.position.set(-5, 6, 6);
@@ -41,13 +41,14 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   const camera = new PerspectiveCamera(38, 1, .1, 80);
   frameHallInterior(camera, 1, 1);
 
-  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
+  const depth = new DepthTexture(1, 1, UnsignedIntType);
+  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth });
   const canvas = new Scene();
   const clipCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
   clipCamera.position.z = 1;
   const geometry = new PlaneGeometry(2, 2);
-  const surface = new MeshBasicMaterial({ map: buffer.texture, depthTest: false, depthWrite: false, toneMapped: false });
-  canvas.add(new Mesh(geometry, surface));
+  const lightSurface = makeHallLightSurface(buffer.texture, depth, candlelight.spill);
+  canvas.add(new Mesh(geometry, lightSurface.material));
 
   const stand = new BoxGeometry();
   const cone = new ConeGeometry(.5, 1, 6);
@@ -120,6 +121,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
     resize(renderer: WebGLRenderer, width: number, height: number) {
       frameHallInterior(camera, width, height);
       hall.placeDoors(camera);
+      lightSurface.setCamera(camera);
       // The muted static architecture does not need the device pixel ratio.
       buffer.setSize(width, height);
       renderer.setRenderTarget(buffer);
@@ -129,12 +131,15 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
       } finally {
         renderer.setRenderTarget(null);
       }
+      candlelight.update(0, false);
+      lightSurface.bake(renderer, width, height);
     },
     render(renderer: WebGLRenderer, time: number, motion: boolean) {
+      candlelight.update(time, motion);
+      lightSurface.update();
       renderer.clear();
       renderer.render(canvas, clipCamera);
       renderer.clearDepth();
-      candlelight.update(time, motion);
       renderer.render(candlelight.scene, camera);
       renderer.clearDepth();
     },
@@ -144,7 +149,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
       combatArt.dispose();
       buffer.dispose();
       geometry.dispose();
-      surface.dispose();
+      lightSurface.dispose();
       for (const piece of [stand, cone, ball, rod, cloth]) piece.dispose();
       for (const color of palette.values()) color.dispose();
     },

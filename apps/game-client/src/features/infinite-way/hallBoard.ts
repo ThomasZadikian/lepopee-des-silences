@@ -173,12 +173,15 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   scene.add(dustPoints);
 
   let width = 8; let lost = false; let active = true; let frame = 0; let reduced = false; let last = -100;
+  // The camera is a scene-wide compositor transform. Keep the existing frame
+  // during travel, rather than asking WebGL to repaint behind every CSS frame.
+  let suspended = false;
   let focus: string | null = null;
   let available = new Set<string>();
   let future = new Set<string>();
   let candidate: string | null = null;
   function draw(time: number) {
-    if (lost || !active) return;
+    if (lost || !active || suspended) return;
     dustPoints.visible = !reduced;
     dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * 0.12;
     for (const [id, prop] of props) {
@@ -203,14 +206,15 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   }
 
   function tick(time: number) {
-    if (lost || !active || reduced || document.hidden) return;
+    if (lost || !active || suspended || reduced || document.hidden) return;
     if (time - last >= 32) { last = time; draw(time); }
     frame = requestAnimationFrame(tick);
   }
 
   function refresh() {
     cancelAnimationFrame(frame);
-    draw(0);
+    if (suspended) return;
+    draw(reduced ? 0 : performance.now());
     if (!reduced && !lost && active && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
@@ -231,7 +235,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     }
     renderer.setSize(w, h, false);
     hall?.resize(renderer, w, h);
-    draw(0);
+    draw(reduced ? 0 : performance.now());
   }
 
   function contextLoss() {
@@ -246,14 +250,15 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null;
+    update({ current, reachable, motion, preview, hovered, suspend }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean;
     }) {
       focus = current;
       available = new Set(reachable);
       future = new Set(preview);
       candidate = hall ? hovered ?? null : null;
       reduced = !motion;
+      suspended = !!hall && !!suspend;
       refresh();
     },
     dispose() {
