@@ -106,14 +106,14 @@ describe('plateau de projection Infinite Way', () => {
     nextFrame(100);
     nextFrame(105);
     expect(renderer.render).toHaveBeenCalledTimes(old + 1);
-    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 100, true);
+    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 100, true, true);
 
     board.update({ current: 'rest', reachable: ['merchant'], motion: true, suspend: true });
     expect(frames.size).toBe(0);
     expect(renderer.render).toHaveBeenCalledTimes(old + 1);
     board.update({ current: 'rest', reachable: ['merchant'], motion: false });
     expect(anchors().map(anchor => anchor.children[0]?.visible)).toEqual([false, true, true, false, false, false, false]);
-    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false);
+    expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false, true);
     expect(renderer.target?.children.find(child => child instanceof Points)?.visible).toBe(false);
     expect(frames.size).toBe(0);
   });

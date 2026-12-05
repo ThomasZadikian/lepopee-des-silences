@@ -20,6 +20,8 @@ import PalaceJournalButton from '../features/runs/components/PalaceJournalButton
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
+import HallSconcesControl from '../features/infinite-way/HallSconcesControl.vue';
+import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
@@ -251,7 +253,16 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               @laws="uiStore.toggleLaws"
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
-            />
+            >
+              <template #room-decor>
+                <HallSconcesControl
+                  v-if="runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY && isMapPhase"
+                  :run-id="runStore.currentRun.id" :room="runStore.currentRoom"
+                  :busy="runStore.isLoading || runStore.isConfirmingRoomExit"
+                  @changed="runStore.applyHallSconces"
+                />
+              </template>
+            </InfiniteWayRunBoard>
           </div>
           <Transition name="fade">
             <p v-if="runStore.groundPickupNotice" class="ground-pickup-notice">
@@ -455,6 +466,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           :motion="graphMotion"
           :run-id="runStore.currentRun.id"
           :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
+          :room="runStore.currentRun.currentRoom"
           @finished="finishSideCombat"
         >
           <template #session><SessionMenu inline /></template>
@@ -462,6 +474,13 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             <DevToolsLauncher
               v-if="devToolsEnabled && runStore.currentRun.mode === 'DeveloperSandbox'"
               :run-id="runStore.currentRun.id"
+            />
+          </template>
+          <template #room-decor="{ busy }">
+            <HallSconcesControl
+              v-if="runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY"
+              :run-id="runStore.currentRun.id" :room="runStore.currentRoom" :busy="busy"
+              @changed="runStore.applyHallSconces"
             />
           </template>
         </HallSideBattle>

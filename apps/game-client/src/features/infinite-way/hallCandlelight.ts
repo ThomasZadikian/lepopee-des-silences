@@ -33,7 +33,7 @@ function radialFlameTexture() {
 }
 
 /** Cheap additive pass, independent from the cached lit architecture. */
-export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonly Object3D[] = []) {
+export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonly Object3D[] = [], depthTest = false) {
   const scene = new Scene();
   const texture = radialFlameTexture();
   const center = new Vector3();
@@ -41,7 +41,7 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
   const wallIndex = new Map(wallPins.map((pin, index) => [pin, index]));
   function sprite(color: number, blend: boolean, name: string) {
     const material = new SpriteMaterial({
-      color, map: texture, transparent: true, depthTest: false, depthWrite: false,
+      color, map: texture, transparent: true, depthTest, depthWrite: false,
       ...(blend ? { blending: AdditiveBlending } : {}),
     });
     const sprite = new Sprite(material);
@@ -54,8 +54,9 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
   return {
     scene,
     spill,
-    update(time: number, motion: boolean) {
+    update(time: number, motion: boolean, lit = true) {
       for (const [index, { pin, halo, body, core }] of flames.entries()) {
+        halo.visible = body.visible = core.visible = lit;
         const { intensity, drift } = candleBreath(time, index, motion);
         pin.getWorldPosition(center);
         // Keep the flame foot at the wick as the tip reaches and leans.
@@ -78,7 +79,7 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
         body.material.opacity = .82 + rise * .28;
         core.material.opacity = .72 + rise * .22;
         const wall = wallIndex.get(pin);
-        if (wall !== undefined) spill[wall]!.set(center.x + drift * .8, center.y + rise * .13, center.z, intensity);
+        if (wall !== undefined) spill[wall]!.set(center.x + drift * .8, center.y + rise * .13, center.z, lit ? intensity : 0);
       }
     },
     dispose() {

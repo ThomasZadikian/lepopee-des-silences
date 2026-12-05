@@ -25,6 +25,8 @@ public sealed class RoomEntity
     public string? CursePoolKey { get; set; }
     public bool CatalogIsUnique { get; set; }
 
+    public bool HallSconcesExtinguished { get; set; }
+
     public Guid? CurrentNodeId { get; set; }
 
     public RunEntity? Run { get; set; }

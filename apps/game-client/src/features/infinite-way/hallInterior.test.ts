@@ -2,6 +2,7 @@ import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createHallInterior, frameHallInterior } from './hallInterior';
 import { HALL_VANISHING_POINT } from './hallPerspective';
+import { projectHallDoorX } from './hallDecor';
 
 function screen(point: Vector3, camera: PerspectiveCamera) {
   const projection = point.project(camera);
@@ -30,13 +31,12 @@ describe('Hall intérieur', () => {
     const exits = xs.map((x, i) => ({ id: `exit-${i}`, x, y: 41 }));
     const art = createHallInterior(exits);
     try {
-      art.placeDoors(camera);
       const doors = art.group.getObjectByName('Portes du fond')!;
       expect(doors.children).toHaveLength(exits.length);
       expect(art.group.getObjectByName('Vitrail')).toBeUndefined();
       for (const exit of exits) {
         const point = screen(doors.getObjectByName(exit.id)!.position.clone(), camera);
-        expect(point.x).toBeCloseTo(exit.x);
+        expect(point.x).toBeCloseTo(projectHallDoorX(exit.x, width / height));
         expect(point.y).toBeCloseTo(exit.y);
       }
     } finally { art.dispose(); }

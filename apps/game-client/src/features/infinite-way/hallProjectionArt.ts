@@ -32,7 +32,8 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   background.fog = new Fog('#326670', 23, 46);
   const hall = createHallInterior(doors);
   const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
-  background.add(hall.group, new AmbientLight('#d5e9ec', 1.06));
+  const ambient = new AmbientLight('#d5e9ec', 1.06);
+  background.add(hall.group, ambient);
   const key = new DirectionalLight('#ffe9bc', 1.43);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
@@ -116,31 +117,43 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
     return silhouette;
   }
 
+  let surfaceWidth = 0, surfaceHeight = 0, candlesLit = true;
+  function paintBackdrop(renderer: WebGLRenderer) {
+    if (!surfaceWidth || !surfaceHeight) return;
+    renderer.setRenderTarget(buffer);
+    try {
+      renderer.clear();
+      renderer.render(background, camera);
+    } finally {
+      renderer.setRenderTarget(null);
+    }
+  }
+
   return {
     figure,
     resize(renderer: WebGLRenderer, width: number, height: number) {
+      surfaceWidth = width;
+      surfaceHeight = height;
       frameHallInterior(camera, width, height);
-      hall.placeDoors(camera);
       lightSurface.setCamera(camera);
-      // The muted static architecture does not need the device pixel ratio.
       buffer.setSize(width, height);
-      renderer.setRenderTarget(buffer);
-      try {
-        renderer.clear();
-        renderer.render(background, camera);
-      } finally {
-        renderer.setRenderTarget(null);
-      }
-      candlelight.update(0, false);
+      paintBackdrop(renderer);
+      candlelight.update(0, false, candlesLit);
       lightSurface.bake(renderer, width, height);
     },
-    render(renderer: WebGLRenderer, time: number, motion: boolean) {
-      candlelight.update(time, motion);
+    render(renderer: WebGLRenderer, time: number, motion: boolean, lit = true) {
+      if (lit !== candlesLit) {
+        candlesLit = lit;
+        ambient.intensity = lit ? 1.06 : .74;
+        hall.setCandlesLit(lit);
+        paintBackdrop(renderer);
+      }
+      candlelight.update(time, motion, lit);
       lightSurface.update();
       renderer.clear();
       renderer.render(canvas, clipCamera);
       renderer.clearDepth();
-      renderer.render(candlelight.scene, camera);
+      if (lit) renderer.render(candlelight.scene, camera);
       renderer.clearDepth();
     },
     dispose() {

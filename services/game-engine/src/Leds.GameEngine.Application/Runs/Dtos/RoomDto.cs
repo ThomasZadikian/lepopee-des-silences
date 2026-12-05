@@ -20,7 +20,8 @@ public sealed record RoomDto(
     string? CatalogRoomKey = null,
     string? CatalogName = null,
     string? CatalogNarrative = null,
-    IReadOnlyCollection<GroundItemDto>? GroundItems = null)
+    IReadOnlyCollection<GroundItemDto>? GroundItems = null,
+    bool HallSconcesExtinguished = false)
 {
     public static RoomDto FromDomain(
         Room room,
@@ -47,7 +48,8 @@ public sealed record RoomDto(
             room.CatalogBinding?.DisplayName,
             room.CatalogBinding?.NarrativeText,
             (groundItems ?? []).Where(item => item.GroundRoomId == room.Id.Value)
-                .Select(GroundItemDto.FromDomain).ToArray());
+                .Select(GroundItemDto.FromDomain).ToArray(),
+            room.HallSconcesExtinguished);
     }
 
     private static string? ResolveActiveClimate(

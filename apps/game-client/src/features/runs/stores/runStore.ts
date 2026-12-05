@@ -609,6 +609,15 @@ export const useRunStore = defineStore('run', () => {
   // -------------------------------------------------------------------------
 
   /** "Valider la sortie" — walks the party through a confirmed room exit. No boss dependency. */
+  function applyHallSconces(roomId: string, extinguished: boolean) {
+    const run = currentRun.value;
+    if (run?.currentRoom.id !== roomId) return;
+    currentRun.value = {
+      ...run,
+      currentRoom: { ...run.currentRoom, hallSconcesExtinguished: extinguished },
+    };
+  }
+
   async function confirmRoomExit(nodeId: string) {
     if (!currentRun.value) return;
 
@@ -963,6 +972,7 @@ export const useRunStore = defineStore('run', () => {
     selectNpcDialogueChoice,
     continueAfterNpcDialogue,
     confirmRoomExit,
+    applyHallSconces,
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,

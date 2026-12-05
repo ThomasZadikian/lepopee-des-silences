@@ -95,6 +95,7 @@ export type RoomDto = {
   /** Canon room narrative/flavour text. */
   catalogNarrative?: string | null;
   groundItems: GroundItemDto[];
+  hallSconcesExtinguished?: boolean;
 };
 
 export type RunDto = {

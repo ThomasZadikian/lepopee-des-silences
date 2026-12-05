@@ -6,6 +6,8 @@ import {
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 import { HALL_VANISHING_POINT } from './hallPerspective';
+import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
+export type { HallDoorAnchor } from './hallDecor';
 const cameraHeight = 5.05;
 const cameraDepth = 14.2;
 const rearDoorDepth = -12.43;
@@ -20,8 +22,6 @@ export function frameHallInterior(camera: PerspectiveCamera, width: number, heig
     width, height);
   camera.updateMatrixWorld();
 }
-
-export type HallDoorAnchor = { id: string; x: number; y: number };
 
 export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnchor) {
   const sightLine = new Vector3(anchor.x / 50 - 1, 1 - anchor.y / 50, .5)
@@ -117,20 +117,24 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   part(shell, 'box', brass, [0, 1.12, -12.73], [21, .057, .11]);
   part(shell, 'box', jade, [0, 6.54, -12.82], [21, .085, .19]);
   part(shell, 'box', gold, [0, 6.61, -12.72], [21, .034, .10]);
+  const cutaway: Group[] = [];
   for (const sign of [-1, 1]) {
+    const wall = new Group();
+    shell.add(wall);
+    if (sign > 0) cutaway.push(wall);
     const edge = sign * 10.1;
-    part(shell, 'box', sign > 0 ? '#3d777a' : '#2c606c', [edge, 4.78, -.2], [.22, 9.56, 27.1]);
-    part(shell, 'box', deep, [edge * .982, .62, -.2], [.24, 1.26, 27.1]);
-    part(shell, 'box', brass, [edge * .971, 1.24, -.2], [.11, .064, 27.1]);
-    part(shell, 'box', jade, [edge * .980, 4.63, -.2], [.23, .13, 27.1]);
-    part(shell, 'box', brass, [edge * .968, 4.73, -.2], [.068, .045, 27.1]);
-    part(shell, 'box', ivory, [edge * .979, 9.44, -.2], [.32, .25, 27.1]);
+    part(wall, 'box', sign > 0 ? '#3d777a' : '#2c606c', [edge, 4.78, -.2], [.22, 9.56, 27.1]);
+    part(wall, 'box', deep, [edge * .982, .62, -.2], [.24, 1.26, 27.1]);
+    part(wall, 'box', brass, [edge * .971, 1.24, -.2], [.11, .064, 27.1]);
+    part(wall, 'box', jade, [edge * .980, 4.63, -.2], [.23, .13, 27.1]);
+    part(wall, 'box', brass, [edge * .968, 4.73, -.2], [.068, .045, 27.1]);
+    part(wall, 'box', ivory, [edge * .979, 9.44, -.2], [.32, .25, 27.1]);
     for (const z of [-8.7, -2.63, 3.44]) {
-      part(shell, 'box', deep, [edge * .980, 2.92, z], [.25, 2.58, 4.84]);
-      part(shell, 'box', brass, [edge * .963, 2.91, z], [.06, 2.45, 4.63]);
-      part(shell, 'box', teal, [edge * .949, 2.91, z], [.035, 2.22, 4.34]);
-      part(shell, 'box', shadow, [edge * .944, 2.91, z], [.045, 2.07, 4.10]);
-      const inlay = part(shell, 'ring', brass, [edge * .94, 2.91, z], [.92, .92, .85]);
+      part(wall, 'box', deep, [edge * .980, 2.92, z], [.25, 2.58, 4.84]);
+      part(wall, 'box', brass, [edge * .963, 2.91, z], [.06, 2.45, 4.63]);
+      part(wall, 'box', teal, [edge * .949, 2.91, z], [.035, 2.22, 4.34]);
+      part(wall, 'box', shadow, [edge * .944, 2.91, z], [.045, 2.07, 4.10]);
+      const inlay = part(wall, 'ring', brass, [edge * .94, 2.91, z], [.92, .92, .85]);
       inlay.rotation.set(0, Math.PI / 2, Math.PI / 4);
     }
     for (const x of [3.77, 7.41]) {
@@ -148,6 +152,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
       const x = sign * (z > 0 ? 5.8 : 8.31);
       const column = new Group();
       column.name = 'Pilier';
+      if (sign > 0) cutaway.push(column);
       column.position.set(x, 0, z);
       pillars.add(column);
       part(column, 'box', shadow, [0, .13, 0], [1.55, .25, 1.55]);
@@ -247,6 +252,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
 
   const candlePins: Group[] = [];
   const wallCandlePins: Group[] = [];
+  const candleLights: PointLight[] = [];
   function candle(group: Group, position: XYZ, height = .29) {
     const [x, y, z] = position;
     part(group, 'rod', brass, [x, y + .018, z], [.19, .036, .19]);
@@ -268,6 +274,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     const glow = new PointLight('#ffc58d', 1.6, 3.2, 2);
     glow.position.set(x, 2.85, -12.10);
     decor.add(glow);
+    candleLights.push(glow);
   }
 
   const salon = new Group();
@@ -330,11 +337,18 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   chair(4.03, -.56, sideTable, '#47767f');
   chair(6.26, -2.91, sideTable, '#47767f');
 
+  const layoutCamera = new PerspectiveCamera();
+  frameHallInterior(layoutCamera, HALL_DECOR_ASPECT, 1);
+  placeDoors(layoutCamera);
   applyCelLighting(hall);
-  return { group: hall, candlePins, wallCandlePins, placeDoors, dispose() {
-    for (const mesh of instances) mesh.dispose();
-    for (const form of [...Object.values(geometry), ...supplemental]) form.dispose();
-    for (const material of palette.values()) material.dispose();
-  } };
+  return {
+    group: hall, candlePins, wallCandlePins,
+    setCandlesLit(lit: boolean) { for (const light of candleLights) light.visible = lit; },
+    cutAwayNearSide() { for (const part of cutaway) part.visible = false; },
+    dispose() {
+      for (const mesh of instances) mesh.dispose();
+      for (const form of [...Object.values(geometry), ...supplemental]) form.dispose();
+      for (const material of palette.values()) material.dispose();
+    },
+  };
 }
-

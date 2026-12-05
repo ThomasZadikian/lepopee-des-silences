@@ -4,14 +4,15 @@ import {
   Points, PointsMaterial, Scene, ShaderMaterial, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
+import type { HallDoorAnchor } from './hallDecor';
 import { createHallProjectionArt } from './hallProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean }) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; doors?: HallDoorAnchor[] }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
-  const hall = options?.hall ? createHallProjectionArt(positions.filter(pos => pos.door)) : undefined;
+  const hall = options?.hall ? createHallProjectionArt(options?.doors ?? positions.filter(pos => pos.door)) : undefined;
   if (hall) renderer.autoClear = false;
   renderer.setClearColor(hall ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -263,6 +264,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   let available = new Set<string>();
   let future = new Set<string>();
   let candidate: string | null = null;
+  let candlesLit = true;
+
   function draw(time: number) {
     if (lost || !active || suspended) return;
     dustPoints.visible = !reduced;
@@ -295,7 +298,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         prop.sculpture.rotation.y = -.29 + sway * .13;
       }
     }
-    hall?.render(renderer, time, !reduced);
+    hall?.render(renderer, time, !reduced, candlesLit);
     renderer.render(scene, camera);
   }
 
@@ -344,9 +347,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered, suspend }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean;
+    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean;
     }) {
+      candlesLit = !sconcesExtinguished;
       focus = current;
       available = new Set(reachable);
       future = new Set(preview);

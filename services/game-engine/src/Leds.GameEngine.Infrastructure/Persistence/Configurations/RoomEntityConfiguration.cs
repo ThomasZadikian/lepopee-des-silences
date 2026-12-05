@@ -35,6 +35,7 @@ public sealed class RoomEntityConfiguration : IEntityTypeConfiguration<RoomEntit
         builder.Property(room => room.CursePoolKey).HasColumnName("curse_pool_key").HasMaxLength(160);
         builder.Property(room => room.CatalogIsUnique).HasColumnName("catalog_is_unique").HasDefaultValue(false);
 
+        builder.Property(room => room.HallSconcesExtinguished).HasColumnName("hall_sconces_extinguished").HasDefaultValue(false);
         builder.Property(room => room.CurrentNodeId).HasColumnName("current_node_id");
 
         builder.HasOne(room => room.Run)

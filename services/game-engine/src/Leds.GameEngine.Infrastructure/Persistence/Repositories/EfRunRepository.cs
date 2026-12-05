@@ -215,6 +215,7 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.CurrentNodeDepth = incomingRoom.CurrentNodeDepth;
             existingRoom.MaxNodeDepth = incomingRoom.MaxNodeDepth;
             existingRoom.CurrentNodeId = incomingRoom.CurrentNodeId;
+            existingRoom.HallSconcesExtinguished = incomingRoom.HallSconcesExtinguished;
 
             UpdateNodes(existingRoom, incomingRoom);
         }

@@ -1599,6 +1599,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("enemy_pool_key");
 
+                    b.Property<bool>("HallSconcesExtinguished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("hall_sconces_extinguished");
+
                     b.Property<string>("LawPoolKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")

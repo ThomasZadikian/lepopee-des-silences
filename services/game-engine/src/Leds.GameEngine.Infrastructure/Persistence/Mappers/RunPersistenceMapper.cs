@@ -243,6 +243,7 @@ public static class RunPersistenceMapper
             CursePoolKey = room.CatalogBinding?.CursePoolKey,
             CatalogIsUnique = room.CatalogBinding?.IsUnique ?? false,
             CurrentNodeId = room.CurrentNodeId?.Value,
+            HallSconcesExtinguished = room.HallSconcesExtinguished,
             Nodes = room.Nodes.Select(node => ToEntity(node, room.Id.Value)).ToList(),
             LocalRuleStates = room.LocalRuleStates.Select(rs => ToEntity(rs, room.Id.Value)).ToList()
         };
@@ -612,7 +613,8 @@ public static class RunPersistenceMapper
             entity.CurrentNodeDepth,
             nodes,
             entity.CurrentNodeId is { } currentNodeId ? new NodeId(currentNodeId) : null,
-            localRuleStates);
+            localRuleStates,
+            entity.HallSconcesExtinguished);
 
         if (!string.IsNullOrWhiteSpace(entity.CatalogRoomKey))
         {

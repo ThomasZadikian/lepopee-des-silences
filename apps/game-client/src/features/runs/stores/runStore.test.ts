@@ -126,6 +126,17 @@ describe('useRunStore computed properties', () => {
     expect(store.currentRoom).toBeNull();
   });
 
+  it('reactively applies decoration receipts only to the same current room', () => {
+    const store = useRunStore();
+    const room = { id: 'hall', hallSconcesExtinguished: false };
+    store.currentRun = { id: 'run', currentRoom: room } as any;
+    store.applyHallSconces('previous-room', true);
+    expect(store.currentRoom).toBe(room);
+    store.applyHallSconces('hall', true);
+    expect(store.currentRoom?.hallSconcesExtinguished).toBe(true);
+    expect(room.hallSconcesExtinguished).toBe(false);
+  });
+
   it('shouldShowRunFailedPanel is false when no run', () => {
     const store = useRunStore();
     expect(store.shouldShowRunFailedPanel).toBe(false);

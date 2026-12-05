@@ -12,9 +12,13 @@ import { placeActionMenu, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
+import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
+import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
 
-const props = defineProps<{ motion: boolean; runId: string; roomName?: string }>();
+const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto }>();
+const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
+const sconcesExtinguished = computed(() => !!props.room?.hallSconcesExtinguished);
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
@@ -245,12 +249,15 @@ onMounted(async () => {
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
-    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
+    scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
+      sharedHall.value && props.room ? { doors: hallDoorAnchors(props.room.nodes),
+        sconcesExtinguished: sconcesExtinguished.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value);
     scene.setUnavailable(unavailableIds.value);
     hasScene.value = true;
   } catch { releaseScene(); }
 });
+watch(sconcesExtinguished, value => scene?.setSconcesExtinguished(value));
 onBeforeUnmount(() => {
   alive = false;
   observer?.disconnect();
@@ -262,9 +269,28 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
-    <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
+    <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : 'classic'"
+      :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
-      <svg v-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg v-if="!hasScene && sharedHall" class="palace-fallback hall-side-fallback"
+        viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 0H1200V310H0Z" fill="#204b5a" />
+        <path d="M0 308H1200V650H0Z" fill="#306070" />
+        <path d="M0 330H1200M0 422H1200M0 525H1200M0 610H1200" fill="none" stroke="#538584" />
+        <path d="M0 372L1200 404V545L0 605Z" fill="#75425d" stroke="#b48b6a" stroke-width="4" />
+        <path v-for="panel in [145,415,685,955]" :key="panel"
+          :d="`M${panel} 66h200v196h-200z M${panel+18} 83h164v162h-164z`"
+          fill="none" stroke="#897c60" stroke-width="3" />
+        <g v-for="post in [74,1060]" :key="post">
+          <path :d="`M${post} 0v337`" stroke="#bcaf94" stroke-width="21" />
+          <path :d="`M${post-20} 337h40v15h-40z`" fill="#947d58" />
+        </g>
+        <path d="M1000 272h200v31h-214v17h-16v20h230" fill="none" stroke="#b28b6a" stroke-width="8" />
+        <g v-if="!sconcesExtinguished" fill="#ffc889">
+          <circle v-for="x in [245,515,785,1055]" :key="x" :cx="x" cy="206" r="5" />
+        </g>
+      </svg>
+      <svg v-else-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <path d="M0 252H1200V650H0Z" fill="#287d90" />
         <path d="M0 265H1200L1080 293H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />
         <g v-for="column in 8" :key="column" :transform="`translate(${column*154-80} 0)`">
@@ -366,6 +392,7 @@ onBeforeUnmount(() => {
       <div v-if="!verdict" class="top-controls">
         <slot name="session" />
         <slot name="developer-tools" />
+        <slot name="room-decor" :busy="live.busy.value || entering" />
         <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
       </div>
     </header>
@@ -463,6 +490,7 @@ onBeforeUnmount(() => {
   overflow:auto; color:var(--pale); color-scheme:dark; background:#07485b; font:14px/1.35 system-ui;
 }
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
+.stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
 .side-battle:not(.still) :is(.stage,.title) { transition:filter 360ms ease, opacity 360ms ease; }

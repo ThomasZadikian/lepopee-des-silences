@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
+import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
@@ -17,7 +18,7 @@ const labels: Record<string, [string, string, string]> = {
 type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto };
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
-const isHall = computed(() => props.room.catalogRoomKey === 'room.halldentree');
+const isHall = computed(() => props.room.catalogRoomKey === HALL_ROOM_KEY);
 const hovered = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
@@ -36,6 +37,9 @@ const hallHints: Record<string, string> = {
 };
 const canvas = ref<HTMLDivElement>();
 const renderer = ref('flat');
+const canvasAspect = ref(HALL_DECOR_ASPECT);
+let canvasResize: ResizeObserver | undefined;
+const canonicalDoors = computed(() => hallDoorAnchors(props.room.nodes));
 let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
@@ -69,7 +73,7 @@ const plotted = computed(() => {
         ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = isHall.value && node.type === 'Exit';
-      return { id: node.id, ...position, ...(door && { y: HALL_DOOR_THRESHOLD_Y, door }),
+      return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }),
         name: name ?? '', glyph: glyph ?? '◇', asset: asset ?? 'registre', node };
     }))];
 });
@@ -135,7 +139,7 @@ function pathClass(from: Plotted, to: Plotted) {
 }
 
 function updateScene() {
-  scene?.update({ current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
+  scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(isHall.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }) });
 }
@@ -146,7 +150,7 @@ async function replaceScene() {
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
-    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value });
+    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, doors: canonicalDoors.value });
     renderer.value = 'three';
     updateScene();
   } catch (error) { if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error); }
@@ -192,7 +196,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, previewPoint, advance, () => props.busy], updateScene);
+watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished], updateScene);
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -215,23 +219,32 @@ onMounted(() => {
   osMotion();
   emit('motion', motion.value);
   preference.addEventListener('change', osMotion);
+  if (canvas.value && typeof ResizeObserver !== 'undefined') {
+    canvasResize = new ResizeObserver(([entry]) => {
+      const size = entry?.contentRect;
+      if (size?.width && size.height) canvasAspect.value = size.width / size.height;
+    });
+    canvasResize.observe(canvas.value);
+  }
   void replaceScene();
 });
 onBeforeUnmount(() => {
   clearAdvance();
   generation++;
+  canvasResize?.disconnect();
   scene?.dispose();
   preference?.removeEventListener('change', osMotion);
 });
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'hall-way': isHall }" aria-label="Carte Infinite Way">
+  <section class="run-way" :class="{ still: !motion, 'hall-way': isHall, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
     <header>
       <div><p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p><h1>{{ room.catalogName ?? room.theme }}</h1></div>
       <div class="tools">
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button type="button" @click="emit('laws')">Lois</button>
+        <slot name="room-decor" />
         <button v-if="room.groundItems[0]" type="button" :disabled="busy"
           @click="emit('compareLoot', room.groundItems[0].id)">Butin à comparer</button>
         <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
@@ -251,6 +264,9 @@ onBeforeUnmount(() => {
           <g v-for="door in doors" :key="door.id" :transform="`translate(${door.x}, ${door.y})`" class="flat-door">
             <path d="M -3.4 0 V -5.3 A 3.4 3.4 0 0 1 3.4 -5.3 V 0 Z" vector-effect="non-scaling-stroke" />
             <path d="M 0 -7.5 V 0" vector-effect="non-scaling-stroke" />
+          </g>
+          <g v-if="!room.hallSconcesExtinguished" fill="#ffce87" filter="none">
+            <circle v-for="x in [32, 45, 55, 68]" :key="x" :cx="x" cy="33" r=".7" />
           </g>
           <path class="aisle" d="M 39 51 H 61 L 80 100 H 20 Z" vector-effect="non-scaling-stroke" />
           <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
@@ -337,6 +353,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-fallback .flat-wall{fill:#104057;stroke:none;opacity:.52}
 .depth-fallback .flat-columns{fill:#467a7b;stroke:#eac484;opacity:.5}
 .depth-fallback .flat-door path{fill:#643948;stroke:#d9af6c;opacity:.9}.depth-fallback .flat-door path+path{fill:none;stroke:#c19358}
+.sconces-out [data-renderer='flat'] .depth-fallback{filter:brightness(.72) saturate(.8)}
 .depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
 .depth-fallback .aisle{fill:#a9617480;stroke:#edb47a85;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
 .hall-way .shade{background:linear-gradient(180deg,#061f2e21,#08283805 26%,#08233933 62%,#061827b0),radial-gradient(ellipse at 50% 45%,transparent 34%,#0821388f 95%)}

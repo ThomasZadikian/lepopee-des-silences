@@ -85,6 +85,17 @@ public sealed class Room
 
     public NodeId? CurrentNodeId => _currentNodeId;
 
+    public const string HallCatalogKey = "room.halldentree";
+    public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
+    public bool HallSconcesExtinguished { get; private set; }
+
+    public void SetHallSconces(bool extinguished)
+    {
+        if (!IsEntranceHall)
+            throw new DomainException("Cette pièce ne possède pas les appliques du Hall.");
+        HallSconcesExtinguished = extinguished;
+    }
+
     public CatalogRoomBinding? CatalogBinding { get; private set; }
 
     public void AttachCatalogBinding(CatalogRoomBinding binding)
@@ -272,11 +283,13 @@ public sealed class Room
         int currentNodeDepth,
         IEnumerable<MapNode> nodes,
         NodeId? currentNodeId,
-        IEnumerable<LocalRuleState>? localRuleStates = null)
+        IEnumerable<LocalRuleState>? localRuleStates = null,
+        bool hallSconcesExtinguished = false)
     {
         var room = new Room(id, depth, roomType, palaceState, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
         room._currentNodeId = currentNodeId;
+        room.HallSconcesExtinguished = hallSconcesExtinguished;
         return room;
     }
 

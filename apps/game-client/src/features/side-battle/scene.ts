@@ -2,6 +2,9 @@ import {
   AmbientLight, CircleGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
   Scene, WebGLRenderer,
 } from 'three';
+import { createSharedHallStage } from './sharedHallStage';
+import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
+import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
 import type { Battle, Fighter } from './battle';
@@ -15,12 +18,18 @@ type Rig = {
   joints: Partial<Record<Joint, { node: Group; y: number }>>;
 };
 
-export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void) {
+export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
+  const hall = room ? createSharedHallStage(room.doors) : undefined;
+  const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
+  let candlesLit = !room?.sconcesExtinguished;
+  const ambient = new AmbientLight('#cfebed', candlesLit ? 1.25 : .78);
+  hall?.setCandlesLit(candlesLit);
   const figures = new Map<string, Rig>();
   const tone = createFigureTone();
   let muted = new Set<string>();
@@ -34,14 +43,30 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let openingAt: number | null = null;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
-  scene.add(art.hall(), new AmbientLight('#cfebed', 1.25));
+  scene.add(hall?.group ?? art.hall(), ambient);
   const key = new DirectionalLight('#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
   scene.add(key, rim);
 
-  function render() { if (!disposed) renderer.render(scene, camera); }
+  function render() {
+    if (disposed) return;
+    renderer.render(scene, camera);
+    if (lights && candlesLit) {
+      lights.update(performance.now(), idle);
+      renderer.autoClear = false;
+      try { renderer.render(lights.scene, camera); } finally { renderer.autoClear = true; }
+    }
+  }
+
+  function setSconcesExtinguished(extinguished: boolean) {
+    if (!hall || candlesLit === !extinguished) return;
+    candlesLit = !extinguished;
+    ambient.intensity = candlesLit ? 1.25 : .78;
+    hall.setCandlesLit(candlesLit);
+    render();
+  }
   function project() { onAnchors(projectFormation(fighters, camera.aspect)); }
   function configureCamera() {
     const { height, distanceZ, aim } = battleCamera;
@@ -184,13 +209,15 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   resize();
-  return { update, setUnavailable, dispose() {
+  return { update, setUnavailable, setSconcesExtinguished, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.remove();
     tone.dispose();
+    lights?.dispose();
+    hall?.dispose();
     art.dispose();
     shadowGeometry.dispose();
     shadowMaterial.dispose();

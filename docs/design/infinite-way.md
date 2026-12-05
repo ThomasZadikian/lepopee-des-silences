@@ -16,6 +16,12 @@ Les trois rangs (**Avant**, **Milieu**, **Arrière**) influent sur la portée ph
 
 Après une victoire, prends la récompense pour reprendre le chemin. Une fuite réussie ramène à la traversée sans récompense de combat ; une défaite met fin à la traversée. Recharger une rencontre en cours reprend son état côté serveur.
 
+## Un même Hall en exploration et au combat
+
+Le Hall garde le même décor procédural : tapis, piliers, salon et portes. En combat, la caméra observe le tapis de côté. Le premier plan qui cacherait les combattants est masqué sans déplacer le décor. Les rangs occupent la partie libre du tapis : les nœuds de la traversée ne sont pas des positions de combat.
+
+Au premier essai, utilise **Éteindre les bougies** en exploration, entre dans un combat du Hall, puis rallume-les pendant le combat. Après la rencontre et au rechargement, les bougies restent dans le dernier état choisi. Cet état appartient à l’instance de la pièce : une nouvelle traversée commence éclairée. L’interaction change l’ambiance, sans modifier les règles ni consommer une action. Le repli sans WebGL conserve le tapis et l’état de l’éclairage. Les autres pièces ne sont pas modifiées.
+
 ## Exploration du Hall
 
 Le Hall s’étend sur six rangées : cinq décisions, puis les portes du Catalogue. Six événements sont proposés dès l’entrée. Les branches continuent à se rejoindre et au moins un chemin sans combat permet de traverser le Hall.
