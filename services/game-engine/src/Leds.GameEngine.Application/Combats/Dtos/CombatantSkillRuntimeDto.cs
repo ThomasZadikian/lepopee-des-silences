@@ -24,7 +24,9 @@ public sealed record CombatantSkillRuntimeDto(
     bool IsUltimate = false,
     int? EffectiveManaCost = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyCollection<Guid>? LegalTargetIds = null)
+    IReadOnlyCollection<Guid>? LegalTargetIds = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<TacticalTargetPreviewDto>? TargetPreviews = null)
 {
     public static CombatantSkillRuntimeDto FromDomain(CombatantSkill skill)
     {

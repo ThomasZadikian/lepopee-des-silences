@@ -82,6 +82,16 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(commands.find(c => c.key === 'item:vial')).toMatchObject({ targetIds: ['ally2'] });
   });
 
+  it('passes through server targeting estimates without replacing the real impact', () => {
+    const snapshot = state();
+    const targetPreviews = [{ targetId: 'e1', kind: 'Damage' as const, amount: 3, guardAbsorbed: 2 }];
+    const healingPreviews = [{ targetId: 'ally2', kind: 'Heal' as const, amount: 4 }];
+    snapshot.allies[0]!.combatant.skills = [{ ...attack, targetPreviews }];
+    snapshot.usableBattleItems = [{ ...potion, targetPreviews: healingPreviews }];
+    expect(liveCommands(snapshot).find(command => command.key === 'skill:strike')?.targetPreviews).toBe(targetPreviews);
+    expect(liveCommands(snapshot).find(command => command.key === 'item:vial')?.targetPreviews).toBe(healingPreviews);
+  });
+
   it('submits the real actor and chosen rank, never a prototype outcome', async () => {
     const store = useTacticalCombatStore();
     const before = state();
@@ -125,13 +135,20 @@ describe('adaptateur du combat de profil en jeu', () => {
     await ui.apply('pass');
     expect(ui.terminal.value).toBeNull();
     expect(ui.battle.value.fighters[0]!.hp).toBe(10);
-    expect(ui.enemyPreview.value).toEqual({
-      actorId: 'e1', label: 'Griffe', targetId: 'ally1', options: ['Griffe'], cursor: 0, locked: true,
+    expect(ui.enemyPreview.value).toMatchObject({
+      actorId: 'e1', label: 'Griffe', phase: 'menu', category: 'Compétences',
     });
-    await vi.advanceTimersByTimeAsync(1149);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(ui.enemyPreview.value).toMatchObject({ phase: 'browse', options: ['Griffe'], cursor: 0 });
+    await vi.advanceTimersByTimeAsync(360);
+    expect(ui.enemyPreview.value).toMatchObject({ phase: 'locked', targetId: 'ally1' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ui.enemyPreview.value?.phase).toBe('cast');
+    await vi.advanceTimersByTimeAsync(259);
     expect(ui.battle.value.fighters[0]!.hp).toBe(10);
+    expect(ui.impactFeedback.value).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
-    expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.enemyPreview.value?.phase).toBe('impact');
     expect(ui.battle.value.fighters[0]!.hp).toBe(0);
     expect(ui.terminal.value).toBeNull();
     expect(ui.impactFeedback.value?.targets).toEqual([{ targetId: 'ally1', labels: [{ kind: 'damage', text: '−10 PV' }] }]);
@@ -181,20 +198,22 @@ describe('adaptateur du combat de profil en jeu', () => {
     ];
     await store.playOpening(events, saved);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
-    expect(ui.enemyPreview.value).toEqual({ actorId: 'e2', label: 'Se déplace : Milieu' });
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', label: 'Se déplace : Milieu', phase: 'locked' });
     expect(ui.battle.value.fighters.find(f => f.id === 'e2')?.rank).toBe('back');
     expect(ui.battle.value.fighters.find(f => f.id === 'ally1')?.hp).toBe(10);
-    await vi.advanceTimersByTimeAsync(1150);
-    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', label: 'Griffe', targetId: 'ally1', locked: true });
+    await vi.advanceTimersByTimeAsync(500 + 260 + 480);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'menu' });
+    await vi.advanceTimersByTimeAsync(300 + 360);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', label: 'Griffe', targetId: 'ally1', phase: 'locked' });
     expect(ui.battle.value.fighters.find(f => f.id === 'e2')?.rank).toBe('middle');
-    await vi.advanceTimersByTimeAsync(1150);
+    await vi.advanceTimersByTimeAsync(500 + 260);
     expect(ui.battle.value.fighters.find(f => f.id === 'ally1')?.hp).toBe(6);
     expect(ui.busy.value).toBe(true);
     await vi.advanceTimersByTimeAsync(720);
     expect(ui.busy.value).toBe(false);
   });
 
-  it('reveals only the server enemy options before the real action, with a reduced-motion shortcut', async () => {
+  it('browses only real enemy options and retains the deliberate choice without motion', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const saved = state();
@@ -203,20 +222,77 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await store.playOpening([hit], saved);
     await nextTick();
+    expect(ui.enemyPreview.value?.phase).toBe('menu');
+    await vi.advanceTimersByTimeAsync(300);
     expect(ui.enemyPreview.value).toMatchObject({
-      options: ['Rugissement', 'Morsure', 'Griffe'], cursor: 0, locked: false,
+      options: ['Rugissement', 'Morsure', 'Griffe'], cursor: 0, phase: 'browse',
     });
     expect(ui.enemyPreview.value?.targetId).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(500);
-    expect(ui.enemyPreview.value).toMatchObject({ cursor: 1, locked: false });
-    await vi.advanceTimersByTimeAsync(500);
-    expect(ui.enemyPreview.value).toMatchObject({ cursor: 2, locked: true, targetId: 'ally1' });
+    await vi.advanceTimersByTimeAsync(360);
+    expect(ui.enemyPreview.value).toMatchObject({ cursor: 1, phase: 'browse' });
+    await vi.advanceTimersByTimeAsync(360);
+    expect(ui.enemyPreview.value).toMatchObject({ cursor: 2, phase: 'browse' });
+    await vi.advanceTimersByTimeAsync(360);
+    expect(ui.enemyPreview.value).toMatchObject({ cursor: 2, phase: 'locked', targetId: 'ally1' });
     scope.stop();
     scope = effectScope();
     const still = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
-    expect(still.enemyPreview.value).toMatchObject({ cursor: 2, locked: true });
-    await vi.advanceTimersByTimeAsync(1150);
+    expect(still.enemyPreview.value?.phase).toBe('menu');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(still.enemyPreview.value).toMatchObject({ cursor: 2, phase: 'browse' });
+    await vi.advanceTimersByTimeAsync(360);
+    expect(still.enemyPreview.value).toMatchObject({ cursor: 2, phase: 'locked' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(still.enemyPreview.value?.phase).toBe('cast');
+    await vi.advanceTimersByTimeAsync(260 + 480);
     expect(still.enemyPreview.value).toBeNull();
+  });
+
+  it.each([true, false])('plays two enemies as separate cast → impact beats (motion %s)', async (motion) => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    const after = state();
+    after.allies[0]!.combatant.currentVitality = 5;
+    const hit = (actorId: string, skillName: string, lost: number) => event({
+      actorId, skillName,
+      impacts: [{ combatantId: 'ally1', x: 1, y: 0, vitalityDelta: lost, defeated: false, missed: false }],
+    });
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
+      hit('e1', 'Griffe', 2), hit('e2', 'Crocs', 3),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    await ui.apply('pass');
+    const hp = () => ui.battle.value.fighters.find(unit => unit.id === 'ally1')?.hp;
+
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'menu' });
+    await vi.advanceTimersByTimeAsync(300 + 360 + 500);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'cast' });
+    expect(hp()).toBe(10);
+    expect(ui.impactFeedback.value).toBeNull();
+    const cast = ui.battle.value.last;
+    expect(cast).toMatchObject({ actor: 'e1', target: 'ally1', action: 'enemy' });
+    await vi.advanceTimersByTimeAsync(260);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'impact' });
+    expect(ui.battle.value.last).toBe(cast);
+    expect(hp()).toBe(8);
+    expect(ui.impactFeedback.value?.targets[0]?.labels[0]?.text).toBe('−2 PV');
+
+    await vi.advanceTimersByTimeAsync(719);
+    expect(ui.enemyPreview.value?.actorId).toBe('e1');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'menu' });
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(300 + 360 + 500);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'cast' });
+    expect(hp()).toBe(8);
+    await vi.advanceTimersByTimeAsync(260);
+    expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'impact' });
+    expect(ui.impactFeedback.value?.targets[0]?.labels[0]?.text).toBe('−3 PV');
+    expect(hp()).toBe(5);
+    await vi.advanceTimersByTimeAsync(720);
+    expect(ui.busy.value).toBe(false);
   });
 
   it('shows authoritative impacts on every affected unit without animations, including guard, misses and immunities', async () => {
@@ -238,6 +314,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'e1', action: 'strike' });
+    expect(ui.battle.value.fighters.find(unit => unit.id === 'e1')?.hp).toBe(10);
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(260);
     expect(ui.impactFeedback.value?.targets).toEqual([
       { targetId: 'e1', labels: [{ kind: 'damage', text: '−4 PV' }, { kind: 'guard', text: '3 absorbés' }] },
       { targetId: 'e2', labels: [{ kind: 'miss', text: 'Raté' }] },

@@ -1,5 +1,6 @@
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
@@ -116,24 +117,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
     {
-        // Mina's "Protection de Him'Lit" (-5%, permanent) is the only source of this
-        // today — see Combatant.EffectiveSkillCostReductionPercent.
+        var manaCost = EffectiveManaCost(combat, actor, skill);
         var reductionPercent = actor.EffectiveSkillCostReductionPercent;
-        // "Loi du Silence Dû" (law.silence-du): "les sorts coûtent +2 mana" — a flat bonus
-        // added on top of the percentage reduction above, distinct unit (see
-        // Combatant.EffectiveFlatManaCostBonus).
-        var flatManaCostBonus = actor.EffectiveFlatManaCostBonus;
-        // "Grain du chœur" (item.grain-choeur): "les compétences de registre Silence
-        // coûtent -2 Mana" — register-specific, so it can't live on the generic
-        // EffectiveFlatManaCostBonus stat (that one applies to every skill regardless of
-        // register); enabled by the Catalog-authored runtime behavior carried by the wearer.
-        if (string.Equals(skill.EmotionalRegister, "Silence", StringComparison.OrdinalIgnoreCase)
-            && combat is TacticalCombat tacticalChoeur
-            && tacticalChoeur.HasEquipmentBehavior(actor.Id.Value, "silence-mana-minus-two"))
-        {
-            flatManaCostBonus -= 2;
-        }
-        var manaCost = Math.Max(0, ApplyCostReduction(skill.ManaCost, reductionPercent) + flatManaCostBonus);
         var chargeCost = ApplyCostReduction(skill.ChargeCost, reductionPercent);
 
         if (actor.Charge < chargeCost)
@@ -151,6 +136,28 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             actor.ApplyVitalityDamage(vitalityCost);
 
         return new ResourcePayment(vitalityCost, isLethal);
+    }
+
+    private static int EffectiveManaCost(ICombatContext combat, Combatant actor, CombatantSkill skill)
+    {
+        // Mina's "Protection de Him'Lit" (-5%, permanent) is the only source of this
+        // today — see Combatant.EffectiveSkillCostReductionPercent.
+        var reductionPercent = actor.EffectiveSkillCostReductionPercent;
+        // "Loi du Silence Dû" (law.silence-du): "les sorts coûtent +2 mana" — a flat bonus
+        // added on top of the percentage reduction above, distinct unit (see
+        // Combatant.EffectiveFlatManaCostBonus).
+        var flatManaCostBonus = actor.EffectiveFlatManaCostBonus;
+        // "Grain du chœur" (item.grain-choeur): "les compétences de registre Silence
+        // coûtent -2 Mana" — register-specific, so it can't live on the generic
+        // EffectiveFlatManaCostBonus stat (that one applies to every skill regardless of
+        // register); enabled by the Catalog-authored runtime behavior carried by the wearer.
+        if (string.Equals(skill.EmotionalRegister, "Silence", StringComparison.OrdinalIgnoreCase)
+            && combat is TacticalCombat tacticalChoeur
+            && tacticalChoeur.HasEquipmentBehavior(actor.Id.Value, "silence-mana-minus-two"))
+        {
+            flatManaCostBonus -= 2;
+        }
+        return Math.Max(0, ApplyCostReduction(skill.ManaCost, reductionPercent) + flatManaCostBonus);
     }
 
     private static int ApplyCostReduction(int baseCost, int reductionPercent) =>
@@ -172,11 +179,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             if (target.IsDefeated || target.CurrentVitality >= target.MaxVitality)
                 continue;
 
-            var baseHealAmount = skill.BasePowerIsPercentOfMaxVitality
-                ? (int)Math.Round(target.MaxVitality * (skill.BasePower / 100.0))
-                : skill.BasePower;
-            var healAmount = (int)Math.Round(baseHealAmount
-                * (1.0 + actor.EffectiveHealingBonusPercent / 100.0));
+            var healAmount = CombatHealingMath.ForSkill(actor, skill, target);
 
             // "Loi de la Troisième Tasse": may halve healAmount and apply a light
             // poison to the target. No-op when the law is inactive.
@@ -557,27 +560,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             var hasHeightAdvantage = combat is TacticalCombat tacticalCombat
                 && tacticalCombat.HasHeightAdvantage(actor.Id.Value, target.Id.Value);
 
-            var basePower = combat is TacticalCombat
-                ? TacticalBasePower(combat, actor, target, skill)
-                : ApplyStatMultiplier(
-                    skill.BasePower,
-                    StatModifierDamageMultiplier(skill, actor, target)
-                    * MagicCategoryDamageMultiplier(skill, actor, target)
-                    * PhysicalCategoryDamageMultiplier(skill, actor)
-                    * FireDamageMultiplier(skill, actor)
-                    * DuelDamageAsymmetryMultiplier(combat, skill));
-
-            if (combat is TacticalCombat)
-            {
-                basePower = ApplyStatMultiplier(
-                    basePower,
-                    MagicCategoryDamageMultiplier(skill, actor, target)
-                    * PhysicalCategoryDamageMultiplier(skill, actor)
-                    * FireDamageMultiplier(skill, actor)
-                    * DuelDamageAsymmetryMultiplier(combat, skill)
-                    * (hasHeightAdvantage ? 1.05 : 1.0)
-                    * DamageMultiplierFor(attackArc));
-            }
+            var basePower = ResolveDamagePower(combat, actor, target, skill, attackArc, hasHeightAdvantage,
+                combat is TacticalCombat
+                    ? DeterministicCombatRoll.UnitInterval(BuildVariationSeed(combat, actor, target, skill))
+                    : 0.5);
 
             var effectiveCritChance = isFirstHitCritical
                 ? 1.0
@@ -614,15 +600,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             // "Loi de la Curée": +15% damage taken while the TARGET is already below
             // 25% of its max vitality — checked against vitality as it stood BEFORE
             // this hit lands, symmetric across both sides.
-            if (combat.LowHpDamageAmplificationEnabled && outcome.FinalAmount > 0
-                && target.CurrentVitality * 100 < target.MaxVitality * CombatRules.LowHpDamageAmplificationThresholdPercent)
-            {
-                outcome = outcome with
-                {
-                    FinalAmount = (int)Math.Round(
-                        outcome.FinalAmount * (1.0 + CombatRules.LowHpDamageAmplificationBonusPercent / 100.0))
-                };
-            }
+            outcome = ApplyLowVitalityAmplification(combat, target, outcome);
 
             logEntries.Add(CreateLog(
                 "SkillUsed",
@@ -655,9 +633,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             var vitalityBefore = target.CurrentVitality;
 
             if (combat is TacticalCombat hornCombat
-                && hornCombat.DistanceBetween(actor.Id.Value, target.Id.Value) <= 1
-                && hornCombat.HasEquipmentBehavior(target.Id.Value, "reflect-first-melee-hit")
-                && hornCombat.TryConsumeEquipmentTrigger(target.Id.Value, "cornes-ivoire:first-melee"))
+                && CanReflectFirstMeleeHit(hornCombat, actor, target)
+                && hornCombat.TryConsumeEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger))
             {
                 var reflected = (int)Math.Round(
                     outcome.FinalAmount * 0.5,
@@ -833,23 +810,106 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         return Math.Clamp(multiplier, 0.25, 3.0);
     }
 
+    internal static TacticalTargetPreviewDto? PreviewTarget(
+        TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
+    {
+        // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
+        var effect = ResolveEffectType(skill);
+        if (effect is not ("Damage" or "Heal") || target.IsDefeated)
+            return null;
+
+        var missingMana = Math.Max(0, EffectiveManaCost(combat, actor, skill) - actor.Mana);
+        if (missingMana > 0 && missingMana * 2 >= actor.CurrentVitality)
+            skill = skill.WithPowerMultiplier(1.5);
+
+        if (effect == "Heal")
+        {
+            var healing = combat.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, skill, target);
+            return new(target.Id.Value, "Heal", Math.Clamp(healing, 0, target.MaxVitality - target.CurrentVitality));
+        }
+
+        var attackType = PreviewTypeProfile.ResolveAttackType(actor, skill);
+        var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
+        var arc = combat.AttackArcOf(actor.Id.Value, target.Id.Value);
+        var height = combat.HasHeightAdvantage(actor.Id.Value, target.Id.Value);
+        // Normal landed hit at the middle of the variation band. No hit/crit/variation
+        // seed is evaluated, and no law counter or once-per-combat effect is consumed.
+        var power = ResolveDamagePower(combat, actor, target, skill, arc, height, variationRoll: 0.5);
+        var outcome = DamageCalculator.Calculate(power, attackType, defender,
+            critChance: 0, critRoll: 1, minimumDamage: 0);
+        outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
+        outcome = ApplyLowVitalityAmplification(combat, target, outcome);
+
+        var amount = outcome.FinalAmount;
+        if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)
+            && !combat.HasConsumedEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger))
+            amount = 0;
+
+        var absorbed = Math.Min(target.Guard, amount);
+        return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
+            outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed);
+    }
+
+    private static readonly EmotionalTypeProfileProvider PreviewTypeProfile = new();
+    private const string FirstMeleeReflectionTrigger = "cornes-ivoire:first-melee";
+
+    private static bool CanReflectFirstMeleeHit(TacticalCombat combat, Combatant actor, Combatant target) =>
+        combat.DistanceBetween(actor.Id.Value, target.Id.Value) <= 1
+        && combat.HasEquipmentBehavior(target.Id.Value, "reflect-first-melee-hit");
+
+    private static DamageOutcome ApplyLowVitalityAmplification(
+        ICombatContext combat, Combatant target, DamageOutcome outcome)
+    {
+        if (combat.LowHpDamageAmplificationEnabled && outcome.FinalAmount > 0
+            && target.CurrentVitality * 100 < target.MaxVitality * CombatRules.LowHpDamageAmplificationThresholdPercent)
+        {
+            outcome = outcome with
+            {
+                FinalAmount = (int)Math.Round(
+                    outcome.FinalAmount * (1.0 + CombatRules.LowHpDamageAmplificationBonusPercent / 100.0))
+            };
+        }
+        return outcome;
+    }
+
+    private static int ResolveDamagePower(
+        ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill,
+        TacticalAttackArc attackArc, bool hasHeightAdvantage, double variationRoll)
+    {
+        var basePower = combat is TacticalCombat
+            ? TacticalBasePower(actor, target, skill, variationRoll)
+            : ApplyStatMultiplier(
+                skill.BasePower,
+                StatModifierDamageMultiplier(skill, actor, target)
+                * MagicCategoryDamageMultiplier(skill, actor, target)
+                * PhysicalCategoryDamageMultiplier(skill, actor)
+                * FireDamageMultiplier(skill, actor)
+                * DuelDamageAsymmetryMultiplier(combat, skill));
+
+        if (combat is TacticalCombat)
+        {
+            basePower = ApplyStatMultiplier(
+                basePower,
+                MagicCategoryDamageMultiplier(skill, actor, target)
+                * PhysicalCategoryDamageMultiplier(skill, actor)
+                * FireDamageMultiplier(skill, actor)
+                * DuelDamageAsymmetryMultiplier(combat, skill)
+                * (hasHeightAdvantage ? 1.05 : 1.0)
+                * DamageMultiplierFor(attackArc));
+        }
+        return basePower;
+    }
+
     private static int TacticalBasePower(
-        ICombatContext combat,
         Combatant actor,
         Combatant target,
-        CombatantSkill skill)
+        CombatantSkill skill,
+        double variationRoll)
     {
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
         var defense = isMagic ? target.EffectiveMagicDefense : target.EffectiveDefense;
-        var variationRoll = DeterministicCombatRoll.UnitInterval(
-            BuildVariationSeed(combat, actor, target, skill));
-
-        return TacticalDamageFormula.CalculateBaseDamage(
-            skill.BasePower,
-            attack,
-            defense,
-            variationRoll);
+        return TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense, variationRoll);
     }
 
     private static int AccuracyBonusFor(TacticalAttackArc arc) => arc switch

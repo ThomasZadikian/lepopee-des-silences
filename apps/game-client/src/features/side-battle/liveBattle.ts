@@ -7,6 +7,7 @@ import type {
   TacticalCombatantRuntimeDto,
   TacticalCombatEventDto,
   TacticalCombatRuntimeDto,
+  TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
@@ -21,6 +22,7 @@ export type LiveCommand = {
   targetIds: string[];
   needsTarget: boolean;
   unavailableTargetIds: string[];
+  targetPreviews?: TacticalTargetPreviewDto[] | null;
   disabled: boolean;
   manaCost?: number;
   chargeCost?: number;
@@ -31,17 +33,25 @@ export type LiveCommand = {
 
 type Terminal = 'Completed' | 'Failed' | 'Escaped';
 type Snapshot = { fighters: Fighter[]; cursor: number; round: number };
+type EnemyPhase = 'menu' | 'browse' | 'locked' | 'cast' | 'impact';
 type Announcement = {
-  actorId: string; label: string; targetId?: string;
-  options?: string[]; locked?: boolean; cursor?: number;
+  actorId: string;
+  label: string;
+  phase: EnemyPhase;
+  category: 'Compétences' | 'Objets' | 'Déplacement';
+  targetId?: string;
+  options: string[];
+  cursor?: number;
 };
 
 type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune';
 type ImpactLabel = { kind: ImpactKind; text: string };
 type ImpactFeedback = { targetId: string; labels: ImpactLabel[] };
 const impactReadMs = 720;
-const enemyReadMs = 1150;
-const enemyScanMs = 500;
+const enemyMenuMs = 300;
+const enemyBrowseMs = 360;
+const enemyLockedMs = 500;
+const castLeadMs = 260;
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -90,7 +100,7 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
     key: `skill:${skill.key}`, label: skill.displayName, description,
     action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
       : damage ? 'strike' : 'interrupt',
-    needsTarget, targetIds,
+    needsTarget, targetIds, targetPreviews: skill.targetPreviews,
     unavailableTargetIds: needsTarget ? candidates.filter(id => !targetIds.includes(id)) : [],
     disabled: actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
       || actor.combatant.charge < skill.chargeCost || (!needsTarget && !targetIds.length),
@@ -109,7 +119,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       key: `item:${item.itemId}`, label: item.displayName,
       description: [item.effectType === 'Heal' ? `Restaure ${item.effectAmount} PV` : item.displayName, `Stock : ${item.quantity}`].join(' · '),
       action: targetSide(item.targetingType) === 'Enemy' ? 'strike' : 'cover',
-      needsTarget: item.targetingType !== 'Self', targetIds,
+      needsTarget: item.targetingType !== 'Self', targetIds, targetPreviews: item.targetPreviews,
       unavailableTargetIds: candidates.filter(id => id !== actor.combatant.id && !targetIds.includes(id)),
       disabled: actor.hasActed || item.quantity <= 0 || (item.targetingType === 'Self' && !targetIds.length), quantity: item.quantity,
     };
@@ -216,6 +226,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const store = useTacticalCombatStore();
   const replay = shallowRef<Snapshot | null>(null);
   const enemyPreview = shallowRef<Announcement | null>(null);
+  const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
   const last = shallowRef<Battle['last']>(null);
@@ -244,7 +255,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
-    replay.value = enemyPreview.value = impactFeedback.value = null;
+    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = null;
     if (!activeRun || !batch) {
       last.value = null;
       return;
@@ -265,48 +276,80 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const rank = event.rank ?? (event.kind === 'Move' ? rankAt(actor.side, event.path.at(-1)?.x) : undefined);
         const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
-        if (actor.side === 'enemy' && event.kind !== 'Tick') {
-          replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
-          const options = event.kind === 'Skill'
-            ? [...[...new Set((event.options ?? []).filter(option => option && option !== label))].slice(0, 2), label]
-            : [];
-          if (options.length > 1 && motionEnabled()) {
-            for (let cursor = 0; cursor < options.length - 1; cursor++) {
-              if (!motionEnabled()) break;
-              enemyPreview.value = { actorId: actor.id, label, options, cursor, locked: false };
-              await wait(enemyScanMs);
-              if (cancelled) return;
-            }
-          }
-          enemyPreview.value = {
-            actorId: actor.id, label, ...(targetId && { targetId }),
-            ...(options.length > 0 && { options, cursor: options.length - 1, locked: true }),
-          };
-          await wait(enemyReadMs);
-          if (cancelled) return;
-        }
         const target = targetId ?? actor.id;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed || (impact.guardAbsorbed ?? 0) > 0)
+          : event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+            || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
-        enemyPreview.value = null;
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
+        const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
+        // Publish this identity once to start the pose, then keep it through impact.
+        // A new identity would look like a second swing to the renderer.
+        const played: NonNullable<Battle['last']> = { actor: actor.id, target, action, message: actionText };
+        const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick';
+        const options = event.kind === 'Skill'
+          ? [...[...new Set((event.options ?? []).filter(option => option && option !== label))].slice(0, 2), label]
+          : [];
+        const selectedIndex = options.length ? options.length - 1 : undefined;
+        if (enemyActing) {
+          replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
+          const category = event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
+          const cue = (phase: EnemyPhase, cursor?: number, announcedTarget?: string) => {
+            enemyPreview.value = { actorId: actor.id, label, phase, category, options, cursor, targetId: announcedTarget };
+          };
+
+          if (options.length) {
+            cue('menu');
+            await wait(enemyMenuMs);
+            if (cancelled) return;
+
+            // Even a single legal spell has a browse and a confirm beat. Reduced motion
+            // keeps both reading steps, without moving the highlight over other options.
+            if (motionEnabled()) {
+              for (let cursor = 0; cursor < options.length - 1; cursor++) {
+                if (!motionEnabled()) break;
+                cue('browse', cursor);
+                await wait(enemyBrowseMs);
+                if (cancelled) return;
+              }
+            }
+            cue('browse', selectedIndex);
+            await wait(enemyBrowseMs);
+            if (cancelled) return;
+          }
+          cue('locked', selectedIndex, targetId);
+          await wait(enemyLockedMs);
+          if (cancelled) return;
+          cue('cast', selectedIndex, targetId);
+          if (event.kind !== 'Move') last.value = poseCue.value = played;
+          await wait(castLeadMs);
+          if (cancelled) return;
+        } else if (event.kind === 'Skill' || event.kind === 'Item') {
+          last.value = poseCue.value = played;
+          await wait(castLeadMs);
+          if (cancelled) return;
+        }
         const impacts = describeImpacts(event);
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;
           return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
         }).join(' · ');
-        const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
-        last.value = { actor: actor.id, target, action, message: summary ? `${actionText} · ${summary}` : actionText };
+        if (summary) played.message = `${actionText} · ${summary}`;
+        last.value = played;
         replay.value = settleEvent(replay.value, event, batch.after);
 
-        if (impacts.length) impactFeedback.value = { id: ++impactId, targets: impacts };
-        const dwellMs = impacts.length ? impactReadMs : motionEnabled() ? actionDuration : 0;
+        if (impacts.length) {
+          impactFeedback.value = { id: ++impactId, targets: impacts };
+          if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact' };
+        }
+        // Never fast-forward past an enemy event or a resource change when animations
+        // are disabled. The next actor cannot open its menu before this hit has read.
+        const dwellMs = impacts.length ? impactReadMs : enemyActing || motionEnabled() ? actionDuration : 0;
         if (dwellMs) {
           await wait(dwellMs);
           if (cancelled) return;
         }
-        impactFeedback.value = null;
+        enemyPreview.value = impactFeedback.value = poseCue.value = null;
       }
       replay.value = null;
     })();
@@ -337,5 +380,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     else if (key.startsWith('item:')) await store.useItemAt(id, key.slice('item:'.length), target.x, target.y, target.combatant.id, actor.combatant.id);
   }
 
-  return { battle, commands, busy, error, enemyPreview, impactFeedback, terminal, apply };
+  return { battle, commands, busy, error, enemyPreview, impactFeedback, poseCue, terminal, apply };
 }

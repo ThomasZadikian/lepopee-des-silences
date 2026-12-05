@@ -8,6 +8,8 @@ import { combatRanks, rankLabels } from './ranks';
 import { placeActionMenu, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { chooseEnemyMove } from './enemyTurn';
+import { targetPreviewLabel } from './targetPreview';
+import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import type { createSideBattleScene } from './scene';
 
 const props = withDefaults(defineProps<{ motion: boolean; returnLabel?: string; runId?: string; roomName?: string }>(), { returnLabel: 'Retour au graphe' });
@@ -42,6 +44,10 @@ const liveItems = computed(() => live?.commands.value.filter(command => command.
 const visibleLiveCommands = computed(() => live?.commands.value.filter(command => showItems.value
   ? command.key.startsWith('item:') : !command.key.startsWith('item:')) ?? []);
 const announcement = computed(() => live?.enemyPreview.value ?? null);
+const livePose = computed(() => live?.poseCue.value ?? null);
+const liveDamageTargets = computed(() => live?.impactFeedback.value?.targets
+  .filter(target => target.labels.some(label => label.kind === 'damage')).map(target => target.targetId) ?? []);
+
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
 const lanes = computed(() => projectRankLanes(aspect.value));
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
@@ -161,6 +167,12 @@ const availableTargets = computed(() => isLive.value
   ? battle.value.fighters.filter(f => selectedLive.value?.targetIds.includes(f.id))
   : selected.value ? legalTargets(battle.value, selected.value) : []);
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
+const targetPreviews = computed<Map<string, TacticalTargetPreviewDto & { label: string }>>(() => {
+  if (!live || live.busy.value || actor.value?.side !== 'ally') return new Map();
+  return new Map((selectedLive.value?.targetPreviews ?? [])
+    .filter(preview => targetIds.value.has(preview.targetId))
+    .map(preview => [preview.targetId, { ...preview, label: targetPreviewLabel(preview) }] as const));
+});
 const unavailable = computed(() => isLive.value
   ? battle.value.fighters.filter(f => selectedLive.value?.unavailableTargetIds.includes(f.id))
   : selected.value === 'strike'
@@ -204,6 +216,7 @@ const threat = computed(() => isLive.value ? null : intentFor(battle.value, enem
 const preview = computed(() => isLive.value ? null : previewThreat(battle.value, selected.value, hovered.value ?? defaultTarget.value, enemy.value));
 const threatName = computed(() => battle.value.fighters.find(f => f.id === threat.value?.target)?.name);
 const threatPath = computed(() => {
+  if (announcement.value?.phase === 'impact') return null;
   const source = announcement.value?.actorId ?? enemy.value?.id;
   const target = announcement.value?.targetId ?? threat.value?.target;
   const from = source && points.value[source];
@@ -388,9 +401,12 @@ onBeforeUnmount(() => {
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind),
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: (effect?.actor === fighter.id && ['strike', 'enemy'].includes(effect.kind))
+            || (livePose?.actor === fighter.id && ['strike', 'enemy'].includes(livePose.action)),
             recoiling: effect?.target === fighter.id && effect.damage > 0,
-            gesturing: effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind) }]"
+            'live-recoiling': liveDamageTargets.includes(fighter.id),
+            gesturing: (effect?.actor === fighter.id && ['cover', 'interrupt'].includes(effect.kind))
+              || (livePose?.actor === fighter.id && ['cover', 'interrupt'].includes(livePose.action)) }]"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
           :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
@@ -433,6 +449,10 @@ onBeforeUnmount(() => {
         <div v-if="points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: (announcement?.targetId ?? threat?.target) === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
+          <span v-if="hovered === fighter.id && targetPreviews.has(fighter.id)" class="target-glance"
+            :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
+            {{ targetPreviews.get(fighter.id)?.label }}
+          </span>
           <strong>{{ fighter.name }}</strong>
           <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
           <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
@@ -508,27 +528,41 @@ onBeforeUnmount(() => {
           <small>Sur la scène ou ici</small>
           <button v-for="target in availableTargets" :key="target.id" type="button" :disabled="live.busy.value"
             :data-primary="target.id === defaultTarget ? '' : undefined"
-            @click="targetOnStage(target.id)">Cibler : {{ target.name }}</button>
+            @pointerenter="hovered = target.id" @pointerleave="hovered = null"
+            @focus="hovered = target.id" @blur="hovered = null" @click="targetOnStage(target.id)">
+            Cibler : {{ target.name }}
+            <small v-if="targetPreviews.has(target.id)" class="target-estimate" :data-effectiveness="targetPreviews.get(target.id)?.effectiveness">
+              {{ targetPreviews.get(target.id)?.label }}
+            </small>
+          </button>
           <small v-if="!availableTargets.length" class="range-note">Aucune cible disponible.</small>
           <small v-for="target in unavailable" :key="target.id" class="range-note">{{ target.name }} · hors de portée</small>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
       </template>
-      <template v-else-if="isLive && announcement">
-        <ul v-if="announcement.options?.length" class="enemy-options" :aria-label="`Options : ${actor.name}`">
-          <li v-for="(option, index) in announcement.options" :key="index"
-            :class="{ scanning: !announcement.locked && announcement.cursor === index, locked: announcement.locked && announcement.cursor === index }"
-            :aria-current="announcement.locked && announcement.cursor === index ? 'true' : undefined">{{ option }}</li>
+      <div v-else-if="isLive && announcement" class="enemy-live-menu" :data-phase="announcement.phase">
+        <p class="enemy-category" :class="{ 'category-active': announcement.phase === 'menu' }">
+          <span aria-hidden="true">›</span> {{ announcement.category }}
+        </p>
+        <ul v-if="announcement.options.length && announcement.phase !== 'menu'" class="enemy-options" :aria-label="`Options : ${actor.name}`">
+          <li v-for="(option, index) in announcement.options" :key="option"
+            :class="{ scanning: announcement.phase === 'browse' && announcement.cursor === index,
+              locked: announcement.phase !== 'browse' && announcement.cursor === index }"
+            :aria-current="announcement.cursor === index ? 'true' : undefined">
+            <span v-if="announcement.cursor === index" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option }}
+          </li>
         </ul>
         <div class="enemy-choice" aria-live="polite">
-          <template v-if="announcement.locked === false">{{ actor.name }} choisit son sort…</template>
+          <template v-if="announcement.phase === 'menu'">{{ actor.name }} ouvre son menu…</template>
+          <template v-else-if="announcement.phase === 'browse'">Choix du sort…</template>
           <template v-else>
-            <template v-if="!announcement.options?.length">{{ announcement.label }}</template>
-            <template v-else>Sort choisi : {{ announcement.label }}</template>
+            <template v-if="announcement.phase === 'cast'">{{ actor.name }} {{ announcement.options.length ? 'lance' : 'exécute' }} : {{ announcement.label }}</template>
+            <template v-else-if="announcement.phase === 'impact'">Impact : {{ announcement.label }}</template>
+            <template v-else>{{ announcement.options.length ? 'Sort choisi : ' : '' }}{{ announcement.label }}</template>
             <template v-if="announcement.targetId && announcement.targetId !== actor.id"> · Cible : {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
           </template>
         </div>
-      </template>
+      </div>
       <template v-else-if="actor.side === 'ally'">
         <div class="turn-buttons">
           <div v-for="command in commands" :key="command" class="command-row"
@@ -692,6 +726,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .side-battle:not(.still) .silhouette.lunging { animation:lunge 480ms ease-in-out both }
 .side-battle:not(.still) .silhouette.recoiling { animation:recoil 480ms ease-out both }
 @keyframes cloth-sway { 0%,100% { rotate:-2.7deg } 50% { rotate:2.7deg } }
+.side-battle:not(.still) .silhouette.live-recoiling:not(.lunging) { animation:live-recoil 210ms ease-out both }
+@keyframes live-recoil { 0% { translate:calc(var(--direction)*-11px) 0 } 100% { translate:0 0 } }
 @keyframes joint-sway { 0%,100% { rotate:-3.5deg } 50% { rotate:3.5deg } }
 @keyframes swing { 0%,100% { rotate:0deg } 20% { rotate:calc(var(--direction)*13deg) } 49%,59% { rotate:calc(var(--direction)*-26deg) } }
 @keyframes step-leg { 0%,100% { rotate:0deg } 26% { rotate:-12deg } 71% { rotate:10deg } }
@@ -750,6 +786,17 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .action-description { margin:6px 0 2px; color:#d5eeea; font-size:11px }
 .live-options { max-height:clamp(110px,22vh,210px); overflow:auto; padding:2px }
 .live-targets { max-height:clamp(105px,25vh,220px); overflow:auto; padding-inline:2px }
+.targets .target-estimate {
+  margin-top:3px; text-transform:none; letter-spacing:0; color:#b5eee7; font:650 11px/1.3 system-ui;
+}
+.target-glance {
+  position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%);
+  color:#b5eee7; background:#102a3a; border:1px solid currentColor; border-radius:6px; padding:4px 8px;
+  white-space:nowrap; font:750 11px/1.3 system-ui; box-shadow:0 4px 12px #091a29b3;
+}
+:is(.target-glance,.targets .target-estimate)[data-effectiveness="Weak"] { color:#ffe09a }
+:is(.target-glance,.targets .target-estimate)[data-effectiveness="Resistant"] { color:#b9cbf4 }
+:is(.target-glance,.targets .target-estimate)[data-effectiveness="Immune"] { color:#ecd3fb }
 .command-row { position:relative }
 .command-row>button { width:100% }
 .command-tip {
@@ -769,6 +816,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .targets .cancel-target kbd { margin-left:3px }
 kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1px solid #fae7c977; border-radius:3px; margin-right:4px }
 .enemy-options { margin:0; padding:0; list-style:none }
+.enemy-category { margin:0 0 5px; border-bottom:1px solid #d9906b8c; color:#ffe0b6; padding:4px 5px;
+  font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase }
+.enemy-category.category-active { color:#291a21; background:#ffd39e; border-radius:4px }
+.enemy-live-menu .enemy-options { margin-left:6px }
 .enemy-options li { border:1px solid #89778165; color:#ebd1c9; font-size:12px; box-sizing:border-box }
 .enemy-options li>span { margin-right:6px; opacity:.8 }
 .enemy-options .scanning { border-color:#f7a495; background:#623747; color:#fff4dd }

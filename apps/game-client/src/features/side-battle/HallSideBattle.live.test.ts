@@ -36,10 +36,11 @@ function liveSetup() {
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
+  const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, poseCue, apply: bindings.apply });
   const view = mount(HallSideBattle, { props: { runId: 'live-run', motion: false, roomName: 'Hall réel' } });
-  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback };
+  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback, poseCue };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -95,11 +96,22 @@ describe('combat de profil dans une traversée', () => {
   it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
     const {view, battle, enemyPreview, terminal} = liveSetup();
     battle.value = { ...battle.value, cursor: 1 };
-    enemyPreview.value = { actorId: front, label: 'Charge', targetId: ally, options: ['Charge'], cursor: 0, locked: true };
+    enemyPreview.value = { actorId: front, label: 'Charge', category: 'Compétences', options: ['Charge'], phase: 'menu' };
+    await flushPromises();
+    expect(view.get('.enemy-category.category-active').text()).toContain('Compétences');
+    expect(view.find('.enemy-options').exists()).toBe(false);
+    enemyPreview.value = { ...enemyPreview.value, phase: 'browse', cursor: 0 };
+    await flushPromises();
+    expect(view.get('.enemy-options .scanning').text()).toContain('Charge');
+    expect(view.find('.enemy-options .locked').exists()).toBe(false);
+    enemyPreview.value = { ...enemyPreview.value, phase: 'locked', targetId: ally };
     await flushPromises();
     expect(view.get('.enemy-choice').text()).toContain('Sort choisi : Charge');
     expect(view.get('.enemy-choice').text()).toContain('Cible : Élise');
-    expect(view.get('.enemy-options [aria-current="true"]').text()).toBe('Charge');
+    expect(view.get('.enemy-options [aria-current="true"].locked').text()).toContain('Charge');
+    enemyPreview.value = { ...enemyPreview.value, phase: 'cast' };
+    await flushPromises();
+    expect(view.get('.enemy-choice').text()).toContain('lance : Charge');
     expect(view.find('.trajectory').exists()).toBe(true);
     expect(view.find('.turn-buttons').exists()).toBe(false);
     enemyPreview.value = null;
@@ -113,7 +125,10 @@ describe('combat de profil dans une traversée', () => {
   });
 
   it('renders independent damage and healing at their actual targets in reduced motion', async () => {
-    const {view, impactFeedback} = liveSetup();
+    const {view, impactFeedback, poseCue} = liveSetup();
+    poseCue.value = { actor: ally, target: front, action: 'strike', message: 'Élise · frappe' };
+    await flushPromises();
+    expect(view.get(`.silhouette[class*="${ally}"]`).classes()).toContain('lunging');
     impactFeedback.value = { id: 1, targets: [
       { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
       { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
@@ -121,6 +136,7 @@ describe('combat de profil dans une traversée', () => {
     await flushPromises();
     expect(view.get('dialog').classes()).toContain('still');
     expect(view.get(`[data-impact-target="${front}"]`).text()).toBe('−8 PV');
+    expect(view.get(`.silhouette[class*="${front}"]`).classes()).toContain('live-recoiling');
     expect(view.get(`[data-impact-target="${ally}"]`).text()).toBe('+3 PV');
     impactFeedback.value = null;
     await flushPromises();

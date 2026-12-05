@@ -22,6 +22,15 @@ export type TargetingType =
 export type SkillCategory = 'Physical' | 'Magic';
 export type TacticalAreaShape = 'Single' | 'Cross' | 'Diamond' | 'Map';
 
+/** Projection du moteur pour une cible légale, sans jet de touche ni de critique. */
+export type TacticalTargetPreviewDto = {
+  targetId: string;
+  kind: 'Damage' | 'Heal';
+  amount: number;
+  effectiveness?: 'Weak' | 'Resistant' | 'Immune' | null;
+  guardAbsorbed?: number;
+};
+
 export type CombatantSkillRuntimeDto = {
   key: string;
   displayName: string;
@@ -45,6 +54,7 @@ export type CombatantSkillRuntimeDto = {
   effectiveManaCost?: number | null;
   /** Unit ids the server accepts as the center of this command in side combat. */
   legalTargetIds?: string[] | null;
+  targetPreviews?: TacticalTargetPreviewDto[] | null;
 };
 
 export type CombatantRuntimeDto = {
@@ -128,6 +138,7 @@ export type CombatUsableItemDto = {
   effectAmount: number;
   quantity: number;
   legalTargetIds?: string[] | null;
+  targetPreviews?: TacticalTargetPreviewDto[] | null;
   targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies';
   tacticalRange: number;
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';

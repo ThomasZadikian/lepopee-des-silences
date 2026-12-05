@@ -104,9 +104,7 @@ public sealed class UseTacticalItemCommandHandler
                 throw new ConflictException("A defeated ally must be selected for this item.");
 
             var before = TacticalImpactRecorder.Capture([defeated]);
-            var vitality = Math.Max(1,
-                (int)Math.Round(defeated.MaxVitality * item.EffectAmount / 100.0,
-                    MidpointRounding.AwayFromZero));
+            var vitality = CombatHealingMath.ForRevive(defeated, item.EffectAmount);
             var destination = combat.ReviveNear(defeated.Id.Value, actorId, vitality);
             item.ConsumeOne();
 
@@ -401,17 +399,12 @@ public sealed class UseTacticalItemCommandHandler
         }
     }
 
-    private static void HealPercent(Combatant target, int percent, int bonusPercent)
-        => Heal(target,
-            Math.Max(1, (int)Math.Round(target.MaxVitality * percent / 100.0,
-                MidpointRounding.AwayFromZero)),
-            bonusPercent);
+    private static void HealPercent(Combatant target, int percent, int bonusPercent) =>
+        Heal(target, percent, bonusPercent, percentage: true);
 
-    private static void Heal(Combatant target, int amount, int bonusPercent)
+    private static void Heal(Combatant target, int amount, int bonusPercent, bool percentage = false)
     {
-        var resolved = Math.Max(1,
-            (int)Math.Round(amount * (1.0 + bonusPercent / 100.0),
-                MidpointRounding.AwayFromZero));
+        var resolved = CombatHealingMath.ForItem(target, amount, bonusPercent, percentage);
         if (target.CurrentVitality < target.MaxVitality)
             target.ApplyHeal(resolved);
     }

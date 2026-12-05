@@ -9,6 +9,7 @@ using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
@@ -54,6 +55,78 @@ public sealed class SideBattleTests
         dto.Allies.Single().Rank.Should().Be(SideBattleRanks.WireName(source));
         dto.Allies.Single().Combatant.Skills.Single(skill => skill.Key == strike.Key).LegalTargetIds!
             .Any().Should().Be(reachable);
+    }
+
+    [Fact]
+    public void DamagePreviewUsesRealAffinityAndGuardWithoutSpendingOrPreRollingTheAction()
+    {
+        var strike = CombatantSkill.Create(
+            "test.silence", "Silence", "Damage", "SingleEnemy", "DamageVitality",
+            manaCost: 3, chargeCost: 0, basePower: 20, emotionalRegister: "Silence");
+        var hero = Combatant.Create(CombatantId.New(), "hero", "Hero", CombatantSide.Player,
+            "Fighter", 30, 30, 0, 0, 10, 0, [strike], attackPower: 20, speed: 20);
+        var weak = Combatant.CreateEnemy("weak", "Weak", "Guard", 50, startingGuard: 4, defense: 20,
+            speed: 1, naturalEmotionalType: EmotionalType.Melancolie);
+        var resistant = Combatant.CreateEnemy("resistant", "Resistant", "Guard", 50, startingGuard: 5, defense: 20,
+            speed: 1, naturalEmotionalType: EmotionalType.Folie);
+        var immune = Combatant.CreateEnemy("immune", "Immune", "Caster", 50, defense: 20,
+            speed: 1, naturalEmotionalType: EmotionalType.Effroi);
+        var combat = Make([(hero, SideBattleRank.Front)],
+            [(weak, SideBattleRank.Front), (resistant, SideBattleRank.Middle), (immune, SideBattleRank.Back)]);
+
+        var dto = TacticalCombatRuntimeDto.FromDomain(combat);
+        var previews = dto.Allies.Single().Combatant.Skills.Single().TargetPreviews;
+        previews.Should().BeEquivalentTo(new TacticalTargetPreviewDto[]
+        {
+            new(weak.Id.Value, "Damage", 26, "Weak", 4),
+            new(resistant.Id.Value, "Damage", 10, "Resistant", 5),
+            new(immune.Id.Value, "Damage", 0, "Immune"),
+        });
+        TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().Combatant.Skills.Single()
+            .TargetPreviews.Should().BeEquivalentTo(previews);
+        hero.Mana.Should().Be(10);
+        combat.HitCounter.Should().Be(0);
+        combat.HasFirstHitLanded.Should().BeFalse();
+        combat.TurnStateOf(hero.Id.Value).HasActed.Should().BeFalse();
+        weak.CurrentVitality.Should().Be(50);
+        weak.Guard.Should().Be(4);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 12)]
+    public void SkillAndItemHealingPreviewsRespectMissingVitalityAndSkillOnlyBlocking(
+        bool healingBlocked, int expectedSkillHeal)
+    {
+        var heal = CombatantSkill.Create("test.heal", "Heal", "Heal", "SingleAlly", "RestoreVitality",
+            manaCost: 0, chargeCost: 0, basePower: 50, emotionalRegister: "Neutral",
+            basePowerIsPercentOfMaxVitality: true);
+        var support = Ally("support", "Support", "Support", 30, [heal], speed: 20);
+        var wounded = Ally("wounded", "Wounded", "Guard", 40, speed: 7);
+        wounded.ApplyVitalityDamage(12);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 1);
+        var combat = Make([(support, SideBattleRank.Front), (wounded, SideBattleRank.Middle)],
+            [(enemy, SideBattleRank.Front)], healingBlocked: healingBlocked);
+        var potion = new CombatUsableItemDto(Guid.NewGuid(), "test.potion", "Potion",
+            "HealPercent", 20, 1, "SingleAlly", 1, "Single", false);
+
+        var dto = TacticalCombatRuntimeDto.FromDomain(combat, [potion]);
+
+        dto.Allies.First().Combatant.Skills.Single().TargetPreviews.Should()
+            .BeEquivalentTo(new TacticalTargetPreviewDto[]
+            {
+                new(support.Id.Value, "Heal", 0),
+                new(wounded.Id.Value, "Heal", expectedSkillHeal),
+            });
+        dto.UsableBattleItems.Single().TargetPreviews.Should()
+            .BeEquivalentTo(new TacticalTargetPreviewDto[]
+            {
+                new(support.Id.Value, "Heal", 0),
+                new(wounded.Id.Value, "Heal", 8),
+            });
+        wounded.CurrentVitality.Should().Be(28);
+        new CombatSkillEffectResolver().Resolve(combat, support, heal, [wounded]);
+        wounded.CurrentVitality.Should().Be(28 + expectedSkillHeal);
     }
 
     [Fact]
@@ -290,7 +363,8 @@ public sealed class SideBattleTests
 
     private static TacticalCombat Make(
         (Combatant Actor, SideBattleRank Rank)[] allies,
-        (Combatant Actor, SideBattleRank Rank)[] enemies, GridPosition? escape = null, Run? run = null)
+        (Combatant Actor, SideBattleRank Rank)[] enemies, GridPosition? escape = null, Run? run = null,
+        bool healingBlocked = false)
     {
         var combat = TacticalCombat.Create(
             CombatId.New(), run?.Id ?? RunId.New(), run?.CurrentRoom.Id ?? RoomId.New(),
@@ -298,7 +372,7 @@ public sealed class SideBattleTests
             TacticalBattlefield.ForSideBattle(Math.Max(allies.Length, enemies.Length)),
             [.. allies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],
             [.. enemies.Select((tuple, slot) => (tuple.Actor, SideBattleRanks.Position(tuple.Actor.Side, tuple.Rank, slot)))],
-            DateTime.UtcNow, escapePosition: escape, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+            DateTime.UtcNow, healingBlocked: healingBlocked, escapePosition: escape, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         run?.StartTacticalCombat(combat);
         return combat;
     }

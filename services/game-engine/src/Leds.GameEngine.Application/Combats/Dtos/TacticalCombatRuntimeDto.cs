@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -96,7 +97,7 @@ public sealed record TacticalCombatRuntimeDto(
             Allies: [.. combat.Allies.Select(c => Project(combat, c))],
             Enemies: [.. combat.Enemies.Select(c => Project(combat, c))],
             UsableBattleItems: sideBattle
-                ? [.. items.Select(item => item with { LegalTargetIds = ItemTargets(combat, activeAlly, item) })]
+                ? [.. items.Select(item => ProjectItem(combat, activeAlly, item))]
                 : items,
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             Escape: combat.EscapePosition is { } exit
@@ -120,12 +121,7 @@ public sealed record TacticalCombatRuntimeDto(
             var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
             runtime = runtime with
             {
-                Skills = [.. runtime.Skills.Select(skill => skill with
-                {
-                    LegalTargetIds = !IsSkillAvailable(combat, combatant, targets[skill.Key])
-                        ? []
-                        : [.. SideBattleTargeting.LegalCenters(combat, combatant, targets[skill.Key]).Select(c => c.Id.Value)]
-                })]
+                Skills = [.. runtime.Skills.Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
             };
         }
 
@@ -142,6 +138,49 @@ public sealed record TacticalCombatRuntimeDto(
             SkillCooldowns: combat.CooldownsOf(combatant.Id.Value),
             Rank: sideBattle ? SideBattleRanks.WireName(combat.RankOf(combatant)) : null,
             Slot: sideBattle ? position.Y : null);
+    }
+
+    private static CombatantSkillRuntimeDto ProjectSkill(
+        TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
+    {
+        if (!IsSkillAvailable(combat, actor, skill))
+            return dto with { LegalTargetIds = [] };
+
+        var targets = SideBattleTargeting.LegalCenters(combat, actor, skill).ToArray();
+        // Only the active allied actor's predictions are used. Don't inflate every
+        // response with forecasts for skills the player cannot select on this turn.
+        var forecasts = combat.ActiveCombatantId == actor.Id.Value && actor.Side == CombatantSide.Player
+            ? targets.Select(target => CombatSkillEffectResolver.PreviewTarget(combat, actor, skill, target))
+                .OfType<TacticalTargetPreviewDto>().ToArray()
+            : [];
+        return dto with
+        {
+            LegalTargetIds = [.. targets.Select(target => target.Id.Value)],
+            TargetPreviews = forecasts.Length == 0 ? null : forecasts
+        };
+    }
+
+    private static CombatUsableItemDto ProjectItem(TacticalCombat combat, Combatant? actor, CombatUsableItemDto item)
+    {
+        var targetIds = ItemTargets(combat, actor, item);
+        if (actor is null || item.EffectType is not ("Heal" or "HealPercent"
+            or "ConditionalHealOrPoison" or "HealPercentAndCleanseDot" or "HealPercentAndSilence"
+            or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "RevivePercent"))
+            return item with { LegalTargetIds = targetIds };
+
+        return item with
+        {
+            LegalTargetIds = targetIds,
+            TargetPreviews = [.. combat.Allies.Where(target => targetIds.Contains(target.Id.Value)).Select(target =>
+            {
+                var healing = item.EffectType == "RevivePercent"
+                    ? CombatHealingMath.ForRevive(target, item.EffectAmount)
+                    : CombatHealingMath.ForItem(target, item.EffectAmount, actor.EffectiveHealingBonusPercent,
+                        percentage: item.EffectType != "Heal");
+                return new TacticalTargetPreviewDto(target.Id.Value, "Heal",
+                    Math.Min(target.MaxVitality - target.CurrentVitality, healing));
+            })]
+        };
     }
 
     private static bool IsSkillAvailable(TacticalCombat combat, Combatant actor, CombatantSkill skill)

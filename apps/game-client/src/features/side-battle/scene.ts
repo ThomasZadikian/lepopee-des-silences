@@ -149,8 +149,16 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       figures.set(fighter.id, { root, shadow, joints: pivots, mute });
     }
     const now = performance.now();
-    action = motion && last && last !== previous && last.action !== 'pass'
-      ? { action: last, start: now, previousFighter, knockOut: wasAlive && fighters.some(f => f.id === last.target && !f.hp) } : undefined;
+    const knockedOut = wasAlive && fighters.some(f => f.id === last?.target && !f.hp);
+    if (!motion || !last || last.action === 'pass') {
+      action = undefined;
+    } else if (last !== previous) {
+      action = { action: last, start: now, previousFighter, knockOut: knockedOut };
+    } else if (action && knockedOut) {
+      // The hit can settle while the same cast is still animating. Don't restart
+      // or cancel that motion when the client applies the server's impact.
+      action.knockOut = true;
+    }
     previous = last;
     project();
     pose(now, motion);

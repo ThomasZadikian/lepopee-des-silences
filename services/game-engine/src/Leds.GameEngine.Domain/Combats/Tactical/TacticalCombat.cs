@@ -279,8 +279,14 @@ public sealed class TacticalCombat : ICombatContext
     public bool HasUsedOnceSkill(string skillKey) =>
         _usedOnceSkillKeys.Contains(skillKey);
 
+    private static string EquipmentTriggerKey(Guid combatantId, string triggerKey) =>
+        $"equipment-trigger:{combatantId:N}:{triggerKey}";
+
+    public bool HasConsumedEquipmentTrigger(Guid combatantId, string triggerKey) =>
+        _usedOnceSkillKeys.Contains(EquipmentTriggerKey(combatantId, triggerKey));
+
     public bool TryConsumeEquipmentTrigger(Guid combatantId, string triggerKey) =>
-        _usedOnceSkillKeys.Add($"equipment-trigger:{combatantId:N}:{triggerKey}");
+        _usedOnceSkillKeys.Add(EquipmentTriggerKey(combatantId, triggerKey));
 
     public int RemainingCooldown(Guid combatantId, string skillKey) =>
         _skillCooldowns.GetValueOrDefault((combatantId, skillKey), 0);
