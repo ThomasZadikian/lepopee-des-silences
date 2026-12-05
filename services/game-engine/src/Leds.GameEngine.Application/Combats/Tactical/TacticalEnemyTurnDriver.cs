@@ -203,7 +203,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
         }
 
-        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(action.Targets);
+        // Guard and durable effects (including caster buffs or reflected damage) must
+        // travel with this cast, not surface together when its whole turn queue settles.
+        var observed = sideBattle ? combat.Allies.Concat(combat.Enemies).ToArray() : action.Targets;
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: sideBattle);
         if (combat.PresentationsEnabled && !actor.HasActedThisCombat)
         {
             log.Add(new CombatLogEntryDto(
@@ -232,8 +235,12 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             combat.OrientToward(affected.Id.Value, facingTarget);
         }
         var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(
-            before, action.Targets, combat, resolution.LogEntries);
-        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, action.Targets, impacts);
+            before, observed, combat, resolution.LogEntries);
+        // Extra observations are presentation only: preserve the charge rule's original targets.
+        var chargeImpacts = sideBattle
+            ? impacts.Where(i => action.Targets.Any(t => t.Id.Value == i.CombatantId)).ToArray()
+            : impacts;
+        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, action.Targets, chargeImpacts);
 
         var tactical = TacticalSkillProfile.For(action.Skill);
         if (tactical.OncePerCombat)

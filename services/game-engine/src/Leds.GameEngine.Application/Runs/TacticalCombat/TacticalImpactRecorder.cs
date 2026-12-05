@@ -16,10 +16,14 @@ namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 /// </remarks>
 public static class TacticalImpactRecorder
 {
-    public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard);
+    public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard,
+        IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null);
 
-    public static IReadOnlyList<Snapshot> Capture(IEnumerable<Combatant> targets) =>
-        [.. targets.Select(t => new Snapshot(t.Id.Value, t.CurrentVitality, t.IsDefeated, t.Guard))];
+    public static IReadOnlyList<Snapshot> Capture(IEnumerable<Combatant> targets, bool includeStateEffects = false) =>
+        [.. targets.Select(t => new Snapshot(t.Id.Value, t.CurrentVitality, t.IsDefeated, t.Guard,
+            includeStateEffects
+                ? t.StatusEffects.ToDictionary(e => e.Key, e => (e.Stacks, e.ExpiresAtTick), StringComparer.OrdinalIgnoreCase)
+                : null))];
 
     /// <summary>Type de ligne de journal émis par le noyau de résolution sur un jet raté.</summary>
     private const string MissLogType = "AttackMissed";
@@ -79,6 +83,12 @@ public static class TacticalImpactRecorder
             // start of a round, never mid-resolution) — anything it lost this diff is exactly
             // what it kept off the vitality total below.
             var guardAbsorbed = Math.Max(0, snapshot.Guard - target.Guard);
+            var guardGranted = snapshot.Statuses is null ? 0 : Math.Max(0, target.Guard - snapshot.Guard);
+            var applied = snapshot.Statuses is null ? [] : target.StatusEffects
+                .Where(e => !snapshot.Statuses.TryGetValue(e.Key, out var previous)
+                    || e.Stacks > previous.Stacks || e.ExpiresAtTick > previous.ExpiresAt)
+                .Select(e => new TacticalAppliedEffectDto(e.Key, e.DisplayName, e.Kind.ToString()))
+                .ToArray();
 
             // Manquée ET intacte : une cible qu'un second effet de la même compétence a
             // touchée a bien perdu de la vitalité, et c'est ce chiffre-là qui doit s'afficher.
@@ -90,14 +100,15 @@ public static class TacticalImpactRecorder
             // porte seul la preuve qu'il s'est passé quelque chose. Une immunité laisse aussi
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
-            if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune")
+            if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune"
+                && guardGranted == 0 && applied.Length == 0)
                 continue;
 
             var position = combat.PositionOf(snapshot.CombatantId);
 
             impacts.Add(new TacticalImpactDto(
                 snapshot.CombatantId, position.X, position.Y, delta, newlyDefeated, missed, guardAbsorbed,
-                effectiveness));
+                effectiveness, guardGranted, applied.Length > 0 ? applied : null));
         }
 
         return impacts;

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
@@ -92,6 +93,58 @@ public sealed class TacticalEnemyTurnDriverTests
         resolvedTargets.Should().ContainSingle()
             .Which.Should().BeSameAs(woundedAlly);
         resolvedTargets.Should().NotContain(player);
+    }
+
+    [Fact]
+    public void SideBattle_DoesNotMixSentinelImmunityWithCarrierDamageOnTheSameAlly()
+    {
+        static CombatantSkill Attack(string key, string name) =>
+            CombatantSkill.Create(key, name, "Damage", "SingleEnemy", "Damage",
+                manaCost: 0, chargeCost: 0, basePower: 12, category: "Magic", emotionalRegister: "Neutral");
+        var sentinel = Combatant.CreateEnemy("enemy.sentinel", "Sentinelle du Seuil", "Guard", 40,
+            [Attack("skill.marble", "Chute de marbre")], speed: 30);
+        var carrier = Combatant.CreateEnemy("enemy.carrier", "Porteur de Plateau", "Support", 40,
+            [Attack("skill.tray", "Coup de plateau")], speed: 20);
+        var ally = Combatant.CreateAlly("player.self", "Porteur", "Bruiser", 40);
+        var combat = TacticalCombat.Create(
+            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), TacticalBattlefield.ForSideBattle(2),
+            [(ally, SideBattleRanks.Position(ally.Side, SideBattleRank.Front, 0))],
+            [
+                (sentinel, SideBattleRanks.Position(sentinel.Side, SideBattleRank.Front, 0)),
+                (carrier, SideBattleRanks.Position(carrier.Side, SideBattleRank.Middle, 1)),
+            ],
+            DateTime.UtcNow,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+
+        var resolver = new Mock<ICombatSkillEffectResolver>();
+        resolver.Setup(r => r.Resolve(combat, It.IsAny<Combatant>(), It.IsAny<CombatantSkill>(),
+            It.IsAny<IReadOnlyCollection<Combatant>>()))
+            .Returns((ICombatContext _, Combatant actor, CombatantSkill skill, IReadOnlyCollection<Combatant> targets) =>
+            {
+                targets.Should().ContainSingle().Which.Should().BeSameAs(ally);
+                if (actor == sentinel)
+                    return new CombatSkillEffectResolution([new CombatLogEntryDto(DateTime.UtcNow,
+                        "ImmuneHit", "Immunisé", actor.Id.Value, skill.Key, [ally.Id.Value])]);
+
+                ally.ApplyDamage(12);
+                ally.ApplyStatusEffect(CombatStatusEffect.Create("tray.poison", "Poison", StatusEffectKind.DamageOverTime,
+                    0, CombatTime.TicksPerTurn * 3, 5, tickInterval: CombatTime.TicksPerTurn * 2));
+                actor.GainGuard(7);
+                return new CombatSkillEffectResolution([]);
+            });
+        var result = new TacticalEnemyTurnDriver(resolver.Object, Mock.Of<IClock>(), []).PlayWhileEnemyHasInitiative(combat);
+        var casts = result.Events.Where(e => e.Kind == TacticalCombatEventDto.SkillKind).ToArray();
+
+        casts.Select(e => e.ActorId).Should().Equal(sentinel.Id.Value, carrier.Id.Value);
+        var immune = casts[0].Impacts.Should().ContainSingle().Which;
+        immune.CombatantId.Should().Be(ally.Id.Value);
+        immune.Effectiveness.Should().Be("Immune");
+        immune.VitalityDelta.Should().Be(0);
+        var hit = casts[1].Impacts.Single(e => e.CombatantId == ally.Id.Value);
+        hit.VitalityDelta.Should().Be(12);
+        hit.Effectiveness.Should().BeNull();
+        hit.AppliedEffects.Should().ContainSingle(e => e.Kind == "DamageOverTime");
+        casts[1].Impacts.Single(e => e.CombatantId == carrier.Id.Value).GuardGranted.Should().Be(7);
     }
 
     private static TacticalCombat CreateCombat(

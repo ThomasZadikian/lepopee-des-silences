@@ -27,7 +27,13 @@ public sealed record TacticalImpactDto(
     /// entrées de journal WeaknessHit/ResistedHit/ImmuneHit (TacticalImpactRecorder.Diff).
     /// Null quand l'effet fut neutre (ni faiblesse, ni résistance, ni immunité).
     /// </summary>
-    string? Effectiveness = null);
+    string? Effectiveness = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int GuardGranted = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalAppliedEffectDto>? AppliedEffects = null);
+
+public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
 
 /// <summary>Une case du trajet, dans l'ordre où elle est foulée.</summary>
 public sealed record TacticalStepDto(int X, int Y);

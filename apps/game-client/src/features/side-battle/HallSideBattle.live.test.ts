@@ -129,15 +129,17 @@ describe('combat de profil dans une traversée', () => {
     poseCue.value = { actor: ally, target: front, action: 'strike', message: 'Élise · frappe' };
     await flushPromises();
     expect(view.get(`.silhouette[class*="${ally}"]`).classes()).toContain('lunging');
-    impactFeedback.value = { id: 1, targets: [
+    impactFeedback.value = { id: 1, actorId: front, label: 'Charge', targets: [
       { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
       { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
     ] };
     await flushPromises();
     expect(view.get('dialog').classes()).toContain('still');
-    expect(view.get(`[data-impact-target="${front}"]`).text()).toBe('−8 PV');
+    expect(view.get(`[data-impact-target="${front}"] .damage`).text()).toBe('−8 PV');
+    expect(view.get(`[data-impact-target="${front}"] .impact-source`).text()).toBe('Charge');
+    expect(view.get(`[data-impact-target="${front}"]`).attributes('data-impact-actor')).toBe(front);
     expect(view.get(`.silhouette[class*="${front}"]`).classes()).toContain('live-recoiling');
-    expect(view.get(`[data-impact-target="${ally}"]`).text()).toBe('+3 PV');
+    expect(view.get(`[data-impact-target="${ally}"] .heal`).text()).toBe('+3 PV');
     impactFeedback.value = null;
     await flushPromises();
     expect(view.find('.live-impact').exists()).toBe(false);

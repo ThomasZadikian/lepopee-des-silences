@@ -299,6 +299,8 @@ export type TacticalImpactDto = {
    * toute réponse serveur antérieure à ce champ.
    */
   guardAbsorbed?: number;
+  guardGranted?: number;
+  appliedEffects?: { key: string; name: string; kind: string }[] | null;
   /**
    * "Weak" | "Resistant" | "Immune" — résultat du système faiblesse/résistance émotionnel
    * (voir DamageCalculator côté serveur). Absent/null quand l'effet fut neutre.

@@ -470,9 +470,11 @@ onBeforeUnmount(() => {
       <template v-if="live?.impactFeedback.value">
         <div v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
           v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
+          :data-impact-actor="live.impactFeedback.value.actorId"
           :style="{ left: `${points[impact.targetId]?.x}%`, top: `${((points[impact.targetId]?.y ?? 0) + (points[impact.targetId]?.feet ?? 0)) / 2}%` }"
           aria-hidden="true">
-          <b v-for="label in impact.labels" :key="label.kind" :class="label.kind">{{ label.text }}</b>
+          <span class="impact-source">{{ live.impactFeedback.value.label }}</span>
+          <b v-for="label in impact.labels" :key="label.kind + label.text" :class="label.kind">{{ label.text }}</b>
         </div>
       </template>
       <div v-if="effect && points[effect.target]" :key="effect.id" class="impact" :class="effect.kind"
@@ -746,6 +748,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
   font-variant-numeric:tabular-nums; color:#fff1b8; }
 .live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
+.impact-source { color:#e0fff8; background:#0a1a29ed; border-radius:4px; padding:2px 6px; font-size:10px }
+.live-impact .status { color:#c6fff0 }
 .live-impact .damage { color:#ffd0c8 }
 .live-impact .heal { color:#9cf4c5 }
 .live-impact :is(.miss,.immune) { color:#e4dcff }

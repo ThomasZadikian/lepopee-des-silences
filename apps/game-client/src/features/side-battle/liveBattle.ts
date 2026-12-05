@@ -1,4 +1,4 @@
-import { computed, shallowRef, watch } from 'vue';
+import { computed, nextTick, shallowRef, watch } from 'vue';
 import {
   isSideCombat, useTacticalCombatStore, type SidePlaybackBatch,
 } from '../combat/stores/useTacticalCombatStore';
@@ -44,14 +44,15 @@ type Announcement = {
   cursor?: number;
 };
 
-type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune';
+type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune' | 'status';
 type ImpactLabel = { kind: ImpactKind; text: string };
 type ImpactFeedback = { targetId: string; labels: ImpactLabel[] };
-const impactReadMs = 720;
-const enemyMenuMs = 300;
-const enemyBrowseMs = 360;
-const enemyLockedMs = 500;
+const impactReadMs = 1400;
+const enemyMenuMs = 600;
+const enemyBrowseMs = 650;
+const enemyLockedMs = 900;
 const castLeadMs = 260;
+const impactGapMs = 160;
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -173,14 +174,25 @@ function eventTarget(event: TacticalCombatEventDto, state: Snapshot): string | u
 // attack's estimated power. Keep separate effects when a single beat hits several
 // units or it resolves a mix of periodic healing and damage.
 function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
-  const targets = new Map<string, { damage: number; heal: number; guard: number; missed: boolean; immune: boolean }>();
+  const targets = new Map<string, {
+    damage: number; heal: number; guard: number; guardGranted: number; missed: boolean; immune: boolean;
+    statuses: Map<string, string>;
+  }>();
   for (const impact of event.impacts) {
-    const entry = targets.get(impact.combatantId) ?? { damage: 0, heal: 0, guard: 0, missed: false, immune: false };
+    const entry = targets.get(impact.combatantId) ?? {
+      damage: 0, heal: 0, guard: 0, guardGranted: 0, missed: false, immune: false, statuses: new Map<string, string>(),
+    };
     entry.damage += Math.max(0, impact.vitalityDelta);
     entry.heal += Math.max(0, -impact.vitalityDelta);
     entry.guard += impact.guardAbsorbed ?? 0;
+    entry.guardGranted += impact.guardGranted ?? 0;
     entry.missed ||= impact.missed;
     entry.immune ||= impact.effectiveness === 'Immune';
+    for (const status of impact.appliedEffects ?? []) {
+      const label = status.kind === 'DamageOverTime' ? 'Dégâts sur la durée'
+        : status.kind === 'HealOverTime' ? 'Soin sur la durée' : status.name;
+      entry.statuses.set(status.key, label);
+    }
     targets.set(impact.combatantId, entry);
   }
   return [...targets].flatMap(([targetId, entry]) => {
@@ -188,8 +200,10 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     if (entry.damage) labels.push({ kind: 'damage', text: `−${entry.damage} PV` });
     if (entry.heal) labels.push({ kind: 'heal', text: `+${entry.heal} PV` });
     if (entry.guard) labels.push({ kind: 'guard', text: `${entry.guard} absorbés` });
+    if (entry.guardGranted) labels.push({ kind: 'guard', text: `+${entry.guardGranted} garde` });
     if (entry.missed) labels.push({ kind: 'miss', text: 'Raté' });
     if (entry.immune) labels.push({ kind: 'immune', text: 'Immunisé' });
+    for (const status of new Set(entry.statuses.values())) labels.push({ kind: 'status', text: status });
     return labels.length ? [{ targetId, labels }] : [];
   });
 }
@@ -201,8 +215,10 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
     lineup.map(unit => {
       const reversed = event.impacts.filter(impact => impact.combatantId === unit.id)
         .reduceRight((hp, impact) => Math.min(unit.maxHp, Math.max(0, hp + impact.vitalityDelta)), unit.hp);
+      const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
+        .reduceRight((before, impact) => Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
       const oldRank = event.kind === 'Move' && unit.id === event.actorId ? rankAt(unit.side, event.path[0]?.x) : undefined;
-      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank };
+      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard };
     }), end.fighters);
   return { ...end, fighters, round: 1 };
 }
@@ -211,9 +227,11 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
   const fighters = snapshot.fighters.map(unit => {
     const hp = event.impacts.filter(impact => impact.combatantId === unit.id)
       .reduce((current, impact) => Math.min(unit.maxHp, Math.max(0, current - impact.vitalityDelta)), unit.hp);
+    const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
+      .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
       ? event.rank ?? rankAt(unit.side, event.path.at(-1)?.x) : undefined;
-    return hp === unit.hp && !rank ? unit : { ...unit, hp, rank: rank ?? unit.rank };
+    return hp === unit.hp && guard === (unit.guard ?? 0) && !rank ? unit : { ...unit, hp, rank: rank ?? unit.rank, guard };
   });
   // This is a playback cursor, never a gameplay actor used to decide legality.
   const cursor = fighters.findIndex(unit => unit.id === event.actorId);
@@ -227,7 +245,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const replay = shallowRef<Snapshot | null>(null);
   const enemyPreview = shallowRef<Announcement | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
-  const impactFeedback = shallowRef<{ id: number; targets: ImpactFeedback[] } | null>(null);
+  const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
   const last = shallowRef<Battle['last']>(null);
   const live = computed(() => runId() && isSideCombat(store.combat) ? store.combat : null);
@@ -268,7 +286,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     }
     void (async () => {
       replay.value = openingSnapshot(batch);
-      for (const event of batch.events) {
+      for (const [index, event] of batch.events.entries()) {
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
@@ -339,17 +357,27 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         replay.value = settleEvent(replay.value, event, batch.after);
 
         if (impacts.length) {
-          impactFeedback.value = { id: ++impactId, targets: impacts };
+          impactFeedback.value = { id: ++impactId, actorId: actor.id, label, targets: impacts };
           if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact' };
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
         const dwellMs = impacts.length ? impactReadMs : enemyActing || motionEnabled() ? actionDuration : 0;
         if (dwellMs) {
+          // Wait from the DOM update, not merely from receipt of the API response.
+          await nextTick();
+          if (cancelled) return;
           await wait(dwellMs);
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = poseCue.value = null;
+        if (impacts.length && index + 1 < batch.events.length) {
+          // One empty beat before opening the next cast, even on the same target.
+          await nextTick();
+          if (cancelled) return;
+          await wait(impactGapMs);
+          if (cancelled) return;
+        }
       }
       replay.value = null;
     })();
