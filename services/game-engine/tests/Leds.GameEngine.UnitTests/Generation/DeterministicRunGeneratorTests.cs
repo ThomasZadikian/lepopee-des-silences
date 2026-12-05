@@ -85,7 +85,6 @@ public sealed class DeterministicRunGeneratorTests
             "seed-developer-island",
             "developer-island");
 
-        room.UsesInfiniteWay.Should().BeTrue();
         room.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
         room.CatalogBinding!.Key.Should().Be("room.developer-island.hub");
         room.CatalogBinding.DisplayName.Should().Be("Île des développeurs");
@@ -142,9 +141,7 @@ public sealed class DeterministicRunGeneratorTests
         var room = await generator.GenerateInitialRoomAsync("seed-jardin-entry");
 
         room.CatalogBinding!.Key.Should().Be("room.jardin");
-        room.UsesInfiniteWay.Should().BeTrue();
-        room.Grid!.Width.Should().Be(11);
-        room.Grid.Height.Should().Be(9);
+        room.AvailableNodes.Should().OnlyContain(node => node.Row == 0 && node.ParentNodeIds.Count == 0);
     }
 
     private static StubCatalogContentGateway GatewayWithPalaisAndDeveloperIsland() => new()
@@ -275,9 +272,7 @@ public sealed class DeterministicRunGeneratorTests
         var room = await generator.GenerateInitialRoomAsync("seed-test-001");
 
         room.Nodes.Select(node => (node.Lane, node.Row)).Distinct().Should().HaveCount(room.Nodes.Count);
-        room.Nodes.Should().OnlyContain(node =>
-            node.Lane >= 0 && node.Lane < room.Grid.Width &&
-            node.Row >= 0 && node.Row < room.Grid.Height);
+        room.Nodes.Should().OnlyContain(node => node.Lane >= 0 && node.Row >= 0);
     }
 
     [Fact]
@@ -307,7 +302,9 @@ public sealed class DeterministicRunGeneratorTests
 
         var nextRoom = await generator.GenerateNextRoomAsync(run);
 
-        nextRoom.UsesInfiniteWay.Should().BeTrue();
+        nextRoom.Depth.Should().Be(1);
+        nextRoom.AvailableNodes.Should().NotBeEmpty().And.OnlyContain(node => node.Row == 0);
+        nextRoom.Nodes.Should().Contain(node => node.EventType == NodeEventType.Exit && node.ParentNodeIds.Count > 0);
     }
 
     [Fact]

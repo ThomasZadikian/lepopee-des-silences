@@ -4,7 +4,7 @@ using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.AbandonRun;
-using Leds.GameEngine.Application.Runs.EnterGridNode;
+using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
 using Leds.GameEngine.Domain.Common;
@@ -343,7 +343,7 @@ public sealed class RunExitDecisionsTests
     }
 
     [Fact]
-    public async Task EnterGridNode_ShouldFail_WhenRunIsSuspended()
+    public async Task SelectNode_ShouldFail_WhenRunIsSuspended()
     {
         var run = CreateRunSuspendedFromSafePoint();
 
@@ -351,10 +351,10 @@ public sealed class RunExitDecisionsTests
         repo.Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var handler = new EnterGridNodeCommandHandler(repo.Object);
+        var handler = new SelectNodeCommandHandler(repo.Object);
 
         var act = () => handler.Handle(
-            new EnterGridNodeCommand(run.Id.Value, Guid.NewGuid()),
+            new SelectNodeCommand(run.Id.Value, Guid.NewGuid()),
             CancellationToken.None);
 
         await act.Should()
@@ -363,7 +363,7 @@ public sealed class RunExitDecisionsTests
     }
 
     [Fact]
-    public async Task EnterGridNode_ShouldFail_WhenRunIsAbandoned()
+    public async Task SelectNode_ShouldFail_WhenRunIsAbandoned()
     {
         var run = TestGameEngineFactory.CreateRun();
         run.Abandon(DateTimeOffset.UtcNow);
@@ -372,10 +372,10 @@ public sealed class RunExitDecisionsTests
         repo.Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var handler = new EnterGridNodeCommandHandler(repo.Object);
+        var handler = new SelectNodeCommandHandler(repo.Object);
 
         var act = () => handler.Handle(
-            new EnterGridNodeCommand(run.Id.Value, Guid.NewGuid()),
+            new SelectNodeCommand(run.Id.Value, Guid.NewGuid()),
             CancellationToken.None);
 
         await act.Should()

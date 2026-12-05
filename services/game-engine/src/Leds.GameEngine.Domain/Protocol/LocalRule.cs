@@ -11,7 +11,7 @@ namespace Leds.GameEngine.Domain.Protocol;
 /// <para>
 /// This is the static/authored definition — condition, messages, consequence ladder. Run-scoped
 /// progress against it (has the party been informed yet, how much severity has accumulated) lives
-/// in the separate <see cref="LocalRuleState"/>, mirroring how <see cref="Npcs.RoomNpc"/> and
+/// in the separate <see cref="LocalRuleState"/>, mirroring how a positioned NPC and
 /// <see cref="Npcs.NpcRelationship"/> split "what's authored" from "what a run has done with it".
 /// </para>
 /// </summary>

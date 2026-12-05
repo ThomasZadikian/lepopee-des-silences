@@ -27,7 +27,7 @@ public enum LocalRuleConsequenceType
     AccessClosure = 4,
 
     /// <summary>Nearby NPCs' awareness radius/vigilance increases — the hook into
-    /// <see cref="Npcs.RoomNpc.RaiseAlert"/>.</summary>
+    /// an alert action.</summary>
     IncreasedSurveillance = 5,
 
     /// <summary>A Veilleur is summoned or moves to intercept.</summary>

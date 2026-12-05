@@ -30,8 +30,7 @@
   --mauve: #c9c2e8;
   --mauve-dim: #b6acdc;
 
-  /* ── Legacy — encore utilisé par les écrans pas encore migrés (Combat tactique, Bestiaire,
-     Sorts) ; à supprimer une fois ces écrans repris. Ne pas utiliser sur un nouvel écran. ── */
+  /* ── Accents de couleur partagés (journal, récompenses et écrans du Palais) ── */
   --gold: oklch(0.862 0.098 86);
   --gold-dim: oklch(0.778 0.094 84);
   --gold-deep: oklch(0.668 0.084 81);
@@ -101,7 +100,4 @@
   --tw-bloom: 1.15;
   --tw-gilt:  1;
 
-  /* Legacy — encore utilisé par le brouillard de guerre de la carte d'exploration (moteur
-     tilecraft, non migré). */
-  --map-fog: linear-gradient(90deg, transparent, oklch(0.20 0.026 270 / 0.55) 38%, oklch(0.17 0.024 270 / 0.84));
 }

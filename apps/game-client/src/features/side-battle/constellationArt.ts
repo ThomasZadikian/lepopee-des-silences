@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { reliefRig, type Joint } from './poses';
 import { profileDesigns } from './figureProfiles';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 type Vec = [number, number, number];
 type Form = 'box' | 'stone' | 'column' | 'cone' | 'rod' | 'arch' | 'ring';

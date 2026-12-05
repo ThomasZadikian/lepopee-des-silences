@@ -1,4 +1,4 @@
-using Leds.GameEngine.Application.Combats.Actions;
+﻿using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Typing;
@@ -524,13 +524,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         foreach (var target in targets)
         {
-            var attackArc = combat is TacticalCombat tactical
-                ? tactical.AttackArcOf(actor.Id.Value, target.Id.Value)
-                : TacticalAttackArc.Face;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
-                actor.HitChanceBonusPercent
-                - target.EffectiveEvasion
-                + AccuracyBonusFor(attackArc));
+                actor.HitChanceBonusPercent - target.EffectiveEvasion);
             var hitRoll = DeterministicCombatRoll.UnitInterval(BuildHitSeed(combat, actor, target, skill));
 
             if (hitRoll >= hitChance)
@@ -557,21 +552,12 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
             var critRoll = DeterministicCombatRoll.UnitInterval(BuildCritSeed(combat, actor, target, skill));
-            var hasHeightAdvantage = combat is TacticalCombat tacticalCombat
-                && tacticalCombat.HasHeightAdvantage(actor.Id.Value, target.Id.Value);
-
-            var basePower = ResolveDamagePower(combat, actor, target, skill, attackArc, hasHeightAdvantage,
+            var basePower = ResolveDamagePower(combat, actor, target, skill,
                 combat is TacticalCombat
                     ? DeterministicCombatRoll.UnitInterval(BuildVariationSeed(combat, actor, target, skill))
                     : 0.5);
 
-            var effectiveCritChance = isFirstHitCritical
-                ? 1.0
-                : Math.Min(
-                    CriticalHitCalibration.MaxCritChance,
-                    critChance
-                    + (hasHeightAdvantage ? 0.04 : 0.0)
-                    + CriticalChanceBonusFor(attackArc));
+            var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
             var outcome = DamageCalculator.Calculate(
                 basePower,
@@ -748,8 +734,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var opposingSide = defeated.Side == CombatantSide.Player ? CombatantSide.Enemy : CombatantSide.Player;
         var nearestTarget = combat.Allies.Concat(combat.Enemies)
             .Where(c => !c.IsDefeated && c.Side == opposingSide)
-            .Where(c => !combat.Battlefield.IsSideBattle
-                || SideBattleTargeting.CanReach(combat, defeated, signatureSkill, c))
+            .Where(c => SideBattleTargeting.CanReach(combat, defeated, signatureSkill, c))
             .OrderBy(c => combat.DistanceBetween(defeated.Id.Value, c.Id.Value))
             .FirstOrDefault();
         if (nearestTarget is null)
@@ -830,11 +815,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         var attackType = PreviewTypeProfile.ResolveAttackType(actor, skill);
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
-        var arc = combat.AttackArcOf(actor.Id.Value, target.Id.Value);
-        var height = combat.HasHeightAdvantage(actor.Id.Value, target.Id.Value);
         // Normal landed hit at the middle of the variation band. No hit/crit/variation
         // seed is evaluated, and no law counter or once-per-combat effect is consumed.
-        var power = ResolveDamagePower(combat, actor, target, skill, arc, height, variationRoll: 0.5);
+        var power = ResolveDamagePower(combat, actor, target, skill, variationRoll: 0.5);
         var outcome = DamageCalculator.Calculate(power, attackType, defender,
             critChance: 0, critRoll: 1, minimumDamage: 0);
         outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
@@ -874,7 +857,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
     private static int ResolveDamagePower(
         ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill,
-        TacticalAttackArc attackArc, bool hasHeightAdvantage, double variationRoll)
+        double variationRoll)
     {
         var basePower = combat is TacticalCombat
             ? TacticalBasePower(actor, target, skill, variationRoll)
@@ -893,9 +876,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 MagicCategoryDamageMultiplier(skill, actor, target)
                 * PhysicalCategoryDamageMultiplier(skill, actor)
                 * FireDamageMultiplier(skill, actor)
-                * DuelDamageAsymmetryMultiplier(combat, skill)
-                * (hasHeightAdvantage ? 1.05 : 1.0)
-                * DamageMultiplierFor(attackArc));
+                * DuelDamageAsymmetryMultiplier(combat, skill));
         }
         return basePower;
     }
@@ -911,27 +892,6 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var defense = isMagic ? target.EffectiveMagicDefense : target.EffectiveDefense;
         return TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense, variationRoll);
     }
-
-    private static int AccuracyBonusFor(TacticalAttackArc arc) => arc switch
-    {
-        TacticalAttackArc.Flank => 10,
-        TacticalAttackArc.Back => 20,
-        _ => 0
-    };
-
-    private static double CriticalChanceBonusFor(TacticalAttackArc arc) => arc switch
-    {
-        TacticalAttackArc.Flank => 0.02,
-        TacticalAttackArc.Back => 0.04,
-        _ => 0.0
-    };
-
-    private static double DamageMultiplierFor(TacticalAttackArc arc) => arc switch
-    {
-        TacticalAttackArc.Flank => 1.05,
-        TacticalAttackArc.Back => 1.10,
-        _ => 1.0
-    };
 
     // Magic-category skills (e.g. Pomenian's "Connaissance académique") are boosted
     // by the caster's magic damage bonus and mitigated by the target's magic damage

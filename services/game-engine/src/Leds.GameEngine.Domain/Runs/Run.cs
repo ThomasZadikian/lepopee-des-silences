@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Dialogue;
@@ -972,7 +972,7 @@ public sealed class Run
         RunMode mode = RunMode.Normal)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
-        ValidateInitialRoom(initialRoom, mode);
+        ValidateInitialRoom(initialRoom);
 
         if (currentHp <= 0)
         {
@@ -1080,7 +1080,7 @@ public sealed class Run
         }
     }
 
-    private static void ValidateInitialRoom(Room initialRoom, RunMode mode)
+    private static void ValidateInitialRoom(Room initialRoom)
     {
         if (initialRoom.Depth != 0)
         {
@@ -1092,11 +1092,7 @@ public sealed class Run
             throw new DomainException("Initial room node depth must be 0.");
         }
 
-        // An authored workshop room can be an exploration-only test. The exit is not
-        // counted as a content node and remains required for this narrow exception.
-        var explorationOnlyPlaytest = mode == RunMode.DeveloperMapPlaytest
-            && initialRoom.Nodes.Any(node => node.EventType == NodeEventType.Exit);
-        if (initialRoom.ContentNodeCount > 30 || (!explorationOnlyPlaytest && initialRoom.ContentNodeCount < 1))
+        if (initialRoom.ContentNodeCount is < 1 or > 30)
         {
             throw new DomainException("A new run must start with a room containing between 1 and 30 nodes.");
         }
@@ -1129,44 +1125,14 @@ public sealed class Run
         ];
     }
 
-    /// <summary>
-    /// "Provoquer le destin" — raises an available combat-flavored node's danger by one
-    /// tier before the player commits to it, in exchange for better rewards. Delegates
-    /// entirely to <see cref="MapNode.RaiseRisk"/> for its guards (combat-flavored,
-    /// still Available, not already Fatal).
-    /// </summary>
-    public void RaiseNodeRisk(Guid nodeId)
-    {
-        EnsureActive();
-
-        CurrentRoom.GetNode(new NodeId(nodeId)).RaiseRisk();
-    }
-
-    /// <summary>
-    /// Room-wide difficulty selector: since combat nodes trigger on contact (no per-node
-    /// confirmation step in grid exploration), this lets the player pick a danger tier once
-    /// for the whole room instead of committing blind to whatever a node's generated tier
-    /// happened to be. Delegates entirely to <see cref="Room.SetDesiredRiskTierForPendingCombatNodes"/>.
-    /// </summary>
-    public void SetRoomDesiredRiskTier(RiskTier tier)
-    {
-        EnsureActive();
-
-        CurrentRoom.SetDesiredRiskTierForPendingCombatNodes(tier);
-    }
-
-    /// <summary>
-    /// Enters the node the party currently stands on within the current grid room. Delegates
-    /// entirely to <see cref="Room.EnterNodeAtPartyPosition"/>.
-    /// </summary>
-    public void EnterGridNode(Guid nodeId)
+    public void SelectNode(Guid nodeId)
     {
         EnsureActive();
 
         var id = new NodeId(nodeId);
-        if (CurrentRoom.UsesInfiniteWay && CurrentRoom.GetNode(id).EventType == NodeEventType.Exit)
+        if (CurrentRoom.GetNode(id).EventType == NodeEventType.Exit)
             throw new DomainException("Utilise la sortie pour passer dans la pièce suivante.");
-        CurrentRoom.EnterNodeAtPartyPosition(id);
+        CurrentRoom.SelectNode(id);
     }
 
     public void ResolveCurrentEvent()
@@ -1215,7 +1181,7 @@ public sealed class Run
 
         _roomSnapshot = CreateSnapshot();
 
-        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
+        CurrentRoom.SelectNode(exitNodeId);
         CurrentRoom.ResolveSelectedNodeEvent();
 
         var previousFloorIndex = FloorIndex;
@@ -1239,18 +1205,6 @@ public sealed class Run
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
-    }
-
-    public void CompleteMapPlaytest(NodeId exitNodeId, DateTimeOffset endedAt)
-    {
-        EnsureActive();
-        if (Mode != RunMode.DeveloperMapPlaytest || HasActiveCombat || HasPendingRewardOffer ||
-            CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
-            throw new DomainException("Le test doit être en exploration pour emprunter cette sortie.");
-
-        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
-        CurrentRoom.ResolveSelectedNodeEvent();
-        CompleteRun(endedAt);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)
@@ -1768,54 +1722,22 @@ public sealed class Run
         return true;
     }
 
-    /// <summary>
-    /// Scatters combat loot (see GroundLootBuilder — a small, secondary pool, independent from
-    /// the curated reward-choice offer) onto the ground at/near the given cell, one item per
-    /// distinct nearby floor cell where possible so multiple pickups don't visually stack.
-    /// Collected automatically by walking over it, exactly like a player-dropped item (see
-    /// MoveParty) — never capacity-checked, matching every other ground item: only converting
-    /// ground to held inventory checks RunItemCapacity.
-    /// </summary>
-    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items, int centerX, int centerY)
+    /// <summary>Add encounter loot to the room and collect it while inventory capacity allows.</summary>
+    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items)
     {
         EnsureActive();
 
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        var candidateCells = new (int X, int Y)[]
-            {
-                (centerX, centerY),
-                (centerX + 1, centerY),
-                (centerX - 1, centerY),
-                (centerX, centerY + 1),
-                (centerX, centerY - 1),
-            }
-            .Where(cell => CurrentRoom.Grid.IsWalkable(cell.X, cell.Y))
-            .ToArray();
-
-        // The combat's own cell is walkable by construction (nodes only ever stand on floor),
-        // so this is only reached if every neighbor happens to be blocked — stack on the
-        // center rather than drop nothing.
-        var fallbackCell = candidateCells.Length > 0 ? candidateCells[0] : (centerX, centerY);
-
-        var cellIndex = 0;
         foreach (var item in items)
         {
-            var (x, y) = cellIndex < candidateCells.Length ? candidateCells[cellIndex] : fallbackCell;
-            item.PlaceOnGround(CurrentRoom.Id.Value, x, y);
+            item.PlaceOnGround(CurrentRoom.Id.Value);
             _runItems.Add(item);
-            if (CurrentRoom.UsesInfiniteWay)
-                TryCollectGroundItem(item);
-            cellIndex++;
+            TryCollectGroundItem(item);
         }
     }
 
     /// <summary>
     /// Resolves the explicit inventory choice made after a ground pickup was blocked.
-    /// The selected held item is left on the exact loot cell and the ground item takes
+    /// The selected held item is left in the current room and the ground item takes
     /// its inventory slot, so the operation never deletes loot or exceeds capacity.
     /// </summary>
     public void SwapGroundItemIntoInventory(RunItemId groundItemId, RunItemId heldItemId)
@@ -1835,11 +1757,8 @@ public sealed class Run
         if (heldItem.IsOnGround)
             throw new DomainException("The selected replacement is not held in the inventory.");
 
-        var groundX = groundItem.GroundX!.Value;
-        var groundY = groundItem.GroundY!.Value;
-
         ConsumeItemGrantModifiers(heldItem.DefinitionKey);
-        heldItem.PlaceOnGround(CurrentRoom.Id.Value, groundX, groundY);
+        heldItem.PlaceOnGround(CurrentRoom.Id.Value);
         groundItem.CollectFromGround();
         ApplyItemGrantModifiers(
             groundItem.EffectType,
@@ -1937,9 +1856,7 @@ public sealed class Run
             tacticalRange: tacticalRange,
             tacticalAreaShape: tacticalAreaShape,
             requiresLineOfSight: requiresLineOfSight,
-            groundRoomId: lastItem.GroundRoomId,
-            groundX: lastItem.GroundX,
-            groundY: lastItem.GroundY);
+            groundRoomId: lastItem.GroundRoomId);
 
         var index = _runItems.FindIndex(i => i.Id == lastItem.Id);
         if (index >= 0)

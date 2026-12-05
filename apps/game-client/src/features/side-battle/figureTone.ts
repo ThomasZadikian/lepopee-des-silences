@@ -1,5 +1,5 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D } from 'three';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 function desaturate(color: Color) {
   const luminance = .2126 * color.r + .7152 * color.g + .0722 * color.b;

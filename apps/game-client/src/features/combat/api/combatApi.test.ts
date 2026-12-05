@@ -18,14 +18,14 @@ describe('combatApi', () => {
   it('sends an explicit vitality-sacrifice confirmation with a tactical skill', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
 
-    await combatApi.useTacticalSkill('run-1', 'skill.ultimate', 4, 2, true);
+    await combatApi.useTacticalSkill('run-1', 'skill.ultimate', 'target-1', true, 'actor-1');
 
     expect(gameEngineApi.post).toHaveBeenCalledWith(
       '/api/v2/runs/run-1/tactical-combat/skill',
       {
         skillKey: 'skill.ultimate',
-        targetX: 4,
-        targetY: 2,
+        targetCombatantId: 'target-1',
+        actorId: 'actor-1',
         confirmVitalitySacrifice: true,
       },
     );
@@ -44,19 +44,28 @@ describe('combatApi', () => {
   it('binds passing and fleeing to the expected actor in real combat', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValue({});
     await combatApi.endTacticalTurn('run-1', 'actor-1');
-    await combatApi.moveTacticalCombatant('run-1', 0, 0, 'actor-1');
+    await combatApi.flee('run-1', 'actor-1');
     expect(gameEngineApi.post).toHaveBeenNthCalledWith(
       1, '/api/v2/runs/run-1/tactical-combat/end-turn?actorId=actor-1', {},
     );
     expect(gameEngineApi.post).toHaveBeenNthCalledWith(
-      2, '/api/v2/runs/run-1/tactical-combat/move', { targetX: 0, targetY: 0, actorId: 'actor-1' },
+      2, '/api/v2/runs/run-1/tactical-combat/flee', { actorId: 'actor-1' },
+    );
+  });
+
+  it('identifies the item’s target by combatant ID, not by position', async () => {
+    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
+    await combatApi.useTacticalItem('run-1', 'vial', 'target-1', 'actor-1');
+    expect(gameEngineApi.post).toHaveBeenCalledWith(
+      '/api/v2/runs/run-1/tactical-combat/item',
+      { itemId: 'vial', targetCombatantId: 'target-1', actorId: 'actor-1' },
     );
   });
 
   it('does not confirm a sacrifice implicitly', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
 
-    await combatApi.useTacticalSkill('run-1', 'skill.basic.strike', 1, 1);
+    await combatApi.useTacticalSkill('run-1', 'skill.basic.strike', 'target-1', false, 'actor-1');
 
     expect(gameEngineApi.post).toHaveBeenCalledWith(
       '/api/v2/runs/run-1/tactical-combat/skill',

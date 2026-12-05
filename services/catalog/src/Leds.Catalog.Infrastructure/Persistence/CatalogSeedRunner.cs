@@ -31,9 +31,8 @@ public sealed partial class CatalogSeedRunner
     /// Authoring convention only, mirrored from the game-engine service's
     /// CombatTime.TicksPerTurn (catalog and game-engine are separate deployables
     /// with no shared assembly for this). "1 tour" in a skill/status duration means
-    /// this many legacy-compatible duration units. The tactical engine converts them
-    /// into activations of the status holder.
-    /// not at all. Keep this value in sync with the game-engine constant by hand.
+    /// this many duration units. The game engine converts them into activations of the
+    /// status holder. Keep this value in sync with the game-engine constant.
     /// </summary>
     private const int TicksPerTurn = 2500;
 
@@ -2284,12 +2283,9 @@ public sealed partial class CatalogSeedRunner
 
     // ──────────────────────────────────────────────────────────────────────────
     //  ENNEMIS CANON — créatures signature tirées de « L'épopée des silences »
-    //  et « Des échos ». Chemin de combat vivant : EnemyDefinition + StatBlock +
-    //  SkillLinks (le modèle EnemyTemplate legacy n'est pas utilisé ici).
-    //  Idempotent par Key ; les stats sont rafraîchies à chaque démarrage.
-    //  NB : pour qu'un ennemi APPARAISSE en combat il devra être référencé par un
-    //  RoomEnemyPool (vague « pièces/pools » à venir). Ici on crée les entrées
-    //  catalogue réelles, déjà invocables par clé (dev tools / boss link).
+    //  et « Des échos ». Chaque définition fournit les statistiques et les liens
+    //  vers les compétences du Catalogue. Le moteur choisit les rencontres à partir
+    //  des liaisons de salles et des critères de compatibilité de ces définitions.
     // ──────────────────────────────────────────────────────────────────────────
     private async Task SeedCanonEnemiesAsync(CancellationToken cancellationToken)
     {
@@ -4364,9 +4360,6 @@ public sealed partial class CatalogSeedRunner
     IReadOnlyList<SkillEffectSpec>? effects = null,
     string category = "Physical",
     bool basePowerIsPercentOfMaxVitality = false,
-    int tacticalRange = 1,
-    string tacticalAreaShape = "Single",
-    bool requiresLineOfSight = false,
     int cooldown = 0,
     bool isUltimate = false,
     string? emotionalRegister = null,
@@ -4383,9 +4376,6 @@ public sealed partial class CatalogSeedRunner
         const string version = "canon-1.0.0";
         var now = DateTime.UtcNow;
         var tacticalContract = CanonicalTacticalSkillContracts.Require(key);
-        tacticalRange = tacticalContract.Range;
-        tacticalAreaShape = tacticalContract.AreaShape;
-        requiresLineOfSight = tacticalContract.RequiresLineOfSight;
         var effectsJson = JsonSerializer.Serialize(effects ?? [], J);
         var allowedArchetypesJson = JsonSerializer.Serialize(allowedArchetypes ?? [], J);
         var existing = await _ctx.SkillDefinitions.FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
@@ -4424,9 +4414,9 @@ public sealed partial class CatalogSeedRunner
             Power = power,
             Accuracy = 100,
             ActionCost = 10,
-            TacticalRange = tacticalRange,
-            TacticalAreaShape = tacticalAreaShape,
-            RequiresLineOfSight = requiresLineOfSight,
+            TacticalRange = tacticalContract.Range,
+            TacticalAreaShape = tacticalContract.AreaShape,
+            RequiresLineOfSight = tacticalContract.RequiresLineOfSight,
             Cooldown = cooldown,
             IsUltimate = isUltimate,
             EmotionalRegister = canonicalEmotionalRegister,
@@ -5499,9 +5489,8 @@ public sealed partial class CatalogSeedRunner
     // RunModifierType.ItemNodeRerollCharge — a free reroll of the pending item-node reward
     // offer, see Run.TryConsumeItemNodeRerollCharge and RerollItemRewardOfferCommandHandler
     // on the game-engine side), and — added this pass — "Édit des Portes Ouvertes"
-    // (law.portes-ouvertes, RunModifierType.UpcomingRoomNamesRevealEnabled). Descoped from
-    // "révèle tout le layout de l'étage" (the full grid/node architecture) to revealing the
-    // upcoming rooms' NAMES only: rooms are still generated lazily one at a time, but a
+    // (law.portes-ouvertes, RunModifierType.UpcomingRoomNamesRevealEnabled), which reveals
+    // the names of upcoming rooms. Rooms are generated on demand, but a
     // room's catalog *identity* for the rest of the floor is already fully deterministic
     // from (seed, catalog room graph, visited room keys) — see
     // IRunGenerator.PreviewUpcomingRoomNamesAsync / GetUpcomingRoomsQuery on the
@@ -6450,13 +6439,8 @@ public sealed partial class CatalogSeedRunner
     // Crée à la fois l'EnemyDefinition (IsBoss) + StatBlock + le RoomBossDefinition.
     private async Task SeedCanonBossesAsync(CancellationToken cancellationToken)
     {
-        // Every room type generates a RoomBoss node in its final row (see MapRoomGenerator),
-        // so every room type MUST have a RoomBossDefinition or run/room generation throws
-        // ("No boss profile found for room type '<X>'"). Only Antechamber/Rupture had canon
-        // bosses assigned; Threshold/Memory/Silence/Fear/Forest had none at all, which broke
-        // room generation for those types outright. Each existing boss now also covers one of
-        // the previously-uncovered room types (first entry in `roomTypes` is the original,
-        // unchanged assignment — kept first so its RoomBossDefinition key stays stable).
+        // RoomBossDefinitions supply boss encounters for the exploration graph.
+        // Keep the first entry in roomTypes stable: it owns the unsuffixed definition key.
         // enemyKey, bossKey, name, desc, roomTypes, danger, difficulty, vit, atk, def, guard, speed, skillKey
         // Defense authored at roughly the same order of magnitude as Attack (harmonized
         // ×3 pass) so it carries real weight in the Attack/Defense damage ratio once both

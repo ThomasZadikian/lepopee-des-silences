@@ -8,13 +8,7 @@ namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 /// <summary>
 /// Mesure ce qu'une compétence a réellement fait, par différence d'état.
 /// </summary>
-/// <remarks>
-/// Le noyau de résolution est partagé avec l'ATB et ne rend pas de compte chiffré : il applique
-/// dégâts, soins, statuts et Lois, puis renvoie des lignes de journal. Plutôt que de le forcer à
-/// tenir une comptabilité dont l'ATB n'a pas besoin, on relève la vitalité avant et après —
-/// c'est le même procédé que <c>CombatMetricsCalculator</c> côté ATB, et il capte du même coup
-/// tout ce qu'une Loi aurait ajouté en chemin.
-/// </remarks>
+/// <remarks>The event ledger reports applied resource and status changes, not raw predictions.</remarks>
 public static class TacticalImpactRecorder
 {
     public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard,
@@ -53,7 +47,6 @@ public static class TacticalImpactRecorder
     public static IReadOnlyList<TacticalImpactDto> Diff(
         IReadOnlyList<Snapshot> before,
         IReadOnlyCollection<Combatant> targets,
-        Domain.Combats.Tactical.TacticalCombat combat,
         IReadOnlyCollection<CombatLogEntryDto>? logEntries = null)
     {
         var missedIds = logEntries is null
@@ -105,10 +98,8 @@ public static class TacticalImpactRecorder
                 && guardGranted == 0 && applied.Length == 0)
                 continue;
 
-            var position = combat.PositionOf(snapshot.CombatantId);
-
             impacts.Add(new TacticalImpactDto(
-                snapshot.CombatantId, position.X, position.Y, delta, newlyDefeated, missed, guardAbsorbed,
+                snapshot.CombatantId, delta, newlyDefeated, missed, guardAbsorbed,
                 effectiveness, guardGranted, applied.Length > 0 ? applied : null));
         }
 
@@ -121,7 +112,6 @@ public static class TacticalImpactRecorder
         var events = new List<TacticalCombatEventDto>();
         foreach (var activation in combat.ActivationStatusTicks)
         {
-            var position = combat.PositionOf(activation.CombatantId);
             var impacts = activation.Ticks
                 .Where(tick => !tick.Expired && ((tick.AppliedAmount ?? tick.Amount) > 0 || tick.GuardAbsorbed > 0)
                     && tick.Kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)
@@ -129,7 +119,7 @@ public static class TacticalImpactRecorder
                 {
                     var amount = tick.AppliedAmount ?? tick.Amount;
                     return new TacticalImpactDto(
-                        activation.CombatantId, position.X, position.Y,
+                        activation.CombatantId,
                         tick.Kind == StatusEffectKind.DamageOverTime ? amount : -amount,
                         Defeated: tick.CausedDefeat,
                         GuardAbsorbed: tick.GuardAbsorbed,
@@ -139,7 +129,7 @@ public static class TacticalImpactRecorder
                 .ToArray();
 
             if (impacts.Length > 0)
-                events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, position, impacts));
+                events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts));
         }
         return events;
     }

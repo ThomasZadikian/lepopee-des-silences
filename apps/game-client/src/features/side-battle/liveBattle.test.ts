@@ -17,7 +17,7 @@ import { liveCommands, useLiveSideBattle } from './liveBattle';
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
   effectType: 'Damage', manaCost: 0, chargeCost: 0, basePower: 5, tags: [], category: 'Physical',
-  emotionalRegister: 'Neutral', tacticalRange: 1, tacticalAreaShape: 'Single', requiresLineOfSight: true,
+  emotionalRegister: 'Neutral', tacticalAreaShape: 'Single',
   cooldown: 0, isUltimate: false, legalTargetIds: ['e1'],
 };
 const surge: CombatantSkillRuntimeDto = {
@@ -25,11 +25,11 @@ const surge: CombatantSkillRuntimeDto = {
 };
 const potion: CombatUsableItemDto = {
   itemId: 'vial', definitionKey: 'restore', displayName: 'Fiole', effectType: 'Heal', effectAmount: 4, quantity: 1,
-  targetingType: 'DefeatedAlly', tacticalRange: 1, tacticalAreaShape: 'Single', requiresLineOfSight: false,
+  targetingType: 'DefeatedAlly', tacticalAreaShape: 'Single',
   legalTargetIds: ['ally2'],
 };
 
-function unit(id: string, side: 'Player' | 'Enemy', rank: NonNullable<TacticalCombatantRuntimeDto['rank']>, slot: number, x: number, hp = 10): TacticalCombatantRuntimeDto {
+function unit(id: string, side: 'Player' | 'Enemy', rank: NonNullable<TacticalCombatantRuntimeDto['rank']>, slot: number, hp = 10): TacticalCombatantRuntimeDto {
   return {
     combatant: {
       id, sourceKey: id, displayName: id, archetype: 'fixture', side,
@@ -37,26 +37,24 @@ function unit(id: string, side: 'Player' | 'Enemy', rank: NonNullable<TacticalCo
       guard: 0, mana: 2, maxMana: 4, charge: 0, naturalEmotionalRegister: 'Neutral',
       effectiveAttackRegister: 'Neutral', incomingAffinities: [], skills: id === 'ally1' ? [attack, surge] : [],
     },
-    rank, slot, x, y: slot, hasMoved: false, hasActed: false, movementBudget: 0,
-    facing: side === 'Player' ? 'East' : 'West', skillCooldowns: {},
+    rank, slot, hasActed: false, skillCooldowns: {},
   };
 }
 function state(status: TacticalCombatRuntimeDto['status'] = 'Active'): TacticalCombatRuntimeDto {
   return {
-    id: 'fight', mode: 'side', status, activeCombatantId: status === 'Active' ? 'ally1' : null,
+    id: 'fight', status, activeCombatantId: status === 'Active' ? 'ally1' : null,
     roundNumber: 1, initiativeOrder: ['ally1', 'e1', 'ally2', 'e2'],
-    battlefield: { width: 7, height: 4, elevation: [], walkable: [], floor: [] },
-    allies: [unit('ally1', 'Player', 'back', 0, 1), unit('ally2', 'Player', 'middle', 1, 2, 0)],
-    enemies: [unit('e1', 'Enemy', 'front', 0, 4), unit('e2', 'Enemy', 'back', 1, 6)],
-    escape: { x: 0, y: 0 }, usableBattleItems: [potion], usedOnceSkillKeys: [],
+    allies: [unit('ally1', 'Player', 'back', 0), unit('ally2', 'Player', 'middle', 1, 0)],
+    enemies: [unit('e1', 'Enemy', 'front', 0), unit('e2', 'Enemy', 'back', 1)],
+    canFlee: true, usableBattleItems: [potion], usedOnceSkillKeys: [],
     riskTier: 'Tendu',
   };
 }
 const response = (combat: TacticalCombatRuntimeDto, events: TacticalCombatEventDto[] = []): TacticalCombatResponse =>
   ({ run: {}, combat, logEntries: [], events });
 const event = (changes: Partial<TacticalCombatEventDto>): TacticalCombatEventDto => ({
-  kind: 'Skill', actorId: 'e1', actorName: 'e1', path: [],
-  skillKey: 'claw', skillName: 'Griffe', targetX: 1, targetY: 0, impacts: [], telegraphCells: null, ...changes,
+  kind: 'Skill', actorId: 'e1', actorName: 'e1',
+  skillKey: 'claw', skillName: 'Griffe', targetId: 'ally1', impacts: [], ...changes,
 });
 
 describe('adaptateur du combat de profil en jeu', () => {
@@ -118,9 +116,9 @@ describe('adaptateur du combat de profil en jeu', () => {
     await ui.apply('skill:surge', 'e2');
     expect(skill).not.toHaveBeenCalled();
     await ui.apply('skill:surge', 'e2', true);
-    expect(skill).toHaveBeenCalledWith('run', 'surge', 6, 1, true, 'ally1');
+    expect(skill).toHaveBeenCalledWith('run', 'surge', 'e2', true, 'ally1');
     await ui.apply('item:vial', 'ally2');
-    expect(item).toHaveBeenCalledWith('run', 'vial', 2, 1, 'ally2', 'ally1');
+    expect(item).toHaveBeenCalledWith('run', 'vial', 'ally2', 'ally1');
   });
 
   it('blocks unavailable commands without calling the game API', async () => {
@@ -132,16 +130,16 @@ describe('adaptateur du combat de profil en jeu', () => {
       { ...attack, key: 'charge', chargeCost: 1 }, { ...attack, key: 'unlisted', legalTargetIds: null },
     ];
     actor.skillCooldowns = { cooldown: 2 };
-    actor.hasMoved = true;
+    actor.hasActed = true;
     snapshot.usedOnceSkillKeys = ['once'];
     snapshot.usableBattleItems = [{ ...potion, quantity: 0 }];
-    snapshot.escape = null;
+    snapshot.canFlee = false;
     store.setCombat(snapshot);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     const skill = vi.spyOn(combatApi, 'useTacticalSkill');
     const item = vi.spyOn(combatApi, 'useTacticalItem');
     const move = vi.spyOn(combatApi, 'moveTacticalRank');
-    const escape = vi.spyOn(combatApi, 'moveTacticalCombatant');
+    const escape = vi.spyOn(combatApi, 'flee');
     const commands = Object.fromEntries(ui.commands.value.map(command => [command.key, command]));
     for (const key of ['skill:cooldown', 'skill:once', 'skill:charge', 'item:vial', 'move']) {
       expect(commands[key]).toMatchObject({ disabled: true });
@@ -172,7 +170,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value).toBeNull();
     expect(ui.busy.value).toBe(false);
     await ui.apply('skill:strike', 'e1');
-    expect(handler).toHaveBeenNthCalledWith(2, 'run', 'strike', 4, 0, false, 'ally1');
+    expect(handler).toHaveBeenNthCalledWith(2, 'run', 'strike', 'e1', false, 'ally1');
     expect(ui.error.value).toBeNull();
     expect(ui.battle.value.round).toBe(2);
   });
@@ -180,10 +178,10 @@ describe('adaptateur du combat de profil en jeu', () => {
   it('settles an escape with no playback events, without leaving the battle busy or actionable', async () => {
     const store = useTacticalCombatStore();
     const escaped = state('Escaped');
-    const handler = vi.spyOn(combatApi, 'moveTacticalCombatant').mockResolvedValue({
+    const handler = vi.spyOn(combatApi, 'flee').mockResolvedValue({
       ...response(escaped),
       logEntries: [{
-        occurredAtUtc: '2026-07-14T12:00:00Z', type: 'ActionAccepted', message: 'Le groupe bat en retraite.',
+        occurredAtUtc: '2026-07-14T12:00:00Z', type: 'ActionAccepted', message: 'Le groupe se retire du combat.',
         actorId: 'ally1', skillKey: null, targetIds: [],
       }],
     });
@@ -191,10 +189,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(state());
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     await ui.apply('flee');
-    expect(handler).toHaveBeenCalledWith('run', 0, 0, 'ally1');
+    expect(handler).toHaveBeenCalledWith('run', 'ally1');
     expect(ui.terminal.value).toBe('Escaped');
     expect(ui.commands.value).toEqual([]);
-    expect(ui.battle.value.last?.message).toContain('bat en retraite');
+    expect(ui.battle.value.last?.message).toContain('se retire du combat');
     expect(ui.busy.value).toBe(false);
     expect(ui.enemyPreview.value).toBeNull();
     expect(ui.impactFeedback.value).toBeNull();
@@ -207,8 +205,8 @@ describe('adaptateur du combat de profil en jeu', () => {
     const store = useTacticalCombatStore();
     const before = state();
     const after = state('Failed');
-    after.allies[0] = unit('ally1', 'Player', 'back', 0, 1, 0);
-    const skill = event({ impacts: [{ combatantId: 'ally1', x: 1, y: 0, vitalityDelta: 10, defeated: true, missed: false }] });
+    after.allies[0] = unit('ally1', 'Player', 'back', 0, 0);
+    const skill = event({ impacts: [{ combatantId: 'ally1', vitalityDelta: 10, defeated: true, missed: false }] });
     vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [skill]));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
@@ -260,7 +258,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await ui.apply('skill:map');
     await ui.apply('skill:self');
     expect(skill.mock.calls).toEqual([
-      ['run', 'map', 1, 0, false, 'ally1'], ['run', 'self', 1, 0, false, 'ally1'],
+      ['run', 'map', 'ally1', false, 'ally1'], ['run', 'self', 'ally1', false, 'ally1'],
     ]);
   });
 
@@ -271,14 +269,13 @@ describe('adaptateur du combat de profil en jeu', () => {
     const target = saved.allies[0]!;
     const enemy = saved.enemies[1]!;
     target.combatant.currentVitality = 6;
-    enemy.x = 5;
     enemy.rank = 'middle';
     store.setCombat(saved);
     const events = [
-      event({ kind: 'Move', actorId: 'e2', path: [{x: 6, y: 1}, {x: 5, y: 1}], rank: 'middle' }),
+      event({ kind: 'Move', actorId: 'e2', previousRank: 'back', rank: 'middle' }),
       event({ impacts: [
-        { combatantId: 'e1', x: 4, y: 0, vitalityDelta: 0, defeated: false, missed: false },
-        { combatantId: 'ally1', x: 1, y: 0, vitalityDelta: 4, defeated: false, missed: false },
+        { combatantId: 'e1', vitalityDelta: 0, defeated: false, missed: false },
+        { combatantId: 'ally1', vitalityDelta: 4, defeated: false, missed: false },
       ] }),
     ];
     await store.playOpening(events, saved);
@@ -341,7 +338,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     after.allies[0]!.combatant.currentVitality = 5;
     const hit = (actorId: string, skillName: string, lost: number) => event({
       actorId, skillName,
-      impacts: [{ combatantId: 'ally1', x: 1, y: 0, vitalityDelta: lost, defeated: false, missed: false }],
+      impacts: [{ combatantId: 'ally1', vitalityDelta: lost, defeated: false, missed: false }],
     });
     vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
       hit('e1', 'Griffe', 2), hit('e2', 'Crocs', 3),
@@ -393,7 +390,7 @@ describe('adaptateur du combat de profil en jeu', () => {
       snapshot.enemies[0]!.combatant.displayName = 'Sentinelle du Seuil';
       snapshot.enemies[1]!.combatant.displayName = 'Porteur de Plateau';
     }
-    const target = { combatantId: 'ally1', x: 1, y: 0, defeated: false, missed: false };
+    const target = { combatantId: 'ally1', defeated: false, missed: false };
     vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
       event({ actorName: 'Sentinelle du Seuil', skillName: 'Injonction du seuil',
         impacts: [{ ...target, vitalityDelta: 0, effectiveness: 'Immune' }] }),
@@ -455,16 +452,16 @@ describe('adaptateur du combat de profil en jeu', () => {
     const before = state();
     const after = state();
     after.enemies[0]!.combatant.currentVitality = 6;
-    after.allies[1] = unit('ally2', 'Player', 'middle', 1, 2, 4);
+    after.allies[1] = unit('ally2', 'Player', 'middle', 1, 4);
     const impacts = [
-      { combatantId: 'e1', x: 4, y: 0, vitalityDelta: 4, defeated: false, missed: false, guardAbsorbed: 3 },
-      { combatantId: 'e2', x: 6, y: 1, vitalityDelta: 0, defeated: false, missed: true, guardGranted: 8 },
-      { combatantId: 'ally2', x: 2, y: 1, vitalityDelta: -4, defeated: false, missed: false,
+      { combatantId: 'e1', vitalityDelta: 4, defeated: false, missed: false, guardAbsorbed: 3 },
+      { combatantId: 'e2', vitalityDelta: 0, defeated: false, missed: true, guardGranted: 8 },
+      { combatantId: 'ally2', vitalityDelta: -4, defeated: false, missed: false,
         appliedEffects: [{ key: 'poison', name: 'Tasse retournée', kind: 'DamageOverTime' }] },
-      { combatantId: 'ally1', x: 1, y: 0, vitalityDelta: 0, defeated: false, missed: false, effectiveness: 'Immune' as const },
+      { combatantId: 'ally1', vitalityDelta: 0, defeated: false, missed: false, effectiveness: 'Immune' as const },
     ];
     vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
-      event({ actorId: 'ally1', skillKey: 'strike', skillName: 'Frappe', targetX: 4, targetY: 0, impacts }),
+      event({ actorId: 'ally1', skillKey: 'strike', skillName: 'Frappe', targetId: 'e1', impacts }),
     ]));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
@@ -492,10 +489,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const defeated = state('Failed');
-    defeated.allies[0] = unit('ally1', 'Player', 'back', 0, 1, 0);
+    defeated.allies[0] = unit('ally1', 'Player', 'back', 0, 0);
     store.setCombat(defeated);
     await store.playOpening([event({
-      impacts: [{ combatantId: 'ally1', x: 1, y: 0, vitalityDelta: 7, defeated: true, missed: false }],
+      impacts: [{ combatantId: 'ally1', vitalityDelta: 7, defeated: true, missed: false }],
     })], defeated);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     expect(ui.battle.value.fighters[0]?.hp).toBe(7);
@@ -518,15 +515,15 @@ describe('adaptateur du combat de profil en jeu', () => {
     const after = state();
     after.enemies[0]!.combatant.currentVitality = 6;
     after.enemies[0]!.combatant.guard = 3;
-    after.enemies[1] = unit('e2', 'Enemy', 'middle', 1, 5);
-    const impact = { combatantId: 'e1', x: 4, y: 0, vitalityDelta: 0, defeated: false, missed: false };
+    after.enemies[1] = unit('e2', 'Enemy', 'middle', 1);
+    const impact = { combatantId: 'e1', vitalityDelta: 0, defeated: false, missed: false };
     const events = [
-      event({ skillName: 'Garde', targetX: 4, impacts: [{ ...impact, guardGranted: 8 }] }),
-      event({ kind: 'Tick', skillName: null, targetX: 4, impacts: [
+      event({ skillName: 'Garde', targetId: 'e1', impacts: [{ ...impact, guardGranted: 8 }] }),
+      event({ kind: 'Tick', skillName: null, targetId: 'e1', impacts: [
         { ...impact, vitalityDelta: 2 }, { ...impact, vitalityDelta: -1 },
       ] }),
-      event({ kind: 'Move', actorId: 'e2', path: [{x: 6, y: 1}, {x: 5, y: 1}] }),
-      event({ actorId: 'e2', skillName: 'Riposte', targetX: 4, impacts: [
+      event({ kind: 'Move', actorId: 'e2', previousRank: 'back', rank: 'middle' }),
+      event({ actorId: 'e2', skillName: 'Riposte', targetId: 'e1', impacts: [
         { ...impact, vitalityDelta: 3, guardAbsorbed: 5, effectiveness: 'Resistant' },
       ] }),
     ];
@@ -577,7 +574,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const store = useTacticalCombatStore();
     const saved = state();
     saved.activeCombatantId = 'ally2';
-    saved.allies[1] = unit('ally2', 'Player', 'middle', 1, 2, 7);
+    saved.allies[1] = unit('ally2', 'Player', 'middle', 1, 7);
     store.setCombat(saved);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     const restored = ui.battle.value;

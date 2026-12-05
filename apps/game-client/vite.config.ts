@@ -25,8 +25,6 @@ export default defineConfig({
         // Canvas renderers and route composition roots are integration surfaces. Their
         // behaviour is exercised by component/Playwright tests; counting every draw branch
         // in the unit gate would reward brittle canvas mocks instead of domain assertions.
-        'src/features/combat/components/TacticalCombatScene.vue',
-        'src/features/palace-map/composables/sorts.ts',
         'src/pages/RunPage.vue',
       ],
       thresholds: {

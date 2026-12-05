@@ -6,25 +6,25 @@ public static class SideBattleTargeting
     public static IEnumerable<Combatant> LegalCenters(
         TacticalCombat combat, Combatant actor, CombatantSkill skill)
     {
-        if (skill.TargetingType == "Self" || TacticalSkillProfile.For(skill).AreaShape == TacticalAreaShape.Map)
+        if (skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map)
             return [actor];
 
-        var hostile = TacticalTargeting.IsHostile(skill.TargetingType);
+        var hostile = IsHostile(skill.TargetingType);
         return combat.Allies.Concat(combat.Enemies)
             .Where(other => !other.IsDefeated && ((actor.Side != other.Side) == hostile))
             .Where(other => CanReach(combat, actor, skill, other))
-            .OrderBy(other => combat.PositionOf(other.Id.Value).Y);
+            .OrderBy(other => combat.PositionOf(other.Id.Value).Slot);
     }
 
     public static IReadOnlyCollection<Combatant> ResolveTargets(
-        TacticalCombat combat, Combatant actor, CombatantSkill skill, GridPosition destination)
+        TacticalCombat combat, Combatant actor, CombatantSkill skill, Guid? targetId)
     {
         var centers = LegalCenters(combat, actor, skill).ToList();
-        var target = centers.FirstOrDefault(other => combat.PositionOf(other.Id.Value) == destination);
+        var target = centers.FirstOrDefault(other => other.Id.Value == targetId);
         if (target is null)
             return [];
 
-        var shape = TacticalSkillProfile.For(skill).AreaShape;
+        var shape = skill.TacticalAreaShape;
         if (shape == TacticalAreaShape.Map)
         {
             return combat.Allies.Concat(combat.Enemies)
@@ -39,6 +39,15 @@ public static class SideBattleTargeting
         // area effect hits someone a physical attack cannot reach from the source rank.
         return InRankArea(combat, target, centers, shape);
     }
+
+    public static bool IsHostile(string targetingType) =>
+        targetingType switch
+        {
+            "SingleEnemy" or "AllEnemies" => true,
+            "Self" or "SingleAlly" or "AllAllies" => false,
+            _ => throw new Leds.GameEngine.Domain.Common.DomainException(
+                $"Unsupported targeting type: {targetingType}.")
+        };
 
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         actor.Side == target.Side

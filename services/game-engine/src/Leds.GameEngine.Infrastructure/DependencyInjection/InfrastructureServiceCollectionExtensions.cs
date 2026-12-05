@@ -155,8 +155,6 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton<ICombatantTypeProfileProvider, EmotionalTypeProfileProvider>();
         services.AddSingleton<ICombatSkillEffectResolver, CombatSkillEffectResolver>();
-        services.AddSingleton<Leds.GameEngine.Application.Combats.EnemyTurns.Ai.IEnemyActionPlanner,
-            Leds.GameEngine.Application.Combats.EnemyTurns.Ai.UtilityEnemyActionPlanner>();
         RegisterCanonBossBehaviors(services);
         services.AddSingleton<IEncounterCompositionPolicy, EncounterCompositionPolicy>();
         services.AddSingleton<IEncounterEnemySelector, DeterministicEncounterEnemySelector>();

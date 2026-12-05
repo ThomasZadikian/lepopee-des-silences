@@ -5,7 +5,7 @@ import { journalEvent } from './battleJournal';
 
 const sample: TacticalCombatEventDto = {
   kind: 'Skill', actorId: 'caster', actorName: 'Éclat', skillKey: 'skill', skillName: 'Vague',
-  path: [], targetX: 4, targetY: 0, impacts: [], telegraphCells: null,
+  targetId: 'center', impacts: [],
 };
 const [base] = makeBattleFixture().fighters;
 const fighters = [
@@ -17,8 +17,8 @@ const fighters = [
 describe('journal détaillé', () => {
   it('groups a spell’s actual results by target and distinguishes matching names', () => {
     const entry = journalEvent({ ...sample, impacts: [
-      { combatantId: 'center', x: 4, y: 0, vitalityDelta: 0, missed: false, defeated: false, effectiveness: 'Immune' },
-      { combatantId: 'zone', x: 4, y: 1, vitalityDelta: 12, missed: false, defeated: false,
+      { combatantId: 'center', vitalityDelta: 0, missed: false, defeated: false, effectiveness: 'Immune' },
+      { combatantId: 'zone', vitalityDelta: 12, missed: false, defeated: false,
         effectiveness: 'Weak', guardAbsorbed: 3, appliedEffects: [{ key: 'p', name: 'Venin', kind: 'DamageOverTime' }] },
     ] }, fighters, 'Vague', 'center');
     expect(entry).toMatchObject({
@@ -32,7 +32,7 @@ describe('journal détaillé', () => {
   });
   it('attributes a periodic effect to its recorded source, not its recipient', () => {
     const entry = journalEvent({ ...sample, kind: 'Tick', actorId: 'center', impacts: [
-      { combatantId: 'center', x: 4, y: 0, vitalityDelta: 5, missed: false, defeated: true,
+      { combatantId: 'center', vitalityDelta: 5, missed: false, defeated: true,
         periodicEffect: { name: 'Venin', sourceIds: ['caster'] } },
     ] }, fighters, 'Effet en cours', 'center');
     expect(entry).toMatchObject({

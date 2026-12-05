@@ -26,12 +26,7 @@ const radarValues = computed(() => {
       <small>Définies par le personnage, son équipement et les effets de Run.</small>
     </header>
 
-    <div class="cst-tactical-resources">
-      <div class="cst-resource">
-        <span class="es-label">Déplacement</span>
-        <strong>{{ character.stats.movement ?? 4 }}</strong>
-        <small>Base tactique, modifiée par l’équipement et les statuts.</small>
-      </div>
+    <div class="cst-battle-resources">
       <div class="cst-resource">
         <span class="es-label">Charge</span>
         <strong>0 / 5</strong>
@@ -123,9 +118,8 @@ const radarValues = computed(() => {
   align-items: start;
 }
 
-.cst-tactical-resources {
+.cst-battle-resources {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 

@@ -34,9 +34,7 @@ public sealed class RunItem
         int tacticalRange,
         string tacticalAreaShape,
         bool requiresLineOfSight,
-        Guid? groundRoomId,
-        int? groundX,
-        int? groundY)
+        Guid? groundRoomId)
     {
         Id = id;
         DefinitionKey = definitionKey;
@@ -68,8 +66,6 @@ public sealed class RunItem
             : tacticalAreaShape.Trim();
         RequiresLineOfSight = requiresLineOfSight;
         GroundRoomId = groundRoomId;
-        GroundX = groundX;
-        GroundY = groundY;
     }
 
     public RunItemId Id { get; }
@@ -103,9 +99,7 @@ public sealed class RunItem
     public string TacticalAreaShape { get; }
     public bool RequiresLineOfSight { get; }
     public Guid? GroundRoomId { get; private set; }
-    public int? GroundX { get; private set; }
-    public int? GroundY { get; private set; }
-    public bool IsOnGround => GroundRoomId.HasValue && GroundX.HasValue && GroundY.HasValue;
+    public bool IsOnGround => GroundRoomId.HasValue;
 
     public static RunItem Create(
         string definitionKey,
@@ -162,9 +156,7 @@ public sealed class RunItem
             tacticalRange: 4,
             tacticalAreaShape: "Single",
             requiresLineOfSight: false,
-            groundRoomId: null,
-            groundX: null,
-            groundY: null);
+            groundRoomId: null);
     }
 
     public static RunItem Rehydrate(
@@ -195,9 +187,7 @@ public sealed class RunItem
         int tacticalRange = 1,
         string tacticalAreaShape = "Single",
         bool requiresLineOfSight = false,
-        Guid? groundRoomId = null,
-        int? groundX = null,
-        int? groundY = null)
+        Guid? groundRoomId = null)
     {
         return new RunItem(
             id, definitionKey, displayName, description,
@@ -206,7 +196,7 @@ public sealed class RunItem
             maxStack, effectSummary, isUsableInCombat, isUsableOutsideCombat,
             sourceRewardOptionId, isContainer, containerCapacity, isLiquid, containedLiquidDefinitionKey,
             tacticalRange, tacticalAreaShape, requiresLineOfSight,
-            groundRoomId, groundX, groundY);
+            groundRoomId);
     }
 
     public void AddQuantity(int amount)
@@ -280,23 +270,17 @@ public sealed class RunItem
         && Quantity > 0
         && IsBattleItem;
 
-    public void PlaceOnGround(Guid roomId, int x, int y)
+    public void PlaceOnGround(Guid roomId)
     {
         if (roomId == Guid.Empty)
             throw new DomainException("Ground item room is required.");
-        if (x < 0 || y < 0)
-            throw new DomainException("Ground item coordinates cannot be negative.");
 
         GroundRoomId = roomId;
-        GroundX = x;
-        GroundY = y;
     }
 
     public void CollectFromGround()
     {
         GroundRoomId = null;
-        GroundX = null;
-        GroundY = null;
     }
 
     private static bool IsStackableType(RunItemType type) => type is

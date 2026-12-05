@@ -25,9 +25,7 @@ public sealed class RoomLocalRuleStateTests
 
         return Room.Create(
             depth: 0, RoomType.Threshold, PalaceRoomState.Neutral, "Threshold",
-            CreateBossProfile(), [bossNode],
-            gridWidth: 10, gridHeight: 10, movementBudget, startX: 0, startY: 0,
-            layoutTemplateKey: "test-rule-v1", layoutTemplateVersion: "1.0.0");
+            CreateBossProfile(), [bossNode]);
     }
 
     [Fact]

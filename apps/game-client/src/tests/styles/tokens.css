@@ -97,7 +97,6 @@
   /* indirections nocturnes (utilisées par ThresholdPage et PalaceMap) */
   --seuil-arch-wash:   radial-gradient(120% 72% at 50% 18%, oklch(0.62 0.12 268 / 0.30), transparent 66%);
   --seuil-arch-shadow: inset 0 0 120px oklch(0.55 0.10 270 / 0.22);
-  --map-fog:           linear-gradient(90deg, transparent, oklch(0.20 0.026 270 / 0.55) 38%, oklch(0.17 0.024 270 / 0.84));
 }
 
 [data-mood="mauve"] {
@@ -121,7 +120,6 @@
   --line-strong: oklch(0.85 0.060 320 / 0.36);
   --wash-frost:  oklch(0.78 0.12 300 / 0.26);
   --seuil-arch-wash: radial-gradient(120% 72% at 50% 18%, oklch(0.60 0.13 300 / 0.32), transparent 66%);
-  --map-fog: linear-gradient(90deg, transparent, oklch(0.21 0.030 316 / 0.55) 38%, oklch(0.18 0.028 316 / 0.84));
 }
 
 /* mood : Sève — nuit froide qui tire vers le vert-de-gris pastel */
@@ -148,7 +146,6 @@
   --wash-frost:  oklch(0.78 0.11 200 / 0.26);
   --wash-sap:    oklch(0.80 0.11 168 / 0.22);
   --seuil-arch-wash: radial-gradient(120% 72% at 50% 18%, oklch(0.60 0.12 200 / 0.32), transparent 66%);
-  --map-fog: linear-gradient(90deg, transparent, oklch(0.21 0.028 212 / 0.55) 38%, oklch(0.18 0.026 212 / 0.84));
 }
 
 /* mood : Palais — l'intérieur vivant de la machine à vapeur : cuivre, ambre, sang, cristal */
@@ -186,5 +183,4 @@
   --line-strong: oklch(0.82 0.07 76 / 0.34);
   --card-soft:  oklch(0.255 0.024 62 / 0.66);
   --seuil-arch-wash: radial-gradient(120% 72% at 50% 18%, oklch(0.62 0.14 60 / 0.30), transparent 66%);
-  --map-fog: linear-gradient(90deg, transparent, oklch(0.19 0.022 58 / 0.55) 38%, oklch(0.16 0.020 56 / 0.84));
 }

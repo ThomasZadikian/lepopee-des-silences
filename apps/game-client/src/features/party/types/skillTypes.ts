@@ -25,9 +25,7 @@ export type SkillDefinitionView = {
   basePowerIsPercentOfMaxVitality: boolean;
   effects: SkillEffectView[];
   acquisitionHints: string[];
-  tacticalRange?: number;
   tacticalAreaShape?: 'Single' | 'Cross' | 'Diamond' | 'Map';
-  requiresLineOfSight?: boolean;
   cooldown?: number;
   isUltimate?: boolean;
   /** Catalog-authored register. Neutral is explicit and is never inferred from keys or tags. */

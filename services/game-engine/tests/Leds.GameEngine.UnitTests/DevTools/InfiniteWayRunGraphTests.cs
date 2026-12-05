@@ -22,15 +22,13 @@ public sealed class InfiniteWayRunGraphTests
         foreach (var successorType in new[] { firstSuccessorType, secondSuccessorType })
         {
             var room = Create();
-            Assert.True(room.UsesInfiniteWay);
             Assert.Equal(6, room.AvailableNodes.Count);
-            var arenaStart = (room.Grid.PartyX, room.Grid.PartyY);
             var opening = room.AvailableNodes.Single(node => node.EventType == entranceType);
             var later = room.Nodes.First(node => node.Row == 1);
-            Assert.Throws<DomainException>(() => room.EnterNodeAtPartyPosition(later.Id));
-            room.EnterNodeAtPartyPosition(opening.Id);
+            Assert.Throws<DomainException>(() => room.SelectNode(later.Id));
+            room.SelectNode(opening.Id);
+            Assert.Equal(opening.Id, room.CurrentNodeId);
             Assert.Empty(room.AvailableNodes);
-            Assert.Equal(arenaStart, (room.Grid.PartyX, room.Grid.PartyY));
             room.ResolveSelectedNodeEvent();
             room.ReturnToExploration();
 
@@ -39,9 +37,9 @@ public sealed class InfiniteWayRunGraphTests
             Assert.Contains(room.AvailableNodes, node => node.EventType == secondSuccessorType);
             Assert.All(room.AvailableNodes, child => Assert.Contains(opening.Id, child.ParentNodeIds));
             var portal = room.Nodes.Single(n => n.EventType == NodeEventType.Exit);
-            Assert.Throws<DomainException>(() => room.EnterNodeAtPartyPosition(portal.Id));
+            Assert.Throws<DomainException>(() => room.SelectNode(portal.Id));
 
-            room.EnterNodeAtPartyPosition(room.AvailableNodes.Single(node => node.EventType == successorType).Id);
+            room.SelectNode(room.AvailableNodes.Single(node => node.EventType == successorType).Id);
             room.ResolveSelectedNodeEvent();
             room.ReturnToExploration();
             Assert.Equal(2, room.AvailableNodes.Count);
@@ -67,7 +65,7 @@ public sealed class InfiniteWayRunGraphTests
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
-    public void ScopePreservesOtherRoomsAndDeveloperIslandAndAllowsDepthBeyondTheOldGrid(
+    public void GraphSupportsOtherRoomsAndDeveloperIslandBeyondDepthTen(
         bool isHall, bool training)
     {
         var room = Create(14, isHall, training);
@@ -75,22 +73,21 @@ public sealed class InfiniteWayRunGraphTests
         var expectedNodes = isHall ? 15 : 13;
         Assert.Equal(14, room.Depth);
         Assert.Equal(expectedNodes, room.Nodes.Count);
-        Assert.Equal(expectedNodes, room.VisibleNodes.Count);
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);
         Assert.Contains(room.Nodes, n => n.EventType == NodeEventType.Combat);
         if (training)
             Assert.Equal(NodeEventType.Combat, room.AvailableNodes.MinBy(node => node.Lane)!.EventType);
 
         var open = room.AvailableNodes.First();
-        room.EnterNodeAtPartyPosition(open.Id);
+        room.SelectNode(open.Id);
         room.ResetProgress();
-        Assert.Null(room.CurrentGridNodeId);
+        Assert.Null(room.CurrentNodeId);
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);
     }
 
     private static void SelectFirst(Room room)
     {
-        room.EnterNodeAtPartyPosition(room.AvailableNodes.First().Id);
+        room.SelectNode(room.AvailableNodes.First().Id);
         room.ResolveSelectedNodeEvent();
         room.ReturnToExploration();
     }

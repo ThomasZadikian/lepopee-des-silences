@@ -169,37 +169,24 @@ public sealed class EfRunRepositoryCombatTests : IDisposable
             roomType: RoomType.Memory,
             theme: "Test Room",
             bossProfile: bossProfile,
-            nodes: [node1, node2, node3, node4, node5, node6, bossNode],
-            gridWidth: 5,
-            gridHeight: 5,
-            movementBudget: 10,
-            startX: 0,
-            startY: 0,
-            layoutTemplateKey: "test-grid-v1",
-            layoutTemplateVersion: "1.0.0");
+            nodes: [node1, node2, node3, node4, node5, node6, bossNode]);
 
-        var run = Run.StartNew(Guid.NewGuid(), "test-seed", "1.0.0", "1.0.0", room, DateTimeOffset.UtcNow,
+        var run = Run.StartNew(Guid.NewGuid(), "test-seed", Room.InfiniteWayLayout, "1.0.0", room, DateTimeOffset.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.IntegrationTests.Common.TestEmotionalAffinityMatrix.Create());
 
-        var battlefield = TacticalBattlefield.Rehydrate(
-            4, 2,
-            Enumerable.Repeat(0, 8).ToArray(),
-            Enumerable.Repeat(true, 8).ToArray(),
-            Enumerable.Repeat(true, 8).ToArray());
-
-        var allyPosition = new GridPosition(0, 0);
-        var enemyPosition = new GridPosition(3, 0);
+        var allyPosition = new SideBattlePosition(SideBattleRank.Front, 0);
+        var enemyPosition = new SideBattlePosition(SideBattleRank.Front, 0);
         var combat = TacticalCombat.Create(
             CombatId.New(),
             run.Id,
             room.Id,
             node1.Id,
-            battlefield,
             [(ally, allyPosition)],
             [(enemy, enemyPosition)],
             DateTime.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.IntegrationTests.Common.TestEmotionalAffinityMatrix.Create());
 
+        run.SelectNode(node1.Id.Value);
         run.StartTacticalCombat(combat);
 
         return run;

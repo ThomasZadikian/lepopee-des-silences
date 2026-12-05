@@ -9,40 +9,28 @@ using Leds.GameEngine.Infrastructure.Persistence.Entities;
 
 namespace Leds.GameEngine.Infrastructure.Persistence.Mappers;
 
-/// <summary>
-/// Aller-retour d'un combat tactique avec sa table.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Format CSV plutôt que tables jointes, par cohérence avec <c>RoomGrid</c> côté exploration :
-/// un combat est toujours chargé en entier avec son agrégat, jamais interrogé par morceaux.
-/// </para>
-/// </remarks>
+/// <summary>Persists the authoritative formation and turn state in the existing save schema.</summary>
 public static class TacticalCombatPersistenceMapper
 {
+    // Infinite Way 0.1 used (-1,-1) to distinguish formation battles from old grid fights.
+    // Coordinate-shaped columns stay a wire encoding only: domain and API use ranks and unit IDs.
+    private const int FormationOrigin = -1;
+
+    public static bool IsFormation(CombatEntity entity) =>
+        entity.TacticalOriginX == FormationOrigin && entity.TacticalOriginY == FormationOrigin;
+
+    private static int EncodeRank(CombatantSide side, SideBattleRank rank) =>
+        side == CombatantSide.Player ? 3 - (int)rank : 4 + (int)rank;
+
+    private static SideBattleRank DecodeRank(CombatantSide side, int value)
+    {
+        var rank = (SideBattleRank)(side == CombatantSide.Player ? 3 - value : value - 4);
+        return Enum.IsDefined(rank) ? rank : throw new InvalidOperationException("Invalid formation rank in combat save.");
+    }
+
     public static CombatEntity ToEntity(TacticalCombat combat, Guid runId)
     {
         ArgumentNullException.ThrowIfNull(combat);
-
-        var field = combat.Battlefield;
-        var elevation = new List<string>(field.Width * field.Height);
-        var walkable = new List<string>(field.Width * field.Height);
-        var floor = new List<string>(field.Width * field.Height);
-
-        for (var y = 0; y < field.Height; y++)
-        {
-            for (var x = 0; x < field.Width; x++)
-            {
-                var cell = new GridPosition(x, y);
-                var isWalkable = field.IsWalkable(cell);
-                walkable.Add(isWalkable ? "1" : "0");
-                floor.Add(field.IsFloor(cell) ? "1" : "0");
-                // Hors du praticable, l'élévation n'est pas définie : on écrit un 0 neutre, que
-                // la relecture ne réintroduira jamais comme du sol (c'est walkable qui tranche).
-                elevation.Add((isWalkable ? field.ElevationAt(cell) : 0)
-                    .ToString(CultureInfo.InvariantCulture));
-            }
-        }
 
         return new CombatEntity
         {
@@ -78,13 +66,8 @@ public static class TacticalCombatPersistenceMapper
             CreatedAtUtc = combat.CreatedAtUtc,
             UpdatedAtUtc = DateTime.UtcNow,
 
-            TacticalWidth = field.Width,
-            TacticalHeight = field.Height,
-            TacticalOriginX = field.OriginX,
-            TacticalOriginY = field.OriginY,
-            TacticalElevationCsv = string.Join(',', elevation),
-            TacticalWalkableCsv = string.Join(',', walkable),
-            TacticalFloorCsv = string.Join(',', floor),
+            TacticalOriginX = FormationOrigin,
+            TacticalOriginY = FormationOrigin,
             TacticalRoundNumber = combat.RoundNumber,
             TacticalActiveIndex = combat.InitiativeOrder.Count == 0
                 ? 0
@@ -92,20 +75,23 @@ public static class TacticalCombatPersistenceMapper
                     .ToList()
                     .IndexOf(combat.ActiveCombatantId ?? Guid.Empty)),
             TacticalInitiativeOrderCsv = string.Join(';', combat.InitiativeOrder),
-            TacticalPositionsCsv = string.Join(';', combat.Positions
-                .Select(p => $"{p.Key}:{p.Value.X},{p.Value.Y},{combat.FacingOf(p.Key)}")),
+            TacticalPositionsCsv = string.Join(';', combat.Allies.Concat(combat.Enemies).Select(c =>
+            {
+                var position = combat.PositionOf(c.Id.Value);
+                return FormattableString.Invariant($"{c.Id.Value}:{EncodeRank(c.Side, position.Rank)},{position.Slot}");
+            })),
             TacticalTurnStatesCsv = string.Join(';', combat.Allies.Concat(combat.Enemies)
                 .Select(c =>
                 {
                     var turn = combat.TurnStateOf(c.Id.Value);
-                    return $"{c.Id.Value}:{(turn.HasMoved ? 1 : 0)},{(turn.HasActed ? 1 : 0)}";
+                    return $"{c.Id.Value}:0,{(turn.HasActed ? 1 : 0)}";
                 })),
             TacticalUsedOnceSkillKeysCsv = string.Join(';', combat.UsedOnceSkillKeys),
             TacticalSkillCooldownsCsv = string.Join(';', combat.Allies.Concat(combat.Enemies)
                 .SelectMany(c => combat.CooldownsOf(c.Id.Value)
                     .Select(pair => $"{c.Id.Value}:{pair.Key},{pair.Value}"))),
-            TacticalEscapeX = combat.EscapePosition?.X,
-            TacticalEscapeY = combat.EscapePosition?.Y,
+            TacticalEscapeX = combat.FleePermitted ? 0 : null,
+            TacticalEscapeY = combat.FleePermitted ? 0 : null,
             TacticalRiskTier = combat.RiskTier.ToString(),
             TacticalEquippedItemsCsv = string.Join(';', combat.EquippedItemKeys
                 .Where(pair => pair.Value.Count > 0)
@@ -130,27 +116,8 @@ public static class TacticalCombatPersistenceMapper
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        var width = entity.TacticalWidth
-            ?? throw new InvalidOperationException(
-                $"Combat '{entity.Id}' is marked tactical but carries no battlefield width.");
-        var height = entity.TacticalHeight
-            ?? throw new InvalidOperationException(
-                $"Combat '{entity.Id}' is marked tactical but carries no battlefield height.");
-
-        var elevation = ParseIntCsv(entity.TacticalElevationCsv, width * height);
-        var walkable = ParseIntCsv(entity.TacticalWalkableCsv, width * height)
-            .Select(v => v != 0)
-            .ToArray();
-
-        // `TacticalFloorCsv` est arrivé après les premières colonnes tactiques : absent, la
-        // reconstruction retombe sur « praticable = dans la salle ».
-        var floor = string.IsNullOrWhiteSpace(entity.TacticalFloorCsv)
-            ? null
-            : ParseIntCsv(entity.TacticalFloorCsv, width * height).Select(v => v != 0).ToArray();
-
-        var battlefield = TacticalBattlefield.Rehydrate(
-            width, height, elevation, walkable, floor,
-            entity.TacticalOriginX, entity.TacticalOriginY);
+        if (!IsFormation(entity))
+            throw new InvalidOperationException($"Combat '{entity.Id}' does not use the Infinite Way formation format.");
 
         var combatants = entity.Combatants.Select(CombatPersistenceMapper.ToDomain).ToList();
 
@@ -172,10 +139,9 @@ public static class TacticalCombatPersistenceMapper
             new RunId(entity.RunId),
             new RoomId(entity.RoomId),
             new NodeId(entity.NodeId),
-            battlefield,
             allies,
             enemies,
-            ParsePositions(entity.TacticalPositionsCsv),
+            ParsePositions(entity.TacticalPositionsCsv, combatants),
             ParseTurnStates(entity.TacticalTurnStatesCsv),
             ParseGuidList(entity.TacticalInitiativeOrderCsv),
             entity.TacticalActiveIndex ?? 0,
@@ -197,11 +163,8 @@ public static class TacticalCombatPersistenceMapper
             entity.HasFirstHitLanded,
             entity.CurrentTick,
             ParseStringList(entity.TacticalUsedOnceSkillKeysCsv),
-            ParseFacings(entity.TacticalPositionsCsv),
             ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv),
-            entity.TacticalEscapeX.HasValue && entity.TacticalEscapeY.HasValue
-                ? new GridPosition(entity.TacticalEscapeX.Value, entity.TacticalEscapeY.Value)
-                : null,
+            entity.TacticalEscapeX.HasValue && entity.TacticalEscapeY.HasValue,
             string.IsNullOrWhiteSpace(entity.TacticalRiskTier)
                 ? RiskTier.Calme
                 : Enum.Parse<RiskTier>(entity.TacticalRiskTier),
@@ -217,23 +180,6 @@ public static class TacticalCombatPersistenceMapper
             emotionalAffinityMatrix);
     }
 
-    private static int[] ParseIntCsv(string? csv, int expectedLength)
-    {
-        if (string.IsNullOrWhiteSpace(csv))
-            return new int[expectedLength];
-
-        var values = csv
-            .Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(v => int.Parse(v, CultureInfo.InvariantCulture))
-            .ToArray();
-
-        if (values.Length != expectedLength)
-            throw new InvalidOperationException(
-                $"Expected {expectedLength} tactical grid values but read {values.Length}.");
-
-        return values;
-    }
-
     private static List<Guid> ParseGuidList(string? csv) =>
         string.IsNullOrWhiteSpace(csv)
             ? []
@@ -244,44 +190,25 @@ public static class TacticalCombatPersistenceMapper
             ? []
             : [.. csv.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
-    private static Dictionary<Guid, GridPosition> ParsePositions(string? csv)
+    private static Dictionary<Guid, SideBattlePosition> ParsePositions(
+        string? csv, IReadOnlyCollection<Combatant> combatants)
     {
-        var positions = new Dictionary<Guid, GridPosition>();
-
+        var positions = new Dictionary<Guid, SideBattlePosition>();
         if (string.IsNullOrWhiteSpace(csv))
             return positions;
 
-        foreach (var entry in csv.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var separator = entry.IndexOf(':');
-            var id = Guid.Parse(entry[..separator]);
-            var coordinates = entry[(separator + 1)..].Split(',');
-
-            positions[id] = new GridPosition(
-                int.Parse(coordinates[0], CultureInfo.InvariantCulture),
-                int.Parse(coordinates[1], CultureInfo.InvariantCulture));
-        }
-
-        return positions;
-    }
-
-    private static Dictionary<Guid, TacticalFacing> ParseFacings(string? csv)
-    {
-        var facings = new Dictionary<Guid, TacticalFacing>();
-        if (string.IsNullOrWhiteSpace(csv))
-            return facings;
-
+        var sides = combatants.ToDictionary(c => c.Id.Value, c => c.Side);
         foreach (var entry in csv.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var separator = entry.IndexOf(':');
             var id = Guid.Parse(entry[..separator]);
             var values = entry[(separator + 1)..].Split(',');
-            facings[id] = values.Length >= 3
-                ? Enum.Parse<TacticalFacing>(values[2])
-                : TacticalFacing.South;
+            positions[id] = new SideBattlePosition(
+                DecodeRank(sides[id], int.Parse(values[0], CultureInfo.InvariantCulture)),
+                int.Parse(values[1], CultureInfo.InvariantCulture));
         }
 
-        return facings;
+        return positions;
     }
 
     private static Dictionary<(Guid CombatantId, string SkillKey), int> ParseSkillCooldowns(
@@ -373,7 +300,6 @@ public static class TacticalCombatPersistenceMapper
             var flags = entry[(separator + 1)..].Split(',');
 
             states[id] = new TacticalCombat.TacticalTurnState(
-                HasMoved: flags[0] == "1",
                 HasActed: flags[1] == "1");
         }
 

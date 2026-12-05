@@ -48,8 +48,8 @@ public sealed class TacticalChargeRulesCoverageTests
             actor,
             [actor],
             [
-                new TacticalImpactDto(missingId, 0, 0, 8, false),
-                new TacticalImpactDto(Guid.NewGuid(), 0, 0, -25, true),
+                new TacticalImpactDto(missingId, 8, false),
+                new TacticalImpactDto(Guid.NewGuid(), -25, true),
             ]);
 
         actor.Charge.Should().Be(0.7m);
@@ -60,7 +60,7 @@ public sealed class TacticalChargeRulesCoverageTests
     {
         var actor = Combatant.CreateAlly("player.self", "Porteur", "Hero", 100);
         var impacts = Enumerable.Range(0, 12)
-            .Select(_ => new TacticalImpactDto(Guid.NewGuid(), 0, 0, -1, true))
+            .Select(_ => new TacticalImpactDto(Guid.NewGuid(), -1, true))
             .ToArray();
 
         TacticalChargeRules.AwardUsefulAction(actor, [actor], impacts);
@@ -69,5 +69,5 @@ public sealed class TacticalChargeRulesCoverageTests
     }
 
     private static TacticalImpactDto Impact(Combatant combatant, int vitalityDelta, bool defeated = false) =>
-        new(combatant.Id.Value, 0, 0, vitalityDelta, defeated);
+        new(combatant.Id.Value, vitalityDelta, defeated);
 }

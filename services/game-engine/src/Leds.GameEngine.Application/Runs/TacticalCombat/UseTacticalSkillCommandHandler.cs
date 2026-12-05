@@ -18,15 +18,7 @@ using MediatR;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 
-/// <summary>
-/// Fait agir le combattant actif. Le noyau de résolution est <b>exactement celui de l'ATB</b> :
-/// dégâts, statuts, DoT et Lois passent par <see cref="ICombatSkillEffectResolver"/>, qui ne
-/// connaît que <see cref="ICombatContext"/> et ignore tout de l'ordonnancement.
-/// </summary>
-/// <remarks>
-/// Ce que ce handler ajoute par-dessus, et que l'ATB n'a pas : la portée, la ligne de vue et la
-/// zone d'effet. C'est là, et seulement là, que le positionnement entre en jeu.
-/// </remarks>
+/// <summary>Validates an allied skill against the formations, then resolves and advances the turn.</summary>
 public sealed class UseTacticalSkillCommandHandler
     : IRequestHandler<UseTacticalSkillCommand, TacticalCombatResponse>
 {
@@ -69,8 +61,7 @@ public sealed class UseTacticalSkillCommandHandler
             .FirstOrDefault(c => c.Id.Value == actorId)
             ?? throw new DomainException($"Combatant '{actorId}' is not part of this combat.");
 
-        if (combat.Battlefield.IsSideBattle
-            && (actor.Side != CombatantSide.Player || (request.ActorId is { } expected && expected != actorId)))
+        if (actor.Side != CombatantSide.Player || (request.ActorId is { } expected && expected != actorId))
             throw new ConflictException("Ce combattant n’a plus la main.");
 
         if (combat.TurnStateOf(actorId).HasActed)
@@ -128,55 +119,13 @@ public sealed class UseTacticalSkillCommandHandler
                 + $"{vitalityCost} Vitalité pour remplacer {missingMana} Mana manquante.");
         }
 
-        var origin = combat.PositionOf(actorId);
-        var tactical = TacticalSkillProfile.For(skill);
-        var effectiveRange = actor.HasTacticalSlow
-            ? Math.Max(1, tactical.Range / 2)
-            : tactical.Range;
-        var requestedTarget = new GridPosition(request.TargetX, request.TargetY);
-        var intendedTarget = skill.TargetingType == "Self" || tactical.AreaShape == TacticalAreaShape.Map
-            ? origin
-            : requestedTarget;
+        var target = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
+            ? actorId
+            : request.TargetCombatantId;
+        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, target);
 
-        if (tactical.OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
-            throw new ConflictException($"« {skill.DisplayName} » a déjà été utilisé dans ce combat.");
-
-        var sideBattle = combat.Battlefield.IsSideBattle;
-        if (!sideBattle && !TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                intendedTarget,
-                effectiveRange,
-                tactical.RequiresLineOfSight))
-        {
-            throw new ConflictException(
-                $"La case ({intendedTarget.X}, {intendedTarget.Y}) est hors de portée de « {skill.DisplayName} ».");
-        }
-
-        var shape = tactical.AreaShape;
-        var hostile = TacticalTargeting.IsHostile(skill.TargetingType);
-        var interceptor = !sideBattle && tactical.RequiresLineOfSight && shape != TacticalAreaShape.Map
-            ? TacticalTargeting.FindInterceptor(combat, origin, intendedTarget)
-            : null;
-        var target = interceptor is null
-            ? intendedTarget
-            : combat.PositionOf(interceptor.Id.Value);
-
-        var affectedCells = sideBattle || shape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, target, shape);
-
-        var targets = sideBattle
-            ? SideBattleTargeting.ResolveTargets(combat, actor, skill, target).ToList()
-            : TacticalTargeting.ResolveTargets(combat, affectedCells, actor.Side, hostile, shape).ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-
-        if (targets.Count == 0)
+        if (target is null || targets.Count == 0)
             throw new ConflictException("Aucune cible valide dans la zone visée.");
-
-        combat.OrientToward(actorId, target);
 
         // Relevé avant résolution : le noyau partagé n'annonce pas ses chiffres, on les mesure.
         var before = TacticalImpactRecorder.Capture(targets);
@@ -187,63 +136,28 @@ public sealed class UseTacticalSkillCommandHandler
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
 
-        foreach (var affected in targets)
-        {
-            var facingTarget = interceptor is not null && affected.Id == interceptor.Id
-                ? origin
-                : shape == TacticalAreaShape.Single ? origin : target;
-            combat.OrientToward(affected.Id.Value, facingTarget);
-        }
-
-        var impacts = TacticalImpactRecorder.Diff(before, targets, combat, resolution.LogEntries);
+        var impacts = TacticalImpactRecorder.Diff(before, targets, resolution.LogEntries);
         TacticalChargeRules.AwardUsefulAction(actor, targets, impacts);
         events.Add(TacticalCombatEventDto.Skill(
             actorId,
             actor.DisplayName,
             skill.Key,
             skill.DisplayName,
-            target,
+            target.Value,
             impacts));
 
         if (combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
-            var mirrorHostile = TacticalTargeting.IsHostile(skill.TargetingType);
-            var mirrorTargets = (mirrorHostile
-                    ? combat.Allies.Where(candidate => !candidate.IsDefeated)
-                        .OrderBy(candidate => combat.DistanceBetween(
-                            mirror.Id.Value,
-                            candidate.Id.Value))
-                        .ThenBy(candidate => candidate.Id.Value)
-                        .Take(1)
-                    : [mirror])
-                .ToList();
+            var center = SideBattleTargeting.LegalCenters(combat, mirror, skill)
+                .OrderBy(candidate => combat.DistanceBetween(mirror.Id.Value, candidate.Id.Value))
+                .ThenBy(candidate => candidate.Id.Value)
+                .FirstOrDefault();
+            var mirrorTargets = SideBattleTargeting.ResolveTargets(combat, mirror, skill, center?.Id.Value);
 
-            if (tactical.AreaShape == TacticalAreaShape.Map)
+            if (center is not null && mirrorTargets.Count > 0)
             {
-                mirrorTargets = combat.Allies.Concat(combat.Enemies)
-                    .Where(candidate => !candidate.IsDefeated)
-                    .ToList();
-            }
-
-            if (sideBattle)
-            {
-                var center = SideBattleTargeting.LegalCenters(combat, mirror, skill)
-                    .OrderBy(candidate => combat.DistanceBetween(mirror.Id.Value, candidate.Id.Value))
-                    .ThenBy(candidate => candidate.Id.Value)
-                    .FirstOrDefault();
-                mirrorTargets = center is null
-                    ? []
-                    : [.. SideBattleTargeting.ResolveTargets(combat, mirror, skill, combat.PositionOf(center.Id.Value))];
-            }
-
-            if (mirrorTargets.Count > 0)
-            {
-                var mirrorTarget = tactical.AreaShape == TacticalAreaShape.Map
-                    ? combat.PositionOf(mirror.Id.Value)
-                    : combat.PositionOf(mirrorTargets[0].Id.Value);
                 var mirrorBefore = TacticalImpactRecorder.Capture(mirrorTargets);
-                combat.OrientToward(mirror.Id.Value, mirrorTarget);
                 var mirrorResolution = _effectResolver.Resolve(
                     combat,
                     mirror,
@@ -252,7 +166,6 @@ public sealed class UseTacticalSkillCommandHandler
                 var mirrorImpacts = TacticalImpactRecorder.Diff(
                     mirrorBefore,
                     mirrorTargets,
-                    combat,
                     mirrorResolution.LogEntries);
                 logEntries.Add(new CombatLogEntryDto(
                     _clock.UtcNow.UtcDateTime,
@@ -267,22 +180,16 @@ public sealed class UseTacticalSkillCommandHandler
                     mirror.DisplayName,
                     skill.Key,
                     skill.DisplayName,
-                    mirrorTarget,
+                    skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
                     mirrorImpacts));
             }
         }
 
-        if (tactical.OncePerCombat)
-            combat.MarkOnceSkillUsed(skill.Key);
-
         combat.MarkActiveCombatantActed(skill);
 
-        if (sideBattle)
-        {
-            var following = SideBattleTurn.Apply(combat, _enemyTurns);
-            logEntries.AddRange(following.LogEntries);
-            events.AddRange(following.Events);
-        }
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        logEntries.AddRange(following.LogEntries);
+        events.AddRange(following.Events);
 
         var rewardOffer = await SettleAsync(run, combat, cancellationToken);
 
@@ -308,16 +215,7 @@ public sealed class UseTacticalSkillCommandHandler
             events);
     }
 
-    /// <summary>
-    /// Reporte l'état du protagoniste dans la run, puis applique l'issue du combat s'il vient
-    /// de s'achever.
-    /// </summary>
-    /// <remarks>
-    /// Sans cet appel, un combat tactique gagné laissait la run figée : le statut de l'agrégat
-    /// passait bien à « Completed », mais rien ne créait l'offre de récompense ni ne rendait la
-    /// main à l'exploration. C'est exactement ce que fait la pile ATB après chaque action ; le
-    /// service de résolution est commun aux deux depuis qu'il prend un `ICombatContext`.
-    /// </remarks>
+    /// <summary>Copies protagonist resources back into the run and settles any terminal outcome.</summary>
     private async Task<RewardOffer?> SettleAsync(
         Run run,
         Domain.Combats.Tactical.TacticalCombat combat,

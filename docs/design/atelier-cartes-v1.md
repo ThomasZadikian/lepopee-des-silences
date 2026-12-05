@@ -1,5 +1,7 @@
 # Atelier de terrains tactiques
 
+> Archive : ce document décrit un système retiré. Voir le [guide Infinite Way 0.1](infinite-way.md) pour le jeu actuel.
+
 ## Entrer dans l’atelier
 
 Sur une installation de développement, démarrer le client Vite avec

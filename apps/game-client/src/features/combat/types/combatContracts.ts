@@ -44,10 +44,8 @@ export type CombatantSkillRuntimeDto = {
   category: SkillCategory;
   /** The skill's OWN "élément" — null for basic attacks / untyped skills. */
   emotionalRegister: EmotionalRegisterCode;
-  /** Server-owned tactical contract. The client must not infer these values independently. */
-  tacticalRange: number;
+  /** Zone (cible, rang, rangs voisins ou arène). */
   tacticalAreaShape: TacticalAreaShape;
-  requiresLineOfSight: boolean;
   cooldown: number;
   isUltimate: boolean;
   /** Cost after the active combatant's equipment and statuses have been applied. */
@@ -140,29 +138,10 @@ export type CombatUsableItemDto = {
   legalTargetIds?: string[] | null;
   targetPreviews?: TacticalTargetPreviewDto[] | null;
   targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies';
-  tacticalRange: number;
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';
-  requiresLineOfSight: boolean;
 };
 
 export type CombatStatus = 'Active' | 'Completed' | 'Failed' | 'Escaped';
-
-export type CombatRuntimeDto = {
-  id: string;
-  status: CombatStatus;
-  turnNumber: number;
-  currentTick?: number;
-  activeCombatantId: string | null;
-  allies: CombatantRuntimeDto[];
-  enemies: CombatantRuntimeDto[];
-  usableBattleItems: CombatUsableItemDto[];
-};
-
-export type CombatEncounterDraftDto = {
-  encounterTemplateKey: string;
-  allies: { sourceKey: string; displayName: string; archetype: string }[];
-  enemies: { sourceKey: string; displayName: string; archetype: string }[];
-};
 
 export type LogEntryType =
   | 'ActionAccepted'
@@ -192,89 +171,28 @@ export type CombatLogEntryDto = {
   targetIds: string[];
 };
 
-export type UseCombatSkillRequest = {
-  actorId: string;
-  skillKey: string;
-  targetIds: string[];
-};
-
-export type UseCombatSkillResponse = {
-  combatId: string;
-  actorId: string;
-  skillKey: string;
-  targetIds: string[];
-  accepted: boolean;
-  message: string | null;
-  combat: CombatRuntimeDto;
-  logEntries: CombatLogEntryDto[];
-  combatCompleted: boolean;
-  combatFailed: boolean;
-  canProgressRun: boolean;
-  runStatus: 'Active' | 'Failed';
-};
-
-export type UseItemInCombatResponse = {
-  combatId: string;
-  actorId: string;
-  skillKey: string;
-  targetIds: string[];
-  accepted: boolean;
-  message: string | null;
-  combat: CombatRuntimeDto;
-  logEntries: CombatLogEntryDto[];
-  combatCompleted: boolean;
-  combatFailed: boolean;
-  canProgressRun: boolean;
-  runStatus: string;
-};
-// ─── Combat tactique ────────────────────────────────────────────────────────
-//
-// Le runtime tactique expose le terrain, les positions et l'ordre d'initiative
-// annoncé à l'avance.
-
-/** Le terrain de combat : la salle d'exploration vidée de ses nœuds. */
-export type TacticalBattlefieldDto = {
-  width: number;
-  height: number;
-  /** Élévations, à plat, rangées en row-major (`y * width + x`). */
-  elevation: number[];
-  /** Praticabilité, même indexation. Une case fausse porte un obstacle ou est hors salle. */
-  walkable: boolean[];
-  /** La case appartient-elle à la salle ? C'est elle qui distingue un obstacle du vide. */
-  floor: boolean[];
-};
-
 export type TacticalCombatantRuntimeDto = {
   combatant: CombatantRuntimeDto;
-  rank?: SideCombatRank | null;
-  slot?: number | null;
-  x: number;
-  y: number;
-  /** Les deux sont indépendants : renoncer à l'un ne pénalise pas l'autre. */
-  hasMoved: boolean;
+  rank: SideCombatRank;
+  slot: number;
   hasActed: boolean;
-  /** Nombre de cases atteignables ce tour, à terrain plat. */
-  movementBudget: number;
-  facing: 'North' | 'East' | 'South' | 'West';
   /** Remaining owner activations before each skill can be used again. */
   skillCooldowns: Record<string, number>;
 };
 
 export type TacticalCombatRuntimeDto = {
   id: string;
-  mode?: 'side' | 'tactical' | null;
   status: CombatStatus;
   roundNumber: number;
   activeCombatantId: string | null;
   /** Ordre d'action du round, du plus rapide au plus lent. */
   initiativeOrder: string[];
-  battlefield: TacticalBattlefieldDto;
   allies: TacticalCombatantRuntimeDto[];
   enemies: TacticalCombatantRuntimeDto[];
   usableBattleItems: CombatUsableItemDto[];
   usedOnceSkillKeys: string[];
-  /** Sortie de fuite, uniquement pour les combats normaux. */
-  escape: { x: number; y: number } | null;
+  /** Une retraite est possible dans cette rencontre (le rang d’arrière reste requis). */
+  canFlee: boolean;
   /** Palier figé à l'ouverture ; il ne baisse pas avec les morts. */
   riskTier: 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
 };
@@ -282,8 +200,6 @@ export type TacticalCombatRuntimeDto = {
 /** Ce qu'un combattant a encaissé, à l'endroit où il l'a encaissé. */
 export type TacticalImpactDto = {
   combatantId: string;
-  x: number;
-  y: number;
   /** Vitalité perdue ; négative pour un soin. */
   vitalityDelta: number;
   defeated: boolean;
@@ -313,29 +229,20 @@ export type TacticalImpactDto = {
  * Un moment du combat, décrit assez précisément pour être rejoué.
  *
  * Le serveur résout un tour entier d'un coup ; cette chronologie permet d'en jouer la mise en
- * scène — marche case par case, temps de réflexion adverse, chiffres qui s'envolent — sans que
+ * scène — changement de rang, sélection adverse, chiffres qui s'envolent — sans que
  * la décision, elle, soit rejouée.
  */
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick';
   actorId: string;
   actorName: string;
+  previousRank?: SideCombatRank | null;
   rank?: SideCombatRank | null;
   targetId?: string | null;
   options?: string[] | null;
-  path: Array<{ x: number; y: number }>;
   skillKey: string | null;
   skillName: string | null;
-  targetX: number | null;
-  targetY: number | null;
   impacts: TacticalImpactDto[];
-  /**
-   * Les cases que ce geste va couvrir, montrées <b>avant</b> qu'il ne parte.
-   *
-   * C'est la seule information qu'aucun état ne porte : une fois le coup résolu, la zone a
-   * disparu et il n'en reste que les conséquences. Pour un déplacement, c'est le trajet.
-   */
-  telegraphCells: Array<{ x: number; y: number }> | null;
 };
 
 export type TacticalCombatResponse = {

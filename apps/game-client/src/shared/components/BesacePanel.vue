@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId, computed, onMounted, ref } from 'vue';
+import { rankAreaLabel } from '../../features/combat/rankArea';
 import { useRunStore } from '../../features/runs/stores/runStore';
 import { usePlayerStore } from '../../features/party/stores/playerStore';
 import type { RunItemDto } from '../../features/runs/types/runTypes';
@@ -76,21 +77,6 @@ function rarityLabel(rarity: string): string {
 
 function rarityColor(rarity: string): string {
   return itemRarityMeta(rarity).color;
-}
-
-function tacticalShapeLabel(shape?: RunItemDto['tacticalAreaShape']): string {
-  switch (shape) {
-    case 'Cross': return 'croix (rayon 1)';
-    case 'Diamond': return 'losange (rayon 2)';
-    case 'Map': return 'carte entière';
-    default: return 'cible unique';
-  }
-}
-
-function tacticalContract(item: RunItemDto): string | undefined {
-  if (typeof item.tacticalRange !== 'number') return undefined;
-  const los = item.requiresLineOfSight ? 'ligne de vue requise' : 'ignore la ligne de vue';
-  return `Portée ${item.tacticalRange} · ${tacticalShapeLabel(item.tacticalAreaShape)} · ${los}`;
 }
 
 function effectLabel(item: RunItemDto): string | undefined {
@@ -299,7 +285,7 @@ const equipCharacterId = useId();
       <p class="bp-sheet__desc">{{ selectedItem.description }}</p>
 
       <div v-if="effectLabel(selectedItem)" class="bp-sheet__effect">{{ effectLabel(selectedItem) }}</div>
-      <div v-if="tacticalContract(selectedItem)" class="bp-sheet__contract">{{ tacticalContract(selectedItem) }}</div>
+      <div v-if="selectedItem.tacticalAreaShape" class="bp-sheet__contract">Zone : {{ rankAreaLabel(selectedItem.tacticalAreaShape) }}</div>
       <div v-if="valueLabel(selectedItem.definitionKey)" class="bp-sheet__value">Valeur : {{ valueLabel(selectedItem.definitionKey) }}</div>
 
       <div class="bp-sheet__actions">

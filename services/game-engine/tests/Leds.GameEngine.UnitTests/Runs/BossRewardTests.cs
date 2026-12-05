@@ -37,10 +37,7 @@ public sealed class BossRewardTests
     /// offer pending selection.</summary>
     private static (Run run, RewardOffer offer) CreateRunWithBossRewardPending()
     {
-        var run = TestGameEngineFactory.CreateRun();
-        var bossNode = run.CurrentRoom.Nodes.Single(n => n.IsBoss);
-        TestGameEngineFactory.EnterNode(run, bossNode);
-        run.ResolveCurrentEvent();
+        var run = TestGameEngineFactory.CreateRunWithCompletedCurrentRoom();
 
         var factory = new RewardOfferFactory(new CombatRiskProfileResolver(), Mock.Of<ICatalogContentGateway>(), new EnemyLootRewardBuilder(Mock.Of<ICatalogContentGateway>()));
         var offer = factory.CreateCombatRewardOffer(
@@ -229,11 +226,8 @@ public sealed class BossRewardTests
     [Fact]
     public void ResolvingBossNode_ShouldNotForceRunOrRoomIntoATerminalState()
     {
-        // Simulate the post-boss-combat state that SubmitCombatActionCommandHandler produces
-        var run = TestGameEngineFactory.CreateRun();
-        var bossNode = run.CurrentRoom.Nodes.Single(n => n.IsBoss);
-        TestGameEngineFactory.EnterNode(run, bossNode);
-        run.ResolveCurrentEvent();
+        // Simulate the post-boss-combat state.
+        var run = TestGameEngineFactory.CreateRunWithCompletedCurrentRoom();
 
         var factory = new RewardOfferFactory(new CombatRiskProfileResolver(), Mock.Of<ICatalogContentGateway>(), new EnemyLootRewardBuilder(Mock.Of<ICatalogContentGateway>()));
         var offer = factory.CreateCombatRewardOffer(

@@ -108,7 +108,7 @@ export async function httpRequest<TResponse>(
   path: string,
   options: RequestInit = {},
 ): Promise<TResponse> {
-  // A map playtest uses the normal run/encounter endpoints but is developer-owned.
+  // Les actions des traversées utilisent la session du joueur connecté.
   // Limit implicit authorization to run operations on the configured Game Engine.
   const accessToken = path.startsWith('/api/v2/runs/') ? getAccessToken() : null;
   return httpRequestTo<TResponse>(

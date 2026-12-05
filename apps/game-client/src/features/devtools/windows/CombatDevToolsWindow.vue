@@ -79,11 +79,11 @@ function applySelectedStatus() {
   <div class="devtools-window">
     <header class="devtools-window__head">
       <h2>Combat</h2>
-      <p>Inspecte et modifie le combat tactique actuellement ouvert dans la sandbox.</p>
+      <p>Inspecte et modifie le combat de profil actuellement ouvert dans la sandbox.</p>
     </header>
 
     <div v-if="!props.combat" class="devtools-window__body">
-      <p>Aucun combat actif. Lance un combat standard utilisant la carte, le bestiaire et l’IA réels.</p>
+      <p>Aucun combat actif. Lance un combat standard avec les règles de rang, le bestiaire et l’IA du jeu.</p>
       <div class="devtools-inline-form">
         <label>
           Risque

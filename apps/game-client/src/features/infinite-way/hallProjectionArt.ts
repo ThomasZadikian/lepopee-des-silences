@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { applyCelLighting } from '../../shared/graphics/celLighting';
 import { createHallInterior, frameHallInterior, type HallDoorAnchor } from './hallInterior';
 import { makeHallCandlelight, makeHallLightSurface } from './hallCandlelight';
 

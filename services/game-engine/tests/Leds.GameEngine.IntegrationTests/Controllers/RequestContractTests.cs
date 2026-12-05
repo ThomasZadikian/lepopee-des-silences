@@ -20,20 +20,17 @@ public sealed class RequestContractTests
         AssertRequired(new StartRunRequest(Id), "playerId");
         AssertRequired(new SelectRewardRequest(Id), "choiceId");
         AssertRequired(new SwapGroundItemRequest(Id), "heldItemId");
-        AssertRequired(new MoveTacticalCombatantRequest(0, 0), "targetX", "targetY");
-        AssertRequired(new UseTacticalSkillRequest("skill.basic.guard", 0, 0), "targetX", "targetY");
-        AssertRequired(new UseTacticalItemRequest(Id, 0, 0), "itemId", "targetX", "targetY");
+        AssertRequired(new UseTacticalItemRequest(Id), "itemId");
         AssertRequired(new UseGrimoireRequest(Id), "characterId");
         AssertRequired(new PourRunItemLiquidRequest(Id), "liquidItemId");
     }
 
     [Fact]
-    public void ZeroCoordinatesAndOptionalSkillConfirmationKeepTheirSemantics()
+    public void UnitTargetIdsAndOptionalSkillConfirmationKeepTheirSemantics()
     {
         var request = JsonSerializer.Deserialize<UseTacticalSkillRequest>(
-            """{"skillKey":"skill.basic.guard","targetX":0,"targetY":0}""", JsonOptions);
-        Assert.Equal(0, request!.TargetX);
-        Assert.Equal(0, request.TargetY);
+            JsonSerializer.Serialize(new { skillKey = "skill.basic.strike", targetCombatantId = Id }), JsonOptions);
+        Assert.Equal(Id, request!.TargetCombatantId);
         Assert.False(request.ConfirmVitalitySacrifice);
     }
 

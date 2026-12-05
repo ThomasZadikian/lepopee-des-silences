@@ -1,6 +1,6 @@
 import { computed, nextTick, shallowRef, watch } from 'vue';
 import {
-  isSideCombat, useTacticalCombatStore, type SidePlaybackBatch,
+  useTacticalCombatStore, type SidePlaybackBatch,
 } from '../combat/stores/useTacticalCombatStore';
 import type {
   CombatantSkillRuntimeDto,
@@ -9,9 +9,10 @@ import type {
   TacticalCombatRuntimeDto,
   TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
+import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
-import { asCombatRank, rankLabels, type CombatRank } from './ranks';
+import { asCombatRank, rankLabels } from './ranks';
 import { actionDuration } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
@@ -92,8 +93,7 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
     skillEffects[skill.skillType] ?? 'Utilise cette compétence',
     damage ? physical ? 'Physique' : 'Magique' : '',
     skill.basePower > 0 ? `Puissance de base : ${skill.basePower}` : '',
-    mapWide ? 'Toute l’arène' : skill.tacticalAreaShape === 'Cross' ? 'Sur le même rang'
-      : skill.tacticalAreaShape === 'Diamond' ? 'Rang visé et rangs voisins' : '',
+    skill.tacticalAreaShape !== 'Single' ? rankAreaLabel(skill.tacticalAreaShape) : '',
     manaCost > 0 ? `${manaCost} mana` : '',
     skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
     cooldown > 0 ? `Recharge : ${cooldown}` : '',
@@ -129,31 +129,26 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   const commands: LiveCommand[] = [
     ...skills, ...items,
     { key: 'move', label: 'Se déplacer', description: 'Choisis un autre rang. Le déplacement utilise toute l’action du tour.',
-      action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasMoved || actor.hasActed },
+      action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasActed },
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
       action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: false },
   ];
-  if (combat.escape) commands.push({
+  if (combat.canFlee) commands.push({
     key: 'flee', label: 'Fuir', description: 'L’équipe quitte le combat sans récupérer de récompense.',
-    action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: actor.hasMoved || actor.hasActed,
+    action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: actor.hasActed,
   });
   return commands;
-}
-
-function rankAt(side: Fighter['side'], x: number | undefined): CombatRank | undefined {
-  if (side === 'ally') return x === 3 ? 'front' : x === 2 ? 'middle' : x === 1 ? 'back' : undefined;
-  return x === 4 ? 'front' : x === 5 ? 'middle' : x === 6 ? 'back' : undefined;
 }
 
 function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const order = new Map(combat.initiativeOrder.map((id, i) => [id, i]));
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
-    units.map((unit, index): Fighter => {
+    units.map((unit): Fighter => {
       const entity = unit.combatant;
       return {
         id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side),
-        rank: unit.rank ?? rankAt(side, unit.x) ?? 'front',
-        slot: unit.slot ?? index, maxHp: entity.maxVitality,
+        rank: unit.rank,
+        slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
         mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
       };
@@ -162,12 +157,10 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   return { fighters, cursor: fighters.findIndex(f => f.id === combat.activeCombatantId), round: combat.roundNumber };
 }
 
-function eventTarget(event: TacticalCombatEventDto, state: Snapshot): string | undefined {
+function eventTarget(event: TacticalCombatEventDto): string | undefined {
   if (event.kind === 'Move') return undefined;
-  // The chosen centre matters more than the first damage entry for a multi-target spell.
-  const center = state.fighters.find(unit => typeof event.targetX === 'number' && unit.slot === event.targetY
-    && rankAt(unit.side, event.targetX) === unit.rank);
-  return event.targetId ?? center?.id ?? event.impacts[0]?.combatantId;
+  // Le centre choisi prime sur un éventuel impact collatéral.
+  return event.targetId ?? event.impacts[0]?.combatantId;
 }
 
 // The server reports actual HP lost (after guard, resistance, etc.), not the
@@ -217,7 +210,7 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
         .reduceRight((hp, impact) => Math.min(unit.maxHp, Math.max(0, hp + impact.vitalityDelta)), unit.hp);
       const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
         .reduceRight((before, impact) => Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
-      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? rankAt(unit.side, event.path[0]?.x) : undefined;
+      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : undefined;
       return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard };
     }), end.fighters);
   return { ...end, fighters, round: 1 };
@@ -230,7 +223,7 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
     const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
       .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
-      ? event.rank ?? rankAt(unit.side, event.path.at(-1)?.x) : undefined;
+      ? event.rank : undefined;
     return hp === unit.hp && guard === (unit.guard ?? 0) && !rank ? unit : { ...unit, hp, rank: rank ?? unit.rank, guard };
   });
   // This is a playback cursor, never a gameplay actor used to decide legality.
@@ -254,7 +247,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   function record(entry: Omit<JournalEntry, 'id'>) {
     journal.value = [...journal.value, { ...entry, id: ++journalId }];
   }
-  const live = computed(() => runId() && isSideCombat(store.combat) ? store.combat : null);
+  const live = computed(() => runId() ? store.combat : null);
   const busy = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
   const terminal = computed<Terminal | null>(() =>
     !busy.value && live.value && live.value.status !== 'Active' ? live.value.status : null);
@@ -311,8 +304,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
-        const targetId = eventTarget(event, previous);
-        const rank = event.rank ?? (event.kind === 'Move' ? rankAt(actor.side, event.path.at(-1)?.x) : undefined);
+        const targetId = eventTarget(event);
+        const rank = event.rank;
         const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const target = targetId ?? actor.id;
@@ -418,16 +411,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       if (rank && rank !== actor.rank) await store.moveToRank(id, rank, actor.combatant.id);
       return;
     }
-    if (key === 'flee') {
-      const exit = combat.escape;
-      if (exit) await store.moveTo(id, exit.x, exit.y, actor.combatant.id);
-      return;
-    }
+    if (key === 'flee') return store.flee(id, actor.combatant.id);
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
-    if (key.startsWith('skill:')) await store.useSkillAt(id, key.slice('skill:'.length), target.x, target.y, confirmVitalitySacrifice, actor.combatant.id);
-    else if (key.startsWith('item:')) await store.useItemAt(id, key.slice('item:'.length), target.x, target.y, target.combatant.id, actor.combatant.id);
+    if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
+    else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
 
   return { battle, commands, busy, error, journal, enemyPreview, impactFeedback, poseCue, terminal, apply };

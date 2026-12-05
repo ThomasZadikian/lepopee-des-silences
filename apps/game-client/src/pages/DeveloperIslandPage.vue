@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
-import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
-const canOpenWorkshop = isDevToolsEnabled();
 const runStore = useRunStore();
 const error = computed(() => runStore.runActionError || runStore.error);
 const isChecking = ref(true);
@@ -48,7 +46,6 @@ async function resetSandbox() {
         <p v-if="runStore.currentRun">Une sandbox existante est disponible.</p>
         <p v-else>Aucune sandbox active pour ce compte.</p>
         <div class="developer-island-entry__actions">
-          <RouterLink v-if="canOpenWorkshop" :to="{ name: 'map-editor' }">Atelier de cartes</RouterLink>
           <button
             v-if="runStore.currentRun"
             data-testid="resume-sandbox"
@@ -116,8 +113,7 @@ async function resetSandbox() {
   margin-top: 28px;
 }
 
-.developer-island-entry__actions button,
-.developer-island-entry__actions a {
+.developer-island-entry__actions button {
   padding: 10px 18px;
   border: 1px solid rgba(117, 220, 204, .55);
   background: rgba(117, 220, 204, .12);

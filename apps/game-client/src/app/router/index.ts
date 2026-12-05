@@ -89,12 +89,6 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresCharacterSelection: true },
     },
     {
-      path: '/ile-des-developpeurs/atelier',
-      name: 'map-editor',
-      component: () => import('../../pages/MapEditorPage.vue'),
-      meta: { requiresAuth: true, requiresCharacterSelection: true },
-    },
-    {
       path: '/run/:runId?',
       name: 'run',
       component: RunPage,

@@ -98,7 +98,7 @@ const groups: StatusGroup[] = [
 
       <h1 class="statuts-page__title">Les statuts</h1>
       <p class="statuts-page__lede">
-        Les effets s’accumulent en <em>stacks</em> et se résorbent au fil des tours tactiques.
+        Les effets s’accumulent en <em>stacks</em> et se résorbent au fil des tours de combat.
       </p>
 
       <section v-for="group in groups" :key="group.title" class="statuts-group">

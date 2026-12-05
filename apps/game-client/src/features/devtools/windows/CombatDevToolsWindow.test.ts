@@ -9,16 +9,14 @@ const combat = {
   status: 'Active',
   activeCombatantId: 'ally-1',
   allies: [{
-    x: 1, y: 1, hasMoved: false, hasActed: false, movementBudget: 4,
-    facing: 'North', skillCooldowns: {},
+    rank: 'front', slot: 0, hasActed: false, skillCooldowns: {},
     combatant: {
       id: 'ally-1', displayName: 'Écrivain', side: 'Player',
       currentVitality: 80, maxVitality: 100, guard: 12,
     },
   }],
   enemies: [{
-    x: 4, y: 1, hasMoved: false, hasActed: false, movementBudget: 4,
-    facing: 'South', skillCooldowns: {},
+    rank: 'front', slot: 0, hasActed: false, skillCooldowns: {},
     combatant: {
       id: 'enemy-1', displayName: 'Ombre', side: 'Enemy',
       currentVitality: 40, maxVitality: 60, guard: 0,

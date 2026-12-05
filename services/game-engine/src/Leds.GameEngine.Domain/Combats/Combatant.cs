@@ -1,11 +1,10 @@
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
-using Leds.GameEngine.Domain.Actors;
 
 namespace Leds.GameEngine.Domain.Combats;
 
-public sealed class Combatant : IActorInstance
+public sealed class Combatant
 {
     private Combatant(
         CombatantId id,
@@ -57,13 +56,6 @@ public sealed class Combatant : IActorInstance
     public string SourceKey { get; }
     public string SourceDefinitionKey { get; }
     public Guid? CharacterInstanceId { get; }
-    public Guid ActorInstanceId => CharacterInstanceId ?? Id.Value;
-    public string ActorDefinitionKey => SourceDefinitionKey;
-    public ActorKind ActorKind => Side == CombatantSide.Enemy
-        ? global::Leds.GameEngine.Domain.Actors.ActorKind.Enemy
-        : SourceDefinitionKey.Contains("player.self", StringComparison.OrdinalIgnoreCase)
-            ? global::Leds.GameEngine.Domain.Actors.ActorKind.Protagonist
-            : global::Leds.GameEngine.Domain.Actors.ActorKind.Companion;
     public string DisplayName { get; }
     public CombatantSide Side { get; }
     public string Archetype { get; }
@@ -925,7 +917,5 @@ public sealed class Combatant : IActorInstance
     // Control flags consumed by tactical action validation.
     public bool IsStunned => _statusEffects.Any(e => e.Kind == StatusEffectKind.Stun);
     public bool IsSilenced => _statusEffects.Any(e => e.Kind == StatusEffectKind.Silence);
-    public bool HasTacticalSlow => _statusEffects.Any(e =>
-        e.Key.StartsWith("equipment.temporal-slow", StringComparison.OrdinalIgnoreCase));
     public bool IsActivationBlocked => IsStunned || IsSilenced;
 }

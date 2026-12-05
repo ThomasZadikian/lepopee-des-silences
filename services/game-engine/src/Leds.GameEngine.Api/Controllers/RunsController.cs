@@ -4,7 +4,7 @@ using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Runs.AbandonRun;
 using Leds.GameEngine.Application.Runs.ConfirmPermanentItemSelection;
 using Leds.GameEngine.Application.Runs.EmptyRunItemContainer;
-using Leds.GameEngine.Application.Runs.EnterGridNode;
+using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.ExitMidRoom;
 using Leds.GameEngine.Application.Runs.GetPermanentItemCandidates;
 using Leds.GameEngine.Application.Runs.GetRunById;
@@ -17,13 +17,11 @@ using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.PourRunItemLiquid;
 using Leds.GameEngine.Application.Runs.ProgressRun;
-using Leds.GameEngine.Application.Runs.RaiseNodeRisk;
 using Leds.GameEngine.Application.Runs.RemovePalaceLaw;
 using Leds.GameEngine.Application.Runs.UseCaliceInfini;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.ResumeRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
-using Leds.GameEngine.Application.Runs.SetRoomRiskTier;
 using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Application.Runs.SyncPartySkills;
 using Leds.GameEngine.Application.Runs.SyncPartyStats;
@@ -360,44 +358,6 @@ public sealed class RunsController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{runId:guid}/nodes/{nodeId:guid}/wager")]
-    [ProducesResponseType(typeof(RaiseNodeRiskResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<RaiseNodeRiskResponse>> RaiseNodeRisk(
-        Guid runId,
-        Guid nodeId,
-        CancellationToken cancellationToken)
-    {
-        var command = new RaiseNodeRiskCommand(runId, nodeId);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>Room-wide difficulty selector: sets every still-available combat-flavored
-    /// node in the current room to the chosen tier at once.</summary>
-    [HttpPost("{runId:guid}/rooms/current/risk-tier")]
-    [ProducesResponseType(typeof(SetRoomRiskTierResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SetRoomRiskTierResponse>> SetRoomRiskTier(
-        Guid runId,
-        [FromBody] SetRoomRiskTierRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!Enum.TryParse<RiskTier>(request.Tier, ignoreCase: true, out var tier))
-        {
-            return BadRequest($"Unknown risk tier '{request.Tier}'.");
-        }
-
-        var command = new SetRoomRiskTierCommand(runId, tier);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{runId:guid}/ground-items/{groundItemId:guid}/swap")]
     [ProducesResponseType(typeof(SwapGroundItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -432,18 +392,18 @@ public sealed class RunsController : ControllerBase
     }
 
     /// <summary>
-    /// Déplace le combattant tactique actif sans consommer son action.
+    /// Tente de fuir depuis le rang arrière.
     /// </summary>
-    [HttpPost("{runId:guid}/tactical-combat/move")]
+    [HttpPost("{runId:guid}/tactical-combat/flee")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<TacticalCombatResponse>> MoveTacticalCombatant(
+    public async Task<ActionResult<TacticalCombatResponse>> FleeSideBattle(
         Guid runId,
-        [FromBody] MoveTacticalCombatantRequest request,
+        [FromBody] FleeSideBattleRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new MoveTacticalCombatantCommand(runId, request.TargetX, request.TargetY, request.ActorId);
+        var command = new FleeSideBattleCommand(runId, request.ActorId);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -462,7 +422,7 @@ public sealed class RunsController : ControllerBase
     }
 
     /// <summary>
-    /// Fait agir le combattant tactique actif sur une case. Ne consomme pas son déplacement.
+    /// Utilise une compétence sur la cible choisie.
     /// </summary>
     [HttpPost("{runId:guid}/tactical-combat/skill")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
@@ -476,8 +436,7 @@ public sealed class RunsController : ControllerBase
         var command = new UseTacticalSkillCommand(
             runId,
             request.SkillKey,
-            request.TargetX,
-            request.TargetY,
+            request.TargetCombatantId,
             request.ConfirmVitalitySacrifice,
             request.ActorId);
         var response = await _sender.Send(command, cancellationToken);
@@ -486,7 +445,7 @@ public sealed class RunsController : ControllerBase
     }
 
     /// <summary>
-    /// Utilise un objet de l'inventaire partagé. L'objet consomme l'action, jamais le déplacement.
+    /// Utilise un objet de l’inventaire partagé et consomme l’action.
     /// </summary>
     [HttpPost("{runId:guid}/tactical-combat/item")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
@@ -500,8 +459,6 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(new UseTacticalItemCommand(
             runId,
             request.ItemId,
-            request.TargetX,
-            request.TargetY,
             request.TargetCombatantId, request.ActorId), cancellationToken);
 
         return Ok(response);
@@ -526,15 +483,15 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpPost("{runId:guid}/nodes/{nodeId:guid}/enter")]
-    [ProducesResponseType(typeof(EnterGridNodeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SelectNodeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<EnterGridNodeResponse>> EnterGridNode(
+    public async Task<ActionResult<SelectNodeResponse>> SelectNode(
         Guid runId,
         Guid nodeId,
         CancellationToken cancellationToken)
     {
-        var command = new EnterGridNodeCommand(runId, nodeId);
+        var command = new SelectNodeCommand(runId, nodeId);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -593,26 +550,19 @@ public sealed record StartRunRequest(
     Guid? CharacterId = null);
 
 public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
-public sealed record SetRoomRiskTierRequest(string Tier);
 
-public sealed record MoveTacticalCombatantRequest(
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY,
-    Guid? ActorId = null);
+public sealed record FleeSideBattleRequest(Guid? ActorId = null);
 
 public sealed record MoveSideBattleRankRequest(string Rank, [property: JsonRequired] Guid ActorId);
 
 public sealed record UseTacticalSkillRequest(
     string SkillKey,
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY,
+    Guid? TargetCombatantId = null,
     bool ConfirmVitalitySacrifice = false,
     Guid? ActorId = null);
 
 public sealed record UseTacticalItemRequest(
     [property: JsonRequired] Guid ItemId,
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY,
     Guid? TargetCombatantId = null,
     Guid? ActorId = null);
 

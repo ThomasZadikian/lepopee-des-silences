@@ -30,6 +30,40 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
+    public async Task FleeRejectsStaleActorsAndResolvesTheNodeWithoutAReward()
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 30, speed: 30);
+        var companion = Ally("ally", "Companion", "Fighter", 30, speed: 10);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        var run = TestGameEngineFactory.CreateRun();
+        var node = run.CurrentRoom.Nodes.First(node => node.EventType == NodeEventType.Combat);
+        run.SelectNode(node.Id.Value);
+        var combat = Make([(hero, SideBattleRank.Back), (companion, SideBattleRank.Middle)],
+            [(enemy, SideBattleRank.Front)], canFlee: true, run: run);
+        hero.ApplyVitalityDamage(7);
+        var repo = RepositoryWith(run);
+        var handler = new FleeSideBattleCommandHandler(repo, Mock.Of<IClock>());
+
+        await FluentActions.Awaiting(() => handler.Handle(new(run.Id.Value, companion.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>();
+        combat.CanFlee.Should().BeTrue();
+        run.HasActiveCombat.Should().BeTrue();
+
+        var response = await handler.Handle(new(run.Id.Value, hero.Id.Value), default);
+
+        response.Combat.Status.Should().Be(nameof(CombatStatus.Escaped));
+        response.Combat.CanFlee.Should().BeFalse();
+        response.Combat.Allies.Single(ally => ally.Combatant.Id == hero.Id.Value).Rank.Should().Be("back");
+        response.Events.Should().BeEmpty();
+        response.LogEntries.Should().ContainSingle(entry => entry.ActorId == hero.Id.Value);
+        run.ActiveTacticalCombat.Should().BeNull();
+        run.HasPendingRewardOffer.Should().BeFalse();
+        run.PlayerState.CurrentVitality.Should().Be(hero.CurrentVitality);
+        node.State.Should().Be(NodeState.Resolved);
+        Mock.Get(repo).Verify(repository => repository.UpdateAsync(run, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task RankMoveRejectsStaleActorAndUnchangedRankWithoutConsumingActivation()
     {
         var hero = Ally("hero", "Hero", "Fighter", 30, speed: 30);
@@ -76,13 +110,13 @@ public sealed partial class SideBattleTests
 
         var result = await handler.Handle(new(run.Id.Value, "back", hero.Id.Value), default);
 
-        var destination = SideBattleRanks.Position(hero.Side, SideBattleRank.Back, 0);
         result.Events.Should().SatisfyRespectively(
             movement =>
             {
                 movement.Kind.Should().Be(TacticalCombatEventDto.MoveKind);
                 movement.ActorId.Should().Be(hero.Id.Value);
-                movement.Path.Should().Equal(new TacticalStepDto(destination.X, destination.Y));
+                movement.PreviousRank.Should().Be("front");
+                movement.Rank.Should().Be("back");
             },
             hit =>
             {
@@ -90,7 +124,7 @@ public sealed partial class SideBattleTests
                 hit.SkillKey.Should().Be(attack.Key);
                 var impact = hit.Impacts.Should().ContainSingle().Which;
                 impact.CombatantId.Should().Be(hero.Id.Value);
-                impact.Should().Be(new TacticalImpactDto(hero.Id.Value, destination.X, destination.Y, 3, false,
+                impact.Should().Be(new TacticalImpactDto(hero.Id.Value, 3, false,
                     GuardAbsorbed: 4));
             });
         result.Combat.Status.Should().Be(nameof(CombatStatus.Active));
@@ -121,15 +155,15 @@ public sealed partial class SideBattleTests
         run.AddRunItem(potion);
         var handler = new UseTacticalItemCommandHandler(RepositoryWith(run), Mock.Of<ICombatResolutionService>(),
             Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), Mock.Of<ICombatSkillEffectResolver>(), EmptyDriver());
-        var invalid = combat.PositionOf(enemy.Id.Value);
-        var center = combat.PositionOf(second.Id.Value);
+        var invalid = enemy.Id.Value;
+        var center = second.Id.Value;
 
-        await FluentActions.Awaiting(() => handler.Handle(new(run.Id.Value, potion.Id.Value, invalid.X, invalid.Y,
+        await FluentActions.Awaiting(() => handler.Handle(new(run.Id.Value, potion.Id.Value, invalid,
                 ActorId: hero.Id.Value), default)).Should().ThrowAsync<ConflictException>();
         potion.Quantity.Should().Be(2);
         combat.ActiveCombatantId.Should().Be(hero.Id.Value);
 
-        var result = await handler.Handle(new(run.Id.Value, potion.Id.Value, center.X, center.Y,
+        var result = await handler.Handle(new(run.Id.Value, potion.Id.Value, center,
             ActorId: hero.Id.Value), default);
 
         hero.CurrentVitality.Should().Be(50);
@@ -170,8 +204,7 @@ public sealed partial class SideBattleTests
         var rewards = Mock.Of<IRewardOfferRepository>();
         var useSkill = new UseTacticalSkillCommandHandler(repository, effects.Object, resolution, rewards, clock, driver);
         var endTurn = new EndTacticalTurnCommandHandler(repository, driver, resolution, rewards, clock);
-        var cell = combat.PositionOf(enemy.Id.Value);
-        var cast = new UseTacticalSkillCommand(run.Id.Value, attack.Key, cell.X, cell.Y, ActorId: hero.Id.Value);
+        var cast = new UseTacticalSkillCommand(run.Id.Value, attack.Key, enemy.Id.Value, ActorId: hero.Id.Value);
 
         await useSkill.Handle(cast, default);
         combat.ActiveCombatantId.Should().Be(companion.Id.Value);
@@ -212,9 +245,8 @@ public sealed partial class SideBattleTests
         var outbox = new Mock<IOutboxWriter>(MockBehavior.Strict);
         var handler = new UseTacticalSkillCommandHandler(repository, effects.Object,
             RealResolutionService(outbox.Object), rewards.Object, Mock.Of<IClock>(), driver.Object);
-        var cell = combat.PositionOf(enemy.Id.Value);
 
-        var result = await handler.Handle(new(run.Id.Value, attack.Key, cell.X, cell.Y, ActorId: hero.Id.Value), default);
+        var result = await handler.Handle(new(run.Id.Value, attack.Key, enemy.Id.Value, ActorId: hero.Id.Value), default);
 
         result.Combat.Status.Should().Be(nameof(CombatStatus.Completed));
         var hit = result.Events.Should().ContainSingle().Which.Impacts.Should().ContainSingle().Which;

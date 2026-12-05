@@ -11,7 +11,7 @@ import type {
 } from '../types/runTypes';
 
 export const runApi = {
-  /** Lance une run avec le système de combat tactique. */
+  /** Lance une nouvelle traversée. */
   startRun(playerId: string, characterId?: string, difficultyLevel?: number) {
     return gameEngineApi.post<StartRunResponse, {
       playerId: string;
@@ -117,19 +117,6 @@ export const runApi = {
     );
   },
 
-  wagerNode(runId: string, nodeId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/wager`,
-    );
-  },
-
-  setRoomRiskTier(runId: string, tier: string) {
-    return gameEngineApi.post<RunResponse, { tier: string }>(
-      `/api/v2/runs/${runId}/rooms/current/risk-tier`,
-      { tier },
-    );
-  },
-
   swapGroundItem(runId: string, groundItemId: string, heldItemId: string) {
     return gameEngineApi.post<SwapGroundItemResponse, { heldItemId: string }>(
       `/api/v2/runs/${runId}/ground-items/${groundItemId}/swap`,
@@ -137,7 +124,7 @@ export const runApi = {
     );
   },
 
-  enterGridNode(runId: string, nodeId: string) {
+  enterNode(runId: string, nodeId: string) {
     return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/nodes/${nodeId}/enter`,
     );

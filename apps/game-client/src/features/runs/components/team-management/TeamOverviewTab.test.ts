@@ -61,10 +61,10 @@ describe('TeamOverviewTab', () => {
     expect(wrapper.text()).toContain('Le Porteur');
   });
 
-  it('renders the 10 allocatable stats and the 2 tactical resources', () => {
+  it('renders the 10 allocatable stats and charge', () => {
     const wrapper = mount(TeamOverviewTab, { props: { characters: [baseCharacter()] } });
-    expect(wrapper.findAll('.tov-stat')).toHaveLength(12);
-    expect(wrapper.text()).toContain('Déplacement');
+    expect(wrapper.findAll('.tov-stat')).toHaveLength(11);
+    expect(wrapper.text()).not.toContain('Déplacement');
     expect(wrapper.text()).toContain('Charge');
   });
 

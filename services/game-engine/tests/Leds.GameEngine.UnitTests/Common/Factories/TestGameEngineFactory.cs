@@ -29,32 +29,7 @@ public static class TestGameEngineFactory
             combatRiskTier);
     }
 
-    /// <summary>
-    /// Moves the party onto <paramref name="node"/>'s cell (if not already there) and enters
-    /// it when contact has not already selected it — the grid-room equivalent of the old
-    /// Classic-mode "choose this node" one-liner.
-    /// </summary>
-    public static void EnterNode(Run run, MapNode node)
-    {
-        var grid = run.CurrentRoom.Grid;
-
-        if (grid.PartyX != node.Lane || grid.PartyY != node.Row)
-        {
-            MoveFixtureParty(run.CurrentRoom, node.Lane, node.Row);
-        }
-
-        if (node.State != NodeState.Selected)
-        {
-            run.EnterGridNode(node.Id.Value);
-        }
-    }
-
-    public static void MoveFixtureParty(Room room, int x, int y)
-    {
-        var route = room.Grid.FindPath(x, y)
-            ?? throw new InvalidOperationException("The tactical test fixture has disconnected cells.");
-        room.Grid.MoveTo(route.Path, route.Cost, []);
-    }
+    public static void EnterNode(Run run, MapNode node) => run.SelectNode(node.Id.Value);
 
     public static Room CreateThresholdRoom(
         NodeEventType targetInitialEventType = NodeEventType.Combat,
@@ -63,16 +38,9 @@ public static class TestGameEngineFactory
         return CreateThresholdRoomWithTargetInitialNode(targetInitialEventType, depth).Room;
     }
 
-    /// <summary>
-    /// A 5x5 grid room: party starts at (0,0) (a cell no node may occupy — see
-    /// <see cref="Room.Create(int, RoomType, PalaceRoomState, string, RoomBossProfile, IEnumerable{MapNode}, int, int, int, int, int, string, string)"/>),
-    /// the target node one step away at (1,0), a handful of filler nodes, and the boss at
-    /// (4,4) — Manhattan distance 8, within the default 10-budget.
-    /// </summary>
     public static TestRoomWithTargetNode CreateThresholdRoomWithTargetInitialNode(
         NodeEventType targetInitialEventType,
         int depth = 0,
-        int movementBudget = 10,
         Leds.GameEngine.Domain.Combats.RiskTier? targetCombatRiskTier = null)
     {
         var roomType = RoomType.Threshold;
@@ -98,7 +66,7 @@ public static class TestGameEngineFactory
             eventType: NodeEventType.Item,
             riskLevel: 10,
             rewardProfile: "standard",
-            row: 1,
+            row: 0,
             lane: 0,
             initialState: NodeState.Available);
 
@@ -106,8 +74,9 @@ public static class TestGameEngineFactory
             eventType: NodeEventType.Combat,
             riskLevel: 30,
             rewardProfile: "combat-common",
-            row: 0,
+            row: 1,
             lane: 2,
+            parentNodeIds: [targetNode.Id],
             initialState: NodeState.Available);
 
         var progressionNodeFromAlternativeA = CreateMapNode(
@@ -116,6 +85,7 @@ public static class TestGameEngineFactory
             rewardProfile: "healing-only",
             row: 1,
             lane: 1,
+            parentNodeIds: [alternativeInitialNode.Id],
             initialState: NodeState.Available);
 
         var progressionNodeFromAlternativeB = CreateMapNode(
@@ -124,17 +94,21 @@ public static class TestGameEngineFactory
             rewardProfile: "rare",
             row: 2,
             lane: 0,
+            parentNodeIds: [progressionNodeFromTarget.Id, progressionNodeFromAlternativeA.Id],
             initialState: NodeState.Available);
 
         var bossNode = CreateMapNode(
             eventType: NodeEventType.RoomBoss,
             riskLevel: 85,
             rewardProfile: "room-boss",
-            row: 4,
+            row: 2,
             lane: 4,
+            parentNodeIds: [progressionNodeFromTarget.Id, progressionNodeFromAlternativeA.Id],
             isBoss: true,
             initialState: NodeState.Available);
 
+        var exitNode = CreateMapNode(NodeEventType.Exit, riskLevel: 0, rewardProfile: "exit",
+            row: 3, lane: 2, parentNodeIds: [progressionNodeFromAlternativeB.Id, bossNode.Id]);
         var room = Room.Create(
             depth: depth,
             roomType: roomType,
@@ -147,15 +121,9 @@ public static class TestGameEngineFactory
                 progressionNodeFromTarget,
                 progressionNodeFromAlternativeA,
                 progressionNodeFromAlternativeB,
-                bossNode
-            },
-            gridWidth: 5,
-            gridHeight: 5,
-            movementBudget: movementBudget,
-            startX: 0,
-            startY: 0,
-            layoutTemplateKey: "test-grid-v1",
-            layoutTemplateVersion: "1.0.0");
+                bossNode,
+                exitNode
+            });
 
         return new TestRoomWithTargetNode(room, targetNode);
     }
@@ -173,7 +141,7 @@ public static class TestGameEngineFactory
         return Run.StartNew(
             playerId: Guid.NewGuid(),
             seed: "seed-unit-test",
-            generatorVersion: "gen-test",
+            generatorVersion: Room.InfiniteWayLayout,
             markovMatrixVersion: "markov-test",
             initialRoom: room,
             startedAt: DateTimeOffset.UtcNow,
@@ -243,7 +211,7 @@ public static class TestGameEngineFactory
         var run = Run.StartNew(
             playerId: Guid.NewGuid(),
             seed: "seed-unit-test-target-node",
-            generatorVersion: "gen-test",
+            generatorVersion: Room.InfiniteWayLayout,
             markovMatrixVersion: "markov-test",
             initialRoom: roomWithTargetNode.Room,
             startedAt: DateTimeOffset.UtcNow,
@@ -274,69 +242,34 @@ public static class TestGameEngineFactory
         return runWithTargetNode;
     }
 
-    /// <summary>
-    /// A run whose room boss has been resolved (<see cref="RoomState.NodeResolved"/>) —
-    /// walks the party straight to the boss cell and resolves it, without bothering to visit the
-    /// filler nodes along the way (irrelevant to what every caller of this fixture actually
-    /// asserts). The boss no longer locks the room or the run status (see
-    /// <see cref="Run.ConfirmRoomExit"/>) — callers that need a genuine safe point should also
-    /// call <see cref="Run.ProgressCurrentRoom"/>.
-    /// </summary>
     public static Run CreateRunWithCompletedCurrentRoom()
     {
         var run = CreateRun();
 
         var bossNode = run.CurrentRoom.Nodes.Single(n => n.IsBoss);
 
+        while (!run.CurrentRoom.AvailableNodes.Contains(bossNode))
+            ResolveAndProgress(run, run.CurrentRoom.AvailableNodes.First());
         EnterNode(run, bossNode);
         run.ResolveCurrentEvent();
 
         return run;
     }
 
-    /// <summary>
-    /// Confirms a room exit and advances to a freshly generated next room — stands in for the
-    /// whole exit-node dance (attach → walk → confirm) that
-    /// <c>ConfirmRoomExitCommandHandler</c> performs in production. Rooms built via
-    /// <see cref="CreateThresholdRoom"/> don't carry generator-attached Exit nodes, so this
-    /// attaches a throwaway one at a free edge cell first.
-    /// </summary>
     public static Run.FloorEndModifierConsumptionResult ConfirmExitToNextRoom(Run run)
     {
-        var exitNode = MapNode.Create(
-            NodeEventType.Exit,
-            riskLevel: 0,
-            rewardProfile: "exit",
-            row: 0,
-            lane: 4,
-            parentNodeIds: Array.Empty<NodeId>(),
-            initialState: NodeState.Available);
-
-        run.CurrentRoom.AttachExitNodes(new[] { exitNode });
-
-        if (run.CurrentRoom.Grid.PartyX != exitNode.Lane || run.CurrentRoom.Grid.PartyY != exitNode.Row)
-        {
-            MoveFixtureParty(run.CurrentRoom, exitNode.Lane, exitNode.Row);
-        }
-
+        while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            ResolveAndProgress(run, run.CurrentRoom.AvailableNodes.First());
+        var exitNode = run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit);
         var nextRoom = CreateThresholdRoom(depth: run.CurrentDepth + 1);
         return run.ConfirmRoomExit(exitNode.Id, nextRoom);
     }
 
-    /// <summary>Alias retained for readability at call sites that build a grid room explicitly.</summary>
-    public static TestRoomWithTargetNode CreateGridThresholdRoom(
-        NodeEventType targetInitialEventType = NodeEventType.Combat,
-        int depth = 0,
-        int movementBudget = 10)
+    private static void ResolveAndProgress(Run run, MapNode node)
     {
-        return CreateThresholdRoomWithTargetInitialNode(targetInitialEventType, depth, movementBudget);
-    }
-
-    /// <summary>Alias retained for readability at call sites that build a grid run explicitly.</summary>
-    public static Run CreateGridRun(
-        NodeEventType targetInitialEventType = NodeEventType.Combat)
-    {
-        return CreateRun(targetInitialEventType);
+        EnterNode(run, node);
+        run.ResolveCurrentEvent();
+        run.ProgressCurrentRoom();
     }
 }
 

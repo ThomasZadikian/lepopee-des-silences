@@ -74,7 +74,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             ?? throw new DomainException("The current room has no available standard combat node.");
 
         node.SetCombatRiskTier(parsedRiskTier);
-        run.EnterGridNode(node.Id.Value);
+        run.SelectNode(node.Id.Value);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 
@@ -128,7 +128,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
             foreach (var node in exitPath.SkipLast(1))
             {
-                run.EnterGridNode(node.Id.Value);
+                run.SelectNode(node.Id.Value);
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
             }
@@ -158,7 +158,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 continue;
             if (last.EventType == NodeEventType.Exit)
                 return path;
-            foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available && !node.IsHidden
+            foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available
                          && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
                 pending.Enqueue([.. path, next]);
         }

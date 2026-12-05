@@ -1,5 +1,7 @@
 # SFD — Mode de combat T-RPG (v2.0)
 
+> Archive : ce document décrit un système retiré. Voir le [guide Infinite Way 0.1](infinite-way.md) pour le jeu actuel.
+
 > **Document historique.** Plusieurs règles de cette version ont été remplacées
 > pendant l'arbitrage d'intégration finale, notamment le maintien de l'ATB,
 > l'initiative par round et le mouvement dérivé de la Vitesse. La référence

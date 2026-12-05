@@ -13,9 +13,7 @@ export type ItemDefinitionView = {
   uniqueEquipGroup?: string | null;
   proficiencyTags?: string[];
   readablePages?: string[] | null;
-  tacticalRange?: number;
   tacticalAreaShape?: string;
-  requiresLineOfSight?: boolean;
   basicAttackPower?: number | null;
   basicAttackCategory?: string | null;
   equipmentEffects?: Array<{

@@ -18,8 +18,8 @@ const exit = { ...node('end', 'Exit', 1, ['m']), exitDestinationDisplayName: 'Co
 function room(availableNodes: NodeDto[], nodes: NodeDto[] = [memory, exit]): RoomDto {
   return { id: 'room', catalogName: 'Le Hall', catalogRoomKey: 'room.halldentree', depth: 0, theme: 'seuil',
     roomType: 'Threshold', state: 'Active', currentNodeDepth: 0, maxNodeDepth: 1, totalNodeCount: 2,
-    bossPreview: null, nodes, availableNodes, layoutTemplateKey: 'infinite-way-v1', layoutTemplateVersion: '1',
-    grid: {} as RoomDto['grid'] };
+    bossPreview: null, nodes, availableNodes,
+    groundItems: [] };
 }
 describe('Infinite Way run board', () => {
   beforeEach(() => {
@@ -40,6 +40,19 @@ describe('Infinite Way run board', () => {
     expect(view.findAll('.walked')).toHaveLength(1);
     await view.get('.reachable button').trigger('click');
     expect(view.emitted('exit')).toEqual([['end']]);
+    view.unmount();
+  });
+
+  it('offers the current room’s loot without depending on an exploration grid', async () => {
+    const currentRoom = { ...room([memory]), groundItems: [
+      { id: 'loot', definitionKey: 'item.loot', displayName: 'Relique', rarity: 'Rare', quantity: 1 },
+    ] };
+    const view = mount(InfiniteWayRunBoard, { props: { room: currentRoom, busy: false } });
+    const loot = view.findAll('.tools button').find(button => button.text() === 'Butin à comparer')!;
+    await loot.trigger('click');
+    expect(view.emitted('compareLoot')).toEqual([['loot']]);
+    await view.setProps({ busy: true });
+    expect(loot.attributes()).toHaveProperty('disabled');
     view.unmount();
   });
 

@@ -123,7 +123,7 @@ public sealed class RunDeepBranchCoverageTests
         Assert.Throws<DomainException>(() => noCombat.EscapeActiveCombat());
 
         var fixture = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Combat);
-        var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id, escapePosition: new GridPosition(0, 0));
+        var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id, canFlee: true);
         fixture.Run.StartTacticalCombat(combat);
         Assert.Throws<DomainException>(() => fixture.Run.EscapeActiveCombat());
         SetProperty(combat, nameof(TacticalCombat.Status), CombatStatus.Escaped);
@@ -142,7 +142,9 @@ public sealed class RunDeepBranchCoverageTests
         var otherGround = Item("item.other-ground", RunItemType.Consumable, RunItemEffectType.Heal, 1);
         run.AddRunItem(held);
         run.AddRunItem(otherHeld);
-        run.DropCombatLootOnGround([ground, otherGround], 0, 0);
+        for (var index = 2; index < run.RunItemCapacity; index++)
+            run.AddRunItem(Item($"item.capacity.{index}", RunItemType.Consumable, RunItemEffectType.Heal, 1));
+        run.DropCombatLootOnGround([ground, otherGround]);
 
         Assert.Throws<DomainException>(() => run.SwapGroundItemIntoInventory(ground.Id, ground.Id));
         Assert.Throws<DomainException>(() => run.SwapGroundItemIntoInventory(new RunItemId(Guid.NewGuid()), held.Id));
@@ -166,7 +168,7 @@ public sealed class RunDeepBranchCoverageTests
         var stack = Item("item.stack", RunItemType.Consumable, RunItemEffectType.Heal, 1);
         run.AddRunItem(stack);
         var merge = Item("item.stack", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        merge.PlaceOnGround(run.CurrentRoom.Id.Value, 1, 1);
+        merge.PlaceOnGround(run.CurrentRoom.Id.Value);
         AddPersistedItem(run, merge);
         InvokeTryCollect(run, merge).Should().BeTrue();
 
@@ -174,13 +176,13 @@ public sealed class RunDeepBranchCoverageTests
         for (var index = 0; index < fullRun.RunItemCapacity; index++)
             fullRun.AddRunItem(Item($"item.capacity.{index}", RunItemType.Consumable, RunItemEffectType.Heal, 1));
         var blocked = Item("item.blocked", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        blocked.PlaceOnGround(fullRun.CurrentRoom.Id.Value, 1, 1);
+        blocked.PlaceOnGround(fullRun.CurrentRoom.Id.Value);
         AddPersistedItem(fullRun, blocked);
         InvokeTryCollect(fullRun, blocked).Should().BeFalse();
 
         var freshRun = TestGameEngineFactory.CreateRun();
         var fresh = Item("item.fresh", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        fresh.PlaceOnGround(freshRun.CurrentRoom.Id.Value, 1, 1);
+        fresh.PlaceOnGround(freshRun.CurrentRoom.Id.Value);
         AddPersistedItem(freshRun, fresh);
         InvokeTryCollect(freshRun, fresh).Should().BeTrue();
         fresh.IsOnGround.Should().BeFalse();
@@ -238,15 +240,14 @@ public sealed class RunDeepBranchCoverageTests
         RunItem.Create(key, key, "Test", type, default, quantity, effectType, 10);
 
     private static TacticalCombat CreateCombat(
-        Run run, NodeId nodeId, RunId? runId = null, GridPosition? escapePosition = null)
+        Run run, NodeId nodeId, RunId? runId = null, bool canFlee = false)
     {
-        var battlefield = TacticalBattlefield.Rehydrate(4, 2, new int[8],
-            Enumerable.Repeat(true, 8).ToArray(), Enumerable.Repeat(true, 8).ToArray());
         var ally = Combatant.CreateAlly("player.self", "Porteur", "Porteur", 100);
         var enemy = Combatant.CreateEnemy("enemy.test", "Écho", "Bruiser", 50);
         return TacticalCombat.Create(CombatId.New(), runId ?? run.Id, run.CurrentRoom.Id, nodeId,
-            battlefield, [(ally, new GridPosition(0, 0))], [(enemy, new GridPosition(3, 1))],
-            DateTime.UtcNow, escapePosition: escapePosition,
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
+            DateTime.UtcNow, canFlee: canFlee,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
     }
 

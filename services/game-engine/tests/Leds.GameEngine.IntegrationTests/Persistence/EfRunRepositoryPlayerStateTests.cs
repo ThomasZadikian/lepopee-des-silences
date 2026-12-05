@@ -112,19 +112,12 @@ public sealed class EfRunRepositoryPlayerStateTests : IDisposable
             roomType: RoomType.Memory,
             theme: "Test Room",
             bossProfile: bossProfile,
-            nodes: [node1, node2, node3, node4, node5, node6, bossNode],
-            gridWidth: 5,
-            gridHeight: 5,
-            movementBudget: 10,
-            startX: 0,
-            startY: 0,
-            layoutTemplateKey: "test-grid-v1",
-            layoutTemplateVersion: "1.0.0");
+            nodes: [node1, node2, node3, node4, node5, node6, bossNode]);
 
         return Run.StartNew(
             Guid.NewGuid(),
             "test-seed-12345",
-            "1.0.0",
+            Room.InfiniteWayLayout,
             "1.0.0",
             room,
             DateTimeOffset.UtcNow,

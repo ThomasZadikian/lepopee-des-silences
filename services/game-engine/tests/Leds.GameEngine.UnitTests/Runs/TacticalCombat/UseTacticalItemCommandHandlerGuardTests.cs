@@ -71,27 +71,27 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectReviveWithoutDefeatedTargetAndOutOfRangeConsumable()
+    public async Task Handle_ShouldRejectReviveWithoutDefeatedTargetAndConsumableTargetingAnEnemy()
     {
         var reviveRun = RunWithCombat();
         var revive = RunItem.Create("item.revive", "Rappel", "Test", RunItemType.Consumable,
             default, 1, RunItemEffectType.RevivePercent, 25);
         reviveRun.AddRunItem(revive);
         await FluentActions.Awaiting(() => Handler(Repo(reviveRun)).Handle(
-                new UseTacticalItemCommand(reviveRun.Id.Value, revive.Id.Value, 0, 0, null), default))
+                new UseTacticalItemCommand(reviveRun.Id.Value, revive.Id.Value), default))
             .Should().ThrowAsync<ConflictException>();
 
-        var rangeRun = RunWithCombat(width: 8, height: 3);
+        var rangeRun = RunWithCombat();
         var heal = RunItem.Create("item.heal", "Soin", "Test", RunItemType.Consumable,
             default, 1, RunItemEffectType.Heal, 10);
         rangeRun.AddRunItem(heal);
         await FluentActions.Awaiting(() => Handler(Repo(rangeRun)).Handle(
-                new UseTacticalItemCommand(rangeRun.Id.Value, heal.Id.Value, 7, 2, null), default))
+                new UseTacticalItemCommand(rangeRun.Id.Value, heal.Id.Value, rangeRun.RequireActiveTacticalCombat().Enemies.Single().Id.Value), default))
             .Should().ThrowAsync<ConflictException>();
     }
 
     private static UseTacticalItemCommand Command(Guid runId, Guid? itemId = null) =>
-        new(runId, itemId ?? Guid.NewGuid(), 0, 0, null);
+        new(runId, itemId ?? Guid.NewGuid());
 
     private static UseTacticalItemCommandHandler Handler(Mock<IRunRepository> repository)
     {
@@ -114,23 +114,16 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
 
     private static Run RunWithCombat(
         bool enemyActsFirst = false,
-        bool postDeathRestriction = false,
-        int width = 5,
-        int height = 3)
+        bool postDeathRestriction = false)
     {
         var run = TestGameEngineFactory.CreateRun();
-        var battlefield = TacticalBattlefield.Rehydrate(
-            width, height, new int[width * height],
-            Enumerable.Repeat(true, width * height).ToArray(),
-            Enumerable.Repeat(true, width * height).ToArray());
         var ally = Combatant.CreateAlly("player.self", "A-Porteur", "Hero", 100);
         var enemy = Combatant.CreateEnemy("enemy.test", "Z-Ennemi", "Enemy", 100,
             speed: enemyActsFirst ? 20 : 5);
         var combat = TacticalCombat.Create(
             CombatId.New(), run.Id, run.CurrentRoom.Id, run.CurrentRoom.Nodes.First().Id,
-            battlefield,
-            [(ally, new GridPosition(0, 0))],
-            [(enemy, new GridPosition(width - 1, height - 1))],
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
             DateTime.UtcNow,
             postDeathBasicAttackOnlyEnabled: postDeathRestriction,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());

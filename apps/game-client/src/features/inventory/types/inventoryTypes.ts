@@ -1,4 +1,3 @@
-import type { CombatLogEntryDto, CombatRuntimeDto } from '../../combat/types/combatContracts';
 
 export interface RunItemDto {
   id: string;
@@ -41,6 +40,4 @@ export interface UseRunItemResponse {
     mana: number;
     charge: number;
   };
-  combat?: CombatRuntimeDto | null;
-  logEntries?: CombatLogEntryDto[] | null;
 }

@@ -61,7 +61,7 @@ public sealed class UseTacticalItemCommandHandler
         var actor = combat.Allies.Concat(combat.Enemies)
             .First(c => c.Id.Value == actorId);
 
-        if (combat.Battlefield.IsSideBattle && request.ActorId is { } expected && expected != actorId)
+        if (request.ActorId is { } expected && expected != actorId)
             throw new ConflictException("Ce combattant n’a plus la main.");
         if (actor.Side != CombatantSide.Player)
             throw new ConflictException("Only an allied active combatant can use the shared inventory.");
@@ -82,7 +82,7 @@ public sealed class UseTacticalItemCommandHandler
                 combat,
                 actor,
                 equipmentAbility,
-                new GridPosition(request.TargetX, request.TargetY),
+                request.TargetCombatantId,
                 cancellationToken);
         }
 
@@ -91,8 +91,7 @@ public sealed class UseTacticalItemCommandHandler
         if (!item.IsUsable || !item.IsUsableInCombat)
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
-        var origin = combat.PositionOf(actorId);
-        var requestedTarget = new GridPosition(request.TargetX, request.TargetY);
+        var requestedTarget = request.TargetCombatantId;
         var shape = ParseShape(item.TacticalAreaShape);
 
         if (item.EffectType == RunItemEffectType.RevivePercent)
@@ -105,71 +104,39 @@ public sealed class UseTacticalItemCommandHandler
 
             var before = TacticalImpactRecorder.Capture([defeated]);
             var vitality = CombatHealingMath.ForRevive(defeated, item.EffectAmount);
-            var destination = combat.ReviveNear(defeated.Id.Value, actorId, vitality);
+            combat.Revive(defeated.Id.Value, vitality);
             item.ConsumeOne();
 
-            var impacts = TacticalImpactRecorder.Diff(before, [defeated], combat);
+            var impacts = TacticalImpactRecorder.Diff(before, [defeated]);
             TacticalChargeRules.AwardUsefulAction(actor, [defeated], impacts);
             combat.MarkActiveCombatantActed();
             return await PersistAndRespond(
-                run, combat, actor, item, destination, [defeated], impacts, cancellationToken);
+                run, combat, actor, item, defeated.Id.Value, [defeated], impacts, cancellationToken);
         }
 
-        var effectiveItemRange = actor.HasTacticalSlow
-            ? Math.Max(1, item.TacticalRange / 2)
-            : item.TacticalRange;
-        var sideBattle = combat.Battlefield.IsSideBattle;
-        if (!sideBattle && !TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                requestedTarget,
-                effectiveItemRange,
-                item.RequiresLineOfSight))
-        {
-            throw new ConflictException(
-                $"La case ({requestedTarget.X}, {requestedTarget.Y}) est hors de portée de « {item.DisplayName} ».");
-        }
-
-        var interceptor = !sideBattle && item.RequiresLineOfSight && shape != TacticalAreaShape.Map
-            ? TacticalTargeting.FindInterceptor(combat, origin, requestedTarget)
-            : null;
-        var targetCell = interceptor is null
-            ? requestedTarget
-            : combat.PositionOf(interceptor.Id.Value);
-        var affectedCells = sideBattle || shape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, targetCell, shape);
-        var targets = sideBattle
-            ? ResolveSideItemTargets(combat, actor, item, targetCell, shape)
-            : TacticalTargeting.ResolveTargets(combat, affectedCells, actor.Side, hostileOnly: false, shape).ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-        if (targets.Count == 0)
+        var targets = ResolveSideItemTargets(combat, actor, item, requestedTarget, shape);
+        if (requestedTarget is null || targets.Count == 0)
             throw new ConflictException("Aucune cible valide dans la zone visée.");
 
-        combat.OrientToward(actorId, targetCell);
         var beforeTargets = TacticalImpactRecorder.Capture(targets);
         ApplyEffect(combat, actor, item, targets);
-        foreach (var target in targets)
-            combat.OrientToward(target.Id.Value, shape == TacticalAreaShape.Single ? origin : targetCell);
 
-        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets, combat);
+        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets);
         TacticalChargeRules.AwardUsefulAction(actor, targets, targetImpacts);
         item.ConsumeOne();
         combat.MarkActiveCombatantActed();
 
         return await PersistAndRespond(
-            run, combat, actor, item, targetCell, targets, targetImpacts, cancellationToken);
+            run, combat, actor, item, requestedTarget.Value, targets, targetImpacts, cancellationToken);
     }
 
     private static List<Combatant> ResolveSideItemTargets(
         Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, RunItem item,
-        GridPosition targetCell, TacticalAreaShape shape)
+        Guid? targetId, TacticalAreaShape shape)
     {
         var eligible = combat.Allies.Where(ally => !ally.IsDefeated
             && (item.BattleTargetingType != "Self" || ally.Id == actor.Id)).ToList();
-        var target = eligible.FirstOrDefault(ally => combat.PositionOf(ally.Id.Value) == targetCell);
+        var target = eligible.FirstOrDefault(ally => ally.Id.Value == targetId);
         if (target is null)
             return [];
 
@@ -181,15 +148,14 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat,
         Combatant actor,
         TacticalEquipmentAbilityCatalog.Ability ability,
-        GridPosition requestedTarget,
+        Guid? requestedTarget,
         CancellationToken cancellationToken)
     {
         if (combat.HasUsedOnceSkill(ability.UseKey))
             throw new ConflictException($"« {ability.DisplayName} » a déjà été utilisé dans ce combat.");
 
-        var origin = combat.PositionOf(actor.Id.Value);
         var targets = new List<Combatant>();
-        var targetCell = requestedTarget;
+        var targetId = requestedTarget;
         var extraLogEntries = new List<CombatLogEntryDto>();
 
         switch (ability.BehaviorCode)
@@ -209,23 +175,13 @@ public sealed class UseTacticalItemCommandHandler
                         isMagnitudePercentOfBaseStat: true));
                 }
 
-                targetCell = origin;
+                targetId = actor.Id.Value;
                 break;
 
             case "tactical-extend-periodic-duration":
-                if (!combat.Battlefield.IsSideBattle && !TacticalTargeting.IsInRange(
-                        combat.Battlefield,
-                        origin,
-                        requestedTarget,
-                        ability.Range,
-                        ability.RequiresLineOfSight))
-                {
-                    throw new ConflictException("La cible de l’Aiguille du Relieur est hors de portée.");
-                }
-
                 var target = combat.Enemies.FirstOrDefault(enemy =>
                     !enemy.IsDefeated
-                    && combat.PositionOf(enemy.Id.Value) == requestedTarget)
+                    && enemy.Id.Value == requestedTarget)
                     ?? throw new ConflictException("L’Aiguille du Relieur exige un ennemi vivant.");
                 var now = combat.StatusClockFor(target.Id.Value);
                 var periodicEffects = target.StatusEffects
@@ -242,20 +198,9 @@ public sealed class UseTacticalItemCommandHandler
                 }
 
                 targets.Add(target);
-                combat.OrientToward(actor.Id.Value, requestedTarget);
                 break;
 
             case "tactical-mind-control":
-                if (!combat.Battlefield.IsSideBattle && !TacticalTargeting.IsInRange(
-                        combat.Battlefield,
-                        origin,
-                        requestedTarget,
-                        ability.Range,
-                        ability.RequiresLineOfSight))
-                {
-                    throw new ConflictException("La cible de l’Iris améthyste est hors de portée.");
-                }
-
                 // "Force un ennemi non-boss à attaquer son propre camp" — the domain model
                 // has no boss/non-boss flag on Combatant, so this is resolved against any
                 // living enemy (documented simplification: harmless in practice, since a
@@ -263,7 +208,7 @@ public sealed class UseTacticalItemCommandHandler
                 // the ability then refuses to fire below).
                 var mindControlled = combat.Enemies.FirstOrDefault(enemy =>
                     !enemy.IsDefeated
-                    && combat.PositionOf(enemy.Id.Value) == requestedTarget)
+                    && enemy.Id.Value == requestedTarget)
                     ?? throw new ConflictException("L’Iris améthyste exige un ennemi vivant.");
 
                 var forcedTarget = combat.Enemies
@@ -292,7 +237,6 @@ public sealed class UseTacticalItemCommandHandler
 
                 targets.Add(mindControlled);
                 targets.Add(forcedTarget);
-                targetCell = requestedTarget;
                 break;
 
             default:
@@ -302,16 +246,8 @@ public sealed class UseTacticalItemCommandHandler
         combat.MarkOnceSkillUsed(ability.UseKey);
         combat.MarkActiveCombatantActed();
 
-        var following = new TacticalEnemyTurnsResult([], []);
-        if (combat.Battlefield.IsSideBattle)
-        {
-            following = SideBattleTurn.Apply(combat, _enemyTurns);
-            await PersistCombatAsync(run, combat, cancellationToken);
-        }
-        else
-        {
-            await _runRepository.UpdateAsync(run, cancellationToken);
-        }
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
             _clock.UtcNow.UtcDateTime,
@@ -332,7 +268,7 @@ public sealed class UseTacticalItemCommandHandler
                 actor.DisplayName,
                 ability.ItemKey,
                 ability.DisplayName,
-                targetCell,
+                targetId ?? actor.Id.Value,
                 []), .. following.Events]);
     }
 
@@ -414,14 +350,12 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat,
         Combatant actor,
         RunItem item,
-        GridPosition target,
+        Guid target,
         IReadOnlyCollection<Combatant> targets,
         IReadOnlyList<TacticalImpactDto> impacts,
         CancellationToken cancellationToken)
     {
-        var following = combat.Battlefield.IsSideBattle
-            ? SideBattleTurn.Apply(combat, _enemyTurns)
-            : new TacticalEnemyTurnsResult([], []);
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
         await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(

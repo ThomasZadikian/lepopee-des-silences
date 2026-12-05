@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Abstractions;
 
@@ -17,9 +17,4 @@ public interface IRunRepository
     Task<bool> HasActiveOrSuspendedAsync(Guid playerId, RunMode mode, CancellationToken cancellationToken);
 
     Task UpdateAsync(Run run, CancellationToken cancellationToken);
-
-    Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken);
-
-    Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken);
-
 }

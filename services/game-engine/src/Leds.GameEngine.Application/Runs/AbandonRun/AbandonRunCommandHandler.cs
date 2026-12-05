@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Abstractions;
 using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.IntegrationEvents;
@@ -43,11 +43,8 @@ public sealed class AbandonRunCommandHandler
         // can permanently lock an account after a browser reset or lost local run reference.
         run.Abandon(_clock.UtcNow);
 
-        if (run.Mode != RunMode.DeveloperMapPlaytest)
-        {
-            var evt = RunIntegrationEventFactory.CreateAbandoned(run, _clock.UtcNow.UtcDateTime);
-            await _outboxWriter.WriteAsync(evt, cancellationToken);
-        }
+        var evt = RunIntegrationEventFactory.CreateAbandoned(run, _clock.UtcNow.UtcDateTime);
+        await _outboxWriter.WriteAsync(evt, cancellationToken);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 

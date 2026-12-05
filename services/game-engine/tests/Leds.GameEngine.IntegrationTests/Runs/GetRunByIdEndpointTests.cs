@@ -44,11 +44,11 @@ public sealed class GetRunByIdEndpointTests : RunIntegrationTestBase
         payload.Run.CurrentRoom.TotalNodeCount.Should().BeGreaterThan(0,
             because: "authored rooms may legitimately contain more nodes than procedural rooms");
         allNodes.Should().NotBeEmpty();
-        allNodes.Count().Should().BeLessThanOrEqualTo(payload.Run.CurrentRoom.TotalNodeCount,
-            because: "the room DTO applies fog of war");
+        allNodes.Should().HaveCount(payload.Run.CurrentRoom.TotalNodeCount,
+            because: "hover previews use the complete room graph");
         allNodes.Should().OnlyContain(node => node.State == "Available");
         payload.Run.CurrentRoom.BossPreview.Should().BeNull();
-        payload.Run.CurrentRoom.Grid.Should().NotBeNull();
+        payload.Run.CurrentRoom.AvailableNodes.Should().OnlyContain(node => node.Row == 0);
         payload.Run.PalaceIndicators.Should().OnlyContain(indicator =>
             !string.IsNullOrWhiteSpace(indicator.Key)
             && !string.IsNullOrWhiteSpace(indicator.Label)

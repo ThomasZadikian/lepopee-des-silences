@@ -107,11 +107,11 @@ public sealed class TacticalEnemyTurnDriverTests
             [Attack("skill.tray", "Coup de plateau")], speed: 20);
         var ally = Combatant.CreateAlly("player.self", "Porteur", "Bruiser", 40);
         var combat = TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), TacticalBattlefield.ForSideBattle(2),
-            [(ally, SideBattleRanks.Position(ally.Side, SideBattleRank.Front, 0))],
+            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
             [
-                (sentinel, SideBattleRanks.Position(sentinel.Side, SideBattleRank.Front, 0)),
-                (carrier, SideBattleRanks.Position(carrier.Side, SideBattleRank.Middle, 1)),
+                (sentinel, new SideBattlePosition(SideBattleRank.Front, 0)),
+                (carrier, new SideBattlePosition(SideBattleRank.Middle, 1)),
             ],
             DateTime.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
@@ -152,23 +152,15 @@ public sealed class TacticalEnemyTurnDriverTests
         Combatant woundedAlly,
         Combatant player)
     {
-        var battlefield = TacticalBattlefield.Rehydrate(
-            4,
-            2,
-            Enumerable.Repeat(0, 8).ToArray(),
-            Enumerable.Repeat(true, 8).ToArray(),
-            Enumerable.Repeat(true, 8).ToArray());
-
         return TacticalCombat.Create(
             CombatId.New(),
             new RunId(Guid.NewGuid()),
             new RoomId(Guid.NewGuid()),
             new NodeId(Guid.NewGuid()),
-            battlefield,
-            [(player, new GridPosition(3, 0))],
+            [(player, new SideBattlePosition(SideBattleRank.Front, 0))],
             [
-                (actor, new GridPosition(0, 0)),
-                (woundedAlly, new GridPosition(1, 0)),
+                (actor, new SideBattlePosition(SideBattleRank.Front, 0)),
+                (woundedAlly, new SideBattlePosition(SideBattleRank.Front, 1)),
             ],
             DateTime.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());

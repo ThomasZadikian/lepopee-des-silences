@@ -37,36 +37,8 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 {
     private sealed record EnemySkillPlan(
         CombatantSkill Skill,
-        GridPosition Target,
+        Guid TargetId,
         IReadOnlyCollection<Combatant> Targets);
-
-    /// <summary>
-    /// Les cases qu'un geste adverse s'apprête à couvrir, pour que le joueur puisse les lire
-    /// avant que le coup ne parte.
-    /// </summary>
-    /// <remarks>
-    /// La forme fait foi : c'est elle que la résolution emploiera. On y adjoint les cases des
-    /// cibles réellement retenues, parce qu'une interception (SFD §6.4) peut ramener dans la
-    /// liste un combattant situé hors de la zone nominale, et qu'il serait malhonnête de le
-    /// frapper sans l'avoir annoncé. Une forme <c>carte</c> ne s'annonce pas case par case —
-    /// on se rabat sur les seules cibles, faute de quoi le plateau entier clignoterait.
-    /// </remarks>
-    private static IReadOnlyList<GridPosition> TelegraphCellsFor(
-        Domain.Combats.Tactical.TacticalCombat combat, EnemySkillPlan action)
-    {
-        if (combat.Battlefield.IsSideBattle)
-            return [.. action.Targets.Select(t => combat.PositionOf(t.Id.Value))];
-
-        var shape = TacticalSkillProfile.For(action.Skill).AreaShape;
-
-        var cells = shape == TacticalAreaShape.Map
-            ? []
-            : TacticalTargeting.CellsInArea(combat.Battlefield, action.Target, shape);
-
-        return [.. cells
-            .Concat(action.Targets.Select(t => combat.PositionOf(t.Id.Value)))
-            .Distinct()];
-    }
 
     /// <summary>
     /// Plafond de sécurité sur les tours enchaînés. Un combat réel n'en produit qu'une poignée ;
@@ -128,13 +100,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private static bool IsEnemyTurn(Domain.Combats.Tactical.TacticalCombat combat) =>
         combat.ActiveCombatantId is { } id && combat.Enemies.Any(e => e.Id.Value == id);
 
-    /// <summary>
-    /// Un tour ennemi : choisir une proie, marcher vers elle, frapper si elle est à portée.
-    /// </summary>
-    /// <remarks>
-    /// L'ordre — cible, puis chemin — vient de <see cref="TacticalEnemyAi"/> : une créature hors
-    /// de portée avance quand même plutôt que de gâcher son tour sur place.
-    /// </remarks>
+    /// <summary>Choose a legal action or advance toward the front rank.</summary>
     private IReadOnlyCollection<CombatLogEntryDto> PlayOneTurn(
         Domain.Combats.Tactical.TacticalCombat combat,
         List<TacticalCombatEventDto> events)
@@ -148,34 +114,15 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (prey is null)
             return log;
 
-        var sideBattle = combat.Battlefield.IsSideBattle;
-        if (!sideBattle)
-        {
-            var destination = TacticalEnemyAi.ChooseDestination(combat, actorId, prey);
-            if (destination != combat.PositionOf(actorId))
-            {
-                var move = combat.MoveActiveCombatant(destination);
-                events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, move.Path));
-                log.Add(new CombatLogEntryDto(
-                    OccurredAtUtc: _clock.UtcNow.UtcDateTime,
-                    Type: "TacticalMove",
-                    Message: $"{actor.DisplayName} avance en ({destination.X}, {destination.Y}) "
-                             + $"pour {move.Cost} de mouvement.",
-                    ActorId: actorId,
-                    SkillKey: null,
-                    TargetIds: []));
-            }
-        }
-
         var action = ChooseAction(combat, actor, prey, out var options);
-        if (action is null && sideBattle)
+        if (action is null)
         {
             var rank = combat.RankOf(actor);
             if (rank != SideBattleRank.Front)
             {
                 var nextRank = (SideBattleRank)((int)rank - 1);
-                var move = combat.MoveActiveCombatantToRank(nextRank);
-                events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, move.Path, nextRank));
+                combat.MoveActiveCombatantToRank(nextRank);
+                events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, nextRank, rank));
                 log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "TacticalMove",
                     $"{actor.DisplayName} se rapproche.", actorId, null, []));
             }
@@ -188,23 +135,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             }
             return log;
         }
-        if (action is null)
-        {
-            combat.ConsumeBasicAttackRestriction();
-            log.Add(new CombatLogEntryDto(
-                OccurredAtUtc: _clock.UtcNow.UtcDateTime,
-                Type: "EnemyTurnResolved",
-                Message: $"{actor.DisplayName} avance, mais reste hors de portée.",
-                ActorId: actorId,
-                SkillKey: null,
-                TargetIds: []));
-            return log;
-        }
-
         // Guard and durable effects (including caster buffs or reflected damage) must
         // travel with this cast, not surface together when its whole turn queue settles.
-        var observed = sideBattle ? combat.Allies.Concat(combat.Enemies).ToArray() : action.Targets;
-        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: sideBattle);
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: true);
         if (combat.PresentationsEnabled && !actor.HasActedThisCombat)
         {
             log.Add(new CombatLogEntryDto(
@@ -215,34 +149,15 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 action.Skill.Key,
                 [.. action.Targets.Select(target => target.Id.Value)]));
         }
-        combat.OrientToward(actorId, action.Target);
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
 
-        // La zone est relevée AVANT la résolution : une cible vaincue quitte aussitôt la grille
-        // (SFD §20.1) et sa case ne figurerait plus dans l'annonce, alors que c'est précisément
-        // là que le coup est parti.
-        var telegraph = TelegraphCellsFor(combat, action);
-
         var resolution = _effectResolver.Resolve(combat, actor, action.Skill, action.Targets);
-        foreach (var affected in action.Targets)
-        {
-            var facingTarget = TacticalSkillProfile.For(action.Skill).AreaShape == TacticalAreaShape.Single
-                ? combat.PositionOf(actorId)
-                : action.Target;
-            combat.OrientToward(affected.Id.Value, facingTarget);
-        }
         var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(
-            before, observed, combat, resolution.LogEntries);
+            before, observed, resolution.LogEntries);
         // Extra observations are presentation only: preserve the charge rule's original targets.
-        var chargeImpacts = sideBattle
-            ? impacts.Where(i => action.Targets.Any(t => t.Id.Value == i.CombatantId)).ToArray()
-            : impacts;
+        var chargeImpacts = impacts.Where(i => action.Targets.Any(t => t.Id.Value == i.CombatantId)).ToArray();
         Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, action.Targets, chargeImpacts);
-
-        var tactical = TacticalSkillProfile.For(action.Skill);
-        if (tactical.OncePerCombat)
-            combat.MarkOnceSkillUsed(action.Skill.Key);
 
         combat.MarkActiveCombatantActed(action.Skill);
 
@@ -251,10 +166,9 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             actor.DisplayName,
             action.Skill.Key,
             action.Skill.DisplayName,
-            action.Target,
+            action.TargetId,
             impacts,
-            telegraph,
-            sideBattle ? options : null));
+            options));
 
         log.Add(new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,
@@ -296,8 +210,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 var plan = BuildPlan(combat, actor, scriptedSkill, scriptedTarget);
                 if (plan is not null)
                 {
-                    if (combat.Battlefield.IsSideBattle)
-                        options = [plan.Skill.DisplayName];
+                    options = [plan.Skill.DisplayName];
                     return plan;
                 }
             }
@@ -310,27 +223,22 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                             s.Key,
                             combat.ForgottenSkillKey,
                             StringComparison.OrdinalIgnoreCase))
-            .Where(s => TacticalTargeting.IsHostile(s.TargetingType))
-            .Select(s => combat.Battlefield.IsSideBattle
-                ? SideBattleTargeting.LegalCenters(combat, actor, s)
+            .Where(s => SideBattleTargeting.IsHostile(s.TargetingType))
+            .Select(s => SideBattleTargeting.LegalCenters(combat, actor, s)
                     .OrderBy(target => target.Id == prey.Id ? 0 : 1)
                     .ThenBy(target => target.CurrentVitality)
                     .ThenBy(target => target.Id.Value)
                     .Select(target => BuildPlan(combat, actor, s, target))
-                    .FirstOrDefault(plan => plan is not null)
-                : BuildPlan(combat, actor, s, prey))
+                    .FirstOrDefault(plan => plan is not null))
             .Where(p => p is not null)
             .Cast<EnemySkillPlan>()
             .ToList();
 
         var utility = ChooseBestUtilityPlan(combat, actor, offensivePlans.Count > 0);
-        if (combat.Battlefield.IsSideBattle)
-        {
-            options = [.. offensivePlans
-                .Select(plan => plan.Skill.DisplayName)
-                .Concat(utility is null ? [] : [utility.Skill.DisplayName])
-                .Distinct(StringComparer.Ordinal)];
-        }
+        options = [.. offensivePlans
+            .Select(plan => plan.Skill.DisplayName)
+            .Concat(utility is null ? [] : [utility.Skill.DisplayName])
+            .Distinct(StringComparer.Ordinal)];
         if (utility is not null)
             return utility;
 
@@ -370,9 +278,6 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         CombatantSkill skill,
         Combatant intendedTarget)
     {
-        var tactical = TacticalSkillProfile.For(skill);
-        if (tactical.OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
-            return null;
         if (combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)
             return null;
         if (skill.ChargeCost > actor.Charge)
@@ -383,49 +288,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (lethalSacrifice && !MayChooseLethalSacrifice(combat, actor))
             return null;
 
-        var origin = combat.PositionOf(actor.Id.Value);
-        var intendedCenter = skill.TargetingType == "Self" || tactical.AreaShape == TacticalAreaShape.Map
-            ? origin
-            : combat.PositionOf(intendedTarget.Id.Value);
-
-        if (combat.Battlefield.IsSideBattle)
-        {
-            var eligible = SideBattleTargeting.ResolveTargets(combat, actor, skill, intendedCenter);
-            return eligible.Count == 0 ? null : new EnemySkillPlan(skill, intendedCenter, eligible);
-        }
-
-        var effectiveRange = actor.HasTacticalSlow
-            ? Math.Max(1, tactical.Range / 2)
-            : tactical.Range;
-        if (!TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                intendedCenter,
-                effectiveRange,
-                tactical.RequiresLineOfSight))
-            return null;
-
-        var interceptor = tactical.RequiresLineOfSight
-            && tactical.AreaShape != TacticalAreaShape.Map
-                ? TacticalTargeting.FindInterceptor(combat, origin, intendedCenter)
-                : null;
-        var center = interceptor is null
-            ? intendedCenter
-            : combat.PositionOf(interceptor.Id.Value);
-        var affectedCells = tactical.AreaShape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, center, tactical.AreaShape);
-        var targets = TacticalTargeting.ResolveTargets(
-                combat,
-                affectedCells,
-                actor.Side,
-                TacticalTargeting.IsHostile(skill.TargetingType),
-                tactical.AreaShape)
-            .ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-
+        var center = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
+            ? actor.Id.Value
+            : intendedTarget.Id.Value;
+        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, center);
         return targets.Count == 0 ? null : new EnemySkillPlan(skill, center, targets);
     }
 
@@ -460,7 +326,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                             s.Key,
                             combat.ForgottenSkillKey,
                             StringComparison.OrdinalIgnoreCase))
-            .Where(s => !TacticalTargeting.IsHostile(s.TargetingType))
+            .Where(s => !SideBattleTargeting.IsHostile(s.TargetingType))
             .ToList();
 
         var wounded = allies
@@ -487,7 +353,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (guardPlan is not null)
             return guardPlan;
 
-        if (hasOffensiveSkills || (combat.Battlefield.IsSideBattle && combat.RankOf(actor) != SideBattleRank.Front))
+        if (hasOffensiveSkills || combat.RankOf(actor) != SideBattleRank.Front)
             return null;
 
         return utilitySkills

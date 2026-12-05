@@ -88,13 +88,11 @@ describe('GrimoireSkillCard', () => {
     expect(wrapper.emitted('toggleEquip')).toEqual([['skill.xyz']]);
   });
 
-  it('shows the complete tactical contract received from the catalog', () => {
+  it('shows rank-based area, power costs and cooldown', () => {
     const wrapper = mount(GrimoireSkillCard, {
       props: {
         skill: skill({
-          tacticalRange: 4,
           tacticalAreaShape: 'Diamond',
-          requiresLineOfSight: true,
           cooldown: 2,
           isUltimate: true,
           emotionalRegister: 'Effroi',
@@ -108,9 +106,9 @@ describe('GrimoireSkillCard', () => {
     });
 
     expect(wrapper.text()).toContain('Ultime');
-    expect(wrapper.text()).toContain('Portée : 4');
-    expect(wrapper.text()).toContain('Zone : Diamond');
-    expect(wrapper.text()).toContain('Ligne de vue');
+    expect(wrapper.text()).not.toContain('Portée :');
+    expect(wrapper.text()).toContain('Zone : Rang visé et rangs voisins');
+    expect(wrapper.text()).not.toContain('Ligne de vue');
     expect(wrapper.text()).toContain('Recharge : 2 tours');
     expect(wrapper.findComponent({ name: 'EmotionalTypeBadge' }).exists()).toBe(true);
   });

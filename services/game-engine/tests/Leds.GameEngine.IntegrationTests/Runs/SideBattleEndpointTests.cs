@@ -17,11 +17,14 @@ public sealed class SideBattleEndpointTests(GameEngineApiFactory factory)
         var root = $"/api/v2/runs/{run.Id}/tactical-combat";
         using var entry = await Client.PostAsync($"/api/v2/runs/{run.Id}/current-event/resolve", null);
         var initial = (await ReadSuccess(entry)).GetProperty("tacticalCombat");
-        initial.GetProperty("mode").GetString().Should().Be("side");
+        initial.TryGetProperty("battlefield", out _).Should().BeFalse("combat no longer exposes a grid");
         initial.GetProperty("enemies").GetArrayLength().Should().BeInRange(1, 3);
 
         var actorId = initial.GetProperty("activeCombatantId").GetGuid();
         var actor = FindAlly(initial, actorId);
+        actor.TryGetProperty("x", out _).Should().BeFalse();
+        actor.TryGetProperty("y", out _).Should().BeFalse();
+        actor.GetProperty("slot").GetInt32().Should().BeGreaterThanOrEqualTo(0);
         var from = actor.GetProperty("rank").GetString();
         from.Should().BeOneOf("front", "middle", "back");
         var to = from == "back" ? "front" : "back";
@@ -37,6 +40,8 @@ public sealed class SideBattleEndpointTests(GameEngineApiFactory factory)
         firstEvent.GetProperty("kind").GetString().Should().Be("Move");
         firstEvent.GetProperty("actorId").GetGuid().Should().Be(actorId);
         firstEvent.GetProperty("rank").GetString().Should().Be(to);
+        firstEvent.GetProperty("previousRank").GetString().Should().Be(from);
+        firstEvent.TryGetProperty("path", out _).Should().BeFalse();
         (next.GetProperty("activeCombatantId").GetGuid() != actorId
             || next.GetProperty("roundNumber").GetInt32() > initial.GetProperty("roundNumber").GetInt32())
             .Should().BeTrue("the move spends the whole activation, not just a movement budget");

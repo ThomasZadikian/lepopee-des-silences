@@ -17,9 +17,7 @@ public sealed record CombatantSkillRuntimeDto(
     // second type from keys, tags or the caster.
     string EmotionalRegister,
     string Category = "Physical",
-    int TacticalRange = 1,
     string TacticalAreaShape = "Single",
-    bool RequiresLineOfSight = false,
     int Cooldown = 0,
     bool IsUltimate = false,
     int? EffectiveManaCost = null,
@@ -44,9 +42,7 @@ public sealed record CombatantSkillRuntimeDto(
             EmotionalRegister: EmotionalTypeCode.ParseRequired(
                 skill.EmotionalRegister,
                 $"Skill '{skill.Key}' EmotionalRegister").ToString().ToLowerInvariant(),
-            TacticalRange: skill.TacticalRange,
             TacticalAreaShape: skill.TacticalAreaShape.ToString(),
-            RequiresLineOfSight: skill.RequiresLineOfSight,
             Cooldown: skill.Cooldown,
             IsUltimate: skill.IsUltimate);
     }

@@ -8,7 +8,7 @@ namespace Leds.GameEngine.UnitTests.Combats;
 public sealed class CombatantSkillRuntimeDtoTests
 {
     [Fact]
-    public void FromDomain_ShouldExposeMandatoryTacticalContract()
+    public void FromDomain_ShouldExposeAuthoredRankArea()
     {
         var dto = CombatantSkillRuntimeDto.FromDomain(CreateSkill(
             category: "Physical",
@@ -18,9 +18,7 @@ public sealed class CombatantSkillRuntimeDtoTests
             tacticalAreaShape: TacticalAreaShape.Cross,
             requiresLineOfSight: true));
 
-        dto.TacticalRange.Should().Be(2);
         dto.TacticalAreaShape.Should().Be("Cross");
-        dto.RequiresLineOfSight.Should().BeTrue();
     }
 
     [Fact]
@@ -33,9 +31,7 @@ public sealed class CombatantSkillRuntimeDtoTests
             tacticalRange: 3,
             requiresLineOfSight: true));
 
-        dto.TacticalRange.Should().Be(3);
         dto.TacticalAreaShape.Should().Be("Single");
-        dto.RequiresLineOfSight.Should().BeTrue();
     }
 
     [Fact]
@@ -57,9 +53,7 @@ public sealed class CombatantSkillRuntimeDtoTests
 
         var dto = CombatantSkillRuntimeDto.FromDomain(skill);
 
-        dto.TacticalRange.Should().Be(3);
         dto.TacticalAreaShape.Should().Be("Cross");
-        dto.RequiresLineOfSight.Should().BeTrue();
     }
 
     private static CombatantSkill CreateSkill(

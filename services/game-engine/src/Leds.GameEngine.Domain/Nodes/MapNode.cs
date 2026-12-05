@@ -18,15 +18,9 @@ public sealed class MapNode
         IReadOnlyCollection<NodeId> parentNodeIds,
         bool isBoss,
         NodeState state,
-        HiddenState hiddenState,
-        DangerTell dangerTell,
-        ContactBehavior contactBehavior,
         string? exitDestinationRoomKey,
         string? exitDestinationDisplayName)
     {
-        HiddenState = hiddenState;
-        DangerTell = dangerTell;
-        ContactBehavior = contactBehavior;
         Id = id;
         EventType = eventType;
         Row = row;
@@ -45,9 +39,9 @@ public sealed class MapNode
 
     public NodeEventType EventType { get; }
 
-    public int Row { get; private set; }
+    public int Row { get; }
 
-    public int Lane { get; private set; }
+    public int Lane { get; }
 
     /// <summary>
     /// Raw generation roll (0-100). Kept as-is for non-combat nodes (Item/Merchant/etc.),
@@ -58,8 +52,7 @@ public sealed class MapNode
     /// <summary>
     /// The node's combat danger tier — the sole difficulty axis for combat-flavored nodes
     /// (Combat/Elite/Rare/RoomBoss/FinalBoss). Null for every other node type: danger has
-    /// no meaning for an Item/Npc/Memory/Rest/Merchant/Law/Curse node. Mutable only via
-    /// <see cref="RaiseRisk"/> (the "provoquer le destin" wager).
+    /// no meaning for an Item/Npc/Memory/Rest/Merchant/Law/Curse node.
     /// </summary>
     public RiskTier? CombatRiskTier { get; private set; }
 
@@ -70,18 +63,6 @@ public sealed class MapNode
     public bool IsBoss { get; }
 
     public NodeState State { get; private set; }
-
-    /// <summary>
-    /// Whether this node still has to be found before it can be entered. Mutable only via
-    /// <see cref="Reveal"/> (searching the ground around the party).
-    /// </summary>
-    public HiddenState HiddenState { get; private set; }
-
-    /// <summary>The warning the node gives off before contact. See <see cref="DangerTell"/>.</summary>
-    public DangerTell DangerTell { get; }
-
-    /// <summary>What walking onto this node's cell does. See <see cref="ContactBehavior"/>.</summary>
-    public ContactBehavior ContactBehavior { get; }
 
     /// <summary>
     /// The catalog room this exit leads to (<see cref="NodeEventType.Exit"/> only, otherwise
@@ -97,29 +78,6 @@ public sealed class MapNode
     /// when the destination is not fixed (see <see cref="ExitDestinationRoomKey"/>).
     /// </summary>
     public string? ExitDestinationDisplayName { get; }
-
-    /// <summary>
-    /// A hidden node is not enterable and must not be advertised to the client until searched —
-    /// the whole point being that the player does not know it is there.
-    /// </summary>
-    public bool IsHidden => HiddenState == HiddenState.Hint;
-
-    /// <summary>Walking onto this cell resolves the node with no prompt.</summary>
-    public bool TriggersOnContact =>
-        IsCombatFlavored(EventType)
-        || ContactBehavior is ContactBehavior.TriggerOnEnter or ContactBehavior.Blocking;
-
-    /// <summary>The cell cannot be crossed in transit — a path may end on it, never pass through.</summary>
-    public bool BlocksTransit =>
-        IsCombatFlavored(EventType) || ContactBehavior == ContactBehavior.Blocking;
-
-    /// <summary>
-    /// A regular exploration encounter is represented by its combat node while it is waiting.
-    /// Scripted combats created by a rule/event have no combat node and therefore never enter
-    /// this actor loop.
-    /// </summary>
-    public bool CanRoamAsHostile =>
-        IsCombatFlavored(EventType) && State == NodeState.Available && !IsHidden;
 
     public bool IsInitial => Row == 0 && _parentNodeIds.Count == 0 && !IsBoss;
 
@@ -153,9 +111,6 @@ public sealed class MapNode
         bool isBoss = false,
         NodeState initialState = NodeState.Available,
         RiskTier? combatRiskTier = null,
-        HiddenState hiddenState = HiddenState.None,
-        DangerTell dangerTell = DangerTell.None,
-        ContactBehavior contactBehavior = ContactBehavior.None,
         string? exitDestinationRoomKey = null,
         string? exitDestinationDisplayName = null)
     {
@@ -202,31 +157,10 @@ public sealed class MapNode
             throw new DomainException("A boss MapNode must have a RoomBoss or FinalBoss event type.");
         }
 
-        // An authored boss encounter and an exit are discoverable landmarks, never search-only
-        // caches. Bosses remain optional at room level.
-        if ((isBoss || eventType == NodeEventType.Exit) && hiddenState != HiddenState.None)
-        {
-            throw new DomainException("A boss or exit MapNode cannot be hidden.");
-        }
-
         if (eventType != NodeEventType.Exit
             && (exitDestinationRoomKey is not null || exitDestinationDisplayName is not null))
         {
             throw new DomainException($"Non-exit node type '{eventType}' must not carry an exit destination.");
-        }
-
-        // A node starts either plainly visible or waiting to be found; 'Revealed' is a state you
-        // arrive at by searching, never one you are created in.
-        if (hiddenState == HiddenState.Revealed)
-        {
-            throw new DomainException("A newly created MapNode cannot start already revealed.");
-        }
-
-        // A danger tell is the warning that a contact trigger is coming. On a node nothing
-        // happens on contact it would be a lie told to the player.
-        if (dangerTell != DangerTell.None && contactBehavior == ContactBehavior.None)
-        {
-            throw new DomainException("Only a contact-triggered MapNode can carry a danger tell.");
         }
 
         return new MapNode(
@@ -240,9 +174,6 @@ public sealed class MapNode
             parentList,
             isBoss,
             initialState,
-            hiddenState,
-            dangerTell,
-            contactBehavior,
             exitDestinationRoomKey,
             exitDestinationDisplayName);
     }
@@ -275,24 +206,6 @@ public sealed class MapNode
         }
 
         State = NodeState.Selected;
-    }
-
-    /// <summary>Moves the exploration representation of an available combat encounter by one
-    /// orthogonal cell. Room owns collision/path validation; this method owns the node guard.</summary>
-    public void MoveExplorationActorTo(int lane, int row)
-    {
-        if (!CanRoamAsHostile)
-        {
-            throw new DomainException("Only an available combat node can move in exploration.");
-        }
-
-        if (lane < 0 || row < 0 || Math.Abs(lane - Lane) + Math.Abs(row - Row) != 1)
-        {
-            throw new DomainException("A combat exploration actor must move by one orthogonal cell.");
-        }
-
-        Lane = lane;
-        Row = row;
     }
 
     public void Lock()
@@ -330,44 +243,6 @@ public sealed class MapNode
         State = NodeState.Resolved;
     }
 
-    /// <summary>
-    /// "Provoquer le destin" — the player raises this node's combat danger by one tier
-    /// in exchange for a better reward (see CombatRiskProfile's Loot/Reputation/Éclats
-    /// multipliers). Repeatable: each call raises the tier by one step, capped at Fatal.
-    /// Only meaningful for combat-flavored, not-yet-entered nodes — raising the risk of
-    /// a node you can't avoid, or one that isn't dangerous to begin with, makes no sense.
-    /// </summary>
-    public void RaiseRisk()
-    {
-        if (!IsCombatFlavored(EventType))
-        {
-            throw new DomainException($"Only combat-flavored nodes can have their risk raised; '{EventType}' is not one.");
-        }
-
-        if (CombatRiskTier is null)
-        {
-            throw new DomainException("This combat node has no CombatRiskTier to raise.");
-        }
-
-        if (State != NodeState.Available)
-        {
-            throw new DomainException("Only an available MapNode's risk can be raised.");
-        }
-
-        if (CombatRiskTier == RiskTier.Fatal)
-        {
-            throw new DomainException("This node's risk is already at the maximum tier (Fatal).");
-        }
-
-        CombatRiskTier += 1;
-    }
-
-    /// <summary>
-    /// Room-wide difficulty selector: sets this node's tier directly to the chosen value,
-    /// in either direction — unlike <see cref="RaiseRisk"/>'s one-step-up-only "provoquer
-    /// le destin" wager, this lets the player pick a difficulty once for the whole room
-    /// before any of its combat nodes is triggered on contact.
-    /// </summary>
     public void SetCombatRiskTier(RiskTier tier)
     {
         if (!IsCombatFlavored(EventType))
@@ -388,26 +263,7 @@ public sealed class MapNode
         CombatRiskTier = tier;
     }
 
-    /// <summary>
-    /// Every grid node starts <see cref="NodeState.Available"/> (free exploration has no
-    /// row-unlock progression to replay), used when rolling back a room (e.g. mid-room exit).
-    /// </summary>
-    /// <summary>
-    /// Found by searching the ground around it. Same guard-then-mutate shape as the other
-    /// lifecycle methods: only a node that is actually hiding can be revealed, so a caller
-    /// cannot quietly "reveal" an ordinary node and change nothing.
-    /// </summary>
-    public void Reveal()
-    {
-        if (HiddenState != HiddenState.Hint)
-        {
-            throw new DomainException("Only a hidden MapNode can be revealed.");
-        }
-
-        HiddenState = HiddenState.Revealed;
-    }
-
-    public void ResetToGridAvailable()
+    public void ResetAvailability()
     {
         State = NodeState.Available;
         ChosenEventOptionId = null;
@@ -445,15 +301,12 @@ public sealed class MapNode
         NodeState state,
         string? chosenEventOptionId,
         RiskTier? combatRiskTier = null,
-        HiddenState hiddenState = HiddenState.None,
-        DangerTell dangerTell = DangerTell.None,
-        ContactBehavior contactBehavior = ContactBehavior.None,
         string? exitDestinationRoomKey = null,
         string? exitDestinationDisplayName = null)
     {
         var node = new MapNode(
             id, eventType, row, lane, riskLevel, combatRiskTier, rewardProfile, parentNodeIds,
-            isBoss, state, hiddenState, dangerTell, contactBehavior,
+            isBoss, state,
             exitDestinationRoomKey, exitDestinationDisplayName);
         node.ChosenEventOptionId = chosenEventOptionId;
         return node;

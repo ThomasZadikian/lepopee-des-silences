@@ -1,5 +1,7 @@
 # SFD canonique — Combat T-RPG
 
+> Archive : ce document décrit un système retiré. Voir le [guide Infinite Way 0.1](infinite-way.md) pour le jeu actuel.
+
 Statut : **référence d'implémentation**
 
 Ce document remplace, en cas de divergence, les règles de

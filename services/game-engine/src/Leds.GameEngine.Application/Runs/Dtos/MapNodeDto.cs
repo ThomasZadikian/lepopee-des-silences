@@ -15,11 +15,6 @@ public sealed record MapNodeDto(
     bool IsBoss,
     bool IsInitial,
     bool HasChosenEventOption,
-    // How this node reads on the board: what walking onto it does, and what warning it gives
-    // off beforehand. A hidden node never reaches the client at all (see RoomDto.FromDomain),
-    // so there is no HiddenState here — its absence from the payload IS the hiding.
-    string ContactBehavior,
-    string DangerTell,
     // Exit nodes only (see MapNode.ExitDestinationRoomKey) — null on every other node type.
     string? ExitDestinationRoomKey,
     string? ExitDestinationDisplayName)
@@ -41,12 +36,6 @@ public sealed record MapNodeDto(
             node.IsBoss,
             node.IsInitial,
             node.HasChosenEventOption,
-            node.BlocksTransit
-                ? global::Leds.GameEngine.Domain.Nodes.ContactBehavior.Blocking.ToString()
-                : node.TriggersOnContact
-                    ? global::Leds.GameEngine.Domain.Nodes.ContactBehavior.TriggerOnEnter.ToString()
-                    : node.ContactBehavior.ToString(),
-            node.DangerTell.ToString(),
             node.ExitDestinationRoomKey,
             node.ExitDestinationDisplayName);
     }

@@ -110,17 +110,15 @@ describe('InventoryDrawer', () => {
     expect(wrapper.text()).toContain('+20 Soin');
   });
 
-  it('displays the tactical contract when supplied by the run API', async () => {
+  it('displays the rank area when supplied by the run API', async () => {
     const item = {
       ...baseItem,
-      tacticalRange: 2,
       tacticalAreaShape: 'Diamond' as const,
-      requiresLineOfSight: true,
     };
     const wrapper = mountDrawer([item]);
     await wrapper.find('.bp-cell').trigger('click');
 
-    expect(wrapper.text()).toContain('Portée 2 · losange (rayon 2) · ligne de vue requise');
+    expect(wrapper.text()).toContain('Zone : Rang visé et rangs voisins');
   });
 
   it('shows use button for usable items', async () => {

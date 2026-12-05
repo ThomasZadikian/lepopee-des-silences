@@ -23,9 +23,7 @@ public static class CombatItemHelper
                 i.EffectAmount,
                 i.Quantity,
                 i.BattleTargetingType,
-                i.TacticalRange,
-                i.TacticalAreaShape,
-                i.RequiresLineOfSight))
+                i.TacticalAreaShape))
             .ToArray();
     }
 

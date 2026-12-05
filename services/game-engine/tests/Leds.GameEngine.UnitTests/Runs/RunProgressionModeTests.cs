@@ -52,14 +52,7 @@ public sealed class RunProgressionModeTests
             PalaceRoomState.Neutral,
             "Threshold",
             bossProfile: null,
-            nodes,
-            gridWidth: 8,
-            gridHeight: 8,
-            movementBudget: 0,
-            startX: 0,
-            startY: 0,
-            layoutTemplateKey: "test.threshold",
-            layoutTemplateVersion: "1.0");
+            nodes);
 
         return Run.StartNew(
             Guid.NewGuid(),

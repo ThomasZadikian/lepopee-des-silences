@@ -1,5 +1,7 @@
 # SFD — Mode de combat T-RPG (v1.0)
 
+> Archive : ce document décrit un système retiré. Voir le [guide Infinite Way 0.1](infinite-way.md) pour le jeu actuel.
+
 ## 1. Contexte et objectif
 
 Le jeu dispose aujourd'hui d'un unique système de combat : ATB (barre de temps continue) avec

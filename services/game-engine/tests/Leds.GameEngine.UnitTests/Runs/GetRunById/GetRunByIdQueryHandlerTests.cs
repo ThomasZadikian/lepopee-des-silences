@@ -35,11 +35,11 @@ public sealed class GetRunByIdQueryHandlerTests
         response.Run.Status.Should().Be(RunStatus.Active.ToString());
         var allNodes = response.Run.CurrentRoom.Nodes.ToArray();
 
-        allNodes.Should().HaveCount(6);
+        allNodes.Should().HaveCount(7);
 
         response.Run.CurrentRoom.AvailableNodes
             .Should()
-            .HaveCount(5);
+            .HaveCount(2);
 
         response.Run.CurrentRoom.AvailableNodes
             .Should()

@@ -30,7 +30,7 @@ public sealed class TacticalImpactRecorderTests
         var before = TacticalImpactRecorder.Capture([ally]);
         ally.ApplyDamage(8); // fully absorbed: 8 <= 20 of guard, vitality untouched
 
-        var impacts = TacticalImpactRecorder.Diff(before, [ally], combat);
+        var impacts = TacticalImpactRecorder.Diff(before, [ally]);
 
         var impact = impacts.Should().ContainSingle().Which;
         impact.VitalityDelta.Should().Be(0);
@@ -48,7 +48,7 @@ public sealed class TacticalImpactRecorderTests
         var before = TacticalImpactRecorder.Capture([ally]);
         ally.ApplyDamage(12); // 5 absorbed by guard, 7 spills onto vitality
 
-        var impacts = TacticalImpactRecorder.Diff(before, [ally], combat);
+        var impacts = TacticalImpactRecorder.Diff(before, [ally]);
 
         var impact = impacts.Should().ContainSingle().Which;
         impact.VitalityDelta.Should().Be(7);
@@ -65,7 +65,7 @@ public sealed class TacticalImpactRecorderTests
         var before = TacticalImpactRecorder.Capture([ally]);
         ally.ApplyDamage(10);
 
-        var impacts = TacticalImpactRecorder.Diff(before, [ally], combat);
+        var impacts = TacticalImpactRecorder.Diff(before, [ally]);
 
         var impact = impacts.Should().ContainSingle().Which;
         impact.VitalityDelta.Should().Be(10);
@@ -81,7 +81,7 @@ public sealed class TacticalImpactRecorderTests
 
         var before = TacticalImpactRecorder.Capture([ally]);
 
-        var impacts = TacticalImpactRecorder.Diff(before, [ally], combat);
+        var impacts = TacticalImpactRecorder.Diff(before, [ally]);
 
         impacts.Should().BeEmpty();
     }

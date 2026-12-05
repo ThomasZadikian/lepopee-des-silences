@@ -99,9 +99,6 @@ export const useRunStore = defineStore('run', () => {
 
   const currentRoom = computed(() => currentRun.value?.currentRoom ?? null);
 
-  /** Free-roam grid overlay of the current room. */
-  const currentGrid = computed(() => currentRoom.value?.grid ?? null);
-
   const isRunDefeat = computed(() =>
     currentRun.value?.status === 'Failed'
       || (currentRun.value?.status === 'Resolved' && currentRun.value.outcome === 'Defeat'),
@@ -140,7 +137,6 @@ export const useRunStore = defineStore('run', () => {
     if (shouldReviewTerminalOpening.value) return 'Combat';
 
     if (isRunResolved.value) {
-      if (currentRun.value.mode === 'DeveloperMapPlaytest') return 'Completed';
       if (permanentItemCandidates.value.length > 0 && !isPermanentItemSelectionResolved.value) {
         return 'ItemSelection';
       }
@@ -196,7 +192,6 @@ export const useRunStore = defineStore('run', () => {
   // Guarded so it only fires the network call the first time a terminal state is seen —
   // every subsequent execute() call after that is a cheap no-op.
   async function refreshPermanentItemCandidatesIfNeeded() {
-    if (currentRun.value?.mode === 'DeveloperMapPlaytest') return;
     if (!currentRun.value) return;
     if (isPermanentItemSelectionResolved.value) return;
     if (permanentItemCandidates.value.length > 0) return;
@@ -252,28 +247,10 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function wagerNode(nodeId: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.wagerNode(currentRun.value!.id, nodeId);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
-  async function setRoomRiskTier(tier: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.setRoomRiskTier(currentRun.value!.id, tier);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
   function inspectInfiniteWayGroundItem(groundItemId: string) {
     const room = currentRun.value?.currentRoom;
     if (room?.state !== 'Active'
-      || !room.grid?.groundItems?.some(item => item.id === groundItemId)) return;
+      || !room.groundItems?.some(item => item.id === groundItemId)) return;
     if (!pendingGroundPickupIds.value.includes(groundItemId))
       pendingGroundPickupIds.value = [...pendingGroundPickupIds.value, groundItemId];
   }
@@ -323,8 +300,7 @@ export const useRunStore = defineStore('run', () => {
     if (resolveResponse.tacticalCombat) {
       const tactical = useTacticalCombatStore();
       tactical.setCombat(resolveResponse.tacticalCombat);
-      if (resolveResponse.tacticalCombat.mode === 'side'
-        && resolveResponse.tacticalCombat.status !== 'Active' && resolveResponse.tacticalEvents?.length) {
+      if (resolveResponse.tacticalCombat.status !== 'Active' && resolveResponse.tacticalEvents?.length) {
         terminalOpening.value = { runId: resolveResponse.run.id, combatId: resolveResponse.tacticalCombat.id };
       }
 
@@ -346,11 +322,11 @@ export const useRunStore = defineStore('run', () => {
     await refreshPendingRewardIfNeeded();
   }
 
-  async function enterGridNode(nodeId: string) {
+  async function enterNode(nodeId: string) {
     if (!currentRun.value) return;
 
     await execute(async () => {
-      const enterResponse = await runApi.enterGridNode(currentRun.value!.id, nodeId);
+      const enterResponse = await runApi.enterNode(currentRun.value!.id, nodeId);
       currentRun.value = unwrapRunResponse(enterResponse);
 
       await resolveSelectedNodeIfAny();
@@ -949,7 +925,6 @@ export const useRunStore = defineStore('run', () => {
   return {
     currentRun,
     currentRoom,
-    currentGrid,
     lastOutcome,
     lastChoiceResult,
     npcDialogue,
@@ -991,12 +966,10 @@ export const useRunStore = defineStore('run', () => {
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,
-    wagerNode,
-    setRoomRiskTier,
     swapGroundItem,
     keepInventoryForGroundItem,
     inspectInfiniteWayGroundItem,
-    enterGridNode,
+    enterNode,
     useCaliceInfini,
     syncPartySkills,
     syncPartyStats,

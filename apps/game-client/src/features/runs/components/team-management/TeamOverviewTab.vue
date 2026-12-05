@@ -4,6 +4,7 @@ import type { PlayerCharacterView } from '../../../party/types/playerTypes';
 import type { SkillDefinitionView } from '../../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../../party/types/itemTypes';
 import { statDescriptions, statLabels, statOrder, statValue } from '../../../party/constants/statDescriptions';
+import { rankAreaLabel } from '../../../combat/rankArea';
 import { skillsApi } from '../../../party/api/skillsApi';
 import { itemsApi } from '../../../party/api/itemsApi';
 import StatTooltip from '../../../../shared/components/StatTooltip.vue';
@@ -32,9 +33,8 @@ function skillDisplayName(skillKey: string): string {
 function skillContract(skillKey: string): string | null {
   const skill = allSkills.value.find((candidate) => candidate.key === skillKey);
   if (!skill) return null;
-  const sight = skill.requiresLineOfSight ? ' · vue' : '';
   const cooldown = (skill.cooldown ?? 0) > 0 ? ` · recharge ${skill.cooldown}` : '';
-  return `P${skill.tacticalRange ?? 1} · ${skill.tacticalAreaShape ?? 'Single'}${sight}${cooldown}`;
+  return `${rankAreaLabel(skill.tacticalAreaShape)}${cooldown}`;
 }
 
 function itemDisplayName(itemKey: string): string {
@@ -63,10 +63,6 @@ function itemSlotLabel(slot: string | undefined): string {
             <span class="tov-stat__label">{{ statLabels[stat] }}</span>
           </StatTooltip>
           <span class="tov-stat__value">{{ statValue(character.stats, stat) }}</span>
-        </div>
-        <div class="tov-stat tov-stat--tactical">
-          <span class="tov-stat__label">Déplacement</span>
-          <span class="tov-stat__value">{{ character.stats.movement ?? 4 }}</span>
         </div>
         <div class="tov-stat tov-stat--resource">
           <span class="tov-stat__label">Charge</span>
@@ -172,7 +168,6 @@ function itemSlotLabel(slot: string | undefined): string {
   color: var(--ink-2);
 }
 
-.tov-stat--tactical,
 .tov-stat--resource {
   border: 1px solid var(--line-soft);
 }

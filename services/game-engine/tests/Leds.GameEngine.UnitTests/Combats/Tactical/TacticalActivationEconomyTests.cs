@@ -44,20 +44,13 @@ public sealed class TacticalActivationEconomyTests
             40,
             speed: 10,
             mana: 20);
-        var battlefield = TacticalBattlefield.Rehydrate(
-            2,
-            1,
-            [0, 0],
-            [true, true],
-            [true, true]);
         var combat = TacticalCombat.Create(
             CombatId.New(),
             new RunId(Guid.NewGuid()),
             new RoomId(Guid.NewGuid()),
             new NodeId(Guid.NewGuid()),
-            battlefield,
-            [(ally, new GridPosition(0, 0))],
-            [(enemy, new GridPosition(1, 0))],
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
             DateTime.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
 

@@ -14,15 +14,7 @@ namespace Leds.GameEngine.Application.Combats.Resolution;
 
 public interface ICombatResolutionService
 {
-    /// <summary>
-    /// Applique LA conséquence métier d'une fin de combat (victoire ou défaite),
-    /// quel que soit le point d'entrée. Source unique de vérité.
-    /// </summary>
-    /// <summary>
-    /// Applique l'issue d'un combat à la run. Prend un <see cref="ICombatContext"/> et non un
-    /// <see cref="Combat"/> : la clôture ne lit que le statut, les ennemis et l'identifiant —
-    /// trois choses que les deux systèmes de combat exposent à l'identique.
-    /// </summary>
+    /// <summary>Applique l'issue du combat à la run : victoire, défaite et récompenses.</summary>
     Task<RewardOffer?> ApplyOutcomeAsync(Run run, ICombatContext combat, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
@@ -70,9 +62,6 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 run.AppendJournalEntry(RunJournalNarrator.DescribeCombatVictory(
                     combat.Enemies.Select(e => e.DisplayName).ToArray()));
 
-                if (run.Mode == RunMode.DeveloperMapPlaytest)
-                    return null; // No loot, reward offer or Player effects in an authored playtest.
-
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
                 if (run.Mode != RunMode.DeveloperSandbox)
@@ -88,11 +77,8 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 run.AppendJournalEntry(RunJournalNarrator.DescribeCombatDefeat(
                     combat.Enemies.Select(e => e.DisplayName).ToArray()));
 
-                if (run.Mode != RunMode.DeveloperMapPlaytest)
-                {
-                    var failEvt = RunIntegrationEventFactory.CreateFailed(run, "CombatDefeat", now.UtcDateTime);
-                    await _outboxWriter.WriteAsync(failEvt, cancellationToken);
-                }
+                var failEvt = RunIntegrationEventFactory.CreateFailed(run, "CombatDefeat", now.UtcDateTime);
+                await _outboxWriter.WriteAsync(failEvt, cancellationToken);
 
                 return null;
 
@@ -184,11 +170,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
     /// <summary>
     /// Modèle Hadès (ambiance) : un petit butin secondaire tombe visiblement au sol à
-    /// l'endroit du combat, en plus de l'offre de récompense à choix — jamais à sa place (voir
-    /// GroundLootBuilder, qui tire d'un pool distinct et n'écrit jamais dans RewardOffer). Sans
-    /// combatNode (legacy save/import path where no physical node can be resolved),
-    /// il n'y a pas de cellule sensée où déposer quoi que ce soit — le butin secondaire est
-    /// simplement omis, la récompense principale reste inchangée. Ne doit jamais bloquer ni
+    /// nœud du combat en plus de l'offre de récompense à choix, jamais à sa place (voir
+    /// GroundLootBuilder, qui tire d'un pool distinct). Sans nœud de combat, le butin
+    /// secondaire est omis et la récompense principale reste inchangée. Ne doit jamais bloquer ni
     /// faire échouer la résolution du combat : même posture non-bloquante que
     /// AwardCombatEclatsAsync/AwardHimLitShardsAsync.
     /// </summary>
@@ -202,7 +186,7 @@ public sealed class CombatResolutionService : ICombatResolutionService
         try
         {
             var items = await _groundLootBuilder.BuildAsync(run.Seed, run.Id.Value, combat.Id.Value, cancellationToken);
-            run.DropCombatLootOnGround(items, combatNode.Lane, combatNode.Row);
+            run.DropCombatLootOnGround(items);
         }
         catch (Exception ex)
         {

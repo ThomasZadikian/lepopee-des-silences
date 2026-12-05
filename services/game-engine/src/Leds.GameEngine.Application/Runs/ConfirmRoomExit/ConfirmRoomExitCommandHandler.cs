@@ -67,13 +67,6 @@ public sealed class ConfirmRoomExitCommandHandler
             throw new DomainException("This node is not an exit.");
         }
 
-        if (run.Mode == RunMode.DeveloperMapPlaytest)
-        {
-            run.CompleteMapPlaytest(exitNode.Id, _clock?.UtcNow ?? DateTimeOffset.UtcNow);
-            await _runRepository.UpdateAsync(run, cancellationToken);
-            return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
-        }
-
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the
         // catalog can change between when this exit was placed and when it's confirmed.
         var destination = await ResolveDestinationAsync(exitNode, cancellationToken);

@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Leds.GameEngine.Domain.Nodes;
-using Leds.GameEngine.Domain.Npcs;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -66,8 +65,6 @@ public sealed class EfRunRepositoryTests : IDisposable
         loadedRoom.MaxNodeDepth.Should().Be(originalRoom.MaxNodeDepth);
         loadedRoom.BossProfile.BossId.Should().Be(originalRoom.BossProfile.BossId);
         loadedRoom.BossProfile.Name.Should().Be(originalRoom.BossProfile.Name);
-        loadedRoom.LayoutTemplateKey.Should().Be(originalRoom.LayoutTemplateKey);
-        loadedRoom.LayoutTemplateVersion.Should().Be(originalRoom.LayoutTemplateVersion);
 
         loadedRoom.Nodes.Should().HaveCount(originalRoom.Nodes.Count);
         foreach (var originalNode in originalRoom.Nodes)
@@ -87,25 +84,24 @@ public sealed class EfRunRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task SaveAndLoad_ShouldPreservePositionedRoomNpcs()
+    public async Task SaveAndLoad_ShouldPreserveTheCurrentNodeAndItsSuccessors()
     {
         var run = CreateTestRun();
-        var npc = RoomNpc.Create(
-            "npc.majordome",
-            x: 4,
-            y: 0,
-            behavior: NpcBehaviorArchetype.Fixed);
-        run.CurrentRoom.AddRoomNpc(npc);
-
+        var entry = run.CurrentRoom.AvailableNodes.First();
         await _repository.AddAsync(run, CancellationToken.None);
 
-        using var verifyContext = _fixture.CreateContext(_connStr);
-        var loaded = await new EfRunRepository(verifyContext)
-            .GetByIdAsync(run.Id, CancellationToken.None);
+        run.SelectNode(entry.Id.Value);
+        run.ResolveCurrentEvent();
+        run.ProgressCurrentRoom();
+        var reachable = run.CurrentRoom.AvailableNodes.Select(node => node.Id).ToArray();
+        reachable.Should().NotBeEmpty();
+        await _repository.UpdateAsync(run, CancellationToken.None);
 
-        loaded.Should().NotBeNull();
-        loaded!.CurrentRoom.RoomNpcs.Should().ContainSingle();
-        loaded.CurrentRoom.RoomNpcs.Single().Should().BeEquivalentTo(npc);
+        using var verifyContext = _fixture.CreateContext(_connStr);
+        var loaded = await new EfRunRepository(verifyContext).GetByIdAsync(run.Id, CancellationToken.None);
+
+        loaded!.CurrentRoom.CurrentNodeId.Should().Be(entry.Id);
+        loaded.CurrentRoom.AvailableNodes.Select(node => node.Id).Should().BeEquivalentTo(reachable);
     }
 
     [Fact]
@@ -309,10 +305,10 @@ public sealed class EfRunRepositoryTests : IDisposable
         var node1 = MapNode.Create(NodeEventType.Combat, 25, "standard", row: 0, lane: 1, []);
         var node2 = MapNode.Create(NodeEventType.Combat, 25, "standard", row: 0, lane: 2, []);
         var node3 = MapNode.Create(NodeEventType.Combat, 25, "standard", row: 0, lane: 3, []);
-        var node4 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 1, []);
-        var node5 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 2, []);
-        var node6 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 3, []);
-        var bossNode = MapNode.Create(NodeEventType.RoomBoss, 50, "boss", row: 4, lane: 4, [], isBoss: true);
+        var node4 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 1, [node1.Id]);
+        var node5 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 2, [node2.Id]);
+        var node6 = MapNode.Create(NodeEventType.Combat, 30, "standard", row: 1, lane: 3, [node3.Id]);
+        var bossNode = MapNode.Create(NodeEventType.RoomBoss, 50, "boss", row: 2, lane: 4, [node4.Id, node5.Id, node6.Id], isBoss: true);
 
         var bossProfile = RoomBossProfile.Create("boss-1", "Test Boss", RoomType.Memory, "A dark presence", "enemy.boss.1");
 
@@ -321,19 +317,12 @@ public sealed class EfRunRepositoryTests : IDisposable
             roomType: RoomType.Memory,
             theme: "Test Room",
             bossProfile: bossProfile,
-            nodes: [node1, node2, node3, node4, node5, node6, bossNode],
-            gridWidth: 5,
-            gridHeight: 5,
-            movementBudget: 10,
-            startX: 0,
-            startY: 0,
-            layoutTemplateKey: "test-grid-v1",
-            layoutTemplateVersion: "1.0.0");
+            nodes: [node1, node2, node3, node4, node5, node6, bossNode]);
 
         return Run.StartNew(
             playerId ?? Guid.NewGuid(),
             "test-seed-12345",
-            "1.0.0",
+            Room.InfiniteWayLayout,
             "1.0.0",
             room,
             DateTimeOffset.UtcNow,

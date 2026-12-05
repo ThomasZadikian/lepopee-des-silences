@@ -131,14 +131,10 @@ function temporarySkill(
                   <span class="party-card__stat-v">{{ member.mana }}</span>
                 </span>
                 <span v-if="member.charge > 0" class="party-card__stat">
-                  <StatTooltip text="Jauge tactique limitée à 5, générée par les actions utiles pendant le combat." placement="bottom">
+                  <StatTooltip text="Jauge de combat limitée à 5, générée par les actions utiles pendant le combat." placement="bottom">
                     <span class="party-card__stat-k">CHARGE</span>
                   </StatTooltip>
                   <span class="party-card__stat-v">{{ member.charge }}</span>
-                </span>
-                <span class="party-card__stat">
-                  <span class="party-card__stat-k">MVT</span>
-                  <span class="party-card__stat-v">{{ member.movement ?? 4 }}</span>
                 </span>
               </div>
             </div>

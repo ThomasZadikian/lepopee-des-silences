@@ -24,11 +24,10 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
 
         var allies = roster.Allies.ToArray();
         var enemies = roster.Enemies.Take(MaxSideBattleEnemies).ToArray();
-        var battlefield = TacticalBattlefield.ForSideBattle(Math.Max(allies.Length, enemies.Length));
-        var allyCells = allies.Select((ally, index) => SideBattleRanks.Position(
-            ally.Side, index == 0 ? SideBattleRank.Front : InitialRank(ally, SideBattleRank.Middle), index)).ToArray();
-        var enemyCells = enemies.Select((enemy, index) => SideBattleRanks.Position(
-            enemy.Side, InitialRank(enemy, SideBattleRank.Front), index)).ToArray();
+        var allyPositions = allies.Select((ally, index) => new SideBattlePosition(
+            index == 0 ? SideBattleRank.Front : InitialRank(ally, SideBattleRank.Middle), index)).ToArray();
+        var enemyPositions = enemies.Select((enemy, index) => new SideBattlePosition(
+            InitialRank(enemy, SideBattleRank.Front), index)).ToArray();
         var equipment = allies.ToDictionary(
             ally => ally.Id.Value,
             ally => (IReadOnlyCollection<string>)(run.PlayerSnapshot?.Characters
@@ -40,16 +39,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 ?? ally.EquipmentBehaviorCodes.Select(code => $"behavior:{code}").ToArray()));
 
         var selectedNode = room.GetNode(nodeId);
-        // The player's chosen/generated tier lives directly on the node
-        // (selectedNode.CombatRiskTier — set at generation and, for Combat/Rare nodes,
-        // overridable via the "Difficulté" room selector / SetRoomRiskTierCommand). Elite
-        // and RoomBoss/FinalBoss keep a fixed danger tier by design, mirroring
-        // ResolveCurrentEventCommandHandler.GenerateEncounterDraft's catalogRiskLevel — but
-        // Combat/Rare MUST reuse the node's own tier as-is. Reconstructing it from the
-        // deployed enemy headcount (the previous approach) is lossy: Dangereux and Perilleux
-        // can field the same number of opponents, so a "Périlleux" pick silently landed here as Dangereux —
-        // understating AI aggression (TacticalEnemyAi) and the RiskTier-gated behaviors in
-        // TacticalEnemyTurnDriver, on top of the identical bug fixed at draft-generation time.
+        // A node's authored risk drives enemy decisions; headcount never substitutes for risk.
         var riskTier = selectedNode.EventType switch
         {
             NodeEventType.RoomBoss or NodeEventType.FinalBoss => RiskTier.Fatal,
@@ -58,18 +48,13 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 (int)RiskTier.Tendu, (int)(selectedNode.CombatRiskTier ?? RiskTier.Tendu)),
             _ => selectedNode.CombatRiskTier ?? RiskTier.Tendu
         };
-        GridPosition? escapePosition = selectedNode.EventType == NodeEventType.Combat
-            ? new GridPosition(0, 0)
-            : null;
-
         return TacticalCombat.Create(
             combatId,
             run.Id,
             room.Id,
             nodeId,
-            battlefield,
-            [.. allies.Select((c, i) => (c, allyCells[i]))],
-            [.. enemies.Select((c, i) => (c, enemyCells[i]))],
+            [.. allies.Select((c, i) => (c, allyPositions[i]))],
+            [.. enemies.Select((c, i) => (c, enemyPositions[i]))],
             createdAtUtc,
             roster.HitCounterDoubleDamageEnabled,
             roster.FirstHitCriticalEnabled,
@@ -81,7 +66,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.PostDeathBasicAttackOnlyEnabled,
             roster.TapisPropreEnabled,
             roster.ThirdCupHealCorruptionEnabled,
-            escapePosition,
+            selectedNode.EventType == NodeEventType.Combat,
             riskTier,
             equipment,
             roster.FalaiseWindEnabled,

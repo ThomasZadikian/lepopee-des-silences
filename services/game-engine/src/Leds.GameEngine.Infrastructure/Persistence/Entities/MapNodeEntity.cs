@@ -14,15 +14,6 @@ public sealed class MapNodeEntity
     public string State { get; set; } = string.Empty;
     public string? ChosenEventOptionId { get; set; }
 
-    /// <summary>Name of the HiddenState enum value (None/Hint/Revealed).</summary>
-    public string HiddenState { get; set; } = "None";
-
-    /// <summary>Name of the DangerTell enum value (None/Tracks/Glow/Blight).</summary>
-    public string DangerTell { get; set; } = "None";
-
-    /// <summary>Name of the ContactBehavior enum value (None/TriggerOnEnter/Blocking).</summary>
-    public string ContactBehavior { get; set; } = "None";
-
     /// <summary>Exit nodes only — the catalog room this exit leads to. Null is meaningful
     /// (legacy content with no reachability graph); see MapNode.ExitDestinationRoomKey.</summary>
     public string? ExitDestinationRoomKey { get; set; }

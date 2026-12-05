@@ -3,7 +3,7 @@ import {
   Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
   PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3, type Material,
 } from 'three';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 import { HALL_VANISHING_POINT } from './hallPerspective';
 const cameraHeight = 5.05;

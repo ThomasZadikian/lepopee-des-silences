@@ -12,54 +12,33 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed class TacticalCombatDeepBranchCoverageTests
 {
     [Fact]
-    public void TurnStateAndEscapeProperties_ShouldCoverBothBooleanOutcomes()
+    public void FleeRequiresALivingUnspentAllyAtTheRearAndAPermittedEncounter()
     {
-        new TacticalCombat.TacticalTurnState(false, false).IsSpent.Should().BeFalse();
-        new TacticalCombat.TacticalTurnState(true, false).IsSpent.Should().BeFalse();
-        new TacticalCombat.TacticalTurnState(false, true).IsSpent.Should().BeFalse();
-        new TacticalCombat.TacticalTurnState(true, true).IsSpent.Should().BeTrue();
-
-        CreateCombat().CanEscape.Should().BeFalse();
-        var escapable = CreateCombat(escapePosition: new GridPosition(0, 1));
-        escapable.CanEscape.Should().BeTrue();
+        CreateCombat().CanFlee.Should().BeFalse();
+        var escapable = CreateCombat(canFlee: true);
+        escapable.CanFlee.Should().BeTrue();
         var completed = RehydrateFrom(escapable, status: CombatStatus.Completed);
-        completed.CanEscape.Should().BeFalse();
+        completed.CanFlee.Should().BeFalse();
+
+        escapable.MarkActiveCombatantActed();
+        escapable.CanFlee.Should().BeFalse();
     }
 
     [Fact]
-    public void Create_ShouldRejectEmptyOversizedBlockedAndDuplicateDeployments()
+    public void CreateRejectsEmptyOversizedAndDuplicateFormations()
     {
-        var field = Battlefield(3, 2);
-        var ally = Ally("a");
-        var enemy = Enemy("e");
-        Assert.Throws<DomainException>(() => TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), field,
-            [], [(enemy, new GridPosition(2, 1))], DateTime.UtcNow,
-            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create()));
-        Assert.Throws<DomainException>(() => TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), field,
-            [(ally, new GridPosition(0, 0))], [], DateTime.UtcNow,
-            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create()));
-
+        Assert.Throws<DomainException>(() => CreateCombat([], [Enemy("enemy")]));
+        Assert.Throws<DomainException>(() => CreateCombat([Ally("ally")], []));
         var oversized = Enumerable.Range(0, Run.MaxPartySize + 1)
-            .Select(index => (Ally($"ally-{index}"), new GridPosition(index % 3, index / 3)))
+            .Select(index => Ally($"ally-{index}"))
             .ToArray();
-        Assert.Throws<DomainException>(() => TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), Battlefield(4, 4),
-            oversized, [(Enemy("target"), new GridPosition(3, 3))], DateTime.UtcNow,
-            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create()));
+        Assert.Throws<DomainException>(() => CreateCombat(oversized, [Enemy("enemy")]));
 
-        var blocked = TacticalBattlefield.Rehydrate(2, 1, [0, 0], [false, true], [true, true]);
+        var sameSlot = new SideBattlePosition(SideBattleRank.Front, 0);
         Assert.Throws<DomainException>(() => TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), blocked,
-            [(Ally("blocked"), new GridPosition(0, 0))],
-            [(Enemy("ok"), new GridPosition(1, 0))], DateTime.UtcNow,
-            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create()));
-
-        Assert.Throws<DomainException>(() => TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), field,
-            [(Ally("duplicate-a"), new GridPosition(0, 0))],
-            [(Enemy("duplicate-e"), new GridPosition(0, 0))], DateTime.UtcNow,
+            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
+            [(Ally("a"), sameSlot), (Ally("b"), sameSlot)],
+            [(Enemy("enemy"), sameSlot)], DateTime.UtcNow,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create()));
     }
 
@@ -71,16 +50,16 @@ public sealed class TacticalCombatDeepBranchCoverageTests
         var enemy = original.Enemies.Single();
         var unknown = Guid.NewGuid();
         var restored = TacticalCombat.Rehydrate(
-            original.Id, original.RunId, original.RoomId, original.NodeId, original.Battlefield,
+            original.Id, original.RunId, original.RoomId, original.NodeId,
             [ally], [enemy],
-            new Dictionary<Guid, GridPosition>
+            new Dictionary<Guid, SideBattlePosition>
             {
                 [ally.Id.Value] = original.PositionOf(ally.Id.Value),
                 [enemy.Id.Value] = original.PositionOf(enemy.Id.Value)
             },
             new Dictionary<Guid, TacticalCombat.TacticalTurnState>
             {
-                [ally.Id.Value] = new(true, false)
+                [ally.Id.Value] = new(false)
             },
             [ally.Id.Value, enemy.Id.Value], 0, 2, CombatStatus.Active, DateTime.UtcNow,
             usedOnceSkillKeys: ["", "skill.once"],
@@ -109,23 +88,24 @@ public sealed class TacticalCombatDeepBranchCoverageTests
     }
 
     [Fact]
-    public void ReviveNear_ShouldCoverUnknownLivingForbiddenAndSuccessfulRevival()
+    public void Revive_ShouldCoverUnknownLivingForbiddenAndSuccessfulRevival()
     {
         var user = Ally("user");
         var fallen = Ally("fallen");
         fallen.MarkDefeated();
         var combat = CreateCombat([user, fallen], [Enemy("enemy")]);
 
-        Assert.Throws<DomainException>(() => combat.ReviveNear(Guid.NewGuid(), user.Id.Value, 10));
-        Assert.Throws<DomainException>(() => combat.ReviveNear(user.Id.Value, user.Id.Value, 10));
+        Assert.Throws<DomainException>(() => combat.Revive(Guid.NewGuid(), 10));
+        Assert.Throws<DomainException>(() => combat.Revive(user.Id.Value, 10));
 
         var forbidden = RehydrateFrom(combat, cannotRevive: [fallen.Id.Value]);
-        Assert.Throws<DomainException>(() => forbidden.ReviveNear(fallen.Id.Value, user.Id.Value, 10));
+        Assert.Throws<DomainException>(() => forbidden.Revive(fallen.Id.Value, 10));
 
-        var destination = combat.ReviveNear(fallen.Id.Value, user.Id.Value, 25);
+        var destination = combat.PositionOf(fallen.Id.Value);
+        combat.Revive(fallen.Id.Value, 25);
         fallen.IsDefeated.Should().BeFalse();
         fallen.CurrentVitality.Should().Be(25);
-        destination.Should().NotBe(combat.PositionOf(user.Id.Value));
+        combat.PositionOf(fallen.Id.Value).Should().Be(destination);
     }
 
     [Fact]
@@ -171,28 +151,27 @@ public sealed class TacticalCombatDeepBranchCoverageTests
     }
 
     private static TacticalCombat CreateCombat(
-        GridPosition? escapePosition = null,
+        bool canFlee = false,
         bool mirrorEnabled = false,
         bool postDeathBasicAttackOnlyEnabled = false) =>
-        CreateCombat([Ally("ally")], [Enemy("enemy")], escapePosition,
+        CreateCombat([Ally("ally")], [Enemy("enemy")], canFlee,
             mirrorEnabled, postDeathBasicAttackOnlyEnabled);
 
     private static TacticalCombat CreateCombat(
         IReadOnlyCollection<Combatant> allies,
         IReadOnlyCollection<Combatant> enemies,
-        GridPosition? escapePosition = null,
+        bool canFlee = false,
         bool mirrorEnabled = false,
         bool postDeathBasicAttackOnlyEnabled = false)
     {
-        var field = Battlefield(5, 3);
         var allyPlacements = allies.Select((combatant, index) =>
-            (combatant, new GridPosition(index, 0))).ToArray();
+            (combatant, new SideBattlePosition(SideBattleRank.Back, index))).ToArray();
         var enemyPlacements = enemies.Select((combatant, index) =>
-            (combatant, new GridPosition(4 - index, 2))).ToArray();
+            (combatant, new SideBattlePosition(SideBattleRank.Front, index))).ToArray();
         return TacticalCombat.Create(
-            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(), field,
+            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
             allyPlacements, enemyPlacements, DateTime.UtcNow,
-            escapePosition: escapePosition,
+            canFlee: canFlee,
             miroirEnabled: mirrorEnabled,
             postDeathBasicAttackOnlyEnabled: postDeathBasicAttackOnlyEnabled,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
@@ -203,19 +182,14 @@ public sealed class TacticalCombatDeepBranchCoverageTests
         CombatStatus? status = null,
         IReadOnlyCollection<Guid>? cannotRevive = null) =>
         TacticalCombat.Rehydrate(
-            combat.Id, combat.RunId, combat.RoomId, combat.NodeId, combat.Battlefield,
+            combat.Id, combat.RunId, combat.RoomId, combat.NodeId,
             combat.Allies, combat.Enemies, combat.Positions,
             combat.Allies.Concat(combat.Enemies)
                 .ToDictionary(c => c.Id.Value, c => combat.TurnStateOf(c.Id.Value)),
             combat.InitiativeOrder, 0, combat.RoundNumber, status ?? combat.Status, combat.CreatedAtUtc,
-            escapePosition: combat.EscapePosition,
+            canFlee: combat.FleePermitted,
             cannotRevive: cannotRevive,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
-
-    private static TacticalBattlefield Battlefield(int width, int height) =>
-        TacticalBattlefield.Rehydrate(width, height, new int[width * height],
-            Enumerable.Repeat(true, width * height).ToArray(),
-            Enumerable.Repeat(true, width * height).ToArray());
 
     private static Combatant Ally(string key) => Combatant.CreateAlly($"ally.{key}", key, "Hero", 100);
     private static Combatant Enemy(string key) => Combatant.CreateEnemy($"enemy.{key}", key, "Enemy", 100);

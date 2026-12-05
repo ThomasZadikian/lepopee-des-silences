@@ -18,13 +18,6 @@ export type NodeDto = {
   isBoss: boolean;
   isInitial: boolean;
   hasChosenEventOption: boolean;
-  /** What walking onto this node's cell does. 'Blocking' cells cannot be crossed in transit. */
-  contactBehavior?: ContactBehavior;
-  /** The warning it gives off before contact. 'None' on a contact node IS the ambush. */
-  dangerTell?: DangerTell;
-  /** 'Revealed' once a cache has been searched out. An unfound cache is not sent as a node at
-   * all — only its cell appears in `RoomGridDto.hintCells`. */
-  hiddenState?: 'None' | 'Hint' | 'Revealed';
   /** Exit nodes only (type === 'Exit') — the catalog room this exit leads to. Null means the
    * destination is only decided when the exit is confirmed (legacy content, no reachability
    * graph at placement time). */
@@ -32,12 +25,6 @@ export type NodeDto = {
   /** Exit nodes only — cached display name for exitDestinationRoomKey, "???" when unresolved. */
   exitDestinationDisplayName?: string | null;
 };
-
-/** Mirrors the backend ContactBehavior enum. */
-export type ContactBehavior = 'None' | 'TriggerOnEnter' | 'Blocking';
-
-/** Mirrors the backend DangerTell enum. */
-export type DangerTell = 'None' | 'Tracks' | 'Glow' | 'Blight';
 
 export type ActivePalaceLawDto = {
   key: string;
@@ -79,73 +66,12 @@ export type RoomClimateDto = {
 
 export type RoomClimateStateDto = string | RoomClimateDto;
 
-/** Free-roam grid overlay for a room. */
-export type RoomGridDto = {
-  width: number;
-  height: number;
-  partyX: number;
-  partyY: number;
-  /** Fog-of-war revealed cells, each as [x, y]. */
-  revealedCells: [number, number][];
-  /** Flat, row-major (index = y*width+x), one value 0..3 per cell. Sent for the whole grid,
-   * not gated by fog of war — real server-authoritative terrain, not a cosmetic client hash. */
-  elevation: number[];
-  /** Impassable cells, each as [x, y]. Sent for the whole grid, same rationale as elevation. */
-  obstacleCells: [number, number][];
-  /** Flat, row-major like elevation: which cells are part of the room at all. False = a hole in
-   * the bounding rectangle — what gives a room its shape and where cliff faces get painted. */
-  floorCells: boolean[];
-  /** Threshold of a sub-room, each as [x, y]. Never a wall, never gated by fog of war — same
-   * rationale as elevation/floorCells. Belongs to no enceinte: useRoomRegions treats a door cell
-   * as a boundary rather than assigning it to either side. Empty for a room without sub-rooms. */
-  doorCells: [number, number][];
-  /** Whether searching from where the party stands would turn something up. Deliberately not
-   * the cache's position: the player is told a search is worth trying, never what or where. */
-  canSearch: boolean;
-  /** Cells holding an unfound cache, each as [x, y]. Position only — deliberately no id, type
-   * or reward: the player sees a slab that rings hollow and decides whether to spend budget
-   * finding out what is under it. */
-  hintCells: [number, number][];
-  /** Objects physically present in the room. They are collected by crossing their cell. */
-  groundItems: GroundItemDto[];
-  /** Authored per-cell floor-material overrides (e.g. the Hall's tapis band) — never gated by
-   * fog of war, same rationale as elevation/floorCells. Empty for a procedurally-generated room. */
-  surfaceOverrides: CellDecorDto[];
-  /** Authored per-cell decor placements (e.g. the Hall's four marble pillars) — independent from
-   * obstacleCells; decor and collision are separate concepts. */
-  decorPlacements: CellDecorDto[];
-};
-
-/** One authored surface/decor placement — see RoomGridDto.surfaceOverrides/decorPlacements. */
-export type CellDecorDto = {
-  x: number;
-  y: number;
-  actorKind: 'Npc';
-  key: string;
-};
-
 export type GroundItemDto = {
   id: string;
   definitionKey: string;
   displayName: string;
   rarity: string;
   quantity: number;
-  x: number;
-  y: number;
-};
-
-/** A physically present, positioned NPC in the room's exploration grid — distinct from a
- * dialogue/event NPC. Only sent once its cell has been revealed by fog of war (see
- * RoomDto.FromDomain server-side). */
-export type RoomNpcDto = {
-  id: string;
-  catalogNpcKey: string;
-  x: number;
-  y: number;
-  /** Fixed | Guardian | Patrol | Hunter | Passive */
-  behavior: string;
-  /** Unaware | Aware | Alert */
-  awareness: string;
 };
 
 export type RoomDto = {
@@ -160,11 +86,6 @@ export type RoomDto = {
   bossPreview: BossPreviewDto | null;
   nodes: NodeDto[];
   availableNodes: NodeDto[];
-  /** Positioned NPCs currently visible in this room — empty until a room generator actually
-   * populates one (the Hall d'entrée is the first: see HallEntreeCasting.cs). */
-  roomNpcs: RoomNpcDto[];
-  layoutTemplateKey: string | null;
-  layoutTemplateVersion: string | null;
   activeClimate?: RoomClimateStateDto | null;
   climate?: RoomClimateStateDto | null;
     /** Catalog room this room was drawn from (e.g. "canon.room.mounkaanet"). Null = procedural. */
@@ -173,7 +94,7 @@ export type RoomDto = {
   catalogName?: string | null;
   /** Canon room narrative/flavour text. */
   catalogNarrative?: string | null;
-  grid: RoomGridDto;
+  groundItems: GroundItemDto[];
 };
 
 export type RunDto = {
@@ -185,7 +106,7 @@ export type RunDto = {
   status: string;
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
-  mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperMapPlaytest';
+  mode?: 'Normal' | 'DeveloperSandbox';
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
   difficultyLevel?: number | null;
@@ -254,9 +175,7 @@ export type RunItemDto = {
   effectType: string;
   effectAmount: number;
   isUsable?: boolean;
-  tacticalRange?: number;
   tacticalAreaShape?: 'Single' | 'Cross' | 'Diamond' | 'Map';
-  requiresLineOfSight?: boolean;
   /** Weapon/Accessory/Relic, or null when not equippable — resolved server-side. */
   equipSlot?: string | null;
 };
@@ -286,7 +205,6 @@ export type RunPartyMemberDto = {
   guard: number;
   mana: number;
   charge: number;
-  movement?: number;
   isActive: boolean;
   isDefeated: boolean;
   skills: RunPartyMemberSkillDto[];
@@ -365,7 +283,6 @@ export type ResolvedNodeEventOutcomeDto = {
 export type ResolveCurrentEventResponse = {
   run: RunDto;
   outcome: ResolvedNodeEventOutcomeDto;
-  encounterDraft?: import('../../combat/types/combatContracts').CombatEncounterDraftDto | null;
   tacticalCombat?:
     | import('../../combat/types/combatContracts').TacticalCombatRuntimeDto
     | null;

@@ -22,7 +22,7 @@ public sealed class ResumeRunEndpointTests : RunIntegrationTestBase
     {
         var (run, nodeToChoose) = await StartRunWithConfirmableNodeAsync();
         var runId = run.Id;
-        var initialGrid = run.CurrentRoom.Grid!;
+        var initialNodes = run.CurrentRoom.AvailableNodes.Select(node => node.Id);
 
         await EnterNodeAsync(runId, nodeToChoose);
 
@@ -51,8 +51,7 @@ public sealed class ResumeRunEndpointTests : RunIntegrationTestBase
         resumePayload.Run.CanResume.Should().BeFalse();
 
         resumePayload.Run.CurrentRoom.State.Should().Be("Active");
-        resumePayload.Run.CurrentRoom.Grid!.PartyX.Should().Be(initialGrid.PartyX);
-        resumePayload.Run.CurrentRoom.Grid.PartyY.Should().Be(initialGrid.PartyY);
+        resumePayload.Run.CurrentRoom.AvailableNodes.Select(node => node.Id).Should().BeEquivalentTo(initialNodes);
         resumePayload.Run.CurrentRoom.Nodes.Single(node => node.Id == nodeToChoose.Id)
             .State.Should().Be("Available");
     }

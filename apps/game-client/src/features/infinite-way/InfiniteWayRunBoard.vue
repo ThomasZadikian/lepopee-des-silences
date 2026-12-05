@@ -229,8 +229,8 @@ onBeforeUnmount(() => {
       <div class="tools">
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button type="button" @click="emit('laws')">Lois</button>
-        <button v-if="room.grid?.groundItems?.[0]" type="button" :disabled="busy"
-          @click="emit('compareLoot', room.grid.groundItems[0].id)">Butin à comparer</button>
+        <button v-if="room.groundItems[0]" type="button" :disabled="busy"
+          @click="emit('compareLoot', room.groundItems[0].id)">Butin à comparer</button>
         <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
       </div>
     </header>

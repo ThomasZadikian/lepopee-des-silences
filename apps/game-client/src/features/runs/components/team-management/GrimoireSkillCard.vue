@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { SkillDefinitionView } from '../../../party/types/skillTypes';
 import { categoryLabel, formatEffect } from './grimoireDisplay';
 import EmotionalTypeBadge from '../../../combat/components/EmotionalTypeBadge.vue';
+import { rankAreaLabel } from '../../../combat/rankArea';
 import { useEmotionalRegisterCatalog } from '../../../emotional-registers/store';
 
 const props = withDefaults(
@@ -47,9 +48,7 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
       <span>Puissance : {{ skill.basePower }}{{ skill.basePowerIsPercentOfMaxVitality ? '% PV max' : '' }}</span>
       <span v-if="skill.manaCost > 0">Mana : {{ skill.manaCost }}</span>
       <span v-if="skill.chargeCost > 0">Charge : {{ skill.chargeCost }}</span>
-      <span>Portée : {{ skill.tacticalRange ?? 1 }}</span>
-      <span>Zone : {{ skill.tacticalAreaShape ?? 'Single' }}</span>
-      <span>{{ skill.requiresLineOfSight ? 'Ligne de vue' : 'Sans ligne de vue' }}</span>
+      <span>Zone : {{ rankAreaLabel(skill.tacticalAreaShape) }}</span>
       <span v-if="(skill.cooldown ?? 0) > 0">Recharge : {{ skill.cooldown }} tours</span>
     </div>
 
@@ -90,8 +89,7 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 }
 
 /* Sorts avec un registre émotionnel intrinsèque (voir EmotionalTypeProfileProvider)
-   portent l'accent pastel de leur type en bordure gauche ET en fond très atténué —
-   même principe que la hotbar de sorts en combat (TacticalCombatScene). */
+   portent l'accent pastel de leur type en bordure gauche ET en fond très atténué . */
 .grimoire-card[style*='--type-color'] {
   border-left-color: color-mix(in oklch, var(--type-color), transparent 35%);
   background: color-mix(in oklch, var(--type-color), var(--panel-2) 92%);

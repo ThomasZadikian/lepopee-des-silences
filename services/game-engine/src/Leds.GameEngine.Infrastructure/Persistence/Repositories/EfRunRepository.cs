@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -25,8 +26,6 @@ public sealed class EfRunRepository : IRunRepository
                 .ThenInclude(room => room.Nodes)
                     .ThenInclude(node => node.ParentNodeLinks)
             .Include(run => run.Rooms)
-                .ThenInclude(room => room.RoomNpcs)
-            .Include(run => run.Rooms)
                 .ThenInclude(room => room.LocalRuleStates)
             .Include(run => run.MemoryFragments)
             .Include(run => run.JournalEntries)
@@ -51,7 +50,8 @@ public sealed class EfRunRepository : IRunRepository
             .Include(run => run.PlayerSnapshot)
                 .ThenInclude(snapshot => snapshot!.Characters)
                     .ThenInclude(c => c.Skills)
-            .FirstOrDefaultAsync(run => run.Id == runId.Value, cancellationToken);
+            .FirstOrDefaultAsync(run => run.Id == runId.Value && run.GeneratorVersion == Room.InfiniteWayLayout
+                && (run.Mode == nameof(RunMode.Normal) || run.Mode == nameof(RunMode.DeveloperSandbox)), cancellationToken);
 
         return entity is null ? null : RunPersistenceMapper.ToDomain(entity);
     }
@@ -61,42 +61,6 @@ public sealed class EfRunRepository : IRunRepository
         var entity = RunPersistenceMapper.ToEntity(run);
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    public Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken) =>
-        _dbContext.Runs.AsNoTracking()
-            .Where(run => run.Id == runId.Value && run.Mode == nameof(RunMode.DeveloperMapPlaytest))
-            .Select(run => (Guid?)run.PlayerId)
-            .SingleOrDefaultAsync(cancellationToken);
-
-    public async Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken)
-    {
-        if (run.Mode != RunMode.DeveloperMapPlaytest)
-            throw new InvalidOperationException("Only a map playtest can replace another map playtest.");
-
-        // Build/map the new aggregate before touching any existing session. A failed
-        // insert rolls back closure of the previous playtest; Normal/Sandbox are excluded.
-        var entity = RunPersistenceMapper.ToEntity(run);
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
-        var now = entity.CreatedAtUtc;
-        await _dbContext.Runs
-            .Where(previous => previous.PlayerId == run.PlayerId &&
-                previous.Mode == nameof(RunMode.DeveloperMapPlaytest) &&
-                (previous.Status == nameof(RunStatus.Active) || previous.Status == nameof(RunStatus.Suspended)))
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(previous => previous.Status, nameof(RunStatus.Resolved))
-                .SetProperty(previous => previous.Outcome, nameof(RunOutcome.Abandon))
-                .SetProperty(previous => previous.EndedAtUtc, now)
-                .SetProperty(previous => previous.UpdatedAtUtc, now)
-                .SetProperty(previous => previous.ActiveCombatId, (Guid?)null)
-                .SetProperty(previous => previous.PendingRewardOfferId, (Guid?)null)
-                .SetProperty(previous => previous.Revision, previous => previous.Revision + 1),
-                cancellationToken);
-
-        _dbContext.Runs.Add(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<Run?> GetOpenByPlayerIdAsync(
@@ -113,6 +77,7 @@ public sealed class EfRunRepository : IRunRepository
             .AsNoTracking()
             .Where(entity => entity.PlayerId == playerId &&
                 entity.Mode == mode.ToString() &&
+                entity.GeneratorVersion == Room.InfiniteWayLayout &&
                 (entity.Status == nameof(RunStatus.Active) ||
                  entity.Status == nameof(RunStatus.Suspended)))
             .Select(entity => (Guid?)entity.Id)
@@ -138,6 +103,7 @@ public sealed class EfRunRepository : IRunRepository
             .AnyAsync(
                 entity => entity.PlayerId == playerId &&
                     entity.Mode == mode.ToString() &&
+                    entity.GeneratorVersion == Room.InfiniteWayLayout &&
                     (entity.Status == nameof(RunStatus.Active) ||
                      entity.Status == nameof(RunStatus.Suspended)),
                 cancellationToken);
@@ -156,8 +122,6 @@ public sealed class EfRunRepository : IRunRepository
             .Include(r => r.Rooms)
                 .ThenInclude(room => room.Nodes)
                     .ThenInclude(node => node.ParentNodeLinks)
-            .Include(r => r.Rooms)
-                .ThenInclude(room => room.RoomNpcs)
             .Include(r => r.Rooms)
                 .ThenInclude(room => room.LocalRuleStates)
             .Include(r => r.MemoryFragments)
@@ -250,8 +214,7 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.State = incomingRoom.State;
             existingRoom.CurrentNodeDepth = incomingRoom.CurrentNodeDepth;
             existingRoom.MaxNodeDepth = incomingRoom.MaxNodeDepth;
-            existingRoom.LayoutTemplateKey = incomingRoom.LayoutTemplateKey;
-            existingRoom.LayoutTemplateVersion = incomingRoom.LayoutTemplateVersion;
+            existingRoom.CurrentNodeId = incomingRoom.CurrentNodeId;
 
             UpdateNodes(existingRoom, incomingRoom);
         }
@@ -382,8 +345,6 @@ public sealed class EfRunRepository : IRunRepository
                     TacticalAreaShape = incomingItem.TacticalAreaShape,
                     RequiresLineOfSight = incomingItem.RequiresLineOfSight,
                     GroundRoomId = incomingItem.GroundRoomId,
-                    GroundX = incomingItem.GroundX,
-                    GroundY = incomingItem.GroundY,
                     CreatedAtUtc = incomingItem.CreatedAtUtc
                 };
                 existing.InventoryItems.Add(newItem);
@@ -394,8 +355,6 @@ public sealed class EfRunRepository : IRunRepository
             existingItem.Quantity = incomingItem.Quantity;
             existingItem.ContainedLiquidDefinitionKey = incomingItem.ContainedLiquidDefinitionKey;
             existingItem.GroundRoomId = incomingItem.GroundRoomId;
-            existingItem.GroundX = incomingItem.GroundX;
-            existingItem.GroundY = incomingItem.GroundY;
         }
     }
 

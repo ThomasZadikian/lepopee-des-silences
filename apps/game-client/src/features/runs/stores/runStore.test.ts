@@ -26,8 +26,7 @@ vi.mock('../api/runApi', () => ({
     getPermanentItemCandidates: vi.fn(),
     confirmPermanentItemSelection: vi.fn(),
     removePalaceLaw: vi.fn(),
-    wagerNode: vi.fn(),
-    enterGridNode: vi.fn(),
+    enterNode: vi.fn(),
     useCaliceInfini: vi.fn(),
     syncPartySkills: vi.fn(),
     syncPartyStats: vi.fn(),
@@ -472,20 +471,6 @@ describe('useRunStore actions', () => {
     expect(store.gameplayPhase).toBe('ItemSelection');
   });
 
-  it('finishes a map playtest without fetching or offering permanent items', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'preview-1', status: 'Active', mode: 'DeveloperMapPlaytest' } as any;
-    store.permanentItemCandidates = [
-      { itemDefinitionKey: 'item.old', displayName: 'Old', description: '', rarity: 'Epic' },
-    ];
-    vi.mocked(runApi.progressRun).mockResolvedValue({
-      id: 'preview-1', status: 'Resolved', mode: 'DeveloperMapPlaytest', outcome: 'Success', currentRoom: {},
-    } as any);
-    await store.progressRun();
-    expect(runApi.getPermanentItemCandidates).not.toHaveBeenCalled();
-    expect(store.gameplayPhase).toBe('Completed');
-  });
-
   it('does not fetch permanent item candidates again once already resolved', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
@@ -589,33 +574,11 @@ describe('useRunStore actions', () => {
     expect(store.currentRun?.activePalaceLaws).toEqual([]);
   });
 
-  it('wagerNode sends the node id and refreshes the run', async () => {
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: { nodes: [{ id: 'node-1', combatRiskTier: 'Tendu' }] },
-    } as any;
-
-    vi.mocked(runApi.wagerNode).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        currentRoom: { nodes: [{ id: 'node-1', combatRiskTier: 'Dangereux' }] },
-      },
-    } as any);
-
-    await store.wagerNode('node-1');
-
-    expect(runApi.wagerNode).toHaveBeenCalledWith('run-1', 'node-1');
-    expect(store.currentRun?.currentRoom.nodes[0].combatRiskTier).toBe('Dangereux');
-  });
-
-  it('enterGridNode selects the node then resolves it immediately, so the event opens immediately', async () => {
+  it('enterNode selects the node then resolves it immediately, so the event opens immediately', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
 
-    vi.mocked(runApi.enterGridNode).mockResolvedValue({
+    vi.mocked(runApi.enterNode).mockResolvedValue({
       run: { id: 'run-1', status: 'Active', currentRoom: { state: 'NodeSelected' } },
     } as any);
     vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
@@ -623,9 +586,9 @@ describe('useRunStore actions', () => {
       outcome: { title: 'Objet trouvé' },
     } as any);
 
-    await store.enterGridNode('node-1');
+    await store.enterNode('node-1');
 
-    expect(runApi.enterGridNode).toHaveBeenCalledWith('run-1', 'node-1');
+    expect(runApi.enterNode).toHaveBeenCalledWith('run-1', 'node-1');
     expect(runApi.resolveCurrentEvent).toHaveBeenCalledWith('run-1');
     expect(store.currentRun?.currentRoom.state).toBe('NodeResolved');
     expect(store.lastOutcome?.title).toBe('Objet trouvé');
@@ -637,18 +600,18 @@ describe('useRunStore actions', () => {
     const tactical = useTacticalCombatStore();
     const failed = { id: 'run-1', status: 'Resolved', outcome: 'Defeat', currentRoom: { state: 'NodeResolved' } };
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
-    vi.mocked(runApi.enterGridNode).mockResolvedValue({
+    vi.mocked(runApi.enterNode).mockResolvedValue({
       run: { id: 'run-1', status: 'Active', currentRoom: { state: 'NodeSelected' } },
     } as any);
     vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
       run: failed, outcome: { primaryEventType: 'Combat' },
-      tacticalCombat: { id: 'combat-terminal', mode: 'side', status: 'Failed' },
+      tacticalCombat: { id: 'combat-terminal', status: 'Failed' },
       tacticalEvents: [{ kind: 'Skill', actorId: 'sentinel', skillName: 'Chute de marbre', impacts: [] }],
     } as any);
     vi.mocked(runApi.getRun).mockResolvedValue({ run: failed } as any);
     vi.mocked(runApi.getPermanentItemCandidates).mockResolvedValue({ candidates: [] });
 
-    await store.enterGridNode('combat-node');
+    await store.enterNode('combat-node');
     expect(store.gameplayPhase).toBe('Combat');
     expect(tactical.sidePlaybackBatch?.events[0]?.skillName).toBe('Chute de marbre');
 

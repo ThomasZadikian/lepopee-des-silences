@@ -1,5 +1,4 @@
-﻿using Leds.GameEngine.Application.Abstractions;
-using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Abstractions;
 using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Catalog.Ports;
@@ -57,16 +56,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         StartRunCommand request,
         CancellationToken cancellationToken)
     {
-        var isMapPlaytest = request.Mode == RunMode.DeveloperMapPlaytest;
-        // Validate the actual domain room before any remote call or replacement write.
-        var authoredRoom = isMapPlaytest
-            ? MapPlaytestRoomFactory.Build(request.MapDraft
-                ?? throw new DomainException("Une carte est requise pour le test."))
-            : null;
-
-        var hasOpenRun = !isMapPlaytest && (request.Mode == RunMode.Normal
+        var hasOpenRun = request.Mode == RunMode.Normal
             ? await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, cancellationToken)
-            : await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, request.Mode, cancellationToken));
+            : await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, request.Mode, cancellationToken);
         if (hasOpenRun)
         {
             throw new DomainException(
@@ -83,7 +75,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var progressionSelection = request.Mode != RunMode.Normal
             ? new RunProgressionSelection(RunProgressionMode.Standard, DifficultyLevel.Create(1), null)
             : RunProgressionSelectionPolicy.Resolve(profile.MainStory, request.DifficultyLevel);
-        var permanentItemKeys = (isMapPlaytest ? [] : profile.PermanentItems ?? [])
+        var permanentItemKeys = (profile.PermanentItems ?? [])
             .Select(item => item.ItemDefinitionKey)
             .ToArray();
         var permanentItemDefinitions = await _skillMerger.ResolveEquippedItemsAsync(
@@ -104,9 +96,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var seed = request.Mode == RunMode.DeveloperSandbox
             ? DeveloperSandboxSeed
             : _runGenerator.GenerateSeed();
-        var initialRoom = authoredRoom ?? (request.Mode == RunMode.DeveloperSandbox
+        var initialRoom = request.Mode == RunMode.DeveloperSandbox
             ? await _runGenerator.GenerateInitialRoomForWorldAsync(seed, "developer-island", cancellationToken)
-            : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken));
+            : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken);
         var emotionalAffinityMatrix = EmotionalAffinityMatrixProjection.ToDomain(
             await _catalogContentGateway.GetEmotionalAffinityMatrixAsync(cancellationToken));
         var characterDefinitions = (await _catalogContentGateway
@@ -204,7 +196,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var run = Run.StartNew(
             request.PlayerId,
             seed,
-            request.Mode == RunMode.DeveloperMapPlaytest ? Room.InfiniteWayLayout : _runGenerator.GeneratorVersion,
+            _runGenerator.GeneratorVersion,
             _runGenerator.MarkovMatrixVersion,
             initialRoom,
             _clock.UtcNow,
@@ -266,15 +258,14 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         // the run: without this, MoveToNextRoomCommandHandler's guaranteed first-floor
         // draw would never fire before the player leaves the Hall (StartRun never used to
         // call the promulgator at all).
-        if (!isMapPlaytest)
-            await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
+        await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
 
         // Plafond d'équipe (SFD v2, §5) : le porteur et au plus trois compagnons. Le roster
         // permanent n'est pas plafonné — le joueur recrute autant qu'il veut — mais seuls les
         // MaxPartySize premiers partent en run. La sélection explicite du compte place le
         // personnage joué en tête, puis conserve uniquement les compagnons recrutés.
         var characterSnapshots = new List<RunCharacterSnapshot>();
-        foreach (var character in partyCharacters.Take(isMapPlaytest ? 1 : Run.MaxPartySize))
+        foreach (var character in partyCharacters.Take(Run.MaxPartySize))
         {
             if (!characterDefinitions.TryGetValue(character.DefinitionKey, out var characterDefinition))
             {
@@ -349,9 +340,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
 
         run.AttachPlayerSnapshot(playerSnapshot);
 
-        var savedScores = isMapPlaytest
-            ? []
-            : await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
+        var savedScores = await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
         foreach (var score in savedScores)
         {
             var relationship = Domain.Npcs.NpcRelationship.Rehydrate(
@@ -364,10 +353,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             run.RehydrateNpcRelationship(relationship);
         }
 
-        if (isMapPlaytest)
-            await _runRepository.ReplaceOpenMapPlaytestAsync(run, cancellationToken);
-        else
-            await _runRepository.AddAsync(run, cancellationToken);
+        await _runRepository.AddAsync(run, cancellationToken);
 
         return new StartRunResponse(RunDto.FromDomain(run));
     }

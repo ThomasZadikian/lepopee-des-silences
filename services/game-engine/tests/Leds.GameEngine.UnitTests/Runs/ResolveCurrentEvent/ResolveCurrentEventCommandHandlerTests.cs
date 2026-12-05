@@ -245,7 +245,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         // Room transitioned to NodeResolved — ready for progress.
         response.Run.CurrentRoom.State.Should().Be(RoomState.NodeResolved.ToString());
 
-        // CurrentNodeDepth has not advanced (ProgressRun is a separate command).
+        // The selected node is on the entry row.
         response.Run.CurrentRoom.CurrentNodeDepth.Should().Be(0);
 
         // The target node is now Resolved.
@@ -268,22 +268,21 @@ public sealed class ResolveCurrentEventCommandHandlerTests
     [InlineData(false, RunMode.Normal)]
     [InlineData(true, RunMode.Normal)]
     [InlineData(true, RunMode.DeveloperSandbox)]
-    [InlineData(true, RunMode.DeveloperMapPlaytest)]
-    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(bool infiniteWay, RunMode mode)
+    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(bool hasCatalogBinding, RunMode mode)
     {
         Run run;
         MapNode selectedNode;
-        if (infiniteWay)
+        if (hasCatalogBinding)
         {
             selectedNode = TestGameEngineFactory.CreateMapNode(row: 0, lane: 1);
             var room = Room.Create(0, RoomType.Memory, PalaceRoomState.Neutral, "Welcome",
-                null, [selectedNode], 4, 4, 0, 0, 0, Room.InfiniteWayLayout, "1");
+                null, [selectedNode]);
             room.AttachCatalogBinding(new CatalogRoomBinding(
                 "room.halldentree", "Hall", null, null, null, null, null, false));
             run = Run.StartNew(Guid.NewGuid(), "infinite-way-seed", "gen-test", "markov-test",
                 room, DateTimeOffset.UtcNow, mode: mode,
                 emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
-            run.EnterGridNode(selectedNode.Id.Value);
+            run.SelectNode(selectedNode.Id.Value);
         }
         else
         {
@@ -371,8 +370,8 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.EncounterDraft.Enemies.Should().Contain(e =>
             e.EnemyKey == "enemy.threshold.doubt-fragment");
 
-        var expectedRoomKey = infiniteWay && mode != RunMode.DeveloperMapPlaytest ? "room.halldentree" : null;
-        var expectedSeed = infiniteWay && mode == RunMode.Normal ? run.Seed : null;
+        var expectedRoomKey = hasCatalogBinding ? "room.halldentree" : null;
+        var expectedSeed = mode == RunMode.Normal ? run.Seed : null;
         draftGenerator.Verify(generator => generator.GenerateAsync(
             It.Is<CombatEncounterDraftContext>(context => context.RoomKey == expectedRoomKey
                 && context.InfiniteWayEncounterSeed == expectedSeed

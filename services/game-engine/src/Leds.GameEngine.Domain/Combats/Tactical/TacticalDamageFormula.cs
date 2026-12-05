@@ -1,6 +1,6 @@
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
-/// <summary>Canonical T-RPG base damage before affinity, critical and situational modifiers.</summary>
+/// <summary>Canonical side-battle base damage before affinity, critical and situational modifiers.</summary>
 public static class TacticalDamageFormula
 {
     public const double MinimumVariation = 0.85;

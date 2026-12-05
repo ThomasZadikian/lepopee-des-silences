@@ -61,7 +61,6 @@ function item(overrides: Record<string, unknown> = {}) {
     isUsable: false,
     effectType: 'None',
     effectAmount: 0,
-    tacticalRange: undefined,
     tacticalAreaShape: undefined,
     requiresLineOfSight: false,
     equipSlot: undefined,
@@ -115,7 +114,7 @@ describe('BesacePanel coverage margin', () => {
     vi.mocked(inventoryApi.readGrimoire).mockResolvedValue({} as any);
   });
 
-  it('groups every category and covers effect, tactical, value and readable fallbacks', async () => {
+  it('groups every category and covers effect, rank area, value and readable fallbacks', async () => {
     vi.mocked(itemsApi.listActive).mockResolvedValue({
       items: [
         { key: 'weapon', readablePages: [], palaceShardCost: 4, himLitShardCost: 2 },
@@ -124,10 +123,10 @@ describe('BesacePanel coverage margin', () => {
       ],
     } as any);
     const items = [
-      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalRange: 3, tacticalAreaShape: 'Cross', requiresLineOfSight: true }),
-      item({ id: 'a', definitionKey: 'accessory', displayName: 'Accessoire', equipSlot: 'Accessory', type: 'Equipment', effectType: 'NarrativeFragment', effectAmount: 0, tacticalRange: 2, tacticalAreaShape: 'Diamond', requiresLineOfSight: false }),
-      item({ id: 'r', definitionKey: 'relic', displayName: 'Relique', equipSlot: 'Relic', type: 'Relic', tacticalRange: 9, tacticalAreaShape: 'Map' }),
-      item({ id: 'c', definitionKey: 'consumable', displayName: 'Soin', type: 'Consumable', isUsable: true, effectType: 'Heal', effectAmount: 10, tacticalRange: 1 }),
+      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalAreaShape: 'Cross' }),
+      item({ id: 'a', definitionKey: 'accessory', displayName: 'Accessoire', equipSlot: 'Accessory', type: 'Equipment', effectType: 'NarrativeFragment', effectAmount: 0, tacticalAreaShape: 'Diamond' }),
+      item({ id: 'r', definitionKey: 'relic', displayName: 'Relique', equipSlot: 'Relic', type: 'Relic', tacticalAreaShape: 'Map' }),
+      item({ id: 'c', definitionKey: 'consumable', displayName: 'Soin', type: 'Consumable', isUsable: true, effectType: 'Heal', effectAmount: 10, tacticalAreaShape: 'Single' }),
       item({ id: 'o', definitionKey: 'free', displayName: 'Autre', type: 'Misc', effectType: 'Heal', effectAmount: 0 }),
       item({ id: 'b', definitionKey: 'book', displayName: 'Livre', type: 'Book' }),
     ];
@@ -142,22 +141,22 @@ describe('BesacePanel coverage margin', () => {
 
     await findCell(wrapper, 'Arme').trigger('click');
     expect(wrapper.text()).toContain('+25% HealthPercent');
-    expect(wrapper.text()).toContain('croix (rayon 1)');
-    expect(wrapper.text()).toContain('ligne de vue requise');
+    expect(wrapper.text()).toContain('Zone : Même rang');
+    expect(wrapper.text()).not.toContain('ligne de vue');
     expect(wrapper.text()).toContain("4 éclats · 2 éclats de Him'Lit");
 
     await findCell(wrapper, 'Accessoire').trigger('click');
     expect(wrapper.text()).toContain('NarrativeFragment');
-    expect(wrapper.text()).toContain('losange (rayon 2)');
-    expect(wrapper.text()).toContain('ignore la ligne de vue');
+    expect(wrapper.text()).toContain('Zone : Rang visé et rangs voisins');
+    expect(wrapper.text()).not.toContain('ligne de vue');
 
     await findCell(wrapper, 'Relique').trigger('click');
-    expect(wrapper.text()).toContain('carte entière');
+    expect(wrapper.text()).toContain('Zone : Toute l’arène');
     expect(wrapper.find('.bp-sheet__effect').exists()).toBe(false);
 
     await findCell(wrapper, 'Soin').trigger('click');
     expect(wrapper.text()).toContain('+10 Heal');
-    expect(wrapper.text()).toContain('cible unique');
+    expect(wrapper.text()).toContain('Zone : Cible unique');
 
     await findCell(wrapper, 'Autre').trigger('click');
     expect(wrapper.find('.bp-sheet__effect').exists()).toBe(false);

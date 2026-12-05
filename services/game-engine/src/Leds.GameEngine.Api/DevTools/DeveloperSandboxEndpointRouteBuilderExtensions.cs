@@ -27,7 +27,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
 
         group.MapGet("/current", GetCurrentAsync);
         group.MapPost("/reset", ResetAsync);
-        group.MapPost("/map-playtest", LaunchMapPlaytestAsync);
         return endpoints;
     }
 
@@ -70,23 +69,6 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         return Results.Ok(response);
     }
 
-    private static async Task<IResult> LaunchMapPlaytestAsync(
-        MapPlaytestRequest request,
-        ClaimsPrincipal user,
-        ISender sender,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetPlayerId(user, out var playerId))
-            return Results.Unauthorized();
-        if (request.CharacterId == Guid.Empty || request.Draft is null)
-            return Results.BadRequest(new { message = "Un personnage et une carte sont requis." });
-
-        var response = await sender.Send(new StartRunCommand(
-            playerId, CharacterId: request.CharacterId, Mode: RunMode.DeveloperMapPlaytest,
-            MapDraft: request.Draft), cancellationToken);
-        return Results.Ok(response);
-    }
-
     private static bool TryGetPlayerId(ClaimsPrincipal user, out Guid playerId)
     {
         var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -94,6 +76,5 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
     }
 }
 
-public sealed record MapPlaytestRequest(Guid CharacterId, MapPlaytestDraft? Draft);
 public sealed record DeveloperSandboxRequest(Guid CharacterId);
 public sealed record DeveloperSandboxResponse(RunDto? Run);

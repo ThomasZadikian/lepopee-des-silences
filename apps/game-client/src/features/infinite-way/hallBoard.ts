@@ -3,7 +3,7 @@ import {
   Float32BufferAttribute, FogExp2, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera,
   Points, PointsMaterial, Scene, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
-import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { applyCelLighting } from '../../shared/graphics/celLighting';
 import { createHallProjectionArt } from './hallProjectionArt';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };

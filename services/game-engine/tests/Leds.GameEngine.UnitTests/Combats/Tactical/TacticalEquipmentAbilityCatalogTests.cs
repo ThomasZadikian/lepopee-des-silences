@@ -123,7 +123,7 @@ public sealed class TacticalEquipmentAbilityCatalogTests
     }
 
     [Fact]
-    public void GetUsable_ShouldReturnEmpty_WhenCombatHasNoActiveCombatant()
+    public void GetUsable_ShouldReturnEmpty_WhenCombatHasEnded()
     {
         var ally = Combatant.CreateAlly("player.self", "Hero", "Fighter", 100);
         var enemy = Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 100);
@@ -134,7 +134,7 @@ public sealed class TacticalEquipmentAbilityCatalogTests
         ally.ApplyDamage(ally.CurrentVitality);
         combat.OnCombatantDefeated(ally.Id.Value);
 
-        combat.ActiveCombatantId.Should().BeNull();
+        combat.FailIfAllAlliesDefeated();
         TacticalEquipmentAbilityCatalog.GetUsable(combat).Should().BeEmpty();
     }
 

@@ -38,11 +38,11 @@ public sealed class RunTests
         run.CurrentRoom.RoomType.Should().Be(RoomType.Threshold);
         run.CurrentRoom.Theme.Should().Be("Threshold");
         run.CurrentRoom.CurrentNodeDepth.Should().Be(0);
-        run.CurrentRoom.MaxNodeDepth.Should().Be(4);
+        run.CurrentRoom.MaxNodeDepth.Should().Be(3);
         run.CurrentRoom.State.Should().Be(RoomState.Active);
-        run.CurrentRoom.TotalNodeCount.Should().Be(6);
+        run.CurrentRoom.TotalNodeCount.Should().Be(7);
 
-        run.CurrentRoom.AvailableNodes.Should().HaveCount(5);
+        run.CurrentRoom.AvailableNodes.Should().HaveCount(2);
         run.CurrentRoom.Nodes.Should().ContainSingle(node => node.IsBoss);
     }
 
@@ -149,7 +149,7 @@ public sealed class RunTests
     }
 
     [Fact]
-    public void EnterGridNode_ShouldSelectRequestedNode()
+    public void SelectNode_ShouldSelectRequestedNode()
     {
         var run = TestGameEngineFactory.CreateRun();
 
@@ -162,7 +162,7 @@ public sealed class RunTests
     }
 
     [Fact]
-    public void EnterGridNode_ShouldThrow_WhenAnotherNodeIsAlreadySelected()
+    public void SelectNode_ShouldThrow_WhenAnotherNodeIsAlreadySelected()
     {
         var run = TestGameEngineFactory.CreateRun();
 
@@ -171,7 +171,7 @@ public sealed class RunTests
 
         TestGameEngineFactory.EnterNode(run, firstNode);
 
-        var act = () => run.EnterGridNode(secondNode.Id.Value);
+        var act = () => run.SelectNode(secondNode.Id.Value);
 
         act.Should()
             .Throw<DomainException>()
@@ -213,12 +213,8 @@ public sealed class RunTests
     [Fact]
     public void ResolveCurrentEvent_ShouldResolveRoomBossNode_WithoutCompletingRoomOrRunStatus()
     {
-        var run = TestGameEngineFactory.CreateRun();
-
+        var run = TestGameEngineFactory.CreateRunWithCompletedCurrentRoom();
         var bossNode = run.CurrentRoom.Nodes.Single(n => n.IsBoss);
-
-        TestGameEngineFactory.EnterNode(run, bossNode);
-        run.ResolveCurrentEvent();
 
         bossNode.State.Should().Be(NodeState.Resolved);
         run.CurrentRoom.State.Should().Be(RoomState.NodeResolved);

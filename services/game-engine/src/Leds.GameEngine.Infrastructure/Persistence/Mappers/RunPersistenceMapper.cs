@@ -172,9 +172,7 @@ public static class RunPersistenceMapper
                 TacticalRange = item.TacticalRange,
                 TacticalAreaShape = item.TacticalAreaShape,
                 RequiresLineOfSight = item.RequiresLineOfSight,
-                GroundRoomId = item.GroundRoomId,
-                GroundX = item.GroundX,
-                GroundY = item.GroundY
+                GroundRoomId = item.GroundRoomId
             }).ToList(),
             RunModifiers = run.RunModifiers.Select(m => new RunModifierEntity
             {
@@ -236,8 +234,6 @@ public static class RunPersistenceMapper
             State = room.State.ToString(),
             CurrentNodeDepth = room.CurrentNodeDepth,
             MaxNodeDepth = room.MaxNodeDepth,
-            LayoutTemplateKey = room.LayoutTemplateKey,
-            LayoutTemplateVersion = room.LayoutTemplateVersion,
             CatalogRoomKey = room.CatalogBinding?.Key,
             CatalogDisplayName = room.CatalogBinding?.DisplayName,
             CatalogNarrativeText = room.CatalogBinding?.NarrativeText,
@@ -246,25 +242,8 @@ public static class RunPersistenceMapper
             LawPoolKey = room.CatalogBinding?.LawPoolKey,
             CursePoolKey = room.CatalogBinding?.CursePoolKey,
             CatalogIsUnique = room.CatalogBinding?.IsUnique ?? false,
-            GridWidth = room.Grid.Width,
-            GridHeight = room.Grid.Height,
-            GridMovementBudget = room.Grid.MovementBudget,
-            GridMovementBudgetRemaining = room.Grid.MovementBudgetRemaining,
-            GridStartX = room.Grid.StartX,
-            GridStartY = room.Grid.StartY,
-            GridPartyX = room.Grid.PartyX,
-            GridPartyY = room.Grid.PartyY,
-            GridRevealedNodeIdsCsv = string.Join(";", room.Grid.RevealedNodeIds.Select(id => id.Value.ToString())),
-            GridRevealedCellsCsv = string.Join(";", room.Grid.RevealedCells.Select(cell => $"{cell.X},{cell.Y}")),
-            GridElevationCsv = string.Join(",", room.Grid.Elevation),
-            GridObstacleCellsCsv = string.Join(";", room.Grid.Obstacles.Select(cell => $"{cell.X},{cell.Y}")),
-            GridFloorCellsCsv = string.Join(",", room.Grid.FloorMask.Select(cell => cell ? "1" : "0")),
-            GridDoorCellsCsv = string.Join(";", room.Grid.Doors.Select(cell => $"{cell.X},{cell.Y}")),
-            GridSurfaceOverridesCsv = string.Join(";", room.Grid.SurfaceOverrides.Select(kv => $"{kv.Key.X},{kv.Key.Y},{kv.Value}")),
-            GridDecorPlacementsCsv = string.Join(";", room.Grid.DecorPlacements.Select(kv => $"{kv.Key.X},{kv.Key.Y},{kv.Value}")),
-            CurrentGridNodeId = room.CurrentGridNodeId?.Value,
+            CurrentNodeId = room.CurrentNodeId?.Value,
             Nodes = room.Nodes.Select(node => ToEntity(node, room.Id.Value)).ToList(),
-            RoomNpcs = room.RoomNpcs.Select(npc => ToEntity(npc, room.Id.Value)).ToList(),
             LocalRuleStates = room.LocalRuleStates.Select(rs => ToEntity(rs, room.Id.Value)).ToList()
         };
     }
@@ -279,26 +258,6 @@ public static class RunPersistenceMapper
             CumulativeSeverity = state.CumulativeSeverity,
             HasBeenInformed = state.HasBeenInformed,
             TriggeredThresholdsCsv = string.Join(",", state.TriggeredThresholds)
-        };
-    }
-
-    public static RoomNpcEntity ToEntity(RoomNpc npc, Guid roomId)
-    {
-        return new RoomNpcEntity
-        {
-            Id = npc.Id.Value,
-            RoomId = roomId,
-            CatalogNpcKey = npc.CatalogNpcKey,
-            OriginX = npc.OriginX,
-            OriginY = npc.OriginY,
-            X = npc.X,
-            Y = npc.Y,
-            Behavior = npc.Behavior.ToString(),
-            Awareness = npc.Awareness.ToString(),
-            AwarenessRadius = npc.AwarenessRadius,
-            WaypointsCsv = string.Join(";", npc.Waypoints.Select(cell => $"{cell.X},{cell.Y}")),
-            WaypointIndex = npc.WaypointIndex,
-            StepCount = npc.StepCount
         };
     }
 
@@ -317,9 +276,6 @@ public static class RunPersistenceMapper
             IsBoss = node.IsBoss,
             State = node.State.ToString(),
             ChosenEventOptionId = node.ChosenEventOptionId,
-            HiddenState = node.HiddenState.ToString(),
-            DangerTell = node.DangerTell.ToString(),
-            ContactBehavior = node.ContactBehavior.ToString(),
             ExitDestinationRoomKey = node.ExitDestinationRoomKey,
             ExitDestinationDisplayName = node.ExitDestinationDisplayName,
             ParentNodeLinks = node.ParentNodeIds
@@ -507,9 +463,7 @@ public static class RunPersistenceMapper
             tacticalRange: item.TacticalRange,
             tacticalAreaShape: item.TacticalAreaShape,
             requiresLineOfSight: item.RequiresLineOfSight,
-            groundRoomId: item.GroundRoomId,
-            groundX: item.GroundX,
-            groundY: item.GroundY)).ToList();
+            groundRoomId: item.GroundRoomId)).ToList();
 
         var runModifiers = entity.RunModifiers.Select(m => RunModifier.Rehydrate(
             new RunModifierId(m.Id),
@@ -634,7 +588,6 @@ public static class RunPersistenceMapper
     public static Room ToDomain(RoomEntity entity)
     {
         var nodes = entity.Nodes.Select(ToDomain).ToList();
-        var roomNpcs = entity.RoomNpcs.Select(ToDomain).ToList();
         var localRuleStates = entity.LocalRuleStates.Select(ToDomain).ToList();
 
         var bossProfile = string.IsNullOrWhiteSpace(entity.BossId)
@@ -645,24 +598,6 @@ public static class RunPersistenceMapper
                 Enum.Parse<RoomType>(entity.BossRoomType ?? throw new InvalidOperationException("Boss room type is missing.")),
                 entity.BossDangerHint ?? throw new InvalidOperationException("Boss danger hint is missing."),
                 entity.BossEnemyTemplateKey ?? throw new InvalidOperationException("Boss enemy template key is missing."));
-
-        var grid = RoomGrid.Rehydrate(
-            entity.GridWidth,
-            entity.GridHeight,
-            entity.GridMovementBudget,
-            entity.GridMovementBudgetRemaining,
-            entity.GridStartX,
-            entity.GridStartY,
-            entity.GridPartyX,
-            entity.GridPartyY,
-            ParseGridRevealedNodeIds(entity.GridRevealedNodeIdsCsv),
-            ParseGridRevealedCells(entity.GridRevealedCellsCsv),
-            ParseGridElevation(entity.GridElevationCsv, entity.GridWidth, entity.GridHeight),
-            ParseGridRevealedCells(entity.GridObstacleCellsCsv).ToArray(),
-            ParseGridFloorCells(entity.GridFloorCellsCsv, entity.GridWidth, entity.GridHeight),
-            ParseGridRevealedCells(entity.GridDoorCellsCsv).ToArray(),
-            ParseGridCellStringMap(entity.GridSurfaceOverridesCsv),
-            ParseGridCellStringMap(entity.GridDecorPlacementsCsv));
 
         var room = Room.Rehydrate(
             new RoomId(entity.Id),
@@ -676,11 +611,7 @@ public static class RunPersistenceMapper
             Enum.Parse<RoomState>(entity.State),
             entity.CurrentNodeDepth,
             nodes,
-            entity.LayoutTemplateKey,
-            entity.LayoutTemplateVersion,
-            grid,
-            entity.CurrentGridNodeId is { } currentGridNodeId ? new NodeId(currentGridNodeId) : null,
-            roomNpcs,
+            entity.CurrentNodeId is { } currentNodeId ? new NodeId(currentNodeId) : null,
             localRuleStates);
 
         if (!string.IsNullOrWhiteSpace(entity.CatalogRoomKey))
@@ -697,102 +628,6 @@ public static class RunPersistenceMapper
         }
 
         return room;
-    }
-
-    private static IEnumerable<NodeId> ParseGridRevealedNodeIds(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return [];
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(id => new NodeId(Guid.Parse(id)));
-    }
-
-    private static IEnumerable<(int X, int Y)> ParseGridRevealedCells(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return [];
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(pair =>
-            {
-                var parts = pair.Split(',');
-                return (X: int.Parse(parts[0]), Y: int.Parse(parts[1]));
-            });
-    }
-
-    /// <summary>Same "x,y" cell format as <see cref="ParseGridRevealedCells"/>, with a third
-    /// comma-separated component carrying the authored surface/decor key for that cell.</summary>
-    private static IReadOnlyDictionary<(int X, int Y), string> ParseGridCellStringMap(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return new Dictionary<(int X, int Y), string>();
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(triple => triple.Split(',', 3))
-            .ToDictionary(parts => (X: int.Parse(parts[0]), Y: int.Parse(parts[1])), parts => parts[2]);
-    }
-
-    /// <summary>Falls back to a flat (all-zero) map for rooms persisted before this field
-    /// existed — matches this project's nullable/defaulted-column migration convention.</summary>
-    /// <summary>
-    /// Empty means "every cell is floor" — how a room persisted before rooms had a shape must
-    /// be read, matching this project's defaulted-column migration convention. A stored mask of
-    /// the wrong length is treated the same way rather than crashing a run mid-load.
-    /// </summary>
-    private static IReadOnlyList<bool> ParseGridFloorCells(string? csv, int width, int height)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return Enumerable.Repeat(true, width * height).ToArray();
-        }
-
-        var parsed = csv.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(cell => cell == "1")
-            .ToArray();
-
-        return parsed.Length == width * height
-            ? parsed
-            : Enumerable.Repeat(true, width * height).ToArray();
-    }
-
-    /// <summary>Missing/unknown reads back as the enum's default — the "nothing special" value.</summary>
-    private static TEnum ParseEnumOrDefault<TEnum>(string? value) where TEnum : struct, Enum =>
-        Enum.TryParse<TEnum>(value, out var parsed) ? parsed : default;
-
-    private static IReadOnlyList<int> ParseGridElevation(string? csv, int width, int height)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return new int[width * height];
-        }
-
-        return csv.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(int.Parse)
-            .ToArray();
-    }
-
-    public static RoomNpc ToDomain(RoomNpcEntity entity)
-    {
-        return RoomNpc.Rehydrate(
-            new RoomNpcId(entity.Id),
-            entity.CatalogNpcKey,
-            entity.OriginX,
-            entity.OriginY,
-            entity.X,
-            entity.Y,
-            Enum.Parse<NpcBehaviorArchetype>(entity.Behavior),
-            Enum.Parse<NpcAwarenessState>(entity.Awareness),
-            entity.AwarenessRadius,
-            ParseGridRevealedCells(entity.WaypointsCsv).ToArray(),
-            entity.WaypointIndex,
-            entity.StepCount);
     }
 
     public static LocalRuleState ToDomain(LocalRuleStateEntity entity)
@@ -823,9 +658,6 @@ public static class RunPersistenceMapper
             Enum.Parse<NodeState>(entity.State),
             entity.ChosenEventOptionId,
             string.IsNullOrEmpty(entity.CombatRiskTier) ? null : Enum.Parse<RiskTier>(entity.CombatRiskTier),
-            ParseEnumOrDefault<HiddenState>(entity.HiddenState),
-            ParseEnumOrDefault<DangerTell>(entity.DangerTell),
-            ParseEnumOrDefault<ContactBehavior>(entity.ContactBehavior),
             entity.ExitDestinationRoomKey,
             entity.ExitDestinationDisplayName);
     }

@@ -7,7 +7,7 @@ using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 
 namespace Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 
-/// <summary>Mode normal : la salle contient un graphe ; le petit terrain fixe ne sert qu’au combat.</summary>
+/// <summary>Génère le graphe des événements et sorties d’une pièce.</summary>
 public static class InfiniteWayRoomGraph
 {
     private static readonly NodeEventType[] DefaultEntry =
@@ -31,8 +31,6 @@ public static class InfiniteWayRoomGraph
         RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations,
         bool training = false)
     {
-        const int width = 11;
-        const int height = 9;
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
@@ -97,13 +95,6 @@ public static class InfiniteWayRoomGraph
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", 3, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        // The exploration graph does not consume, generate or expose a navigable map.
-        // Keeps the existing combat geometry contract: a compact stage with two pillars and a flank.
-        var relief = new int[width * height];
-        for (var y = 4; y <= 6; y++)
-            relief[y * width + 8] = 1;
-        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. exits],
-            width, height, 0, 9, 1, Room.InfiniteWayLayout, "1",
-            elevation: relief, obstacles: [(3, 5), (7, 5)]);
+        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. exits]);
     }
 }

@@ -170,7 +170,7 @@ describe('ItemManagementTab', () => {
 
     expect(stats.text()).toMatch(/Vitalité100\s*\+10/);
     expect(stats.text()).toMatch(/Attaque12\s*\+2/);
-    expect(stats.text()).toContain('Déplacement4');
+    expect(stats.text()).not.toContain('Déplacement');
   });
 
   it('renders the permanent inventory as an item grid', () => {
@@ -440,7 +440,7 @@ describe('ItemManagementTab', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 
-  it('shows the tactical contract of a weapon', async () => {
+  it('shows the power and category of a weapon', async () => {
     vi.mocked(itemsApi.listActive).mockResolvedValue({
       items: [{
         key: 'item.relic.tome',
@@ -452,9 +452,7 @@ describe('ItemManagementTab', () => {
         equipSlot: 'Weapon',
         effectRunType: null,
         effectValue: 0,
-        tacticalRange: 4,
         tacticalAreaShape: 'Single',
-        requiresLineOfSight: true,
         basicAttackPower: 12,
         basicAttackCategory: 'Magic',
       }],
@@ -473,7 +471,7 @@ describe('ItemManagementTab', () => {
     const wrapper = mount(ItemManagementTab, { props: { character } });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('12 puissance · portée 4 · magique · ligne de vue');
+    expect(wrapper.text()).toContain('12 puissance · magique');
   });
 
   it('lists only the permanent items owned by the selected character', () => {

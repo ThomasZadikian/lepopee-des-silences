@@ -56,7 +56,6 @@ const statisticGroups = computed(() => [
       { key: 'maxVitality', label: 'Vitalité', glyph: '♥', value: props.character.stats.maxVitality },
       { key: 'mana', label: 'Mana', glyph: '◆', value: props.character.stats.mana },
       { key: 'charge', label: 'Charge', glyph: '◉', value: props.character.stats.charge },
-      { key: 'movement', label: 'Déplacement', glyph: '➜', value: props.character.stats.movement ?? 4 },
     ],
   },
   {
@@ -137,8 +136,7 @@ function weaponContract(itemKey: string): string | null {
   const item = definition(itemKey);
   if (!item || item.category !== 'Weapon') return null;
   const category = item.basicAttackCategory === 'Magic' ? 'magique' : 'physique';
-  const lineOfSight = item.requiresLineOfSight ? ' · ligne de vue' : '';
-  return `${item.basicAttackPower ?? 10} puissance · portée ${item.tacticalRange ?? 1} · ${category}${lineOfSight}`;
+  return `${item.basicAttackPower ?? 10} puissance · ${category}`;
 }
 function equipmentEffects(itemKey: string): string[] {
   return (definition(itemKey)?.equipmentEffects ?? []).map((effect) => {

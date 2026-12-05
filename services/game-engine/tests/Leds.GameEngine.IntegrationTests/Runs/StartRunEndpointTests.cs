@@ -57,7 +57,6 @@ public sealed class StartRunEndpointTests
 
         var allNodes = payload.Run.CurrentRoom.Nodes.ToArray();
 
-        payload.Run.CurrentRoom.LayoutTemplateKey.Should().Be("infinite-way-v1");
         allNodes.Should().HaveCount(payload.Run.CurrentRoom.TotalNodeCount);
         payload.Run.CurrentRoom.AvailableNodes.Should().HaveCount(4)
             .And.OnlyContain(node => node.ParentNodeIds.Count == 0);
@@ -68,9 +67,22 @@ public sealed class StartRunEndpointTests
         allNodes.Should().OnlyContain(node => node.State == "Available");
         allNodes.Should().NotContain(node => node.IsBoss);
 
-        payload.Run.CurrentRoom.Grid.Should().NotBeNull();
-        payload.Run.CurrentRoom.Grid!.Width.Should().BeGreaterThan(0);
-        payload.Run.CurrentRoom.Grid.Height.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task RetiredExplorationRoutes_AreNotAvailable()
+    {
+        using var start = await _client.PostAsJsonAsync("/api/v2/runs", new { PlayerId = GameEngineApiFactory.TestPlayerId });
+        start.StatusCode.Should().Be(HttpStatusCode.Created);
+        var run = (await start.Content.ReadFromJsonAsync<StartRunResponse>())!.Run;
+        var root = $"/api/v2/runs/{run.Id}";
+
+        using var move = await _client.PostAsJsonAsync($"{root}/party/move", new { TargetX = 1, TargetY = 1 });
+        using var playtest = await _client.PostAsJsonAsync("/api/dev/v2/sandboxes/map-playtest",
+            new { CharacterId = GameEngineApiFactory.TestPlayerId });
+
+        move.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        playtest.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

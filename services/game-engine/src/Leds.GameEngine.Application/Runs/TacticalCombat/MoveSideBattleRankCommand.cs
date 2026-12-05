@@ -36,10 +36,11 @@ public sealed class MoveSideBattleRankCommandHandler(
         var combat = run.RequireActiveTacticalCombat();
         var actor = combat.Allies.FirstOrDefault(ally => ally.Id.Value == request.ActorId);
 
-        if (!combat.Battlefield.IsSideBattle || combat.ActiveCombatantId != request.ActorId || actor is null)
+        if (combat.ActiveCombatantId != request.ActorId || actor is null)
             throw new ConflictException("Ce combattant ne peut pas se déplacer maintenant.");
 
-        var move = combat.MoveActiveCombatantToRank(rank);
+        var previousRank = combat.RankOf(actor);
+        combat.MoveActiveCombatantToRank(rank);
         var following = SideBattleTurn.Apply(combat, enemyTurns);
         var protagonist = combat.Protagonist;
         if (protagonist is not null)
@@ -58,6 +59,6 @@ public sealed class MoveSideBattleRankCommandHandler(
             RunDto.FromDomain(run),
             TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
             [movement, .. following.LogEntries],
-            [TacticalCombatEventDto.Move(request.ActorId, actor.DisplayName, move.Path, rank), .. following.Events]);
+            [TacticalCombatEventDto.Move(request.ActorId, actor.DisplayName, rank, previousRank), .. following.Events]);
     }
 }

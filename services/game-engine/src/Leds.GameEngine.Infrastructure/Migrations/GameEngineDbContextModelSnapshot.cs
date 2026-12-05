@@ -443,10 +443,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("tactical_cannot_revive_csv");
 
-                    b.Property<string>("TacticalElevationCsv")
-                        .HasColumnType("text")
-                        .HasColumnName("tactical_elevation_csv");
-
                     b.Property<string>("TacticalEquippedItemsCsv")
                         .HasColumnType("text")
                         .HasColumnName("tactical_equipped_items_csv");
@@ -458,14 +454,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.Property<int?>("TacticalEscapeY")
                         .HasColumnType("integer")
                         .HasColumnName("tactical_escape_y");
-
-                    b.Property<string>("TacticalFloorCsv")
-                        .HasColumnType("text")
-                        .HasColumnName("tactical_floor_csv");
-
-                    b.Property<int?>("TacticalHeight")
-                        .HasColumnType("integer")
-                        .HasColumnName("tactical_height");
 
                     b.Property<string>("TacticalInitiativeOrderCsv")
                         .HasColumnType("text")
@@ -511,14 +499,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.Property<string>("TacticalUsedOnceSkillKeysCsv")
                         .HasColumnType("text")
                         .HasColumnName("tactical_used_once_skill_keys_csv");
-
-                    b.Property<string>("TacticalWalkableCsv")
-                        .HasColumnType("text")
-                        .HasColumnName("tactical_walkable_csv");
-
-                    b.Property<int?>("TacticalWidth")
-                        .HasColumnType("integer")
-                        .HasColumnName("tactical_width");
 
                     b.Property<bool>("TapisPropreEnabled")
                         .ValueGeneratedOnAdd()
@@ -1038,18 +1018,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("combat_risk_tier");
 
-                    b.Property<string>("ContactBehavior")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("contact_behavior");
-
-                    b.Property<string>("DangerTell")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("danger_tell");
-
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1065,12 +1033,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")
                         .HasColumnName("exit_destination_room_key");
-
-                    b.Property<string>("HiddenState")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("hidden_state");
 
                     b.Property<bool>("IsBoss")
                         .HasColumnType("boolean")
@@ -1615,13 +1577,13 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("catalog_room_key");
 
-                    b.Property<Guid?>("CurrentGridNodeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("current_grid_node_id");
-
                     b.Property<int>("CurrentNodeDepth")
                         .HasColumnType("integer")
                         .HasColumnName("current_node_depth");
+
+                    b.Property<Guid?>("CurrentNodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_node_id");
 
                     b.Property<string>("CursePoolKey")
                         .HasMaxLength(160)
@@ -1637,92 +1599,10 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("enemy_pool_key");
 
-                    b.Property<string>("GridDecorPlacementsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_decor_placements_csv");
-
-                    b.Property<string>("GridDoorCellsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_door_cells_csv");
-
-                    b.Property<string>("GridElevationCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_elevation_csv");
-
-                    b.Property<string>("GridFloorCellsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_floor_cells_csv");
-
-                    b.Property<int>("GridHeight")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_height");
-
-                    b.Property<int>("GridMovementBudget")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_movement_budget");
-
-                    b.Property<int>("GridMovementBudgetRemaining")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_movement_budget_remaining");
-
-                    b.Property<string>("GridObstacleCellsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_obstacle_cells_csv");
-
-                    b.Property<int>("GridPartyX")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_party_x");
-
-                    b.Property<int>("GridPartyY")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_party_y");
-
-                    b.Property<string>("GridRevealedCellsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_revealed_cells_csv");
-
-                    b.Property<string>("GridRevealedNodeIdsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_revealed_node_ids_csv");
-
-                    b.Property<int>("GridStartX")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_start_x");
-
-                    b.Property<int>("GridStartY")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_start_y");
-
-                    b.Property<string>("GridSurfaceOverridesCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("grid_surface_overrides_csv");
-
-                    b.Property<int>("GridWidth")
-                        .HasColumnType("integer")
-                        .HasColumnName("grid_width");
-
                     b.Property<string>("LawPoolKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")
                         .HasColumnName("law_pool_key");
-
-                    b.Property<string>("LayoutTemplateKey")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("layout_template_key");
-
-                    b.Property<string>("LayoutTemplateVersion")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("layout_template_version");
 
                     b.Property<int>("MaxNodeDepth")
                         .HasColumnType("integer")
@@ -1772,75 +1652,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.HasIndex("State");
 
                     b.ToTable("run_rooms", (string)null);
-                });
-
-            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.RoomNpcEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Awareness")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("awareness");
-
-                    b.Property<int>("AwarenessRadius")
-                        .HasColumnType("integer")
-                        .HasColumnName("awareness_radius");
-
-                    b.Property<string>("Behavior")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("behavior");
-
-                    b.Property<string>("CatalogNpcKey")
-                        .IsRequired()
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
-                        .HasColumnName("catalog_npc_key");
-
-                    b.Property<int>("OriginX")
-                        .HasColumnType("integer")
-                        .HasColumnName("origin_x");
-
-                    b.Property<int>("OriginY")
-                        .HasColumnType("integer")
-                        .HasColumnName("origin_y");
-
-                    b.Property<Guid>("RoomId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("room_id");
-
-                    b.Property<int>("StepCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("step_count");
-
-                    b.Property<int>("WaypointIndex")
-                        .HasColumnType("integer")
-                        .HasColumnName("waypoint_index");
-
-                    b.Property<string>("WaypointsCsv")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("waypoints_csv");
-
-                    b.Property<int>("X")
-                        .HasColumnType("integer")
-                        .HasColumnName("x");
-
-                    b.Property<int>("Y")
-                        .HasColumnType("integer")
-                        .HasColumnName("y");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoomId");
-
-                    b.ToTable("run_room_npcs", (string)null);
                 });
 
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.RunActivePalaceLawEntity", b =>
@@ -2092,6 +1903,14 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("character_id");
 
+                    b.Property<int>("CurrentMana")
+                        .HasColumnType("integer")
+                        .HasColumnName("current_mana");
+
+                    b.Property<int>("CurrentVitality")
+                        .HasColumnType("integer")
+                        .HasColumnName("current_vitality");
+
                     b.Property<string>("DefinitionKey")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -2110,21 +1929,13 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("emotional_register_code");
 
-                    b.Property<int>("CurrentMana")
-                        .HasColumnType("integer")
-                        .HasColumnName("current_mana");
-
-                    b.Property<int>("CurrentVitality")
-                        .HasColumnType("integer")
-                        .HasColumnName("current_vitality");
+                    b.Property<string>("EquipmentLoadoutJson")
+                        .HasColumnType("text")
+                        .HasColumnName("equipment_loadout_json");
 
                     b.Property<string>("EquippedItemKeysCsv")
                         .HasColumnType("text")
                         .HasColumnName("equipped_item_keys_csv");
-
-                    b.Property<string>("EquipmentLoadoutJson")
-                        .HasColumnType("text")
-                        .HasColumnName("equipment_loadout_json");
 
                     b.Property<Guid>("PlayerSnapshotId")
                         .HasColumnType("uuid")
@@ -2559,14 +2370,14 @@ namespace Leds.GameEngine.Infrastructure.Migrations
 
                     b.HasIndex("CreatedAtUtc");
 
+                    b.HasIndex("Status");
+
                     b.HasIndex("PlayerId", "Mode")
                         .IsUnique()
                         .HasDatabaseName("ux_runs_player_mode_active_or_suspended")
                         .HasFilter("status IN ('Active', 'Suspended')");
 
-                    b.HasIndex("Status");
-
-                    b.ToTable("runs", t =>
+                    b.ToTable("runs", null, t =>
                         {
                             t.HasCheckConstraint("ck_runs_lifecycle_outcome", "(status = 'Resolved' AND outcome IS NOT NULL) OR (status IN ('Active', 'Suspended') AND outcome IS NULL)");
 
@@ -2639,14 +2450,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.Property<Guid?>("GroundRoomId")
                         .HasColumnType("uuid")
                         .HasColumnName("ground_room_id");
-
-                    b.Property<int?>("GroundX")
-                        .HasColumnType("integer")
-                        .HasColumnName("ground_x");
-
-                    b.Property<int?>("GroundY")
-                        .HasColumnType("integer")
-                        .HasColumnName("ground_y");
 
                     b.Property<bool>("IsContainer")
                         .ValueGeneratedOnAdd()
@@ -2734,11 +2537,11 @@ namespace Leds.GameEngine.Infrastructure.Migrations
 
                     b.HasIndex("DefinitionKey");
 
+                    b.HasIndex("GroundRoomId");
+
                     b.HasIndex("RunId");
 
                     b.HasIndex("SourceRewardOptionId");
-
-                    b.HasIndex("GroundRoomId", "GroundX", "GroundY");
 
                     b.ToTable("run_items", (string)null);
                 });
@@ -3160,17 +2963,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.Navigation("Run");
                 });
 
-            modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.RoomNpcEntity", b =>
-                {
-                    b.HasOne("Leds.GameEngine.Infrastructure.Persistence.Entities.RoomEntity", "Room")
-                        .WithMany("RoomNpcs")
-                        .HasForeignKey("RoomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Room");
-                });
-
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.RunActivePalaceLawEntity", b =>
                 {
                     b.HasOne("Leds.GameEngine.Infrastructure.Persistence.Entities.RunEntity", "Run")
@@ -3327,8 +3119,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                     b.Navigation("LocalRuleStates");
 
                     b.Navigation("Nodes");
-
-                    b.Navigation("RoomNpcs");
                 });
 
             modelBuilder.Entity("Leds.GameEngine.Infrastructure.Persistence.Entities.RunCharacterSnapshotEntity", b =>

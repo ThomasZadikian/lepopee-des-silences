@@ -28,7 +28,7 @@ const props = withDefaults(
     /** Teleports the hover bubble to <body>, fixed-positioned from the trigger's own rect,
      * instead of the plain CSS-anchored bubble. Needed wherever the token sits inside an
      * `overflow` ancestor (the combat portrait row scrolls horizontally, which silently clips
-     * the vertical axis too) — see TacticalCombatScene.vue's portraits. */
+     * the vertical axis too). */
     teleportBubble?: boolean;
     /** Inside a portrait button, keep the compact icon non-interactive; details are on the portrait card. */
     insideButton?: boolean;
