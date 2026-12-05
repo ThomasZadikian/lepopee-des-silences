@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { currentActor } from './battle';
 import BattleVerdict from './BattleVerdict.vue';
+import BattleJournal from './BattleJournal.vue';
+import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { reliefRig } from './poses';
@@ -104,7 +106,7 @@ function positionMenu() {
     if ((!f.hp && !targetIds.value.has(f.id)) || f.id === active.id || !anchor) return [];
     return [includeLabel(sprite(anchor), f.id, true)];
   });
-  for (const hud of root.querySelectorAll('.hud .commands')) {
+  for (const hud of root.querySelectorAll('.hud')) {
     const rect = hud.getBoundingClientRect();
     obstacles.push({ left: rect.left - viewport.left, right: rect.right - viewport.left, top: rect.top - viewport.top, bottom: rect.bottom - viewport.top });
   }
@@ -230,11 +232,14 @@ watch(unavailableIds, ids => {
 onMounted(async () => {
   dialog.value?.showModal();
   const host = stage.value;
+  const hud = dialog.value?.querySelector('.hud');
   if (host && typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(() => {
       if (host.clientHeight) aspect.value = host.clientWidth / host.clientHeight;
+      positionMenu();
     });
     observer.observe(host);
+    if (hud) observer.observe(hud);
   }
   try {
     const { createSideBattleScene: makeScene } = await import('./scene');
@@ -325,7 +330,7 @@ onBeforeUnmount(() => {
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
             {{ targetPreviews.get(fighter.id)?.label }}
           </span>
-          <strong>{{ fighter.name }}</strong>
+          <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
           <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
           <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
             {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
@@ -429,16 +434,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
-    <section v-if="!verdict" class="hud" aria-label="Journal du combat">
-      <div class="commands">
-        <section v-if="!actor" ref="actionBar" class="actions">
-          <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : 'Combat en cours' }}</strong>
-          <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
-        </section>
-        <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
-        <p class="log" aria-live="polite">{{ battle.last?.message ?? 'Choisis une action, puis clique sur un personnage ou sur son bouton.' }}</p>
-      </div>
-    </section>
+    <div class="hud">
+      <section v-if="!actor && !verdict" ref="actionBar" class="actions">
+        <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : 'Combat en cours' }}</strong>
+        <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
+      </section>
+      <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
+      <BattleJournal :entries="live.journal.value" />
+    </div>
     <footer v-if="!verdict">Combat de profil · Avant / Milieu / Arrière</footer>
     <Transition name="verdict" :css="motionEnabled">
       <BattleVerdict v-if="verdict" :result="verdict" @continue="finish" />
@@ -551,12 +554,12 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .live-impact :is(.miss,.immune) { color:#e4dcff }
 .side-battle:not(.still) .live-impact { animation:live-impact-rise 620ms ease-out both }
 @keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
-.hud { bottom:clamp(28px,5.2vh,52px); display:flex; align-items:end; justify-content:space-between; gap:20px; flex-wrap:wrap }
-.commands { min-width:min(100%,390px); max-width:76%; padding:10px 12px; color:#fff5e3; background:#0b2d42ed;
-  border:1px solid #74d7ce80; border-left:3px solid var(--cyan); border-radius:8px }
+.hud { bottom:clamp(28px,5.2vh,52px); right:auto; width:min(440px,calc(100% - 32px),39vw) }
+.side-battle[data-result] .hud { z-index:7 }
+.hud .actions { margin-bottom:6px }
 .actions>strong { display:block; margin-bottom:5px; color:var(--gold); font-weight:850 }
-.log { margin:0; color:#cdeddf; font-size:12px }.actions .result { font-size:20px; color:#ffeb99 }
-.commands:has(.result) .log { margin-top:5px }
+.log { margin:0 0 6px; padding:5px 8px; color:#ffded5; background:#36212d; border-radius:4px; font-size:12px }
+.actions .result { font-size:20px; color:#ffeb99 }
 .turn-menu {
   --frame:#70d9cb; --surface:#071f32f5; --menu-width:clamp(154px,16vw,204px);
   position:absolute; z-index:4; box-sizing:border-box; width:var(--menu-width);
@@ -635,5 +638,5 @@ footer { bottom:15px; color:#bedacf; font-size:11px }
 .still .trajectory-light { animation:none }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
 @media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
-@media(max-height:630px) { .hud { bottom:28px }.top { top:10px }.commands { padding:6px 9px } }
+@media(max-height:630px) { .hud { bottom:28px }.top { top:10px } }
 </style>

@@ -19,8 +19,8 @@ internal static class SideBattleTurn
             throw new InvalidOperationException("Side battle turns require an enemy turn driver.");
 
         combat.AdvanceToNextCombatant();
-        var tick = TacticalImpactRecorder.BuildTickEvent(combat);
+        var ticks = TacticalImpactRecorder.BuildTickEvents(combat);
         var following = enemyTurns.PlayWhileEnemyHasInitiative(combat);
-        return tick is null ? following : new(following.LogEntries, [tick, .. following.Events]);
+        return ticks.Count == 0 ? following : new(following.LogEntries, [.. ticks, .. following.Events]);
     }
 }

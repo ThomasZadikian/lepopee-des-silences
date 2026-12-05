@@ -854,18 +854,21 @@ public sealed class Combatant : IActorInstance
                         var reduced = DotDamageReductionPercent > 0
                             ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
                             : amount;
+                        var before = CurrentVitality;
+                        var guardBefore = Guard;
                         if (reduced > 0)
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, reduced, false,
-                            effect.StackSourceIds));
+                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)
                     {
+                        var before = CurrentVitality;
                         ApplyHeal(amount);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, amount, false,
-                            effect.StackSourceIds));
+                            effect.StackSourceIds, CurrentVitality - before));
                     }
                     else if (effect.Kind == StatusEffectKind.GuardOverTime)
                     {

@@ -269,6 +269,43 @@ public sealed partial class SideBattleTests
         effects.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task PeriodicDamagePreservesBothActivationsWhenFirstTargetDiesAndNamesItsSource()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var hero = Ally("hero", "Hero", "Fighter", 30, speed: 30);
+        var companion = Ally("companion", "Companion", "Support", 5, speed: 20);
+        var survivor = Ally("survivor", "Survivor", "Guard", 25, speed: 10);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
+        var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Middle), (survivor, SideBattleRank.Back)],
+            [(enemy, SideBattleRank.Front)], run: run);
+
+        foreach (var target in new[] { companion, survivor })
+            target.ApplyStatusEffect(CombatStatusEffect.Create("test.poison", "Venin du seuil", StatusEffectKind.DamageOverTime,
+                combat.StatusClockFor(target.Id.Value), 5 * CombatTime.TicksPerTurn, 12,
+                tickInterval: CombatTime.TicksPerTurn, sourceCombatantId: enemy.Id.Value));
+
+        var clock = Mock.Of<IClock>();
+        var handler = new MoveSideBattleRankCommandHandler(RepositoryWith(run),
+            new TacticalEnemyTurnDriver(Mock.Of<ICombatSkillEffectResolver>(), clock, []), Mock.Of<ICombatResolutionService>(),
+            Mock.Of<IRewardOfferRepository>(), clock);
+
+        var result = await handler.Handle(new(run.Id.Value, "back", hero.Id.Value), default);
+
+        result.Combat.Status.Should().Be(nameof(CombatStatus.Active));
+        result.Combat.ActiveCombatantId.Should().Be(survivor.Id.Value);
+        result.Events.Select(evt => (evt.Kind, evt.ActorId)).Should().Equal(
+            (TacticalCombatEventDto.MoveKind, hero.Id.Value),
+            (TacticalCombatEventDto.TickKind, companion.Id.Value),
+            (TacticalCombatEventDto.TickKind, survivor.Id.Value));
+        var lethal = result.Events[1].Impacts.Should().ContainSingle().Which;
+        lethal.VitalityDelta.Should().Be(5, "12 damage cannot remove more than the remaining vitality");
+        lethal.Defeated.Should().BeTrue();
+        lethal.PeriodicEffect!.Name.Should().Be("Venin du seuil");
+        lethal.PeriodicEffect.SourceIds.Should().Equal(enemy.Id.Value);
+        result.Events[2].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(12);
+    }
+
     private static CombatStatusEffect Poison(int start, int duration, int damage, int interval) =>
         CombatStatusEffect.Create("test.poison", "Poison", StatusEffectKind.DamageOverTime,
             start, CombatTime.TicksPerTurn * duration, damage, tickInterval: CombatTime.TicksPerTurn * interval);

@@ -77,7 +77,7 @@ public sealed class EndTacticalTurnCommandHandler
         combat.FailIfAllAlliesDefeated();
         combat.CompleteIfAllEnemiesDefeated();
 
-        TacticalCombatEventDto? handoffTick = null;
+        IReadOnlyList<TacticalCombatEventDto> handoffTicks = [];
         if (combat.Status == CombatStatus.Active)
         {
             if (combat.ActiveCombatantId is { } activeId
@@ -86,16 +86,14 @@ public sealed class EndTacticalTurnCommandHandler
                 combat.ConsumeBasicAttackRestriction();
             }
             combat.AdvanceToNextCombatant();
-            handoffTick = TacticalImpactRecorder.BuildTickEvent(combat);
+            handoffTicks = TacticalImpactRecorder.BuildTickEvents(combat);
         }
 
         var enemyTurns = combat.Status == CombatStatus.Active
             ? _enemyTurns.PlayWhileEnemyHasInitiative(combat)
             : new TacticalEnemyTurnsResult([], []);
 
-        var events = handoffTick is null
-            ? enemyTurns.Events
-            : (IReadOnlyList<TacticalCombatEventDto>)[handoffTick, .. enemyTurns.Events];
+        IReadOnlyList<TacticalCombatEventDto> events = [.. handoffTicks, .. enemyTurns.Events];
 
         var protagonist = combat.Protagonist;
         if (protagonist is not null)

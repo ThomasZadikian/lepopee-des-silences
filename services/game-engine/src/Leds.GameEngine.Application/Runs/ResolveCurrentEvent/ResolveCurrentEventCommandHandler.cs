@@ -216,8 +216,11 @@ public sealed class ResolveCurrentEventCommandHandler
             // Si la créature la plus rapide ouvre le bal, elle doit jouer maintenant :
             // le joueur n'a pas la main, et rien d'autre ne la lui rendrait — le combat
             // resterait figé avant même son premier tour.
+            var openingTicks = tacticalCombat.Battlefield.IsSideBattle
+                ? Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(tacticalCombat)
+                : [];
             var openingTurns = _tacticalEnemyTurns.PlayWhileEnemyHasInitiative(tacticalCombat);
-            tacticalEvents = openingTurns.Events;
+            tacticalEvents = [.. openingTicks, .. openingTurns.Events];
 
             if (tacticalCombat.Battlefield.IsSideBattle)
             {

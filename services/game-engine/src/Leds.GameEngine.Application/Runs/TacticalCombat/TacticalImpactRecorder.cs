@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 
@@ -114,46 +115,32 @@ public static class TacticalImpactRecorder
         return impacts;
     }
 
-    /// <summary>
-    /// The DoT/HoT ticks a combatant's own activation just resolved (see
-    /// <c>TacticalCombat.LastActivationStatusTicks</c>), as its own timeline event — or null
-    /// when nothing periodic dealt damage or healing this activation. Called right after every
-    /// <c>AdvanceToNextCombatant()</c>, the only place ticks are ever applied.
-    /// </summary>
-    public static TacticalCombatEventDto? BuildTickEvent(Domain.Combats.Tactical.TacticalCombat combat)
+    /// <summary>One event per activation, including combatants auto-skipped during a handoff.</summary>
+    public static IReadOnlyList<TacticalCombatEventDto> BuildTickEvents(Domain.Combats.Tactical.TacticalCombat combat)
     {
-        if (combat.LastActivationCombatantId is not { } combatantId)
-            return null;
+        var events = new List<TacticalCombatEventDto>();
+        foreach (var activation in combat.ActivationStatusTicks)
+        {
+            var position = combat.PositionOf(activation.CombatantId);
+            var impacts = activation.Ticks
+                .Where(tick => !tick.Expired && ((tick.AppliedAmount ?? tick.Amount) > 0 || tick.GuardAbsorbed > 0)
+                    && tick.Kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)
+                .Select(tick =>
+                {
+                    var amount = tick.AppliedAmount ?? tick.Amount;
+                    return new TacticalImpactDto(
+                        activation.CombatantId, position.X, position.Y,
+                        tick.Kind == StatusEffectKind.DamageOverTime ? amount : -amount,
+                        Defeated: tick.CausedDefeat,
+                        GuardAbsorbed: tick.GuardAbsorbed,
+                        PeriodicEffect: new(tick.DisplayName,
+                            [.. tick.StackSourceIds.OfType<Guid>().Distinct()]));
+                })
+                .ToArray();
 
-        var damageOrHealing = combat.LastActivationStatusTicks
-            .Where(tick => !tick.Expired
-                && tick.Amount > 0
-                && tick.Kind is Domain.Combats.StatusEffects.StatusEffectKind.DamageOverTime
-                    or Domain.Combats.StatusEffects.StatusEffectKind.HealOverTime)
-            .ToArray();
-        if (damageOrHealing.Length == 0)
-            return null;
-
-        var combatant = combat.Allies.Concat(combat.Enemies)
-            .FirstOrDefault(c => c.Id.Value == combatantId);
-        if (combatant is null)
-            return null;
-
-        var position = combat.PositionOf(combatantId);
-        var impacts = damageOrHealing
-            .Select(tick => new TacticalImpactDto(
-                combatantId,
-                position.X,
-                position.Y,
-                // Same sign convention as every other impact (see TacticalImpactDto: "Vitalité
-                // perdue. Négative pour un soin"): damage over time is a POSITIVE vitality
-                // delta, healing over time the reverse.
-                tick.Kind == Domain.Combats.StatusEffects.StatusEffectKind.DamageOverTime
-                    ? tick.Amount
-                    : -tick.Amount,
-                Defeated: combatant.IsDefeated))
-            .ToArray();
-
-        return TacticalCombatEventDto.Tick(combatantId, combatant.DisplayName, position, impacts);
+            if (impacts.Length > 0)
+                events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, position, impacts));
+        }
+        return events;
     }
 }

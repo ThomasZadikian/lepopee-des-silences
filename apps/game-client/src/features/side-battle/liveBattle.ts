@@ -13,6 +13,7 @@ import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankLabels, type CombatRank } from './ranks';
 import { actionDuration } from './poses';
+import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
 export type LiveCommand = {
   key: string;
@@ -247,6 +248,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
   const last = shallowRef<Battle['last']>(null);
+  const journal = shallowRef<JournalEntry[]>([]);
+  let journalId = 0;
+  let journalEncounter = '';
+  function record(entry: Omit<JournalEntry, 'id'>) {
+    journal.value = [...journal.value, { ...entry, id: ++journalId }];
+  }
   const live = computed(() => runId() && isSideCombat(store.combat) ? store.combat : null);
   const busy = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
   const terminal = computed<Terminal | null>(() =>
@@ -264,7 +271,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     };
   });
 
-  watch([() => store.sidePlaybackBatch, runId], ([batch, activeRun], _previous, onCleanup) => {
+  watch([() => store.sidePlaybackBatch, runId, () => live.value?.id], ([batch, activeRun], _previous, onCleanup) => {
     let cancelled = false;
     let cancelWait: (() => void) | undefined;
     const wait = (ms: number) => new Promise<void>(resolve => {
@@ -273,18 +280,33 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = null;
+    const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
+    if (encounter !== journalEncounter) {
+      journalEncounter = encounter;
+      journal.value = [];
+      last.value = null;
+    }
     if (!activeRun || !batch) {
       last.value = null;
       return;
     }
-    const message = () => store.logEntries.at(-1)?.message;
+    const before = openingSnapshot(batch);
+    const outgoing = before.fighters.find(unit => unit.id === batch.before?.activeCombatantId);
+    if (batch.passed && outgoing) record({
+      actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
+      side: outgoing.side, action: 'Passe son tour', results: [],
+    });
     if (batch.events.length === 0) {
-      const actorId = batch.before?.activeCombatantId;
-      if (actorId && message()) last.value = { actor: actorId, target: actorId, action: 'pass', message: message()! };
+      const note = batch.logEntries?.at(-1)?.message;
+      if (outgoing && batch.after.status === 'Escaped') record({
+        actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
+        side: outgoing.side, action: 'Le groupe bat en retraite', results: [],
+      });
+      if (outgoing && note) last.value = { actor: outgoing.id, target: outgoing.id, action: 'pass', message: note };
       return;
     }
     void (async () => {
-      replay.value = openingSnapshot(batch);
+      replay.value = before;
       for (const [index, event] of batch.events.entries()) {
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
@@ -347,6 +369,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         const impacts = describeImpacts(event);
+        record(journalEvent(event, previous.fighters, label, targetId));
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;
           return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
@@ -407,5 +430,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     else if (key.startsWith('item:')) await store.useItemAt(id, key.slice('item:'.length), target.x, target.y, target.combatant.id, actor.combatant.id);
   }
 
-  return { battle, commands, busy, error, enemyPreview, impactFeedback, poseCue, terminal, apply };
+  return { battle, commands, busy, error, journal, enemyPreview, impactFeedback, poseCue, terminal, apply };
 }

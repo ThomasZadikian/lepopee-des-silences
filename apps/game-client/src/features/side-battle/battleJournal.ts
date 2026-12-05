@@ -1,0 +1,55 @@
+import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
+import type { Fighter } from './battle';
+
+export type JournalEffect = {
+  text: string;
+  tone: 'damage' | 'heal' | 'guard' | 'note';
+};
+export type JournalEntry = {
+  id: number;
+  actor: string;
+  side: Fighter['side'] | 'neutral';
+  action: string;
+  target?: string;
+  results: { target: string; cause?: string; effects: JournalEffect[] }[];
+};
+
+export function journalFighterName(fighters: Fighter[], id: string) {
+  const fighter = fighters.find(unit => unit.id === id);
+  if (!fighter) return undefined;
+  const copies = fighters.filter(unit => unit.name === fighter.name && unit.side === fighter.side)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return copies.length > 1 ? `${fighter.name} ${copies.indexOf(fighter) + 1}` : fighter.name;
+}
+
+export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[], label: string,
+  targetId?: string): Omit<JournalEntry, 'id'> {
+  const periodic = event.kind === 'Tick';
+  const name = (id: string) => journalFighterName(fighters, id);
+  const target = targetId ? name(targetId) : undefined;
+  const actor = name(event.actorId) ?? event.actorName;
+  return {
+    actor: periodic ? 'Effet périodique' : actor,
+    side: periodic ? 'neutral' : fighters.find(unit => unit.id === event.actorId)?.side ?? 'neutral',
+    action: periodic ? '' : label,
+    target: !periodic && targetId !== event.actorId ? target : undefined,
+    results: event.impacts.map(impact => {
+      const effects: JournalEffect[] = [];
+      const add = (text: string, tone: JournalEffect['tone'] = 'note') => effects.push({ text, tone });
+      if (impact.vitalityDelta > 0) add(`−${impact.vitalityDelta} PV`, 'damage');
+      if (impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
+      if (impact.guardAbsorbed) add(`${impact.guardAbsorbed} absorbés par la garde`, 'guard');
+      if (impact.guardGranted) add(`+${impact.guardGranted} garde`, 'guard');
+      if (impact.missed) add('Raté');
+      if (impact.effectiveness === 'Immune') add('Immunisé');
+      if (impact.effectiveness === 'Weak') add('Super efficace');
+      if (impact.effectiveness === 'Resistant') add('Résisté');
+      for (const effect of impact.appliedEffects ?? []) add(`Effet : ${effect.name}`);
+      if (impact.defeated) add('K.-O.', 'damage');
+      const status = impact.periodicEffect;
+      const sources = [...new Set(status?.sourceIds.map(name).filter(Boolean))].join(', ');
+      return { target: name(impact.combatantId) ?? 'Combattant', effects,
+        ...(status && { cause: sources ? `${status.name} · source : ${sources}` : status.name }) };
+    }),
+  };
+}

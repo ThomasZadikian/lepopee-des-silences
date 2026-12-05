@@ -300,6 +300,7 @@ export type TacticalImpactDto = {
    */
   guardAbsorbed?: number;
   guardGranted?: number;
+  periodicEffect?: { name: string; sourceIds: string[] } | null;
   appliedEffects?: { key: string; name: string; kind: string }[] | null;
   /**
    * "Weak" | "Resistant" | "Immune" — résultat du système faiblesse/résistance émotionnel

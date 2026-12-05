@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import { makeBattleFixture } from './battle.fixture';
 import type { Battle } from './battle';
+import type { JournalEntry } from './battleJournal';
 import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
@@ -38,13 +39,14 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
+  const journal = ref<JournalEntry[]>([]);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, poseCue, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback, poseCue };
+  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -58,6 +60,31 @@ beforeEach(() => {
 });
 
 describe('combat de profil dans une traversée', () => {
+  it('keeps the previous action visible and makes the full journal collapsible even at the verdict', async () => {
+    const {view, journal, terminal} = liveSetup();
+    journal.value = [
+      { id: 1, actor: 'Sentinelle', side: 'enemy', action: 'Étiquette', target: 'Élise',
+        results: [{ target: 'Élise', effects: [{ text: 'Immunisé', tone: 'note' }] }] },
+      { id: 2, actor: 'Porteur', side: 'enemy', action: 'Charge', target: 'Élise',
+        results: [{ target: 'Élise', effects: [{ text: '−12 PV', tone: 'damage' }] }] },
+    ];
+    await flushPromises();
+    expect(view.get('.journal-count').text()).toBe('2 entrées');
+    expect(view.findAll('.journal-event').map(entry => entry.text())).toEqual([
+      expect.stringMatching(/Sentinelle.*Étiquette.*Élise.*Immunisé/),
+      expect.stringMatching(/Porteur.*Charge.*Élise.*−12 PV/),
+    ]);
+    await view.get('.journal-toggle').trigger('click');
+    expect(view.get('.journal-toggle').attributes('aria-expanded')).toBe('false');
+    expect(view.find('[role=log]').exists()).toBe(false);
+    terminal.value = 'Failed';
+    await flushPromises();
+    expect(view.get('.battle-verdict').exists()).toBe(true);
+    await view.get('.journal-toggle').trigger('click');
+    expect(view.findAll('.journal-event')).toHaveLength(2);
+    view.unmount();
+  });
+
   it('uses the real actors, arms the exact server target list and does not close the run on Escape', async () => {
     const {view} = liveSetup();
     await flushPromises();

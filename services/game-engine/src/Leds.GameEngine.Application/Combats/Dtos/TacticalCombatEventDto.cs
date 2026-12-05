@@ -31,7 +31,11 @@ public sealed record TacticalImpactDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int GuardGranted = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<TacticalAppliedEffectDto>? AppliedEffects = null);
+    IReadOnlyList<TacticalAppliedEffectDto>? AppliedEffects = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    TacticalPeriodicEffectDto? PeriodicEffect = null);
+
+public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 
 public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
 

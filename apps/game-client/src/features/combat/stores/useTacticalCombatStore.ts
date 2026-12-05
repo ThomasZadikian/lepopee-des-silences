@@ -20,6 +20,8 @@ export type SidePlaybackBatch = {
   before: TacticalCombatRuntimeDto | null;
   after: TacticalCombatRuntimeDto;
   events: TacticalCombatEventDto[];
+  passed?: boolean;
+  logEntries?: CombatLogEntryDto[];
 };
 
 export const isSideCombat = (combat?: TacticalCombatRuntimeDto | null) =>
@@ -223,7 +225,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     combat: TacticalCombatRuntimeDto;
     logEntries: CombatLogEntryDto[];
     events: TacticalCombatEventDto[];
-  }>) {
+  }>, passed = false) {
     // Si une action est déjà en cours, ignorer (O-004)
     if (isExecuting.value) return;
 
@@ -246,7 +248,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
       logEntries.value = [...logEntries.value, ...response.logEntries];
 
       if (isSideCombat(response.combat)) {
-        sidePlaybackBatch.value = { before, after: response.combat, events: response.events ?? [] };
+        sidePlaybackBatch.value = { before, after: response.combat, events: response.events ?? [], passed, logEntries: response.logEntries };
       } else {
         await playback.play(response.events ?? [], response.combat, () => performance.now());
       }
@@ -300,7 +302,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   ));
 
   const endTurn = (runId: string, actorId?: string) =>
-    execute(() => combatApi.endTacticalTurn(runId, ...(actorId !== undefined ? [actorId] as const : [])));
+    execute(() => combatApi.endTacticalTurn(runId, ...(actorId !== undefined ? [actorId] as const : [])), true);
 
   /**
    * Rejoue les tours ennemis déjà résolus à l'ouverture du combat. Pas d'appel réseau : le

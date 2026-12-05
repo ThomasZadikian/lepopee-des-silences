@@ -224,6 +224,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.enemyPreview.value).toMatchObject({ phase: 'locked', targetId: 'ally1' });
     await vi.advanceTimersByTimeAsync(900);
     expect(ui.enemyPreview.value?.phase).toBe('cast');
+    expect(ui.journal.value.map(entry => entry.action)).toEqual(['Passe son tour']);
     await vi.advanceTimersByTimeAsync(259);
     expect(ui.battle.value.fighters[0]!.hp).toBe(10);
     expect(ui.impactFeedback.value).toBeNull();
@@ -235,7 +236,11 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.advanceTimersByTimeAsync(1400);
     expect(ui.terminal.value).toBe('Failed');
     expect(ui.battle.value.outcome).toBe('defeat');
-    expect(ui.battle.value.fighters[0]!.hp).toBe(0);
+    expect(ui.journal.value.at(-1)).toMatchObject({ actor: 'e1', action: 'Griffe', target: 'ally1',
+      results: [{ target: 'ally1', effects: [{ text: '−10 PV' }, { text: 'K.-O.' }] }] });
+    store.setCombat({ ...state(), id: 'next' });
+    await nextTick();
+    expect(ui.journal.value).toEqual([]);
   });
 
   it('casts map-wide and self skills at the actor without arming a false single target', async () => {
@@ -416,6 +421,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.advanceTimersByTimeAsync(260);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'impact' });
     expect(feedback()).toEqual(['Immunisé']);
+    expect(ui.journal.value.at(-1)).toMatchObject({ action: 'Injonction du seuil', results: [{ effects: [{ text: 'Immunisé' }] }] });
     expect(ui.impactFeedback.value).toMatchObject({ actorId: 'e1', label: 'Injonction du seuil' });
     expect(hp()).toBe(30);
     await vi.advanceTimersByTimeAsync(1399);
@@ -432,6 +438,8 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'impact' });
     expect(feedback()).toEqual(['−12 PV']);
+    expect(ui.journal.value.slice(-2).map(entry => entry.action)).toEqual(['Injonction du seuil', 'Coup de plateau']);
+    expect(ui.journal.value.at(-1)?.results[0]?.effects).toEqual([{ text: '−12 PV', tone: 'damage' }]);
     expect(ui.impactFeedback.value).toMatchObject({ actorId: 'e2', label: 'Coup de plateau' });
     expect(hp()).toBe(18);
     await vi.advanceTimersByTimeAsync(1399);

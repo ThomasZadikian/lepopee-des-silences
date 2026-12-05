@@ -31,7 +31,7 @@ it('previews eligible targets before applying a live action, on both the choice 
   bindings.use.mockReturnValue({
     battle: ref({ ...b, fighters: [actor, enemy, outside], cursor: 0 }),
     commands: ref([strike, heal]), busy: ref(false), terminal: ref(null), error: ref(null),
-    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), apply: bindings.apply,
+    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
   });
   const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
   const action = (label: string) => view.findAll('button').find(button => button.text() === label)!;
