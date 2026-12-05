@@ -53,6 +53,54 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('traces an available node and exactly its two direct continuations without unlocking them', async () => {
+    const rest = node('rest', 'Rest', 0, []);
+    const object = node('object', 'Item', 1, ['rest']);
+    const combat = { ...node('combat', 'Combat', 1, ['rest', 'm']), lane: 2 };
+    const decoy = { ...node('decoy', 'Merchant', 1, ['m']), lane: 4 };
+    const door = { ...exit, row: 2, parentNodeIds: ['object', 'combat', 'decoy'] };
+    const nodes = [memory, rest, object, combat, decoy, door];
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([memory, rest], nodes), busy: false } });
+    await flushPromises();
+    expect(view.get('.route-preview').text()).toContain('2 choix accessibles');
+    expect(view.findAll('.previewed')).toHaveLength(0);
+    const restButton = view.findAll('.reachable button')[1]!;
+    await restButton.trigger('pointerenter');
+    expect(view.findAll('.previewed').map(link => link.attributes('data-route'))).toEqual([
+      'start:rest', 'rest:object', 'rest:combat',
+    ]);
+    expect(view.findAll('.route-chip').map(chip => chip.text())).toEqual(['✦ Objet', '✷ Combat']);
+    expect(view.findAll('.foreshadowed button')).toHaveLength(0);
+    expect(view.findAll('.reachable button')).toHaveLength(2);
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ preview: ['object', 'combat'], hovered: 'rest' }));
+    expect(view.emitted('enter')).toBeUndefined();
+    await restButton.trigger('pointerleave');
+    expect(view.findAll('.previewed')).toHaveLength(0);
+
+    const memoryButton = view.findAll('.reachable button')[0]!;
+    await memoryButton.trigger('focus');
+    expect(memoryButton.attributes('aria-describedby')).toBe('hall-route-preview');
+    expect(view.findAll('.route-chip').map(chip => chip.text())).toEqual(['✷ Combat', '¤ Marchand']);
+    expect(view.findAll('.previewed').map(link => link.attributes('data-route'))).toEqual([
+      'start:m', 'm:combat', 'm:decoy',
+    ]);
+    await view.setProps({ busy: true });
+    expect(view.findAll('.previewed')).toHaveLength(0);
+    await memoryButton.trigger('click');
+    expect(view.emitted('enter')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('leaves other rooms on their existing map presentation', async () => {
+    const view = mount(InfiniteWayRunBoard, { props: { room: { ...room([memory]), catalogRoomKey: 'room.autre' }, busy: false } });
+    await flushPromises();
+    await view.get('.reachable button').trigger('pointerenter');
+    expect(view.find('.route-preview').exists()).toBe(false);
+    expect(view.findAll('.locked').some(point => point.text().includes('Couloirs'))).toBe(true);
+    expect(view.findAll('.previewed')).toHaveLength(0);
+    view.unmount();
+  });
+
   it('initializes without animation from the OS and applies the saved override', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await vi.dynamicImportSettled();

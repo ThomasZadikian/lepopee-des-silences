@@ -3,20 +3,24 @@ import {
   Float32BufferAttribute, FogExp2, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera,
   Points, PointsMaterial, Scene, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
+import { applyCelLighting } from '../palace-map/procedural/celLighting';
+import { createHallProjectionArt } from './hallProjectionArt';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
-  renderer.setClearColor('#100f1a');
+  const hall = options?.hall ? createHallProjectionArt() : undefined;
+  if (hall) renderer.autoClear = false;
+  renderer.setClearColor(hall ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   host.append(renderer.domElement);
   const scene = new Scene();
   const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 60);
   camera.position.z = 16;
-  scene.fog = new FogExp2(new Color('#141020'), 0.027);
-  scene.add(new AmbientLight('#b8a4ff', 2.4));
-  const light = new DirectionalLight('#ffe3b5', 2.6);
+  if (!hall) scene.fog = new FogExp2(new Color('#141020'), 0.027);
+  scene.add(new AmbientLight(hall ? '#bdebf4' : '#b8a4ff', hall ? 1.42 : 2.4));
+  const light = new DirectionalLight('#ffe3b5', hall ? 2.18 : 2.6);
   light.position.set(-6, 8, 10);
   scene.add(light);
 
@@ -35,12 +39,16 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const carpet = paint('#73374d'), brass = paint('#dfb56c', 0.34), ivory = paint('#ded0b8');
   const wood = paint('#623a40'), velvet = paint('#43387a'), purple = paint('#a684d4');
   const base = paint('#302746'), lit = paint('#e0b778');
+  const medallion = hall ? paint('#173446', .35) : null;
+  const ghost = hall ? paint('#8ddad0', .24) : null;
+  ghost?.emissive.set('#1a797a');
   lit.emissive.set('#6c4420');
   const box = track(new BoxGeometry(1, 1, 1));
   const cylinder = track(new CylinderGeometry(0.5, 0.5, 1, 16));
   const cup = track(new CylinderGeometry(0.57, 0.40, 1, 16));
   const ring = track(new TorusGeometry(0.36, 0.085, 8, 20));
   const crystal = track(new ConeGeometry(0.36, 0.83, 4));
+  const engraving = hall ? track(new TorusGeometry(.47, .015, 6, 32)) : null;
   function put(g: Group, shape: BufferGeometry, material: Material,
     x: number, y: number, z: number, w = 1, h = 1, d = 1): Mesh {
     const mesh = new Mesh(shape, material);
@@ -49,61 +57,74 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     return mesh;
   }
   const room = new Group();
-  scene.add(room);
-  put(room, box, grout, 0, 0, -2.05, 14.8, 8.45, 0.30);
-  const tilePositions = new Map([
-    [carpet, [] as [number, number][]], [marble, [] as [number, number][]], [slate, [] as [number, number][]],
-  ]);
-  for (let i = 0; i < 14; i++) {
-    for (let j = 0; j < 8; j++) {
-      const strip = i >= 5 && i <= 8;
-      tilePositions.get(strip ? carpet : i % 2 === j % 2 ? marble : slate)?.push([i - 6.5, j - 3.5]);
-    }
-  }
   const tileMeshes: InstancedMesh[] = [];
-  const matrix = new Matrix4();
-  for (const [material, tiles] of tilePositions) {
-    const mesh = new InstancedMesh(box, material, tiles.length);
-    tiles.forEach(([x, y], i) => mesh.setMatrixAt(i, matrix.makeScale(0.97, 0.97, 0.08).setPosition(x, y, -1.86)));
-    mesh.instanceMatrix.needsUpdate = true;
-    room.add(mesh);
-    tileMeshes.push(mesh);
-  }
-  // The straight burgundy carpet and the four marble pillars are the Hall's authored landmarks.
-  for (const x of [-2.15, 2.15]) {
-    put(room, box, brass, x, 0, -1.79, 0.04, 8.1, 0.05);
-    for (const y of [-1.6, 1.55]) {
-      put(room, box, grout, x * 1.60, y - 0.08, -1.57, 0.65, 0.60, 0.27);
-      const column = put(room, cylinder, ivory, x * 1.60, y + 0.01, -1.24, 0.42, 0.85, 0.42);
-      column.rotation.x = Math.PI / 2.95;
-      put(room, box, marble, x * 1.60, y + 0.31, -1.02, 0.53, 0.31, 0.39);
+  if (!hall) {
+    scene.add(room);
+    put(room, box, grout, 0, 0, -2.05, 14.8, 8.45, 0.30);
+    const tilePositions = new Map([
+      [carpet, [] as [number, number][]], [marble, [] as [number, number][]], [slate, [] as [number, number][]],
+    ]);
+    for (let i = 0; i < 14; i++) {
+      for (let j = 0; j < 8; j++) {
+        const strip = i >= 5 && i <= 8;
+        tilePositions.get(strip ? carpet : i % 2 === j % 2 ? marble : slate)?.push([i - 6.5, j - 3.5]);
+      }
     }
+    const matrix = new Matrix4();
+    for (const [material, tiles] of tilePositions) {
+      const mesh = new InstancedMesh(box, material, tiles.length);
+      tiles.forEach(([x, y], i) => mesh.setMatrixAt(i, matrix.makeScale(0.97, 0.97, 0.08).setPosition(x, y, -1.86)));
+      mesh.instanceMatrix.needsUpdate = true;
+      room.add(mesh);
+      tileMeshes.push(mesh);
+    }
+    // The straight burgundy carpet and the four marble pillars are the Hall's authored landmarks.
+    for (const x of [-2.15, 2.15]) {
+      put(room, box, brass, x, 0, -1.79, 0.04, 8.1, 0.05);
+      for (const y of [-1.6, 1.55]) {
+        put(room, box, grout, x * 1.60, y - 0.08, -1.57, 0.65, 0.60, 0.27);
+        const column = put(room, cylinder, ivory, x * 1.60, y + 0.01, -1.24, 0.42, 0.85, 0.42);
+        column.rotation.x = Math.PI / 2.95;
+        put(room, box, marble, x * 1.60, y + 0.31, -1.02, 0.53, 0.31, 0.39);
+      }
+    }
+    put(room, box, slate, -7.16, 0, -1.56, 0.48, 8.25, 0.65);
+    put(room, box, slate, 7.16, 0, -1.56, 0.48, 8.25, 0.65);
+    put(room, box, slate, 0, 4.12, -1.56, 14.55, 0.32, 0.65);
   }
-  put(room, box, slate, -7.16, 0, -1.56, 0.48, 8.25, 0.65);
-  put(room, box, slate, 7.16, 0, -1.56, 0.48, 8.25, 0.65);
-  put(room, box, slate, 0, 4.12, -1.56, 14.55, 0.32, 0.65);
 
   const arch = new Shape();
   arch.moveTo(-0.88, 0); arch.lineTo(-0.88, 0.78);
   arch.absarc(0, 0.78, 0.88, Math.PI, 0, true); arch.lineTo(0.88, 0); arch.closePath();
   const archMesh = track(new ShapeGeometry(arch, 20));
-  const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh }>();
+  const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh; halo?: Mesh }>();
   for (const pos of positions) {
     const anchor = new Group();
     const sculpture = new Group();
-    sculpture.rotation.x = 0.48;
-    sculpture.rotation.y = -0.29;
+    sculpture.rotation.x = hall ? 0.13 : 0.48;
+    sculpture.rotation.y = hall ? .12 : -0.29;
     sculpture.position.y = 0.12;
+    if (hall && pos.y < 18) sculpture.scale.setScalar(.68);
     anchor.add(sculpture);
     scene.add(anchor);
     const disk = put(anchor, cylinder, base, 0, -0.04, 0, 1.1, 0.16, 1.02);
     disk.rotation.x = 1.16;
+    let halo: Mesh | undefined;
+    if (hall && engraving) {
+      disk.scale.multiplyScalar(.84);
+      disk.rotation.x = .55;
+      if (medallion) disk.material = medallion;
+      halo = put(anchor, engraving, brass, 0, -.024, .20, 1, .49, 1);
+    }
     const piece = (shape: BufferGeometry, material: Material,
       x: number, y: number, z: number, w = 1, h = 1, d = 1) =>
       put(sculpture, shape, material, x, y, z, w, h, d);
 
     const asset = pos.asset ?? pos.id;
-    if (asset === 'the') {
+    const figure = hall?.figure(asset);
+    if (figure) {
+      sculpture.add(figure);
+    } else if (asset === 'the') {
       piece(cylinder, brass, 0, 0.10, 0, 0.77, 0.10, 0.68);
       piece(cup, ivory, 0, 0.31, 0, 0.52, 0.37, 0.52);
       piece(cylinder, wood, 0, 0.50, 0, 0.46, 0.018, 0.46);
@@ -134,7 +155,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       piece(archMesh, velvet, 0, 0.11, 0.025, 0.44, 0.42, 1);
       piece(box, ivory, 0, 0.07, 0.07, 0.93, 0.15, 0.19);
     }
-    props.set(pos.id, { anchor, sculpture, disk });
+    if (hall) applyCelLighting(anchor);
+    props.set(pos.id, { anchor, sculpture, disk, halo });
   }
 
 
@@ -152,17 +174,30 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   let width = 8; let lost = false; let active = true; let frame = 0; let reduced = false; let last = -100;
   let focus: string | null = null;
   let available = new Set<string>();
+  let future = new Set<string>();
+  let candidate: string | null = null;
   function draw(time: number) {
     if (lost || !active) return;
     dustPoints.visible = !reduced;
     dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * 0.12;
     for (const [id, prop] of props) {
-      const visible = id === focus || available.has(id);
+      const previewed = Boolean(hall && future.has(id));
+      const accented = id === focus || id === candidate;
+      const visible = id === focus || available.has(id) || previewed;
       prop.sculpture.visible = visible;
-      prop.disk.material = id === focus ? lit : visible ? brass : base;
+      const accent = accented ? lit : previewed && ghost ? ghost : visible ? brass : base;
+      if (prop.halo) {
+        prop.halo.material = accent;
+        prop.halo.visible = visible;
+      } else {
+        prop.disk.material = accent;
+      }
       prop.disk.visible = visible;
-      prop.sculpture.rotation.y = -0.29 + (reduced || id !== focus ? 0 : Math.sin(time / 1700) * 0.12);
+      const motion = !reduced && accented ? Math.sin(time / 1450) : 0;
+      prop.sculpture.rotation.y = (hall ? .12 : -.29) + motion * .13;
+      if (hall) prop.sculpture.position.y = .12 + (motion + Math.abs(motion)) * .038;
     }
+    hall?.render(renderer);
     renderer.render(scene, camera);
   }
 
@@ -191,6 +226,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       if (p) p.anchor.position.set((pos.x / 50 - 1) * width, (1 - pos.y / 50) * 5 + 0.28, 0);
     }
     renderer.setSize(w, h, false);
+    hall?.resize(renderer, w, h);
     draw(0);
   }
 
@@ -206,9 +242,13 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion }: { current: string; reachable: string[]; motion: boolean }) {
+    update({ current, reachable, motion, preview, hovered }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null;
+    }) {
       focus = current;
       available = new Set(reachable);
+      future = new Set(preview);
+      candidate = hall ? hovered ?? null : null;
       reduced = !motion;
       refresh();
     },
@@ -218,6 +258,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       observer.disconnect();
       document.removeEventListener('visibilitychange', refresh);
       renderer.domElement.removeEventListener('webglcontextlost', contextLoss);
+      hall?.dispose();
       tileMeshes.forEach(mesh => mesh.dispose());
       geometry.forEach(g => g.dispose());
       materials.forEach(m => m.dispose());

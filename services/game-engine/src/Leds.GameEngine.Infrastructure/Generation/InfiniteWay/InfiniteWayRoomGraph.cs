@@ -10,7 +10,19 @@ namespace Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 /// <summary>Mode normal : la salle contient un graphe ; le petit terrain fixe ne sert qu’au combat.</summary>
 public static class InfiniteWayRoomGraph
 {
-    private static readonly NodeEventType[] HallEntry = [NodeEventType.Npc, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest];
+    private static readonly NodeEventType[] DefaultEntry =
+        [NodeEventType.Npc, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest];
+
+    // Hall authors the opportunities visible after each entry without creating new event rules.
+    private static readonly (NodeEventType Entry, NodeEventType Left, NodeEventType Right)[] HallBranches =
+    [
+        (NodeEventType.Npc, NodeEventType.Rest, NodeEventType.Merchant),
+        (NodeEventType.Item, NodeEventType.Merchant, NodeEventType.Npc),
+        (NodeEventType.Memory, NodeEventType.Npc, NodeEventType.Item),
+        (NodeEventType.Rest, NodeEventType.Item, NodeEventType.Combat),
+        (NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat),
+        (NodeEventType.Combat, NodeEventType.Rest, NodeEventType.Item),
+    ];
     private static readonly NodeEventType[] HallMiddle = [NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Item, NodeEventType.Combat];
     private static readonly NodeEventType[] HallLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
 
@@ -42,15 +54,32 @@ public static class InfiniteWayRoomGraph
                 var picked => picked,
             };
 
-        for (var i = 0; i < HallEntry.Length; i++)
-            opening.Add(Event(training && i == 0 ? NodeEventType.Combat : isHall ? HallEntry[i] : Pick(HallEntry[i]),
-                0, 2 + i * 2, []));
-
-        for (var i = 0; i < HallMiddle.Length; i++)
+        if (isHall)
         {
-            var parents = opening.Where((_, j) => (i - j + HallMiddle.Length) % HallMiddle.Length < 3)
-                .Select(p => p.Id).ToArray();
-            middle.Add(Event(isHall || i == 4 ? HallMiddle[i] : Pick(HallMiddle[i]), 1, 1 + i * 2, parents));
+            for (var i = 0; i < HallBranches.Length; i++)
+                opening.Add(Event(HallBranches[i].Entry, 0, i * 2, []));
+
+            for (var i = 0; i < HallMiddle.Length; i++)
+            {
+                var eventType = HallMiddle[i];
+                var parents = opening.Where((_, j) =>
+                    HallBranches[j].Left == eventType || HallBranches[j].Right == eventType)
+                    .Select(p => p.Id).ToArray();
+                middle.Add(Event(eventType, 1, 1 + i * 2, parents));
+            }
+        }
+        else
+        {
+            for (var i = 0; i < DefaultEntry.Length; i++)
+                opening.Add(Event(training && i == 0 ? NodeEventType.Combat : Pick(DefaultEntry[i]),
+                    0, 2 + i * 2, []));
+
+            for (var i = 0; i < HallMiddle.Length; i++)
+            {
+                var parents = opening.Where((_, j) => (i - j + HallMiddle.Length) % HallMiddle.Length < 3)
+                    .Select(p => p.Id).ToArray();
+                middle.Add(Event(i == 4 ? HallMiddle[i] : Pick(HallMiddle[i]), 1, 1 + i * 2, parents));
+            }
         }
 
         for (var i = 0; i < HallLast.Length; i++)

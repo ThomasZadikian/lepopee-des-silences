@@ -15,3 +15,11 @@ Un nœud **Combat** ouvre le combat de profil au tour par tour. L’ordre d’in
 Les trois rangs (**Avant**, **Milieu**, **Arrière**) influent sur la portée physique. Changer de rang utilise l’action du tour. Les cibles hors de portée sont grisées ; l’aperçu indique les dégâts ou soins estimés et l’affinité. Les ennemis montrent leur choix avant le lancement, puis chaque impact s’affiche avant l’action suivante. Les figures et le décor sont générés en Three.js avec cel shading ; le repli SVG reste jouable. Le réglage **Animations** conserve les informations du combat même lorsqu’il est désactivé.
 
 Après une victoire, prends la récompense pour reprendre le chemin. Une fuite réussie ramène à la traversée sans récompense de combat ; une défaite met fin à la traversée. Recharger une rencontre en cours reprend son état côté serveur. Les anciens combats sur grille déjà engagés peuvent encore être terminés avec leur interface d’origine.
+
+## Exploration du Hall
+
+Le Hall propose six événements dès l’entrée. Chaque choix ouvre deux suites différentes, puis les chemins convergent avant les portes du Catalogue. Une traversée garde trois événements avant sa sortie ; les nouvelles connexions ne rallongent pas le parcours.
+
+Survole un nœud disponible, ou amène le focus clavier dessus : le trajet depuis ta position s’illumine, ainsi que les chemins vers les prochaines possibilités. L’aperçu ne sélectionne aucun événement. Clique ou appuie sur Entrée pour t’engager. Les losanges discrets indiquent les nœuds plus lointains : ils ne sont pas directement accessibles. La carte ne promet pas un objet, un adversaire ou un résultat précis avant la rencontre.
+
+La projection du Hall reprend l’ambiance et les figures procédurales du combat lorsqu’une figure existe. Les indications et contrôles restent disponibles sans WebGL et sans animations. Les autres pièces conservent leur carte actuelle.

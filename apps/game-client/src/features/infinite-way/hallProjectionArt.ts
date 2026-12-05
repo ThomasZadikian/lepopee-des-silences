@@ -1,0 +1,145 @@
+import {
+  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog,
+  Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
+  PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
+} from 'three';
+import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
+import { makeConstellationArt } from '../side-battle/constellationArt';
+import { applyCelLighting } from '../palace-map/procedural/celLighting';
+
+export function hallCombatFigure(asset: string) {
+  switch (asset) {
+    case 'veilleur': return battleFigureFor('canon.enemy.veilleur-tapis', 'enemy');
+    case 'sentinelle':
+    case 'sentinel': return battleFigureFor('canon.enemy.sentinelle-seuil', 'enemy');
+    case 'porteur-plateau': return battleFigureFor('canon.enemy.porteur-plateau', 'enemy');
+    case 'vipere':
+    case 'viper': return battleFigureFor('canon.enemy.imperatrice-vipere', 'enemy');
+    default: return undefined;
+  }
+}
+
+/**
+ * The combat Hall is reused verbatim. It is projected once per viewport size:
+ * the animated map only redraws the miniatures and the cached backdrop.
+ */
+export function createHallProjectionArt() {
+  const combatArt = makeConstellationArt();
+  const background = new Scene();
+  background.background = new Color('#205a71');
+  background.fog = new Fog('#247e8f', 24, 57);
+  const hall = combatArt.hall();
+  background.add(hall, new AmbientLight('#cfebed', .82));
+  const key = new DirectionalLight('#fff0c4', 1.65);
+  key.position.set(-5, 6, 6);
+  const rim = new DirectionalLight('#f89189', .5);
+  rim.position.set(3, 5, -4);
+  background.add(key, rim);
+  const camera = new PerspectiveCamera(38, 1, .1, 80);
+  camera.position.set(0, 10.1, 19.8);
+  camera.lookAt(0, 2.67, -2.7);
+
+  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
+  const canvas = new Scene();
+  const clipCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  clipCamera.position.z = 1;
+  const geometry = new PlaneGeometry(2, 2);
+  const surface = new MeshBasicMaterial({ map: buffer.texture, depthTest: false, depthWrite: false, toneMapped: false });
+  canvas.add(new Mesh(geometry, surface));
+
+  const stand = new BoxGeometry();
+  const cone = new ConeGeometry(.5, 1, 6);
+  const ball = new IcosahedronGeometry(.5, 0);
+  const rod = new CylinderGeometry(.5, .5, 1, 8);
+  const cloth = new CylinderGeometry(.36, .44, 1, 6);
+  const palette = new Map<string, MeshStandardMaterial>();
+  function paint(color: string) {
+    if (!palette.has(color)) palette.set(color, new MeshStandardMaterial({
+      color, roughness: .83, flatShading: true,
+    }));
+    return palette.get(color)!;
+  }
+
+  function npc(asset: 'majordome' | 'marchand') {
+    // The dialogue characters do not have a combat profile. They get distinct
+    // models in the same cel-shaded materials, not an enemy with a false name.
+    const host = new Group();
+    host.name = asset;
+    const merchant = asset === 'marchand';
+    const jacket = merchant ? '#bd5d54' : '#2c2947';
+    const trim = merchant ? '#ffdb91' : '#cbb4ee';
+    const shirt = merchant ? '#285d68' : '#eee0c2';
+    const add = (shape: BufferGeometry, hue: string, xyz: [number, number, number], scale: [number, number, number], rotation = 0) => {
+      const mesh = new Mesh(shape, paint(hue));
+      mesh.position.set(...xyz);
+      mesh.scale.set(...scale);
+      mesh.rotation.z = rotation;
+      host.add(mesh);
+      return mesh;
+    };
+    for (const x of [-.135, .135]) {
+      add(rod, '#29283c', [x, .24, 0], [.145, .43, .14]);
+      add(stand, '#171b2a', [x + .035, .043, .048], [.19, .092, .27]);
+    }
+    add(cloth, jacket, [.012, .54, -.005], [.73, .55, .50], -.13);
+    add(cloth, jacket, [0, .84, -.003], [.86, .48, .63], -.11);
+    add(cloth, shirt, [.02, .87, .142], [.41, .47, .11], -.11);
+    add(stand, trim, [.067, .957, .166], [.095, .039, .035], .4);
+    add(ball, merchant ? '#d9a284' : '#e3b89e', [.046, 1.215, 0], [.325, .38, .32], -.11);
+    if (merchant) {
+      add(rod, '#3e3a65', [.024, 1.35, .005], [.46, .06, .35], .12);
+      add(cone, '#3e3a65', [.02, 1.42, 0], [.35, .24, .33], -.18);
+      add(stand, '#73454a', [.245, .53, .10], [.26, .29, .20], -.13).name = 'sac du marchand';
+      add(stand, trim, [.29, .55, .211], [.065, .065, .026], -.12);
+    } else {
+      add(ball, '#cbc2ba', [-.038, 1.32, -.046], [.25, .16, .30], -.22);
+      add(rod, '#45415b', [.30, .88, .024], [.13, .38, .13], .94);
+      add(ball, '#fff0d6', [.454, .788, .16], [.13, .12, .13]);
+      add(rod, trim, [.50, .815, .16], [.43, .037, .28]);
+      add(rod, '#fff1cf', [.50, .892, .16], [.13, .12, .13]).name = 'tasse du Majordome';
+    }
+    add(rod, jacket, [-.244, .879, .012], [.155, .39, .15], -.22);
+    applyCelLighting(host);
+    host.scale.setScalar(.55);
+    return host;
+  }
+
+  function figure(asset: string) {
+    const id = hallCombatFigure(asset);
+    if (!id) return asset === 'majordome' || asset === 'marchand' ? npc(asset) : undefined;
+    const silhouette = combatArt.figure(id);
+    silhouette.scale.setScalar(Math.min(.36, .95 / battleFigureMetrics(id, 'enemy').head));
+    silhouette.rotation.y = .10;
+    return silhouette;
+  }
+
+  return {
+    figure,
+    resize(renderer: WebGLRenderer, width: number, height: number) {
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      // The muted static architecture does not need the device pixel ratio.
+      buffer.setSize(width, height);
+      renderer.setRenderTarget(buffer);
+      try {
+        renderer.clear();
+        renderer.render(background, camera);
+      } finally {
+        renderer.setRenderTarget(null);
+      }
+    },
+    render(renderer: WebGLRenderer) {
+      renderer.clear();
+      renderer.render(canvas, clipCamera);
+      renderer.clearDepth();
+    },
+    dispose() {
+      combatArt.dispose();
+      buffer.dispose();
+      geometry.dispose();
+      surface.dispose();
+      for (const piece of [stand, cone, ball, rod, cloth]) piece.dispose();
+      for (const color of palette.values()) color.dispose();
+    },
+  };
+}
