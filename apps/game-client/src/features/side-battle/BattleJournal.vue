@@ -1,10 +1,28 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { JournalEntry } from './battleJournal';
 
 const props = defineProps<{ entries: JournalEntry[] }>();
 const expanded = ref(true);
 const list = ref<HTMLOListElement>();
+const journalId = useId();
+const hoveredAction = ref<number>();
+const focusedAction = ref<number>();
+const dismissedAction = ref<number>();
+const tooltip = computed(() => {
+  const id = hoveredAction.value ?? focusedAction.value;
+  return id === dismissedAction.value ? undefined : props.entries.find(entry => entry.id === id && entry.description);
+});
+function describeAction(id: number, by: 'pointer' | 'keyboard') {
+  dismissedAction.value = undefined;
+  (by === 'pointer' ? hoveredAction : focusedAction).value = id;
+}
+function dismissDescription() {
+  dismissedAction.value = hoveredAction.value ?? focusedAction.value;
+}
+function descriptionId(id: number) {
+  return `${journalId}-description-${id}`;
+}
 function followLatest() {
   const box = list.value;
   if (box) box.scrollTop = box.scrollHeight;
@@ -15,7 +33,10 @@ watch(() => props.entries, async (entries, previous) => {
   await nextTick();
   followLatest();
 });
-watch(expanded, open => { if (open) followLatest(); }, { flush: 'post' });
+watch(expanded, open => {
+  if (open) followLatest();
+  else hoveredAction.value = focusedAction.value = dismissedAction.value = undefined;
+}, { flush: 'post' });
 </script>
 
 <template>
@@ -32,7 +53,16 @@ watch(expanded, open => { if (open) followLatest(); }, { flush: 'post' });
         <li v-for="entry in entries" :key="entry.id" :data-side="entry.side" class="journal-event">
           <div class="journal-action">
             <strong>{{ entry.actor }}</strong>
-            <template v-if="entry.action"><span aria-hidden="true"> · </span>{{ entry.action }}</template>
+            <template v-if="entry.action">
+              <span aria-hidden="true"> · </span>
+              <span v-if="entry.description" class="journal-spell" tabindex="0"
+                :aria-describedby="descriptionId(entry.id)"
+                @pointerenter="describeAction(entry.id, 'pointer')" @pointerleave="hoveredAction = undefined"
+                @focus="describeAction(entry.id, 'keyboard')" @blur="focusedAction = undefined"
+                @keydown.esc.prevent.stop="dismissDescription">{{ entry.action }}</span>
+              <span v-else>{{ entry.action }}</span>
+              <span v-if="entry.description" :id="descriptionId(entry.id)" class="sr-only">{{ entry.description }}</span>
+            </template>
             <span v-if="entry.target" class="journal-target"> → {{ entry.target }}</span>
           </div>
           <ul v-if="entry.results.length" class="journal-results">
@@ -47,12 +77,17 @@ watch(expanded, open => { if (open) followLatest(); }, { flush: 'post' });
         </li>
       </ol>
     </div>
+    <!-- Outside the scrolling list so even the bottom entry has an unclipped tooltip. -->
+    <div v-if="expanded && tooltip" class="journal-tooltip" role="tooltip" aria-hidden="true">
+      <strong>{{ tooltip.action }}</strong>
+      <p>{{ tooltip.description }}</p>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .battle-journal {
-  color:#f6eee3; background:linear-gradient(145deg,#102d41f7,#081d30f5);
+  position:relative; color:#f6eee3; background:linear-gradient(145deg,#102d41f7,#081d30f5);
   border:1px solid #78c9c798; border-radius:4px 11px 6px 6px; box-shadow:0 10px 24px #05152475;
 }
 .journal-toggle {
@@ -73,6 +108,21 @@ watch(expanded, open => { if (open) followLatest(); }, { flush: 'post' });
 .journal-event[data-side=ally] { border-left-color:#83d9cd }
 .journal-event[data-side=enemy] { border-left-color:#f19887 }
 .journal-action { font-size:13px }
+.journal-spell { text-decoration:underline dotted #c7e9e9; text-underline-offset:3px; cursor:help; border-radius:2px }
+.journal-spell:hover { color:#b2f3e7 }
+.journal-spell:focus-visible { outline:2px solid #a0eae2; outline-offset:2px }
+.journal-tooltip {
+  position:absolute; z-index:1; inset:auto auto calc(100% + 5px) 0; box-sizing:border-box;
+  width:max-content; max-width:min(360px,100%); background:#081d30; color:#f6eee3;
+  box-shadow:0 6px 21px #061725ac; border:1px solid #90d9d3; border-radius:6px; padding:8px 10px;
+  pointer-events:none; font-size:12px; line-height:1.45; overflow-wrap:anywhere;
+}
+.journal-tooltip strong { color:#b2f3e7 }
+.journal-tooltip p { margin:3px 0 0; white-space:pre-line }
+.sr-only {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap; border:0;
+}
 .journal-event[data-side=ally] strong { color:#b2f3e7 }
 .journal-event[data-side=enemy] strong { color:#ffc3b5 }
 .journal-results { list-style:none; padding:1px 0 0 8px; margin:0; font-size:12px; line-height:1.55 }

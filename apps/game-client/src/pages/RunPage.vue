@@ -6,6 +6,8 @@ import GameShellLayout from '../app/layouts/GameShellLayout.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue'));
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
+import DevToolsLauncher from '../features/devtools/components/DevToolsLauncher.vue';
+import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import EventChoiceResultPanel from '../features/events/components/EventChoiceResultPanel.vue';
 import EventOutcomePanel from '../features/events/components/EventOutcomePanel.vue';
 import MerchantPanel from '../features/events/components/MerchantPanel.vue';
@@ -37,6 +39,7 @@ const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const uiStore = useGameUiStore();
 const graphMotion = ref(true);
+const devToolsEnabled = isDevToolsEnabled();
 function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
   if (runStore.isLoading) return;
   if (status === 'Completed') void runStore.handleCombatCompleted();
@@ -455,6 +458,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           @finished="finishSideCombat"
         >
           <template #session><SessionMenu inline /></template>
+          <template #developer-tools>
+            <DevToolsLauncher
+              v-if="devToolsEnabled && runStore.currentRun.mode === 'DeveloperSandbox'"
+              :run-id="runStore.currentRun.id"
+            />
+          </template>
         </HallSideBattle>
       </template>
       <template v-else-if="isCombatPhase">

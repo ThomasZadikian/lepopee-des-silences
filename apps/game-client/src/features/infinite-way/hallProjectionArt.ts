@@ -28,12 +28,12 @@ export function hallCombatFigure(asset: string) {
 export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   const combatArt = makeConstellationArt();
   const background = new Scene();
-  background.background = new Color('#113148');
-  background.fog = new Fog('#245c6b', 22, 46);
+  background.background = new Color('#143447');
+  background.fog = new Fog('#326670', 23, 46);
   const hall = createHallInterior(doors);
   const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
-  background.add(hall.group, new AmbientLight('#cfeaf2', .99));
-  const key = new DirectionalLight('#fff0c4', 1.37);
+  background.add(hall.group, new AmbientLight('#d5e9ec', 1.06));
+  const key = new DirectionalLight('#ffe9bc', 1.43);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);

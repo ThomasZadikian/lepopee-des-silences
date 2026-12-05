@@ -312,13 +312,12 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
-        // catalog to enrich them with status effects; an unconfigured mock returns null
-        // here (Moq's default for a reference-type Task<T> result), which NREs on the
-        // foreach inside it. An empty catalog is a legitimate answer for these tests.
         catalogGateway
             .Setup(g => g.ListSkillDefinitionsByKeysAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<CatalogSkillDefinition>());
+            .ReturnsAsync([
+                new CatalogSkillDefinition("skill.basic.strike", "Frappe", "Inflige un coup de mêlée.",
+                    "Damage", "SingleEnemy", "Damage", 0, 0, 8, [], "Neutral")
+            ]);
         var draftEnemy = new CatalogEnemyDefinition(
             "enemy.threshold.doubt-fragment", "Fragment de Doute", "", "Fragile",
             new[] { "Threshold" }, 1, 1, 2, new[] { "fragile" }, new[] { "skill.basic.strike" },
@@ -370,6 +369,12 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.EncounterDraft.Enemies.Should().Contain(e =>
             e.EnemyKey == "enemy.threshold.doubt-fragment");
 
+        response.TacticalCombat!.SkillDescriptions.Should().Contain(
+            "skill.basic.strike", "Inflige un coup de mêlée.");
+        catalogGateway.Verify(gateway => gateway.ListSkillDefinitionsByKeysAsync(
+            It.Is<IReadOnlyCollection<string>>(keys => keys.Contains("skill.basic.strike")),
+            It.IsAny<CancellationToken>()), Times.Once);
+
         var expectedRoomKey = hasCatalogBinding ? "room.halldentree" : null;
         var expectedSeed = mode == RunMode.Normal ? run.Seed : null;
         draftGenerator.Verify(generator => generator.GenerateAsync(
@@ -413,7 +418,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
+        // LoadBattleSkillMetadataAsync always looks up enemy/party skill keys against the
         // catalog to enrich them with status effects; an unconfigured mock returns null
         // here (Moq's default for a reference-type Task<T> result), which NREs on the
         // foreach inside it. An empty catalog is a legitimate answer for these tests.
@@ -498,7 +503,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
+        // LoadBattleSkillMetadataAsync always looks up enemy/party skill keys against the
         // catalog to enrich them with status effects; an unconfigured mock returns null
         // here (Moq's default for a reference-type Task<T> result), which NREs on the
         // foreach inside it. An empty catalog is a legitimate answer for these tests.

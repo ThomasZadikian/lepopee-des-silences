@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, ref } from 'vue';
 import SigilIcon from '../../../shared/components/SigilIcon.vue';
 import PageOverlayModal from '../../../shared/components/PageOverlayModal.vue';
 import TeamHubPage from '../../../pages/TeamHubPage.vue';
 import { useRunStore } from '../stores/runStore';
 import { useGameUiStore } from '../../../shared/stores/useGameUiStore';
 import { isDevToolsEnabled } from '../../devtools/utils/isDevToolsEnabled';
+import DevToolsLauncher from '../../devtools/components/DevToolsLauncher.vue';
 
 type MenuKey = 'equipe' | 'statistiques' | 'grimoire' | 'equipement' | 'besace';
 
@@ -21,14 +22,8 @@ const entries: { key: MenuKey; label: string; icon: string }[] = [
 // player should never have to leave the map to check their character.
 const activeModal = ref<MenuKey | null>(null);
 
-// DevTools used to float on its own in the opposite corner, overlapping the combat scene.
-// Folded into the same menu (development-only, requires VITE_GAME_CLIENT_DEVTOOLS_ENABLED=true).
 const runStore = useRunStore();
 const devToolsEnabled = isDevToolsEnabled();
-const DevToolsPanel = devToolsEnabled
-  ? defineAsyncComponent(() => import('../../devtools/components/DevToolsPanel.vue'))
-  : null;
-const showDevTools = ref(false);
 
 // "Équipe" above opens the persistent character sheet (TeamHubPage — base stats, loadout).
 // This opens the run's own live vitals (current HP/mana/guard, active modifiers —
@@ -65,17 +60,10 @@ const isExploring = computed(() => runStore.gameplayPhase !== 'Combat');
       <SigilIcon :kind="entry.icon" :size="20" />
     </button>
 
-    <button
-      v-if="devToolsEnabled"
-      type="button"
-      class="micro-menu__btn micro-menu__btn--devtools"
-      :class="{ 'micro-menu__btn--active': showDevTools }"
-      :aria-expanded="showDevTools"
-      title="DevTools"
-      @click="showDevTools = !showDevTools"
-    >
-      <SigilIcon kind="statistiques" :size="20" />
-    </button>
+    <DevToolsLauncher
+      v-if="devToolsEnabled && runStore.currentRun?.mode === 'DeveloperSandbox'"
+      :run-id="runStore.currentRun.id"
+    />
   </nav>
 
   <Teleport to="body">
@@ -83,12 +71,6 @@ const isExploring = computed(() => runStore.gameplayPhase !== 'Combat');
       <TeamHubPage embedded :initial-tab="activeModal" />
     </PageOverlayModal>
 
-    <component
-      :is="DevToolsPanel"
-      v-if="devToolsEnabled && showDevTools && DevToolsPanel && runStore.currentRun"
-      :run-id="runStore.currentRun.id"
-      @close="showDevTools = false"
-    />
   </Teleport>
 </template>
 
@@ -132,22 +114,4 @@ const isExploring = computed(() => runStore.gameplayPhase !== 'Combat');
   background: var(--panel-2);
 }
 
-/* Distinct from the character-management entries (gold) — a clear "this is a dev-only
-   control" tell, and a small gap sets it apart from the regular menu group. */
-.micro-menu__btn--devtools {
-  margin-left: 6px;
-  border-color: oklch(0.62 0.19 35 / 0.55);
-  color: oklch(0.68 0.19 35);
-}
-
-.micro-menu__btn--devtools:hover {
-  color: oklch(0.75 0.2 35);
-  border-color: oklch(0.75 0.2 35);
-}
-
-.micro-menu__btn--devtools.micro-menu__btn--active {
-  color: oklch(0.75 0.2 35);
-  border-color: oklch(0.75 0.2 35);
-  background: oklch(0.55 0.19 35 / 0.2);
-}
 </style>

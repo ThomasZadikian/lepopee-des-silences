@@ -132,12 +132,15 @@ describe('useTacticalCombatStore (combat de profil)', () => {
     expect(store.error).toBeNull();
   });
 
-  it('publishes the enemy opening only if the server provided a timeline', () => {
+  it('consumes fresh entrance once with or without a server opening timeline', () => {
     const store = useTacticalCombatStore();
     const opening = state();
     store.setCombat(opening);
+    expect(store.takeEntrance(opening.id)).toBe(false);
     store.playOpening([], opening);
-    expect(store.sidePlaybackBatch).toBeNull();
+    expect(store.sidePlaybackBatch).toEqual({ before: null, after: opening, events: [] });
+    expect(store.takeEntrance(opening.id)).toBe(true);
+    expect(store.takeEntrance(opening.id)).toBe(false);
     store.playOpening([hit], opening);
     expect(store.sidePlaybackBatch).toEqual({ before: null, after: opening, events: [hit] });
   });

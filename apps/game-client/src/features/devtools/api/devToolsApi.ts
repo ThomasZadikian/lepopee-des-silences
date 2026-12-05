@@ -12,7 +12,6 @@ import type {
 } from '../types/devToolsTypes';
 
 const tokenHeaderName = 'X-Leds-DevTools-Token';
-const unavailableMessage = 'Devtools indisponibles ou endpoint non implemente.';
 
 function tokenHeaders(token: string): HeadersInit {
   const accessToken = getAccessToken();
@@ -36,8 +35,13 @@ async function request<TResponse>(
       },
     });
   } catch (error) {
-    if (error instanceof HttpError && [403, 404, 501].includes(error.status)) {
-      throw new Error(unavailableMessage);
+    if (error instanceof HttpError) {
+      if (error.status === 401)
+        throw new Error('Session expirée : reconnecte-toi au compte développeur.');
+      if (error.status === 403)
+        throw new Error('Accès refusé : vérifie le jeton local et utilise ta propre Île des développeurs.');
+      if (error.status === 404 && path === '/api/dev/v2/status')
+        throw new Error('DevTools désactivés sur cette API. Relance le jeu avec le script de développement.');
     }
 
     throw error;
@@ -178,5 +182,3 @@ export const devToolsApi = {
   },
 
 };
-
-export const devToolsUnavailableMessage = unavailableMessage;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError, httpRequest } from '../shared/api/httpClient';
-import { devToolsApi, devToolsUnavailableMessage } from '../features/devtools/api/devToolsApi';
+import { devToolsApi } from '../features/devtools/api/devToolsApi';
 
 vi.mock('../shared/api/httpClient', async () => {
   class MockHttpError extends Error {
@@ -98,9 +98,17 @@ describe('devToolsApi', () => {
     );
   });
 
-  it('maps protected or unavailable endpoints to a generic devtools error', async () => {
-    vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Forbidden', 403, null));
+  it.each([
+    [401, 'Session expirée'],
+    [403, 'vérifie le jeton local'],
+    [404, 'Relance le jeu avec le script de développement'],
+  ])('explains why the status request failed (%i)', async (status, message) => {
+    vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Unavailable', status, null));
+    await expect(devToolsApi.getStatus('bad-token')).rejects.toThrow(message);
+  });
 
-    await expect(devToolsApi.getStatus('bad-token')).rejects.toThrow(devToolsUnavailableMessage);
+  it('does not report a missing run as a disabled DevTools server', async () => {
+    vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Run not found', 404, null));
+    await expect(devToolsApi.advanceRoom('local-token', 'missing')).rejects.toThrow('Run not found');
   });
 });

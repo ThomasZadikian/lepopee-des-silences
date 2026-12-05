@@ -6,7 +6,7 @@ import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
 import type { Battle, Fighter } from './battle';
 import { battleCamera, combatMotion, fieldOfView, fighterPosition, projectFormation, type BattleAnchors } from './formation';
-import { actionDuration, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import { actionDuration, entranceDuration, entrancePose, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
@@ -31,6 +31,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let lastRender = Number.NaN;
   let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean; previousFighter?: Fighter } | undefined;
   let idle = false;
+  let openingAt: number | null = null;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(art.hall(), new AmbientLight('#cfebed', 1.25));
@@ -68,7 +69,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   observer.observe(host);
 
   function pose(now: number, motion: boolean) {
-    const active = motion ? action : undefined;
+    const opening = motion && openingAt !== null ? now - openingAt : null;
+    const active = motion && opening === null ? action : undefined;
     const progress = active ? Math.min(1, (now - active.start) / actionDuration) : 1;
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
@@ -85,7 +87,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const fall = !fighter.hp
         ? active?.knockOut && isTarget ? Math.max(0, (progress - .52) / .48) : 1
         : 0;
-      const waiting = motion && idle && (fighter.hp || (isTarget && fall === 0))
+      const waiting = motion && idle && opening === null && (fighter.hp || (isTarget && fall === 0))
         ? idlePose(fighter.id, now / 1000 + index * .37) : { lean: 0, cloth: 0, gesture: 0 };
       const swing = isAttacking ? offsets.swing : 0;
       const hit = isTarget ? offsets.recoil : 0;
@@ -96,16 +98,20 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const settle = 1 - progress * progress * (3 - 2 * progress);
       const shiftX = before ? (before.x - pos.x) * settle : 0;
       const shiftZ = before ? (before.z - pos.z) * settle : 0;
+      const entry = opening !== null && fighter.hp
+        ? entrancePose(fighter.side, fighter.slot ?? index, opening) : undefined;
       rig.root.scale.setScalar(pos.scale);
-      rig.root.position.set(pos.x + step + hit + shiftX, .26 * fall, pos.z + depth + shiftZ);
-      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36 - Math.PI / 2.6 * fall;
-      rig.shadow.position.set(pos.x + step + hit + shiftX, .012, pos.z + depth + shiftZ);
+      rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
+        .26 * fall + (entry?.lift ?? 0), pos.z + depth + shiftZ);
+      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36
+        - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
+      rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
       for (const joint of joints) {
         const part = rig.joints[joint];
         if (!part) continue;
         part.node.rotation.z = joint === 'cloth' ? waiting.cloth - direction * swing * .13
           : joint === 'gesture' ? waiting.gesture + direction * swing * (fighter.side === 'enemy' ? .63 : .48)
-          : isAttacking ? direction * offsets[joint] : 0;
+          : entry ? entry[joint] : isAttacking ? direction * offsets[joint] : 0;
         part.node.position.y = part.y + (joint === 'front' && isAttacking ? .29 * Math.abs(offsets.front) : 0);
       }
     }
@@ -114,20 +120,22 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function tick(now: number) {
     if (disposed) return;
-    if (action || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
+    const entering = openingAt !== null && now - openingAt < entranceDuration;
+    if (action || entering || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
       lastRender = now;
       pose(now, true);
       render();
     }
-    if (action || idle) frame = requestAnimationFrame(tick);
+    if (action || idle || entering) frame = requestAnimationFrame(tick);
   }
 
-  function update(battle: Battle, motion: boolean) {
+  function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null) {
     cancelAnimationFrame(frame);
     const last = battle.last;
     const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
     const previousFighter = last?.action === 'move' ? fighters.find(f => f.id === last.actor) : undefined;
     fighters = battle.fighters;
+    openingAt = motion ? startEntranceAt : null;
     idle = motion && battle.outcome === 'active';
     for (const fighter of fighters) {
       if (figures.has(fighter.id)) continue;
@@ -164,7 +172,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     pose(now, motion);
     render();
     lastRender = now;
-    if (idle || action) frame = requestAnimationFrame(tick);
+    if (idle || action || openingAt !== null) frame = requestAnimationFrame(tick);
   }
 
   function setUnavailable(ids: readonly string[]) {

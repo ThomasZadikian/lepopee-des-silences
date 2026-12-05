@@ -1,4 +1,4 @@
-import { effectScope, nextTick } from 'vue';
+import { effectScope, nextTick, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../shared/api/httpClient';
@@ -13,6 +13,7 @@ import type {
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
 import { liveCommands, useLiveSideBattle } from './liveBattle';
+import { entranceDuration } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
@@ -262,6 +263,78 @@ describe('adaptateur du combat de profil en jeu', () => {
     ]);
   });
 
+  it('places a newly started lineup once, even without enemy opening actions, and never on resume', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const saved = state();
+    const pass = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(saved));
+    store.setCombat(saved);
+    store.playOpening([], saved);
+
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    expect(ui.entranceStartedAt.value).not.toBeNull();
+    expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.busy.value).toBe(true);
+    await ui.apply('pass');
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(entranceDuration);
+    expect(ui.entranceStartedAt.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+    await ui.apply('pass');
+    expect(pass).toHaveBeenCalledOnce();
+    expect(ui.entranceStartedAt.value).toBeNull();
+
+    store.setCombat(saved); // same server snapshot used by reopening a saved active fight
+    await nextTick();
+    scope.stop();
+    scope = effectScope();
+    const reopened = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    expect(reopened.entranceStartedAt.value).toBeNull();
+    expect(reopened.busy.value).toBe(false);
+  });
+
+  it('skips and cancels entrance with reduced motion without delaying the first legal action', async () => {
+    const store = useTacticalCombatStore();
+    const saved = state();
+    const motion = ref(false);
+    store.setCombat(saved);
+    store.playOpening([], saved);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion.value))!;
+    expect(ui.entranceStartedAt.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+
+    motion.value = true;
+    const fresh = { ...saved, id: 'next encounter' };
+    store.setCombat(fresh);
+    store.playOpening([], fresh);
+    await nextTick();
+    expect(ui.entranceStartedAt.value).not.toBeNull();
+    motion.value = false;
+    await nextTick();
+    await nextTick();
+    expect(ui.entranceStartedAt.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+  });
+
+  it('saves the actual enemy spell description in its journal entry across command responses', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    const after = state();
+    before.skillDescriptions = { claw: 'Une attaque de griffe issue du Catalogue.' };
+    before.enemies[0]!.combatant.skills = [{ ...attack, key: 'claw', displayName: 'Griffe' }];
+    const pass = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [event({})]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('pass');
+    await vi.advanceTimersByTimeAsync(600 + 650 + 900 + 260);
+    expect(pass).toHaveBeenCalledOnce();
+    expect(store.combat?.skillDescriptions).toEqual(before.skillDescriptions);
+    expect(ui.journal.value.at(-1)).toMatchObject({
+      action: 'Griffe', description: expect.stringMatching(/Une attaque.*Catalogue\.\nInflige des dégâts/),
+    });
+  });
+
   it('replays consecutive opening actions using the announced center rather than a collateral impact', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
@@ -304,6 +377,9 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await store.playOpening([hit], saved);
     await nextTick();
+    expect(ui.entranceStartedAt.value).not.toBeNull();
+    expect(ui.enemyPreview.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(entranceDuration);
     expect(ui.enemyPreview.value?.phase).toBe('menu');
     await vi.advanceTimersByTimeAsync(600);
     expect(ui.enemyPreview.value).toMatchObject({

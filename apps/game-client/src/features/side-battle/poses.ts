@@ -2,6 +2,27 @@ import type { BattleAction } from './battle';
 
 export const actionDuration = 480;
 export const idleFrameInterval = 1000 / 24;
+const entranceTravel = 730;
+const entranceStagger = 65;
+export const entranceDuration = entranceTravel + 3 * entranceStagger;
+export const entranceDelay = (slot: number) => Math.min(3, Math.max(0, slot)) * entranceStagger;
+export const entranceTravelDuration = entranceTravel;
+
+export function entrancePose(side: 'ally' | 'enemy', slot: number, elapsed: number) {
+  const phase = Math.max(0, Math.min(1, (elapsed - entranceDelay(slot)) / entranceTravel));
+  const moving = Math.sin(Math.PI * phase);
+  const stride = Math.sin(4 * Math.PI * phase) * moving;
+  const direction = side === 'ally' ? 1 : -1;
+  const travelled = phase * phase * (3 - 2 * phase);
+  return {
+    x: direction * -2.65 * (1 - travelled),
+    lift: Math.abs(stride) * .10,
+    lean: direction * -.09 * moving,
+    front: direction * stride * .24,
+    rear: -direction * stride * .24,
+  };
+}
+
 export type Joint = 'cloth' | 'gesture' | 'front' | 'rear';
 export const joints: Joint[] = ['cloth', 'gesture', 'front', 'rear'];
 

@@ -184,7 +184,7 @@ public sealed class ResolveCurrentEventCommandHandler
             }
 
             encounterDraftDto = CombatEncounterDraftDto.FromDomain(draft);
-            var skillEffects = await BuildSkillEffectsAsync(run, draft, cancellationToken);
+            var (skillEffects, skillDefinitions) = await LoadBattleSkillMetadataAsync(run, draft, cancellationToken);
             var equipmentEffectsByCharacterId = await ResolveEquipmentEffectsAsync(run, cancellationToken);
 
             var roster = _combatFactory.BuildRoster(
@@ -234,7 +234,13 @@ public sealed class ResolveCurrentEventCommandHandler
             }
 
             tacticalCombatDto = TacticalCombatRuntimeDto.FromDomain(
-                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat));
+                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat)) with
+            {
+                SkillDescriptions = BattleSkillDescriptions.FromCatalog(skillDefinitions,
+                    tacticalCombat.Allies.Concat(tacticalCombat.Enemies)
+                        .SelectMany(unit => unit.Skills).Select(skill => skill.Key)
+                        .Concat(tacticalEvents.Select(ev => ev.SkillKey).OfType<string>()))
+            };
         }
         else if (selectedNode.EventType == NodeEventType.Item)
         {
@@ -529,8 +535,10 @@ public sealed class ResolveCurrentEventCommandHandler
             .ToArray();
     }
 
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<SkillStatusEffectSpec>>> BuildSkillEffectsAsync(
-    Run run, CombatEncounterDraft draft, CancellationToken ct)
+    private async Task<(
+        IReadOnlyDictionary<string, IReadOnlyList<SkillStatusEffectSpec>> Effects,
+        IReadOnlyCollection<CatalogSkillDefinition> Definitions)> LoadBattleSkillMetadataAsync(
+        Run run, CombatEncounterDraft draft, CancellationToken ct)
     {
         var keys = draft.Enemies.SelectMany(e => e.SkillKeys)
             .Concat(run.PlayerState?.Skills.Select(s => s.Key) ?? Enumerable.Empty<string>())
@@ -541,7 +549,7 @@ public sealed class ResolveCurrentEventCommandHandler
             .ToArray();
 
         var dict = new Dictionary<string, IReadOnlyList<SkillStatusEffectSpec>>(StringComparer.OrdinalIgnoreCase);
-        if (keys.Length == 0) return dict;
+        if (keys.Length == 0) return (dict, []);
 
         var defs = await _catalogContentGateway.ListSkillDefinitionsByKeysAsync(keys, ct);
         foreach (var d in defs)
@@ -549,7 +557,7 @@ public sealed class ResolveCurrentEventCommandHandler
             var specs = ToStatusSpecs(d);
             if (specs.Count > 0) dict[d.Key] = specs;
         }
-        return dict;
+        return (dict, defs);
     }
 
     /// <summary>

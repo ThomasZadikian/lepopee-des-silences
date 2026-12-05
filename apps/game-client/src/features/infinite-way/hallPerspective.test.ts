@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
+import { HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 describe('Perspective du Hall', () => {
   it('narrows and reduces miniatures toward the same centered vanishing point', () => {
@@ -23,6 +23,17 @@ describe('Perspective du Hall', () => {
     expect(levels).toEqual([1.12, 1.25, 1.4, 1.55]);
     expect(hallCameraFor({ row: 0, x: 9 }).drift).toBe(4);
     expect(hallCameraFor({ row: 42, x: 95 })).toEqual({ scale: 1.55, drift: -4 });
+  });
+
+  it('leaves room for five events and advances on all six depths', () => {
+    const widths = [6, 5, 3, 4, 4, 2];
+    const stops = widths.map((width, row) => projectHallStop(0, width, row, 5));
+    const scales = stops.map(({ x }, row) => hallCameraFor({ row, x }, 5).scale);
+    expect(scales[0]).toBeGreaterThan(1);
+    expect(scales.at(-1)).toBe(1.55);
+    for (let i = 1; i < scales.length; i++) expect(scales[i]! - scales[i - 1]!).toBeGreaterThan(.07);
+    for (let i = 1; i < 5; i++) expect(stops[i - 1]!.y - stops[i]!.y).toBeGreaterThan(6);
+    expect(stops[4]!.y - HALL_DOOR_THRESHOLD_Y).toBeGreaterThan(5);
   });
 
   it('keeps every highlighted path anchored to the same projected stop as its target', () => {

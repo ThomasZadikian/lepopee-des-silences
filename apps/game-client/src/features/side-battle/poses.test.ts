@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionPose, idlePose } from './poses';
+import { actionPose, entranceDuration, entrancePose, idlePose } from './poses';
 import type { BattleAction } from './battle';
 
 describe('poses du combat de profil', () => {
@@ -14,6 +14,15 @@ describe('poses du combat de profil', () => {
     expect(new Set(poses).size).toBe(4);
     expect(idlePose('other', .4)).toEqual(idlePose('pilgrim', .4));
   });
+  it('walks the two formations toward their assigned slots, with a short stagger', () => {
+    expect(entrancePose('ally', 0, 0).x).toBeLessThan(0);
+    expect(entrancePose('enemy', 0, 0).x).toBeGreaterThan(0);
+    expect(entrancePose('ally', 0, 100).x).toBeGreaterThan(entrancePose('ally', 3, 100).x);
+    expect(entrancePose('enemy', 0, 300).x).toBeLessThan(entrancePose('enemy', 0, 150).x);
+    expect(entrancePose('ally', 3, entranceDuration).x).toBeCloseTo(0);
+    expect(entrancePose('enemy', 3, entranceDuration).lift).toBeCloseTo(0);
+  });
+
   it('anticipates, then steps, makes contact, and settles back into guard', () => {
     for (const kind of ['strike', 'enemy'] as const) {
       expect(actionPose(kind, .18).drive).toBeLessThan(0);

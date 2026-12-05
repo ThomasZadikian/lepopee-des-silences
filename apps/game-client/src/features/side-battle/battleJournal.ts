@@ -10,6 +10,7 @@ export type JournalEntry = {
   actor: string;
   side: Fighter['side'] | 'neutral';
   action: string;
+  description?: string;
   target?: string;
   results: { target: string; cause?: string; effects: JournalEffect[] }[];
 };
@@ -23,7 +24,7 @@ export function journalFighterName(fighters: Fighter[], id: string) {
 }
 
 export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[], label: string,
-  targetId?: string): Omit<JournalEntry, 'id'> {
+  targetId?: string, description?: string): Omit<JournalEntry, 'id'> {
   const periodic = event.kind === 'Tick';
   const name = (id: string) => journalFighterName(fighters, id);
   const target = targetId ? name(targetId) : undefined;
@@ -32,6 +33,7 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
     actor: periodic ? 'Effet périodique' : actor,
     side: periodic ? 'neutral' : fighters.find(unit => unit.id === event.actorId)?.side ?? 'neutral',
     action: periodic ? '' : label,
+    ...(event.kind === 'Skill' && description && { description }),
     target: !periodic && targetId !== event.actorId ? target : undefined,
     results: event.impacts.map(impact => {
       const effects: JournalEffect[] = [];

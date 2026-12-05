@@ -39,6 +39,10 @@ export function useDevTools() {
 
   function clearToken() {
     token.value = '';
+    status.value = 'unknown';
+    statusEnvironment.value = null;
+    error.value = null;
+    message.value = null;
     writeStoredToken('');
   }
 
@@ -55,7 +59,7 @@ export function useDevTools() {
       const response = await devToolsApi.getStatus(token.value);
       status.value = response.enabled ? 'available' : 'unavailable';
       statusEnvironment.value = response.environment;
-      message.value = 'Devtools backend disponibles.';
+      message.value = response.enabled ? 'DevTools disponibles.' : null;
     } catch (caught) {
       status.value = 'unavailable';
       error.value = caught instanceof Error ? caught.message : 'Devtools indisponibles.';

@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
@@ -42,11 +43,19 @@ public sealed class InfiniteWayRunGraphTests
             room.SelectNode(room.AvailableNodes.Single(node => node.EventType == successorType).Id);
             room.ResolveSelectedNodeEvent();
             room.ReturnToExploration();
-            Assert.Equal(2, room.AvailableNodes.Count);
-            Assert.All(room.AvailableNodes, child => Assert.Contains(child.Id, portal.ParentNodeIds));
+            for (var row = 2; row < portal.Row; row++)
+            {
+                Assert.Equal(2, room.AvailableNodes.Count);
+                Assert.All(room.AvailableNodes, child =>
+                {
+                    Assert.Equal(row, child.Row);
+                    Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
+                });
+                SelectFirst(room);
+            }
 
-            SelectFirst(room);
             Assert.Equal(portal.Id, Assert.Single(room.AvailableNodes).Id);
+            Assert.Contains(room.CurrentNodeId!.Value, portal.ParentNodeIds);
         }
     }
 
@@ -54,11 +63,69 @@ public sealed class InfiniteWayRunGraphTests
     public void HallHasSharedDestinationsRatherThanIsolatedPaths()
     {
         var room = Create();
-        Assert.Equal(15, room.Nodes.Count);
+        Assert.Equal(23, room.Nodes.Count);
         Assert.All(room.Nodes.Where(node => node.Row == 1), node =>
             Assert.True(node.ParentNodeIds.Count > 1, "Hall paths rejoin already on the middle row."));
         Assert.Equal(12, room.Nodes.Where(node => node.Row == 1).Sum(node => node.ParentNodeIds.Count));
         Assert.DoesNotContain(room.AvailableNodes, node => node.IsBoss);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HallHasSixLayersWithoutStrandedNodesOrForcedCombat(bool hasBoss)
+    {
+        var boss = hasBoss
+            ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
+            : null;
+        var room = Create(boss: boss, destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
+        var rows = room.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key).ToArray();
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, rows.Select(row => row.Key));
+        Assert.Equal(new[] { 6, 5, 3, 4, 4, 2 }, rows.Select(row => row.Count()));
+
+        for (var row = 0; row < rows.Length - 1; row++)
+        {
+            var parents = rows[row].Select(node => node.Id).ToHashSet();
+            foreach (var successor in rows[row + 1])
+            {
+                Assert.NotEmpty(successor.ParentNodeIds);
+                Assert.All(successor.ParentNodeIds, id => Assert.Contains(id, parents));
+            }
+
+            foreach (var parent in rows[row])
+            {
+                var successors = rows[row + 1].Where(node => node.ParentNodeIds.Contains(parent.Id)).ToArray();
+                Assert.Equal(2, successors.Length);
+                Assert.True(successors.Any(node => !MapNode.IsCombatFlavored(node.EventType)),
+                    $"Row {row}, lane {parent.Lane} ({parent.EventType}) only leads to {string.Join(", ", successors.Select(node => node.EventType))}.");
+            }
+        }
+
+        Assert.All(rows[^1], exit => Assert.Equal(NodeEventType.Exit, exit.EventType));
+        Assert.Equal(new[] { "room.couloirs", "room.palier" }, rows[^1]
+            .Select(exit => exit.ExitDestinationRoomKey)
+            .OrderBy(key => key, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void HallAllowsAFiveEventPeacefulRouteToItsDoors()
+    {
+        var room = Create(destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
+        NodeEventType[] peacefulRoute =
+            [NodeEventType.Rest, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest, NodeEventType.Memory];
+
+        for (var row = 0; row < peacefulRoute.Length; row++)
+        {
+            Assert.DoesNotContain(room.AvailableNodes, node => node.EventType == NodeEventType.Exit);
+            var stop = Assert.Single(room.AvailableNodes, node => node.EventType == peacefulRoute[row]);
+            Assert.Equal(row, stop.Row);
+            room.SelectNode(stop.Id);
+            room.ResolveSelectedNodeEvent();
+            room.ReturnToExploration();
+        }
+
+        Assert.Equal(2, room.AvailableNodes.Count);
+        Assert.All(room.AvailableNodes, node => Assert.Equal(NodeEventType.Exit, node.EventType));
     }
 
     [Theory]
@@ -70,7 +137,7 @@ public sealed class InfiniteWayRunGraphTests
     {
         var room = Create(14, isHall, training);
         var expectedOpenings = isHall ? 6 : 4;
-        var expectedNodes = isHall ? 15 : 13;
+        var expectedNodes = isHall ? 23 : 13;
         Assert.Equal(14, room.Depth);
         Assert.Equal(expectedNodes, room.Nodes.Count);
         Assert.Equal(expectedOpenings, room.AvailableNodes.Count);
@@ -92,8 +159,13 @@ public sealed class InfiniteWayRunGraphTests
         room.ReturnToExploration();
     }
 
-    private static Room Create(int depth = 0, bool isHall = true, bool training = false) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
-        PalaceRoomState.Neutral, "seuil", isHall, null,
+    private static Room Create(int depth = 0, bool isHall = true, bool training = false, RoomBossProfile? boss = null,
+        IReadOnlyList<CatalogRoomDefinition>? destinations = null) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
+        PalaceRoomState.Neutral, "seuil", isHall, boss,
         new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold),
-        new Random(11), [], training);
+        new Random(11), destinations ?? [], training);
+
+    private static CatalogRoomDefinition Destination(string key, string displayName) =>
+        new(key, displayName, "", null, "Threshold", "Common", "Threshold",
+            1, 10, 1, null, null, null, null, null, false, "palais", false, false, []);
 }

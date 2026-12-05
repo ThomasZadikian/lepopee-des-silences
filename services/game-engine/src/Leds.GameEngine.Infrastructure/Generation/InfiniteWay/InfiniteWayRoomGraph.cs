@@ -82,19 +82,51 @@ public static class InfiniteWayRoomGraph
 
         for (var i = 0; i < HallLast.Length; i++)
         {
-            var parents = middle.Where((_, j) => (i - j % 3 + 3) % 3 < 2).Select(p => p.Id).ToArray();
+            var parents = middle.Where((_, j) =>
+                // Lorsque la malédiction cède sa place au boss du Hall, les deux branches
+                // qui aboutiraient uniquement à des combats gardent accès au Souvenir.
+                isHall && boss is not null && j % 3 == 1
+                    ? i != 1
+                    : (i - j % 3 + 3) % 3 < 2).Select(p => p.Id).ToArray();
             var eventType = boss is not null && i == 1
                 ? NodeEventType.RoomBoss : isHall ? HallLast[i] : Pick(HallLast[i]);
             last.Add(Event(eventType, 2, 2 + i * 3, parents));
         }
 
-        var exitParents = last.Select(node => node.Id).ToArray();
+        var exitRow = 3;
+        var exitSources = last;
+        var hallExtension = new List<MapNode>();
+        if (isHall)
+        {
+            // Les deux derniers paliers prolongent les embranchements existants. Un choix
+            // pacifique reste possible depuis chaque nœud, même en sortant d'un combat.
+            var gallery = new[]
+            {
+                Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id]),
+                Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id]),
+                Event(NodeEventType.Npc, 3, 7, [last[1].Id]),
+                Event(NodeEventType.Combat, 3, 9, [last[2].Id])
+            };
+            var landing = new List<MapNode>
+            {
+                Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id]),
+                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id]),
+                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
+                Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
+            };
+            hallExtension.AddRange(gallery);
+            hallExtension.AddRange(landing);
+            exitSources = landing;
+            exitRow = 5;
+        }
+
+        var exitParents = exitSources.Select(node => node.Id).ToArray();
         var exits = destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
-            "exit", 3, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
+            "exit", exitRow, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
             exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName)).ToList();
         if (exits.Count == 0)
-            exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", 3, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
+            exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. exits]);
+        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. hallExtension, .. exits]);
     }
 }

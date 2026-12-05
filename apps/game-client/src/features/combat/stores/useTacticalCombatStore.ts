@@ -26,12 +26,14 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   const error = ref<string | null>(null);
   const isExecuting = ref(false);
   let encounterEpoch = 0;
+  let pendingEntrance: string | null = null;
 
   function setCombat(next: TacticalCombatRuntimeDto) {
     if (combat.value?.id !== next.id) error.value = null;
     encounterEpoch += 1;
     isExecuting.value = false;
     sidePlaybackBatch.value = null;
+    pendingEntrance = null;
     combat.value = next;
   }
 
@@ -39,6 +41,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     encounterEpoch += 1;
     isExecuting.value = false;
     sidePlaybackBatch.value = null;
+    pendingEntrance = null;
     combat.value = null;
     error.value = null;
   }
@@ -54,8 +57,10 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
       const { combat: after, events, logEntries } = await action();
       // Une réponse tardive ne doit pas faire revivre un combat quitté ou remplacé.
       if (epoch !== encounterEpoch) return;
-      combat.value = after;
-      sidePlaybackBatch.value = { before, after, events: events ?? [], passed, logEntries };
+      const next = before && before.id === after.id && before.skillDescriptions
+        ? { ...after, skillDescriptions: { ...before.skillDescriptions, ...after.skillDescriptions } } : after;
+      combat.value = next;
+      sidePlaybackBatch.value = { before, after: next, events: events ?? [], passed, logEntries };
     } catch (caught) {
       if (epoch !== encounterEpoch) return;
       error.value = caught instanceof HttpError
@@ -77,9 +82,17 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     execute(() => combatApi.endTacticalTurn(runId, actorId), true);
 
   function playOpening(events: TacticalCombatEventDto[], after: TacticalCombatRuntimeDto) {
-    if (events.length) sidePlaybackBatch.value = { before: null, after, events };
+    if (combat.value?.id !== after.id) return;
+    pendingEntrance = after.id;
+    sidePlaybackBatch.value = { before: null, after, events };
+  }
+
+  function takeEntrance(combatId: string) {
+    if (pendingEntrance !== combatId) return false;
+    pendingEntrance = null;
+    return true;
   }
 
   return { combat, sidePlaybackBatch, error, isExecuting,
-    setCombat, clearCombat, flee, moveToRank, useSkill, useItem, endTurn, playOpening };
+    setCombat, clearCombat, flee, moveToRank, useSkill, useItem, endTurn, playOpening, takeEntrance };
 });

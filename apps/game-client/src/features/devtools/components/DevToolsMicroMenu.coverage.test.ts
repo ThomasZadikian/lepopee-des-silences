@@ -17,9 +17,6 @@ const baseProps = {
 };
 
 const stubs = {
-  PageOverlayModal: {
-    template: '<div class="modal"><slot/><button class="close" @click="$emit(\'close\')">close</button></div>',
-  },
   SkillsDevToolsWindow: {
     template: '<button data-child="sorts" @click="$emit(\'unlockSkill\', \'char-1\', \'skill-1\')">sorts</button>',
   },
@@ -55,7 +52,7 @@ const stubs = {
 };
 
 describe('DevToolsMicroMenu coverage margin', () => {
-  it('opens every window, forwards every action and closes the overlay', async () => {
+  it('opens every window, forwards every action and closes the subpanel', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const wrapper = mount(DevToolsMicroMenu, {
@@ -119,10 +116,10 @@ describe('DevToolsMicroMenu coverage margin', () => {
     expect(wrapper.emitted('setVitals')).toEqual([['ally-1', 50, 5]]);
     expect(wrapper.emitted('applyStatus')).toEqual([['enemy-1', 'poison', 2, 6]]);
 
-    expect(document.querySelector('.modal')).not.toBeNull();
-    document.querySelector<HTMLElement>('.modal .close')!.click();
+    expect(document.querySelector('.devtools-subpanel')).not.toBeNull();
+    document.querySelector<HTMLElement>('.devtools-subpanel__close')!.click();
     await wrapper.vm.$nextTick();
-    expect(document.querySelector('.modal')).toBeNull();
+    expect(document.querySelector('.devtools-subpanel')).toBeNull();
 
     wrapper.unmount();
     host.remove();

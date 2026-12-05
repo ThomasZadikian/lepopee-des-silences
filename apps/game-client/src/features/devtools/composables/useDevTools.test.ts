@@ -38,6 +38,7 @@ describe('useDevTools', () => {
     expect(devTools.token.value).toBe('');
     expect(devTools.hasToken.value).toBe(false);
     expect(window.localStorage.getItem('leds:game-client:devtools-token')).toBeNull();
+    expect(devTools.status.value).toBe('unknown');
   });
 
   it('trims whitespace when saving token', () => {
@@ -72,7 +73,7 @@ describe('useDevTools', () => {
 
     expect(devTools.status.value).toBe('available');
     expect(devTools.statusEnvironment.value).toBe('local');
-    expect(devTools.message.value).toBe('Devtools backend disponibles.');
+    expect(devTools.message.value).toBe('DevTools disponibles.');
   });
 
   it('checkStatus sets unavailable when backend disabled', async () => {

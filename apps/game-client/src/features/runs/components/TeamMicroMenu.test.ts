@@ -4,6 +4,8 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 import TeamMicroMenu from './TeamMicroMenu.vue';
+import { useRunStore } from '../stores/runStore';
+import type { RunDto } from '../types/runTypes';
 
 const teamHubStub = {
   name: 'team-hub-page',
@@ -105,7 +107,7 @@ describe('TeamMicroMenu', () => {
 
   it('hides the DevTools entry when devtools are disabled (the default)', () => {
     const wrapper = mountMenu();
-    expect(wrapper.find('.micro-menu__btn--devtools').exists()).toBe(false);
+    expect(wrapper.find('button[title="DevTools"]').exists()).toBe(false);
   });
 
   // ── État de l'équipe: opens the run's live PartyDrawer (rendered by RunPage.vue) via the
@@ -128,10 +130,7 @@ describe('TeamMicroMenu', () => {
   });
 });
 
-// DevToolsPanel is folded into this same menu (see task: move the floating DevTools button) —
-// isDevToolsEnabled() is read once at module scope, so flipping it requires a fresh dynamic
-// import per the env stub, same pattern as isDevToolsEnabled.test.ts.
-describe('TeamMicroMenu — DevTools entry (enabled)', () => {
+describe('TeamMicroMenu — DevTools sandbox only', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.stubEnv('DEV', true);
@@ -141,27 +140,16 @@ describe('TeamMicroMenu — DevTools entry (enabled)', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     vi.unstubAllEnvs();
-    vi.resetModules();
   });
 
-  it('shows a distinctly styled DevTools button in the menu, off by default', async () => {
-    const { default: EnabledTeamMicroMenu } = await import('./TeamMicroMenu.vue');
-    const wrapper = mount(EnabledTeamMicroMenu, {
-      attachTo: document.body,
-      global: {
-        stubs: {
-          TeamHubPage: teamHubStub,
-        },
-      },
-    });
+  it('only exposes DevTools for the developer sandbox', async () => {
+    const store = useRunStore();
+    store.currentRun = { id: 'real-run', mode: 'Normal' } as RunDto;
+    const wrapper = mountMenu();
+    expect(wrapper.find('button[title="DevTools"]').exists()).toBe(false);
 
-    const devBtn = wrapper.find('.micro-menu__btn--devtools');
-    expect(devBtn.exists()).toBe(true);
-    expect(devBtn.attributes('aria-expanded')).toBe('false');
-
-    // No active run in a fresh store, so the panel itself never mounts — this only asserts
-    // the toggle's own state, not DevToolsPanel's internals.
-    await devBtn.trigger('click');
-    expect(devBtn.attributes('aria-expanded')).toBe('true');
+    store.currentRun = { id: 'sandbox-1', mode: 'DeveloperSandbox' } as RunDto;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('button[title="DevTools"]').attributes('aria-haspopup')).toBe('dialog');
   });
 });

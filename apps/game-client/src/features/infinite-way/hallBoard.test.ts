@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Group, Points, type Scene } from 'three';
+import { Group, Points, ShaderMaterial, type Scene } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHallBoard, type HallPosition } from './hallBoard';
 
@@ -57,6 +57,7 @@ describe('plateau de projection Infinite Way', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    backdrop.figure.mockReset();
     renderer.target = null;
     host = document.createElement('div');
     size = { width: 1366, height: 575 };
@@ -114,6 +115,33 @@ describe('plateau de projection Infinite Way', () => {
     expect(anchors().map(anchor => anchor.children[0]?.visible)).toEqual([false, true, true, false, false, false, false]);
     expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false);
     expect(renderer.target?.children.find(child => child instanceof Points)?.visible).toBe(false);
+    expect(frames.size).toBe(0);
+  });
+
+  it('animates the detail of visible props and drifts the motes in a single fixed buffer', () => {
+    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
+    const page = renderer.target!.getObjectByName('page')!;
+    const vapor = renderer.target!.getObjectByName('vapeur-1')!;
+    const lid = renderer.target!.getObjectByName('couvercle')!;
+    const points = renderer.target!.children.find(child => child instanceof Points)!;
+    const material = points.material as ShaderMaterial;
+    const coordinates = points.geometry.getAttribute('position');
+
+    board.update({ current: 'memory', reachable: ['rest', 'merchant'], motion: true });
+    nextFrame(1000);
+    const first = [page.rotation.z, vapor.position.y, lid.rotation.x];
+    nextFrame(2100);
+    for (const [i, second] of [page.rotation.z, vapor.position.y, lid.rotation.x].entries())
+      expect(second).not.toBeCloseTo(first[i]!, 4);
+    expect(material.uniforms.seconds?.value).toBe(2.1);
+    expect(points.geometry.getAttribute('position')).toBe(coordinates);
+    expect(coordinates.count).toBe(42);
+
+    board.update({ current: 'memory', reachable: ['rest', 'merchant'], motion: false });
+    expect(vapor.visible).toBe(false);
+    expect(page.rotation.z).toBe(.21);
+    expect(lid.rotation.x).toBe(-.09);
+    expect(points.visible).toBe(false);
     expect(frames.size).toBe(0);
   });
 

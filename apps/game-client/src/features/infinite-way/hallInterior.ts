@@ -275,7 +275,8 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   hall.add(salon);
   const wood = '#4f3d41', woodLight = '#75484c', velvet = '#9b5268';
   const table = new Group();
-  table.position.set(-4.05, 0, -1.42);
+  table.name = 'Grande table';
+  table.position.set(-4.50, 0, -2.40);
   salon.add(table);
   part(table, 'rod', wood, [0, .66, 0], [.23, 1.13, .23]);
   part(table, 'rod', woodLight, [0, .11, 0], [.83, .12, .83]);
@@ -293,10 +294,22 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   }
   candle(table, [-.34, 1.334, -.36], .28);
 
-  function chair(x: number, z: number, angle: number, tint: string) {
+  const sideTable = new Group();
+  sideTable.name = 'Guéridon';
+  sideTable.position.set(4.78, 0, -2.14);
+  salon.add(sideTable);
+  part(sideTable, 'rod', wood, [0, .91, 0], [.91, .095, .91]);
+  part(sideTable, 'rod', woodLight, [0, .47, 0], [.20, .84, .20]);
+  part(sideTable, 'rod', brass, [0, .085, 0], [.54, .10, .54]);
+  candle(sideTable, [0, .969, 0], .22);
+  part(sideTable, 'box', '#b98965', [.15, .968, .09], [.26, .045, .32]).rotation.y = .31;
+
+  function chair(x: number, z: number, facing: Group, tint: string) {
     const seat = new Group();
+    seat.name = 'Fauteuil';
     seat.position.set(x, 0, z);
-    seat.rotation.y = angle;
+    // The cushion opens toward the table (+Z in local space).
+    seat.rotation.y = Math.atan2(facing.position.x - x, facing.position.z - z);
     salon.add(seat);
     for (const a of [-.35, .35]) for (const b of [-.35, .35]) {
       part(seat, 'rod', wood, [a, .31, b], [.11, .62, .11]);
@@ -310,15 +323,12 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
       part(seat, 'rod', brass, [side, .90, .32], [.10, .22, .104]);
     }
   }
-  chair(-5.09, -.61, 2.39, velvet);
-  chair(-2.87, -2.26, -.78, velvet);
-  chair(4.41, -.43, .68, '#47767f');
-  chair(5.43, -1.78, -1.22, '#47767f');
-  part(salon, 'rod', wood, [4.70, .91, -1.64], [.91, .095, .91]);
-  part(salon, 'rod', woodLight, [4.70, .47, -1.64], [.20, .84, .20]);
-  part(salon, 'rod', brass, [4.70, .085, -1.64], [.54, .10, .54]);
-  candle(salon, [4.70, .969, -1.64], .22);
-  part(salon, 'box', '#b98965', [4.85, .968, -1.55], [.26, .045, .32]).rotation.y = .31;
+  // The furniture is clear of the main aisle and pillar plinths. Stagger the
+  // two chairs per table so their silhouettes don't stack from the entrance.
+  chair(-3.35, -.55, table, velvet);
+  chair(-6.30, -4.05, table, velvet);
+  chair(4.03, -.56, sideTable, '#47767f');
+  chair(6.26, -2.91, sideTable, '#47767f');
 
   applyCelLighting(hall);
   return { group: hall, candlePins, wallCandlePins, placeDoors, dispose() {

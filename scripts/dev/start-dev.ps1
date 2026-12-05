@@ -97,7 +97,7 @@ try {
     }
     $previous = @{}
     $secretSettings = @('Authentication__Jwt__SigningKey', 'Authentication__MfaProtectionKey',
-        'Authentication__InternalServiceKey', 'PlayerGateway__InternalServiceKey')
+        'Authentication__InternalServiceKey', 'PlayerGateway__InternalServiceKey', 'DevTools__Token')
     foreach ($name in (@($settings.Keys) + $secretSettings)) {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
@@ -109,6 +109,8 @@ try {
 
         Initialize-LedsPlayerAuthenticationSecrets -RepositoryRoot $repoRoot
         $env:Authentication__InternalServiceKey = $env:PlayerGateway__InternalServiceKey
+        $localDevToolsToken = Get-LedsLocalDevToolsToken -RepositoryRoot $repoRoot
+        $env:DevTools__Token = $localDevToolsToken
 
         Write-Host 'Launching the APIs...' -ForegroundColor Yellow
         Start-LedsService 'services\catalog' 'dotnet run --project src\Leds.Catalog.Api --launch-profile http'
@@ -134,4 +136,5 @@ finally {
 
 Write-Host ''
 Write-Host '=== Ready: http://localhost:5173 ===' -ForegroundColor Cyan
+Write-Host "Local DevTools token (paste only in the developer island panel): $localDevToolsToken" -ForegroundColor DarkCyan
 Write-Host 'To stop: .\scripts\dev\stop-dev.ps1' -ForegroundColor Yellow

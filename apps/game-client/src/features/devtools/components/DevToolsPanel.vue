@@ -37,10 +37,7 @@ const allLaws = ref<PalaceLawDefinitionView[]>([]);
 const allCurses = ref<CurseDefinitionView[]>([]);
 
 onMounted(() => {
-  if (devTools.hasToken.value) {
-    void devTools.checkStatus();
-    void reloadPsyche();
-  }
+  if (devTools.hasToken.value) void connect();
   void playerStore.loadProfile();
   void loadAllSkills();
   void loadAllItems();
@@ -110,9 +107,14 @@ async function execute(action: (token: string) => Promise<unknown>, successMessa
   if (ok) await refreshServerState();
 }
 
+async function connect() {
+  await devTools.checkStatus();
+  if (devTools.status.value === 'available') await reloadPsyche();
+}
+
 function saveToken(token: string) {
   devTools.saveToken(token);
-  void devTools.checkStatus();
+  void connect();
 }
 
 function clearToken() {
@@ -236,7 +238,7 @@ function applyStatus(
       :is-loading="devTools.isLoading.value"
       @save-token="saveToken"
       @clear-token="clearToken"
-      @check-status="devTools.checkStatus"
+      @check-status="connect"
     />
 
     <p v-if="devTools.message.value" class="devtools-message devtools-message--success">
@@ -247,7 +249,7 @@ function applyStatus(
     </p>
 
     <DevToolsMicroMenu
-      :disabled="!devTools.hasToken.value"
+      :disabled="devTools.status.value !== 'available'"
       :is-loading="devTools.isLoading.value"
       :characters="playerStore.profile?.characters ?? []"
       :all-skills="allSkills"

@@ -59,16 +59,16 @@ describe('DevToolsMicroMenu', () => {
 
   it('shows no window by default', () => {
     mountMenu();
-    expect(document.querySelector('.pom-backdrop')).toBeNull();
+    expect(document.querySelector('.devtools-subpanel')).toBeNull();
   });
 
-  it('opens the Sorts window as a modal overlay', async () => {
+  it('opens the Sorts window inside the drawer', async () => {
     const wrapper = mountMenu();
     await wrapper.findAll('.devtools-micro-menu__btn')[0]!.trigger('click');
     expect(document.querySelector('.stub-sorts-window')).not.toBeNull();
   });
 
-  it('opens the Objets window as a modal overlay', async () => {
+  it('opens the Objets window inside the drawer', async () => {
     const wrapper = mountMenu();
     await wrapper.findAll('.devtools-micro-menu__btn')[1]!.trigger('click');
     expect(document.querySelector('.stub-objets-window')).not.toBeNull();
@@ -82,14 +82,14 @@ describe('DevToolsMicroMenu', () => {
     expect(buttons[1]!.classes()).not.toContain('devtools-micro-menu__btn--active');
   });
 
-  it('closes the window when PageOverlayModal emits close', async () => {
+  it('closes the window with a dedicated close button', async () => {
     const wrapper = mountMenu();
     await wrapper.findAll('.devtools-micro-menu__btn')[0]!.trigger('click');
-    expect(document.querySelector('.pom-backdrop')).not.toBeNull();
+    expect(document.querySelector('.devtools-subpanel')).not.toBeNull();
 
-    const closeBtn = document.querySelector('.pom-close') as HTMLButtonElement;
+    const closeBtn = document.querySelector('.devtools-subpanel__close') as HTMLButtonElement;
     closeBtn.click();
     await wrapper.vm.$nextTick();
-    expect(document.querySelector('.pom-backdrop')).toBeNull();
+    expect(document.querySelector('.devtools-subpanel')).toBeNull();
   });
 });

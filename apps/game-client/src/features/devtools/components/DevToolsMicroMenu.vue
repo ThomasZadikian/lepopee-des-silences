@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import PageOverlayModal from '../../../shared/components/PageOverlayModal.vue';
 import type { PlayerCharacterView } from '../../party/types/playerTypes';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
@@ -79,14 +78,16 @@ const activeWindow = ref<WindowKey | null>(null);
       class="devtools-micro-menu__btn"
       :class="{ 'devtools-micro-menu__btn--active': activeWindow === entry.key }"
       :title="entry.label"
-      @click="activeWindow = entry.key"
+      :aria-expanded="activeWindow === entry.key"
+      @click="activeWindow = activeWindow === entry.key ? null : entry.key"
     >
       {{ entry.code }}
     </button>
   </nav>
 
-  <Teleport to="body">
-    <PageOverlayModal v-if="activeWindow" @close="activeWindow = null">
+  <section v-if="activeWindow" class="devtools-subpanel">
+      <button class="devtools-subpanel__close" type="button" aria-label="Replier le panneau"
+        @click="activeWindow = null">Replier</button>
       <SkillsDevToolsWindow
         v-if="activeWindow === 'sorts'"
         :disabled="props.disabled"
@@ -157,6 +158,22 @@ const activeWindow = ref<WindowKey | null>(null);
         @set-vitals="(combatantId, vitality, guard) => emit('setVitals', combatantId, vitality, guard)"
         @apply-status="(combatantId, statusKey, stacks, duration) => emit('applyStatus', combatantId, statusKey, stacks, duration)"
       />
-    </PageOverlayModal>
-  </Teleport>
+  </section>
 </template>
+
+<style scoped>
+.devtools-micro-menu { display: flex; flex-wrap: wrap; gap: .3rem; }
+.devtools-micro-menu__btn, .devtools-subpanel__close {
+  border: 1px solid oklch(0.72 0.12 85 / .4);
+  border-radius: 5px;
+  padding: .4rem .5rem;
+  background: #222331;
+  color: #f3e7d2;
+  cursor: pointer;
+}
+.devtools-micro-menu__btn--active { border-color: #ebbd7a; color: #ffdaab; }
+.devtools-subpanel { padding: .75rem; border: 1px solid #49414b; border-radius: .5rem; }
+.devtools-subpanel__close { margin-bottom: .5rem; }
+.devtools-subpanel :deep(.devtools-inline-form) { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem; }
+.devtools-subpanel :deep(.devtools-catalog-grid) { display: grid; gap: .4rem; }
+</style>

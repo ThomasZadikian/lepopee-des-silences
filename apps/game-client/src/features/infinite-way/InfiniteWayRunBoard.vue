@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
+import { hallMoteSeeds } from './hallMotes';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number }>();
@@ -39,6 +40,7 @@ let preference: MediaQueryList | undefined;
 let manual = false;
 let scene: ReturnType<typeof createHallBoard> | undefined;
 let generation = 0;
+const flatMotes = hallMoteSeeds(23);
 const start: Plotted = { id: 'start', x: 50, y: 90, asset: 'hall-entree', name: 'Entrée', glyph: '◇' };
 
 function display(node: NodeDto) {
@@ -52,8 +54,9 @@ function display(node: NodeDto) {
   return [name, glyph, asset];
 }
 
+const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
-  const maximum = Math.max(...props.room.nodes.map(node => node.row), 0);
+  const maximum = lastRow.value;
   const rows = new Map<number, NodeDto[]>();
   for (const node of props.room.nodes) {
     if (!rows.has(node.row)) rows.set(node.row, []);
@@ -85,7 +88,7 @@ const current = computed(() => props.room.nodes.filter(node => passed.value.has(
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
 const advanceStyle = computed(() => {
   const target = isHall.value ? plotted.value.find(point => point.id === (advance.value?.id ?? current.value)) : undefined;
-  const camera = hallCameraFor(target?.node && { row: target.node.row, x: target.x });
+  const camera = hallCameraFor(target?.node && { row: target.node.row, x: target.x }, lastRow.value);
   return {
     '--vanishing-x': `${HALL_VANISHING_POINT.x}%`,
     '--vanishing-y': `${HALL_VANISHING_POINT.y}%`,
@@ -253,6 +256,12 @@ onBeforeUnmount(() => {
           <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
             M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
         </svg>
+        <svg v-if="isHall && renderer === 'flat' && motion && !busy" class="comfort-motes"
+          viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <circle v-for="(mote, index) in flatMotes" :key="index" :cx="mote.x" :cy="mote.y"
+            :r="mote.radius * .23" :fill="mote.color" :style="{ animationDelay: `-${mote.delay}s`,
+              animationDuration: `${mote.period}s` }" />
+        </svg>
         <div class="shade" aria-hidden="true"></div>
         <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <template v-for="{ key, from, to } in ancestry" :key="key">
@@ -329,9 +338,9 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-fallback .flat-columns{fill:#467a7b;stroke:#eac484;opacity:.5}
 .depth-fallback .flat-door path{fill:#643948;stroke:#d9af6c;opacity:.9}.depth-fallback .flat-door path+path{fill:none;stroke:#c19358}
 .depth-fallback .flat-stairs{fill:#355c6c;stroke:#d9bd8f;opacity:.62}
-.depth-fallback .aisle{fill:#94644960;stroke:#eebd7355;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
+.depth-fallback .aisle{fill:#a9617480;stroke:#edb47a85;opacity:1}.depth-fallback .floor-guides{stroke:#90c7bb;opacity:.29}
 .hall-way .shade{background:linear-gradient(180deg,#061f2e21,#08283805 26%,#08233933 62%,#061827b0),radial-gradient(ellipse at 50% 45%,transparent 34%,#0821388f 95%)}
-.hall-way .paths path{stroke:#90c7bb;opacity:.20;stroke-width:1.35}
+.hall-way .paths path{stroke:#83b8ad;opacity:.15;stroke-width:1.15}
 .hall-way .paths .lit{stroke:#b6ffea;opacity:.83;stroke-width:2}
 .hall-way .paths .walked{stroke:#ffd78b;opacity:.94;stroke-width:2.6}
 .hall-way .paths .previewed{stroke:#ffe8a6;opacity:1;stroke-width:3.1;filter:drop-shadow(0 0 3px #ffd074)}
@@ -347,6 +356,12 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-way .foreshadowed{z-index:2}.hall-way .foreshadowed .locked{background:#182f3c;border-color:#e7c57f;color:#ffe9b0}
 .hall-way [data-renderer="three"] .point.foreshadowed{margin-top:11px}
 .hall-way .point.inspected{z-index:3}
+.comfort-motes circle{opacity:.55;animation:hallMote 8s ease-in-out infinite alternate}
+@keyframes hallMote{from{transform:translate(-.65px,1.4px);opacity:.12}to{transform:translate(.65px,-1.4px);opacity:.62}}
+.hall-way [data-renderer="flat"] .point:not(.door-point).reachable button>span{
+  display:inline-block;animation:hallGlyph 3.8s ease-in-out infinite}
+.hall-way [data-renderer="flat"] .point:nth-child(odd) button>span{animation-delay:-1.6s}
+@keyframes hallGlyph{50%{transform:translateY(-1px) rotate(5deg);color:#fff3bf}}
 .waypoint{display:block;width:6px;height:6px;rotate:45deg;border:1px solid #a2dac982;background:#0a2b3a}
 .route-preview{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;
   padding:6px 12px;min-height:44px;background:#08263be0;border:1px solid #64aaac80;border-left:3px solid #ebb96c;

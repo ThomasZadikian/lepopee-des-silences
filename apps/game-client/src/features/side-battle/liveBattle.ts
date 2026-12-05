@@ -13,7 +13,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankLabels } from './ranks';
-import { actionDuration } from './poses';
+import { actionDuration, entranceDuration } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
 export type LiveCommand = {
@@ -78,6 +78,36 @@ const skillEffects: Record<CombatantSkillRuntimeDto['skillType'], string> = {
   Weaken: 'Affaiblit la cible', Disrupt: 'Perturbe la cible',
 };
 
+function catalogDescription(combat: TacticalCombatRuntimeDto, key: string) {
+  return combat.skillDescriptions?.[key.toLowerCase()]?.trim() || undefined;
+}
+
+function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaCost = skill.manaCost, remainingCooldown = 0) {
+  const kind = skillEffects[skill.skillType];
+  const mechanical = [
+    kind,
+    skill.skillType === 'Damage' ? skill.category === 'Physical' ? 'Physique' : 'Magique' : '',
+    skill.basePower > 0 ? `Puissance de base : ${skill.basePower}` : '',
+    skill.tacticalAreaShape !== 'Single' ? rankAreaLabel(skill.tacticalAreaShape) : '',
+    manaCost > 0 ? `${manaCost} mana` : '',
+    skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
+    remainingCooldown > 0 ? `Recharge : ${remainingCooldown}` : '',
+  ].filter(Boolean).join(' · ');
+  return [authored, mechanical].filter(Boolean).join('\n') || undefined;
+}
+
+function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybackBatch) {
+  if (event.kind !== 'Skill' || !event.skillKey) return undefined;
+  const key = event.skillKey;
+  const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
+  const findSkill = (combat: TacticalCombatRuntimeDto) => allUnits(combat)
+    .find(unit => unit.combatant.id === event.actorId)?.combatant.skills
+    .find(skill => skill.key.toLowerCase() === key.toLowerCase());
+  // Prefer pre-action rules/costs, falling back to the final snapshot if the skill was copied during the batch.
+  const skill = (batch.before && findSkill(batch.before)) || findSkill(batch.after);
+  return skill ? describeSkill(skill, authored, skill.effectiveManaCost ?? skill.manaCost) : authored;
+}
+
 function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatantRuntimeDto, skill: CombatantSkillRuntimeDto): LiveCommand {
   const candidates = inferredTargets(combat, skill.targetingType, actor);
   // Real combat publishes legal unit IDs. Never fall back to raw X/Y distance for an attack.
@@ -87,19 +117,10 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const manaCost = skill.effectiveManaCost ?? skill.manaCost;
   const cooldown = actor.skillCooldowns[skill.key] ?? 0;
   const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
-  const physical = skill.category === 'Physical';
   const damage = skill.skillType === 'Damage';
-  const description = [
-    skillEffects[skill.skillType] ?? 'Utilise cette compétence',
-    damage ? physical ? 'Physique' : 'Magique' : '',
-    skill.basePower > 0 ? `Puissance de base : ${skill.basePower}` : '',
-    skill.tacticalAreaShape !== 'Single' ? rankAreaLabel(skill.tacticalAreaShape) : '',
-    manaCost > 0 ? `${manaCost} mana` : '',
-    skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
-    cooldown > 0 ? `Recharge : ${cooldown}` : '',
-  ].filter(Boolean).join(' · ');
+  const description = describeSkill(skill, catalogDescription(combat, skill.key), manaCost, cooldown);
   return {
-    key: `skill:${skill.key}`, label: skill.displayName, description,
+    key: `skill:${skill.key}`, label: skill.displayName, description: description ?? skill.displayName,
     action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
       : damage ? 'strike' : 'interrupt',
     needsTarget, targetIds, targetPreviews: skill.targetPreviews,
@@ -236,6 +257,9 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean) {
   const store = useTacticalCombatStore();
   const replay = shallowRef<Snapshot | null>(null);
+  const entranceStartedAt = shallowRef<number | null>(null);
+  let stopEntrance: (() => void) | undefined;
+  watch(motionEnabled, enabled => { if (!enabled) stopEntrance?.(); });
   const enemyPreview = shallowRef<Announcement | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
@@ -273,6 +297,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = null;
+    entranceStartedAt.value = null;
+    stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
       journalEncounter = encounter;
@@ -284,21 +310,37 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       return;
     }
     const before = openingSnapshot(batch);
+    const firstEntry = store.takeEntrance(batch.after.id);
     const outgoing = before.fighters.find(unit => unit.id === batch.before?.activeCombatantId);
     if (batch.passed && outgoing) record({
       actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
       side: outgoing.side, action: 'Passe son tour', results: [],
     });
-    if (batch.events.length === 0) {
-      const note = batch.logEntries?.at(-1)?.message;
-      if (outgoing && batch.after.status === 'Escaped') record({
-        actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
-        side: outgoing.side, action: 'Le groupe bat en retraite', results: [],
-      });
-      if (outgoing && note) last.value = { actor: outgoing.id, target: outgoing.id, action: 'pass', message: note };
-      return;
-    }
     void (async () => {
+      if (firstEntry && motionEnabled() && before.fighters.some(fighter => fighter.hp > 0)) {
+        replay.value = before;
+        entranceStartedAt.value = performance.now();
+        const delay = wait(entranceDuration);
+        const cancelEntrance = cancelWait;
+        stopEntrance = () => {
+          entranceStartedAt.value = null;
+          cancelEntrance?.();
+        };
+        await delay;
+        if (cancelled) return;
+        stopEntrance = undefined;
+        entranceStartedAt.value = null;
+      }
+      if (batch.events.length === 0) {
+        const note = batch.logEntries?.at(-1)?.message;
+        if (outgoing && batch.after.status === 'Escaped') record({
+          actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
+          side: outgoing.side, action: 'Le groupe bat en retraite', results: [],
+        });
+        if (outgoing && note) last.value = { actor: outgoing.id, target: outgoing.id, action: 'pass', message: note };
+        replay.value = null;
+        return;
+      }
       replay.value = before;
       for (const [index, event] of batch.events.entries()) {
         const previous = replay.value;
@@ -362,7 +404,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         const impacts = describeImpacts(event);
-        record(journalEvent(event, previous.fighters, label, targetId));
+        record(journalEvent(event, previous.fighters, label, targetId, eventSkillDescription(event, batch)));
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;
           return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
@@ -419,5 +461,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
 
-  return { battle, commands, busy, error, journal, enemyPreview, impactFeedback, poseCue, terminal, apply };
+  return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal, apply };
 }

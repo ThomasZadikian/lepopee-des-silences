@@ -47,7 +47,7 @@ describe('DevToolsTokenGate', () => {
 
   it('shows token as defini when token exists', () => {
     const wrapper = mountComponent(true);
-    expect(wrapper.text()).toContain('defini');
+    expect(wrapper.text()).toContain('défini');
   });
 
   it('shows environment when provided', () => {

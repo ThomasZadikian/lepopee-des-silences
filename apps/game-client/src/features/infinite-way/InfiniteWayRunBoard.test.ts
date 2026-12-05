@@ -7,7 +7,13 @@ import { HALL_ADVANCE_MS } from './hallPerspective';
 
 const update = vi.fn();
 const dispose = vi.fn();
-vi.mock('./hallBoard', () => ({ createHallBoard: () => ({ update, dispose }) }));
+let loseContext: () => void;
+vi.mock('./hallBoard', () => ({
+  createHallBoard: (_host: HTMLElement, _positions: unknown, fallback: () => void) => {
+    loseContext = fallback;
+    return { update, dispose };
+  },
+}));
 
 function node(id: string, type: string, row: number, parents: string[]): NodeDto {
   return { id, type, row, lane: 0, parentNodeIds: parents, riskLevel: 0, rewardProfile: 'standard',
@@ -209,6 +215,28 @@ describe('Infinite Way run board', () => {
     expect(view.get('.graph').element.style.getPropertyValue('--camera-scale')).toBe('1');
     await view.get('.reachable button').trigger('click');
     expect(view.get('.graph').classes()).toContain('advancing');
+    view.unmount();
+  });
+
+  it('keeps soft motes in the SVG fallback only while motion is enabled', async () => {
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    await vi.dynamicImportSettled();
+    expect(view.get('.graph').attributes('data-renderer')).toBe('three');
+    expect(view.find('.comfort-motes').exists()).toBe(false);
+    loseContext();
+    await flushPromises();
+    expect(view.find('.depth-fallback').exists()).toBe(true);
+    expect(view.find('.comfort-motes').exists()).toBe(false); // OS reduced motion
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    const particles = view.get('.comfort-motes');
+    expect(particles.attributes('aria-hidden')).toBe('true');
+    expect(particles.findAll('circle')).toHaveLength(23);
+    await view.setProps({ busy: true });
+    expect(view.find('.comfort-motes').exists()).toBe(false);
+    await view.setProps({ busy: false });
+    expect(view.find('.comfort-motes').exists()).toBe(true);
+    await view.get('.tools button[aria-pressed]').trigger('click');
+    expect(view.find('.comfort-motes').exists()).toBe(false);
     view.unmount();
   });
 

@@ -4,8 +4,8 @@ Roguelite narratif sur navigateur PC, inspiré du Palais de *L’Épopée des si
 
 ## Ce qui est jouable
 
-- **Exploration.** Le Hall propose six premiers choix. Chaque choix déclenche un événement, ouvre deux suites possibles, puis les chemins convergent vers les portes du Catalogue. Survole un nœud ou place le focus dessus pour prévisualiser le trajet. Le jeu sauvegarde le nœud atteint et le cadrage du Hall. Les autres pièces utilisent aussi le graphe, avec une présentation plus simple.
-- **Combat.** Les rencontres se jouent de côté, au tour par tour. Un groupe peut compter jusqu’à quatre alliés ; les rencontres ordinaires tirent d’un à trois ennemis en privilégiant ceux de la pièce. Les rangs Avant, Milieu et Arrière limitent la portée des attaques physiques. Changer de rang coûte l’action du tour. Les choix ennemis sont annoncés, chaque impact s’affiche séparément et le journal identifie sa source.
+- **Exploration.** Le Hall s’étend sur six rangées, dont cinq d’événements et une de sorties. Chaque choix déclenche un événement ; les branches se rejoignent avant les portes du Catalogue. Survole un nœud ou place le focus dessus pour prévisualiser le trajet. Le jeu sauvegarde le nœud atteint et le cadrage du Hall. Les autres pièces utilisent aussi le graphe, avec une présentation plus simple.
+- **Combat.** Les rencontres se jouent de côté, au tour par tour. Un groupe peut compter jusqu’à quatre alliés ; les rencontres ordinaires tirent d’un à trois ennemis en privilégiant ceux de la pièce. Les rangs Avant, Milieu et Arrière limitent la portée des attaques physiques. Changer de rang coûte l’action du tour. Les choix ennemis sont annoncés, chaque impact s’affiche séparément et le journal identifie sa source et affiche la description du sort au survol ou au focus.
 - **Événements et progression.** Les PNJ, marchands, repos, souvenirs, objets, malédictions, récompenses et équipements sont toujours en jeu. Le Catalogue fournit le contenu ; le Game Engine valide les événements et les combats ; Player conserve les comptes, les personnages et la progression durable.
 - **Rendu.** Le décor et les personnages sont générés par code avec Three.js/WebGL 2, avec un repli sans WebGL. Le réglage **Animations** peut désactiver les déplacements visuels et les effets sans masquer les informations utiles.
 
@@ -28,6 +28,8 @@ Le script installe les dépendances, démarre les trois bases PostgreSQL et les 
 | `admin@leds.test` | Administrateur |
 
 Le mot de passe de ces comptes jetables est `local-development-only`. Le MFA doit être configuré lors de la première connexion. Ces comptes ne sont créés qu’en développement. Le lanceur conserve les volumes et les clés locales : ne remplace pas la clé MFA si tu veux retrouver les authentificateurs déjà enrôlés. Pour arrêter la session, lance `.\scripts\dev\stop-dev.ps1`.
+
+Pour les **DevTools**, connecte-toi avec le compte développeur ou administrateur, puis ouvre **Jouer → Île des développeurs**. Le bouton **DevTools** est présent sur le plateau et pendant les combats de l’Île. Au premier accès, colle le jeton local affiché par le script de démarrage. Il est conservé entre deux lancements ; ne le partage pas. Les commandes de test ne s’appliquent qu’à ta sandbox, pas aux traversées normales.
 
 **Sauvegardes.** Une traversée Infinite Way avec le combat de profil reste compatible. La migration clôt les anciennes parties sur grille et les essais de l’Atelier encore ouverts, sans effacer les comptes, les personnages ni les tables de progression. Elle retire les données propres à la grille. Pour revenir à une version sur grille avec les anciennes données, il faut une sauvegarde de la base faite avant migration ; le lanceur ne supprime pas les volumes.
 

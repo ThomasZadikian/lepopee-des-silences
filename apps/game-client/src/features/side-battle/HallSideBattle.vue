@@ -6,7 +6,7 @@ import BattleJournal from './BattleJournal.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
-import { reliefRig } from './poses';
+import { entranceDelay, entranceTravelDuration, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { placeActionMenu, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -38,6 +38,7 @@ if (typeof window !== 'undefined') {
 }
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
 const battle = live.battle;
+const entering = computed(() => live.entranceStartedAt.value !== null);
 const verdict = computed(() => {
   if (live.busy.value) return null;
   if (live.terminal.value === 'Completed') return 'victory';
@@ -223,8 +224,8 @@ function releaseScene() {
   hasScene.value = false;
 }
 
-watch([battle, motionEnabled], ([state, motion]) => {
-  try { scene?.update(state, motion); } catch { releaseScene(); }
+watch([battle, motionEnabled, live.entranceStartedAt], ([state, motion, startedAt]) => {
+  try { scene?.update(state, motion, startedAt); } catch { releaseScene(); }
 });
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
@@ -245,7 +246,7 @@ onMounted(async () => {
     const { createSideBattleScene: makeScene } = await import('./scene');
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; });
-    scene.update(battle.value, motionEnabled.value);
+    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value);
     scene.setUnavailable(unavailableIds.value);
     hasScene.value = true;
   } catch { releaseScene(); }
@@ -259,7 +260,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict"
+  <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
     <div class="stage" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
@@ -284,8 +285,10 @@ onBeforeUnmount(() => {
       <template v-if="!hasScene">
         <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: livePose?.actor === fighter.id && ['strike', 'enemy'].includes(livePose.action),
             'live-recoiling': liveDamageTargets.includes(fighter.id),
+            arriving: entering && fighter.hp,
             gesturing: livePose?.actor === fighter.id && ['cover', 'interrupt'].includes(livePose.action) }]"
-          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%` }"
+          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%`,
+            '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
           :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
           <template v-if="profileDesigns[fighter.figure]">
@@ -318,12 +321,12 @@ onBeforeUnmount(() => {
           :class="{ aiming: hovered === fighter.id }" :style="targetStyle(fighter.id)"
           @pointerenter="hovered = fighter.id" @pointerleave="hovered = null"
           @click="targetOnStage(fighter.id)" />
-        <span v-if="actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
+        <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
           :class="{ 'enemy-light': fighter.side === 'enemy' }" :style="targetStyle(fighter.id)" aria-hidden="true" />
-        <span v-if="actor?.id === fighter.id && points[fighter.id]" class="turn-light"
+        <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
-        <div v-if="points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
+        <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
           <span v-if="hovered === fighter.id && targetPreviews.has(fighter.id)" class="target-glance"
@@ -338,7 +341,7 @@ onBeforeUnmount(() => {
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
         </div>
-        <span v-if="fighter.hp && points[fighter.id] && actor?.id === fighter.id"
+        <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
       </template>
       <template v-if="live.impactFeedback.value">
@@ -355,18 +358,19 @@ onBeforeUnmount(() => {
 
     <header class="top">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
-      <div v-if="!verdict" class="order" aria-label="Ordre des tours">
+      <div v-if="!verdict && !entering" class="order" aria-label="Ordre des tours">
         <strong>Round {{ battle.round }}</strong>
         <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
           :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ fighter.side === 'ally' ? '✦' : '❖' }}</b>{{ fighter.name }}</span>
       </div>
       <div v-if="!verdict" class="top-controls">
         <slot name="session" />
+        <slot name="developer-tools" />
         <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
       </div>
     </header>
 
-    <section v-if="actor && !verdict" :key="actor.id" ref="actionBar" class="turn-menu actions"
+    <section v-if="actor && !verdict && !entering" :key="actor.id" ref="actionBar" class="turn-menu actions"
       :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPosition?.align === 'left' }" :style="menuStyle" aria-label="Actions du combat">
       <div class="turn-heading">
         <b aria-hidden="true">{{ actor.side === 'ally' ? '✦' : '❖' }}</b>
@@ -435,7 +439,8 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <div class="hud">
-      <section v-if="!actor && !verdict" ref="actionBar" class="actions">
+      <p v-if="entering" class="entrance-status" role="status">Mise en place du combat…</p>
+      <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
         <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : 'Combat en cours' }}</strong>
         <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
       </section>
@@ -486,7 +491,7 @@ button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; backgr
   font:750 13px/1.2 system-ui; cursor:pointer }
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
-.top-controls { justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
+.top-controls { grid-column:3; grid-row:1; justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
 .rank-lanes,.lane-label { --rank-tint:#b5eee7 }
@@ -524,6 +529,24 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   border:2px solid var(--cyan); border-radius:50%; box-shadow:0 0 14px #76ffeea9 }
 .silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; overflow:visible; --direction:1 }
 .silhouette.enemy { --direction:-1 }
+.side-battle:not(.still) .silhouette.arriving {
+  animation: formation-arrival var(--entry-duration) cubic-bezier(.36,.03,.38,1) var(--entry-delay) both;
+}
+.side-battle:not(.still) .silhouette.arriving :is(.joint-front,.joint-rear) {
+  animation: formation-steps var(--entry-duration) ease-in-out var(--entry-delay) both;
+}
+.side-battle:not(.still) .silhouette.arriving .joint-rear { animation-direction:reverse; }
+@keyframes formation-arrival {
+  from { translate:calc(var(--direction) * clamp(-180px,-10vw,-90px)) 0; rotate:calc(var(--direction) * -4deg); }
+  to { translate:0 0; rotate:0deg; }
+}
+@keyframes formation-steps {
+  0%,100% { rotate:0deg; } 22% { rotate:-8deg; } 45% { rotate:11deg; } 68% { rotate:-9deg; } 84% { rotate:5deg; }
+}
+.entrance-status {
+  width:max-content; max-width:100%; margin:0 0 6px; padding:6px 12px; color:#ffe7aa;
+  background:#09293be8; border:1px solid #6bd8c979; border-radius:7px;
+}
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
 .side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 2.8s ease-in-out infinite }
@@ -555,6 +578,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .side-battle:not(.still) .live-impact { animation:live-impact-rise 620ms ease-out both }
 @keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
 .hud { bottom:clamp(28px,5.2vh,52px); right:auto; width:min(440px,calc(100% - 32px),39vw) }
+.hud:has(.journal-tooltip) { z-index:6 }
 .side-battle[data-result] .hud { z-index:7 }
 .hud .actions { margin-bottom:6px }
 .actions>strong { display:block; margin-bottom:5px; color:var(--gold); font-weight:850 }
@@ -637,6 +661,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 footer { bottom:15px; color:#bedacf; font-size:11px }
 .still .trajectory-light { animation:none }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
-@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
+@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.top-controls { grid-column:2 }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
 @media(max-height:630px) { .hud { bottom:28px }.top { top:10px } }
 </style>

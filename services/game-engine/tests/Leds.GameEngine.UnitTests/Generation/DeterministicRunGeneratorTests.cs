@@ -61,7 +61,8 @@ public sealed class DeterministicRunGeneratorTests
         room.CatalogBinding!.DisplayName.Should().Be("Hall d'entrée");
         room.CatalogBinding!.NarrativeText.Should().Be("Un tapis rouge et quatre piliers de marbre.");
         room.AvailableNodes.Should().HaveCount(6);
-        room.TotalNodeCount.Should().Be(15);
+        room.TotalNodeCount.Should().Be(23);
+        room.MaxNodeDepth.Should().Be(5);
     }
 
     [Fact]

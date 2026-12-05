@@ -35,18 +35,19 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
     command({ key: 'item:flask', label: 'Fiole', action: 'cover', quantity: 2, targetIds: [ally], unavailableTargetIds: [] }),
     command({ key: 'skill:sacrifice', label: 'Sacrifice', vitalitySacrifice: 4, requiresVitalityConfirmation: true }),
   ]);
+  const entranceStartedAt = ref<number | null>(null);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, busy, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
+  return { view, battle, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -82,6 +83,52 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('.battle-verdict').exists()).toBe(true);
     await view.get('.journal-toggle').trigger('click');
     expect(view.findAll('.journal-event')).toHaveLength(2);
+    view.unmount();
+  });
+
+  it('shows the combatants taking their positions before revealing the turn menu', async () => {
+    const {view, busy, entranceStartedAt} = liveSetup();
+    busy.value = true;
+    entranceStartedAt.value = 12;
+    await flushPromises();
+    expect(view.get('dialog').attributes('data-entering')).toBe('true');
+    expect(view.get('[role=status]').text()).toContain('Mise en place');
+    expect(view.find('.turn-menu').exists()).toBe(false);
+    expect(view.findAll('.silhouette.arriving')).toHaveLength(3);
+    await view.get('dialog').trigger('keydown', { key: '4' });
+    expect(view.find('.rank-menu').exists()).toBe(false);
+    busy.value = false;
+    entranceStartedAt.value = null;
+    await flushPromises();
+    expect(view.get('.turn-menu').exists()).toBe(true);
+    expect(view.find('.silhouette.arriving').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('shows the spell description on pointer hover and focus without hiding the impact history', async () => {
+    const {view, journal} = liveSetup({ attach: true });
+    journal.value = [
+      { id: 1, actor: 'Sentinelle', side: 'enemy', action: 'Chute de marbre', target: 'Élise',
+        description: 'La Sentinelle abat son poing de pierre.',
+        results: [{ target: 'Élise', effects: [{ text: 'Immunisé', tone: 'note' }] }] },
+      { id: 2, actor: 'Élise', side: 'ally', action: 'Attend', results: [] },
+    ];
+    await flushPromises();
+    const spell = view.get('.journal-spell');
+    expect(spell.text()).toBe('Chute de marbre');
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+    await spell.trigger('pointerenter');
+    expect(view.get('[role=tooltip]').text()).toContain('La Sentinelle abat son poing de pierre.');
+    expect(view.get('.journal-results').text()).toContain('Immunisé');
+    await spell.trigger('pointerleave');
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+    await spell.trigger('focus');
+    const description = document.getElementById(spell.attributes('aria-describedby'));
+    expect(description?.textContent).toBe('La Sentinelle abat son poing de pierre.');
+    expect(view.find('[role=tooltip]').exists()).toBe(true);
+    await spell.trigger('keydown', { key: 'Escape' });
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+    expect(view.findAll('.journal-spell')).toHaveLength(1);
     view.unmount();
   });
 

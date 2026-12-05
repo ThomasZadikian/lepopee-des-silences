@@ -191,6 +191,8 @@ export type TacticalCombatRuntimeDto = {
   enemies: TacticalCombatantRuntimeDto[];
   usableBattleItems: CombatUsableItemDto[];
   usedOnceSkillKeys: string[];
+  /** Optional Catalog text on encounter entry or resume, keyed by skill. */
+  skillDescriptions?: Record<string, string> | null;
   /** Une retraite est possible dans cette rencontre (le rang d’arrière reste requis). */
   canFlee: boolean;
   /** Palier figé à l'ouverture ; il ne baisse pas avec les morts. */

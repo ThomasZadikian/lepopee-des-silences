@@ -25,7 +25,9 @@ public sealed record TacticalCombatRuntimeDto(
     IReadOnlyCollection<CombatUsableItemDto> UsableBattleItems,
     IReadOnlyCollection<string> UsedOnceSkillKeys,
     bool CanFlee,
-    string RiskTier)
+    string RiskTier,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, string>? SkillDescriptions = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,

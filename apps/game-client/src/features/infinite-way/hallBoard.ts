@@ -1,10 +1,11 @@
 import {
   AmbientLight, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   Float32BufferAttribute, FogExp2, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera,
-  Points, PointsMaterial, Scene, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
+  Points, PointsMaterial, Scene, ShaderMaterial, Shape, ShapeGeometry, TorusGeometry, WebGLRenderer,
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 import { createHallProjectionArt } from './hallProjectionArt';
+import { hallMoteSeeds } from './hallMotes';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
@@ -97,10 +98,17 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   arch.moveTo(-0.88, 0); arch.lineTo(-0.88, 0.78);
   arch.absarc(0, 0.78, 0.88, Math.PI, 0, true); arch.lineTo(0.88, 0); arch.closePath();
   const archMesh = track(new ShapeGeometry(arch, 20));
-  const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh; halo?: Mesh }>();
+  const figures = new Set(['majordome', 'marchand', 'veilleur', 'sentinelle', 'viper']);
+  const props = new Map<string, { anchor: Group; sculpture: Group; disk: Mesh; halo?: Mesh;
+    phase: number; isFigure: boolean; detail?: (sway: number, motion: boolean) => void }>();
+  const steamPaint = hall ? new MeshStandardMaterial({
+    color: '#f5ead0', emissive: '#e5c4a4', emissiveIntensity: .35, transparent: true, opacity: .43, depthWrite: false,
+  }) : undefined;
+  if (steamPaint) materials.add(steamPaint);
   for (const pos of positions) {
     if (hall && pos.door) continue;
     const anchor = new Group();
+    anchor.name = pos.id;
     const sculpture = new Group();
     sculpture.rotation.x = hall ? 0.13 : 0.48;
     sculpture.rotation.y = hall ? .12 : -0.29;
@@ -122,6 +130,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       put(sculpture, shape, material, x, y, z, w, h, d);
 
     const asset = pos.asset ?? pos.id;
+    let detail: ((sway: number, motion: boolean) => void) | undefined;
     const figure = hall?.figure(asset);
     if (figure) {
       sculpture.add(figure);
@@ -130,15 +139,45 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       piece(cup, ivory, 0, 0.31, 0, 0.52, 0.37, 0.52);
       piece(cylinder, wood, 0, 0.50, 0, 0.46, 0.018, 0.46);
       piece(ring, brass, 0.28, 0.33, 0, 0.47, 0.56, 0.56);
+      if (steamPaint) {
+        const steam = [-.10, .05].map((x, i) => {
+          const vapor = piece(cylinder, steamPaint, x, .61 + i * .12, 0, .037, .12, .031);
+          vapor.name = `vapeur-${i}`;
+          return vapor;
+        });
+        detail = (sway, motion) => steam.forEach((vapor, i) => {
+          vapor.visible = motion;
+          vapor.position.y = .63 + i * .12 + .06 * sway;
+          vapor.rotation.z = .1 + (i ? .32 : -.32) * sway;
+        });
+      }
     } else if (asset === 'registre') {
       const left = piece(box, ivory, -0.22, 0.23, 0, 0.47, 0.19, 0.65);
       const right = piece(box, ivory, 0.22, 0.23, 0, 0.47, 0.19, 0.65);
       left.rotation.z = -0.20; right.rotation.z = 0.20;
       piece(box, velvet, 0, 0.09, 0, 1.00, 0.13, 0.69);
       piece(box, brass, 0.08, 0.30, 0.05, 0.07, 0.04, 0.54);
+      if (hall) {
+        const binding = new Group();
+        binding.name = 'page';
+        binding.position.set(0, .35, 0);
+        sculpture.add(binding);
+        put(binding, box, ivory, .16, 0, -.01, .31, .018, .49);
+        detail = (sway, motion) => { binding.rotation.z = motion ? .21 + (sway + 1) * .28 : .21; };
+      }
     } else if (asset === 'salon') {
       piece(box, wood, 0, 0.27, 0, 0.86, 0.40, 0.49);
-      piece(box, brass, 0, 0.51, 0, 0.93, 0.16, 0.55);
+      if (hall) {
+        const hinge = new Group();
+        hinge.name = 'couvercle';
+        hinge.position.set(0, .44, -.25);
+        sculpture.add(hinge);
+        put(hinge, box, brass, 0, .06, .25, .93, .12, .55);
+        put(hinge, box, lit, 0, .13, .25, .78, .025, .48);
+        detail = (sway, motion) => { hinge.rotation.x = motion ? -.09 - (1 + sway) * .08 : -.09; };
+      } else {
+        piece(box, brass, 0, 0.51, 0, 0.93, 0.16, 0.55);
+      }
       piece(box, ivory, 0, 0.34, 0.27, 0.17, 0.20, 0.06);
     } else if (asset === 'tapis') {
       const rug = piece(box, carpet, 0, 0.17, 0, 0.88, 0.13, 0.70);
@@ -157,17 +196,61 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       piece(box, ivory, 0, 0.07, 0.07, 0.93, 0.15, 0.19);
     }
     if (hall) applyCelLighting(anchor);
-    props.set(pos.id, { anchor, sculpture, disk, halo });
+    const phase = [...pos.id].reduce((hash, char) => (Math.imul(31, hash) + char.charCodeAt(0)) | 0, 0);
+    props.set(pos.id, { anchor, sculpture, disk, halo, detail, isFigure: figures.has(asset), phase: (phase >>> 0) % 628 / 100 });
   }
 
 
   const dust = track(new BufferGeometry());
   const cloud: number[] = [];
-  for (let i = 0; i < 80; i++) {
-    cloud.push(Math.sin(i * 35.6), Math.sin(i * 24.7) * 4.65, -0.6 + Math.cos(i * 32.2) * 0.55);
+  let moteMaterial: ShaderMaterial | undefined;
+  if (hall) {
+    // A single points draw; the GPU supplies soft edges, independent slow
+    // phases and drift without changing or reallocating geometry each frame.
+    const appearance: number[] = [], colors: number[] = [];
+    for (const mote of hallMoteSeeds(42)) {
+      cloud.push(mote.x / 50 - 1, (1 - mote.y / 50) * 5, -.60);
+      appearance.push(mote.delay, mote.period, mote.radius);
+      colors.push(...new Color(mote.color).toArray());
+    }
+    dust.setAttribute('appearance', new Float32BufferAttribute(appearance, 3));
+    dust.setAttribute('moteColor', new Float32BufferAttribute(colors, 3));
+    moteMaterial = new ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { seconds: { value: 0 }, pixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) } },
+      vertexShader: `
+        uniform float seconds;
+        uniform float pixelRatio;
+        attribute vec3 appearance;
+        attribute vec3 moteColor;
+        varying vec3 tint;
+        varying float breathe;
+        void main() {
+          float phase = (seconds + appearance.x) * (6.283185 / appearance.y);
+          vec3 pos = position + vec3(.024 * cos(phase), .14 * sin(phase), 0.);
+          breathe = .27 + .34 * (.5 + .5 * sin(phase + 2.));
+          tint = moteColor;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.);
+          gl_PointSize = (4. + 2.0 * appearance.z) * pixelRatio;
+        }`,
+      fragmentShader: `
+        varying vec3 tint;
+        varying float breathe;
+        void main() {
+          vec2 offset = gl_PointCoord - .5;
+          float d = dot(offset, offset);
+          float haze = exp(-24. * d) * (1. - smoothstep(.16, .25, d));
+          gl_FragColor = vec4(tint, haze * breathe);
+          #include <colorspace_fragment>
+        }`,
+    });
+  } else {
+    for (let i = 0; i < 80; i++) {
+      cloud.push(Math.sin(i * 35.6), Math.sin(i * 24.7) * 4.65, -0.6 + Math.cos(i * 32.2) * 0.55);
+    }
   }
   dust.setAttribute('position', new Float32BufferAttribute(cloud, 3));
-  const dustMat = new PointsMaterial({ color: '#f5cb92', size: 0.034, transparent: true, opacity: 0.5 });
+  const dustMat = moteMaterial ?? new PointsMaterial({ color: '#f5cb92', size: 0.034, transparent: true, opacity: 0.5 });
   materials.add(dustMat);
   const dustPoints = new Points(dust, dustMat);
   scene.add(dustPoints);
@@ -183,7 +266,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   function draw(time: number) {
     if (lost || !active || suspended) return;
     dustPoints.visible = !reduced;
-    dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * 0.12;
+    if (moteMaterial) moteMaterial.uniforms.seconds!.value = time / 1000;
+    else dustPoints.position.y = reduced ? 0 : Math.sin(time / 3300) * .12;
     for (const [id, prop] of props) {
       const previewed = Boolean(hall && future.has(id));
       const accented = id === focus || id === candidate;
@@ -197,9 +281,19 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
         prop.disk.material = accent;
       }
       prop.disk.visible = visible;
-      const motion = !reduced && accented ? Math.sin(time / 1450) : 0;
-      prop.sculpture.rotation.y = (hall ? .12 : -.29) + motion * .13;
-      if (hall) prop.sculpture.position.y = .12 + (motion + Math.abs(motion)) * .038;
+      if (hall) {
+        const animating = visible && !reduced;
+        const sway = animating ? Math.sin(time / 1480 + prop.phase) : 0;
+        const { isFigure } = prop;
+        const turn = isFigure ? .14 : .035;
+        prop.sculpture.rotation.set(.13 + (isFigure ? sway * .026 : 0),
+          .12 + sway * turn * (accented ? 1 : .58), sway * (isFigure ? .014 : .020));
+        prop.sculpture.position.y = .12 + (accented ? .043 : .023) * sway;
+        prop.detail?.(sway, animating);
+      } else {
+        const sway = !reduced && accented ? Math.sin(time / 1450) : 0;
+        prop.sculpture.rotation.y = -.29 + sway * .13;
+      }
     }
     hall?.render(renderer, time, !reduced);
     renderer.render(scene, camera);
