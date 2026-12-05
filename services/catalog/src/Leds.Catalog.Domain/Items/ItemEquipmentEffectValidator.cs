@@ -28,7 +28,8 @@ public static class ItemEquipmentEffectValidator
         "deny-palace-law",
         "reputation-gain-plus-ten",
         "himlit-protection",
-        "infinite-chalice"
+        "infinite-chalice",
+        "neutral-basic-attack"
     };
 
     public static void Validate(string itemKey, IEnumerable<ItemEquipmentEffect> effects)

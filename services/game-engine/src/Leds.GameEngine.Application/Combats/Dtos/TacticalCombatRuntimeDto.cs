@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
 
@@ -61,6 +62,8 @@ public sealed record TacticalCombatRuntimeDto(
         var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
         runtime = runtime with
         {
+            EffectiveAttackRegister = combat.HasNeutralBasicAttack(combatant)
+                ? EmotionalType.Neutral.ToString().ToLowerInvariant() : runtime.EffectiveAttackRegister,
             Skills = [.. runtime.Skills.Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
         };
 
@@ -75,8 +78,14 @@ public sealed record TacticalCombatRuntimeDto(
     private static CombatantSkillRuntimeDto ProjectSkill(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
-        if (!IsSkillAvailable(combat, actor, skill))
+        if (actor.IsDefeated || combat.Status != CombatStatus.Active
+            || (combat.ActiveCombatantId == actor.Id.Value && combat.TurnStateOf(actor.Id.Value).HasActed)
+            || combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)
             return dto with { LegalTargetIds = [] };
+
+        var restriction = SkillRestriction(combat, actor, skill);
+        if (restriction is not null)
+            return dto with { LegalTargetIds = [], UnavailableReason = restriction };
 
         var targets = SideBattleTargeting.LegalCenters(combat, actor, skill).ToArray();
         // Only the active allied actor's predictions are used. Don't inflate every
@@ -115,20 +124,18 @@ public sealed record TacticalCombatRuntimeDto(
         };
     }
 
-    private static bool IsSkillAvailable(TacticalCombat combat, Combatant actor, CombatantSkill skill)
+    private static string? SkillRestriction(TacticalCombat combat, Combatant actor, CombatantSkill skill)
     {
-        if (actor.IsDefeated || combat.Status != CombatStatus.Active
-            || (combat.ActiveCombatantId == actor.Id.Value && combat.TurnStateOf(actor.Id.Value).HasActed)
-            || combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0
-            || string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)
-            || (combat.NextActionRestrictedToBasicAttack
-                && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
+        if (string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
+            return "Loi de l’Oubli Partiel : compétence oubliée pour cet étage.";
 
-        return !combat.TapisPropreEnabled || actor.HasActedThisCombat
-            || !string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase);
+        if (combat.IsAttackBlockedByTapisPropre(actor, skill))
+            return "Loi du Tapis Propre : pas d’attaque au premier tour. Attendre suffit, sans changer de rang.";
+
+        return combat.NextActionRestrictedToBasicAttack
+            && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+            ? "Loi de l’Éloge Funèbre : seule l’attaque de base est disponible."
+            : null;
     }
 
     private static IReadOnlyCollection<Guid> ItemTargets(

@@ -53,6 +53,8 @@ export type CombatantSkillRuntimeDto = {
   /** Unit ids the server accepts as the center of this command in side combat. */
   legalTargetIds?: string[] | null;
   targetPreviews?: TacticalTargetPreviewDto[] | null;
+  /** A combat rule prevents the skill itself; it is not a range restriction. */
+  unavailableReason?: string | null;
 };
 
 export type CombatantRuntimeDto = {

@@ -3,6 +3,8 @@ import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import DevToolsLauncher from './DevToolsLauncher.vue';
 
+vi.mock('./DevToolsPanel.vue', () => ({ __esModule: true, default: { template: '<div />' } }));
+
 it('opens a native dialog, stops combat keyboard shortcuts and returns focus on close', async () => {
   const wrapper = mount(DevToolsLauncher, {
     attachTo: document.body,
@@ -17,6 +19,7 @@ it('opens a native dialog, stops combat keyboard shortcuts and returns focus on 
   wrapper.element.addEventListener('keydown', bubbled);
   expect(control.attributes('aria-controls')).toBe(dialog.element.id);
   await control.trigger('click');
+  await vi.dynamicImportSettled();
   expect(showModal).toHaveBeenCalledOnce();
   expect(control.attributes('aria-expanded')).toBe('true');
   await dialog.trigger('keydown', { key: '1' });

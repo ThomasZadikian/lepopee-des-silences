@@ -55,7 +55,7 @@ function onClosed() {
 .devtools-launcher__trigger:hover, .devtools-launcher__trigger:focus-visible { background: #422b20; }
 .devtools-launcher__dialog {
   margin: 14px 14px auto auto;
-  width: min(390px, calc(100vw - 28px));
+  width: min(820px, calc(100vw - 28px));
   max-height: calc(100dvh - 28px);
   padding: 0;
   border: 0;
@@ -68,6 +68,7 @@ function onClosed() {
   inset: auto;
   width: auto;
   max-height: none;
+  overflow: visible;
   box-sizing: border-box;
 }
 </style>

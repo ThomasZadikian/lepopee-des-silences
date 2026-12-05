@@ -26,6 +26,7 @@ export type LiveCommand = {
   unavailableTargetIds: string[];
   targetPreviews?: TacticalTargetPreviewDto[] | null;
   disabled: boolean;
+  unavailableReason?: string;
   manaCost?: number;
   chargeCost?: number;
   quantity?: number;
@@ -119,13 +120,15 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
   const damage = skill.skillType === 'Damage';
   const description = describeSkill(skill, catalogDescription(combat, skill.key), manaCost, cooldown);
+  const unavailableReason = skill.unavailableReason ?? undefined;
   return {
     key: `skill:${skill.key}`, label: skill.displayName, description: description ?? skill.displayName,
     action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
       : damage ? 'strike' : 'interrupt',
     needsTarget, targetIds, targetPreviews: skill.targetPreviews,
-    unavailableTargetIds: needsTarget ? candidates.filter(id => !targetIds.includes(id)) : [],
-    disabled: actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
+    unavailableTargetIds: needsTarget && !unavailableReason ? candidates.filter(id => !targetIds.includes(id)) : [],
+    unavailableReason,
+    disabled: Boolean(unavailableReason) || actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
       || actor.combatant.charge < skill.chargeCost || (!needsTarget && !targetIds.length),
     manaCost, chargeCost: skill.chargeCost, requiresVitalityConfirmation: vitalitySacrifice > 0, vitalitySacrifice,
   };

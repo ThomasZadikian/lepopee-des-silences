@@ -91,6 +91,99 @@ public sealed partial class SideBattleTests
         weak.Guard.Should().Be(4);
     }
 
+    [Fact]
+    public async Task TapisPropreBlocksOnlyFirstActivationEvenWhenTheFrontFighterPassesWithoutMoving()
+    {
+        var strike = Skill("skill.basic.strike", "Physical");
+        var hero = Ally("hero", "Hero", "Fighter", 60, [strike], speed: 20);
+        var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, [strike], speed: 5);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(hero, SideBattleRank.Front)], [(enemy, SideBattleRank.Back)], run: run, tapisPropreEnabled: true);
+        var repo = RepositoryWith(run);
+        var effects = new Mock<ICombatSkillEffectResolver>(MockBehavior.Strict);
+        effects.Setup(resolver => resolver.Resolve(combat, hero, strike,
+                It.Is<IReadOnlyCollection<Combatant>>(targets => targets.Count == 1 && targets.Single() == enemy)))
+            .Returns(new CombatSkillEffectResolution([]));
+        var skillHandler = new UseTacticalSkillCommandHandler(repo, effects.Object,
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
+        var endTurn = new EndTacticalTurnCommandHandler(repo,
+            new TacticalEnemyTurnDriver(effects.Object, Mock.Of<IClock>(), []),
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>());
+
+        // The foe would be in reach from Front. The first-turn law is a distinct block.
+        var openingSkill = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().Combatant.Skills.Single();
+        openingSkill.LegalTargetIds.Should().BeEmpty();
+        openingSkill.UnavailableReason.Should().Contain("Loi du Tapis Propre");
+        await FluentActions.Awaiting(() => skillHandler.Handle(
+            new(run.Id.Value, strike.Key, enemy.Id.Value, ActorId: hero.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>().WithMessage("*Loi du Tapis Propre*");
+
+        var resumed = await endTurn.Handle(new(run.Id.Value, hero.Id.Value), default);
+        resumed.Combat.ActiveCombatantId.Should().Be(hero.Id.Value);
+        resumed.Combat.Allies.Single().Rank.Should().Be("front");
+        var resumedSkill = resumed.Combat.Allies.Single().Combatant.Skills.Single();
+        resumedSkill.UnavailableReason.Should().BeNull();
+        resumedSkill.LegalTargetIds.Should().Equal(enemy.Id.Value);
+        hero.HasActedThisCombat.Should().BeFalse("waiting ends an activation, it does not perform an action");
+
+        var landed = await skillHandler.Handle(new(run.Id.Value, strike.Key, enemy.Id.Value, ActorId: hero.Id.Value), default);
+        landed.Events.Should().ContainSingle().Which.SkillKey.Should().Be(strike.Key);
+        effects.VerifyAll();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void StarterWeaponNeutralityIsPersistedAndOnlyAffectsTheBasicAttack(
+        bool hasStarterWeapon, bool applyOffensiveOverride)
+    {
+        var strike = Skill("skill.basic.strike", "Physical");
+        var other = Skill("test.other", "Physical");
+        var ally = Combatant.Create(CombatantId.New(), "hero", "Hero", CombatantSide.Player,
+            "Fighter", 50, 50, 0, 0, 10, 0, [strike, other], speed: 20,
+            naturalEmotionalType: EmotionalType.Memoire);
+        ally.ApplyEquipmentCombatModifiers(hitChanceBonusPercent: 10, 0, 0);
+        if (applyOffensiveOverride)
+            ally.ApplyAttackTypeOverride(EmotionalType.Memoire);
+        var enemy = Combatant.CreateEnemy("sentinelle", "Sentinelle", "Guard", 25, speed: 5,
+            naturalEmotionalType: EmotionalType.Silence);
+        var equipment = hasStarterWeapon
+            ? new Dictionary<Guid, IReadOnlyCollection<string>>
+            {
+                [ally.Id.Value] = ["item.starter.porteur.weapon", "behavior:neutral-basic-attack|item.starter.porteur.weapon"],
+            }
+            : null;
+        var fight = Make([(ally, SideBattleRank.Front)], [(enemy, SideBattleRank.Back)], equippedItemKeys: equipment);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(
+            TacticalCombatPersistenceMapper.ToEntity(fight, fight.RunId.Value),
+            TestEmotionalAffinityMatrix.Create());
+        var restoredAlly = restored.Allies.Single();
+        var restoredEnemy = restored.Enemies.Single();
+        var projected = TacticalCombatRuntimeDto.FromDomain(restored).Allies.Single().Combatant;
+        var isNeutral = hasStarterWeapon && !applyOffensiveOverride;
+        projected.EffectiveAttackRegister.Should().Be(isNeutral ? "neutral" : "memoire");
+        var attack = projected.Skills.Single(s => s.Key == strike.Key);
+        attack.Category.Should().Be("Physical");
+        var preview = attack.TargetPreviews!.Single();
+        var otherPreview = projected.Skills.Single(s => s.Key == other.Key).TargetPreviews!.Single();
+        otherPreview.Effectiveness.Should().Be("Immune");
+        var before = restoredEnemy.CurrentVitality;
+        new CombatSkillEffectResolver().Resolve(restored, restoredAlly, strike, [restoredEnemy]);
+        if (isNeutral)
+        {
+            preview.Effectiveness.Should().NotBe("Immune");
+            preview.Amount.Should().BeGreaterThan(0);
+            restoredEnemy.CurrentVitality.Should().BeLessThan(before);
+        }
+        else
+        {
+            preview.Effectiveness.Should().Be("Immune");
+            preview.Amount.Should().Be(0);
+            restoredEnemy.CurrentVitality.Should().Be(before);
+        }
+    }
+
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 12)]
@@ -386,14 +479,16 @@ public sealed partial class SideBattleTests
     private static TacticalCombat Make(
         (Combatant Actor, SideBattleRank Rank)[] allies,
         (Combatant Actor, SideBattleRank Rank)[] enemies, bool canFlee = false, Run? run = null,
-        bool healingBlocked = false)
+        bool healingBlocked = false, bool tapisPropreEnabled = false,
+        IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null)
     {
         var combat = TacticalCombat.Create(
             CombatId.New(), run?.Id ?? RunId.New(), run?.CurrentRoom.Id ?? RoomId.New(),
             run?.CurrentRoom.CurrentSelectedNode?.Id ?? run?.CurrentRoom.Nodes.First().Id ?? NodeId.New(),
             [.. allies.Select((tuple, slot) => (tuple.Actor, new SideBattlePosition(tuple.Rank, slot)))],
             [.. enemies.Select((tuple, slot) => (tuple.Actor, new SideBattlePosition(tuple.Rank, slot)))],
-            DateTime.UtcNow, healingBlocked: healingBlocked, canFlee: canFlee, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+            DateTime.UtcNow, healingBlocked: healingBlocked, tapisPropreEnabled: tapisPropreEnabled,
+            canFlee: canFlee, equippedItemKeys: equippedItemKeys, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         run?.StartTacticalCombat(combat);
         return combat;
     }

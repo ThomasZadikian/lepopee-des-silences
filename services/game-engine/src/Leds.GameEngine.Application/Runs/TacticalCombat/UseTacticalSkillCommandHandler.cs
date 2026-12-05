@@ -82,9 +82,7 @@ public sealed class UseTacticalSkillCommandHandler
                 $"Loi de l’Oubli Partiel : « {skill.DisplayName} » est oubliée pour cet étage.");
         }
 
-        if (combat.TapisPropreEnabled
-            && !actor.HasActedThisCombat
-            && string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase))
+        if (combat.IsAttackBlockedByTapisPropre(actor, skill))
         {
             throw new ConflictException(
                 "Loi du Tapis Propre : la première activation ne peut pas être une attaque.");

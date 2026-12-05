@@ -54,16 +54,16 @@ type WindowKey =
   | 'sorts' | 'objets' | 'run' | 'compagnons'
   | 'salle' | 'lois' | 'malediction' | 'psyche' | 'combat';
 
-const entries: { key: WindowKey; label: string; code: string }[] = [
-  { key: 'sorts', label: 'Sorts', code: 'SO' },
-  { key: 'objets', label: 'Objets', code: 'OB' },
-  { key: 'run', label: 'Run', code: 'RN' },
-  { key: 'compagnons', label: 'Compagnons', code: 'CP' },
-  { key: 'salle', label: 'Salle', code: 'SA' },
-  { key: 'lois', label: 'Lois', code: 'LO' },
-  { key: 'malediction', label: 'Malédictions', code: 'MA' },
-  { key: 'psyche', label: 'Psyché', code: 'PS' },
-  { key: 'combat', label: 'Combat', code: 'CO' },
+const entries: { key: WindowKey; label: string }[] = [
+  { key: 'sorts', label: 'Sorts' },
+  { key: 'objets', label: 'Objets' },
+  { key: 'run', label: 'Run' },
+  { key: 'compagnons', label: 'Compagnons' },
+  { key: 'salle', label: 'Salle' },
+  { key: 'lois', label: 'Lois' },
+  { key: 'malediction', label: 'Malédictions' },
+  { key: 'psyche', label: 'Psyché' },
+  { key: 'combat', label: 'Combat' },
 ];
 
 const activeWindow = ref<WindowKey | null>(null);
@@ -81,7 +81,7 @@ const activeWindow = ref<WindowKey | null>(null);
       :aria-expanded="activeWindow === entry.key"
       @click="activeWindow = activeWindow === entry.key ? null : entry.key"
     >
-      {{ entry.code }}
+      {{ entry.label }}
     </button>
   </nav>
 

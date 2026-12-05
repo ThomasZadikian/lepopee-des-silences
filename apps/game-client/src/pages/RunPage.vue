@@ -147,6 +147,9 @@ useClickOutside(drawersEl, () => uiStore.closeAll(), {
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));
 const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.value);
+const developerSandboxId = computed(() =>
+  devToolsEnabled && runStore.currentRun?.mode === 'DeveloperSandbox' ? runStore.currentRun.id : null,
+);
 const eventOutcomeOverlaySize = computed(() =>
   runStore.lastOutcome?.resolutionKind === 'TradeOffered' ? 'wide' : 'card',
 );
@@ -219,8 +222,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
 <template>
   <GameShellLayout
-    :hide-top-bar="isCombatPhase"
-    :hide-session-menu="isCombatPhase && !!tacticalCombatStore.combat"
+    :hide-session-menu="!!runStore.currentRoom && (isMapPhase || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
       <RoomClimateEffects v-if="graphMotion" :climate="activeRoomClimate" />
@@ -254,6 +256,10 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
+              <template #session-controls v-if="isMapPhase">
+                <DevToolsLauncher v-if="developerSandboxId" :run-id="developerSandboxId" />
+                <SessionMenu inline />
+              </template>
               <template #room-decor>
                 <HallSconcesControl
                   v-if="runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY && isMapPhase"
@@ -471,10 +477,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         >
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
-            <DevToolsLauncher
-              v-if="devToolsEnabled && runStore.currentRun.mode === 'DeveloperSandbox'"
-              :run-id="runStore.currentRun.id"
-            />
+            <DevToolsLauncher v-if="developerSandboxId" :run-id="developerSandboxId" />
           </template>
           <template #room-decor="{ busy }">
             <HallSconcesControl

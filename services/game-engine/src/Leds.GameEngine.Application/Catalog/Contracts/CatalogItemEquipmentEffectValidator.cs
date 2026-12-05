@@ -28,7 +28,7 @@ public static class CatalogItemEquipmentEffectValidator
         "tactical-extend-periodic-duration", "tactical-temporal-slow",
         "tactical-mind-control", "known-forge-skill-awards-eight-points",
         "run-journal", "deny-palace-law", "reputation-gain-plus-ten",
-        "himlit-protection", "infinite-chalice"
+        "himlit-protection", "infinite-chalice", "neutral-basic-attack"
     };
 
     public static void Validate(string itemKey, IEnumerable<CatalogItemEquipmentEffect> effects)

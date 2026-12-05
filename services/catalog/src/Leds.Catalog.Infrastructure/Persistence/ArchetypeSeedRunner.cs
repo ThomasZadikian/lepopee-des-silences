@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Leds.Catalog.Application.Archetypes;
+using Leds.Catalog.Domain.Items;
 using Leds.Catalog.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,8 +11,10 @@ public sealed partial class CatalogSeedRunner
     private async Task SeedArchetypesAsync(CancellationToken cancellationToken)
     {
         await UpsertItemAsync(
-            "item.starter.porteur.weapon", "Lame du Porteur", "Arme initiale du Porteur.",
+            "item.starter.porteur.weapon", "Lame du Porteur",
+            "Arme initiale du Porteur. Son attaque de base est de registre neutre.",
             "Weapon", "Arme", "Common", "Permanent", false, 0, cancellationToken,
+            equipmentEffects: [new ItemEquipmentEffect(ItemEquipmentEffectKind.RuntimeBehavior, BehaviorCode: "neutral-basic-attack")],
             allowedSlots: ["MainWeapon"], proficiencyTags: ["light-weapon"]);
         await UpsertItemAsync(
             "item.starter.porteur.cape", "Cape du Porteur", "Cape initiale du Porteur.",

@@ -115,6 +115,10 @@ public sealed class TacticalCombat : ICombatContext
         && keys.Any(key => key.Equals($"behavior:{behaviorCode}", StringComparison.OrdinalIgnoreCase)
             || key.StartsWith($"behavior:{behaviorCode}|", StringComparison.OrdinalIgnoreCase));
 
+    // A temporary offensive register override still takes priority over the weapon's default.
+    public bool HasNeutralBasicAttack(Combatant actor) =>
+        actor.AttackTypeOverride is null && HasEquipmentBehavior(actor.Id.Value, "neutral-basic-attack");
+
     public bool TryGetEquipmentBehaviorSource(
         Guid combatantId,
         string behaviorCode,
@@ -508,6 +512,13 @@ public sealed class TacticalCombat : ICombatContext
     }
 
     public SideBattleRank RankOf(Combatant combatant) => PositionOf(combatant.Id.Value).Rank;
+
+    // Passing a turn still ends that activation. This law must not require a
+    // change of rank (or a support skill) before it ever lets the actor attack.
+    public bool IsAttackBlockedByTapisPropre(Combatant actor, CombatantSkill skill) =>
+        TapisPropreEnabled
+        && _activationCounts.GetValueOrDefault(actor.Id.Value) <= 1
+        && string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase);
 
     public void MoveActiveCombatantToRank(SideBattleRank rank)
     {

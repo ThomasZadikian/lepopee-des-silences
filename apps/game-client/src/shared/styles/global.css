@@ -331,30 +331,6 @@ button {
 .es-danger { color: var(--danger-dim); }
 .es-dim    { color: var(--ink-3); }
 
-/* ── runbar ── */
-.es-runbar {
-  display: flex; align-items: stretch; height: 62px; position: relative;
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--panel-2), var(--bg-2));
-  box-shadow: 0 12px 28px -18px oklch(0.10 0.03 60 / 0.7);
-}
-.es-runbar::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
-  background: var(--line);
-}
-.es-seg {
-  display: flex; flex-direction: column; justify-content: center; gap: 3px;
-  padding: 0 22px; border-right: 1px solid var(--line-soft);
-}
-.es-seg__k {
-  font-family: var(--font-caps); font-size: 10px; letter-spacing: 0.22em;
-  text-transform: uppercase; color: var(--ink-4);
-}
-.es-seg__v {
-  font-family: var(--font-mono); font-size: 14px; font-weight: 500; color: var(--ink);
-}
-.es-seg--grow { flex: 1; border-right: none; }
-
 /* ── Elise (note marginale lavée) ── */
 .es-elise {
   position: relative; padding: 16px 20px 16px 22px; border-radius: 4px;

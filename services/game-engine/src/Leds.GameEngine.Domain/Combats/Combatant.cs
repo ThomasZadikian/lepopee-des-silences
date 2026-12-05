@@ -76,11 +76,8 @@ public sealed class Combatant
     public CombatantStatus Status { get; private set; }
 
     /// <summary>
-    /// "Loi du Tapis Propre" (law.tapis-propre): true once this combatant has taken
-    /// any action (of any kind) in the current combat. A first turn spent on movement,
-    /// buff or heal still counts as "having acted" —
-    /// only a Damage-type skill is gated while this is false (see
-    /// CombatSkillActionValidator).
+    /// True once this combatant has performed an action in the current combat;
+    /// used by the Loi des Présentations to announce the first enemy skill.
     /// </summary>
     public bool HasActedThisCombat { get; private set; }
 

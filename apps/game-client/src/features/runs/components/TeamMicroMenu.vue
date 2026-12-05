@@ -5,8 +5,6 @@ import PageOverlayModal from '../../../shared/components/PageOverlayModal.vue';
 import TeamHubPage from '../../../pages/TeamHubPage.vue';
 import { useRunStore } from '../stores/runStore';
 import { useGameUiStore } from '../../../shared/stores/useGameUiStore';
-import { isDevToolsEnabled } from '../../devtools/utils/isDevToolsEnabled';
-import DevToolsLauncher from '../../devtools/components/DevToolsLauncher.vue';
 
 type MenuKey = 'equipe' | 'statistiques' | 'grimoire' | 'equipement' | 'besace';
 
@@ -23,7 +21,6 @@ const entries: { key: MenuKey; label: string; icon: string }[] = [
 const activeModal = ref<MenuKey | null>(null);
 
 const runStore = useRunStore();
-const devToolsEnabled = isDevToolsEnabled();
 
 // "Équipe" above opens the persistent character sheet (TeamHubPage — base stats, loadout).
 // This opens the run's own live vitals (current HP/mana/guard, active modifiers —
@@ -59,11 +56,6 @@ const isExploring = computed(() => runStore.gameplayPhase !== 'Combat');
     >
       <SigilIcon :kind="entry.icon" :size="20" />
     </button>
-
-    <DevToolsLauncher
-      v-if="devToolsEnabled && runStore.currentRun?.mode === 'DeveloperSandbox'"
-      :run-id="runStore.currentRun.id"
-    />
   </nav>
 
   <Teleport to="body">

@@ -53,6 +53,9 @@ const selectedLive = computed(() => live.commands.value.find(command => command.
 const liveItems = computed(() => live.commands.value.filter(command => command.key.startsWith('item:')) ?? []);
 const visibleLiveCommands = computed(() => live.commands.value.filter(command => showItems.value
   ? command.key.startsWith('item:') : !command.key.startsWith('item:')) ?? []);
+const liveRestrictions = computed(() => [...new Set(
+  visibleLiveCommands.value.flatMap(command => command.unavailableReason ? [command.unavailableReason] : []),
+)]);
 const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
 const liveDamageTargets = computed(() => live.impactFeedback.value?.targets
@@ -408,7 +411,7 @@ onBeforeUnmount(() => {
           <div v-for="command in visibleLiveCommands" :key="command.key" class="command-row">
             <button type="button" :disabled="command.disabled || live.busy.value"
               :aria-expanded="command.needsTarget || command.key === 'move' ? liveKey === command.key : undefined"
-              :title="command.description" @click="chooseLive(command)">
+              :title="command.unavailableReason ?? command.description" @click="chooseLive(command)">
               {{ command.label }} <small v-if="command.quantity">×{{ command.quantity }}</small>
               <small v-if="command.manaCost">{{ command.manaCost }} M</small>
               <small v-if="command.chargeCost">{{ command.chargeCost }} C</small>
@@ -417,6 +420,7 @@ onBeforeUnmount(() => {
           <button v-if="liveItems.length" type="button" :aria-pressed="showItems" :disabled="live.busy.value"
             @click="showItems = !showItems; liveKey = null">{{ showItems ? '‹ Actions' : 'Objets ›' }}</button>
         </div>
+        <p v-for="restriction in liveRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
         <p v-if="selectedLive" class="action-description">{{ selectedLive.description }}</p>
         <div v-if="liveKey === 'move'" ref="targetBar" class="targets rank-menu" aria-label="Choisir un rang">
           <small>Déplacement · utilise l’action du tour</small>
@@ -638,6 +642,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-buttons,.targets,.enemy-options { display:grid; gap:4px }
 .turn-buttons button,.targets button,.enemy-options li { min-height:28px; text-align:left; padding:4px 7px; border-radius:3px 7px 3px 3px }
 .action-description { margin:6px 0 2px; color:#d5eeea; font-size:11px }
+.skill-restriction { color:var(--gold); max-width:32ch; text-wrap:pretty }
 .live-options { max-height:clamp(110px,22vh,210px); overflow:auto; padding:2px }
 .live-targets { max-height:clamp(105px,25vh,220px); overflow:auto; padding-inline:2px }
 .targets .target-estimate {

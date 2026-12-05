@@ -47,7 +47,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
+  return { view, battle, commands, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -83,6 +83,28 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('.battle-verdict').exists()).toBe(true);
     await view.get('.journal-toggle').trigger('click');
     expect(view.findAll('.journal-event')).toHaveLength(2);
+    view.unmount();
+  });
+
+  it('shows why the initial attacks are blocked without graying out the targets', async () => {
+    const {view, commands} = liveSetup();
+    const reason = 'Loi du Tapis Propre : pas d’attaque au premier tour.';
+    commands.value[0] = command({ disabled: true, targetIds: [], unavailableTargetIds: [], unavailableReason: reason });
+    commands.value[4] = command({ key: 'skill:other', disabled: true, unavailableReason: reason });
+    await flushPromises();
+
+    expect(view.findAll('.skill-restriction')).toHaveLength(1);
+    expect(view.get('.skill-restriction').text()).toBe(reason);
+    expect(buttons(view, 'Assaut').attributes('disabled')).toBeDefined();
+    expect(view.find('.silhouette.unreachable').exists()).toBe(false);
+    await buttons(view, 'Attendre').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('pass', undefined, false);
+
+    commands.value = [command({ targetIds: [front, back], unavailableTargetIds: [] })];
+    await flushPromises();
+    expect(view.find('.skill-restriction').exists()).toBe(false);
+    await buttons(view, 'Assaut').trigger('click');
+    expect(view.findAll('[data-stage-target]')).toHaveLength(2);
     view.unmount();
   });
 

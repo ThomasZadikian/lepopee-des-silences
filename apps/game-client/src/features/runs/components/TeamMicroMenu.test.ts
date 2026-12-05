@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 import TeamMicroMenu from './TeamMicroMenu.vue';
-import { useRunStore } from '../stores/runStore';
-import type { RunDto } from '../types/runTypes';
 
 const teamHubStub = {
   name: 'team-hub-page',
@@ -105,7 +103,7 @@ describe('TeamMicroMenu', () => {
     expect(document.querySelector('.pom-backdrop')).toBeNull();
   });
 
-  it('hides the DevTools entry when devtools are disabled (the default)', () => {
+  it('keeps test controls out of the team management shortcuts', () => {
     const wrapper = mountMenu();
     expect(wrapper.find('button[title="DevTools"]').exists()).toBe(false);
   });
@@ -127,29 +125,5 @@ describe('TeamMicroMenu', () => {
 
     await vitalsButton.trigger('click');
     expect(uiStore.activeDrawer).toBeNull();
-  });
-});
-
-describe('TeamMicroMenu — DevTools sandbox only', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-    vi.stubEnv('DEV', true);
-    vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', 'true');
-  });
-
-  afterEach(() => {
-    document.body.innerHTML = '';
-    vi.unstubAllEnvs();
-  });
-
-  it('only exposes DevTools for the developer sandbox', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'real-run', mode: 'Normal' } as RunDto;
-    const wrapper = mountMenu();
-    expect(wrapper.find('button[title="DevTools"]').exists()).toBe(false);
-
-    store.currentRun = { id: 'sandbox-1', mode: 'DeveloperSandbox' } as RunDto;
-    await wrapper.vm.$nextTick();
-    expect(wrapper.get('button[title="DevTools"]').attributes('aria-haspopup')).toBe('dialog');
   });
 });

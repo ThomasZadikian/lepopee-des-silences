@@ -379,11 +379,6 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return false;
         }
 
-        return !combat.TapisPropreEnabled
-            || actor.HasActedThisCombat
-            || !string.Equals(
-                skill.SkillType,
-                "Damage",
-                StringComparison.OrdinalIgnoreCase);
+        return !combat.IsAttackBlockedByTapisPropre(actor, skill);
     }
 }

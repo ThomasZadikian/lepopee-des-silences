@@ -82,6 +82,17 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(commands.find(c => c.key === 'item:vial')).toMatchObject({ targetIds: ['ally2'] });
   });
 
+  it('does not present a law-blocked attack as enemies out of reach', () => {
+    const snapshot = state();
+    const unavailableReason = 'Loi du Tapis Propre : pas d’attaque au premier tour.';
+    snapshot.allies[0]!.rank = 'front';
+    snapshot.allies[0]!.combatant.skills = [{ ...attack, legalTargetIds: [], unavailableReason }];
+    expect(liveCommands(snapshot).find(command => command.key === 'skill:strike')).toMatchObject({
+      targetIds: [], unavailableTargetIds: [], disabled: true, unavailableReason,
+    });
+    expect(liveCommands(snapshot).find(command => command.key === 'pass')?.disabled).toBe(false);
+  });
+
   it('passes through server targeting estimates without replacing the real impact', () => {
     const snapshot = state();
     const targetPreviews = [{ targetId: 'e1', kind: 'Damage' as const, amount: 3, guardAbsorbed: 2 }];
@@ -267,7 +278,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const saved = state();
-    const pass = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(saved));
+    saved.allies[0]!.rank = 'front';
+    saved.allies[0]!.combatant.skills = [{ ...attack, legalTargetIds: ['e1', 'e2'] }];
+    const strike = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(saved));
+    const move = vi.spyOn(combatApi, 'moveTacticalRank');
     store.setCombat(saved);
     store.playOpening([], saved);
 
@@ -275,13 +289,14 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.entranceStartedAt.value).not.toBeNull();
     expect(ui.enemyPreview.value).toBeNull();
     expect(ui.busy.value).toBe(true);
-    await ui.apply('pass');
-    expect(pass).not.toHaveBeenCalled();
+    await ui.apply('skill:strike', 'e2');
+    expect(strike).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(entranceDuration);
     expect(ui.entranceStartedAt.value).toBeNull();
     expect(ui.busy.value).toBe(false);
-    await ui.apply('pass');
-    expect(pass).toHaveBeenCalledOnce();
+    await ui.apply('skill:strike', 'e2');
+    expect(strike).toHaveBeenCalledExactlyOnceWith('run', 'strike', 'e2', false, 'ally1');
+    expect(move).not.toHaveBeenCalled();
     expect(ui.entranceStartedAt.value).toBeNull();
 
     store.setCombat(saved); // same server snapshot used by reopening a saved active fight

@@ -21,8 +21,8 @@ public sealed class CombatantEntity
     public string Status { get; set; } = string.Empty;
 
     /// <summary>
-    /// "Loi du Tapis Propre": true once this combatant has taken any action (of any
-    /// kind) in the current combat. See Combatant.HasActedThisCombat.
+    /// True once this combatant has performed an action in the current combat.
+    /// See Combatant.HasActedThisCombat.
     /// </summary>
     public bool HasActedThisCombat { get; set; }
 

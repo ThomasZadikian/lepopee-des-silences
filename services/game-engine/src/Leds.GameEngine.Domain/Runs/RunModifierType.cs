@@ -86,8 +86,8 @@ public enum RunModifierType
     PostDeathBasicAttackOnly = 32,
 
     /// <summary>"Loi du Tapis Propre" (law.tapis-propre) — each combatant's (either side)
-    /// first turn of combat cannot be a Damage-type skill; support/buff/debuff/movement
-    /// only. See Combatant.HasActedThisCombat/CombatSkillActionValidator.</summary>
+    /// first activation cannot use a Damage-type skill. See
+    /// <see cref="Combats.Tactical.TacticalCombat.IsAttackBlockedByTapisPropre"/>.</summary>
     TapisPropreEnabled = 33,
 
     /// <summary>"Loi de la Troisième Tasse" (law.troisieme-tasse) — every heal

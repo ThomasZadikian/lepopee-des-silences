@@ -240,7 +240,13 @@ onBeforeUnmount(() => {
 <template>
   <section class="run-way" :class="{ still: !motion, 'hall-way': isHall, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
     <header>
-      <div><p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p><h1>{{ room.catalogName ?? room.theme }}</h1></div>
+      <div>
+        <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
+        <h1>{{ room.catalogName ?? room.theme }}</h1>
+        <span v-if="!room.catalogName && room.catalogNarrative" class="system-notice" role="status">
+          {{ room.catalogNarrative }}
+        </span>
+      </div>
       <div class="tools">
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button type="button" @click="emit('laws')">Lois</button>
@@ -248,6 +254,7 @@ onBeforeUnmount(() => {
         <button v-if="room.groundItems[0]" type="button" :disabled="busy"
           @click="emit('compareLoot', room.groundItems[0].id)">Butin à comparer</button>
         <button type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
+        <slot name="session-controls" />
       </div>
     </header>
     <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
@@ -329,6 +336,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .run-way{--gold:#ffda99;--aqua:#c6ffeb;height:100%;min-height:0;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:7px;padding:8px clamp(14px,3vw,42px) 57px;color:#f5eef9;background:radial-gradient(ellipse at 38% 30%,#3f2a4d,#15101d 81%);font:14px/1.35 system-ui}
 header{display:flex;align-items:end;justify-content:space-between;gap:10px;padding-bottom:7px;border-bottom:1px solid #6e537b}header p{font-size:10px;color:var(--gold);letter-spacing:.18em;text-transform:uppercase;margin:0;font-weight:650}h1{font:clamp(22px,3.8vw,42px)/1.07 Georgia,serif;margin:3px 0 0}
+.system-notice{display:block;color:#ecd1b9;font-size:12px;margin-top:3px}
 .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:end;color:#faddaa}.tools button{background:#33243d;color:#fff4f5;border:1px solid #896a91;border-radius:6px;padding:5px 8px;cursor:pointer}
 .graph{position:relative;overflow:hidden;isolation:isolate;border:1px solid #71567d;border-radius:13px;background:radial-gradient(ellipse at 50% 43%,#654a68,#2a1d36 64%,#171123 100%)}
 .advance-scene{position:absolute;inset:0}

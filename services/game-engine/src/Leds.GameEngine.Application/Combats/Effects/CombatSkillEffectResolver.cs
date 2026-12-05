@@ -513,7 +513,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         IReadOnlyCollection<Combatant> targets,
         List<CombatLogEntryDto> logEntries)
     {
-        var attackType = _typeProfileProvider.ResolveAttackType(actor, skill);
+        var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
         var critChance = Math.Min(
@@ -795,6 +795,17 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         return Math.Clamp(multiplier, 0.25, 3.0);
     }
 
+    private static EmotionalType ResolveSkillAttackType(
+        ICombatantTypeProfileProvider typeProfileProvider, ICombatContext combat, Combatant actor, CombatantSkill skill)
+    {
+        if (combat is TacticalCombat tactical
+            && string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+            && tactical.HasNeutralBasicAttack(actor))
+            return EmotionalType.Neutral;
+
+        return typeProfileProvider.ResolveAttackType(actor, skill);
+    }
+
     internal static TacticalTargetPreviewDto? PreviewTarget(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
     {
@@ -813,7 +824,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             return new(target.Id.Value, "Heal", Math.Clamp(healing, 0, target.MaxVitality - target.CurrentVitality));
         }
 
-        var attackType = PreviewTypeProfile.ResolveAttackType(actor, skill);
+        var attackType = ResolveSkillAttackType(PreviewTypeProfile, combat, actor, skill);
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
         // Normal landed hit at the middle of the variation band. No hit/crit/variation
         // seed is evaluated, and no law counter or once-per-combat effect is consumed.

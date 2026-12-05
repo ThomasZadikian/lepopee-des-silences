@@ -34,7 +34,8 @@ public sealed class ItemEquipmentEffectValidatorTests
             new(ItemEquipmentEffectKind.AffinityMultiplierPercent, Amount: -10,
                 AffinityRegister: EmotionalRegister.Rupture,
                 DurationActivations: 2),
-            new(ItemEquipmentEffectKind.RuntimeBehavior, BehaviorCode: "reflect-first-melee-hit")
+            new(ItemEquipmentEffectKind.RuntimeBehavior, BehaviorCode: "reflect-first-melee-hit"),
+            new(ItemEquipmentEffectKind.RuntimeBehavior, BehaviorCode: "neutral-basic-attack")
         };
 
         var act = () => ItemEquipmentEffectValidator.Validate("item.test", effects);
