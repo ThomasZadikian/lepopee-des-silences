@@ -1,9 +1,8 @@
 :root {
   color-scheme: dark;
 
-  /* ── "Le Palais respire" — direction unique, voir docs/design/direction-visuelle-palais-respire.md ──
-     Noir froid + un seul accent pastel (mint). Remplace l'ancien système multi-teintes
-     (or/givre/sang/sève, PalaceAtmosphere) sur tous les écrans migrés. */
+  /* Base sombre des scènes et des composants. Les menus Carnet surchargent ces
+     variables par surface dans carnet.css (docs/reference/regles-de-design.md). */
   --void: #0c0d12;
   --bg: #0c0d12;
   --bg-2: #0e0f14;

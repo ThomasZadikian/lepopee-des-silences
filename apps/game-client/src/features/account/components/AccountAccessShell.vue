@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GAME_TITLE } from '../../../shared/config/branding';
 import CarnetSpread from '../../../shared/components/CarnetSpread.vue';
 import LivingWalls from '../../../shared/components/LivingWalls.vue';
 
@@ -15,7 +16,7 @@ defineProps<{
     <LivingWalls veins motes />
 
     <section class="account-shell__content" :class="{ 'account-shell__content--narrow': narrow }">
-      <CarnetSpread kicker="Carnet du Pèlerin" :title="kicker || 'Le Palais'" description="L’Épopée des Silences">
+      <CarnetSpread kicker="Carnet du Pèlerin" :title="kicker || 'Le Palais'" :description="GAME_TITLE">
       <header class="account-shell__header">
         <span class="account-shell__kicker">{{ kicker || 'Le Palais' }}</span>
         <h1 class="account-shell__title">{{ title }}</h1>

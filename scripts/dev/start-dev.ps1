@@ -54,7 +54,7 @@ if ($occupiedPorts) {
     throw "Required local ports already in use: $($occupiedPorts -join ', '). Stop the previous client and APIs first."
 }
 
-Write-Host '=== LEDs local development ===' -ForegroundColor Cyan
+Write-Host '=== Le tome des silences - Infinite way | Local development ===' -ForegroundColor Cyan
 Push-Location $repoRoot
 try {
     & dotnet --version

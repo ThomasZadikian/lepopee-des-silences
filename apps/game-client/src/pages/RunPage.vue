@@ -150,7 +150,7 @@ function closeBook() { bookChapter.value = null; }
 // ── Node resolution overlay ─────────────────────────────────────────────────
 // Present (NPC), Marchand, Loi, Malédiction, Repos, Objet, Souvenir no longer replace the
 // map — it stays mounted underneath, darkened and blocked, while the resolution appears as
-// a superposition (see docs/design/brief-superposition-noeuds.md). Combat, changement de
+// a superposition (see docs/sfd/050-interface.md). Combat, changement de
 // salle et états de fin de run gardent leur traitement plein cadre.
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));

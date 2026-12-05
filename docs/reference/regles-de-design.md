@@ -1,0 +1,55 @@
+# Règles de design du jeu
+
+Ce guide complète les SFD du jeu **Le tome des silences - Infinite way**. Il distingue le langage à préserver des extensions encore à concevoir. Rien ici ne transforme une proposition en fonctionnalité existante.
+
+## Boucle de jeu
+
+Le jeu doit permettre de lancer une traversée courte, décider vite, puis vouloir revenir pour essayer un autre chemin. Une branche n’est pas le « bon » chemin caché parmi des erreurs : elle donne une situation, un risque ou une opportunité différente. Les chemins divergent puis convergent. Le joueur doit pouvoir lire la nature de son prochain choix et ses suites immédiates sans qu’on lui révèle tous les résultats du tirage.
+
+- La carte est un graphe de nœuds, non un sol découpé en cases de déplacement. Clic et clavier sélectionnent une décision ; survol et focus servent à l’anticiper, sans engager la run.
+- Le Hall de référence utilise cinq rangées de décisions, puis les portes. Il existe une traversée sans combat obligatoire. Ne bloque pas la sortie derrière un combat ni un ancien contrat scénaristique sans décision explicite.
+- Fais une distinction entre un **événement à choisir**, une **conséquence qui persiste** et un **détail qui fait vivre la pièce**. Si un détail d’ambiance n’a pas de véritable choix, ne lui ajoute pas de nœud ni une étape obligatoire.
+- Quand une idée ancienne suppose de marcher librement jusqu’à un objet ou de sortir d’une zone d’écoute, transpose sa fonction au graphe au lieu de recréer la navigation de la grille.
+- La SFD du Hall historique voulait notamment HF14 en ouverture. Les HF01–14 ne sont pas un catalogue déjà raccordé ; on ne les rétablit pas par défaut. Une nouvelle quête doit avoir une raison d’exister dans une traversée courte : choix utile maintenant ou conséquence identifiable plus loin.
+
+Source : [graphe Infinite Way](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [plateau](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue), [SFD exploration](../sfd/020-exploration-et-evenements.md).
+
+## Une pièce, deux regards
+
+La géométrie d’une pièce nommée est un repère. Ne permute pas ses meubles ni ses portes pour faire entrer un HUD. Le Hall reste accueillant et légèrement étrange : piliers clairs, tapis bordeaux, marches centrales, niches latérales, laiton et bougies chaudes. Garder la silhouette et le point de fuite prime sur l’ajout de décoration. Les sorties de nœud doivent tomber sur des seuils visibles. L’avancée est continue, garde la profondeur confirmée et ne repart pas en arrière après un choix réussi.
+
+Dans le Hall, les deux modes utilisent la même définition procédurale du décor, avec une autre caméra en combat. Garde un axe au sol libre pour les poses et les animations. Masque au rendu ce qui obstrue la vue si nécessaire, plutôt que de déplacer l’architecture. Si une interaction a des effets dans les deux modes, stocke-la sur l’instance de pièce côté moteur, pas seulement sur une mesh. Les bougies en sont le cas existant : l’état est partagé, mais n’a pas d’effet tactique. La réutilisation de la fabrique n’implique ni un renderer persistant, ni un gain de mémoire GPU déjà mesuré.
+
+Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. La seule pièce de référence commune aux deux modes aujourd’hui est le Hall.
+
+Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
+
+## Unités et combat
+
+- Une silhouette se reconnaît de profil même en petit : forme extérieure, volume dominant, détail signature, contraste avant couleur. Fais différer le Veilleur, le Porteur de Plateau et la Sentinelle par leur posture et leurs formes, pas seulement leur palette.
+- Génère la figure, les formes, les matériaux et les variantes par code ; ne charge pas de PNG, de modèle importé, ni la maquette. Garde le cel shading et une lecture claire des cibles. Le [guide de génération](generation-unites.md) donne les clés Catalogue et les points d’entrée.
+- Les rangs Avant, Milieu et Arrière doivent se lire sans déduire une règle d’une simple taille ou d’un changement de perspective. Tous les combattants doivent rester visibles dans la formation maximale. Les menus apparaissent près de l’unité active, sans couvrir les cibles ou le journal.
+- Communique la **portée** séparément d’une **loi**, d’un **coût** ou d’une **immunité**. Le serveur fixe cibles et prévisions ; ne les déduis pas de la position des modèles. Une attaque ou un soin donne un retour à son moment d’exécution, pas à la fin de tous les tours ennemis.
+- Le mouvement est un renfort visuel : petites attentes, pas d’approche, impacts et déploiement. Garder le texte, la sélection et les prévisions utilisables quand les animations sont coupées. Le journal reste accessible au verdict.
+
+Source : [SFD combat](../sfd/030-combat.md), [menu et scène de profil](../../apps/game-client/src/features/side-battle/HallSideBattle.vue), [journal de combat](../../apps/game-client/src/features/side-battle/BattleJournal.vue).
+
+## Interface du Carnet
+
+Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, papier chaud, titres serif, texte courant sobre. Le papier sert à lire et à décider, la reliure à se repérer. Pas de barre noire pleine largeur ni une collection de raccourcis à déchiffrer. Dans la carte : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le bouton **Session** reste indépendant ; **DevTools** reste réservé à l’Île.
+
+- Conserve le seuil et **Reprendre** comme accès rapide. Ouvre une rubrique en un clic et reste sur un seul Carnet quand on change de chapitre. Ne fais pas jouer l’animation d’un livre pour accéder à un réglage.
+- Un détail d’objet ou un comparatif doit montrer l’objet actuel, le candidat, les variations et l’action sur le même écran. Les dégâts et chiffres des maquettes sont illustratifs, pas une source de statistiques.
+- La mise en page de combat est une déclinaison compacte, pas un grand menu modal recouvrant la scène. Les cibles indisponibles restent identifiables, avec libellé et mise en forme.
+- Garde les boutons nommés, le focus visible et le retour clavier. Ne mise ni sur la couleur seule, ni sur un fond WebGL, ni sur un survol sans équivalent clavier. Les actions irréversibles restent confirmées.
+- Ne fabrique pas un accès fictif pour correspondre à un écran de maquette. L’animation est un réglage existant ; d’autres réglages indépendants ne sont pas déclarés livrés.
+
+Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [double page et dialogue](../../apps/game-client/src/shared/components/CarnetSpread.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
+
+## Vérifier avant de décliner
+
+1. Éprouve un parcours court dans la vraie route du jeu. Compare la situation avant/après, sans te limiter à une capture recadrée.
+2. Vérifie le changement de foyer clavier, l’absence d’action en arrière-plan d’une modale, les libellés, les textes longs, les erreurs, les écrans vides et les confirmations.
+3. Pour une figure, vérifie la formation maximale, les silhouettes en mouvement et les retours des actions. Pour une pièce, vérifie les passages, les positions partagées, le rendu sans WebGL et la préférence d’animations réduites.
+4. Mesure un besoin de cache, de vitesse ou de mémoire avant de promettre le gain. Préfère la réutilisation de ressources et leur libération à un cache permanent sans borne.
+5. Le périmètre est PC et navigateur ; ne transforme pas un changement de menu en chantier mobile ou en rééquilibrage. Renvoie à [la vérification et livraison](verification-et-livraison.md) pour les commandes, les branches et les preuves.

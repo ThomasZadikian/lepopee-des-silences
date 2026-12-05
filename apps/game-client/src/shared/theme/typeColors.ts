@@ -2,7 +2,7 @@
  * Centralized "coloration selon le type" palette — a pastel accent color assigned
  * per spell "registre émotionnel" or per item category, so the same principle used
  * in the combat spell hotbar reads consistently across the Grimoire, Besace and
- * Équipement menus (see docs/design/direction-visuelle-palais-respire.md: cold
+ * Équipement menus (see docs/reference/regles-de-design.md: cold
  * dark chrome, pastel accents carrying information, not decoration).
  *
  * Item label/glyph/color are Catalog-owned (see useItemVocabulary) — this module is

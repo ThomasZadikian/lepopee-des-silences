@@ -1,0 +1,44 @@
+# SFD-030 · Combat de côté au tour par tour
+
+**Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
+
+## Ouverture et tour
+
+1. Un nœud de combat demande au Game Engine de composer la rencontre et de l’ouvrir. Pour une rencontre ordinaire d’Infinite Way, le groupe est tiré de 1 à 3 ennemis ; privilégier les résidents déclarés pour la salle. Le tirage est déterministe pour la graine, l’identifiant de traversée et le nœud ; la taille est indépendante du niveau de risque. Le risque privilégie la plage la plus proche dans le vivier admissible. Si le vivier contient moins de profils que d’adversaires tirés, des instances distinctes peuvent partager un même profil. En l’absence de résidents, seuls des ennemis sans attache sont admissibles au repli. Les boss et l’entraînement ont leurs propres règles. Dans le Hall, les profils du Catalogue comprennent notamment le Veilleur du Tapis, le Porteur de Plateau et la Sentinelle du Seuil.
+2. Les unités se placent dans l’arène ; le menu se présente près du personnage actif. Le joueur choisit dans les actions disponibles et cible directement une unité à la souris ou via les commandes du menu. Tout choix est validé par le moteur : acteur actif, action disponible, cible, portée et ressources.
+3. En choisissant une action puis une cible, les cibles inaccessibles sont grisées ; les cibles légales affichent, si calculé, l’aperçu des dégâts/soins et de l’efficacité (p. ex. immunité, résistance, faiblesse, garde). Cet aperçu n’exécute pas la commande et ne lance pas un jet aléatoire.
+4. Si la **Loi du Tapis Propre** est active, la première activation de chaque combattant ne peut pas être une attaque. **Attendre** suffit. Ne pas obliger le joueur à changer de rang pour contourner cette restriction et ne pas la présenter comme une erreur de portée.
+
+## Rang et portée
+
+Les deux camps ont chacun les rangs Avant, Milieu et Arrière. Le rang est un état de jeu distinct de l’emplacement visuel réservé pour éviter les superpositions.
+
+| Origine | Cibles adverses d’une action physique |
+| --- | --- |
+| Avant | Avant · Milieu · Arrière |
+| Milieu | Avant · Milieu |
+| Arrière | Avant |
+
+Les soins entre alliés et les actions adverses non physiques ne sont pas filtrés par cette matrice ; leur cible reste définie par les règles du sort. Une zone physique n’autorise pas des cibles hors de portée. Les zones centrées peuvent viser un seul combattant, le même rang, ou le rang et ses voisins selon le sort ; certaines actions de type carte ont un périmètre spécial. La Lame du Porteur de départ rend son attaque de base neutre sans la rendre à distance ; elle n’altère pas les affinités des autres sorts. Un changement de registre explicite reste prioritaire. Affinité et catégorie/portée sont distinctes.
+
+Un joueur peut changer le rang de son unité active : le déplacement consomme son action. Une fuite est proposée seulement si la rencontre l’autorise et que le personnage allié vivant et actif est à l’arrière et n’a pas agi.
+
+## Lecture du combat et verdict
+
+- L’IA choisit sur le serveur. Le client met en scène les options réellement disponibles, le parcours du menu puis le verrouillage de l’action, avant son impact ; ce n’est pas un second calcul d’IA dans l’interface.
+- Même lorsqu’une réponse contient plusieurs tours ennemis, afficher **une action et ses propres effets à la fois**, dans l’ordre reçu. Les repères en cours sont 600 ms de menu, 650 ms de parcours, 900 ms de verrouillage, 260 ms avant l’impact et 1 400 ms de lecture d’impact. Ne pas supprimer la lisibilité de l’impact lorsque les animations sont réduites.
+- Le journal de combat est indépendant du Journal de traversée : il peut être déplié, donne acteur, action, cible et résultat dans l’ordre, et affiche la description au survol ou au focus si elle est renseignée. Il est construit pour la rencontre courante côté client ; ne pas promettre un historique restauré à l’identique après rechargement.
+- Après résolution, le voile et le bandeau dégradé présentent **Victoire** ou **Défaite**. Le joueur continue vers la récompense éventuelle ou le bilan de fin ; la fuite ne reçoit pas de faux verdict. Les ressources et récompenses sont réglées côté serveur.
+
+## Vérification fonctionnelle
+
+- En traversée normale, comparer plusieurs salles et plusieurs rencontres : résidents propres à la salle, entre un et trois adversaires ordinaires, boss non confondus avec un tirage ordinaire.
+- Tester la matrice sur les trois rangs, une attaque physique de zone, un sort non physique, un déplacement qui termine l’action et l’option Fuir depuis une position éligible. Avec Tapis Propre, comparer refus initial et attaque après Attendre, sans mouvement.
+- Tester deux ennemis successifs, dont un provoquant une immunité et l’autre des dégâts. L’immunité doit apparaître au premier impact, les dégâts au deuxième. Vérifier aussi un soin, le journal, la description d’un sort puis la victoire ou la défaite.
+
+## Sources de vérité
+
+- [Génération d’une rencontre](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Combats/EncounterDrafts/CombatEncounterDraftGenerator.cs), [composition du groupe](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Combats/EncounterComposition/EncounterCompositionPolicy.cs).
+- [Domaine de combat](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.cs), [rangs](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleRank.cs), [ciblage et zones](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleTargeting.cs), [commandes HTTP](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs).
+- [Orchestration du rendu](../../apps/game-client/src/features/side-battle/liveBattle.ts), [journal](../../apps/game-client/src/features/side-battle/BattleJournal.vue), [verdict](../../apps/game-client/src/features/side-battle/BattleVerdict.vue).
+- [Tests serveur de combat de côté](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Combats/Tactical/SideBattleTests.cs), [tests d’API](../../services/game-engine/tests/Leds.GameEngine.IntegrationTests/Runs/SideBattleEndpointTests.cs), [tests de lecture client](../../apps/game-client/src/features/side-battle/liveBattle.test.ts).

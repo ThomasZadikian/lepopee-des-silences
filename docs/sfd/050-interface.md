@@ -1,0 +1,38 @@
+# SFD-050 · Menus et Carnet du Pèlerin
+
+**Périmètre :** interface Web PC des menus, références, superpositions et décision en combat. Le design validé du carnet découle de la maquette 02 ; ses fonctions proviennent des écrans raccordés, pas des exemples illustratifs.
+
+## Parcours et hiérarchie des menus
+
+| Surface | Rôle |
+| --- | --- |
+| Accès, choix du personnage, compte | Écrans autonomes dans la DA commune ; la session (accès au compte et sortie de session) n’est pas rangée dans les actions de traversée. |
+| Seuil du Palais | Lancer ou reprendre une traversée, consulter les accès de préparation et de référence. |
+| Barre du Carnet en exploration | Cinq accès directs : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le plateau reste ouvert derrière le carnet ; pas de deuxième rangée de raccourcis dupliqués en tête de carte. |
+| Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
+| Combat | Interface compacte : menu auprès de l’unité active, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
+| Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
+| Île des développeurs | Parcours de test distinct du jeu normal. Le lanceur sur la traversée est conditionné au mode `DeveloperSandbox` et à l’activation des outils dans une compilation de développement ; ne pas demander au joueur normal de l’utiliser pour progresser. |
+
+## Ouvrir le carnet
+
+- **Équipe → Vestiaire** : État de l’équipe pour les ressources et modificateurs de la traversée ; Statistiques, Équipement, Grimoire pour les écrans du personnage. Voir [SFD-040](040-progression-et-equipement.md).
+- **Besace** : inventaire de traversée et actions réellement supportées par les objets.
+- **Lois** : lois actives et climat ; révoquer une loi seulement lorsque la capacité correspondante est disponible.
+- **Journal** : le Journal de traversée dépend de la possession du **Carnet de bord**. Sans cet objet, le chapitre ouvre **Aide & références**, qui reste accessible avec les liens Tutoriel, Statuts, Manifestations et Réputation. Le journal de combat n’a pas cette condition.
+- **Pause → Traversée** : Reprendre ferme le carnet ; sauvegarde, sortie de salle et abandon suivent [SFD-010](010-compte-et-traversee.md). L’abandon ferme la double page avant d’ouvrir sa confirmation dédiée ; annuler laisse la traversée active. **Options** présente le réglage **Animations**. En absence de choix, il respecte la préférence de réduction des mouvements du navigateur ; le choix manuel est mémorisé sur ce navigateur. Ce n’est ni une configuration graphique globale ni une promesse de désactiver tout rendu.
+
+Le carnet comporte un onglet par chapitre et un index de pages. Dans les navigateurs supportant le dialogue natif, son ouverture rend l’arrière-plan inerte ; fermeture par bouton, Échap ou clic extérieur prévu par le composant, retour de focus au déclencheur s’il existe encore. Les fonctions doivent rester accessibles au clavier, le survol présentant une information complémentaire également atteignable par le focus lorsque prévu.
+
+## Vérification fonctionnelle
+
+1. Au clavier et à la souris en exploration, ouvrir chaque chapitre, passer d’une page à l’autre, fermer et retrouver le focus. Vérifier qu’aucun nœud ne s’active derrière le carnet.
+2. Tester un compte avec puis sans Carnet de bord : l’aide reste accessible et le Journal de traversée n’est disponible que lorsque le moteur l’indique.
+3. Couper les animations, recharger et vérifier le maintien du choix ; les chemins, les choix et les dégâts demeurent lisibles.
+4. Traverser un dialogue, une récompense, une consultation de l’équipement, un combat et un verdict. Vérifier la lisibilité et l’action principale de chaque surface, ainsi que l’absence de faux boutons issus d’une maquette. La version mobile ne fait pas partie du périmètre.
+
+## Sources de vérité
+
+- [Carte et chapitres](../../apps/game-client/src/pages/RunPage.vue), [dialogue et focus](../../apps/game-client/src/shared/components/CarnetDialog.vue), [double page et index](../../apps/game-client/src/shared/components/CarnetSpread.vue), [styles communs](../../apps/game-client/src/shared/styles/carnet.css), [réglage d’animation](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue).
+- [Seuil](../../apps/game-client/src/pages/ThresholdPage.vue), [session](../../apps/game-client/src/features/account/components/SessionMenu.vue), [combat](../../apps/game-client/src/features/side-battle/HallSideBattle.vue), [récompenses](../../apps/game-client/src/features/rewards/components/RewardOfferPanel.vue).
+- [Tests du carnet](../../apps/game-client/src/shared/components/CarnetDialog.test.ts), [tests des contrôles](../../apps/game-client/src/pages/RunPage.controls.test.ts), [tests du plateau](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.test.ts).

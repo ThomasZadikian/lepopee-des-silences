@@ -1,0 +1,38 @@
+# Documentation de référence
+
+**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit la branche de travail **`feature/infinite-way`**, pas un environnement déployé.
+
+## Point d’entrée
+
+- Pour jouer ou démarrer les services : [README racine](../README.md).
+- Pour intervenir sur le dépôt : [AGENTS.md](../AGENTS.md).
+- Pour vérifier une règle : ouvre la SFD concernée et suis ses liens vers le code et les tests. Les références transverses expliquent les contraintes de production et de livraison.
+
+## SFD du jeu
+
+| SFD | Ce qu’elle couvre |
+| --- | --- |
+| [010 · Compte et traversée](sfd/010-compte-et-traversee.md) | Accès, personnage, seuil, états d’une traversée, progression de compte et sandbox. |
+| [020 · Exploration et événements](sfd/020-exploration-et-evenements.md) | Graphe, Hall, portes, choix, PNJ, lois et interactions du décor. |
+| [030 · Combat](sfd/030-combat.md) | Rencontres, initiative, rangs, cibles, actions, effets et issues. |
+| [040 · Progression et équipement](sfd/040-progression-et-equipement.md) | Butin, commerce, sac, équipement, sorts et progression. |
+| [050 · Interface](sfd/050-interface.md) | Carnet, chapitres, menus de traversée et de combat, écran de test et priorités d’interaction. |
+
+## Références techniques et de design
+
+| Document | Usage |
+| --- | --- |
+| [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
+| [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
+| [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
+| [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
+| [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
+| [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |
+| [Générateur de salles](quality/generateur-de-salles.md) | Déterminisme et raison du PRNG non cryptographique. |
+
+## Garder ce corpus exact
+
+- Une SFD décrit **ce que fait le jeu**. N’écris pas comme acquis une règle seulement proposée ou du contenu encore non raccordé.
+- Une référence décrit **comment travailler** : points d’entrée, invariants, propriétaire de la donnée et test utile. Quand un contrat change, corrige sa documentation dans le même lot.
+- Si une ancienne note mélangeait décisions, tâches et hypothèses, conserve seulement ce qui est vérifiable ici. Les documents retirés restent consultables dans [l’historique avant la remise à plat](https://github.com/ThomasZadikian/lepopee-des-silences/tree/8c6eff42c355b1f625042d143b6b3cc676267407/docs), sans être une référence pour l’implémentation actuelle.
+- Les scènes HF01 à HF14 et les micro-événements du corpus narratif sont de la **matière de conception**, pas un inventaire de fonctionnalités jouables. Une future intégration au graphe devra être validée à part.

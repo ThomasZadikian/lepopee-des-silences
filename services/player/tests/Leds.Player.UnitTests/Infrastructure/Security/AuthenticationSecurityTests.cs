@@ -97,7 +97,7 @@ public sealed class AuthenticationSecurityTests
     public void MfaEnrollment_ShouldUseDefaultIssuerWhenNoneConfigured()
     {
         var enrollment = Security().CreateMfaEnrollment(EmailAddress.Create("player@example.com"));
-        enrollment.OtpAuthUri.Should().Contain("issuer=L%27%C3%A9pop%C3%A9e%20des%20silences");
+        enrollment.OtpAuthUri.Should().Contain("issuer=Le%20tome%20des%20silences%20-%20Infinite%20way");
     }
 
     [Fact]

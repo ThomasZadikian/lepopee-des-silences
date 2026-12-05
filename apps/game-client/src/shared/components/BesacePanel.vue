@@ -12,7 +12,7 @@ import BookReader from './BookReader.vue';
 /**
  * Le contenu réel de la Besace, partagé par les trois endroits où elle apparaît : le tiroir en
  * cours d'exploration, la page dédiée, et l'onglet Besace de l'écran Équipe — un seul gabarit
- * (voir docs/design/brief-tiroirs-et-popovers.md, "la Besace existe sous trois formes").
+ * (voir docs/sfd/040-progression-et-equipement.md).
  */
 const props = defineProps<{
   items: RunItemDto[];

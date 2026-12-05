@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GAME_TITLE } from '../../../shared/config/branding';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRunStore } from '../stores/runStore';
 import type { RunJournalEntryDto } from '../types/runTypes';
@@ -133,7 +134,7 @@ function goToNextPage() {
       <button v-if="!embedded" type="button" class="jm-close" @click="$emit('close')" aria-label="Fermer">✕</button>
 
       <section class="jm-atlas">
-        <span class="jm-eyebrow">L’Épopée des Silences</span>
+        <span class="jm-eyebrow">{{ GAME_TITLE }}</span>
         <h2 id="palace-journal-title" class="jm-title">Carnet du Pèlerin</h2>
         <p class="jm-atlas__note">Itinéraire · salles consignées</p>
         <nav v-if="hasPages" aria-label="Salles consignées" class="jm-route">

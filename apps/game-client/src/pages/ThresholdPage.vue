@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GAME_TITLE } from '../shared/config/branding';
 import CarnetSpread from '../shared/components/CarnetSpread.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -88,7 +89,7 @@ const TOTAL_ROOMS = 27;
     <SessionMenu />
 
     <div class="threshold-content">
-      <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" title="Le Seuil" description="L’Épopée des Silences">
+      <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" title="Le Seuil" description="Commencer ou retrouver une traversée.">
         <template #index>
           <div class="carnet-index__links">
             <button type="button" class="threshold-character-switch" @click="changeCharacter">Changer de personnage</button>
@@ -98,7 +99,7 @@ const TOTAL_ROOMS = 27;
       <div class="threshold-title-block">
         <span class="threshold-kicker">Le Palais</span>
         <h1 class="threshold-title">Au seuil du Palais</h1>
-        <span class="threshold-subtitle">Le regard d'Elise</span>
+        <span class="threshold-subtitle">{{ GAME_TITLE }}</span>
         <div class="threshold-title-rule" />
       </div>
 
