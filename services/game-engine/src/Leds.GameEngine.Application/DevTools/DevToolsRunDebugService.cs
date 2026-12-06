@@ -4,17 +4,20 @@ using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.PalaceLaws;
+using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
@@ -37,6 +40,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     private readonly ICombatResolutionService _combatResolution;
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly ISender _sender;
+    private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public DevToolsRunDebugService(
         IRunRepository runRepository,
@@ -44,7 +48,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         ICatalogContentGateway catalogContentGateway,
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
-        ISender sender)
+        ISender sender,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
@@ -52,6 +57,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _sender = sender;
+        _enemyTurns = enemyTurns;
     }
 
     public async Task<DevToolsCombatScenarioResult> StartCombatScenarioAsync(
@@ -552,11 +558,32 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             .SingleOrDefault(combatant => combatant.Id.Value == combatantId)
             ?? throw new NotFoundException("Combatant", combatantId);
 
+        var wasDefeated = combatant.IsDefeated;
+        var wasActive = combat.ActiveCombatantId == combatantId;
         combatant.DebugSetVitals(vitality, guard);
-        combat.CompleteIfAllEnemiesDefeated();
-        combat.FailIfAllAlliesDefeated();
+
+        RewardOffer? reward = null;
+        if (combatant.IsDefeated && (!wasDefeated || wasActive))
+        {
+            if (!wasDefeated)
+            {
+                combat.RegisterCombatantDefeated();
+                combat.OnCombatantDefeated(combatantId);
+            }
+            combat.FailIfAllAlliesDefeated();
+            combat.CompleteIfAllEnemiesDefeated();
+            if (wasActive && combat.Status == CombatStatus.Active)
+                SideBattleTurn.Apply(combat, _enemyTurns);
+
+            if (combat.Protagonist is { } protagonist)
+                run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            reward = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
+        }
 
         await _runRepository.UpdateAsync(run, cancellationToken);
+        if (reward is not null)
+            await _rewardOfferRepository.AddAsync(run.Id, reward, cancellationToken);
+
         return new DevToolsCombatDebugResult("Combatant vitals updated.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
 

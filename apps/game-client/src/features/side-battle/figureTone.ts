@@ -6,16 +6,29 @@ function desaturate(color: Color) {
   color.setRGB(luminance, luminance, luminance);
 }
 
+type Highlight = 'ally' | 'enemy';
+type Tone = 'grey' | Highlight;
+const targetAccent = { ally: new Color('#58d98a'), enemy: new Color('#ff6377') };
+
 export function createFigureTone() {
-  const grey = new Map<MeshStandardMaterial, MeshStandardMaterial>();
-  function greyMaterial(source: MeshStandardMaterial) {
-    const cached = grey.get(source);
+  const tones: Record<Tone, Map<MeshStandardMaterial, MeshStandardMaterial>> = {
+    grey: new Map(), ally: new Map(), enemy: new Map(),
+  };
+  function materialFor(source: MeshStandardMaterial, tone: Tone) {
+    const cache = tones[tone];
+    const cached = cache.get(source);
     if (cached) return cached;
     const variant = source.clone();
-    desaturate(variant.color);
-    desaturate(variant.emissive);
-    variant.emissiveIntensity *= .55;
-    grey.set(source, variant);
+    if (tone === 'grey') {
+      desaturate(variant.color);
+      desaturate(variant.emissive);
+      variant.emissiveIntensity *= .55;
+    } else {
+      const original = variant.color.clone();
+      desaturate(variant.color);
+      variant.color.lerp(original, .65).lerp(targetAccent[tone], .28);
+    }
+    cache.set(source, variant);
     return variant;
   }
   return {
@@ -25,14 +38,17 @@ export function createFigureTone() {
         if (mesh instanceof Mesh && mesh.material instanceof MeshStandardMaterial)
           meshes.push({ mesh, material: mesh.material });
       });
-      return (muted: boolean) => {
-        for (const {mesh, material} of meshes) mesh.material = muted ? greyMaterial(material) : material;
-        if (muted) applyCelLighting(root);
+      return (muted: boolean, highlight?: Highlight) => {
+        const tone = muted ? 'grey' : highlight;
+        for (const {mesh, material} of meshes) mesh.material = tone ? materialFor(material, tone) : material;
+        if (tone) applyCelLighting(root);
       };
     },
     dispose() {
-      for (const material of grey.values()) material.dispose();
-      grey.clear();
+      for (const cache of Object.values(tones)) {
+        for (const material of cache.values()) material.dispose();
+        cache.clear();
+      }
     },
   };
 }

@@ -71,6 +71,28 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it('cannot issue a normal command for an obsolete active KO slot, but can hand it off', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    // The old engine could return an Active status beside an invalid zero Vitality.
+    before.allies[0]!.combatant.currentVitality = 0;
+    const after = state();
+    after.activeCombatantId = 'e1';
+    const end = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after));
+    const attackAction = vi.spyOn(combatApi, 'useTacticalSkill');
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    expect(ui.commands.value).toEqual([]);
+    expect(ui.koHandoff.value?.id).toBe('ally1');
+    await ui.apply('skill:strike', 'e1');
+    await ui.apply('pass');
+    expect(attackAction).not.toHaveBeenCalled();
+    expect(end).not.toHaveBeenCalled();
+    await ui.skipKnockedOut();
+    expect(end).toHaveBeenCalledWith('run', 'ally1');
+    expect(ui.koHandoff.value).toBeNull();
+  });
+
   it('uses the server target list, resource costs and KO revive targets', () => {
     const commands = liveCommands(state());
     expect(commands.find(c => c.key === 'skill:strike')).toMatchObject({

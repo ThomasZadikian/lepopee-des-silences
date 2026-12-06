@@ -65,7 +65,10 @@ public sealed class EndTacticalTurnCommandHandler
         IReadOnlyList<TacticalCombatEventDto> handoffTicks = [];
         if (combat.Status == CombatStatus.Active)
         {
+            // Older saves can still point at an already-KO ally. The handoff can
+            // skip that slot without giving it any action or consuming the next law.
             if (combat.ActiveCombatantId is { } activeId
+                && combat.Allies.Any(ally => ally.Id.Value == activeId && !ally.IsDefeated)
                 && !combat.TurnStateOf(activeId).HasActed)
             {
                 combat.ConsumeBasicAttackRestriction();

@@ -99,7 +99,7 @@ describe('combat de profil dans une traversée', () => {
     expect(view.findAll('.skill-restriction')).toHaveLength(1);
     expect(view.get('.skill-restriction').text()).toBe(reason);
     await buttons(view, 'Sorts').trigger('click');
-    expect(view.findAll('.skill-restriction')).toHaveLength(1);
+    expect(view.findAll('[data-menu-level="spells"] .skill-restriction')).toHaveLength(1);
     expect(buttons(view, 'Assaut').attributes('disabled')).toBeDefined();
     expect(view.find('.silhouette.unreachable').exists()).toBe(false);
     await buttons(view, '‹ Actions').trigger('click');
@@ -126,7 +126,7 @@ describe('combat de profil dans une traversée', () => {
     expect(buttons(view, 'Retour de flamme')).toBeUndefined();
     await buttons(view, 'Sorts').trigger('click');
     expect(document.activeElement).toBe(buttons(view, 'Assaut').element);
-    expect(buttons(view, 'Attaque — Lame')).toBeUndefined();
+    expect(buttons(view, 'Attaque — Lame').element.closest('[inert]')).not.toBeNull();
     expect(buttons(view, 'Fiole')).toBeUndefined();
     expect(buttons(view, 'Retour de flamme').attributes('disabled')).toBeDefined();
     expect(view.get('[data-cooling-down] .recharge').attributes('title')).toBe('Recharge : 2 tours restants');
@@ -154,6 +154,56 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('keeps prior panels visible but inactive and dismisses only the last level', async () => {
+    const {view} = liveSetup({ attach:true });
+    const deck = () => view.findAll('[data-menu-level]').map(panel => panel.attributes('data-menu-level'));
+    const root = view.get('[data-menu-level=general]');
+    expect(deck()).toEqual(['general']);
+
+    await buttons(view, 'Sorts').trigger('click');
+    const spells = view.get('[data-menu-level=spells]');
+    expect(deck()).toEqual(['general', 'spells']);
+    expect(root.classes()).toContain('menu-ancestor');
+    expect(root.find('[inert]').exists()).toBe(true);
+    await buttons(view, 'Attendre').trigger('click');
+    await view.get('dialog').trigger('keydown', { key:'4' });
+    expect(bindings.apply).not.toHaveBeenCalled();
+    expect(view.find('.rank-menu').exists()).toBe(false);
+
+    await buttons(view, 'Assaut').trigger('click');
+    expect(deck()).toEqual(['general', 'spells', 'choice']);
+    expect(spells.classes()).toContain('menu-ancestor');
+    expect(spells.find('[inert]').exists()).toBe(true);
+    expect(view.get('.live-targets').findAll('button')).toHaveLength(1);
+    // Trying a covered action programmatically must not change the armed skill.
+    await buttons(view, 'Sacrifice').trigger('click');
+    expect(view.get('[data-menu-level=choice] .branch-heading').text()).toBe('Assaut');
+
+    await view.get('.live-targets .cancel-target').trigger('click');
+    expect(deck()).toEqual(['general', 'spells']);
+    expect(spells.find('[inert]').exists()).toBe(false);
+    expect(document.activeElement).toBe(buttons(view, 'Assaut').element);
+    await view.get('dialog').trigger('keydown', { key:'Escape' });
+    expect(deck()).toEqual(['general']);
+    expect(root.find('[inert]').exists()).toBe(false);
+    expect(document.activeElement).toBe(buttons(view, 'Sorts').element);
+    expect(bindings.apply).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('shows a reversible empty selection without providing invented targets', async () => {
+    const {view, commands} = liveSetup();
+    commands.value[0] = command({ targetIds: [], unavailableTargetIds: [front, back] });
+    await buttons(view, 'Sorts').trigger('click');
+    await buttons(view, 'Assaut').trigger('click');
+    expect(view.get('.live-targets').text()).toContain('Aucune cible disponible.');
+    expect(view.findAll('[data-stage-target]')).toHaveLength(0);
+    await view.get('.live-targets .cancel-target').trigger('click');
+    expect(view.find('[data-menu-level=choice]').exists()).toBe(false);
+    expect(view.find('[data-menu-level=spells]').exists()).toBe(true);
+    view.unmount();
+  });
+
   it('keeps the physical Garde on the general page but puts magical protection in Sorts', async () => {
     const {view, commands} = liveSetup();
     commands.value = [...commands.value,
@@ -175,9 +225,9 @@ describe('combat de profil dans une traversée', () => {
     expect(bindings.apply).toHaveBeenLastCalledWith('skill:skill.basic.guard', undefined, false);
 
     await buttons(view, 'Sorts').trigger('click');
-    expect(view.find('[data-action-key="skill:skill.basic.guard"]').exists()).toBe(false);
+    expect(buttons(view, 'Garde').element.closest('[inert]')).not.toBeNull();
     await buttons(view, 'Construction éphémère').trigger('click');
-    expect(view.get('.action-description').text()).toContain('par la magie');
+    expect(view.get('[data-menu-level=choice] .branch-heading').text()).toBe('Construction éphémère');
     view.unmount();
   });
 
@@ -192,9 +242,9 @@ describe('combat de profil dans une traversée', () => {
     await flushPromises();
     await buttons(view, 'Objets').trigger('click');
     await buttons(view, 'Fiole').trigger('click');
-    expect(view.findAll('.live-targets button').map(button => button.text()))
-      .toEqual([expect.stringMatching('Élise'), expect.stringMatching('Thomas'), expect.stringMatching('Annuler')]);
-    await buttons(view, 'Cibler : Thomas').trigger('click');
+    expect(view.findAll('.live-targets button').map(button => button.text())).toEqual([expect.stringMatching('Annuler')]);
+    expect(view.findAll('[data-stage-target]').map(button => button.attributes('data-stage-target'))).toEqual([ally, companion]);
+    await view.get(`[data-stage-target="${companion}"]`).trigger('click');
     expect(bindings.apply).toHaveBeenLastCalledWith('item:flask', companion, false);
     view.unmount();
   });
@@ -255,10 +305,10 @@ describe('combat de profil dans une traversée', () => {
     expect(buttons(view, 'Attaque — Lame')).toBeDefined();
     await buttons(view, 'Sorts').trigger('click');
     await buttons(view, 'Assaut').trigger('click');
-    expect(view.get('.action-description').text()).toContain('attaque physique');
+    expect(view.get('.live-targets').text()).toContain('Sélectionne une cible sur la scène.');
     expect(view.get('[data-stage-target]').attributes('data-stage-target')).toBe(front);
     expect(view.get('.silhouette.unreachable').classes()).toContain(back);
-    expect(view.get('.range-note').text()).toContain('Veilleur du Tapis');
+    expect(view.find('.live-targets').text()).not.toContain('Veilleur du Tapis');
     await view.get('dialog').trigger('cancel');
     expect(view.find('.live-targets').exists()).toBe(false);
     expect(view.emitted('close')).toBeUndefined();

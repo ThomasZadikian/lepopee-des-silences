@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeActionMenu } from './menuPlacement';
+import { placeActionMenu, placeActionMenuBranch } from './menuPlacement';
 
 const actor = { left: 320, right: 370, top: 355, bottom: 420 };
 const area = { left: 12, right: 980, top: 110, bottom: 670 };
@@ -37,5 +37,33 @@ describe('ancrage du menu de combat', () => {
     const bottomActor = { ...actor, top: 598, bottom: 650 };
     const expanded = { ...size, height: 300 };
     expect(placeActionMenu(bottomActor, area, expanded, [], false).top).toBe(370);
+  });
+});
+
+describe('cascade de panneaux du combat', () => {
+  const parent = { left: 250, right: 440, top: 280, bottom: 450 };
+
+  it('unfolds consecutive levels to the right with a mild downward stagger', () => {
+    const second = placeActionMenuBranch([parent], area, size, []);
+    expect(second).toMatchObject({ left: 449, top: 294, align: 'right' });
+    const pane = { left: second.left, right: second.left + size.width, top: second.top, bottom: second.top + size.height };
+    expect(placeActionMenuBranch([parent, pane], area, size, [])).toMatchObject({ left: 648, top: 308, align: 'right' });
+  });
+
+  it('uses the left side instead of covering a scene target holding the right lane', () => {
+    const enemy = { left: 448, right: 980, top: 110, bottom: 670 };
+    const position = placeActionMenuBranch([parent], area, size, [enemy]);
+    expect(position).toMatchObject({ left: 51, top: 294, align: 'left' });
+  });
+
+  it('keeps panels on screen in short, narrow viewports without erasing the ancestor', () => {
+    const compactArea = { left: 12, right: 342, top: 110, bottom: 295 };
+    const compactParent = { left: 63, right: 253, top: 115, bottom: 285 };
+    const child = placeActionMenuBranch([compactParent], compactArea, size, []);
+    expect(child.left).toBeGreaterThanOrEqual(compactArea.left);
+    expect(child.left + size.width).toBeLessThanOrEqual(compactArea.right);
+    expect(child.top).toBeGreaterThanOrEqual(compactArea.top);
+    expect(child.top + size.height).toBeLessThanOrEqual(compactArea.bottom);
+    expect(child.left).not.toBe(compactParent.left);
   });
 });

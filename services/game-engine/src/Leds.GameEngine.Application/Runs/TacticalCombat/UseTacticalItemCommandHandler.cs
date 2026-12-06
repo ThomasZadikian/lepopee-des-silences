@@ -61,7 +61,7 @@ public sealed class UseTacticalItemCommandHandler
         var actor = combat.Allies.Concat(combat.Enemies)
             .First(c => c.Id.Value == actorId);
 
-        if (request.ActorId is { } expected && expected != actorId)
+        if (actor.IsDefeated || (request.ActorId is { } expected && expected != actorId))
             throw new ConflictException("Ce combattant n’a plus la main.");
         if (actor.Side != CombatantSide.Player)
             throw new ConflictException("Only an allied active combatant can use the shared inventory.");

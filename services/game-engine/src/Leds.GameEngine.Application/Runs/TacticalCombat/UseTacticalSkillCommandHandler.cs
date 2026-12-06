@@ -61,7 +61,8 @@ public sealed class UseTacticalSkillCommandHandler
             .FirstOrDefault(c => c.Id.Value == actorId)
             ?? throw new DomainException($"Combatant '{actorId}' is not part of this combat.");
 
-        if (actor.Side != CombatantSide.Player || (request.ActorId is { } expected && expected != actorId))
+        if (actor.IsDefeated || actor.Side != CombatantSide.Player
+            || (request.ActorId is { } expected && expected != actorId))
             throw new ConflictException("Ce combattant n’a plus la main.");
 
         if (combat.TurnStateOf(actorId).HasActed)

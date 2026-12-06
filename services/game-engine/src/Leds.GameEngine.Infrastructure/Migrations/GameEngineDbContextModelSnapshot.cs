@@ -732,6 +732,11 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("natural_emotional_register");
 
+                    b.Property<string>("Rarity")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("rarity");
+
                     b.Property<string>("Side")
                         .IsRequired()
                         .HasMaxLength(32)

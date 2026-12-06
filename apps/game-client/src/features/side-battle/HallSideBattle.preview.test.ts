@@ -10,7 +10,7 @@ const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
 vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
 
-it('previews eligible targets before applying a live action, on both the choice row and the hovered unit', async () => {
+it('previews eligible targets before applying a live action, directly on the hovered unit rather than in a duplicate list', async () => {
   const b = makeBattleFixture();
   const [actor, enemy, outside] = [b.fighters[0]!, b.fighters[4]!, b.fighters[5]!];
   const strike: LiveCommand = {
@@ -37,13 +37,16 @@ it('previews eligible targets before applying a live action, on both the choice 
   const action = (label: string) => view.findAll('button').find(button => button.text() === label)!;
   await view.get('[data-action-page=spells]').trigger('click');
   await action('Assaut').trigger('click');
-  expect(view.get('.target-estimate').text()).toBe('Immunisé');
+  expect(view.find('.target-estimate').exists()).toBe(false);
+  expect(view.get('.live-targets').text()).toContain('Sélectionne une cible sur la scène.');
   expect(view.text()).not.toContain('99 PV');
   await view.get(`[data-stage-target="${enemy.id}"]`).trigger('pointerenter');
   expect(view.get('.target-glance').text()).toBe('Immunisé');
   expect(bindings.apply).not.toHaveBeenCalled();
+  await view.get('.live-targets .cancel-target').trigger('click');
   await action('Soin').trigger('click');
-  expect(view.get('.target-estimate').text()).toBe('≈ +15 PV');
+  await view.get(`[data-stage-target="${actor.id}"]`).trigger('pointerenter');
+  expect(view.get('.target-glance').text()).toBe('≈ +15 PV');
   expect(bindings.apply).not.toHaveBeenCalled();
   await view.get(`[data-stage-target="${actor.id}"]`).trigger('click');
   expect(bindings.apply).toHaveBeenCalledWith('skill:heal', actor.id, false);

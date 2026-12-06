@@ -27,3 +27,30 @@ describe('skins hors de portée', () => {
     geometry.dispose(); material.dispose();
   });
 });
+
+it('uses distinct cached tones for hostile and allied targeting without changing the shared skin', () => {
+  const tones = createFigureTone();
+  const geometry = new BoxGeometry();
+  const original = new MeshStandardMaterial({ color: '#808080' });
+  const a = new Mesh(geometry, original);
+  const other = new Mesh(geometry, original);
+  const setTone = tones.register(a);
+  setTone(false, 'enemy');
+  const red = a.material;
+  expect(red.color.r).toBeGreaterThan(red.color.g);
+  expect(other.material).toBe(original);
+  setTone(false, 'ally');
+  const green = a.material;
+  expect(green.color.g).toBeGreaterThan(green.color.r);
+  const dispose = vi.spyOn(green, 'dispose');
+  setTone(false, 'enemy');
+  expect(a.material).toBe(red);
+  setTone(true, 'ally');
+  expect(a.material.color.g).toBe(a.material.color.r);
+  setTone(false);
+  expect(a.material).toBe(original);
+  tones.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+  original.dispose();
+  geometry.dispose();
+});

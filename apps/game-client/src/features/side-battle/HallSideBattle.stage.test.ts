@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils';
+import { ref, shallowRef } from 'vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import HallSideBattle from './HallSideBattle.vue';
+import { makeBattleFixture } from './battle.fixture';
+import type { LiveCommand } from './liveBattle';
+import type { TacticalCombatantRuntimeDto } from '../combat/types/combatContracts';
+
+const mock = vi.hoisted(() => ({ live: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
+vi.mock('./liveBattle', () => ({ useLiveSideBattle: mock.live }));
+vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
+
+const atk: LiveCommand = {
+  key: 'skill:skill.basic.strike', label: 'Attaque', description: 'Un coup', action: 'strike',
+  needsTarget: true, disabled: false, unavailableTargetIds: ['mask'], targetIds: ['watcher', 'clay'],
+  targetPreviews: [{ targetId: 'watcher', kind: 'Damage', amount: 4, effectiveness: 'Weak' }],
+};
+const heal: LiveCommand = {
+  key: 'skill:heal', label: 'Soin', description: 'Soin ciblé', action: 'cover',
+  needsTarget: true, disabled: false, targetIds: ['guardian'], unavailableTargetIds: [],
+};
+const enemy = (id: string, name: string) => ({
+  rank: 'back', slot: 0, skillCooldowns: {}, hasActed: false,
+  combatant: {
+    id, displayName: name, sourceKey: id, side: 'Enemy', archetype: 'guard', maxVitality: 30,
+    currentVitality: 25, guard: 2, mana: 5, maxMana: 5, charge: 0, status: 'Active',
+    naturalEmotionalRegister: 'Neutral', effectiveAttackRegister: 'Neutral', incomingAffinities: [], skills: [],
+  },
+}) satisfies TacticalCombatantRuntimeDto;
+
+function sceneFixture() {
+  const battle = shallowRef(makeBattleFixture());
+  const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
+  mock.live.mockReturnValue({
+    battle, commands: shallowRef([atk, heal]), busy: ref(false), entranceStartedAt: ref(null),
+    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]),
+    apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
+    koHandoff, skipKnockedOut: mock.skip,
+  });
+  const view = mount(HallSideBattle, {
+    props: { runId: 'active', motion: false }, attachTo: document.body,
+    global: { stubs: { EnemyBattleDossier: {
+      props: ['enemy'],
+      template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
+    } } },
+  });
+  return { view, battle, koHandoff };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value: vi.fn() },
+    close: { configurable: true, value: vi.fn() },
+  });
+});
+
+describe('ciblage et inspection directement dans la scène', () => {
+  it('distinguishes inspection from target clicks and exposes only legal zones', async () => {
+    const {view} = sceneFixture();
+    await view.get('[data-inspect-enemy=watcher]').trigger('click');
+    expect(view.get('.battle-inspection').text()).toContain('Le Veilleur');
+    expect(mock.apply).not.toHaveBeenCalled();
+    await view.get('[data-inspect-enemy=clay]').trigger('click');
+    expect(view.get('.battle-inspection').text()).toContain('Éclat d’argile');
+    await view.get('.battle-inspection button').trigger('click');
+    expect(view.find('.battle-inspection').exists()).toBe(false);
+
+    await view.get('[data-action-key="skill:skill.basic.strike"]').trigger('click');
+    const watch = view.get('[data-stage-target=watcher]');
+    expect(watch.attributes('aria-label')).toContain('Super efficace');
+    expect(watch.attributes('data-side')).toBe('enemy');
+    expect(view.find('[data-inspect-enemy=watcher]').exists()).toBe(false);
+    expect(view.find('[data-stage-target=mask]').exists()).toBe(false);
+    await watch.trigger('pointerenter');
+    expect(watch.classes()).toContain('aiming');
+    expect(view.get('.silhouette.watcher').classes()).toContain('target-hover');
+    await watch.trigger('click');
+    expect(mock.apply).toHaveBeenLastCalledWith('skill:skill.basic.strike', 'watcher', false);
+    await flushPromises();
+    view.unmount();
+  });
+
+  it('uses the allied green cue and keeps buttons reachable without a target list', async () => {
+    const {view} = sceneFixture();
+    await view.get('[data-action-page=spells]').trigger('click');
+    await view.get('[data-action-key="skill:heal"]').trigger('click');
+    const ally = view.get('[data-stage-target=guardian]');
+    expect(ally.attributes('tabindex')).toBeUndefined();
+    expect(ally.attributes('data-side')).toBe('ally');
+    expect(view.findAll('[data-stage-target]')).toHaveLength(1);
+    expect(view.text()).not.toContain('Cibler :');
+    await ally.trigger('pointerenter');
+    expect(view.get('.silhouette.guardian').classes()).toContain('target-hover');
+    await ally.trigger('pointerleave');
+    expect(view.get('.silhouette.guardian').classes()).not.toContain('target-hover');
+    view.unmount();
+  });
+
+  it('does not render a turn menu for a KO actor and offers only initiative handoff', async () => {
+    const {view, battle, koHandoff} = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map((fighter, i) => i === 0 ? { ...fighter, hp: 0 } : fighter) };
+    koHandoff.value = { ...enemy('pilgrim', 'Mina').combatant, side: 'Player', status: 'Defeated', currentVitality: 0 };
+    await flushPromises();
+    expect(view.find('.turn-menu').exists()).toBe(false);
+    expect(view.text()).toContain('Mina est K.O.');
+    const next = view.findAll('button').find(button => button.text() === 'Passer au combattant suivant');
+    await next!.trigger('click');
+    expect(mock.skip).toHaveBeenCalledOnce();
+    expect(mock.apply).not.toHaveBeenCalled();
+    view.unmount();
+  });
+});

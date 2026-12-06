@@ -496,6 +496,7 @@ public sealed class CombatFactory : ICombatFactory
                         magicAttack: scaledMagicAttack,
                         magicDefense: scaledMagicDefense,
                         movement: enemy.Movement,
+                        rarity: enemy.Rarity,
                         naturalEmotionalType: EmotionalTypeCode.ParseRequired(
                             enemy.EmotionalRegister,
                             $"Enemy '{enemy.EnemyKey}' natural emotional register"),

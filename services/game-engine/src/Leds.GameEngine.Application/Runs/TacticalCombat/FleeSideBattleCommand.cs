@@ -23,7 +23,7 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
             ?? throw new NotFoundException("Run", request.RunId);
         var combat = run.RequireActiveTacticalCombat();
         var actor = combat.Allies.FirstOrDefault(ally => ally.Id.Value == combat.ActiveCombatantId);
-        if (actor is null || (request.ActorId is { } expected && expected != actor.Id.Value))
+        if (actor is null || actor.IsDefeated || (request.ActorId is { } expected && expected != actor.Id.Value))
             throw new ConflictException("Ce combattant n’a plus la main.");
         if (!combat.CanFlee)
             throw new ConflictException("La fuite n’est possible que depuis le rang arrière d’une rencontre ordinaire.");

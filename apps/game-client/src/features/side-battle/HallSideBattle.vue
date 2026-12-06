@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { currentActor, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
+import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
@@ -11,7 +12,7 @@ import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { entranceDelay, entranceTravelDuration, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
-import { placeActionMenu, type Rect } from './menuPlacement';
+import { placeActionMenu, placeActionMenuBranch, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
@@ -30,12 +31,19 @@ const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
 const actionBar = ref<HTMLElement>();
+const submenuBar = ref<HTMLElement>();
 const targetBar = ref<HTMLElement>();
 const hasScene = ref(false);
 const liveKey = ref<string | null>(null);
 type ActionPage = 'general' | 'spells' | 'items';
 const actionPage = ref<ActionPage>('general');
 const hovered = ref<string | null>(null);
+const pointerTarget = ref<string | null>(null);
+const keyboardTarget = ref<string | null>(null);
+const inspectionId = ref<string | null>(null);
+const inspection = ref<HTMLElement>();
+const inspectionTriggers = new Map<string, HTMLButtonElement>();
+const stageTargetButtons = new Map<string, HTMLButtonElement>();
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
 const motionOverride = ref<boolean>();
@@ -58,6 +66,8 @@ const verdict = computed(() => {
   return null;
 });
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
+const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
+const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
 const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
@@ -66,14 +76,18 @@ function commandPage(command: LiveCommand): ActionPage {
   return 'general';
 }
 const hasItems = computed(() => live.commands.value.some(command => commandPage(command) === 'items'));
-const visibleLiveCommands = computed(() => live.commands.value.filter(command => commandPage(command) === actionPage.value));
+const generalCommands = computed(() => live.commands.value.filter(command => commandPage(command) === 'general'));
 const basicActions = computed(() => basicActionKeys.flatMap(key =>
-  visibleLiveCommands.value.filter(command => command.key === key),
+  generalCommands.value.filter(command => command.key === key),
 ));
-const actionCommands = computed(() => visibleLiveCommands.value.filter(command => !isBasicAction(command)));
-const liveRestrictions = computed(() => [...new Set(
-  visibleLiveCommands.value.flatMap(command => command.unavailableReason ? [command.unavailableReason] : []),
-)]);
+const generalActions = computed(() => generalCommands.value.filter(command => !isBasicAction(command)));
+const submenuCommands = computed(() => actionPage.value === 'general'
+  ? [] : live.commands.value.filter(command => commandPage(command) === actionPage.value));
+const restrictions = (commands: LiveCommand[]) => [...new Set(
+  commands.flatMap(command => command.unavailableReason ? [command.unavailableReason] : []),
+)];
+const generalRestrictions = computed(() => restrictions(generalCommands.value));
+const submenuRestrictions = computed(() => restrictions(submenuCommands.value));
 const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
 const registers = useEmotionalRegisterCatalog();
@@ -95,8 +109,18 @@ const liveDamageTargets = computed(() => live.impactFeedback.value?.targets
   .filter(target => target.labels.some(label => label.kind === 'damage')).map(target => target.targetId) ?? []);
 
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
-const lanes = computed(() => projectRankLanes(aspect.value));
+const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
+const inspectionPosition = computed(() => {
+  const point = inspectionId.value && points.value[inspectionId.value];
+  if (!point) return undefined;
+  const halfWidth = Math.max(3, (point.width ?? 8) / 2);
+  return {
+    '--inspect-x': `${point.x}%`,
+    '--inspect-size': `${halfWidth}%`,
+    side: point.x + halfWidth > 65 ? 'left' : 'right',
+  };
+});
 const layerMotion = Object.fromEntries(Object.entries(reliefRig).flatMap(([figure, rig]) => {
   const [left, top, width, height] = profileDesigns[figure]!.viewBox;
   return Object.entries(rig).flatMap(([joint, {parts, pivot}]) => parts.map(name => [name, {
@@ -112,7 +136,7 @@ watch(() => actor.value?.id, () => {
   liveKey.value = hovered.value = null;
 });
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
-const menuPosition = shallowRef<ReturnType<typeof placeActionMenu>>();
+const menuPositions = shallowRef<ReturnType<typeof placeActionMenu>[]>([]);
 let menuObserver: ResizeObserver | undefined;
 function positionMenu() {
   const root = dialog.value;
@@ -155,29 +179,99 @@ function positionMenu() {
     const rect = hud.getBoundingClientRect();
     obstacles.push({ left: rect.left - viewport.left, right: rect.right - viewport.left, top: rect.top - viewport.top, bottom: rect.bottom - viewport.top });
   }
-  const result = placeActionMenu(includeLabel(sprite(point), active.id, false), bounds, { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy');
-  menuPosition.value = result;
+  const actorBox = includeLabel(sprite(point), active.id, false);
+  const rootPosition = placeActionMenu(actorBox, bounds,
+    { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy');
+  const positions = [rootPosition];
+  function panelRect(position: ReturnType<typeof placeActionMenu>, element: HTMLElement): Rect {
+    return { left: position.left, top: position.top, right: position.left + element.offsetWidth,
+      bottom: position.top + element.offsetHeight };
+  }
+  const ancestors: [Rect, ...Rect[]] = [panelRect(rootPosition, panel)];
+  for (const child of [submenuBar.value, targetBar.value]) {
+    if (!child?.offsetWidth) continue;
+    const position = placeActionMenuBranch(ancestors, bounds,
+      { width: child.offsetWidth, height: child.offsetHeight }, [actorBox, ...obstacles]);
+    positions.push(position);
+    ancestors.push(panelRect(position, child));
+  }
+  menuPositions.value = positions;
 }
-const menuStyle = computed(() => {
-  const pos = menuPosition.value;
+function menuStyle(depth: number) {
+  const pos = menuPositions.value[depth];
   const point = actorPoint.value;
   return {
+    '--menu-depth': depth,
     '--actor-x': `${point?.x ?? 50}%`, '--actor-y': `${point?.y ?? 42}%`,
     ...(pos && { left: `${pos.left}px`, top: `${pos.top}px`, '--link-y': `${pos.linkY}px` }),
   };
-});
+}
 watch([points, liveKey, actionPage, actor], positionMenu, { flush: 'post' });
-watch(actionBar, panel => {
+watch([actionBar, submenuBar, targetBar], panels => {
   menuObserver?.disconnect();
-  if (!panel) return;
   positionMenu();
   if (typeof ResizeObserver !== 'undefined') {
     menuObserver = new ResizeObserver(positionMenu);
-    menuObserver.observe(panel);
+    for (const panel of panels) if (panel) menuObserver.observe(panel);
   }
 }, { flush: 'post' });
-const availableTargets = computed(() =>
-  battle.value.fighters.filter(f => selectedLive.value?.targetIds.includes(f.id)));
+const targeting = computed(() => Boolean(selectedLive.value?.needsTarget)
+  && selectedLive.value?.action !== 'move' && !live.busy.value && !verdict.value && !entering.value);
+const availableTargets = computed(() => targeting.value
+  ? battle.value.fighters.filter(f => selectedLive.value?.targetIds.includes(f.id))
+  : []);
+const inspectedEnemy = computed(() =>
+  live.enemyRoster?.value.find(unit => unit.combatant.id === inspectionId.value));
+const canInspect = computed(() => !targeting.value && !live.busy.value && !verdict.value && !entering.value);
+const activeStageTarget = computed(() => targeting.value
+  ? pointerTarget.value ?? keyboardTarget.value : null);
+const stageHighlight = computed(() => {
+  const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
+  return subject ? { id: subject.id, side: subject.side } : null;
+});
+function registerSceneButton(map: Map<string, HTMLButtonElement>, id: string, element: unknown) {
+  if (element instanceof HTMLButtonElement) map.set(id, element);
+  else map.delete(id);
+}
+function focusStageTarget(id = availableTargets.value[0]?.id) {
+  void nextTick(() => {
+    const button = id ? stageTargetButtons.get(id) : undefined;
+    if (button) button.focus();
+    else targetBar.value?.querySelector<HTMLButtonElement>('.cancel-target')?.focus();
+  });
+}
+function pointAt(id: string) {
+  keyboardTarget.value = null;
+  pointerTarget.value = hovered.value = id;
+}
+function pointAway(id: string) {
+  if (pointerTarget.value === id) pointerTarget.value = null;
+  hovered.value = keyboardTarget.value;
+}
+function focusTarget(id: string, event: FocusEvent) {
+  if (event.currentTarget instanceof HTMLElement && event.currentTarget.matches(':focus-visible'))
+    keyboardTarget.value = hovered.value = id;
+}
+function blurTarget(id: string) {
+  if (keyboardTarget.value === id) keyboardTarget.value = null;
+  hovered.value = pointerTarget.value;
+}
+function closeInspection(restoreFocus = true) {
+  const id = inspectionId.value;
+  inspectionId.value = null;
+  if (id && restoreFocus) void nextTick(() => inspectionTriggers.get(id)?.focus());
+}
+function inspectEnemy(id: string) {
+  if (!canInspect.value || !live.enemyRoster?.value.some(unit => unit.combatant.id === id)) return;
+  if (inspectionId.value === id) { closeInspection(); return; }
+  inspectionId.value = id;
+  void nextTick(() => inspection.value?.querySelector<HTMLButtonElement>('button')?.focus());
+}
+watch(targeting, enabled => {
+  pointerTarget.value = keyboardTarget.value = hovered.value = null;
+  if (enabled) closeInspection(false);
+});
+watch([() => props.runId, verdict], () => closeInspection(false));
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
 const targetPreviews = computed<Map<string, TacticalTargetPreviewDto & { label: string }>>(() => {
   if (live.busy.value || actor.value?.side !== 'ally') return new Map();
@@ -185,11 +279,11 @@ const targetPreviews = computed<Map<string, TacticalTargetPreviewDto & { label: 
     .filter(preview => targetIds.value.has(preview.targetId))
     .map(preview => [preview.targetId, { ...preview, label: targetPreviewLabel(preview) }] as const));
 });
-const unavailable = computed(() => battle.value.fighters
-  .filter(f => selectedLive.value?.unavailableTargetIds.includes(f.id)));
+const unavailable = computed(() => targeting.value ? battle.value.fighters
+  .filter(f => selectedLive.value?.unavailableTargetIds.includes(f.id)) : []);
 const unavailableIds = computed(() => unavailable.value.map(f => f.id));
 function targetOnStage(id: string) {
-  if (targetIds.value.has(id) && selectedLive.value) void liveAct(selectedLive.value, id);
+  if (targeting.value && targetIds.value.has(id) && selectedLive.value) void liveAct(selectedLive.value, id);
 }
 function targetStyle(id: string) {
   const point = points.value[id];
@@ -201,7 +295,6 @@ function toggleMotion() {
   motionOverride.value = !motionEnabled.value;
   try { window.localStorage.setItem(motionKey, motionEnabled.value ? 'on' : 'off'); } catch { /* current encounter only */ }
 }
-const defaultTarget = computed(() => availableTargets.value[0]?.id ?? null);
 const threatPath = computed(() => {
   if (announcement.value?.phase === 'impact') return null;
   const source = announcement.value?.actorId;
@@ -221,26 +314,28 @@ let alive = true;
 
 function focusAction(key?: string) {
   void nextTick(() => {
-    const buttons = actionBar.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const panel = actionPage.value === 'general' ? actionBar.value : submenuBar.value;
+    const buttons = panel?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
     const preferred = key && [...buttons ?? []].find(button =>
       button.dataset.actionKey === key || button.dataset.actionPage === key);
     (preferred || buttons?.[0])?.focus();
   });
 }
 function browseActions(page: ActionPage) {
-  if (live.busy.value) return;
+  if (live.busy.value || choiceOpen.value || (page !== 'general' && actionPage.value !== 'general')) return;
   const from = actionPage.value;
   actionPage.value = page;
   liveKey.value = hovered.value = null;
-  const firstCommand = actionCommands.value.find(command => !command.disabled && !command.cooldown);
+  const firstCommand = submenuCommands.value.find(command => !command.disabled && !command.cooldown);
   focusAction(page === 'general' ? from : firstCommand?.key);
 }
 function chooseLive(command: LiveCommand) {
-  if (command.disabled || live.busy.value) return;
+  if (command.disabled || live.busy.value || choiceOpen.value || commandPage(command) !== actionPage.value) return;
   if (command.key === 'move' || command.needsTarget) {
     liveKey.value = command.key;
     hovered.value = null;
-    void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
+    if (command.action === 'move') void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
+    else focusStageTarget();
   } else void liveAct(command);
 }
 async function liveAct(command: LiveCommand, target?: string) {
@@ -263,6 +358,7 @@ function finish() {
   emit('finished', terminal);
 }
 function cancel() {
+  if (inspectionId.value) { closeInspection(); return; }
   if (live.busy.value) return;
   if (liveKey.value) {
     const previous = liveKey.value;
@@ -274,17 +370,33 @@ function cancel() {
 }
 function keyboard(event: KeyboardEvent) {
   if (event.target instanceof HTMLSelectElement) return;
+  if (event.key === 'Escape' && inspectionId.value) {
+    event.preventDefault();
+    closeInspection();
+    return;
+  }
+  const id = event.target instanceof HTMLButtonElement ? event.target.dataset.stageTarget : undefined;
+  if (id && targeting.value && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
+    const targets = [...availableTargets.value].sort((a, b) => (points.value[a.id]?.x ?? 0) - (points.value[b.id]?.x ?? 0)
+      || (points.value[a.id]?.y ?? 0) - (points.value[b.id]?.y ?? 0));
+    const i = targets.findIndex(fighter => fighter.id === id);
+    if (i !== -1) {
+      event.preventDefault();
+      const direction = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+      focusStageTarget(targets[(i + direction + targets.length) % targets.length]?.id);
+    }
+    return;
+  }
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
   if (event.key === 'Escape' && (liveKey.value || actionPage.value !== 'general')) {
     event.preventDefault();
     cancel();
     return;
   }
-  if (event.key === '3' || event.key === '4') {
+  if (!rootInactive.value && (event.key === '3' || event.key === '4')) {
     const command = live.commands.value.find(option => option.key === (event.key === '3' ? 'pass' : 'move'));
     if (command) {
       event.preventDefault();
-      if (command.key === 'move' && !live.busy.value && !command.disabled) actionPage.value = 'general';
       chooseLive(command);
     }
   }
@@ -300,6 +412,9 @@ watch([battle, motionEnabled, live.entranceStartedAt], ([state, motion, startedA
 });
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
+});
+watch(stageHighlight, highlighted => {
+  try { scene?.setTargetHighlight(highlighted); } catch { releaseScene(); }
 });
 onMounted(async () => {
   dialog.value?.showModal();
@@ -321,6 +436,7 @@ onMounted(async () => {
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value);
     scene.setUnavailable(unavailableIds.value);
+    scene.setTargetHighlight(stageHighlight.value);
     hasScene.value = true;
   } catch { releaseScene(); }
 });
@@ -377,7 +493,8 @@ onBeforeUnmount(() => {
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id), fallen: !fighter.hp, lunging: livePose?.actor === fighter.id && ['strike', 'enemy'].includes(livePose.action),
+        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
+            'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp, lunging: livePose?.actor === fighter.id && ['strike', 'enemy'].includes(livePose.action),
             'live-recoiling': liveDamageTargets.includes(fighter.id),
             arriving: entering && fighter.hp,
             gesturing: livePose?.actor === fighter.id && ['cover', 'interrupt'].includes(livePose.action) }]"
@@ -410,11 +527,21 @@ onBeforeUnmount(() => {
         <path class="trajectory-light" :d="threatPath" marker-end="url(#constellation-arrow)" vector-effect="non-scaling-stroke" />
       </svg>
       <template v-for="fighter in battle.fighters" :key="fighter.id">
-        <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target" :disabled="live.busy.value"
-          tabindex="-1" :aria-label="`Viser ${fighter.name}`" :data-stage-target="fighter.id"
-          :class="{ aiming: hovered === fighter.id }" :style="targetStyle(fighter.id)"
-          @pointerenter="hovered = fighter.id" @pointerleave="hovered = null"
-          @click="targetOnStage(fighter.id)" />
+        <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
+          :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
+          :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
+          :data-stage-target="fighter.id" :data-side="fighter.side" :class="{ aiming: activeStageTarget === fighter.id }"
+          :style="targetStyle(fighter.id)" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
+          @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
+          <span class="target-marker" aria-hidden="true">{{ fighter.side === 'ally' ? '+' : '⌖' }}</span>
+        </button>
+        <button v-else-if="points[fighter.id] && canInspect && fighter.side === 'enemy'" type="button"
+          :ref="element => registerSceneButton(inspectionTriggers, fighter.id, element)"
+          class="stage-inspect" :data-inspect-enemy="fighter.id" :style="targetStyle(fighter.id)"
+          :aria-label="`Inspecter ${journalFighterName(battle.fighters, fighter.id)}`" :aria-expanded="inspectionId === fighter.id"
+          @click="inspectEnemy(fighter.id)">
+          <span aria-hidden="true">Fiche</span>
+        </button>
         <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
           :class="{ 'enemy-light': fighter.side === 'enemy' }" :style="targetStyle(fighter.id)" aria-hidden="true" />
         <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
@@ -459,6 +586,13 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
+    <aside v-if="inspectedEnemy && canInspect" ref="inspection" class="battle-inspection"
+      :data-side="inspectionPosition?.side" :style="inspectionPosition && {
+        '--inspect-x': inspectionPosition['--inspect-x'], '--inspect-size': inspectionPosition['--inspect-size'],
+      }">
+      <EnemyBattleDossier :enemy="inspectedEnemy" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
+    </aside>
+
     <header class="top">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
       <div v-if="!verdict && !entering" class="order" aria-label="Ordre des tours">
@@ -474,87 +608,95 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <section v-if="actor && !verdict && !entering" :key="actor.id" ref="actionBar" class="turn-menu actions carnet-paper"
-      :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPosition?.align === 'left' }" :style="menuStyle" aria-label="Actions du combat">
-      <div class="turn-heading">
-        <b aria-hidden="true">{{ actor.side === 'ally' ? '✦' : '❖' }}</b>
-        <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
-      </div>
-      <template v-if="actor.side === 'ally'">
-        <div class="turn-buttons live-options" role="group" :aria-label="actionPage === 'spells'
-          ? 'Sorts du personnage' : actionPage === 'items' ? 'Objets utilisables' : 'Actions disponibles'">
-          <button v-if="actionPage !== 'general'" type="button" class="action-page-back" :disabled="live.busy.value"
-            @click="browseActions('general')">‹ Actions</button>
-          <BattleActionButton v-for="command in basicActions" :key="command.key" :command="command"
-            :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
-          <template v-if="actionPage === 'general'">
-            <button type="button" data-action-page="spells" :disabled="live.busy.value" @click="browseActions('spells')">
-              Sorts <span aria-hidden="true">›</span>
-            </button>
-            <button v-if="hasItems" type="button" data-action-page="items" :disabled="live.busy.value" @click="browseActions('items')">
-              Objets <span aria-hidden="true">›</span>
-            </button>
-          </template>
-          <BattleActionButton v-for="command in actionCommands" :key="command.key" :command="command"
-            :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
-          <p v-if="actionPage !== 'general' && !actionCommands.length" class="action-description">
-            {{ actionPage === 'spells' ? 'Aucun sort équipé.' : 'Aucun objet utilisable.' }}
-          </p>
+    <section v-if="actor && !verdict && !entering" :key="actor.id" class="turn-deck" aria-label="Actions du combat">
+      <div ref="actionBar" class="turn-menu actions carnet-paper" data-menu-level="general"
+        :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPositions[0]?.align === 'left',
+          'menu-ancestor': actor.side === 'ally' && rootInactive }" :style="menuStyle(0)">
+        <div class="turn-heading">
+          <b aria-hidden="true">{{ actor.side === 'ally' ? '✦' : '❖' }}</b>
+          <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
         </div>
-        <p v-for="restriction in liveRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
-        <p v-if="selectedLive" class="action-description">{{ selectedLive.description }}</p>
-        <div v-if="liveKey === 'move'" ref="targetBar" class="targets rank-menu" aria-label="Choisir un rang">
+        <div v-if="actor.side === 'ally'" :inert="rootInactive || undefined">
+          <div class="turn-buttons live-options" role="group" aria-label="Actions disponibles">
+            <BattleActionButton v-for="command in basicActions" :key="command.key" :command="command"
+              :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
+            <button type="button" data-action-page="spells" :aria-expanded="actionPage === 'spells'"
+              :disabled="live.busy.value" @click="browseActions('spells')">Sorts <span aria-hidden="true">›</span></button>
+            <button v-if="hasItems" type="button" data-action-page="items" :aria-expanded="actionPage === 'items'"
+              :disabled="live.busy.value" @click="browseActions('items')">Objets <span aria-hidden="true">›</span></button>
+            <BattleActionButton v-for="command in generalActions" :key="command.key" :command="command"
+              :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
+          </div>
+          <p v-for="restriction in generalRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
+        </div>
+        <div v-else-if="announcement" class="enemy-live-menu" :data-phase="announcement.phase">
+          <p class="enemy-category" :class="{ 'category-active': announcement.phase === 'menu' }">
+            <span aria-hidden="true">›</span> {{ announcement.category }}
+          </p>
+          <ul v-if="announcement.options.length && announcement.phase !== 'menu'" class="enemy-options" :aria-label="`Options : ${actor.name}`">
+            <li v-for="(option, index) in announcement.options" :key="option"
+              :class="{ scanning: announcement.phase === 'browse' && announcement.cursor === index,
+                locked: announcement.phase !== 'browse' && announcement.cursor === index }"
+              :aria-current="announcement.cursor === index ? 'true' : undefined">
+              <span v-if="announcement.cursor === index" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option }}
+            </li>
+          </ul>
+          <div class="enemy-choice" aria-live="polite">
+            <template v-if="announcement.phase === 'menu'">{{ actor.name }} ouvre son menu…</template>
+            <template v-else-if="announcement.phase === 'browse'">Choix du sort…</template>
+            <template v-else>
+              <template v-if="announcement.phase === 'cast'">{{ actor.name }} {{ announcement.options.length ? 'lance' : 'exécute' }} : {{ announcement.label }}</template>
+              <template v-else-if="announcement.phase === 'impact'">Impact : {{ announcement.label }}</template>
+              <template v-else>{{ announcement.options.length ? 'Sort choisi : ' : '' }}{{ announcement.label }}</template>
+              <template v-if="announcement.targetId && announcement.targetId !== actor.id"> · Cible : {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div v-if="actor.side === 'ally' && actionPage !== 'general'" ref="submenuBar" class="turn-menu menu-branch carnet-paper"
+        :data-menu-level="actionPage" :style="menuStyle(1)"
+        :class="{ 'menu-ancestor': choiceOpen, 'menu-left': menuPositions[1]?.align === 'left' }">
+        <h3 class="branch-heading">{{ actionPage === 'spells' ? 'Sorts' : 'Objets' }}</h3>
+        <div :inert="choiceOpen || undefined">
+          <div class="turn-buttons live-options" role="group"
+            :aria-label="actionPage === 'spells' ? 'Sorts du personnage' : 'Objets utilisables'">
+            <button type="button" class="action-page-back" :disabled="live.busy.value"
+              @click="browseActions('general')">‹ Actions</button>
+            <BattleActionButton v-for="command in submenuCommands" :key="command.key" :command="command"
+              :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
+            <p v-if="!submenuCommands.length" class="action-description">
+              {{ actionPage === 'spells' ? 'Aucun sort équipé.' : 'Aucun objet utilisable.' }}
+            </p>
+          </div>
+          <p v-for="restriction in submenuRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
+        </div>
+      </div>
+      <div v-if="actor.side === 'ally' && choiceOpen && selectedLive" ref="targetBar" class="turn-menu menu-branch carnet-paper"
+        data-menu-level="choice" :style="menuStyle(actionPage === 'general' ? 1 : 2)"
+        :class="{ 'menu-left': menuPositions[actionPage === 'general' ? 1 : 2]?.align === 'left' }">
+        <h3 class="branch-heading">{{ liveKey === 'move' ? 'Rang' : selectedLive.label }}</h3>
+        <div v-if="liveKey === 'move'" class="targets rank-menu" aria-label="Choisir un rang">
           <small>Déplacement · utilise l’action du tour</small>
           <button v-for="rank in combatRanks" :key="rank" type="button" :disabled="actor.rank === rank || live.busy.value"
             :data-primary="rank === combatRanks.find(candidate => candidate !== actor?.rank) ? '' : undefined"
             @click="selectedLive && liveAct(selectedLive, rank)">{{ rankLabels[rank] }}<span v-if="actor.rank === rank"> · actuel</span></button>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
-        <div v-else-if="selectedLive?.needsTarget" ref="targetBar" class="targets live-targets" aria-label="Choisir une cible">
-          <small>Sur la scène ou ici</small>
-          <button v-for="target in availableTargets" :key="target.id" type="button" :disabled="live.busy.value"
-            :data-primary="target.id === defaultTarget ? '' : undefined"
-            @pointerenter="hovered = target.id" @pointerleave="hovered = null"
-            @focus="hovered = target.id" @blur="hovered = null" @click="targetOnStage(target.id)">
-            Cibler : {{ target.name }}
-            <small v-if="targetPreviews.has(target.id)" class="target-estimate" :data-effectiveness="targetPreviews.get(target.id)?.effectiveness">
-              {{ targetPreviews.get(target.id)?.label }}
-            </small>
-          </button>
-          <small v-if="!availableTargets.length" class="range-note">Aucune cible disponible.</small>
-          <small v-for="target in unavailable" :key="target.id" class="range-note">{{ target.name }} · hors de portée</small>
+        <div v-else class="targets live-targets" aria-label="Choisir une cible">
+          <p class="action-description">{{ availableTargets.length
+            ? 'Sélectionne une cible sur la scène.' : 'Aucune cible disponible.' }}</p>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
-        </div>
-      </template>
-      <div v-else-if="announcement" class="enemy-live-menu" :data-phase="announcement.phase">
-        <p class="enemy-category" :class="{ 'category-active': announcement.phase === 'menu' }">
-          <span aria-hidden="true">›</span> {{ announcement.category }}
-        </p>
-        <ul v-if="announcement.options.length && announcement.phase !== 'menu'" class="enemy-options" :aria-label="`Options : ${actor.name}`">
-          <li v-for="(option, index) in announcement.options" :key="option"
-            :class="{ scanning: announcement.phase === 'browse' && announcement.cursor === index,
-              locked: announcement.phase !== 'browse' && announcement.cursor === index }"
-            :aria-current="announcement.cursor === index ? 'true' : undefined">
-            <span v-if="announcement.cursor === index" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option }}
-          </li>
-        </ul>
-        <div class="enemy-choice" aria-live="polite">
-          <template v-if="announcement.phase === 'menu'">{{ actor.name }} ouvre son menu…</template>
-          <template v-else-if="announcement.phase === 'browse'">Choix du sort…</template>
-          <template v-else>
-            <template v-if="announcement.phase === 'cast'">{{ actor.name }} {{ announcement.options.length ? 'lance' : 'exécute' }} : {{ announcement.label }}</template>
-            <template v-else-if="announcement.phase === 'impact'">Impact : {{ announcement.label }}</template>
-            <template v-else>{{ announcement.options.length ? 'Sort choisi : ' : '' }}{{ announcement.label }}</template>
-            <template v-if="announcement.targetId && announcement.targetId !== actor.id"> · Cible : {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
-          </template>
         </div>
       </div>
     </section>
     <div class="hud">
       <p v-if="entering" class="entrance-status" role="status">Mise en place du combat…</p>
       <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
-        <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie' : 'Combat en cours' }}</strong>
+        <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie'
+          : live.koHandoff?.value ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
         <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
+        <button v-else-if="live.koHandoff?.value" type="button" :disabled="live.busy.value"
+          @click="live.skipKnockedOut()">Passer au combattant suivant</button>
       </section>
       <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
       <BattleJournal :entries="live.journal.value" />
@@ -636,7 +778,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter.unreachable { border-color:#adb2b4; background:#262e36ed; color:#e3e7e8 }
 .fighter.unreachable :is(.rank-tag,.fighter-resources) { color:#c7ccd0 }
 .silhouette.unreachable { filter:grayscale(1) }
-.targets .range-note { color:#d5c9c4; letter-spacing:0; text-transform:none; font-size:10px }
 .rank-menu button:disabled { opacity:.62; cursor:default }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
 .fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
@@ -682,10 +823,41 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 @keyframes swing { 0%,100% { rotate:0deg } 20% { rotate:calc(var(--direction)*13deg) } 49%,59% { rotate:calc(var(--direction)*-26deg) } }
 @keyframes step-leg { 0%,100% { rotate:0deg } 26% { rotate:-12deg } 71% { rotate:10deg } }
 @keyframes lunge { 0%,100% { translate:0 0 } 18% { translate:calc(var(--direction)*-7px) 0 } 50%,62% { translate:calc(var(--direction)*43px) 0 } }
-.stage-target { position:absolute; z-index:2; transform:translateX(-50%); background:transparent; border:1px solid transparent;
-  cursor:crosshair; min-width:28px; min-height:32px; border-radius:22%; padding:0 }
-.stage-target:hover,.stage-target.aiming,.stage-target:focus-visible { background:#7be4d72a; border-color:var(--cyan);
-  box-shadow:0 0 16px #75ffde82 }
+.stage-target,.stage-inspect { position:absolute; z-index:2; transform:translateX(-50%); min-width:38px; min-height:38px; padding:0 }
+.stage-target {
+  --zone:#ffd0d0; --wash:#ea5961; cursor:crosshair; border:1px dashed var(--zone); border-radius:44% 44% 34% 34%;
+  background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--wash) 14%,transparent),transparent 74%);
+  box-shadow:0 0 0 1px #0e233cbb, 0 0 9px color-mix(in srgb,var(--wash) 55%,transparent);
+}
+.stage-target[data-side='ally'] { --zone:#c5ffd0; --wash:#39c979 }
+.stage-target:is(:hover,.aiming,:focus-visible) {
+  border-style:solid; border-color:var(--zone); outline:1px solid var(--zone); outline-offset:3px;
+  background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--wash) 26%,transparent),transparent 77%);
+}
+.target-marker,.stage-inspect span {
+  position:absolute; top:auto; bottom:-8px; left:50%; translate:-50% 0; border-radius:12px;
+  padding:1px 5px; background:#0a243b; border:1px solid currentColor; color:var(--zone,#f8dfab);
+  line-height:1.05; font-size:11px; pointer-events:none; white-space:nowrap;
+}
+.stage-inspect { cursor:help; border:1px solid transparent; border-radius:42%; background:transparent }
+.stage-inspect span { opacity:0 }
+.stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) { border-color:#f8dfab; background:#edd19718 }
+.stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
+.silhouette.enemy.target-hover { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
+.silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
+.battle-inspection {
+  position:absolute; z-index:6; right:clamp(16px,4vw,70px); top:clamp(110px,17vh,164px);
+  --inspection-width:min(340px,calc(100vw - 32px));
+  width:var(--inspection-width); max-height:calc(100dvh - clamp(110px,17vh,164px) - 46px);
+  overflow:auto; border-radius:8px;
+}
+.battle-inspection[data-side='left'] {
+  right:auto; left:clamp(16px,calc(var(--inspect-x) - var(--inspect-size) - var(--inspection-width) - 12px),
+    calc(100% - var(--inspection-width) - 16px));
+}
+.battle-inspection[data-side='right'] {
+  right:auto; left:clamp(16px,calc(var(--inspect-x) + var(--inspect-size) + 12px),calc(100% - var(--inspection-width) - 16px));
+}
 .live-impact { position:absolute; z-index:4; pointer-events:none; transform:translate(-50%,-50%);
   display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
   font-variant-numeric:tabular-nums; color:#fff1b8; }
@@ -716,6 +888,14 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   content:""; position:absolute; height:1px; width:9px; left:-9px; top:var(--link-y,24px);
   background:var(--frame); box-shadow:0 0 7px var(--frame); opacity:.8; pointer-events:none;
 }
+.turn-menu.menu-ancestor { filter:brightness(.91); }
+.turn-menu.menu-branch {
+  z-index:calc(4 + var(--menu-depth,1));
+  left:clamp(12px,calc(var(--actor-x,50%) + 25px + var(--menu-depth,1)*50px),calc(100% - var(--menu-width) - 12px));
+  top:clamp(110px,calc(var(--actor-y,42%) + var(--menu-depth,1)*14px),calc(100% - 190px));
+}
+.branch-heading { margin:2px 6px 6px; font-size:14px; font-weight:850; line-height:1.2; overflow-wrap:anywhere; }
+.turn-menu.menu-branch .targets { margin-top:0; }
 .turn-menu.menu-left::before { left:auto; right:-9px }
 .turn-menu.enemy-turn {
   --frame:var(--coral); --surface:#201a30f5; border-color:#af766f; border-top-color:var(--frame);
@@ -733,19 +913,16 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .skill-restriction { color:var(--gold); max-width:32ch; text-wrap:pretty }
 .live-options { max-height:clamp(110px,22vh,210px); overflow:auto; padding:2px }
 .live-targets { max-height:clamp(105px,25vh,220px); overflow:auto; padding-inline:2px }
-.targets .target-estimate {
-  margin-top:3px; text-transform:none; letter-spacing:0; color:#b5eee7; font:650 11px/1.3 system-ui;
-}
 .target-glance {
   position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%);
   color:#b5eee7; background:#102a3a; border:1px solid currentColor; border-radius:6px; padding:4px 8px;
   white-space:nowrap; font:750 11px/1.3 system-ui; box-shadow:0 4px 12px #091a29b3;
 }
-:is(.target-glance,.targets .target-estimate)[data-effectiveness="Weak"] { color:#ffe09a }
-:is(.target-glance,.targets .target-estimate)[data-effectiveness="Resistant"] { color:#b9cbf4 }
-:is(.target-glance,.targets .target-estimate)[data-effectiveness="Immune"] { color:#ecd3fb }
+.target-glance[data-effectiveness="Weak"] { color:#ffe09a }
+.target-glance[data-effectiveness="Resistant"] { color:#b9cbf4 }
+.target-glance[data-effectiveness="Immune"] { color:#ecd3fb }
 .turn-buttons button { position:relative; padding-right:19px; background:#103548; border-color:#7bbebb68 }
-.turn-buttons button:hover:not(:disabled) { border-color:#ffe4a4; background:#22505c }
+.turn-buttons button:hover:not(:disabled), .turn-buttons button[data-action-page][aria-expanded=true] { border-color:#ffe4a4; background:#22505c }
 .turn-buttons button[data-action-page] span { position:absolute; right:6px; color:var(--gold) }
 .turn-buttons .action-page-back { color:#bee7dc; background:#0b3145; }
 .targets { margin-top:7px; border-top:1px solid #83c6bf75; padding-top:6px }

@@ -34,7 +34,8 @@ public sealed record CombatantRuntimeDto(
     IReadOnlyCollection<CombatantSkillRuntimeDto> Skills,
     int HitChanceBonusPercent = 0,
     int Evasion = 0,
-    int CriticalChanceBonusPercent = 0)
+    int CriticalChanceBonusPercent = 0,
+    string? Rarity = null)
 {
     // Stateless pure provider; safe to share. Resolves the emotional type and
     // affinities (honours an item-driven AttackTypeOverride on the combatant).
@@ -62,6 +63,7 @@ public sealed record CombatantRuntimeDto(
             DisplayName: combatant.DisplayName,
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
+            Rarity: combatant.Rarity,
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
             Guard: combatant.Guard,

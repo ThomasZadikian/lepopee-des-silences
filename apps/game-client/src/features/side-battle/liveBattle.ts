@@ -141,7 +141,8 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
 
 export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   const actor = activeUnit(combat);
-  if (!actor || actor.combatant.side !== 'Player' || combat.status !== 'Active') return [];
+  if (!actor || actor.combatant.side !== 'Player' || actor.combatant.status === 'Defeated'
+    || actor.combatant.currentVitality <= 0 || combat.status !== 'Active') return [];
   const skills = actor.combatant.skills.map(skill => skillCommand(combat, actor, skill));
   const items = combat.usableBattleItems.map((item): LiveCommand => {
     const candidates = inferredTargets(combat, item.targetingType, actor);
@@ -180,6 +181,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
       const entity = unit.combatant;
       return {
         id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side),
+        rarity: entity.rarity,
         rank: unit.rank,
         slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
@@ -495,5 +497,23 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
 
-  return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal, apply };
+  // Legacy saves may point at a KO ally. Do not treat it as an actor; offer
+  // only the server's handoff, which can resolve the invalid initiative slot.
+  const koHandoff = computed(() => {
+    const combat = live.value;
+    const slot = combat?.status === 'Active' ? activeUnit(combat) : undefined;
+    return slot?.combatant.side === 'Player'
+      && (slot.combatant.status === 'Defeated' || slot.combatant.currentVitality <= 0)
+      ? slot.combatant : null;
+  });
+  async function skipKnockedOut() {
+    const id = runId();
+    const slot = koHandoff.value;
+    if (id && slot && !busy.value) await store.endTurn(id, slot.id);
+  }
+
+  const enemyRoster = computed(() => live.value?.enemies ?? []);
+  const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
+  return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
+    enemyRoster, spellDescriptions, koHandoff, skipKnockedOut, apply };
 }

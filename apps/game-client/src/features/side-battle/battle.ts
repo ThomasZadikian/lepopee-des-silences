@@ -6,6 +6,7 @@ type Side = 'ally' | 'enemy';
 export type Fighter = {
   id: string; name: string; side: Side; figure: string;
   hp: number; maxHp: number;
+  rarity?: string | null;
   rank: CombatRank;
   slot?: number;
   mana?: number; maxMana?: number; guard?: number; charge?: number;
@@ -22,5 +23,6 @@ export type Battle = {
 };
 
 export function currentActor(battle: Battle): Fighter | null {
-  return battle.outcome === 'active' ? battle.fighters[battle.cursor] ?? null : null;
+  const candidate = battle.fighters[battle.cursor];
+  return battle.outcome === 'active' && candidate && candidate.hp > 0 ? candidate : null;
 }

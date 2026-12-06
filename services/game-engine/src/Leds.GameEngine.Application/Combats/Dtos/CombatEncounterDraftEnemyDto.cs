@@ -14,7 +14,8 @@ public sealed record CombatEncounterDraftEnemyDto(
     IReadOnlyCollection<string> Tags,
     IReadOnlyCollection<string> SkillKeys,
     IReadOnlyCollection<CombatEncounterDraftSkillDto> Skills,
-    string EmotionalRegister)
+    string EmotionalRegister,
+    string? Rarity = null)
 {
     public static CombatEncounterDraftEnemyDto FromDomain(CombatEncounterDraftEnemy enemy)
     {
@@ -23,6 +24,7 @@ public sealed record CombatEncounterDraftEnemyDto(
             DisplayName: enemy.DisplayName,
             Description: enemy.Description,
             Archetype: enemy.Archetype,
+            Rarity: enemy.Rarity,
             BaseDifficulty: enemy.BaseDifficulty,
             DifficultyLabel: GetDifficultyLabel(enemy.BaseDifficulty),
             MinRiskLevel: enemy.MinRiskLevel,

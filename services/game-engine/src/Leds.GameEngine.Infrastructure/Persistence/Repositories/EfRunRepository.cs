@@ -424,6 +424,7 @@ public sealed class EfRunRepository : IRunRepository
             existingCombatant.DisplayName = incomingCombatant.DisplayName;
             existingCombatant.Side = incomingCombatant.Side;
             existingCombatant.Archetype = incomingCombatant.Archetype;
+            existingCombatant.Rarity = incomingCombatant.Rarity;
             existingCombatant.MaxVitality = incomingCombatant.MaxVitality;
             existingCombatant.CurrentVitality = incomingCombatant.CurrentVitality;
             existingCombatant.Guard = incomingCombatant.Guard;

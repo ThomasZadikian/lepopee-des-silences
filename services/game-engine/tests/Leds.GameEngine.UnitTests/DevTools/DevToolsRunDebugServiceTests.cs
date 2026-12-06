@@ -3,6 +3,9 @@ using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Rewards.Ports;
@@ -67,6 +70,27 @@ public sealed class DevToolsRunDebugServiceTests
         updatedAlly.Combatant.CurrentVitality.Should().Be(1);
         updatedAlly.Combatant.Guard.Should().Be(99);
         updatedAlly.Combatant.Status.Should().Be("Active");
+    }
+
+    [Fact]
+    public async Task SetCurrentCombatantVitals_ShouldHandOffWhenCurrentAllyIsKnockedOut()
+    {
+        var (run, _) = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Combat);
+        var mina = Combatant.Create(CombatantId.New(), "mina", "Mina", CombatantSide.Player,
+            "Support", 100, 100, 0, 0, 0, 0, speed: 30);
+        var hero = Combatant.CreateAlly("hero", "Le Porteur", "Fighter", 100);
+        var enemy = Combatant.CreateEnemy("enemy", "Sentinelle", "Guard", 100, speed: 5);
+        var (_, combat) = TestTacticalCombatHelper.CreateRunWithCombat(run, [hero, mina], [enemy]);
+        combat.ActiveCombatantId.Should().Be(mina.Id.Value);
+        var driver = new TacticalEnemyTurnDriver(Mock.Of<ICombatSkillEffectResolver>(), Mock.Of<IClock>(), []);
+        var service = await CreateServiceAsync(run, enemyTurns: driver);
+
+        var result = await service.SetCurrentCombatantVitalsAsync(run.Id.Value, mina.Id.Value, vitality: 0, guard: 0);
+
+        result.Combat.Allies.Single(ally => ally.Combatant.Id == mina.Id.Value).Combatant.Status.Should().Be("Defeated");
+        result.Combat.ActiveCombatantId.Should().Be(hero.Id.Value);
+        result.Combat.InitiativeOrder.Should().NotContain(mina.Id.Value);
+        result.Combat.Status.Should().Be("Active");
     }
 
     [Fact]
@@ -179,7 +203,8 @@ public sealed class DevToolsRunDebugServiceTests
 
     private static async Task<DevToolsRunDebugService> CreateServiceAsync(
         Run run,
-        ICatalogContentGateway? catalogContentGateway = null)
+        ICatalogContentGateway? catalogContentGateway = null,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         var runRepository = new StubRunRepository();
         await runRepository.AddAsync(run, CancellationToken.None);
@@ -190,7 +215,8 @@ public sealed class DevToolsRunDebugServiceTests
             catalogContentGateway ?? Mock.Of<ICatalogContentGateway>(),
             Mock.Of<ICombatResolutionService>(),
             Mock.Of<IRewardOfferRepository>(),
-            Mock.Of<ISender>());
+            Mock.Of<ISender>(),
+            enemyTurns);
     }
 
     private static (Run Run, TacticalCombat Combat) CreateRunWithActiveCombat(int enemyCount)

@@ -35,3 +35,40 @@ export function placeActionMenu(
   const best = candidates.reduce((a, b) => a.score <= b.score ? a : b);
   return { left: best.left, top: best.top, align: best.align, linkY: clamp(actor.top - best.top + 10, 9, height - 9) };
 }
+
+export function placeActionMenuBranch(
+  ancestors: [Rect, ...Rect[]], area: Rect, size: { width: number; height: number }, obstacles: Rect[],
+) {
+  const parent = ancestors.at(-1)!;
+  const { width, height } = size;
+  const gap = 9;
+  const stagger = 14;
+  const desiredY = parent.top + stagger;
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+  const blockers = [...ancestors, ...obstacles];
+  const ys = [desiredY, ...blockers.flatMap(rect => [rect.top - height - gap, rect.bottom + gap])];
+  // The left side is a last resort on desktop; neither side is allowed to hide
+  // a legal scene target just to keep the visual cascade going to the right.
+  const sides = [
+    { x: parent.right + gap, align: 'right', penalty: 0 },
+    { x: parent.left - gap - width, align: 'left', penalty: 28 },
+  ] as const;
+  const row = sides.flatMap(side => {
+    const xs = [side.x, ...blockers.map(rect => side.align === 'right'
+      ? Math.max(side.x, rect.right + gap) : Math.min(side.x, rect.left - gap - width))];
+    return [...new Set(xs.map(x => clamp(x, area.left, area.right - width)))].flatMap(left =>
+      [...new Set(ys.map(y => clamp(y, area.top, area.bottom - height)))].map(top => {
+        const rect = { left, top, right: left + width, bottom: top + height };
+        // Absolute overlap penalties keep panel/target occlusion out of spacious
+        // layouts, while compact windows fan over previous cards if unavoidable.
+        const sceneCover = obstacles.reduce((sum, obstacle) => sum + overlap(rect, obstacle), 0);
+        const deckCover = ancestors.reduce((sum, ancestor) => sum + overlap(rect, ancestor), 0);
+        const score = sceneCover * 8 + deckCover * 3 +
+          Math.abs(left - side.x) * 1.8 + Math.abs(top - desiredY) + side.penalty;
+        return { left, top, align: side.align, score };
+      }),
+    );
+  });
+  const best = row.reduce((a, b) => a.score <= b.score ? a : b);
+  return { left: best.left, top: best.top, align: best.align, linkY: clamp(parent.top + 26 - best.top, 9, height - 9) };
+}

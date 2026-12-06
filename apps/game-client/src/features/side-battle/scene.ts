@@ -10,13 +10,13 @@ import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
 import type { Battle, Fighter } from './battle';
-import { battleCamera, combatMotion, fieldOfView, fighterPosition, projectFormation, type BattleAnchors } from './formation';
+import { battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectFormation, type BattleAnchors } from './formation';
 import { actionDuration, entranceDuration, entrancePose, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
   shadow: Mesh;
-  mute: (muted: boolean) => void;
+  mute: (muted: boolean, highlight?: Fighter['side']) => void;
   joints: Partial<Record<Joint, { node: Group; y: number }>>;
 };
 
@@ -40,6 +40,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const figures = new Map<string, Rig>();
   const tone = createFigureTone();
   let muted = new Set<string>();
+  let highlighted: { id: string; side: Fighter['side'] } | null = null;
   const shadowGeometry = new CircleGeometry(.62, 18);
   const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
@@ -76,10 +77,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
   function project() { onAnchors(projectFormation(fighters, camera.aspect)); }
   function configureCamera() {
-    const { height, distanceZ, aim } = battleCamera;
+    const { height, distanceZ, aim } = battleCameraFor(fighters);
     camera.position.set(0, height, distanceZ);
     camera.lookAt(0, aim, 0);
-    camera.fov = fieldOfView(camera.aspect);
+    camera.fov = fieldOfView(camera.aspect, fighters);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
   }
@@ -185,7 +186,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         if (node instanceof Group) pivots[joint] = {node, y: node.position.y};
       }
       const mute = tone.register(root);
-      if (muted.has(fighter.id)) mute(true);
+      mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
       figures.set(fighter.id, { root, shadow, joints: pivots, mute });
     }
     const now = performance.now();
@@ -200,6 +201,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       action.knockOut = true;
     }
     previous = last;
+    configureCamera();
     project();
     pose(now, motion);
     render();
@@ -210,13 +212,21 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function setUnavailable(ids: readonly string[]) {
     const next = new Set(ids);
     for (const [id, rig] of figures)
-      if (next.has(id) !== muted.has(id)) rig.mute(next.has(id));
+      if (next.has(id) !== muted.has(id)) rig.mute(next.has(id), highlighted?.id === id ? highlighted.side : undefined);
     muted = next;
     render();
   }
 
+  function setTargetHighlight(next: typeof highlighted) {
+    if (next?.id === highlighted?.id && next?.side === highlighted?.side) return;
+    if (highlighted) figures.get(highlighted.id)?.mute(muted.has(highlighted.id));
+    highlighted = next;
+    if (next) figures.get(next.id)?.mute(muted.has(next.id), next.side);
+    render();
+  }
+
   resize();
-  return { update, setUnavailable, setSconcesExtinguished, dispose() {
+  return { update, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();

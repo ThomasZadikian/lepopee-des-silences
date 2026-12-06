@@ -2,9 +2,13 @@ using FluentAssertions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common;
 using Moq;
 
 namespace Leds.GameEngine.UnitTests.Combats.EncounterDrafts;
@@ -164,6 +168,36 @@ public sealed class CombatEncounterDraftGeneratorTests
         draft.Should().NotBeNull();
         draft.Enemies.Should().NotBeEmpty();
         draft.Enemies.Single().EnemyKey.Should().Be("enemy.threshold.doubt-fragment");
+    }
+
+    [Theory]
+    [InlineData("Rare")]
+    [InlineData("Common")]
+    public async Task GenerateAsync_ShouldPreserveCatalogRarityThroughCombatPersistence(string rarity)
+    {
+        var definition = FragmentDoute with { Rarity = rarity };
+        var generator = CreateGenerator(CreateGatewayWithSkills([definition]), CreatePolicyThatReturns([definition]));
+
+        // The encounter is a standard combat; a Rare Catalog definition must not turn
+        // it into a rare encounter, and it must not lose rarity on re-opening the combat.
+        var draft = await generator.GenerateAsync(DefaultContext);
+        draft.EncounterType.Should().Be("Combat");
+        CombatEncounterDraftEnemyDto.FromDomain(draft.Enemies.Single()).Rarity.Should().Be(rarity);
+
+        var factory = new CombatFactory();
+        var roster = factory.BuildRoster(CombatId.New(), draft);
+        roster.Allies.Single().Rarity.Should().BeNull();
+        var enemy = roster.Enemies.Single();
+        var ordinary = factory.BuildRoster(CombatId.New(),
+            draft with { Enemies = [draft.Enemies.Single() with { Rarity = null }] }).Enemies.Single();
+        enemy.MaxVitality.Should().Be(ordinary.MaxVitality);
+        enemy.EffectiveAttackPower.Should().Be(ordinary.EffectiveAttackPower);
+        enemy.EffectiveSpeed.Should().Be(ordinary.EffectiveSpeed);
+
+        var stored = CombatPersistenceMapper.ToEntity(enemy, Guid.NewGuid());
+        stored.Rarity.Should().Be(rarity);
+        var reloaded = CombatPersistenceMapper.ToDomain(stored);
+        CombatantRuntimeDto.FromDomain(reloaded, 0, TestEmotionalAffinityMatrix.Create()).Rarity.Should().Be(rarity);
     }
 
     [Fact]

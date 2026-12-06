@@ -36,7 +36,7 @@ public sealed class MoveSideBattleRankCommandHandler(
         var combat = run.RequireActiveTacticalCombat();
         var actor = combat.Allies.FirstOrDefault(ally => ally.Id.Value == request.ActorId);
 
-        if (combat.ActiveCombatantId != request.ActorId || actor is null)
+        if (combat.ActiveCombatantId != request.ActorId || actor is null || actor.IsDefeated)
             throw new ConflictException("Ce combattant ne peut pas se déplacer maintenant.");
 
         var previousRank = combat.RankOf(actor);

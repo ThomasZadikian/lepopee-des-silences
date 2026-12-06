@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, combatMotion, fieldOfView, fighterPosition, projectFormation, projectRankLanes } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectFormation, projectRankLanes } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -47,6 +47,55 @@ describe('formation du combat de profil', () => {
     const closestAlly = Math.max(...fighters.filter(f => f.side === 'ally').map(f => points[f.id]!.x + points[f.id]!.width! / 2));
     const closestEnemy = Math.min(...fighters.filter(f => f.side === 'enemy').map(f => points[f.id]!.x - points[f.id]!.width! / 2));
     expect(closestEnemy - closestAlly).toBeGreaterThan(17);
+  });
+
+  it('scales only an enemy explicitly marked Rare by Catalog', () => {
+    const standard = { ...watcher, rarity: 'Common', slot: 1 };
+    const rare = { ...standard, rarity: 'Rare' };
+    const unknown = { ...standard, rarity: null };
+    const rareAlly = { ...pilgrim, rarity: 'Rare' };
+    expect(fighterPosition([rare], rare).scale).toBeCloseTo(1.5 * fighterPosition([standard], standard).scale);
+    expect(fighterPosition([unknown], unknown).scale).toBe(fighterPosition([standard], standard).scale);
+    expect(fighterPosition([rareAlly], rareAlly).scale).toBe(fighterPosition([pilgrim], pilgrim).scale);
+    const [normalFov, rareFov] = [[standard], [rare]].map(lineup => fieldOfView(16 / 9, lineup));
+    expect(rareFov).toBeGreaterThan(normalFov!);
+  });
+
+  it('fits a full rare formation and aligns its hit areas and depth lanes with Three.js', () => {
+    const lineup = fighters.map(fighter => ({
+      ...fighter, rank: 'back' as const,
+      ...(fighter.side === 'enemy' ? { rarity: 'Rare', figure: 'veilleur-tapis' } : {}),
+    }));
+    expect(battleCameraFor(lineup).height).toBeGreaterThan(battleCamera.height);
+    for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const {height, distanceZ, aim} = battleCameraFor(lineup);
+      const camera = new PerspectiveCamera(fieldOfView(screenAspect, lineup), screenAspect, .1, 55);
+      camera.position.set(0, height, distanceZ);
+      camera.lookAt(0, aim, 0);
+      camera.updateMatrixWorld();
+
+      const anchors = projectFormation(lineup, screenAspect);
+      const backLane = projectRankLanes(screenAspect, lineup).find(lane => lane.side === 'enemy' && lane.rank === 'back')!;
+      for (const fighter of lineup) {
+        const {x, z, scale, head, width} = fighterPosition(lineup, fighter);
+        const point = anchors[fighter.id]!;
+        const projectedHead = new Vector3(x, head * scale, z).project(camera);
+        const projectedOuterEdge = new Vector3(x + Math.sign(x) * width * scale / 2, head * scale, z).project(camera);
+        expect(Math.abs(projectedOuterEdge.x)).toBeLessThan(1);
+        expect(point.y).toBeCloseTo(50 - 50 * projectedHead.y, 8);
+        expect(point.y).toBeGreaterThan(0);
+        expect(point.feet).toBeLessThan(100);
+        if (fighter.side === 'enemy') {
+          const {near, far} = backLane;
+          const groundX = far.x + (near.x - far.x) * (point.feet - far.y) / (near.y - far.y);
+          expect(point.groundX).toBeCloseTo(groundX, 8);
+        }
+      }
+      const enemyAnchors = lineup.filter(fighter => fighter.side === 'enemy')
+        .map(fighter => anchors[fighter.id]!).sort((a, b) => a.feet - b.feet);
+      enemyAnchors.slice(1).forEach((anchor, index) => expect(anchor.y).toBeGreaterThan(enemyAnchors[index]!.feet));
+      expect(fieldOfView(screenAspect, lineup.map(fighter => ({ ...fighter, hp: 0, rank: 'front' })))).toBe(camera.fov);
+    }
   });
 
   it('changing rank moves the character to a different lane without changing depth slot', () => {

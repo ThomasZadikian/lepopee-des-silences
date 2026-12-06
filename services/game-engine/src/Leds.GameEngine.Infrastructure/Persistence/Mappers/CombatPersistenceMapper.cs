@@ -24,6 +24,7 @@ public static class CombatPersistenceMapper
             CombatId = combatId,
             SourceKey = combatant.SourceKey,
             SourceDefinitionKey = combatant.SourceDefinitionKey,
+            Rarity = combatant.Rarity,
             CharacterInstanceId = combatant.CharacterInstanceId,
             DisplayName = combatant.DisplayName,
             Side = combatant.Side.ToString(),
@@ -354,7 +355,8 @@ public static class CombatPersistenceMapper
                 entity.NaturalEmotionalRegister,
                 $"Combatant '{entity.SourceKey}' natural emotional register"),
             characterInstanceId: entity.CharacterInstanceId,
-            sourceDefinitionKey: entity.SourceDefinitionKey);
+            sourceDefinitionKey: entity.SourceDefinitionKey,
+            rarity: entity.Rarity);
         foreach (var modifier in DeserializeEmotionalAffinityModifiers(entity.EmotionalAffinityModifiersJson))
             combatant.ApplyEmotionalAffinityModifier(modifier);
         foreach (var effect in DeserializeStatusEffects(entity.StatusEffectsJson))

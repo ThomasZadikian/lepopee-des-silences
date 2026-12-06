@@ -138,6 +138,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MagicDefense: ScaleStat(e.MagicDefense, statMultiplier),
                     Mana: e.Mana,
                     Movement: e.Movement,
+                    Rarity: e.Rarity,
                     EmotionalRegister: EmotionalTypeCode.NormalizeRequired(
                         e.Registre,
                         $"Enemy '{e.Key}' Registre"),

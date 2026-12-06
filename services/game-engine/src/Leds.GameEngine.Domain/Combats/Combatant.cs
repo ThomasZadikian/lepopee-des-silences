@@ -20,13 +20,13 @@ public sealed class Combatant
         int mana,
         int maxMana,
         decimal charge,
-        CombatantStatus status,
         IReadOnlyCollection<CombatantSkill> skills,
         CombatantBaseStatSnapshot baseStatSnapshot,
         CombatantRuntimeState runtimeState,
         bool hasActedThisCombat = false,
         Guid? characterInstanceId = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null)
     {
         Id = id;
         SourceKey = sourceKey;
@@ -36,6 +36,9 @@ public sealed class Combatant
         DisplayName = displayName;
         Side = side;
         Archetype = archetype;
+        Rarity = side == CombatantSide.Enemy && !string.IsNullOrWhiteSpace(rarity)
+            ? rarity.Trim()
+            : null;
         NaturalEmotionalType = naturalEmotionalType;
         MaxVitality = maxVitality;
         CurrentVitality = currentVitality;
@@ -45,7 +48,6 @@ public sealed class Combatant
         MaxMana = maxMana;
         HasActedThisCombat = hasActedThisCombat;
         Charge = charge;
-        Status = status;
         _permanentSkills = skills;
         BaseStatSnapshot = baseStatSnapshot;
         RuntimeState = runtimeState;
@@ -59,6 +61,8 @@ public sealed class Combatant
     public string DisplayName { get; }
     public CombatantSide Side { get; }
     public string Archetype { get; }
+    /// <summary>Catalog rarity at encounter generation, independent of encounter tier.</summary>
+    public string? Rarity { get; }
     public EmotionalType NaturalEmotionalType { get; }
     public int MaxVitality { get; }
     public int CurrentVitality { get; private set; }
@@ -73,7 +77,7 @@ public sealed class Combatant
     public int Mana { get; private set; }
     public int MaxMana { get; }
     public decimal Charge { get; private set; }
-    public CombatantStatus Status { get; private set; }
+    public CombatantStatus Status => IsDefeated ? CombatantStatus.Defeated : CombatantStatus.Active;
 
     /// <summary>
     /// True once this combatant has performed an action in the current combat;
@@ -102,7 +106,7 @@ public sealed class Combatant
                 .SelectMany(e => e.GrantedSkills))
             .ToArray();
 
-    public bool IsDefeated => Status == CombatantStatus.Defeated;
+    public bool IsDefeated => CurrentVitality <= 0;
     /// <summary>
     /// Optional emotional attack type override, set from an AttackTypeOverride run
     /// modifier at combat creation (e.g. an item that changes the hero's type).
@@ -390,7 +394,6 @@ public sealed class Combatant
             mana: 0,
             maxMana: runtimeState.MaxMana,
             charge: 0,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
@@ -415,7 +418,8 @@ public sealed class Combatant
         int movement = 4,
         EmotionalType naturalEmotionalType = EmotionalType.Neutral,
         Guid? characterInstanceId = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -452,12 +456,12 @@ public sealed class Combatant
             mana: mana,
             maxMana: runtimeState.MaxMana,
             charge: 0,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
             characterInstanceId: characterInstanceId,
-            sourceDefinitionKey: sourceDefinitionKey);
+            sourceDefinitionKey: sourceDefinitionKey,
+            rarity: rarity);
     }
 
     public static Combatant Create(
@@ -552,7 +556,6 @@ public sealed class Combatant
             mana,
             resolvedMaxMana,
             charge,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
@@ -562,10 +565,9 @@ public sealed class Combatant
 
     public void MarkDefeated()
     {
-        if (Status == CombatantStatus.Defeated)
+        if (IsDefeated)
             throw new DomainException("Combatant is already defeated.");
 
-        Status = CombatantStatus.Defeated;
         CurrentVitality = 0;
         RuntimeState.MarkDefeated();
     }
@@ -578,7 +580,6 @@ public sealed class Combatant
         RuntimeState.Revive(MaxVitality, vitality);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
-        Status = CombatantStatus.Active;
     }
 
     public void ApplyDamage(int amount)
@@ -594,10 +595,6 @@ public sealed class Combatant
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
 
-        if (CurrentVitality == 0)
-        {
-            Status = CombatantStatus.Defeated;
-        }
     }
 
     /// <summary>Direct vitality damage bypassing guard — used by DoT (poison/burn).</summary>
@@ -612,10 +609,6 @@ public sealed class Combatant
         RuntimeState.ApplyVitalityDamage(amount);
         CurrentVitality = RuntimeState.CurrentVitality;
 
-        if (CurrentVitality == 0)
-        {
-            Status = CombatantStatus.Defeated;
-        }
     }
 
     public void GainGuard(int amount)
@@ -678,7 +671,8 @@ public sealed class Combatant
         EmotionalType naturalEmotionalType = EmotionalType.Neutral,
         Guid? characterInstanceId = null,
         IReadOnlyCollection<EmotionalAffinityModifier>? emotionalAffinityModifiers = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null)
     {
         var snapshot = baseStatSnapshot ?? CombatantBaseStatSnapshot.Rehydrate(
             Guid.NewGuid(),
@@ -703,7 +697,15 @@ public sealed class Combatant
             DateTime.UtcNow,
             maxMana: maxMana);
 
-        var combatant = new Combatant(id, sourceKey, displayName, side, archetype, naturalEmotionalType, maxVitality, currentVitality, guard, baseGuard, mana, runtimeState?.MaxMana ?? maxMana, charge, status, skills, snapshot, state, hasActedThisCombat, characterInstanceId, sourceDefinitionKey);
+        // Old snapshots could carry an Active marker despite zero vitality. Keep both
+        // persisted vitality mirrors consistent without resurrecting a defeated combatant.
+        if (currentVitality <= 0 || state.IsDefeated || status == CombatantStatus.Defeated)
+        {
+            currentVitality = 0;
+            if (!state.IsDefeated)
+                state.MarkDefeated();
+        }
+        var combatant = new Combatant(id, sourceKey, displayName, side, archetype, naturalEmotionalType, maxVitality, currentVitality, guard, baseGuard, mana, runtimeState?.MaxMana ?? maxMana, charge, skills, snapshot, state, hasActedThisCombat, characterInstanceId, sourceDefinitionKey, rarity);
         combatant.AttackTypeOverride = attackTypeOverride;
         combatant.TypedDamageReductionPercent = typedDamageReductionPercent ?? new Dictionary<EmotionalType, int>();
         combatant.ApplyEquipmentCombatModifiers(
@@ -732,9 +734,6 @@ public sealed class Combatant
         RuntimeState.DebugSetVitals(MaxVitality, vitality, guard);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
-        Status = CurrentVitality == 0
-            ? CombatantStatus.Defeated
-            : CombatantStatus.Active;
     }
 
     public void GainMana(int amount)

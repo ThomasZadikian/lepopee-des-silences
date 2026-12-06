@@ -63,6 +63,8 @@ export type CombatantRuntimeDto = {
   displayName: string;
   side: CombatSide;
   archetype: string;
+  /** Rarity of the actual Catalog enemy, not the risk or encounter tier. */
+  rarity?: string | null;
   maxVitality: number;
   currentVitality: number;
   guard: number;

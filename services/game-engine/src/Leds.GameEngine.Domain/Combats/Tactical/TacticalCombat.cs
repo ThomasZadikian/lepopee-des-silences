@@ -535,6 +535,8 @@ public sealed class TacticalCombat : ICombatContext
             throw new DomainException("Unknown battle rank.");
 
         var id = ActiveCombatantId ?? throw new DomainException("No combatant is currently active.");
+        if (RequireCombatant(id).IsDefeated)
+            throw new DomainException("A defeated combatant cannot change rank.");
         var origin = PositionOf(id);
         if (rank == origin.Rank)
             throw new DomainException("This combatant already occupies this rank.");
