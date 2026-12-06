@@ -35,7 +35,8 @@ public sealed class ChooseCurrentEventOptionCommandHandler
 
         var run = await _runRepository.GetByIdAsync(runId, cancellationToken);
 
-        if (run is null)
+        if (run is null || (HallAllySupport.IsRequestChoice(request.ChoiceId)
+            && request.AuthenticatedPlayerId != run.PlayerId))
         {
             throw new NotFoundException("Run", request.RunId);
         }

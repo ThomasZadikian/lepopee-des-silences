@@ -61,12 +61,20 @@ public sealed record TacticalCombatEventDto(
     string? Rank = null,
     string? PreviousRank = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? Options = null)
+    IReadOnlyList<string>? Options = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<AllyRedirectDto>? AllyRedirects = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? AllyProtectorId = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
     public const string ItemKind = "Item";
     public const string TickKind = "Tick";
+    public const string AllyKind = "Ally";
+
+    public static TacticalCombatEventDto Ally(Guid actorId, string actorName, string allyName, Guid targetId, Guid protectorId) =>
+        new(AllyKind, actorId, actorName, null, allyName, targetId, [], AllyProtectorId: protectorId);
 
     public static TacticalCombatEventDto Move(
         Guid actorId, string actorName, SideBattleRank? rank = null, SideBattleRank? previousRank = null) =>
@@ -76,8 +84,9 @@ public sealed record TacticalCombatEventDto(
 
     public static TacticalCombatEventDto Skill(
         Guid actorId, string actorName, string skillKey, string skillName, Guid targetId,
-        IReadOnlyList<TacticalImpactDto> impacts, IReadOnlyList<string>? options = null) =>
-        new(SkillKind, actorId, actorName, skillKey, skillName, targetId, impacts, Options: options);
+        IReadOnlyList<TacticalImpactDto> impacts, IReadOnlyList<string>? options = null,
+        IReadOnlyList<AllyRedirectDto>? allyRedirects = null) =>
+        new(SkillKind, actorId, actorName, skillKey, skillName, targetId, impacts, Options: options, AllyRedirects: allyRedirects);
 
     public static TacticalCombatEventDto Item(
         Guid actorId, string actorName, string itemKey, string itemName, Guid targetId,
@@ -88,3 +97,6 @@ public sealed record TacticalCombatEventDto(
         Guid combatantId, string combatantName, IReadOnlyList<TacticalImpactDto> impacts) =>
         new(TickKind, combatantId, combatantName, null, null, combatantId, impacts);
 }
+
+/// <summary>Actual change of recipient decided by the combat engine.</summary>
+public sealed record AllyRedirectDto(Guid ProtectedId, Guid ProtectorId);

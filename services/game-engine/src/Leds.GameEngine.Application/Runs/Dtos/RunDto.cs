@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Runs;
 
@@ -59,7 +59,8 @@ public sealed record RunDto(
     string? StoryDifficulty = null,
     int? DifficultyLevel = null,
     StoryRunOverlayDto? Story = null,
-    string Mode = "Normal")
+    string Mode = "Normal",
+    ThresholdLanternDto? ThresholdLantern = null)
 {
     public static RunDto FromDomain(
         Run run,
@@ -67,7 +68,8 @@ public sealed record RunDto(
         IReadOnlyCollection<PalacePublicIndicatorDto>? projectedPalaceIndicators = null)
     {
         var activeModifiers = run.RunModifiers
-            .Where(m => !m.IsConsumed)
+            .Where(m => !m.IsConsumed && m.Type is not RunModifierType.ThresholdLanternCharge
+                and not RunModifierType.ThresholdLanternReveal)
             .Select(RunModifierDto.FromDomain)
             .ToArray();
 
@@ -115,7 +117,32 @@ public sealed record RunDto(
             StoryDifficulty: run.StoryDifficulty?.ToString(),
             DifficultyLevel: run.DifficultyLevel?.Value,
             Story: run.StoryOverlay is null ? null : StoryRunOverlayDto.FromDomain(run.StoryOverlay),
-            Mode: run.Mode.ToString());
+            Mode: run.Mode.ToString(),
+            ThresholdLantern: ThresholdLanternDto.FromDomain(run));
+    }
+}
+
+public sealed record ThresholdLanternDto(
+    int ChargesRemaining,
+    IReadOnlyCollection<Guid> EligibleBranchNodeIds,
+    Guid? RevealedBranchNodeId,
+    IReadOnlyCollection<Guid> RevealedNodeIds)
+{
+    internal static ThresholdLanternDto? FromDomain(Run run)
+    {
+        if (run.Status == RunStatus.Resolved || !run.HasThresholdLantern)
+            return null;
+
+        var branch = run.ThresholdLanternRevealedBranch();
+        return new ThresholdLanternDto(
+            run.HasThresholdLanternCharge ? 1 : 0,
+            run.ThresholdLanternEligibleBranches(),
+            branch,
+            branch.HasValue
+                ? run.CurrentRoom.Nodes.Where(node =>
+                    node.ParentNodeIds.Any(parent => parent.Value == branch.Value))
+                    .Select(node => node.Id.Value).ToArray()
+                : []);
     }
 }
 

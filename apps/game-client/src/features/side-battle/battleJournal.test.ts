@@ -44,3 +44,11 @@ describe('journal détaillé', () => {
     expect(entry.target).toBeUndefined();
   });
 });
+
+it('records the Gardienne redirect even if protection or defense leaves no damage to display', () => {
+  const entry = journalEvent({ ...sample, allyRedirects: [{ protectedId: 'center', protectorId: 'zone' }] },
+    fighters, 'Vague', 'zone');
+  expect(entry.results).toEqual([{ target: 'Veilleur 2', effects: [
+    { text: 'La Gardienne détourne le coup initialement destiné à Veilleur 1', tone: 'note' },
+  ] }]);
+});

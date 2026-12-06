@@ -43,3 +43,9 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 - [Navigation et garde de session](../../apps/game-client/src/app/router/index.ts), [session](../../apps/game-client/src/features/account/authSession.ts), [choix du personnage](../../apps/game-client/src/pages/CharacterSelectionPage.vue), [Seuil](../../apps/game-client/src/pages/ThresholdPage.vue).
 - [Commandes de traversée](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs), [agrégat Run](../../services/game-engine/src/Leds.GameEngine.Domain/Runs/Run.cs), [lecture du profil de départ](../../services/player/src/Leds.Player.Application/Players/GetPlayerRunSnapshotQueryHandler.cs).
 - [Test de garde d’accès](../../apps/game-client/src/app/router/authRoutes.test.ts), [contrôles de traversée](../../apps/game-client/src/pages/RunPage.controls.test.ts), [SFD-050 · Carnet](050-interface.md).
+
+## Préparer une nouvelle traversée au Portail
+
+L’écran **Au seuil du Palais** distingue **Reprendre la traversée** d’un nouveau départ. Avant de cliquer sur **Nouvelle traversée**, le joueur peut cocher **Emporter la Lanterne du seuil**. Sans sélection, le départ reste inchangé. Le Portail n’ajoute pas de marche ni de menu obligatoire et ne modifie ni la tenue ni les sorts permanents. La reprise conserve l’état déjà enregistré et ignore la préparation affichée pour un *futur* départ. L’Île des développeurs ne reçoit pas cette préparation.
+
+Le moteur enregistre, pour le joueur connecté qui démarre avec la Lanterne, une charge propre à la traversée. Cette charge ne revient pas au compte à la fin de la partie. Le contrat de départ est `POST /api/v2/runs` avec `bringThresholdLantern: true` et la session propriétaire. Voir [l’usage de la Lanterne](020-exploration-et-evenements.md#lanterne-du-seuil).

@@ -155,9 +155,14 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var resolution = _effectResolver.Resolve(combat, actor, action.Skill, action.Targets);
         var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(
             before, observed, resolution.LogEntries, combat);
-        // Extra observations are presentation only: preserve the charge rule's original targets.
-        var chargeImpacts = impacts.Where(i => action.Targets.Any(t => t.Id.Value == i.CombatantId)).ToArray();
-        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, action.Targets, chargeImpacts);
+        // A redirected recipient is a real target for Charge, unlike a passive
+        // change to an unrelated unit that happened in the same cast.
+        var chargeTargets = resolution.AllyRedirects is { Count: > 0 } redirects
+            ? action.Targets.Concat(observed.Where(unit =>
+                redirects.Any(redirect => redirect.ProtectorId == unit.Id.Value))).DistinctBy(unit => unit.Id).ToArray()
+            : action.Targets;
+        var chargeImpacts = impacts.Where(i => chargeTargets.Any(t => t.Id.Value == i.CombatantId)).ToArray();
+        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, chargeTargets, chargeImpacts);
 
         combat.MarkActiveCombatantActed(action.Skill);
 
@@ -168,7 +173,8 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             action.Skill.DisplayName,
             action.TargetId,
             impacts,
-            options));
+            options,
+            resolution.AllyRedirects));
 
         log.Add(new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,

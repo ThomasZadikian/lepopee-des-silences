@@ -183,7 +183,8 @@ public sealed class UseTacticalSkillCommandHandler
                     skill.Key,
                     skill.DisplayName,
                     skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
-                    mirrorImpacts));
+                    mirrorImpacts,
+                    allyRedirects: mirrorResolution.AllyRedirects));
             }
         }
 

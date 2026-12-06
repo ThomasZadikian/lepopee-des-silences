@@ -105,6 +105,15 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 .ListCharacterCombatDefinitionsAsync(cancellationToken))
             .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
 
+        if (request.Mode == RunMode.Normal && partyCharacters.Count is > 0 and < Run.MaxPartySize
+            && characterDefinitions.Values.Any(definition => definition.Kind == "Companion"))
+        {
+            partyCharacters = HallStartingParty.Fill(
+                partyCharacters,
+                await _catalogContentGateway.ListNpcDefinitionsAsync(cancellationToken),
+                characterDefinitions.Keys);
+        }
+
         var mainCharacter = partyCharacters.FirstOrDefault()
             ?? throw new InvalidOperationException("Player snapshot has no available characters.");
 
@@ -263,7 +272,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         // Plafond d'équipe (SFD v2, §5) : le porteur et au plus trois compagnons. Le roster
         // permanent n'est pas plafonné — le joueur recrute autant qu'il veut — mais seuls les
         // MaxPartySize premiers partent en run. La sélection explicite du compte place le
-        // personnage joué en tête, puis conserve uniquement les compagnons recrutés.
+        // personnage joué en tête ; les places libres de la traversée normale sont prêtées par le Catalogue.
         var characterSnapshots = new List<RunCharacterSnapshot>();
         foreach (var character in partyCharacters.Take(Run.MaxPartySize))
         {
@@ -352,6 +361,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 score.CurrentDialogueNodeKey);
             run.RehydrateNpcRelationship(relationship);
         }
+
+        if (request.BringThresholdLantern)
+            run.PrepareThresholdLantern();
 
         await _runRepository.AddAsync(run, cancellationToken);
 

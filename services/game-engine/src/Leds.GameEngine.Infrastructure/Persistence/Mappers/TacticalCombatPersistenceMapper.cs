@@ -16,6 +16,29 @@ public static class TacticalCombatPersistenceMapper
     // Coordinate-shaped columns stay a wire encoding only: domain and API use ranks and unit IDs.
     private const int FormationOrigin = -1;
 
+    // Reserved markers in the existing combat-local use ledger. Keep them out of
+    // the public skill key set and hydrate the typed support state explicitly.
+    private const string SupportPrefix = "@support:";
+    private const string SupportGranted = SupportPrefix + "granted";
+    private const string SupportUsed = SupportPrefix + "used";
+    private const string SupportWardPrefix = SupportPrefix + "ward:";
+
+    private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
+    {
+        if (combat.AllySupportGranted) yield return SupportGranted;
+        if (combat.AllySupportUsed) yield return SupportUsed;
+        if (combat.ActiveInterception is { } ward)
+            yield return $"{SupportWardPrefix}{ward.ProtectedId:N}:{ward.ProtectorId:N}";
+    }
+
+    private static TacticalCombat.Interception? ParseSupportWard(IReadOnlyCollection<string> storedKeys)
+    {
+        var marker = storedKeys.FirstOrDefault(key => key.StartsWith(SupportWardPrefix, StringComparison.Ordinal));
+        var ids = marker?[SupportWardPrefix.Length..].Split(':');
+        return ids is { Length: 2 } && Guid.TryParseExact(ids[0], "N", out var target)
+            && Guid.TryParseExact(ids[1], "N", out var protector) ? new(target, protector) : null;
+    }
+
     public static bool IsFormation(CombatEntity entity) =>
         entity.TacticalOriginX == FormationOrigin && entity.TacticalOriginY == FormationOrigin;
 
@@ -86,7 +109,7 @@ public static class TacticalCombatPersistenceMapper
                     var turn = combat.TurnStateOf(c.Id.Value);
                     return $"{c.Id.Value}:0,{(turn.HasActed ? 1 : 0)}";
                 })),
-            TacticalUsedOnceSkillKeysCsv = string.Join(';', combat.UsedOnceSkillKeys),
+            TacticalUsedOnceSkillKeysCsv = string.Join(';', combat.UsedOnceSkillKeys.Concat(SupportMarkers(combat))),
             TacticalSkillCooldownsCsv = string.Join(';', combat.Allies.Concat(combat.Enemies)
                 .SelectMany(c => combat.CooldownsOf(c.Id.Value)
                     .Select(pair => $"{c.Id.Value}:{pair.Key},{pair.Value}"))),
@@ -134,6 +157,7 @@ public static class TacticalCombatPersistenceMapper
             .ThenBy(c => c.Id.Value)
             .ToList();
 
+        var storedKeys = ParseStringList(entity.TacticalUsedOnceSkillKeysCsv);
         return TacticalCombat.Rehydrate(
             new CombatId(entity.Id),
             new RunId(entity.RunId),
@@ -162,7 +186,7 @@ public static class TacticalCombatPersistenceMapper
             entity.HitCounter,
             entity.HasFirstHitLanded,
             entity.CurrentTick,
-            ParseStringList(entity.TacticalUsedOnceSkillKeysCsv),
+            storedKeys.Where(key => !key.StartsWith(SupportPrefix, StringComparison.Ordinal)),
             ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv),
             entity.TacticalEscapeX.HasValue && entity.TacticalEscapeY.HasValue,
             string.IsNullOrWhiteSpace(entity.TacticalRiskTier)
@@ -177,7 +201,10 @@ public static class TacticalCombatPersistenceMapper
             entity.MiroirEnabled,
             entity.HasMirrorTriggered,
             entity.ForgottenSkillKey,
-            emotionalAffinityMatrix);
+            emotionalAffinityMatrix,
+            allySupportGranted: storedKeys.Contains(SupportGranted),
+            allySupportUsed: storedKeys.Contains(SupportUsed),
+            activeInterception: ParseSupportWard(storedKeys));
     }
 
     private static List<Guid> ParseGuidList(string? csv) =>

@@ -45,11 +45,12 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         // "connects" unconditionally (hitTargetIds stays null — no per-target gating).
         var attackLanded = true;
         HashSet<Guid>? hitTargetIds = null;
+        List<AllyRedirectDto> allyRedirects = [];
 
         switch (ResolveEffectType(skill))
         {
             case "Damage":
-                hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries);
+                hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries, allyRedirects);
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
@@ -99,7 +100,13 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         }
 
         // Apply the durable status(es) (poison/regen/buff/control) on top, if declared.
-        ApplySkillStatus(combat, actor, skill, targets, logEntries, attackLanded, hitTargetIds);
+        // An applied status carried by a physical hit follows the actual recipient.
+        var redirectedTargets = allyRedirects.Count == 0 ? targets
+            : targets.Select(target => allyRedirects.FirstOrDefault(redirect => redirect.ProtectedId == target.Id.Value)
+                is { } redirect && combat is TacticalCombat tactical
+                ? tactical.Allies.First(ally => ally.Id.Value == redirect.ProtectorId) : target)
+                .DistinctBy(target => target.Id).ToArray();
+        ApplySkillStatus(combat, actor, skill, redirectedTargets, logEntries, attackLanded, hitTargetIds);
 
         if (payment.IsLethal && !actor.IsDefeated)
         {
@@ -112,7 +119,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 [actor]));
         }
 
-        return new CombatSkillEffectResolution(logEntries);
+        return new CombatSkillEffectResolution(logEntries, allyRedirects.Count > 0 ? allyRedirects : null);
     }
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
@@ -515,7 +522,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         Combatant actor,
         CombatantSkill skill,
         IReadOnlyCollection<Combatant> targets,
-        List<CombatLogEntryDto> logEntries)
+        List<CombatLogEntryDto> logEntries,
+        List<AllyRedirectDto> allyRedirects)
     {
         var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
@@ -526,8 +534,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var staggers = IsStaggerSkill(skill);
         var hitTargetIds = new HashSet<Guid>();
 
-        foreach (var target in targets)
+        foreach (var intendedTarget in targets)
         {
+            var target = intendedTarget;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
                 actor.HitChanceBonusPercent - target.EffectiveEvasion);
             var hitRoll = DeterministicCombatRoll.UnitInterval(BuildHitSeed(combat, actor, target, skill));
@@ -541,6 +550,17 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     skill,
                     [target]));
                 continue;
+            }
+
+            if (combat is TacticalCombat sideBattle && actor.Side == CombatantSide.Enemy
+                && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
+                && sideBattle.RedirectPhysicalHit(target) is { } protector)
+            {
+                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, protector.Id.Value));
+                logEntries.Add(CreateLog("AllyIntercepted",
+                    $"La Gardienne du seuil détourne le coup contre {target.DisplayName} vers {protector.DisplayName}.",
+                    actor, skill, [target, protector]));
+                target = protector;
             }
 
             hitTargetIds.Add(target.Id.Value);
@@ -689,7 +709,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 if (combat is TacticalCombat defeatTacticalCombat)
                 {
                     defeatTacticalCombat.OnCombatantDefeated(target.Id.Value);
-                    TryCastFreeSignatureSkillOnDefeat(defeatTacticalCombat, target, logEntries);
+                    TryCastFreeSignatureSkillOnDefeat(defeatTacticalCombat, target, logEntries, allyRedirects);
                 }
 
                 logEntries.Add(CreateLog(
@@ -725,7 +745,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     /// worth the complexity for a single accessory).
     /// </summary>
     private void TryCastFreeSignatureSkillOnDefeat(
-        TacticalCombat combat, Combatant defeated, List<CombatLogEntryDto> logEntries)
+        TacticalCombat combat, Combatant defeated, List<CombatLogEntryDto> logEntries, List<AllyRedirectDto> allyRedirects)
     {
         if (!combat.HasEquipmentBehavior(defeated.Id.Value, "prevent-revive-signature-on-death")
             || !combat.TryConsumeEquipmentTrigger(defeated.Id.Value, "diapason-audela:signature-cast"))
@@ -751,7 +771,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             signatureSkill,
             [nearestTarget]));
 
-        ResolveDamage(combat, defeated, signatureSkill, [nearestTarget], logEntries);
+        ResolveDamage(combat, defeated, signatureSkill, [nearestTarget], logEntries, allyRedirects);
     }
 
     // Equipment-driven typed damage reduction (e.g. Craie créatrice: -15% Mémoire),

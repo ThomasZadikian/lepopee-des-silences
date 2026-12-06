@@ -49,6 +49,31 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('illuminates only a valid branch without entering the node and keeps the actual forecast', async () => {
+    const combat: NodeDto = { ...node('combat', 'Combat', 1, ['m']), combatRiskTier: 'Perilleux' };
+    const rest = node('rest', 'Rest', 0, []);
+    const view = mount(InfiniteWayRunBoard, { props: {
+      room: room([memory, rest], [memory, rest, combat]), busy: false,
+      thresholdLantern: { chargesRemaining: 1, eligibleBranchNodeIds: ['m'], revealedNodeIds: [] },
+    } });
+    await view.get('.lantern-button').trigger('click');
+    expect(view.get('.lantern-button').attributes('aria-pressed')).toBe('true');
+    const invalid = view.get('[aria-label="Éclairer : Repos"]');
+    expect(invalid.attributes('aria-disabled')).toBe('true');
+    await invalid.trigger('click');
+    expect(view.emitted('illuminate')).toBeUndefined();
+    await view.get('[aria-label="Éclairer : Mémoire"]').trigger('click');
+    expect(view.emitted('illuminate')).toEqual([['m']]);
+    expect(view.emitted('enter')).toBeUndefined();
+    await view.setProps({
+      thresholdLantern: { chargesRemaining: 0, eligibleBranchNodeIds: [], revealedBranchNodeId: 'm', revealedNodeIds: ['combat'] },
+    });
+    expect(view.get('.lantern-result').text()).toContain('Combat · Risque : Périlleux');
+    expect(view.findAll('.lantern-lit')).toHaveLength(1);
+    expect(view.find('.lantern-button').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('offers the current room’s loot without depending on an exploration grid', async () => {
     const currentRoom = { ...room([memory]), groundItems: [
       { id: 'loot', definitionKey: 'item.loot', displayName: 'Relique', rarity: 'Rare', quantity: 1 },

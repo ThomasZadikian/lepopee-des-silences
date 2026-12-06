@@ -191,6 +191,20 @@ export type TacticalCombatantRuntimeDto = {
   skillCooldowns: Record<string, number>;
 };
 
+export type AllySupportTargetDto = {
+  targetId: string;
+  protectorId: string;
+  protectorName: string;
+};
+
+export type AllySupportDto = {
+  displayName: string;
+  remainingUses: number;
+  legalTargets: AllySupportTargetDto[];
+  unavailableReason?: string | null;
+  activeProtection?: AllySupportTargetDto | null;
+};
+
 export type TacticalCombatRuntimeDto = {
   id: string;
   status: CombatStatus;
@@ -201,6 +215,7 @@ export type TacticalCombatRuntimeDto = {
   allies: TacticalCombatantRuntimeDto[];
   enemies: TacticalCombatantRuntimeDto[];
   usableBattleItems: CombatUsableItemDto[];
+  allySupport?: AllySupportDto | null;
   usedOnceSkillKeys: string[];
   /** Optional Catalog text on encounter entry or resume, keyed by skill. */
   skillDescriptions?: Record<string, string> | null;
@@ -251,13 +266,15 @@ export type TacticalImpactDto = {
  * la décision, elle, soit rejouée.
  */
 export type TacticalCombatEventDto = {
-  kind: 'Move' | 'Skill' | 'Item' | 'Tick';
+  kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
   actorId: string;
   actorName: string;
   previousRank?: SideCombatRank | null;
   rank?: SideCombatRank | null;
   targetId?: string | null;
   options?: string[] | null;
+  allyProtectorId?: string | null;
+  allyRedirects?: { protectedId: string; protectorId: string }[] | null;
   skillKey: string | null;
   skillName: string | null;
   impacts: TacticalImpactDto[];

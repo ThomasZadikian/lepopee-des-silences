@@ -21,6 +21,7 @@ onMounted(() => runStore.loadResumableRun());
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
+const bringThresholdLantern = ref(false);
 function startTransition(label: string) {
   transitionLabel.value = label;
   isTransitioning.value = true;
@@ -41,7 +42,8 @@ async function resumeRun() {
 async function startRun() {
   startTransition('Vous franchissez le seuil…');
   try {
-    await runStore.startRun();
+    if (bringThresholdLantern.value) await runStore.startRun(true);
+    else await runStore.startRun();
     const runId = runStore.currentRun?.id;
     if (!runId) return;
     await router.push(`/run/${runId}`);
@@ -128,6 +130,17 @@ const TOTAL_ROOMS = 27;
         </button>
 
       </div>
+
+      <section class="portal-preparation" aria-label="Portail · préparation du prochain départ">
+        <p class="es-kicker">Le Portail · Préparation facultative</p>
+        <label class="portal-preparation__choice">
+          <input v-model="bringThresholdLantern" type="checkbox" :disabled="isTransitioning" />
+          <span>
+            <strong>Emporter la Lanterne du seuil</strong>
+            <small>1 charge pour éclairer le risque des suites d’un embranchement. Reprendre ne modifie pas la traversée en cours.</small>
+          </span>
+        </label>
+      </section>
 
       <div v-if="resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
@@ -296,6 +309,21 @@ const TOTAL_ROOMS = 27;
   width: 1px;
   background: linear-gradient(var(--void), var(--line), var(--void));
 }
+
+.portal-preparation {
+  margin: 0.9rem auto 0;
+  width: min(100%, 33rem);
+  padding: .65rem .85rem;
+  border: 1px solid #8e794c88;
+  border-radius: .55rem;
+  background: #d3b97924;
+  text-align: left;
+}
+.portal-preparation p { margin: 0 0 .35rem; }
+.portal-preparation__choice { display: flex; align-items: flex-start; gap: .55rem; cursor: pointer; }
+.portal-preparation input { margin-top: .2rem; accent-color: #375748; width: 1rem; height: 1rem; flex: none; }
+.portal-preparation__choice small { display: block; margin-top: .18rem; line-height: 1.4; }
+.portal-preparation input:focus-visible { outline: 2px solid #554323; outline-offset: 3px; }
 
 .threshold-info {
   display: flex;

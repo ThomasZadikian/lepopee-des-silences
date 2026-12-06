@@ -3,6 +3,7 @@ import {
   useTacticalCombatStore, type SidePlaybackBatch,
 } from '../combat/stores/useTacticalCombatStore';
 import type {
+  AllySupportTargetDto,
   CombatantSkillRuntimeDto,
   CombatantStatusEffectDto,
   TacticalCombatantRuntimeDto,
@@ -26,6 +27,7 @@ export type LiveCommand = {
   needsTarget: boolean;
   unavailableTargetIds: string[];
   targetPreviews?: TacticalTargetPreviewDto[] | null;
+  allyTargets?: AllySupportTargetDto[];
   disabled: boolean;
   unavailableReason?: string;
   manaCost?: number;
@@ -172,6 +174,19 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
       action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: false },
   ];
+  if (combat.allySupport) {
+    const support = combat.allySupport;
+    const targetIds = support.legalTargets.map(target => target.targetId);
+    commands.push({
+      key: 'ally', label: support.displayName,
+      description: 'Dépense l’action. Redirige un coup physique avant le prochain tour de la cible.',
+      action: 'cover', targetIds, needsTarget: true, allyTargets: support.legalTargets,
+      unavailableTargetIds: combat.allies.filter(unit => unit.combatant.status !== 'Defeated'
+        && !targetIds.includes(unit.combatant.id)).map(unit => unit.combatant.id),
+      disabled: support.remainingUses === 0 || !targetIds.length || Boolean(support.unavailableReason),
+      quantity: support.remainingUses, unavailableReason: support.unavailableReason ?? undefined,
+    });
+  }
   if (combat.canFlee) commands.push({
     key: 'flee', label: 'Fuir', description: 'L’équipe quitte le combat sans récupérer de récompense.',
     action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: actor.hasActed,
@@ -218,7 +233,8 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
 function eventTarget(event: TacticalCombatEventDto): string | undefined {
   if (event.kind === 'Move') return undefined;
   // Le centre choisi prime sur un éventuel impact collatéral.
-  return event.targetId ?? event.impacts[0]?.combatantId;
+  return event.allyRedirects?.find(redirect => redirect.protectedId === event.targetId)?.protectorId
+    ?? event.targetId ?? event.impacts[0]?.combatantId;
 }
 
 // The server reports actual HP lost (after guard, resistance, etc.), not the
@@ -312,6 +328,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   let stopEntrance: (() => void) | undefined;
   watch(motionEnabled, enabled => { if (!enabled) stopEntrance?.(); });
   const enemyPreview = shallowRef<Announcement | null>(null);
+  const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
@@ -347,7 +364,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
-    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = null;
+    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = null;
     entranceStartedAt.value = null;
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
@@ -457,6 +474,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (event.kind !== 'Move') last.value = poseCue.value = played;
           await wait(castLeadMs);
           if (cancelled) return;
+        } else if (event.kind === 'Ally') {
+          supportCue.value = { targetId: target, name: label };
         } else if (event.kind === 'Skill' || event.kind === 'Item') {
           last.value = poseCue.value = played;
           await wait(castLeadMs);
@@ -477,7 +496,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
-        const dwellMs = impacts.length ? impactReadMs : enemyActing || motionEnabled() ? actionDuration : 0;
+        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? impactReadMs : enemyActing || motionEnabled() ? actionDuration : 0;
         if (dwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
           await nextTick();
@@ -485,7 +504,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(dwellMs);
           if (cancelled) return;
         }
-        enemyPreview.value = impactFeedback.value = poseCue.value = null;
+        enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = null;
         if (impacts.length && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.
           await nextTick();
@@ -516,6 +535,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
     if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
+    else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
 
@@ -534,8 +554,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (id && slot && !busy.value) await store.endTurn(id, slot.id);
   }
 
+  const activeProtection = computed(() => busy.value ? null : live.value?.allySupport?.activeProtection);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, supportCue, activeProtection, koHandoff, skipKnockedOut, apply };
 }

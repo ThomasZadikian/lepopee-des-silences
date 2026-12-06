@@ -98,6 +98,13 @@ export type RoomDto = {
   hallSconcesExtinguished?: boolean;
 };
 
+export type ThresholdLanternDto = {
+  chargesRemaining: number;
+  eligibleBranchNodeIds: string[];
+  revealedBranchNodeId?: string | null;
+  revealedNodeIds: string[];
+};
+
 export type RunDto = {
   id: string;
   playerId: string;
@@ -108,6 +115,7 @@ export type RunDto = {
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
   mode?: 'Normal' | 'DeveloperSandbox';
+  thresholdLantern?: ThresholdLanternDto | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
   difficultyLevel?: number | null;

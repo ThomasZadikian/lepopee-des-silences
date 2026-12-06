@@ -1,3 +1,4 @@
+import { getAccessToken } from '../../account/authSession';
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 
 import type {
@@ -12,19 +13,24 @@ import type {
 
 export const runApi = {
   /** Lance une nouvelle traversée. */
-  startRun(playerId: string, characterId?: string, difficultyLevel?: number) {
-    return gameEngineApi.post<StartRunResponse, {
-      playerId: string;
-      characterId?: string;
-      difficultyLevel?: number;
-    }>(
-      '/api/v2/runs',
-      {
-        playerId,
-        ...(characterId === undefined ? {} : { characterId }),
-        ...(difficultyLevel === undefined ? {} : { difficultyLevel }),
-      },
-    );
+  startRun(playerId: string, characterId?: string, difficultyLevel?: number, bringThresholdLantern = false) {
+    const body = {
+      playerId,
+      ...(characterId === undefined ? {} : { characterId }),
+      ...(difficultyLevel === undefined ? {} : { difficultyLevel }),
+    };
+    if (bringThresholdLantern) {
+      const token = getAccessToken();
+      if (!token) throw new Error('Une session est requise pour préparer la Lanterne.');
+      return gameEngineApi.postWithHeaders<StartRunResponse>(
+        '/api/v2/runs', { ...body, bringThresholdLantern: true }, { Authorization: `Bearer ${token}` },
+      );
+    }
+    return gameEngineApi.post<StartRunResponse>('/api/v2/runs', body);
+  },
+
+  useThresholdLantern(runId: string, nodeId: string) {
+    return gameEngineApi.post<RunResponse>(`/api/v2/runs/${runId}/threshold-lantern`, { nodeId });
   },
 
   getDeveloperSandbox(characterId: string, accessToken: string) {

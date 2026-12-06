@@ -180,4 +180,7 @@ public enum RunModifierType
     /// not a guess; only each room's internal grid/nodes stay hidden until actually
     /// entered.</summary>
     UpcomingRoomNamesRevealEnabled = 45,
+    // Traversal preparation, not a numerical modifier or a palace law.
+    ThresholdLanternCharge = 46,
+    ThresholdLanternReveal = 47,
 }

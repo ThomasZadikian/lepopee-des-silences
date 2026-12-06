@@ -1,5 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { runApi } from './runApi';
+import { getAccessToken } from '../../account/authSession';
+
+vi.mock('../../account/authSession', () => ({ getAccessToken: vi.fn() }));
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 
 vi.mock('../../../shared/api/gameEngineApi', () => ({
@@ -61,6 +64,16 @@ describe('runApi', () => {
       playerId: 'demo-player',
       difficultyLevel: 3,
     });
+  });
+
+  it('sends an authenticated lantern start and uses the selected branch without navigating', async () => {
+    vi.mocked(getAccessToken).mockReturnValueOnce('session-token');
+    await runApi.startRun('player-1', 'character-2', undefined, true);
+    expect(gameEngineApi.postWithHeaders).toHaveBeenCalledWith('/api/v2/runs', {
+      playerId: 'player-1', characterId: 'character-2', bringThresholdLantern: true,
+    }, { Authorization: 'Bearer session-token' });
+    await runApi.useThresholdLantern('run-1', 'node-1');
+    expect(gameEngineApi.post).toHaveBeenCalledWith('/api/v2/runs/run-1/threshold-lantern', { nodeId: 'node-1' });
   });
 
   it('getRun sends GET request', async () => {

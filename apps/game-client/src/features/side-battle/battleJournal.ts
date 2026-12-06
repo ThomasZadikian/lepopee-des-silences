@@ -29,15 +29,22 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
   const name = (id: string) => journalFighterName(fighters, id);
   const target = targetId ? name(targetId) : undefined;
   const actor = name(event.actorId) ?? event.actorName;
+  const redirectText = (protectedId: string) =>
+    `La Gardienne détourne le coup initialement destiné à ${name(protectedId) ?? 'l’allié'}`;
   return {
     actor: periodic ? 'Effet périodique' : actor,
     side: periodic ? 'neutral' : fighters.find(unit => unit.id === event.actorId)?.side ?? 'neutral',
     action: periodic ? '' : label,
     ...(event.kind === 'Skill' && description && { description }),
     target: !periodic && targetId !== event.actorId ? target : undefined,
-    results: event.impacts.map(impact => {
+    results: event.kind === 'Ally' && event.allyProtectorId
+      ? [{ target: name(event.allyProtectorId) ?? 'Allié', effects: [{ text: 'Couvre la cible jusqu’à son prochain tour', tone: 'note' }] }]
+      : [...event.impacts.map(impact => {
       const effects: JournalEffect[] = [];
       const add = (text: string, tone: JournalEffect['tone'] = 'note') => effects.push({ text, tone });
+      for (const redirect of event.allyRedirects ?? [])
+        if (redirect.protectorId === impact.combatantId)
+          add(redirectText(redirect.protectedId));
       if (impact.vitalityDelta > 0) add(`−${impact.vitalityDelta} PV`, 'damage');
       if (impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
       if (impact.guardAbsorbed) add(`${impact.guardAbsorbed} absorbés par la garde`, 'guard');
@@ -52,6 +59,9 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       const sources = [...new Set(status?.sourceIds.map(name).filter(Boolean))].join(', ');
       return { target: name(impact.combatantId) ?? 'Combattant', effects,
         ...(status && { cause: sources ? `${status.name} · source : ${sources}` : status.name }) };
-    }),
+    }), ...(event.allyRedirects ?? [])
+      .filter(redirect => !event.impacts.some(impact => impact.combatantId === redirect.protectorId))
+      .map(redirect => ({ target: name(redirect.protectorId) ?? 'Combattant',
+        effects: [{ text: redirectText(redirect.protectedId), tone: 'note' as const }] }))],
   };
 }

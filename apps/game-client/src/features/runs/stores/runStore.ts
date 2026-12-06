@@ -421,15 +421,31 @@ export const useRunStore = defineStore('run', () => {
     await refreshPendingRewardIfNeeded();
   }
 
-  async function startRun() {
+  async function startRun(bringThresholdLantern = false) {
     await execute(async () => {
       // Vider currentRun avant l'appel pour que, si l'API échoue,
       // le composant appelant ne navigue pas vers l'ancienne run.
       currentRun.value = null;
 
-      const response = await runApi.startRun(getActivePlayerId(), getSelectedCharacterId() ?? undefined);
+      const playerId = getActivePlayerId();
+      const characterId = getSelectedCharacterId() ?? undefined;
+      const response = bringThresholdLantern
+        ? await runApi.startRun(playerId, characterId, undefined, true)
+        : await runApi.startRun(playerId, characterId);
       const run = unwrapRunResponse(response);
       await activateStartedRun(run);
+    });
+  }
+
+  async function useThresholdLantern(nodeId: string) {
+    const run = currentRun.value;
+    if (isLoading.value || !run?.thresholdLantern?.eligibleBranchNodeIds.includes(nodeId)) return;
+    await execute(async () => {
+      const response = await runApi.useThresholdLantern(run.id, nodeId);
+      const refreshed = unwrapRunResponse(response);
+      if (currentRun.value?.id === run.id && currentRun.value.currentRoom.id === refreshed.currentRoom.id) {
+        currentRun.value = { ...currentRun.value, thresholdLantern: refreshed.thresholdLantern };
+      }
     });
   }
 
@@ -976,6 +992,7 @@ export const useRunStore = defineStore('run', () => {
     dismissReputationEffect,
 
     startRun,
+    useThresholdLantern,
     findDeveloperSandbox,
     resetDeveloperSandbox,
     loadRun,

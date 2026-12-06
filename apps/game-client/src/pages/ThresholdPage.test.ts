@@ -64,6 +64,17 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
   });
 
+  it('takes the optional preparation only when starting a new traversal', async () => {
+    const view = mount(ThresholdPage);
+    await view.get('.portal-preparation input').setValue(true);
+    await view.findAll('.threshold-link')[1].trigger('click');
+    await flushPromises();
+
+    expect(runStore.startRun).toHaveBeenCalledWith(true);
+    expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
+    view.unmount();
+  });
+
   it('only offers normal traversal entry points at the threshold', () => {
     const view = mount(ThresholdPage);
     expect(view.findAll('.threshold-link').map(button => button.get('.threshold-link__label').text())).toEqual([
@@ -92,8 +103,10 @@ describe('ThresholdPage tactical-only flow', () => {
     });
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
+    await wrapper.get('.portal-preparation input').setValue(true);
     await wrapper.findAll('.threshold-link')[0].trigger('click');
     await flushPromises();
+    expect(runStore.startRun).not.toHaveBeenCalled();
 
     expect(runStore.loadRun).toHaveBeenCalledWith('run-recovered');
     expect(router.push).toHaveBeenCalledWith('/run/run-recovered');

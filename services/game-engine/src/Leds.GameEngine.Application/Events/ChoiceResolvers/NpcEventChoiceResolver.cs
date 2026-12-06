@@ -68,7 +68,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
             return Fade(choiceId);
         }
 
-        var choice = node.Choices.FirstOrDefault(c =>
+        var choice = HallAllySupport.Choices(run, npc, node).FirstOrDefault(c =>
             string.Equals(c.Key, choiceId, StringComparison.OrdinalIgnoreCase));
 
         if (choice is null)

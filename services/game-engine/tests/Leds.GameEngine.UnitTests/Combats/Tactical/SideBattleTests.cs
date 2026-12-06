@@ -480,7 +480,7 @@ public sealed partial class SideBattleTests
         (Combatant Actor, SideBattleRank Rank)[] allies,
         (Combatant Actor, SideBattleRank Rank)[] enemies, bool canFlee = false, Run? run = null,
         bool healingBlocked = false, bool tapisPropreEnabled = false,
-        IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null)
+        IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null, bool allySupport = false)
     {
         var combat = TacticalCombat.Create(
             CombatId.New(), run?.Id ?? RunId.New(), run?.CurrentRoom.Id ?? RoomId.New(),
@@ -488,7 +488,8 @@ public sealed partial class SideBattleTests
             [.. allies.Select((tuple, slot) => (tuple.Actor, new SideBattlePosition(tuple.Rank, slot)))],
             [.. enemies.Select((tuple, slot) => (tuple.Actor, new SideBattlePosition(tuple.Rank, slot)))],
             DateTime.UtcNow, healingBlocked: healingBlocked, tapisPropreEnabled: tapisPropreEnabled,
-            canFlee: canFlee, equippedItemKeys: equippedItemKeys, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+            canFlee: canFlee, equippedItemKeys: equippedItemKeys, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create(),
+            allySupportGranted: allySupport);
         run?.StartTacticalCombat(combat);
         return combat;
     }

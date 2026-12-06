@@ -138,9 +138,7 @@ async function startNewRun() {
     await router.replace({ name: 'developer-island' });
     return;
   }
-  await runStore.startRun();
-  const runId = runStore.currentRun?.id;
-  if (runId) await router.replace(`/run/${runId}`);
+  await router.replace({ name: 'threshold' });
 }
 
 const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
@@ -286,6 +284,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
+              :threshold-lantern="runStore.currentRun.thresholdLantern"
+              :lantern-error="runStore.error"
+              @illuminate="runStore.useThresholdLantern"
               @enter="runStore.enterNode"
               @exit="runStore.confirmRoomExit"
               @laws="openChapter('laws')"

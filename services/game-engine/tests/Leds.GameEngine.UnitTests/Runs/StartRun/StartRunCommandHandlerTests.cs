@@ -70,6 +70,9 @@ public sealed class StartRunCommandHandlerTests
                     "character.mane", "Companion", "glass-cannon", "rupture")
             ]);
         gateway
+            .Setup(g => g.ListNpcDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        gateway
             .Setup(g => g.GetSkillDefinitionByKeyAsync(
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string key, CancellationToken _) => key switch

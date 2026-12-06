@@ -14,6 +14,15 @@ public sealed record TacticalCombatantRuntimeDto(
     string Rank,
     int Slot);
 
+public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
+
+public sealed record AllySupportDto(
+    string DisplayName,
+    int RemainingUses,
+    IReadOnlyList<AllySupportTargetDto> LegalTargets,
+    string? UnavailableReason,
+    AllySupportTargetDto? ActiveProtection);
+
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record TacticalCombatRuntimeDto(
     Guid Id,
@@ -28,7 +37,9 @@ public sealed record TacticalCombatRuntimeDto(
     bool CanFlee,
     string RiskTier,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyDictionary<string, string>? SkillDescriptions = null)
+    IReadOnlyDictionary<string, string>? SkillDescriptions = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AllySupportDto? AllySupport = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -49,7 +60,23 @@ public sealed record TacticalCombatRuntimeDto(
             UsableBattleItems: [.. items.Select(item => ProjectItem(combat, activeAlly, item))],
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             CanFlee: combat.CanFlee,
-            RiskTier: combat.RiskTier.ToString());
+            RiskTier: combat.RiskTier.ToString(),
+            AllySupport: ProjectAllySupport(combat));
+    }
+
+    private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)
+    {
+        if (!combat.AllySupportGranted) return null;
+        var unavailable = combat.AllySupportUnavailableReason(combat.ActiveCombatantId ?? Guid.Empty);
+        AllySupportTargetDto[] targets = unavailable is not null ? []
+            : [.. combat.Allies.Select(target => (target, protector: combat.AllySupportProtectorFor(target)))
+                .Where(pair => pair.protector is not null)
+                .Select(pair => new AllySupportTargetDto(pair.target.Id.Value, pair.protector!.Id.Value, pair.protector.DisplayName))];
+        var active = combat.Status == CombatStatus.Active && combat.ActiveInterception is { } ward
+            && combat.Allies.FirstOrDefault(ally => ally.Id.Value == ward.ProtectorId) is { } protector
+            ? new AllySupportTargetDto(ward.ProtectedId, ward.ProtectorId, protector.DisplayName) : null;
+        return new AllySupportDto(Events.HallAllySupport.DisplayName, combat.AllySupportUsed ? 0 : 1,
+            targets, unavailable, active);
     }
 
     private static TacticalCombatantRuntimeDto Project(

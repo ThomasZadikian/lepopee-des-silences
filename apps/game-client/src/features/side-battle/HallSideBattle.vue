@@ -35,7 +35,7 @@ const submenuBar = ref<HTMLElement>();
 const targetBar = ref<HTMLElement>();
 const hasScene = ref(false);
 const liveKey = ref<string | null>(null);
-type ActionPage = 'general' | 'spells' | 'items';
+type ActionPage = 'general' | 'spells' | 'items' | 'ally';
 const actionPage = ref<ActionPage>('general');
 const hovered = ref<string | null>(null);
 const pointerTarget = ref<string | null>(null);
@@ -72,11 +72,15 @@ const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen
 const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
+  if (command.key === 'ally') return 'ally';
   if (command.key.startsWith('item:')) return 'items';
   if (command.key.startsWith('skill:') && !isBasicAction(command)) return 'spells';
   return 'general';
 }
 const generalCommands = computed(() => live.commands.value.filter(command => commandPage(command) === 'general'));
+const hasAllySupport = computed(() => live.commands.value.some(command => command.key === 'ally'));
+const actionPageTitle = computed(() => actionPage.value === 'spells' ? 'Sorts'
+  : actionPage.value === 'items' ? 'Objets' : 'Allié');
 const basicActions = computed(() => basicActionKeys.flatMap(key =>
   generalCommands.value.filter(command => command.key === key),
 ));
@@ -287,6 +291,10 @@ const targetPreviews = computed<Map<string, TacticalTargetPreviewDto & { label: 
     .filter(preview => targetIds.value.has(preview.targetId))
     .map(preview => [preview.targetId, { ...preview, label: targetPreviewLabel(preview) }] as const));
 });
+function allyTargetLabel(id: string) {
+  const supportTarget = selectedLive.value?.allyTargets?.find(target => target.targetId === id);
+  return supportTarget ? `Le premier coup physique sera redirigé vers ${supportTarget.protectorName}.` : undefined;
+}
 const unavailable = computed(() => targeting.value ? battle.value.fighters
   .filter(f => selectedLive.value?.unavailableTargetIds.includes(f.id)) : []);
 const unavailableIds = computed(() => unavailable.value.map(f => f.id));
@@ -537,7 +545,7 @@ onBeforeUnmount(() => {
       <template v-for="fighter in battle.fighters" :key="fighter.id">
         <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
-          :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
+          :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id)].filter(Boolean).join(' · ')"
           :data-stage-target="fighter.id" :data-side="fighter.side" :class="{ aiming: activeStageTarget === fighter.id }"
           :style="targetStyle(fighter.id)" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
           @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
@@ -558,9 +566,9 @@ onBeforeUnmount(() => {
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`, '--fighter-register': frameRegister(fighter)?.color }">
-          <span v-if="hovered === fighter.id && targetPreviews.has(fighter.id)" class="target-glance"
+          <span v-if="hovered === fighter.id && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
-            {{ targetPreviews.get(fighter.id)?.label }}
+            {{ targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id) }}
           </span>
           <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
           <span class="fighter-meta">
@@ -576,12 +584,26 @@ onBeforeUnmount(() => {
           <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
+          <span v-if="live.activeProtection?.value?.targetId === fighter.id" class="ally-ward"
+            :title="`Le prochain coup physique sera redirigé vers ${live.activeProtection.value.protectorName}.`">
+            ◈ Protégé par la Gardienne
+          </span>
           <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
             :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />
         </div>
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
       </template>
+      <div v-if="live.supportCue?.value" class="ally-apparition" :class="{ still: !motionEnabled }"
+        :style="{ left: `${points[live.supportCue.value.targetId]?.x ?? 50}%`,
+          top: `${points[live.supportCue.value.targetId]?.y ?? 45}%` }" role="status">
+        <svg viewBox="0 0 64 72" aria-hidden="true">
+          <circle cx="32" cy="33" r="31" fill="#70c8a9" opacity=".22" />
+          <path d="M32 6 22 17v12l-9 12-3 23h44l-3-23-9-12V17z" fill="#1e453b" stroke="#dcfbe0" stroke-width="2" />
+          <path d="m22 22 10 5 10-5M18 45l14 3 14-3v11l-14 10-14-10z" fill="#8bc2a5" stroke="#e9e0aa" stroke-width="2" />
+        </svg>
+        <span>{{ live.supportCue.value.name }}</span>
+      </div>
       <template v-if="live.impactFeedback.value">
         <div v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
           v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
@@ -632,6 +654,8 @@ onBeforeUnmount(() => {
               :disabled="live.busy.value" @click="browseActions('spells')">Sorts <span aria-hidden="true">›</span></button>
             <button type="button" data-action-page="items" :aria-expanded="actionPage === 'items'"
               :disabled="live.busy.value" @click="browseActions('items')">Objets <span aria-hidden="true">›</span></button>
+            <button v-if="hasAllySupport" type="button" data-action-page="ally" :aria-expanded="actionPage === 'ally'"
+              :disabled="live.busy.value" @click="browseActions('ally')">Allié <span aria-hidden="true">›</span></button>
             <BattleActionButton v-for="command in generalActions" :key="command.key" :command="command"
               :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
           </div>
@@ -667,10 +691,10 @@ onBeforeUnmount(() => {
       <div v-if="actor.side === 'ally' && actionPage !== 'general'" ref="submenuBar" class="turn-menu menu-branch carnet-paper"
         :data-menu-level="actionPage" :style="menuStyle(1)"
         :class="{ 'menu-ancestor': choiceOpen, 'menu-left': menuPositions[1]?.align === 'left' }">
-        <h3 class="branch-heading">{{ actionPage === 'spells' ? 'Sorts' : 'Objets' }}</h3>
+        <h3 class="branch-heading">{{ actionPageTitle }}</h3>
         <div :inert="choiceOpen || undefined">
           <div class="turn-buttons live-options" role="group"
-            :aria-label="actionPage === 'spells' ? 'Sorts du personnage' : 'Objets utilisables'">
+            :aria-label="actionPageTitle">
             <button type="button" class="action-page-back" :disabled="live.busy.value"
               @click="browseActions('general')">‹ Actions</button>
             <BattleActionButton v-for="command in submenuCommands" :key="command.key" :command="command"
@@ -697,7 +721,10 @@ onBeforeUnmount(() => {
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
         <div v-else class="targets live-targets" aria-label="Choisir une cible">
-          <p class="action-description">{{ availableTargets.length
+          <p v-if="liveKey === 'ally' && hovered && allyTargetLabel(hovered)" class="action-description" aria-live="polite">
+            {{ allyTargetLabel(hovered) }}
+          </p>
+          <p v-else class="action-description">{{ availableTargets.length
             ? 'Sélectionne une cible sur la scène.' : 'Aucune cible disponible.' }}</p>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
@@ -973,4 +1000,15 @@ footer { bottom:15px; color:#bedacf; font-size:11px }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
 @media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.top-controls { grid-column:2 }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
 @media(max-height:630px) { .hud { bottom:28px }.top { top:10px } }
+.ally-ward { font-size: .73rem; color: #bce6cf; }
+.ally-apparition { z-index: 8; position: absolute; transform: translate(-50%, -68%);
+  display: grid; justify-items: center; pointer-events: none; color: #e9ffe8; white-space: nowrap;
+  font-weight: 700; text-shadow: 0 2px 6px #101e17; animation: ally-signal .95s ease both; }
+.ally-apparition svg { width: 66px; filter: drop-shadow(0 0 14px #b1ffd2); }
+.ally-apparition.still { animation: none; }
+@keyframes ally-signal {
+  0% { opacity: 0; scale: .86; }
+  24%, 75% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 1.07; }
+}
 </style>

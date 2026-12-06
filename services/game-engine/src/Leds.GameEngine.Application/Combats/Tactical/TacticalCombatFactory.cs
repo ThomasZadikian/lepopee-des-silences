@@ -73,7 +73,8 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.PresentationsEnabled,
             roster.MiroirEnabled,
             roster.ForgottenSkillKey,
-            run.EmotionalAffinityMatrix);
+            run.EmotionalAffinityMatrix,
+            Events.HallAllySupport.Granted(run));
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

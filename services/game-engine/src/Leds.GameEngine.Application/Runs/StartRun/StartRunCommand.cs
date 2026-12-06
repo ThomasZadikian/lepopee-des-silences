@@ -10,4 +10,5 @@ public sealed record StartRunCommand(
     Guid PlayerId,
     int? DifficultyLevel = null,
     Guid? CharacterId = null,
-    RunMode Mode = RunMode.Normal) : IRequest<StartRunResponse>;
+    RunMode Mode = RunMode.Normal,
+    bool BringThresholdLantern = false) : IRequest<StartRunResponse>;

@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Combats.Actions;
+using Leds.GameEngine.Application.Combats.Dtos;
 
 namespace Leds.GameEngine.Application.Combats.Effects;
 
@@ -13,4 +14,5 @@ namespace Leds.GameEngine.Application.Combats.Effects;
 /// d'après sur sa propre référence.
 /// </remarks>
 public sealed record CombatSkillEffectResolution(
-    IReadOnlyCollection<CombatLogEntryDto> LogEntries);
+    IReadOnlyCollection<CombatLogEntryDto> LogEntries,
+    IReadOnlyList<AllyRedirectDto>? AllyRedirects = null);

@@ -435,3 +435,27 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 });
+
+it('opens the optional Allié action, names the protector, then submits a scene target', async () => {
+  const { view, battle, commands } = liveSetup();
+  expect(view.find('[data-action-page="ally"]').exists()).toBe(false);
+  battle.value = {
+    ...battle.value,
+    fighters: [...battle.value.fighters,
+      { ...battle.value.fighters[0]!, id: companion, name: 'Mina', rank: 'middle' }],
+  };
+  commands.value.push(command({
+    key: 'ally', label: 'Gardienne du seuil', action: 'cover',
+    targetIds: [companion], unavailableTargetIds: [ally],
+    allyTargets: [{ targetId: companion, protectorId: ally, protectorName: 'Élise' }],
+  }));
+  await flushPromises();
+
+  await view.get('[data-action-page="ally"]').trigger('click');
+  await view.get('[data-menu-level="ally"] [data-action-key="ally"]').trigger('click');
+  const target = view.findAll('button').find(button => button.attributes('aria-label')?.startsWith('Viser Mina'));
+  expect(target?.attributes('aria-label')).toContain('redirigé vers Élise');
+  await target?.trigger('click');
+  expect(bindings.apply).toHaveBeenCalledWith('ally', companion, false);
+  view.unmount();
+});

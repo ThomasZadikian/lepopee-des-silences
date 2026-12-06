@@ -1948,6 +1948,61 @@ public sealed class Run
         _runModifiers.Add(modifier);
     }
 
+    private const string ThresholdLanternSource = "threshold-lantern";
+
+    public bool HasThresholdLantern => _runModifiers.Any(IsThresholdLanternCharge);
+    public bool HasThresholdLanternCharge => _runModifiers.Any(modifier =>
+        IsThresholdLanternCharge(modifier) && !modifier.IsConsumed);
+
+    private static bool IsThresholdLanternCharge(RunModifier modifier) =>
+        modifier.Type == RunModifierType.ThresholdLanternCharge && modifier.SourceType == ThresholdLanternSource;
+
+    public void PrepareThresholdLantern()
+    {
+        if (Mode != RunMode.Normal || !IsAtSafePoint || CurrentRoomIndex != 0
+            || CurrentRoom.CurrentNodeId.HasValue || HasThresholdLantern)
+            throw new DomainException("La Lanterne se prépare uniquement au départ.");
+
+        AddRunModifier(RunModifier.Create(RunModifierType.ThresholdLanternCharge, 1,
+            RunModifierDuration.UntilRunEnds, ThresholdLanternSource, "lantern"));
+    }
+
+    public IReadOnlyCollection<Guid> ThresholdLanternEligibleBranches()
+    {
+        if (!IsAtSafePoint || !HasThresholdLanternCharge)
+            return [];
+
+        var parentIds = CurrentRoom.Nodes
+            .SelectMany(node => node.ParentNodeIds)
+            .ToHashSet();
+        return CurrentRoom.AvailableNodes
+            .Where(node => node.EventType != NodeEventType.Exit && parentIds.Contains(node.Id))
+            .Select(node => node.Id.Value)
+            .ToArray();
+    }
+
+    public Guid? ThresholdLanternRevealedBranch()
+    {
+        var marker = _runModifiers.SingleOrDefault(modifier =>
+            modifier.Type == RunModifierType.ThresholdLanternReveal
+            && modifier.SourceType == ThresholdLanternSource
+            && modifier.ExpiresAtRoomId == CurrentRoom.Id.Value
+            && !modifier.IsConsumed);
+        return marker is not null && Guid.TryParse(marker.SourceKey, out var branch) ? branch : null;
+    }
+
+    public void UseThresholdLantern(Guid branchId, DateTimeOffset now)
+    {
+        if (!ThresholdLanternEligibleBranches().Contains(branchId))
+            throw new DomainException("La Lanterne ne peut éclairer qu’un embranchement accessible, hors combat.");
+
+        _runModifiers.Single(modifier => IsThresholdLanternCharge(modifier) && !modifier.IsConsumed)
+            .Consume(now.UtcDateTime);
+        AddRunModifier(RunModifier.Create(RunModifierType.ThresholdLanternReveal, 0,
+            RunModifierDuration.UntilRoomEnds, ThresholdLanternSource, branchId.ToString(),
+            expiresAtRoomId: CurrentRoom.Id.Value));
+    }
+
     public void ForceWeather(int climateValue, int roomCount, string sourceKey)
     {
         if (HasActiveCombat)
@@ -2320,7 +2375,11 @@ public sealed class Run
         _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value));
 
         var snapshotModifierIds = snapshot.RunModifierIds.ToHashSet();
-        _runModifiers.RemoveAll(mod => !snapshotModifierIds.Contains(mod.Id.Value));
+        // The Lantern belongs to the whole traversal, not the room economy.
+        // Rewinding the path must neither destroy an unused charge nor refund a spent one.
+        _runModifiers.RemoveAll(mod => !snapshotModifierIds.Contains(mod.Id.Value)
+            && !IsThresholdLanternCharge(mod)
+            && !(mod.Type == RunModifierType.ThresholdLanternReveal && mod.SourceType == ThresholdLanternSource));
 
         CurrentRoom.ResetProgress();
 

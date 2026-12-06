@@ -2,6 +2,10 @@
 
 **Périmètre :** équipement permanent, inventaire de traversée, aperçu et synchronisation. Ne pas confondre une définition du Catalogue, un exemplaire possédé et un objet utilisable dans une traversée.
 
+## Groupe de départ et profil permanent
+
+Une nouvelle traversée normale garde le Porteur sélectionné, puis les compagnons permanents déjà disponibles. Les places libres, jusqu’à quatre membres, sont complétées avec les compagnons du Palais dont le Catalogue fournit un kit (en priorité Mina, Thomas et Mané, sans doublon). Ils sont affectés à cette traversée, pas ajoutés au profil permanent. Ils utilisent leur kit de combat publié et les actions ordinaires d’équipement de traversée. Reprendre n’assemble pas un nouveau groupe, et l’Île des développeurs garde son recrutement de test.
+
 ## Propriété des données
 
 | Donnée | Autorité | Présentation |

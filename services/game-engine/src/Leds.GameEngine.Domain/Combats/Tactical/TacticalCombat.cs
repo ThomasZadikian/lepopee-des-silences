@@ -8,7 +8,7 @@ using Leds.GameEngine.Domain.Runs;
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
 /// <summary>Combat au tour par tour : formations sur trois rangs et initiative par vitesse.</summary>
-public sealed class TacticalCombat : ICombatContext
+public sealed partial class TacticalCombat : ICombatContext
 {
     private readonly List<Combatant> _allies;
     private readonly List<Combatant> _enemies;
@@ -238,6 +238,9 @@ public sealed class TacticalCombat : ICombatContext
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
+        if (ActiveInterception is { } interception
+            && (interception.ProtectedId == combatantId || interception.ProtectorId == combatantId))
+            ActiveInterception = null;
         if (HasEquipmentBehavior(combatantId, "prevent-revive-signature-on-death"))
         {
             _cannotRevive.Add(combatantId);
@@ -346,6 +349,9 @@ public sealed class TacticalCombat : ICombatContext
     {
         if (ActiveCombatantId is not { } combatantId)
             return;
+
+        if (ActiveInterception?.ProtectedId == combatantId)
+            ActiveInterception = null;
 
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
         CurrentTick++;
@@ -572,6 +578,8 @@ public sealed class TacticalCombat : ICombatContext
 
         MarkActiveCombatantActed();
         _positions[id] = origin with { Rank = rank };
+        if (ActiveInterception?.ProtectorId == id && rank >= PositionOf(ActiveInterception.ProtectedId).Rank)
+            ActiveInterception = null;
         ConsumeBasicAttackRestriction();
     }
 
@@ -760,7 +768,8 @@ public sealed class TacticalCombat : ICombatContext
         bool presentationsEnabled = false,
         bool miroirEnabled = false,
         string? forgottenSkillKey = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool allySupportGranted = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -809,6 +818,7 @@ public sealed class TacticalCombat : ICombatContext
             PresentationsEnabled = presentationsEnabled,
             MiroirEnabled = miroirEnabled,
             ForgottenSkillKey = forgottenSkillKey,
+            AllySupportGranted = allySupportGranted,
         };
         combat.BeginActiveActivation();
         return combat;
@@ -864,7 +874,10 @@ public sealed class TacticalCombat : ICombatContext
         bool miroirEnabled = false,
         bool hasMirrorTriggered = false,
         string? forgottenSkillKey = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool allySupportGranted = false,
+        bool allySupportUsed = false,
+        Interception? activeInterception = null)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -898,6 +911,9 @@ public sealed class TacticalCombat : ICombatContext
             MiroirEnabled = miroirEnabled,
             HasMirrorTriggered = hasMirrorTriggered,
             ForgottenSkillKey = forgottenSkillKey,
+            AllySupportGranted = allySupportGranted,
+            AllySupportUsed = allySupportUsed,
+            ActiveInterception = activeInterception,
             HitCounter = hitCounter,
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,
