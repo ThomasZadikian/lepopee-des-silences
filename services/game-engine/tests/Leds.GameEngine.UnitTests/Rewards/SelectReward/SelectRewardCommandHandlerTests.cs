@@ -487,13 +487,16 @@ public sealed class SelectRewardCommandHandlerTests
         offer.State.Should().Be(RewardOfferState.Pending);
     }
 
-    [Fact]
-    public async Task Handle_ShouldGrantPermanentEligibleItemDirectlyToPermanentBackpack_AndSkipRunInventory()
+    [Theory]
+    [InlineData(RewardSource.Combat, false)]
+    [InlineData(RewardSource.Elite, false)]
+    [InlineData(RewardSource.Rare, false)]
+    [InlineData(RewardSource.RoomBoss, false)]
+    [InlineData(RewardSource.Combat, true)]
+    [InlineData(RewardSource.NodeEvent, false)]
+    public async Task Handle_ShouldRoutePermanentEligibleItemAccordingToItsRewardSource(
+        RewardSource source, bool bagFull)
     {
-        // Modèle Hadès : un objet permanent-eligible (une arme, ici) rejoint le sac
-        // permanent dès sa sélection en récompense — il n'entre jamais dans
-        // run.RunItems, contrairement aux consommables couverts par les autres tests
-        // de ce fichier (ex. Handle_ShouldGrantItemAndDeductBothCurrencies...).
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
 
         var itemChoice = RewardChoice.Create(
@@ -502,7 +505,16 @@ public sealed class SelectRewardCommandHandlerTests
             "Un arc.",
             "item:item.weapon.arc-relieur:Arc du relieur:Un arc.:Weapon:Rare:None:0");
 
-        var offer = RewardOffer.Create(RewardSource.Combat, [itemChoice]);
+        if (bagFull)
+        {
+            for (var index = 0; index < run.RunItemCapacity; index++)
+            {
+                run.AddRunItem(RunItem.Create($"item.other.{index}", "Autre objet", "",
+                    RunItemType.Passive, RunItemRarity.Common, 1, RunItemEffectType.None, 0));
+            }
+        }
+
+        var offer = RewardOffer.Create(source, [itemChoice]);
         run.SetPendingRewardOffer(offer.Id);
 
         var runRepository = new Mock<IRunRepository>();
@@ -518,7 +530,7 @@ public sealed class SelectRewardCommandHandlerTests
                 Key: "item.weapon.arc-relieur",
                 Version: "1",
                 DisplayName: "Arc du relieur",
-                Description: "Un arc.",
+                Description: "Un arc : la récompense du relieur.",
                 NarrativeText: null,
                 Category: "Weapon",
                 FlavorTag: "Arme",
@@ -540,13 +552,43 @@ public sealed class SelectRewardCommandHandlerTests
             new SelectRewardCommand(run.Id.Value, itemChoice.Id.Value),
             CancellationToken.None);
 
-        run.RunItems.Should().BeEmpty(
-            because: "a permanent-eligible item must never sit in the run's temporary inventory");
-        var grant = playerProfileGateway.AddedPermanentItems.Should().ContainSingle().Subject;
-        grant.PlayerId.Should().Be(run.PlayerId);
-        grant.CharacterId.Should().Be(run.PlayerSnapshot!.Characters.First().CharacterId);
-        grant.ItemDefinitionKeys.Should().ContainSingle().Which.Should().Be("item.weapon.arc-relieur");
-        grant.SourceRunId.Should().Be(run.Id.Value);
+        if (source == RewardSource.NodeEvent)
+        {
+            run.RunItems.Should().BeEmpty();
+            var grant = playerProfileGateway.AddedPermanentItems.Should().ContainSingle().Subject;
+            grant.PlayerId.Should().Be(run.PlayerId);
+            grant.CharacterId.Should().Be(run.PlayerSnapshot!.Characters.First().CharacterId);
+            grant.ItemDefinitionKeys.Should().ContainSingle().Which.Should().Be("item.weapon.arc-relieur");
+            grant.SourceRunId.Should().Be(run.Id.Value);
+        }
+        else
+        {
+            // The one granted item belongs to the run; leaving it on the ground never also
+            // creates a permanent copy. The normal equip/keep flow can later claim it.
+            playerProfileGateway.AddedPermanentItems.Should().BeEmpty();
+            if (bagFull)
+            {
+                response.Run.InventoryItems.Should().HaveCount(run.RunItemCapacity);
+                response.Run.InventoryItems.Should().NotContain(item => item.DefinitionKey == "item.weapon.arc-relieur");
+                var ground = response.Run.CurrentRoom.GroundItems.Should()
+                    .ContainSingle(item => item.DefinitionKey == "item.weapon.arc-relieur").Which;
+                response.GroundItemId.Should().Be(ground.Id);
+
+                var held = run.RunItems.First();
+                run.SwapGroundItemIntoInventory(new RunItemId(ground.Id), held.Id);
+                run.RunItems.Should().HaveCount(run.RunItemCapacity);
+                run.RunItems.Should().ContainSingle(item => item.DefinitionKey == "item.weapon.arc-relieur");
+                run.GroundItems.Should().ContainSingle(item => item.Id == held.Id);
+            }
+            else
+            {
+                response.GroundItemId.Should().BeNull();
+                var item = response.Run.InventoryItems.Should().ContainSingle().Which;
+                item.DefinitionKey.Should().Be("item.weapon.arc-relieur");
+                item.Description.Should().Be("Un arc : la récompense du relieur.");
+                item.EquipSlot.Should().Be("Weapon");
+            }
+        }
         response.Run.PendingRewardOfferId.Should().BeNull();
         offer.State.Should().Be(RewardOfferState.Selected);
     }

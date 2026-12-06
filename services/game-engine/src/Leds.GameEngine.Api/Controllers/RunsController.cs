@@ -31,6 +31,9 @@ using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.Security.Claims;
 
 namespace Leds.GameEngine.Api.Controllers;
 
@@ -230,15 +233,21 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpPost("{runId:guid}/inventory/{itemId:guid}/use")]
+    [Authorize]
     [ProducesResponseType(typeof(UseRunItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UseRunItemResponse>> UseRunItem(
-    Guid runId,
-    Guid itemId,
-    CancellationToken cancellationToken)
+        Guid runId,
+        Guid itemId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UseRunItemRequest? request,
+        CancellationToken cancellationToken)
     {
-        var command = new UseRunItemCommand(runId, itemId);
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        var command = new UseRunItemCommand(runId, itemId, request?.TargetCharacterId, playerId);
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
     }
@@ -565,6 +574,8 @@ public sealed record UseTacticalItemRequest(
     [property: JsonRequired] Guid ItemId,
     Guid? TargetCombatantId = null,
     Guid? ActorId = null);
+
+public sealed record UseRunItemRequest(Guid? TargetCharacterId);
 
 public sealed record UseGrimoireRequest([property: JsonRequired] Guid CharacterId);
 

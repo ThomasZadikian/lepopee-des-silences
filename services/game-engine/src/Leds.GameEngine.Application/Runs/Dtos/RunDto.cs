@@ -224,7 +224,8 @@ public sealed record RunItemDto(
     // Weapon/Accessory/Relic, or null when this Type isn't equippable at all — same
     // CatalogRunItemMapper.MapEquipSlot authority as the catalog item listing and the
     // actual equip command, so the frontend never re-derives it.
-    string? EquipSlot = null)
+    string? EquipSlot = null,
+    bool CanTargetCompanionOutsideCombat = false)
 {
     public static RunItemDto FromDomain(RunItem item) => new(
         item.Id.Value,
@@ -244,5 +245,6 @@ public sealed record RunItemDto(
         item.TacticalRange,
         item.TacticalAreaShape,
         item.RequiresLineOfSight,
-        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode));
+        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode),
+        item.CanTargetCompanionOutsideCombat);
 }

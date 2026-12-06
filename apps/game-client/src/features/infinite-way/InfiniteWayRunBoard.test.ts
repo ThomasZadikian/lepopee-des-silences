@@ -52,11 +52,12 @@ describe('Infinite Way run board', () => {
   it('offers the current room’s loot without depending on an exploration grid', async () => {
     const currentRoom = { ...room([memory]), groundItems: [
       { id: 'loot', definitionKey: 'item.loot', displayName: 'Relique', rarity: 'Rare', quantity: 1 },
+      { id: 'combat-reward', definitionKey: 'item.combat-reward', displayName: 'Épée', rarity: 'Common', quantity: 1 },
     ] };
     const view = mount(InfiniteWayRunBoard, { props: { room: currentRoom, busy: false } });
-    const loot = view.findAll('.tools button').find(button => button.text() === 'Butin à comparer')!;
+    const loot = view.findAll('.tools button').find(button => button.text() === 'Comparer : Épée')!;
     await loot.trigger('click');
-    expect(view.emitted('compareLoot')).toEqual([['loot']]);
+    expect(view.emitted('compareLoot')).toEqual([['combat-reward']]);
     await view.setProps({ busy: true });
     expect(loot.attributes()).toHaveProperty('disabled');
     view.unmount();

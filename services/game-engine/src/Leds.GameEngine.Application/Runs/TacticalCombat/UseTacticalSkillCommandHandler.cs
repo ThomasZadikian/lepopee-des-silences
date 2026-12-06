@@ -126,7 +126,8 @@ public sealed class UseTacticalSkillCommandHandler
             throw new ConflictException("Aucune cible valide dans la zone visée.");
 
         // Relevé avant résolution : le noyau partagé n'annonce pas ses chiffres, on les mesure.
-        var before = TacticalImpactRecorder.Capture(targets);
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
 
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
@@ -134,8 +135,9 @@ public sealed class UseTacticalSkillCommandHandler
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
 
-        var impacts = TacticalImpactRecorder.Diff(before, targets, resolution.LogEntries);
-        TacticalChargeRules.AwardUsefulAction(actor, targets, impacts);
+        var impacts = TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
+        var chargeImpacts = impacts.Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
+        TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
         events.Add(TacticalCombatEventDto.Skill(
             actorId,
             actor.DisplayName,
@@ -155,7 +157,7 @@ public sealed class UseTacticalSkillCommandHandler
 
             if (center is not null && mirrorTargets.Count > 0)
             {
-                var mirrorBefore = TacticalImpactRecorder.Capture(mirrorTargets);
+                var mirrorBefore = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
                 var mirrorResolution = _effectResolver.Resolve(
                     combat,
                     mirror,
@@ -163,8 +165,9 @@ public sealed class UseTacticalSkillCommandHandler
                     mirrorTargets);
                 var mirrorImpacts = TacticalImpactRecorder.Diff(
                     mirrorBefore,
-                    mirrorTargets,
-                    mirrorResolution.LogEntries);
+                    observed,
+                    mirrorResolution.LogEntries,
+                    combat);
                 logEntries.Add(new CombatLogEntryDto(
                     _clock.UtcNow.UtcDateTime,
                     "PalaceLaw",

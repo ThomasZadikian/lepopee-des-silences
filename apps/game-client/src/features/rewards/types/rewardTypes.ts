@@ -81,7 +81,7 @@ export type SelectRewardRequest = {
 };
 
 export type SelectRewardResponse =
-  | { run: RunDto; rewardOffer: RewardOfferDto }
+  | { run: RunDto; rewardOffer: RewardOfferDto; groundItemId?: string | null }
   | { run: RunDto }
   | RunDto
   | unknown;
@@ -106,4 +106,10 @@ export function unwrapRunFromSelectRewardResponse(response: SelectRewardResponse
     return response as RunDto;
   }
   return null;
+}
+
+
+export function unwrapGroundRewardId(response: SelectRewardResponse): string | null {
+  if (typeof response !== 'object' || response === null || !('groundItemId' in response)) return null;
+  return typeof response.groundItemId === 'string' ? response.groundItemId : null;
 }

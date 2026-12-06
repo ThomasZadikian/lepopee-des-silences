@@ -21,13 +21,14 @@ public sealed record RunPartySnapshotDto(
                     DefinitionKey: character.DefinitionKey,
                     DisplayName: character.DisplayName,
                     MaxVitality: character.StatBlock.MaxVitality,
-                    CurrentVitality: isMain ? playerState.CurrentVitality : character.StatBlock.MaxVitality,
+                    CurrentVitality: isMain ? playerState.CurrentVitality : character.CurrentVitality,
                     Guard: isMain ? playerState.Guard : 0,
-                    Mana: isMain ? playerState.Mana : character.StatBlock.Mana,
+                    Mana: isMain ? playerState.Mana : character.CurrentMana,
                     Charge: isMain ? playerState.Charge : character.StatBlock.Charge,
                     Movement: character.StatBlock.Movement,
                     IsActive: isMain,
-                    IsDefeated: isMain && playerState.IsDefeated,
+                    IsDefeated: isMain ? playerState.IsDefeated : character.CurrentVitality == 0,
+                    EquippedItemKeys: character.EquippedItemKeys,
                     Skills: character.Skills
                         .Select(RunPartyMemberSkillDto.FromDomain)
                         .ToArray());
@@ -50,7 +51,8 @@ public sealed record RunPartyMemberDto(
     bool IsActive,
     bool IsDefeated,
     IReadOnlyCollection<RunPartyMemberSkillDto> Skills,
-    int Movement = 4);
+    int Movement = 4,
+    IReadOnlyCollection<string>? EquippedItemKeys = null);
 
 public sealed record RunPartyMemberSkillDto(
     string Key,

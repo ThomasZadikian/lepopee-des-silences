@@ -161,6 +161,56 @@ describe('TeamHubPage', () => {
     expect(wrapper.text()).toContain('Compagne recrutée');
   });
 
+  it('offers the traversal roster in Equipment and preserves the selected ally in Grimoire', async () => {
+    const profile = baseProfile();
+    profile.characters.push({
+      ...profile.characters[0], id: 'permanent', displayName: 'Mina', characterType: 'Companion',
+    });
+    profile.characters.push({
+      ...profile.characters[0], id: 'off-team', displayName: 'Hors traversée',
+    });
+    vi.mocked(playerApi.getProfile).mockResolvedValue(profile);
+    const member: RunPartyMemberDto = {
+      id: 'rental', definitionKey: 'npc.mane', displayName: 'Mané',
+      isActive: false, isDefeated: false, currentVitality: 25, maxVitality: 50,
+      guard: 0, mana: 12, charge: 0, equippedItemKeys: ['Lame de Mané'],
+      skills: [{
+        key: 'skill.mane', displayName: 'Souffle de Mané', skillType: 'Heal', targetingMode: 'SingleAlly',
+        effectType: 'Heal', manaCost: 2, chargeCost: 0, basePower: 5, temporarySlot: 'Permanent',
+      }],
+    };
+    useRunStore().currentRun = {
+      id: 'run-1', status: 'Active',
+      party: { members: [
+        { ...member, id: 'char-1', displayName: 'Le Porteur', isActive: true, skills: [] },
+        { ...member, id: 'permanent', displayName: 'Mina', skills: [] },
+        member,
+      ] },
+    } as RunDto;
+
+    const wrapper = mount(TeamHubPage, { props: { initialTab: 'equipement' } });
+    await flushPromises();
+    const picker = wrapper.get('.grimoire-target');
+    expect(picker.text()).not.toContain('Hors traversée');
+    expect(picker.text()).toContain('Mina');
+    expect(picker.text()).toContain('Mané');
+
+    await picker.setValue('permanent');
+    expect(wrapper.find('.imk-paper-doll').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Mina');
+
+    await picker.setValue('rental');
+    expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Son équipement ne peut pas être modifié');
+    expect(wrapper.text()).toContain('Lame de Mané');
+
+    const grimoire = wrapper.findAll('.team-hub__tab').find((button) => button.text() === 'Grimoire')!;
+    await grimoire.trigger('click');
+    expect((picker.element as HTMLSelectElement).value).toBe('rental');
+    expect(wrapper.text()).toContain('Souffle de Mané');
+    expect(wrapper.text()).not.toContain('Valider les choix');
+  });
+
   it('selects a run-only companion and equips or reserves its granted spell without touching Player', async () => {
     const profile = baseProfile();
     vi.mocked(playerApi.getProfile).mockResolvedValue(profile);

@@ -37,6 +37,77 @@ public sealed class RunUseItemTests
 
     // ── hors combat ─────────────────────────────────────────────────────────
 
+    private static RunCharacterSnapshot AddCompanion(Run run, int vitality = 20, int mana = 4)
+    {
+        var companion = RunCharacterSnapshot.Create(
+            Guid.NewGuid(), "character.mane", "Mané",
+            RunCharacterStatSnapshot.Create(80, 10, 8, 0, 9, 8, 0, 40, 0),
+            run.PlayerSnapshot!.Characters.First().Skills,
+            emotionalRegisterCode: "Neutral");
+        companion.UpdateCurrentResources(vitality, mana);
+        run.PlayerSnapshot.DebugAddCharacter(companion);
+        return companion;
+    }
+
+    [Theory]
+    [InlineData(RunItemEffectType.Heal, 30, 4)]
+    [InlineData(RunItemEffectType.ManaRestore, 20, 14)]
+    [InlineData(RunItemEffectType.HealAndManaRestorePercent, 28, 8)]
+    [InlineData(RunItemEffectType.HealPercentAndCleanseDot, 28, 4)]
+    public void UseItem_ShouldUseCompanionsOwnResourceCaps_WithoutChangingOtherMembers(
+        RunItemEffectType effect, int expectedVitality, int expectedMana)
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var companion = AddCompanion(run);
+        var other = AddCompanion(run);
+        run.PlayerState.TakeDamage(2);
+        var protagonistBefore = run.PlayerState.CurrentVitality;
+        var item = RunItem.Create("item.test", "Test", "", RunItemType.Consumable, RunItemRarity.Common,
+            1, effect, 10);
+        run.AddRunItem(item);
+
+        run.UseItem(item.Id, companion.CharacterId);
+
+        companion.CurrentVitality.Should().Be(expectedVitality);
+        companion.CurrentMana.Should().Be(expectedMana);
+        other.CurrentVitality.Should().Be(20);
+        other.CurrentMana.Should().Be(4);
+        run.PlayerState.CurrentVitality.Should().Be(protagonistBefore);
+        item.Quantity.Should().Be(0);
+    }
+
+    [Fact]
+    public void UseItem_ShouldNotConsumeOnUnknownOrDefeatedTargets()
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var ko = AddCompanion(run, vitality: 0);
+        var item = CreateHealPotion();
+        run.AddRunItem(item);
+
+        var unknown = () => run.UseItem(item.Id, Guid.NewGuid());
+        var defeated = () => run.UseItem(item.Id, ko.CharacterId);
+
+        unknown.Should().Throw<DomainException>().WithMessage("*ne fait pas partie*");
+        defeated.Should().Throw<DomainException>().WithMessage("*K.O.*");
+        item.Quantity.Should().Be(2);
+        ko.CurrentVitality.Should().Be(0);
+    }
+
+    [Fact]
+    public void UseItem_ShouldNotSpendProtagonistOnlyChargeOnCompanion()
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var companion = AddCompanion(run);
+        var item = RunItem.Create("item.test.charge", "Charge", "", RunItemType.Consumable, RunItemRarity.Common,
+            1, RunItemEffectType.ChargeRestore, 2);
+        run.AddRunItem(item);
+
+        var call = () => run.UseItem(item.Id, companion.CharacterId);
+
+        call.Should().Throw<DomainException>().WithMessage("*hors combat*");
+        item.Quantity.Should().Be(1);
+    }
+
     [Fact]
     public void UseItem_ShouldHealPlayerState_WhenItemIsHealConsumable()
     {

@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
 
@@ -42,11 +43,16 @@ public sealed record CombatantRuntimeDto(
     public static CombatantRuntimeDto FromDomain(
         Combatant combatant,
         int currentTick,
-        EmotionalAffinityMatrixSnapshot emotionalAffinityMatrix)
+        EmotionalAffinityMatrixSnapshot emotionalAffinityMatrix,
+        Func<Guid, string?>? resolveCaster = null)
     {
         var profile = TypeProvider.Resolve(
             combatant,
             emotionalAffinityMatrix);
+
+        var periodic = PeriodicStatusSnapshot.Capture(combatant, currentTick)
+            .ToDictionary(e => e.Key, e => CombatantStatusEffectDto.FromPeriodicSnapshot(e, resolveCaster),
+                StringComparer.OrdinalIgnoreCase);
 
         return new CombatantRuntimeDto(
             Id: combatant.Id.Value,
@@ -80,7 +86,8 @@ public sealed record CombatantRuntimeDto(
             Evasion: combatant.EffectiveEvasion,
             CriticalChanceBonusPercent: combatant.EffectiveCriticalChanceBonusPercent,
             StatusEffects: combatant.StatusEffects
-                .Select(e => new CombatantStatusEffectDto(
+                .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
+                .Select(e => periodic.GetValueOrDefault(e.Key) ?? new CombatantStatusEffectDto(
                     e.Key,
                     e.DisplayName,
                     e.Kind.ToString(),

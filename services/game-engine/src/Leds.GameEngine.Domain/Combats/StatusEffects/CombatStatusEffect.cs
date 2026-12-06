@@ -29,7 +29,8 @@ public sealed class CombatStatusEffect
         bool isPermanent,
         IReadOnlyCollection<Guid?>? stackSourceIds,
         DamageEffectiveness? affinityOutcome,
-        int affinityPriority)
+        int affinityPriority,
+        IReadOnlyCollection<CombatStatusOrigin>? stackOrigins)
     {
         Key = key;
         DisplayName = displayName;
@@ -37,9 +38,11 @@ public sealed class CombatStatusEffect
         EmotionalType = emotionalType;
         Stat = stat;
         Magnitude = magnitude;
-        _stackSourceIds = stackSourceIds?.Take(5).ToList() ?? [];
-        while (_stackSourceIds.Count < stacks)
-            _stackSourceIds.Add(null);
+        _stackOrigins = stackOrigins?.Take(5).ToList()
+            ?? stackSourceIds?.Take(5).Select(id => new CombatStatusOrigin(id)).ToList()
+            ?? [];
+        while (_stackOrigins.Count < stacks)
+            _stackOrigins.Add(new CombatStatusOrigin());
         TickInterval = tickInterval;
         NextTickAtTick = nextTickAtTick;
         ExpiresAtTick = expiresAtTick;
@@ -51,7 +54,7 @@ public sealed class CombatStatusEffect
         AffinityPriority = affinityPriority;
     }
     private const int MinTickInterval = 1400;
-    private readonly List<Guid?> _stackSourceIds;
+    private readonly List<CombatStatusOrigin> _stackOrigins;
 
     public string Key { get; }
     public string DisplayName { get; }
@@ -59,9 +62,10 @@ public sealed class CombatStatusEffect
     public EmotionalType? EmotionalType { get; }
     public CombatStat Stat { get; }
     public int Magnitude { get; }
-    public int Stacks => _stackSourceIds.Count;
-    public IReadOnlyList<Guid?> StackSourceIds => _stackSourceIds.AsReadOnly();
-    public Guid? FirstStackSourceId => _stackSourceIds.FirstOrDefault();
+    public int Stacks => _stackOrigins.Count;
+    public IReadOnlyList<CombatStatusOrigin> StackOrigins => _stackOrigins.AsReadOnly();
+    public IReadOnlyList<Guid?> StackSourceIds => _stackOrigins.Select(origin => origin.CasterId).ToArray();
+    public Guid? FirstStackSourceId => _stackOrigins.FirstOrDefault()?.CasterId;
     public int TickInterval { get; }
     public int NextTickAtTick { get; private set; }
     public int ExpiresAtTick { get; private set; }
@@ -116,7 +120,9 @@ public sealed class CombatStatusEffect
         bool isPermanent = false,
         Guid? sourceCombatantId = null,
         DamageEffectiveness? affinityOutcome = null,
-        int affinityPriority = 0)
+        int affinityPriority = 0,
+        string? sourceActionName = null,
+        string? sourceCasterName = null)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new DomainException("Status effect key is required.");
@@ -149,9 +155,10 @@ public sealed class CombatStatusEffect
             isMagnitudePercentOfBaseStat,
             grantedSkills,
             isPermanent,
-            Enumerable.Repeat(sourceCombatantId, stacks).ToArray(),
+            null,
             affinityOutcome,
-            affinityPriority);
+            affinityPriority,
+            Enumerable.Repeat(new CombatStatusOrigin(sourceCombatantId, sourceActionName, sourceCasterName), stacks).ToArray());
     }
 
     public static CombatStatusEffect Rehydrate(
@@ -163,8 +170,9 @@ public sealed class CombatStatusEffect
         bool isPermanent = false,
         IReadOnlyCollection<Guid?>? stackSourceIds = null,
         DamageEffectiveness? affinityOutcome = null,
-        int affinityPriority = 0)
-        => new(key, displayName, kind, emotionalType, stat, magnitude, stacks, tickInterval, nextTickAtTick, expiresAtTick, isMagnitudePercentOfMax, isMagnitudePercentOfBaseStat, grantedSkills, isPermanent, stackSourceIds, affinityOutcome, affinityPriority);
+        int affinityPriority = 0,
+        IReadOnlyCollection<CombatStatusOrigin>? stackOrigins = null)
+        => new(key, displayName, kind, emotionalType, stat, magnitude, stacks, tickInterval, nextTickAtTick, expiresAtTick, isMagnitudePercentOfMax, isMagnitudePercentOfBaseStat, grantedSkills, isPermanent, stackSourceIds, affinityOutcome, affinityPriority, stackOrigins);
 
     public bool IsExpired(int currentTick) => !IsPermanent && currentTick >= ExpiresAtTick;
 
@@ -179,11 +187,11 @@ public sealed class CombatStatusEffect
     {
         ArgumentNullException.ThrowIfNull(reinforcement);
         var cappedMaximum = Math.Min(5, Math.Max(1, maxStacks));
-        foreach (var sourceId in reinforcement.StackSourceIds)
+        foreach (var origin in reinforcement.StackOrigins)
         {
-            if (_stackSourceIds.Count >= cappedMaximum)
+            if (_stackOrigins.Count >= cappedMaximum)
                 break;
-            _stackSourceIds.Add(sourceId);
+            _stackOrigins.Add(origin);
         }
     }
 
@@ -192,9 +200,9 @@ public sealed class CombatStatusEffect
         var cappedMaximum = Math.Min(5, Math.Max(1, maxStacks));
         for (var index = 0; index < Math.Max(0, additionalStacks); index++)
         {
-            if (_stackSourceIds.Count >= cappedMaximum)
+            if (_stackOrigins.Count >= cappedMaximum)
                 break;
-            _stackSourceIds.Add(null);
+            _stackOrigins.Add(new CombatStatusOrigin());
         }
     }
 
@@ -203,7 +211,7 @@ public sealed class CombatStatusEffect
         if (Stacks <= 1)
             return true;
 
-        _stackSourceIds.RemoveAt(_stackSourceIds.Count - 1);
+        _stackOrigins.RemoveAt(_stackOrigins.Count - 1);
         return false;
     }
 
@@ -262,3 +270,6 @@ public sealed class CombatStatusEffect
         return total < 0 ? 0 : total;
     }
 }
+
+/// <summary>Source captured at application, retained independently of the caster's later state.</summary>
+public sealed record CombatStatusOrigin(Guid? CasterId = null, string? ActionName = null, string? CasterName = null);

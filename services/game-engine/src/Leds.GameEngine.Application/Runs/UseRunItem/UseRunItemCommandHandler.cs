@@ -27,7 +27,10 @@ public sealed class UseRunItemCommandHandler
                 new RunId(request.RunId), cancellationToken)
             ?? throw new NotFoundException("Run", request.RunId);
 
-        var (effectType, amount, depleted) = run.UseItem(new RunItemId(request.ItemId));
+        if (request.PlayerId is { } playerId && run.PlayerId != playerId)
+            throw new NotFoundException("Run", request.RunId);
+
+        var (effectType, amount, depleted) = run.UseItem(new RunItemId(request.ItemId), request.TargetCharacterId);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 

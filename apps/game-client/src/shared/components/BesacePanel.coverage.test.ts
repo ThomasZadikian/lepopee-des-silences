@@ -185,7 +185,7 @@ describe('BesacePanel coverage margin', () => {
     await findCell(wrapper, 'Potion').trigger('click');
     await wrapper.find('.bp-btn').trigger('click');
     await flushPromises();
-    expect(inventoryApi.useItem).toHaveBeenCalledWith('run-1', 'use');
+    expect(inventoryApi.useItem).toHaveBeenCalledWith('run-1', 'use', 'char-1');
     expect(mocks.runStore.loadRun).toHaveBeenCalledWith('run-1');
     expect(wrapper.find('.bp-sheet').exists()).toBe(false);
 
@@ -199,6 +199,61 @@ describe('BesacePanel coverage margin', () => {
     await wrapper.find('.bp-btn').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain("L'utilisation a échoué.");
+  });
+
+  it('targets the selected living companion with a supported potion, never the default character', async () => {
+    mocks.runStore.currentRun.party.members.push(
+      { id: 'ally', displayName: 'Mané', skills: [] },
+      { id: 'ko', displayName: 'Élise', skills: [], isDefeated: true },
+    );
+    const wrapper = mountPanel([item({
+      id: 'potion', displayName: 'Baume', type: 'Consumable', effectType: 'Heal',
+      isUsable: true, canTargetCompanionOutsideCombat: true,
+    })]);
+    await findCell(wrapper, 'Baume').trigger('click');
+
+    const targetSelect = wrapper.get('select');
+    expect(wrapper.text()).toContain('Utiliser sur');
+    expect(targetSelect.get('option[value="ko"]').attributes('disabled')).toBeDefined();
+    await targetSelect.setValue('ally');
+    await wrapper.get('.bp-btn').trigger('click');
+    await flushPromises();
+
+    expect(inventoryApi.useItem).toHaveBeenCalledExactlyOnceWith('run-1', 'potion', 'ally');
+  });
+
+  it('does not present a resurrection item as usable outside combat', async () => {
+    const wrapper = mountPanel([item({
+      id: 'revive', displayName: 'Baume de dernier recours', type: 'Consumable',
+      effectType: 'RevivePercent', isUsable: true,
+    })]);
+    await findCell(wrapper, 'Baume de dernier recours').trigger('click');
+
+    expect(wrapper.text()).toContain('En combat uniquement, sur un allié K.O.');
+    expect(wrapper.find('.bp-btn').exists()).toBe(false);
+  });
+
+  it('distinguishes actual profile-equipped companions from run-only gear targets', async () => {
+    mocks.runStore.currentRun.party.members.push(
+      { id: 'permanent', displayName: 'Compagnon permanent', skills: [] },
+      { id: 'test', displayName: 'Compagnon de test', skills: [] },
+    );
+    mocks.playerStore.profile.characters.push({
+      id: 'permanent', items: [{ itemKey: 'weapon', isEquipped: false, slot: 'Weapon' }],
+    });
+    const wrapper = mountPanel([item({
+      id: 'weapon', definitionKey: 'weapon', displayName: 'Lame', equipSlot: 'Weapon', type: 'Weapon',
+    })]);
+    await findCell(wrapper, 'Lame').trigger('click');
+    await wrapper.get('select').setValue('test');
+    expect(wrapper.text()).toContain('Compagnon de test n’a pas d’équipement permanent modifiable');
+    expect(wrapper.get('.bp-btn').attributes('disabled')).toBeDefined();
+
+    await wrapper.get('select').setValue('permanent');
+    await wrapper.get('.bp-btn').trigger('click');
+    await flushPromises();
+    expect(mocks.playerStore.equipItem).toHaveBeenCalledExactlyOnceWith('permanent', 'weapon');
+    expect(mocks.runStore.grantPermanentItem).not.toHaveBeenCalled();
   });
 
   it('reads a grimoire, shows replacement warning, and handles read errors', async () => {

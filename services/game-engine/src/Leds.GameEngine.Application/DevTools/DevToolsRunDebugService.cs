@@ -577,7 +577,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             .SingleOrDefault(c => c.Id.Value == combatantId)
             ?? throw new NotFoundException("Combatant", combatantId);
 
-        combatant.ApplyStatusEffect(BuildDebugStatus(statusKey, stacks, durationTicks, combat.CurrentTick));
+        combatant.ApplyStatusEffect(BuildDebugStatus(statusKey, stacks, durationTicks, combat.StatusClockFor(combatantId)));
         combat.CompleteIfAllEnemiesDefeated();
         combat.FailIfAllAlliesDefeated();
 

@@ -112,7 +112,19 @@ public sealed class RunItem
         int effectAmount,
         bool isContainer = false,
         int? containerCapacity = null,
-        bool isLiquid = false)
+        bool isLiquid = false,
+        string? definitionVersion = null,
+        string? narrativeText = null,
+        string? category = null,
+        string? usageMode = null,
+        string? lifecycle = null,
+        int? maxStack = null,
+        bool? isUsableInCombat = null,
+        bool? isUsableOutsideCombat = null,
+        Guid? sourceRewardOptionId = null,
+        int tacticalRange = 4,
+        string tacticalAreaShape = "Single",
+        bool requiresLineOfSight = false)
     {
         if (string.IsNullOrWhiteSpace(definitionKey))
             throw new DomainException("Item definition key is required.");
@@ -132,30 +144,23 @@ public sealed class RunItem
             effectType,
             effectAmount,
             DateTime.UtcNow,
-            definitionVersion: null,
-            narrativeText: null,
-            category: null,
-            usageMode: null,
-            lifecycle: null,
-            maxStack: null,
+            definitionVersion: definitionVersion,
+            narrativeText: narrativeText,
+            category: category,
+            usageMode: usageMode,
+            lifecycle: lifecycle,
+            maxStack: maxStack,
             effectSummary: null,
-            isUsableInCombat: null,
-            isUsableOutsideCombat: null,
-            sourceRewardOptionId: null,
+            isUsableInCombat: isUsableInCombat,
+            isUsableOutsideCombat: isUsableOutsideCombat,
+            sourceRewardOptionId: sourceRewardOptionId,
             isContainer: isContainer,
             containerCapacity: containerCapacity,
             isLiquid: isLiquid,
             containedLiquidDefinitionKey: null,
-            // Every current caller (reward payloads, NPC grants, devtools) has no per-item
-            // tactical data to pass — the reward payload format doesn't carry it (see
-            // RewardOfferFactory's "reward.item.default" comment). Range 1 left a support item
-            // (BattleTargetingType "SingleAlly") usable only on an adjacent ally, which in
-            // practice meant "cannot select the ally I actually want to heal" as soon as the
-            // party wasn't standing shoulder to shoulder. 4 keeps it a deliberate throw across
-            // part of the battlefield rather than the whole map, without requiring adjacency.
-            tacticalRange: 4,
-            tacticalAreaShape: "Single",
-            requiresLineOfSight: false,
+            tacticalRange: tacticalRange,
+            tacticalAreaShape: tacticalAreaShape,
+            requiresLineOfSight: requiresLineOfSight,
             groundRoomId: null);
     }
 
@@ -260,6 +265,12 @@ public sealed class RunItem
       or RunItemEffectType.HealPercentAndSilence
       or RunItemEffectType.RevivePercent
       or RunItemEffectType.HealPercentAndEvasion;
+
+    public bool CanTargetCompanionOutsideCombat => EffectType is
+        RunItemEffectType.Heal or RunItemEffectType.ManaRestore
+        or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
+        or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
+        or RunItemEffectType.HealPercentAndSilence or RunItemEffectType.HealPercentAndEvasion;
 
     public string BattleTargetingType => EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"

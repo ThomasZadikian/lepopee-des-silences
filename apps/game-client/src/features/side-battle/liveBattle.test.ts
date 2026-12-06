@@ -138,7 +138,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const snapshot = state();
     const actor = snapshot.allies[0]!;
     actor.combatant.skills = [
-      { ...attack, key: 'cooldown' }, { ...attack, key: 'once' },
+      { ...attack, key: 'cooldown', cooldown: 4 }, { ...attack, key: 'once' },
       { ...attack, key: 'charge', chargeCost: 1 }, { ...attack, key: 'unlisted', legalTargetIds: null },
     ];
     actor.skillCooldowns = { cooldown: 2 };
@@ -157,6 +157,9 @@ describe('adaptateur du combat de profil en jeu', () => {
       expect(commands[key]).toMatchObject({ disabled: true });
       await ui.apply(key, key === 'move' ? 'front' : key === 'item:vial' ? 'ally2' : 'e1');
     }
+    expect(commands['skill:cooldown']).toMatchObject({ cooldown: { remaining: 2, total: 4 } });
+    expect(commands['skill:cooldown'].description).toContain('Recharge : 2 tours');
+    expect(commands['skill:once'].cooldown).toBeUndefined();
     expect(commands['skill:unlisted']).toMatchObject({ targetIds: [], unavailableTargetIds: ['e1', 'e2'] });
     expect(commands.flee).toBeUndefined();
     await ui.apply('skill:unlisted', 'e1');
@@ -210,6 +213,26 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value).toBeNull();
     await ui.apply('pass');
     expect(pass).not.toHaveBeenCalled();
+  });
+
+  it('clears periodic badges without announcing an empty tick in the journal', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.allies[0]!.combatant.statusEffects = [{
+      key: 'h', displayName: 'Régénération', kind: 'HealOverTime', stat: 'None',
+      magnitude: 2, stacks: 1, perTickAmount: 2, isMagnitudePercentOfBaseStat: false,
+      ticksRemaining: 1, isPermanent: false,
+    }];
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(state(), [event({
+      kind: 'Tick', actorId: 'ally1', skillKey: null, skillName: null,
+      impacts: [{ combatantId: 'ally1', vitalityDelta: 0, defeated: false, missed: false, periodicEffectsAfter: [] }],
+    })]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('pass');
+    expect(ui.battle.value.fighters[0]!.periodicEffects).toEqual([]);
+    expect(ui.journal.value.map(entry => entry.action)).toEqual(['Passe son tour']);
+    expect(ui.impactFeedback.value).toBeNull();
   });
 
   it('replays the announced server attack and only then exposes defeat', async () => {

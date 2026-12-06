@@ -499,6 +499,39 @@ describe('useRunStore actions', () => {
     expect(store.pendingRewardOffer).not.toBeNull();
   });
 
+  it('opens the ground exchange after a selected combat reward remains on the ground', async () => {
+    const store = useRunStore();
+    const item = { id: 'ground-reward', definitionKey: 'item.loot', displayName: 'Butin', rarity: 'Rare', quantity: 1 };
+    const held = { id: 'held-stack', definitionKey: 'item.held', displayName: 'Objet tenu', quantity: 1 };
+    const before = {
+      id: 'run-1', status: 'Active', pendingRewardOfferId: 'offer-1',
+      currentRoom: { id: 'room-1', state: 'NodeResolved', groundItems: [] },
+      inventoryItems: [held],
+    } as any;
+    store.currentRun = before;
+    store.pendingRewardOffer = { id: 'offer-1', choices: [] } as any;
+
+    const selected = {
+      ...before, pendingRewardOfferId: null,
+      currentRoom: { ...before.currentRoom, groundItems: [item] },
+    };
+    vi.mocked(rewardApi.selectReward).mockResolvedValue({ run: selected, groundItemId: item.id });
+    vi.mocked(runApi.progressRun).mockResolvedValue({
+      run: { ...selected, currentRoom: { ...selected.currentRoom, state: 'Active' } },
+    });
+
+    await store.selectReward('choice-1');
+
+    expect(store.pendingRewardOffer).toBeNull();
+    expect(store.pendingGroundPickupIds).toEqual([item.id]);
+    expect(store.currentRun?.currentRoom.groundItems).toEqual([item]);
+    expect(store.currentRun?.inventoryItems).toEqual([held]);
+
+    store.keepInventoryForGroundItem(item.id);
+    expect(store.pendingGroundPickupIds).toEqual([]);
+    expect(store.currentRun?.currentRoom.groundItems).toEqual([item]);
+  });
+
   it('fetches permanent item candidates once a run action lands on Completed', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;

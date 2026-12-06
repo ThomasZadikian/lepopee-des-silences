@@ -668,7 +668,8 @@ public sealed class CombatFactory : ICombatFactory
                 magnitude: 10,
                 tickInterval: CombatTime.TicksPerTurn,
                 isMagnitudePercentOfMax: true,
-                isPermanent: true));
+                isPermanent: true,
+                sourceActionName: "Une destinée cruelle"));
         }
     }
 

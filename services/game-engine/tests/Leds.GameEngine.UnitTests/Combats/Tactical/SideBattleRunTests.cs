@@ -338,6 +338,54 @@ public sealed partial class SideBattleTests
         result.Events[2].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(12);
     }
 
+    [Theory]
+    [InlineData(true, "tactical-extend-periodic-duration", "item.aiguille-relieur")]
+    [InlineData(false, "tactical-mind-control", "item.iris-amethyste")]
+    public async Task EquipmentAbilityReportsPeriodicsBeforeFollowingActivation(
+        bool extendsExisting, string behavior, string itemKey)
+    {
+        var hero = Ally("hero", "Hero", "Fighter", 100, speed: 30);
+        var forcedSkill = CombatantSkill.Create(
+            "test.nuage", "Nuage toxique", "Debuff", "SingleEnemy", "Debuff", 0, 0, 0,
+            statusEffects: [new SkillStatusEffectSpec("test.poison", "Venin", StatusEffectKind.DamageOverTime,
+                Magnitude: 12, DurationTicks: 2 * CombatTime.TicksPerTurn, TickInterval: CombatTime.TicksPerTurn)],
+            emotionalRegister: "Neutral");
+        var caster = Combatant.CreateEnemy("sentry", "Sentinelle", "Guard", 100, [forcedSkill], speed: 10);
+        var target = Combatant.CreateEnemy("enemy", "Porteur", "Guard", 100, speed: 20);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(hero, SideBattleRank.Front)], [(caster, SideBattleRank.Front), (target, SideBattleRank.Middle)],
+            run: run, equippedItemKeys: new Dictionary<Guid, IReadOnlyCollection<string>>
+            {
+                [hero.Id.Value] = [$"behavior:{behavior}|{itemKey}"],
+            });
+        if (extendsExisting)
+            target.ApplyStatusEffect(Poison(combat.StatusClockFor(target.Id.Value), duration: 4, damage: 12, interval: 1));
+
+        var abilityId = TacticalEquipmentAbilityCatalog.GetUsable(combat).Single().ItemId;
+        var center = extendsExisting ? target.Id.Value : caster.Id.Value;
+        var handler = new UseTacticalItemCommandHandler(RepositoryWith(run), Mock.Of<ICombatResolutionService>(),
+            Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), new CombatSkillEffectResolver(), EmptyDriver());
+        var result = await handler.Handle(new(run.Id.Value, abilityId, center, ActorId: hero.Id.Value), default);
+
+        var firstEvent = result.Events.First();
+        firstEvent.Kind.Should().Be(TacticalCombatEventDto.ItemKind);
+        var effectImpact = firstEvent.Impacts.Should().ContainSingle().Which;
+        effectImpact.CombatantId.Should().Be(target.Id.Value);
+        var after = effectImpact.PeriodicEffectsAfter.Should().ContainSingle().Which;
+        after.NextTickInTurns.Should().Be(1);
+        if (extendsExisting)
+        {
+            var before = effectImpact.PeriodicEffectsBefore.Should().ContainSingle().Which;
+            after.TicksRemaining.Should().Be(before.TicksRemaining + CombatTime.TicksPerTurn);
+        }
+        else
+        {
+            effectImpact.PeriodicEffectsBefore.Should().BeEmpty();
+            after.Sources.Should().ContainSingle().Which.Should().Be(new CombatStatusOriginDto("Nuage toxique", "Sentinelle"));
+        }
+        combat.HasUsedOnceSkill($"equipment:{behavior}").Should().BeTrue();
+    }
+
     private static CombatStatusEffect Poison(int start, int duration, int damage, int interval) =>
         CombatStatusEffect.Create("test.poison", "Poison", StatusEffectKind.DamageOverTime,
             start, CombatTime.TicksPerTurn * duration, damage, tickInterval: CombatTime.TicksPerTurn * interval);

@@ -299,15 +299,17 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             if (target.IsDefeated)
                 continue;
 
+            var statusClock = combat is TacticalCombat tactical
+                ? tactical.StatusClockFor(target.Id.Value) : combat.CurrentTick;
             var extendedAny = false;
             foreach (var effect in target.StatusEffects.Where(e => e.Kind == StatusEffectKind.DamageOverTime))
             {
-                var remaining = effect.ExpiresAtTick - combat.CurrentTick;
+                var remaining = effect.ExpiresAtTick - statusClock;
                 if (remaining <= 0)
                     continue;
 
                 var extendedRemaining = (int)Math.Round(remaining * (1.0 + Math.Max(0, skill.BasePower) / 100.0));
-                effect.ExtendDuration(combat.CurrentTick + extendedRemaining);
+                effect.ExtendDuration(statusClock + extendedRemaining);
                 extendedAny = true;
             }
 
@@ -502,7 +504,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             isPermanent: spec.IsPermanent,
             sourceCombatantId: caster.Id.Value,
             affinityOutcome: spec.AffinityOutcome,
-            affinityPriority: spec.AffinityPriority));
+            affinityPriority: spec.AffinityPriority,
+            sourceActionName: skill.DisplayName,
+            sourceCasterName: caster.DisplayName));
     }
 
     /// <returns>The ids of every target actually struck (not missed) by this skill.</returns>

@@ -52,6 +52,7 @@ public sealed class SyncPartyStatsCommandHandler
 
         var snapshot = await _playerGateway.GetRunSnapshotAsync(run.PlayerId, cancellationToken);
 
+        var protagonistId = run.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId;
         for (var i = 0; i < snapshot.Characters.Count; i++)
         {
             var character = snapshot.Characters.ElementAt(i);
@@ -59,7 +60,7 @@ public sealed class SyncPartyStatsCommandHandler
                 character.EquippedItems, cancellationToken);
             var effectiveStats = _statMerger.ComputeEffectiveStats(character.Stats, equipmentEffects);
 
-            if (i == 0)
+            if (protagonistId == character.CharacterId || (protagonistId is null && i == 0))
             {
                 run.ReplacePlayerStats(
                     maxVitality: effectiveStats.MaxVitality,

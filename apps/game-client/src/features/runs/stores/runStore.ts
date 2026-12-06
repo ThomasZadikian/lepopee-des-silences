@@ -4,6 +4,7 @@ import { rewardApi } from '../../rewards/api/rewardApi';
 import {
   unwrapRewardOffer,
   unwrapRunFromSelectRewardResponse,
+  unwrapGroundRewardId,
   type RewardOfferDto,
 } from '../../rewards/types/rewardTypes';
 
@@ -268,7 +269,7 @@ export const useRunStore = defineStore('run', () => {
       pendingGroundPickupIds.value = pendingGroundPickupIds.value
         .filter((itemId) => itemId !== groundItemId);
       groundPickupNotice.value = pendingGroundPickupIds.value.length > 0
-        ? 'Besace pleine : choisissez l’objet à conserver.'
+        ? 'Pas de place dans la Besace : choisissez l’objet à conserver.'
         : 'Objet échangé. L’objet écarté reste au sol.';
     });
   }
@@ -277,7 +278,7 @@ export const useRunStore = defineStore('run', () => {
     pendingGroundPickupIds.value = pendingGroundPickupIds.value
       .filter((itemId) => itemId !== groundItemId);
     groundPickupNotice.value = pendingGroundPickupIds.value.length > 0
-      ? 'Besace pleine : choisissez l’objet à conserver.'
+      ? 'Pas de place dans la Besace : choisissez l’objet à conserver.'
       : 'Objet laissé au sol.';
   }
 
@@ -409,6 +410,8 @@ export const useRunStore = defineStore('run', () => {
     lastChoiceResult.value = null;
     currentRun.value = run;
     pendingRewardOffer.value = null;
+    pendingGroundPickupIds.value = [];
+    groundPickupNotice.value = null;
     lastOutcome.value = null;
     resetNpcDialogue();
     useTacticalCombatStore().clearCombat();
@@ -599,8 +602,11 @@ export const useRunStore = defineStore('run', () => {
 
       await refreshPendingRewardIfNeeded();
 
-      // Pour les rewards non-boss, progresser normalement.
+      // Le serveur a bien attribué la récompense, mais elle reste au sol si la
+      // Besace ne pouvait pas la prendre. Ouvre l'échange une fois de retour sur la carte.
+      const groundItemId = unwrapGroundRewardId(selectResponse);
       await progressRunInlineIfReady();
+      if (groundItemId) inspectInfiniteWayGroundItem(groundItemId);
     });
   }
 
@@ -814,6 +820,8 @@ export const useRunStore = defineStore('run', () => {
     terminalOpening.value = null;
     currentRun.value = null;
     pendingRewardOffer.value = null;
+    pendingGroundPickupIds.value = [];
+    groundPickupNotice.value = null;
     lastOutcome.value = null;
     resetNpcDialogue();
     useTacticalCombatStore().clearCombat();

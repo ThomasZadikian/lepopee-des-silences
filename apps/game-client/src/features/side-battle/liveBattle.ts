@@ -4,6 +4,7 @@ import {
 } from '../combat/stores/useTacticalCombatStore';
 import type {
   CombatantSkillRuntimeDto,
+  CombatantStatusEffectDto,
   TacticalCombatantRuntimeDto,
   TacticalCombatEventDto,
   TacticalCombatRuntimeDto,
@@ -30,6 +31,7 @@ export type LiveCommand = {
   manaCost?: number;
   chargeCost?: number;
   quantity?: number;
+  cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
   vitalitySacrifice?: number;
 };
@@ -42,6 +44,7 @@ type Announcement = {
   label: string;
   phase: EnemyPhase;
   category: 'Compétences' | 'Objets' | 'Déplacement';
+  skillKey?: string | null;
   targetId?: string;
   options: string[];
   cursor?: number;
@@ -92,7 +95,7 @@ function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaC
     skill.tacticalAreaShape !== 'Single' ? rankAreaLabel(skill.tacticalAreaShape) : '',
     manaCost > 0 ? `${manaCost} mana` : '',
     skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
-    remainingCooldown > 0 ? `Recharge : ${remainingCooldown}` : '',
+    remainingCooldown > 0 ? `Recharge : ${remainingCooldown} ${remainingCooldown === 1 ? 'tour' : 'tours'}` : '',
   ].filter(Boolean).join(' · ');
   return [authored, mechanical].filter(Boolean).join('\n') || undefined;
 }
@@ -130,7 +133,9 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
     unavailableReason,
     disabled: Boolean(unavailableReason) || actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
       || actor.combatant.charge < skill.chargeCost || (!needsTarget && !targetIds.length),
-    manaCost, chargeCost: skill.chargeCost, requiresVitalityConfirmation: vitalitySacrifice > 0, vitalitySacrifice,
+    manaCost, chargeCost: skill.chargeCost,
+    ...(cooldown > 0 && { cooldown: { remaining: cooldown, total: Math.max(skill.cooldown, cooldown) } }),
+    requiresVitalityConfirmation: vitalitySacrifice > 0, vitalitySacrifice,
   };
 }
 
@@ -164,6 +169,10 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   return commands;
 }
 
+function periodicEffects(effects: readonly CombatantStatusEffectDto[] | undefined) {
+  return effects?.filter(effect => effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime') ?? [];
+}
+
 function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const order = new Map(combat.initiativeOrder.map((id, i) => [id, i]));
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
@@ -175,6 +184,11 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
         mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
+        attackRegister: entity.effectiveAttackRegister ?? entity.naturalEmotionalRegister,
+        spellRegisters: Object.fromEntries(entity.skills
+          .filter(skill => skill.key !== 'skill.basic.strike')
+          .map(skill => [skill.key, skill.emotionalRegister])),
+        periodicEffects: periodicEffects(entity.statusEffects),
       };
     }),
   ).sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
@@ -235,7 +249,13 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
       const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
         .reduceRight((before, impact) => Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
       const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : undefined;
-      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard };
+      const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
+      const oldConditions = matching.find(impact => impact.periodicEffectsBefore != null)?.periodicEffectsBefore;
+      const newEffectKeys = new Set(matching.flatMap(impact => impact.appliedEffects?.map(effect => effect.key) ?? []));
+      const conditions = oldConditions == null
+        ? unit.periodicEffects?.filter(effect => !newEffectKeys.has(effect.key))
+        : periodicEffects(oldConditions);
+      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions };
     }), end.fighters);
   return { ...end, fighters, round: 1 };
 }
@@ -248,7 +268,11 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
       .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
       ? event.rank : undefined;
-    return hp === unit.hp && guard === (unit.guard ?? 0) && !rank ? unit : { ...unit, hp, rank: rank ?? unit.rank, guard };
+    const updatedConditions = event.impacts.filter(impact => impact.combatantId === unit.id)
+      .reverse().find(impact => impact.periodicEffectsAfter != null)?.periodicEffectsAfter;
+    if (hp === unit.hp && guard === (unit.guard ?? 0) && !rank && updatedConditions == null) return unit;
+    return { ...unit, hp, rank: rank ?? unit.rank, guard,
+      periodicEffects: updatedConditions == null ? unit.periodicEffects : periodicEffects(updatedConditions) };
   });
   // This is a playback cursor, never a gameplay actor used to decide legality.
   const cursor = fighters.findIndex(unit => unit.id === event.actorId);
@@ -349,6 +373,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
+        const impacts = describeImpacts(event);
+        // Full-health regeneration and expiry still update the badge, but are
+        // not an attack beat or a separate zero-impact line in the journal.
+        if (event.kind === 'Tick' && !impacts.length) {
+          replay.value = settleEvent(previous, event, batch.after);
+          continue;
+        }
         const targetId = eventTarget(event);
         const rank = event.rank;
         const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
@@ -372,7 +403,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
           const category = event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
           const cue = (phase: EnemyPhase, cursor?: number, announcedTarget?: string) => {
-            enemyPreview.value = { actorId: actor.id, label, phase, category, options, cursor, targetId: announcedTarget };
+            enemyPreview.value = { actorId: actor.id, label, phase, category, options, cursor,
+              targetId: announcedTarget, skillKey: event.skillKey };
           };
 
           if (options.length) {
@@ -406,7 +438,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(castLeadMs);
           if (cancelled) return;
         }
-        const impacts = describeImpacts(event);
         record(journalEvent(event, previous.fighters, label, targetId, eventSkillDescription(event, batch)));
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;

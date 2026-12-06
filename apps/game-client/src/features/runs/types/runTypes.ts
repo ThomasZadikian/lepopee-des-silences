@@ -176,6 +176,7 @@ export type RunItemDto = {
   effectType: string;
   effectAmount: number;
   isUsable?: boolean;
+  canTargetCompanionOutsideCombat?: boolean;
   tacticalAreaShape?: 'Single' | 'Cross' | 'Diamond' | 'Map';
   /** Weapon/Accessory/Relic, or null when not equippable — resolved server-side. */
   equipSlot?: string | null;
@@ -209,6 +210,7 @@ export type RunPartyMemberDto = {
   isActive: boolean;
   isDefeated: boolean;
   skills: RunPartyMemberSkillDto[];
+  equippedItemKeys?: string[];
 };
 
 export type RunPartySnapshotDto = {

@@ -5,4 +5,5 @@ namespace Leds.GameEngine.Application.Rewards.SelectReward;
 
 public sealed record SelectRewardResponse(
     RunDto Run,
-    RewardOfferDto RewardOffer);
+    RewardOfferDto RewardOffer,
+    Guid? GroundItemId = null);

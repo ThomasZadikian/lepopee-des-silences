@@ -125,6 +125,12 @@ export type CombatantStatusEffectDto = {
   isMagnitudePercentOfBaseStat: boolean;
   /** What one tick deals/heals/guards right now (0 for non-periodic kinds). */
   perTickAmount: number;
+  /** Positive for healing and negative for damage. */
+  signedPerTickAmount?: number | null;
+  /** Cadence in activations of this combatant, when an exact interval is known. */
+  tickIntervalTurns?: number | null;
+  nextTickInTurns?: number | null;
+  sources?: { actionName: string | null; casterName: string | null }[] | null;
   /** Ticks remaining from the combat's current tick — null when permanent. */
   ticksRemaining: number | null;
   isPermanent: boolean;
@@ -222,6 +228,9 @@ export type TacticalImpactDto = {
   guardGranted?: number;
   periodicEffect?: { name: string; sourceIds: string[] } | null;
   appliedEffects?: { key: string; name: string; kind: string }[] | null;
+  /** Snapshot at the impact. An empty array explicitly removes all periodic badges. */
+  periodicEffectsAfter?: CombatantStatusEffectDto[] | null;
+  periodicEffectsBefore?: CombatantStatusEffectDto[] | null;
   /**
    * "Weak" | "Resistant" | "Immune" — résultat du système faiblesse/résistance émotionnel
    * (voir DamageCalculator côté serveur). Absent/null quand l'effet fut neutre.

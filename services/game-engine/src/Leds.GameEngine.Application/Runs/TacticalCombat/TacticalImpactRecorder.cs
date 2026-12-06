@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
+using TacticalFight = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 
@@ -12,13 +13,16 @@ namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 public static class TacticalImpactRecorder
 {
     public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard,
-        IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null);
+        IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null,
+        IReadOnlyList<PeriodicStatusSnapshot>? Periodic = null);
 
-    public static IReadOnlyList<Snapshot> Capture(IEnumerable<Combatant> targets, bool includeStateEffects = false) =>
+    public static IReadOnlyList<Snapshot> Capture(
+        IEnumerable<Combatant> targets, bool includeStateEffects = false, TacticalFight? combat = null) =>
         [.. targets.Select(t => new Snapshot(t.Id.Value, t.CurrentVitality, t.IsDefeated, t.Guard,
             includeStateEffects
                 ? t.StatusEffects.ToDictionary(e => e.Key, e => (e.Stacks, e.ExpiresAtTick), StringComparer.OrdinalIgnoreCase)
-                : null))];
+                : null,
+            combat is null ? null : PeriodicStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value))))];
 
     /// <summary>Type de ligne de journal émis par le noyau de résolution sur un jet raté.</summary>
     private const string MissLogType = "AttackMissed";
@@ -47,7 +51,8 @@ public static class TacticalImpactRecorder
     public static IReadOnlyList<TacticalImpactDto> Diff(
         IReadOnlyList<Snapshot> before,
         IReadOnlyCollection<Combatant> targets,
-        IReadOnlyCollection<CombatLogEntryDto>? logEntries = null)
+        IReadOnlyCollection<CombatLogEntryDto>? logEntries = null,
+        TacticalFight? combat = null)
     {
         var missedIds = logEntries is null
             ? []
@@ -83,6 +88,10 @@ public static class TacticalImpactRecorder
                     || e.Stacks > previous.Stacks || e.ExpiresAtTick > previous.ExpiresAt)
                 .Select(e => new TacticalAppliedEffectDto(e.Key, e.DisplayName, e.Kind.ToString()))
                 .ToArray();
+            var periodicAfter = snapshot.Periodic is null || combat is null ? null
+                : PeriodicStatusSnapshot.Capture(target, combat.StatusClockFor(target.Id.Value));
+            var periodicChanged = periodicAfter is not null && snapshot.Periodic is { } periodicBefore
+                && PeriodicStateChanged(periodicBefore, periodicAfter);
 
             // Manquée ET intacte : une cible qu'un second effet de la même compétence a
             // touchée a bien perdu de la vitalité, et c'est ce chiffre-là qui doit s'afficher.
@@ -95,19 +104,36 @@ public static class TacticalImpactRecorder
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
             if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune"
-                && guardGranted == 0 && applied.Length == 0)
+                && guardGranted == 0 && applied.Length == 0 && !periodicChanged)
                 continue;
 
             impacts.Add(new TacticalImpactDto(
                 snapshot.CombatantId, delta, newlyDefeated, missed, guardAbsorbed,
-                effectiveness, guardGranted, applied.Length > 0 ? applied : null));
+                effectiveness, guardGranted, applied.Length > 0 ? applied : null,
+                PeriodicEffectsAfter: periodicChanged ? Project(periodicAfter, combat!) : null,
+                PeriodicEffectsBefore: periodicChanged ? Project(snapshot.Periodic, combat!) : null));
         }
 
         return impacts;
     }
 
+    private static bool PeriodicStateChanged(
+        IReadOnlyList<PeriodicStatusSnapshot> before, IReadOnlyList<PeriodicStatusSnapshot> after) =>
+        before.Count != after.Count || before.Zip(after).Any(pair =>
+            pair.First.Key != pair.Second.Key || pair.First.Stacks != pair.Second.Stacks
+            || pair.First.ExpiresAtTick != pair.Second.ExpiresAtTick
+            || pair.First.NextTickAtTick != pair.Second.NextTickAtTick
+            || pair.First.PerTickAmount != pair.Second.PerTickAmount
+            || !pair.First.Origins.SequenceEqual(pair.Second.Origins));
+
+    private static CombatantStatusEffectDto[]? Project(
+        IReadOnlyList<PeriodicStatusSnapshot>? effects, TacticalFight combat) =>
+        effects?.Select(effect => CombatantStatusEffectDto.FromPeriodicSnapshot(effect,
+            id => combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName))
+            .ToArray();
+
     /// <summary>One event per activation, including combatants auto-skipped during a handoff.</summary>
-    public static IReadOnlyList<TacticalCombatEventDto> BuildTickEvents(Domain.Combats.Tactical.TacticalCombat combat)
+    public static IReadOnlyList<TacticalCombatEventDto> BuildTickEvents(TacticalFight combat)
     {
         var events = new List<TacticalCombatEventDto>();
         foreach (var activation in combat.ActivationStatusTicks)
@@ -127,6 +153,22 @@ public static class TacticalImpactRecorder
                             [.. tick.StackSourceIds.OfType<Guid>().Distinct()]));
                 })
                 .ToArray();
+
+            if (activation.PeriodicEffectsAfter is not null)
+            {
+                var after = Project(activation.PeriodicEffectsAfter, combat);
+                var before = Project(activation.PeriodicEffectsBefore, combat);
+                if (impacts.Length == 0)
+                {
+                    impacts = [new TacticalImpactDto(activation.CombatantId, 0, false,
+                        PeriodicEffectsAfter: after, PeriodicEffectsBefore: before)];
+                }
+                else
+                {
+                    // Apply the activation's net change with the last tick impact for this holder.
+                    impacts[^1] = impacts[^1] with { PeriodicEffectsAfter = after, PeriodicEffectsBefore = before };
+                }
+            }
 
             if (impacts.Length > 0)
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts));

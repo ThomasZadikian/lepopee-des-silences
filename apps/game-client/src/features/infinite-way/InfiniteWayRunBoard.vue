@@ -265,8 +265,8 @@ onBeforeUnmount(() => {
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
         <slot name="room-decor" />
-        <button v-if="room.groundItems[0]" type="button" :disabled="busy"
-          @click="emit('compareLoot', room.groundItems[0].id)">Butin à comparer</button>
+        <button v-for="item in room.groundItems" :key="item.id" type="button" :disabled="busy"
+          @click="emit('compareLoot', item.id)">Comparer : {{ item.displayName }}</button>
         <button v-if="showMenuControls !== false" type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
         <slot name="session-controls" />
       </div>

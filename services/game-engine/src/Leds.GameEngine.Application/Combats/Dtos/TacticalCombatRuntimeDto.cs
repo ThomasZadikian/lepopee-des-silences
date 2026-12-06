@@ -58,7 +58,9 @@ public sealed record TacticalCombatRuntimeDto(
         var position = combat.PositionOf(combatant.Id.Value);
         var turn = combat.TurnStateOf(combatant.Id.Value);
 
-        var runtime = CombatantRuntimeDto.FromDomain(combatant, combat.CurrentTick, combat.EmotionalAffinityMatrix);
+        var runtime = CombatantRuntimeDto.FromDomain(combatant, combat.StatusClockFor(combatant.Id.Value),
+            combat.EmotionalAffinityMatrix,
+            id => combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName);
         var targets = combatant.Skills.ToDictionary(skill => skill.Key, skill => skill);
         runtime = runtime with
         {

@@ -19,7 +19,10 @@ public sealed class TacticalCombat : ICombatContext
     private readonly Dictionary<Guid, bool> _lastActivationUsedMagic = new();
     // One handoff can auto-skip several activations. Preserve their ticks in order.
     private readonly List<ActivationTicks> _activationStatusTicks = [];
-    public sealed record ActivationTicks(Guid CombatantId, string Name, IReadOnlyCollection<StatusTickEvent> Ticks);
+    public sealed record ActivationTicks(
+        Guid CombatantId, string Name, IReadOnlyCollection<StatusTickEvent> Ticks,
+        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsAfter = null,
+        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -358,9 +361,13 @@ public sealed class TacticalCombat : ICombatContext
 
         var combatant = RequireCombatant(combatantId);
         var wasAlive = !combatant.IsDefeated;
-        var statusTicks = combatant.TickStatusEffects(StatusClockFor(combatantId));
-        if (statusTicks.Count > 0)
-            _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks));
+        var statusClock = StatusClockFor(combatantId);
+        var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, statusClock - CombatTime.TicksPerTurn);
+        var statusTicks = combatant.TickStatusEffects(statusClock);
+        if (statusTicks.Count > 0 || periodicBefore.Count > 0)
+            _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
+                periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null,
+                periodicBefore.Count > 0 ? periodicBefore : null));
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);
         if (combatant.IsDefeated)
         {
@@ -687,7 +694,8 @@ public sealed class TacticalCombat : ICombatContext
             StatusClockFor(target.Id.Value),
             CombatTime.TicksPerTurn * 4,
             magnitude: 3,
-            tickInterval: CombatTime.TicksPerTurn));
+            tickInterval: CombatTime.TicksPerTurn,
+            sourceActionName: "Loi de la Troisième Tasse"));
 
         return (Math.Max(
             1,

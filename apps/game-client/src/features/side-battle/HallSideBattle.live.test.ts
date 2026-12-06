@@ -15,6 +15,7 @@ vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test
 const ally = '11111111-1111-4111-8111-111111111111';
 const front = '22222222-2222-4222-8222-222222222222';
 const back = '33333333-3333-4333-8333-333333333333';
+const companion = '44444444-4444-4444-8444-444444444444';
 const command = (partial: Partial<LiveCommand>): LiveCommand => ({
   key: 'skill:hit', label: 'Assaut', description: 'Une attaque physique', action: 'strike',
   needsTarget: true, disabled: false, targetIds: [front], unavailableTargetIds: [back], ...partial,
@@ -34,6 +35,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
     command({ key: 'pass', label: 'Attendre', action: 'pass', needsTarget: false }),
     command({ key: 'item:flask', label: 'Fiole', action: 'cover', quantity: 2, targetIds: [ally], unavailableTargetIds: [] }),
     command({ key: 'skill:sacrifice', label: 'Sacrifice', vitalitySacrifice: 4, requiresVitalityConfirmation: true }),
+    command({ key: 'skill:skill.basic.strike', label: 'Attaque — Lame' }),
   ]);
   const entranceStartedAt = ref<number | null>(null);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
@@ -91,20 +93,109 @@ describe('combat de profil dans une traversée', () => {
     const reason = 'Loi du Tapis Propre : pas d’attaque au premier tour.';
     commands.value[0] = command({ disabled: true, targetIds: [], unavailableTargetIds: [], unavailableReason: reason });
     commands.value[4] = command({ key: 'skill:other', disabled: true, unavailableReason: reason });
+    commands.value[5] = command({ key: 'skill:skill.basic.strike', label: 'Attaque — Lame', disabled: true, unavailableReason: reason });
     await flushPromises();
 
     expect(view.findAll('.skill-restriction')).toHaveLength(1);
     expect(view.get('.skill-restriction').text()).toBe(reason);
+    await buttons(view, 'Sorts').trigger('click');
+    expect(view.findAll('.skill-restriction')).toHaveLength(1);
     expect(buttons(view, 'Assaut').attributes('disabled')).toBeDefined();
     expect(view.find('.silhouette.unreachable').exists()).toBe(false);
+    await buttons(view, '‹ Actions').trigger('click');
     await buttons(view, 'Attendre').trigger('click');
     expect(bindings.apply).toHaveBeenLastCalledWith('pass', undefined, false);
 
     commands.value = [command({ targetIds: [front, back], unavailableTargetIds: [] })];
     await flushPromises();
     expect(view.find('.skill-restriction').exists()).toBe(false);
+    await buttons(view, 'Sorts').trigger('click');
     await buttons(view, 'Assaut').trigger('click');
     expect(view.findAll('[data-stage-target]')).toHaveLength(2);
+    view.unmount();
+  });
+
+  it('lists equipped spells only under Sorts and shows turns remaining from the server', async () => {
+    const {view, commands} = liveSetup({ attach:true });
+    commands.value = [...commands.value, command({
+      key: 'skill:recharge', label: 'Retour de flamme', disabled: true,
+      cooldown: { remaining: 2, total: 3 },
+    })];
+    await flushPromises();
+
+    expect(buttons(view, 'Retour de flamme')).toBeUndefined();
+    await buttons(view, 'Sorts').trigger('click');
+    expect(document.activeElement).toBe(buttons(view, 'Assaut').element);
+    expect(buttons(view, 'Attaque — Lame')).toBeUndefined();
+    expect(buttons(view, 'Fiole')).toBeUndefined();
+    expect(buttons(view, 'Retour de flamme').attributes('disabled')).toBeDefined();
+    expect(view.get('[data-cooling-down] .recharge').attributes('title')).toBe('Recharge : 2 tours restants');
+    expect(view.get('.recharge b').text()).toBe('2');
+    expect(view.get('.recharge').attributes('style')).toContain('66.666');
+    await buttons(view, 'Retour de flamme').trigger('click');
+    expect(bindings.apply).not.toHaveBeenCalled();
+
+    const updateCooldown = (remaining: number) => {
+      commands.value = commands.value.map(entry => entry.key !== 'skill:recharge' ? entry : {
+        ...entry, disabled: remaining > 0, cooldown: remaining > 0 ? { remaining, total: 3 } : undefined,
+      });
+    };
+    updateCooldown(1);
+    await flushPromises();
+    expect(view.get('.recharge').attributes('title')).toContain('1 tour restant');
+    updateCooldown(0);
+    await flushPromises();
+    expect(view.find('.recharge').exists()).toBe(false);
+    expect(buttons(view, 'Retour de flamme').attributes('disabled')).toBeUndefined();
+
+    await view.get('dialog').trigger('keydown', { key: 'Escape' });
+    expect(document.activeElement).toBe(buttons(view, 'Sorts').element);
+    expect(buttons(view, 'Retour de flamme')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('keeps the physical Garde on the general page but puts magical protection in Sorts', async () => {
+    const {view, commands} = liveSetup();
+    commands.value = [...commands.value,
+      command({
+        key: 'skill:skill.basic.guard', label: 'Garde', description: 'Posture défensive physique',
+        action: 'cover', needsTarget: false, targetIds: [ally], unavailableTargetIds: [],
+      }),
+      command({
+        key: 'skill:skill.temp.construction-ephemere', label: 'Construction éphémère',
+        description: 'Érige une garde provisoire par la magie.', action: 'cover',
+        targetIds: [ally], unavailableTargetIds: [],
+      }),
+    ];
+    await flushPromises();
+
+    expect(view.get('[data-action-key="skill:skill.basic.guard"]').text()).toBe('Garde');
+    expect(buttons(view, 'Construction éphémère')).toBeUndefined();
+    await buttons(view, 'Garde').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('skill:skill.basic.guard', undefined, false);
+
+    await buttons(view, 'Sorts').trigger('click');
+    expect(view.find('[data-action-key="skill:skill.basic.guard"]').exists()).toBe(false);
+    await buttons(view, 'Construction éphémère').trigger('click');
+    expect(view.get('.action-description').text()).toContain('par la magie');
+    view.unmount();
+  });
+
+  it('offers the exact eligible ally targets in Objets and uses the selected companion', async () => {
+    const {view, battle, commands} = liveSetup();
+    battle.value = { ...battle.value, fighters: [
+      ...battle.value.fighters,
+      { ...battle.value.fighters[0]!, id: companion, name: 'Thomas', slot: 1 },
+    ] };
+    commands.value = commands.value.map(entry => entry.key === 'item:flask'
+      ? { ...entry, targetIds: [ally, companion] } : entry);
+    await flushPromises();
+    await buttons(view, 'Objets').trigger('click');
+    await buttons(view, 'Fiole').trigger('click');
+    expect(view.findAll('.live-targets button').map(button => button.text()))
+      .toEqual([expect.stringMatching('Élise'), expect.stringMatching('Thomas'), expect.stringMatching('Annuler')]);
+    await buttons(view, 'Cibler : Thomas').trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('item:flask', companion, false);
     view.unmount();
   });
 
@@ -160,6 +251,9 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('h2').text()).toBe('Hall réel');
     expect(view.text()).toContain('2 garde');
     expect(view.text()).toContain('5/10 mana');
+    expect(buttons(view, 'Assaut')).toBeUndefined();
+    expect(buttons(view, 'Attaque — Lame')).toBeDefined();
+    await buttons(view, 'Sorts').trigger('click');
     await buttons(view, 'Assaut').trigger('click');
     expect(view.get('.action-description').text()).toContain('attaque physique');
     expect(view.get('[data-stage-target]').attributes('data-stage-target')).toBe(front);
@@ -188,7 +282,7 @@ describe('combat de profil dans une traversée', () => {
     busy.value = true;
     error.value = 'Action refusée';
     await flushPromises();
-    expect(buttons(view, 'Assaut').attributes('disabled')).toBeDefined();
+    expect(buttons(view, 'Sorts').attributes('disabled')).toBeDefined();
     expect(view.get('[role=alert]').text()).toBe('Action refusée');
     view.unmount();
   });
@@ -279,6 +373,7 @@ describe('combat de profil dans une traversée', () => {
   it('requires explicit consent before spending vitality on a skill', async () => {
     const {view} = liveSetup();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await buttons(view, 'Sorts').trigger('click');
     await buttons(view, 'Sacrifice').trigger('click');
     await view.get('[data-stage-target]').trigger('click');
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('4 PV'));

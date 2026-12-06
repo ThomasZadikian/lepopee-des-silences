@@ -10,6 +10,7 @@ export interface RunItemDto {
   effectType: string;
   effectAmount: number;
   isUsable: boolean;
+  canTargetCompanionOutsideCombat?: boolean;
 }
 
 export interface UseGrimoireResponse {

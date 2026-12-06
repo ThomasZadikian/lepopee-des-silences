@@ -6,6 +6,7 @@ import LivingWalls from '../shared/components/LivingWalls.vue';
 import CharacterPicker from '../features/party/components/CharacterPicker.vue';
 import TeamOverviewTab from '../features/runs/components/team-management/TeamOverviewTab.vue';
 import CharacterStatsTab from '../features/runs/components/team-management/CharacterStatsTab.vue';
+import RunAllyLoadout from '../features/runs/components/team-management/RunAllyLoadout.vue';
 import TestGrimoire from '../features/runs/components/team-management/TestGrimoire.vue';
 import GrimoireTab from '../features/runs/components/team-management/GrimoireTab.vue';
 import ItemManagementTab from '../features/runs/components/team-management/ItemManagementTab.vue';
@@ -54,15 +55,13 @@ const characters = computed(() => {
 const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'grimoire' || activeTab.value === 'equipement');
 
 const selectedCharacterId = ref<string | null>(null);
-const testParty = computed(() => props.allowTestSkills && activeTab.value === 'grimoire'
-  ? (runStore.currentRun?.party?.members ?? []) : []);
-const selectedTestMember = computed(() =>
-  testParty.value.find((member) => member.id === selectedCharacterId.value) ?? testParty.value[0] ?? null,
+const runParty = computed(() => runStore.currentRun?.party?.members ?? []);
+const selectedRunMember = computed(() =>
+  runParty.value.find((member) => member.id === selectedCharacterId.value) ?? runParty.value[0] ?? null,
 );
-const selectedCharacter = computed(() =>
-  selectedTestMember.value
-    ? characters.value.find((c) => c.id === selectedTestMember.value?.id) ?? null
-    : characters.value.find((c) => c.id === selectedCharacterId.value) ?? characters.value[0] ?? null,
+const selectedCharacter = computed(() => selectedRunMember.value
+  ? characters.value.find((character) => character.id === selectedRunMember.value?.id) ?? null
+  : characters.value.find((character) => character.id === selectedCharacterId.value) ?? characters.value[0] ?? null,
 );
 
 const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
@@ -100,11 +99,11 @@ onMounted(async () => {
         </button>
       </nav>
 
-      <label v-if="selectedTestMember" class="team-hub__picker">
+      <label v-if="needsCharacter && selectedRunMember" class="team-hub__picker team-hub__picker--run">
         Personnage de la traversée
-        <select class="grimoire-target" :value="selectedTestMember.id"
+        <select class="grimoire-target" :value="selectedRunMember.id"
           @change="selectedCharacterId = ($event.target as HTMLSelectElement).value">
-          <option v-for="member in testParty" :key="member.id" :value="member.id">{{ member.displayName }}</option>
+          <option v-for="member in runParty" :key="member.id" :value="member.id">{{ member.displayName }}</option>
         </select>
       </label>
       <CharacterPicker
@@ -114,17 +113,20 @@ onMounted(async () => {
         class="team-hub__picker"
       />
 
-      <TestGrimoire v-if="selectedTestMember" :key="selectedTestMember.id" :member="selectedTestMember" />
+      <TestGrimoire v-if="allowTestSkills && activeTab === 'grimoire' && selectedRunMember"
+        :key="selectedRunMember.id" :member="selectedRunMember" />
 
-      <p v-if="playerStore.isLoading && !characters.length && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
-      <p v-else-if="selectedTestMember && !selectedCharacter" class="team-hub__status">Ce compagnon n’a pas de grimoire permanent sur ce profil.</p>
+      <p v-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
+      <RunAllyLoadout v-else-if="needsCharacter && selectedRunMember && !selectedCharacter"
+        :key="selectedRunMember.id" :member="selectedRunMember"
+        :section="activeTab === 'grimoire' || activeTab === 'equipement' ? activeTab : 'statistiques'" />
       <p v-else-if="needsCharacter && !selectedCharacter" class="team-hub__status">Aucun personnage disponible.</p>
       <p v-else-if="activeTab === 'equipe' && !characters.length" class="team-hub__status">Aucun personnage disponible.</p>
 
       <TeamOverviewTab v-else-if="activeTab === 'equipe'" :characters="characters" />
-      <CharacterStatsTab v-else-if="activeTab === 'statistiques'" :character="selectedCharacter!" />
-      <GrimoireTab v-else-if="activeTab === 'grimoire'" :character="selectedCharacter!" />
-      <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" />
+      <CharacterStatsTab v-else-if="activeTab === 'statistiques'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
+      <GrimoireTab v-else-if="activeTab === 'grimoire'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
+      <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
 
       <template v-else-if="activeTab === 'besace'">
         <p v-if="!runStore.currentRun" class="team-hub__status">Aucune run active.</p>
@@ -135,7 +137,15 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.grimoire-target { font: inherit; margin-inline-start: .55rem; padding: .25rem .4rem; }
+.grimoire-target {
+  font: inherit;
+  padding: .35rem .65rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+}
+.team-hub__picker--run { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .team-hub {
   position: relative;
   min-height: 100dvh;

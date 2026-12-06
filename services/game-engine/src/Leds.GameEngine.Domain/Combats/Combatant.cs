@@ -820,6 +820,17 @@ public sealed class Combatant
     /// <summary>Rehydration only: re-attaches a persisted effect without stacking.</summary>
     public void RehydrateStatusEffect(CombatStatusEffect effect) => _statusEffects.Add(effect);
 
+    /// <summary>Projected before guard, current HP, or simultaneous effects; uses the same reduction as resolution.</summary>
+    public int PeekStatusPerTickAmount(CombatStatusEffect effect)
+    {
+        var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
+        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount) : amount;
+    }
+
+    private int ApplyPeriodicDamageReduction(int amount) => DotDamageReductionPercent > 0
+        ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
+        : amount;
+
     /// <summary>
     /// Advances all durable effects to <paramref name="currentTick"/>: applies any due
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
@@ -840,9 +851,7 @@ public sealed class Combatant
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
-                        var reduced = DotDamageReductionPercent > 0
-                            ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
-                            : amount;
+                        var reduced = ApplyPeriodicDamageReduction(amount);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
                         if (reduced > 0)

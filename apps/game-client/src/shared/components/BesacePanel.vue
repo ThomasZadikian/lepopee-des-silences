@@ -121,10 +121,17 @@ function toggleGroup(key: CategoryKey) {
 const selectedItem = computed(() => props.items.find((i) => i.id === selectedItemId.value) ?? null);
 const selectedItemPages = computed(() =>
   selectedItem.value ? readablePagesByKey.value[selectedItem.value.definitionKey] : undefined);
+const party = computed(() => runStore.currentRun?.id === props.runId
+  ? runStore.currentRun.party?.members ?? [] : []);
 const selectedReader = computed(() =>
-  runStore.currentRun?.party?.members.find((m) => m.id === selectedCharacterId.value));
+  party.value.find((member) => member.id === selectedCharacterId.value) ?? party.value[0]);
 const selectedReaderGrimoireSkill = computed(() =>
   selectedReader.value?.skills.find((s) => s.temporarySlot === 'Grimoire'));
+const reviveOnly = computed(() => selectedItem.value?.effectType === 'RevivePercent');
+const supportsCompanions = computed(() => selectedItem.value?.canTargetCompanionOutsideCombat === true);
+const selectedConsumableTarget = computed(() =>
+  supportsCompanions.value ? selectedReader.value : party.value[0]);
+const combatLocked = computed(() => runStore.shouldShowCombatScene);
 
 const distinctItemCount = computed(() => props.items.length);
 const isBagFull = computed(() =>
@@ -132,16 +139,20 @@ const isBagFull = computed(() =>
 
 function selectItem(item: RunItemDto) {
   selectedItemId.value = item.id;
-  selectedCharacterId.value ||= runStore.currentRun?.party?.members[0]?.id ?? '';
+  if (!party.value.some((member) => member.id === selectedCharacterId.value))
+    selectedCharacterId.value = party.value[0]?.id ?? '';
   error.value = null;
 }
 
 async function useItem() {
-  if (!selectedItem.value) return;
+  if (!selectedItem.value || isLoading.value || combatLocked.value || reviveOnly.value
+    || selectedConsumableTarget.value?.isDefeated) return;
   isLoading.value = true;
   error.value = null;
   try {
-    await inventoryApi.useItem(props.runId, selectedItem.value.id);
+    const target = selectedConsumableTarget.value?.id;
+    if (target) await inventoryApi.useItem(props.runId, selectedItem.value.id, target);
+    else await inventoryApi.useItem(props.runId, selectedItem.value.id);
     await runStore.loadRun(props.runId);
     selectedItemId.value = null;
   } catch (err) {
@@ -152,11 +163,12 @@ async function useItem() {
 }
 
 async function readGrimoire() {
-  if (!selectedItem.value || !selectedCharacterId.value) return;
+  const targetId = selectedReader.value?.id;
+  if (!selectedItem.value || !targetId || combatLocked.value || isLoading.value) return;
   isLoading.value = true;
   error.value = null;
   try {
-    await inventoryApi.readGrimoire(props.runId, selectedItem.value.id, selectedCharacterId.value);
+    await inventoryApi.readGrimoire(props.runId, selectedItem.value.id, targetId);
     await runStore.loadRun(props.runId);
     selectedItemId.value = null;
   } catch (err) {
@@ -180,7 +192,7 @@ const selectedItemEquipSlot = computed(() =>
 // freshly-found run item normally only gets there through the end-of-run keepsake ceremony,
 // but toggleEquip() grants it right away the moment the player actually tries to equip it.
 const equipTargetCharacter = computed(() =>
-  playerStore.profile?.characters.find((c) => c.id === selectedCharacterId.value));
+  playerStore.profile?.characters.find((c) => c.id === selectedReader.value?.id));
 
 const selectedItemIsPermanentlyOwned = computed(() =>
   Boolean(
@@ -204,23 +216,31 @@ const isTargetSlotFull = computed(() => {
 });
 
 async function toggleEquip() {
-  if (!selectedItem.value || !selectedCharacterId.value || playerStore.isLoading) return;
+  const characterId = equipTargetCharacter.value?.id;
+  if (!selectedItem.value || !characterId || playerStore.isLoading || combatLocked.value || isLoading.value) return;
   const itemKey = selectedItem.value.definitionKey;
   isLoading.value = true;
+  error.value = null;
   try {
     if (isEquippedOnTarget.value) {
-      await playerStore.unequipItem(selectedCharacterId.value, itemKey);
+      await playerStore.unequipItem(characterId, itemKey);
     } else {
       if (isTargetSlotFull.value) return;
       if (!selectedItemIsPermanentlyOwned.value) {
-        await runStore.grantPermanentItem(itemKey, selectedCharacterId.value);
+        await runStore.grantPermanentItem(itemKey, characterId);
+        if (runStore.error) throw new Error(runStore.error);
         await playerStore.loadProfile();
+        if (playerStore.error) throw new Error(playerStore.error);
       }
-      await playerStore.equipItem(selectedCharacterId.value, itemKey);
+      await playerStore.equipItem(characterId, itemKey);
     }
+    if (playerStore.error) throw new Error(playerStore.error);
     if (runStore.currentRun && !runStore.shouldShowCombatScene) {
       await runStore.syncPartyStats();
+      if (runStore.error) throw new Error(runStore.error);
     }
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : "Le changement d’équipement a échoué.";
   } finally {
     isLoading.value = false;
   }
@@ -228,6 +248,7 @@ async function toggleEquip() {
 
 const learnCharacterId = useId();
 const equipCharacterId = useId();
+const consumeCharacterId = useId();
 </script>
 
 <template>
@@ -290,53 +311,57 @@ const equipCharacterId = useId();
 
       <div class="bp-sheet__actions">
         <template v-if="selectedItem.type === 'Grimoire'">
-          <label :for="learnCharacterId" class="visually-hidden">Personnage qui apprend le sort</label>
-          <select :id="learnCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
-            <option
-              v-for="member in runStore.currentRun?.party?.members ?? []"
-              :key="member.id"
-              :value="member.id"
-            >
-              {{ member.displayName }}
-            </option>
+          <label :for="learnCharacterId">Personnage qui apprend le sort</label>
+          <select :id="learnCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="isLoading">
+            <option v-for="member in party" :key="member.id" :value="member.id">{{ member.displayName }}</option>
           </select>
           <p v-if="selectedReaderGrimoireSkill" class="bp-sheet__warning">
             ⚠ Remplace {{ selectedReaderGrimoireSkill.displayName }} dans l'emplacement temporaire III de {{ selectedReader?.displayName }}.
           </p>
-          <button type="button" class="bp-btn" :disabled="isLoading || !selectedCharacterId" @click="readGrimoire">
+          <button type="button" class="bp-btn" :disabled="isLoading || combatLocked || !selectedReader" @click="readGrimoire">
             {{ isLoading ? 'Lecture…' : 'Apprendre' }}
           </button>
         </template>
         <template v-else-if="selectedItemEquipSlot">
-          <p v-if="!selectedItemIsPermanentlyOwned" class="bp-sheet__warning">
+          <label :for="equipCharacterId">Personnage à équiper</label>
+          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="isLoading">
+            <option v-for="member in party" :key="member.id" :value="member.id">{{ member.displayName }}</option>
+          </select>
+          <p v-if="equipTargetCharacter && !selectedItemIsPermanentlyOwned" class="bp-sheet__warning">
             L'équiper le fera rejoindre ton sac permanent — il te suivra dans tes prochaines traversées aussi.
           </p>
-          <label :for="equipCharacterId" class="visually-hidden">Personnage à équiper</label>
-          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
-            <option
-              v-for="member in runStore.currentRun?.party?.members ?? []"
-              :key="member.id"
-              :value="member.id"
-            >
-              {{ member.displayName }}
-            </option>
-          </select>
           <button
             type="button"
             class="bp-btn"
-            :disabled="playerStore.isLoading || !selectedCharacterId || (!isEquippedOnTarget && isTargetSlotFull)"
+            :disabled="isLoading || combatLocked || playerStore.isLoading || !equipTargetCharacter || (!isEquippedOnTarget && isTargetSlotFull)"
             @click="toggleEquip"
           >
             {{ isEquippedOnTarget ? 'Déséquiper' : `Équiper (${equipSlotLabels[selectedItemEquipSlot]})` }}
           </button>
-          <span v-if="!isEquippedOnTarget && isTargetSlotFull" class="bp-sheet__inert">
+          <span v-if="!equipTargetCharacter && selectedReader" class="bp-sheet__inert">
+            {{ selectedReader.displayName }} n’a pas d’équipement permanent modifiable dans cette traversée.
+          </span>
+          <span v-else-if="equipTargetCharacter && !isEquippedOnTarget && isTargetSlotFull" class="bp-sheet__inert">
             Emplacement {{ equipSlotLabels[selectedItemEquipSlot] }} déjà occupé sur ce personnage.
           </span>
         </template>
         <button v-else-if="selectedItemPages" type="button" class="bp-btn" @click="isReaderOpen = true">Lire</button>
-        <button v-else-if="selectedItem.isUsable" type="button" class="bp-btn" :disabled="isLoading" @click="useItem">
-          {{ isLoading ? 'Utilisation…' : 'Utiliser' }}
-        </button>
+        <span v-else-if="reviveOnly" class="bp-sheet__inert">En combat uniquement, sur un allié K.O.</span>
+        <template v-else-if="selectedItem.isUsable">
+          <template v-if="supportsCompanions && party.length">
+            <label :for="consumeCharacterId">Utiliser sur</label>
+            <select :id="consumeCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="isLoading">
+              <option v-for="member in party" :key="member.id" :value="member.id" :disabled="member.isDefeated">
+                {{ member.displayName }}{{ member.isDefeated ? ' (K.O.)' : '' }}
+              </option>
+            </select>
+          </template>
+          <span v-else-if="selectedConsumableTarget" class="bp-sheet__inert">Cible : {{ selectedConsumableTarget.displayName }}.</span>
+          <button type="button" class="bp-btn"
+            :disabled="isLoading || combatLocked || selectedConsumableTarget?.isDefeated" @click="useItem">
+            {{ isLoading ? 'Utilisation…' : 'Utiliser' }}
+          </button>
+        </template>
         <span v-else class="bp-sheet__inert">Cet objet ne peut pas être utilisé actuellement.</span>
       </div>
 

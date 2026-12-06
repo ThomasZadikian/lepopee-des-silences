@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { currentActor } from './battle';
+import { currentActor, type Fighter } from './battle';
+import BattleConditionStrip from './BattleConditionStrip.vue';
+import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
+import BattleActionButton from './BattleActionButton.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
@@ -30,7 +33,8 @@ const actionBar = ref<HTMLElement>();
 const targetBar = ref<HTMLElement>();
 const hasScene = ref(false);
 const liveKey = ref<string | null>(null);
-const showItems = ref(false);
+type ActionPage = 'general' | 'spells' | 'items';
+const actionPage = ref<ActionPage>('general');
 const hovered = ref<string | null>(null);
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
@@ -54,14 +58,39 @@ const verdict = computed(() => {
   return null;
 });
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
-const liveItems = computed(() => live.commands.value.filter(command => command.key.startsWith('item:')) ?? []);
-const visibleLiveCommands = computed(() => live.commands.value.filter(command => showItems.value
-  ? command.key.startsWith('item:') : !command.key.startsWith('item:')) ?? []);
+const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
+const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
+function commandPage(command: LiveCommand): ActionPage {
+  if (command.key.startsWith('item:')) return 'items';
+  if (command.key.startsWith('skill:') && !isBasicAction(command)) return 'spells';
+  return 'general';
+}
+const hasItems = computed(() => live.commands.value.some(command => commandPage(command) === 'items'));
+const visibleLiveCommands = computed(() => live.commands.value.filter(command => commandPage(command) === actionPage.value));
+const basicActions = computed(() => basicActionKeys.flatMap(key =>
+  visibleLiveCommands.value.filter(command => command.key === key),
+));
+const actionCommands = computed(() => visibleLiveCommands.value.filter(command => !isBasicAction(command)));
 const liveRestrictions = computed(() => [...new Set(
   visibleLiveCommands.value.flatMap(command => command.unavailableReason ? [command.unavailableReason] : []),
 )]);
 const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
+const registers = useEmotionalRegisterCatalog();
+function frameRegister(fighter: Fighter) {
+  const cue = announcement.value;
+  const enemySkill = cue && cue.actorId === fighter.id && ['locked', 'cast', 'impact'].includes(cue.phase)
+    ? cue.skillKey : null;
+  const allySkill = actor.value?.id === fighter.id && fighter.side === 'ally'
+    && selectedLive.value?.key.startsWith('skill:') ? selectedLive.value.key.slice('skill:'.length) : null;
+  const key = allySkill ?? enemySkill;
+  return registers.definitionOf((key ? fighter.spellRegisters?.[key] : null) || fighter.attackRegister);
+}
+function tooltipSide(id: string) {
+  const x = points.value[id]?.x ?? 50;
+  return x < 22 ? 'left' : x > 78 ? 'right' : 'center';
+}
+
 const liveDamageTargets = computed(() => live.impactFeedback.value?.targets
   .filter(target => target.labels.some(label => label.kind === 'damage')).map(target => target.targetId) ?? []);
 
@@ -78,6 +107,10 @@ const layerMotion = Object.fromEntries(Object.entries(reliefRig).flatMap(([figur
 }));
 let observer: ResizeObserver | undefined;
 const actor = computed(() => currentActor(battle.value));
+watch(() => actor.value?.id, () => {
+  actionPage.value = 'general';
+  liveKey.value = hovered.value = null;
+});
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
 const menuPosition = shallowRef<ReturnType<typeof placeActionMenu>>();
 let menuObserver: ResizeObserver | undefined;
@@ -133,7 +166,7 @@ const menuStyle = computed(() => {
     ...(pos && { left: `${pos.left}px`, top: `${pos.top}px`, '--link-y': `${pos.linkY}px` }),
   };
 });
-watch([points, liveKey, actor], positionMenu, { flush: 'post' });
+watch([points, liveKey, actionPage, actor], positionMenu, { flush: 'post' });
 watch(actionBar, panel => {
   menuObserver?.disconnect();
   if (!panel) return;
@@ -186,8 +219,21 @@ const order = computed(() => [
 let scene: ReturnType<typeof createSideBattleScene> | undefined;
 let alive = true;
 
-function focusAction() {
-  void nextTick(() => actionBar.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
+function focusAction(key?: string) {
+  void nextTick(() => {
+    const buttons = actionBar.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const preferred = key && [...buttons ?? []].find(button =>
+      button.dataset.actionKey === key || button.dataset.actionPage === key);
+    (preferred || buttons?.[0])?.focus();
+  });
+}
+function browseActions(page: ActionPage) {
+  if (live.busy.value) return;
+  const from = actionPage.value;
+  actionPage.value = page;
+  liveKey.value = hovered.value = null;
+  const firstCommand = actionCommands.value.find(command => !command.disabled && !command.cooldown);
+  focusAction(page === 'general' ? from : firstCommand?.key);
 }
 function chooseLive(command: LiveCommand) {
   if (command.disabled || live.busy.value) return;
@@ -207,7 +253,7 @@ async function liveAct(command: LiveCommand, target?: string) {
   await live.apply(command.key, target, confirmSacrifice);
   if (!live.error.value) {
     liveKey.value = hovered.value = null;
-    showItems.value = false;
+    actionPage.value = 'general';
     focusAction();
   }
 }
@@ -217,16 +263,30 @@ function finish() {
   emit('finished', terminal);
 }
 function cancel() {
-  if (live.busy.value || !liveKey.value) return;
-  liveKey.value = hovered.value = null;
-  focusAction();
+  if (live.busy.value) return;
+  if (liveKey.value) {
+    const previous = liveKey.value;
+    liveKey.value = hovered.value = null;
+    focusAction(previous);
+  } else if (actionPage.value !== 'general') {
+    browseActions('general');
+  }
 }
 function keyboard(event: KeyboardEvent) {
   if (event.target instanceof HTMLSelectElement) return;
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
+  if (event.key === 'Escape' && (liveKey.value || actionPage.value !== 'general')) {
+    event.preventDefault();
+    cancel();
+    return;
+  }
   if (event.key === '3' || event.key === '4') {
     const command = live.commands.value.find(option => option.key === (event.key === '3' ? 'pass' : 'move'));
-    if (command) { event.preventDefault(); chooseLive(command); }
+    if (command) {
+      event.preventDefault();
+      if (command.key === 'move' && !live.busy.value && !command.disabled) actionPage.value = 'general';
+      chooseLive(command);
+    }
   }
 }
 function releaseScene() {
@@ -362,18 +422,27 @@ onBeforeUnmount(() => {
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%` }">
+          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`, '--fighter-register': frameRegister(fighter)?.color }">
           <span v-if="hovered === fighter.id && targetPreviews.has(fighter.id)" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
             {{ targetPreviews.get(fighter.id)?.label }}
           </span>
           <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
-          <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
+          <span class="fighter-meta">
+            <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
+            <span v-if="frameRegister(fighter)" class="fighter-register"
+              :title="`Registre d’attaque : ${frameRegister(fighter)?.displayName}`">
+              <span aria-hidden="true">{{ frameRegister(fighter)?.glyph }}</span>
+              {{ frameRegister(fighter)?.displayName }}
+            </span>
+          </span>
           <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
             {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
           <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
+          <BattleConditionStrip v-if="fighter.hp && fighter.periodicEffects?.length" :effects="fighter.periodicEffects"
+            :side="tooltipSide(fighter.id)" />
         </div>
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
@@ -412,18 +481,25 @@ onBeforeUnmount(() => {
         <div><small>{{ actor.side === 'enemy' ? 'Tour ennemi' : 'À toi de jouer' }}</small><strong>{{ actor.name }}</strong></div>
       </div>
       <template v-if="actor.side === 'ally'">
-        <div class="turn-buttons live-options" aria-label="Actions disponibles">
-          <div v-for="command in visibleLiveCommands" :key="command.key" class="command-row">
-            <button type="button" :disabled="command.disabled || live.busy.value"
-              :aria-expanded="command.needsTarget || command.key === 'move' ? liveKey === command.key : undefined"
-              :title="command.unavailableReason ?? command.description" @click="chooseLive(command)">
-              {{ command.label }} <small v-if="command.quantity">×{{ command.quantity }}</small>
-              <small v-if="command.manaCost">{{ command.manaCost }} M</small>
-              <small v-if="command.chargeCost">{{ command.chargeCost }} C</small>
+        <div class="turn-buttons live-options" role="group" :aria-label="actionPage === 'spells'
+          ? 'Sorts du personnage' : actionPage === 'items' ? 'Objets utilisables' : 'Actions disponibles'">
+          <button v-if="actionPage !== 'general'" type="button" class="action-page-back" :disabled="live.busy.value"
+            @click="browseActions('general')">‹ Actions</button>
+          <BattleActionButton v-for="command in basicActions" :key="command.key" :command="command"
+            :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
+          <template v-if="actionPage === 'general'">
+            <button type="button" data-action-page="spells" :disabled="live.busy.value" @click="browseActions('spells')">
+              Sorts <span aria-hidden="true">›</span>
             </button>
-          </div>
-          <button v-if="liveItems.length" type="button" :aria-pressed="showItems" :disabled="live.busy.value"
-            @click="showItems = !showItems; liveKey = null">{{ showItems ? '‹ Actions' : 'Objets ›' }}</button>
+            <button v-if="hasItems" type="button" data-action-page="items" :disabled="live.busy.value" @click="browseActions('items')">
+              Objets <span aria-hidden="true">›</span>
+            </button>
+          </template>
+          <BattleActionButton v-for="command in actionCommands" :key="command.key" :command="command"
+            :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
+          <p v-if="actionPage !== 'general' && !actionCommands.length" class="action-description">
+            {{ actionPage === 'spells' ? 'Aucun sort équipé.' : 'Aucun objet utilisable.' }}
+          </p>
         </div>
         <p v-for="restriction in liveRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
         <p v-if="selectedLive" class="action-description">{{ selectedLive.description }}</p>
@@ -542,11 +618,16 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .trajectory-shadow { stroke:#3a2545; stroke-width:5.7 }
 .trajectory-light { stroke:var(--coral); stroke-width:2.6; stroke-dasharray:6 6; animation:trace 1.6s linear infinite }
 @keyframes trace { to { stroke-dashoffset:-24 } }
-.fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); background:#09263be8; text-align:center;
+.fighter { pointer-events:none; position:absolute; z-index:2; transform:translate(-50%,-100%); text-align:center;
   display:grid; gap:3px; box-sizing:border-box; min-width:90px; max-width:clamp(124px,12vw,166px);
-  border:1px solid #acf3d0a6; box-shadow:0 3px 10px #071b2f80; border-radius:7px; padding:6px 10px;
-  font-size:12px; line-height:1.2 }
+  border:1px solid color-mix(in srgb,var(--fighter-register,#acf3d0),#ba9b69 20%); box-shadow:0 3px 10px #071b2f80;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--fighter-register,#acf3d0) 17%,#0b2637),#09263be8 78%);
+  border-radius:7px; padding:6px 10px; font-size:12px; line-height:1.2 }
+.fighter:is(:hover,:focus-within) { z-index:4 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
+.fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
+.fighter-register { color:#f6ead7; font-size:9px; font-weight:700; overflow-wrap:anywhere }
+.fighter-register > span { color:color-mix(in srgb,var(--fighter-register,#acf3d0),#fff1cf 25%) }
 .rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
   text-transform:uppercase; color:#b8dfdc; line-height:1.2 }
 .fighter-resources { font-size:10px; line-height:1.2; color:#b8dfdc }
@@ -557,8 +638,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .silhouette.unreachable { filter:grayscale(1) }
 .targets .range-note { color:#d5c9c4; letter-spacing:0; text-transform:none; font-size:10px }
 .rank-menu button:disabled { opacity:.62; cursor:default }
-.fighter.current { border-color:var(--cyan); box-shadow:0 0 16px #75ffde82 }
-.fighter.threatened { border-color:var(--coral) }
+.fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
+.fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
+.fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
+.fighter.unreachable .fighter-register { color:#c7ccd0 }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
 .fighter-life { display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .fighter meter { flex:1; min-width:32px; width:0; height:9px; accent-color:var(--cyan) }
@@ -661,11 +744,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 :is(.target-glance,.targets .target-estimate)[data-effectiveness="Weak"] { color:#ffe09a }
 :is(.target-glance,.targets .target-estimate)[data-effectiveness="Resistant"] { color:#b9cbf4 }
 :is(.target-glance,.targets .target-estimate)[data-effectiveness="Immune"] { color:#ecd3fb }
-.command-row { position:relative }
-.command-row>button { width:100% }
 .turn-buttons button { position:relative; padding-right:19px; background:#103548; border-color:#7bbebb68 }
-.turn-buttons button:hover,.turn-buttons button[aria-expanded=true] { border-color:#ffe4a4; background:#22505c }
-.turn-buttons button span { position:absolute; right:6px; color:var(--gold) }
+.turn-buttons button:hover:not(:disabled) { border-color:#ffe4a4; background:#22505c }
+.turn-buttons button[data-action-page] span { position:absolute; right:6px; color:var(--gold) }
+.turn-buttons .action-page-back { color:#bee7dc; background:#0b3145; }
 .targets { margin-top:7px; border-top:1px solid #83c6bf75; padding-top:6px }
 .targets [data-primary] { border-color:var(--gold) }
 .targets .cancel-target { border-color:transparent; color:#bdd9dc; background:transparent }

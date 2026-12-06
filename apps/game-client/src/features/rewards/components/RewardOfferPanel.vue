@@ -33,7 +33,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const REWARD_TYPE_LABELS: Record<string, string> = {
   Heal:             'Soin',
-  TemporaryItem:    'Objet temporaire',
+  TemporaryItem:    'Objet',
   StatBonus:        'Bonus de stat',
   MemoryFragment:   'Fragment mémoriel',
   Decline:          'Renoncer',

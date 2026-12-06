@@ -138,7 +138,8 @@ public static class CombatPersistenceMapper
         bool IsPermanent = false,
         Guid?[]? StackSourceIds = null,
         int? AffinityOutcome = null,
-        int AffinityPriority = 0);
+        int AffinityPriority = 0,
+        CombatStatusOrigin[]? StackOrigins = null);
 
     // Kind == SkillGrant only (e.g. "Création") — a snapshot of the target's skills
     // at cast time, temporarily usable by whoever holds the status effect. Mirrors
@@ -182,7 +183,10 @@ public static class CombatPersistenceMapper
             e.IsPermanent,
             e.StackSourceIds.ToArray(),
             e.AffinityOutcome is null ? null : (int)e.AffinityOutcome.Value,
-            e.AffinityPriority)).ToArray();
+            e.AffinityPriority,
+            e.StackOrigins.Any(source => source.ActionName is not null || source.CasterName is not null)
+                ? e.StackOrigins.ToArray()
+                : null)).ToArray();
 
         return JsonSerializer.Serialize(snapshots);
     }
@@ -229,7 +233,8 @@ public static class CombatPersistenceMapper
                 s.IsPermanent,
                 s.StackSourceIds,
                 s.AffinityOutcome is null ? null : (DamageEffectiveness)s.AffinityOutcome.Value,
-                s.AffinityPriority);
+                s.AffinityPriority,
+                s.StackOrigins);
         }
     }
 

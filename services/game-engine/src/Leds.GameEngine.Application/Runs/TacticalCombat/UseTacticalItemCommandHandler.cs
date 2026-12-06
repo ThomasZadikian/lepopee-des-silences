@@ -102,12 +102,12 @@ public sealed class UseTacticalItemCommandHandler
             if (defeated is null)
                 throw new ConflictException("A defeated ally must be selected for this item.");
 
-            var before = TacticalImpactRecorder.Capture([defeated]);
+            var before = TacticalImpactRecorder.Capture([defeated], combat: combat);
             var vitality = CombatHealingMath.ForRevive(defeated, item.EffectAmount);
             combat.Revive(defeated.Id.Value, vitality);
             item.ConsumeOne();
 
-            var impacts = TacticalImpactRecorder.Diff(before, [defeated]);
+            var impacts = TacticalImpactRecorder.Diff(before, [defeated], combat: combat);
             TacticalChargeRules.AwardUsefulAction(actor, [defeated], impacts);
             combat.MarkActiveCombatantActed();
             return await PersistAndRespond(
@@ -118,10 +118,10 @@ public sealed class UseTacticalItemCommandHandler
         if (requestedTarget is null || targets.Count == 0)
             throw new ConflictException("Aucune cible valide dans la zone visée.");
 
-        var beforeTargets = TacticalImpactRecorder.Capture(targets);
+        var beforeTargets = TacticalImpactRecorder.Capture(targets, combat: combat);
         ApplyEffect(combat, actor, item, targets);
 
-        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets);
+        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets, combat: combat);
         TacticalChargeRules.AwardUsefulAction(actor, targets, targetImpacts);
         item.ConsumeOne();
         combat.MarkActiveCombatantActed();
@@ -154,6 +154,8 @@ public sealed class UseTacticalItemCommandHandler
         if (combat.HasUsedOnceSkill(ability.UseKey))
             throw new ConflictException($"« {ability.DisplayName} » a déjà été utilisé dans ce combat.");
 
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, combat: combat);
         var targets = new List<Combatant>();
         var targetId = requestedTarget;
         var extraLogEntries = new List<CombatLogEntryDto>();
@@ -243,6 +245,10 @@ public sealed class UseTacticalItemCommandHandler
                 throw new ConflictException($"L’effet de « {ability.DisplayName} » n’est pas implémenté.");
         }
 
+        // A Relieur extension or Iris-forced spell can change these statuses before the
+        // next activation. Preserve the special ability's existing charge and turn rules.
+        var periodicImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat)
+            .Where(impact => impact.PeriodicEffectsAfter is not null).ToArray();
         combat.MarkOnceSkillUsed(ability.UseKey);
         combat.MarkActiveCombatantActed();
 
@@ -269,7 +275,7 @@ public sealed class UseTacticalItemCommandHandler
                 ability.ItemKey,
                 ability.DisplayName,
                 targetId ?? actor.Id.Value,
-                []), .. following.Events]);
+                periodicImpacts), .. following.Events]);
     }
 
     private static void ApplyEffect(

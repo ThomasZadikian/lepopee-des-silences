@@ -320,7 +320,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               aria-labelledby="ground-choice-title"
             >
               <div class="ground-choice__panel carnet-paper">
-                <p class="es-kicker">Besace pleine</p>
+                <p class="es-kicker">Pas de place dans la Besace</p>
                 <h3 id="ground-choice-title" class="es-h2">
                   {{ pendingGroundItem.displayName }}
                 </h3>

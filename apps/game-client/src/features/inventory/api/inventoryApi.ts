@@ -8,10 +8,11 @@ export const inventoryApi = {
     );
   },
 
-  useItem(runId: string, itemId: string) {
-    return gameEngineApi.post<UseRunItemResponse>(
-      `/api/v2/runs/${runId}/inventory/${itemId}/use`,
-    );
+  useItem(runId: string, itemId: string, targetCharacterId?: string) {
+    const path = `/api/v2/runs/${runId}/inventory/${itemId}/use`;
+    return targetCharacterId
+      ? gameEngineApi.post<UseRunItemResponse>(path, { targetCharacterId })
+      : gameEngineApi.post<UseRunItemResponse>(path);
   },
 
   readGrimoire(runId: string, itemId: string, characterId: string) {

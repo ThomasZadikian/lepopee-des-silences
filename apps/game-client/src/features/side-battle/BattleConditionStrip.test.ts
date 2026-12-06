@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
+import BattleConditionStrip from './BattleConditionStrip.vue';
+
+const poison: CombatantStatusEffectDto = {
+  key: 'poison', displayName: 'Poison', kind: 'DamageOverTime', stat: 'None', magnitude: 7,
+  stacks: 2, perTickAmount: 5, signedPerTickAmount: -5, isMagnitudePercentOfBaseStat: false,
+  ticksRemaining: 3, isPermanent: false, tickIntervalTurns: 1, nextTickInTurns: 1,
+  sources: [{ actionName: 'Morsure', casterName: 'Vipère' }, { actionName: 'Piqûre', casterName: null }],
+};
+const regeneration: CombatantStatusEffectDto = {
+  ...poison, key: 'regen', displayName: 'Régénération', kind: 'HealOverTime', stacks: 1, signedPerTickAmount: 5,
+  tickIntervalTurns: 2, nextTickInTurns: 2, sources: [],
+};
+
+describe('active periodic effects on combat frames', () => {
+  it('distinguishes signed DoT and HoT amounts without relying on color', () => {
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [poison, regeneration] } });
+    expect(view.get('.battle-conditions').attributes('data-edge')).toBe('left');
+    expect(view.findAll('button').map(button => button.text())).toEqual(['◆ −5', '✚ +5']);
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+  });
+
+  it('shows all known stacked origins and exact cadence on hover', async () => {
+    const view = mount(BattleConditionStrip, { props: { side: 'center', effects: [poison] } });
+    await view.get('.condition').trigger('pointerenter');
+    const tip = view.get('[role=tooltip]');
+    expect(tip.text()).toContain('Poison ×2');
+    expect(tip.text()).toContain('−5 PV par tour');
+    expect(tip.text()).toContain('À la prochaine activation de la cible');
+    expect(tip.findAll('.condition-source').map(source => source.text())).toEqual(['Morsure · par Vipère', 'Piqûre']);
+    await view.get('.battle-conditions').trigger('pointerleave');
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+  });
+
+  it('shows truthful alternate cadence and allows dismissal from the keyboard', async () => {
+    const view = mount(BattleConditionStrip, { props: { side: 'right', effects: [regeneration] } });
+    const badge = view.get('button');
+    await badge.trigger('focus');
+    const tip = view.get('[role=tooltip]');
+    expect(badge.attributes('aria-describedby')).toBe(tip.attributes('id'));
+    expect(tip.text()).toContain('+5 PV tous les 2 tours');
+    expect(tip.text()).toContain('Dans 2 activations de la cible');
+    expect(tip.text()).toContain('Origine non renseignée');
+    await badge.trigger('keydown', { key: 'Escape' });
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+  });
+});

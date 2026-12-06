@@ -1580,6 +1580,10 @@ public sealed class Run
     }
 
     public void ApplyReward(RewardChoice choice)
+        => ApplyReward(choice, catalogItem: null, respectBagCapacity: false);
+
+    /// <summary>Apply a selected reward. Returns the ID of an item placed on the ground when the bag cannot hold it.</summary>
+    public RunItemId? ApplyReward(RewardChoice choice, RunItem? catalogItem, bool respectBagCapacity)
     {
         ArgumentNullException.ThrowIfNull(choice);
 
@@ -1602,8 +1606,15 @@ public sealed class Run
                 break;
 
             case RewardType.TemporaryItem:
-                var itemKey = choice.PayloadKey;
-                AddRunItemFromPayload(itemKey);
+                var item = catalogItem ?? CreateRunItemFromPayload(choice.PayloadKey);
+                if (respectBagCapacity)
+                {
+                    item.PlaceOnGround(CurrentRoom.Id.Value);
+                    _runItems.Add(item);
+                    return TryCollectGroundItem(item) ? null : item.Id;
+                }
+
+                AddRunItem(item);
                 break;
 
             case RewardType.MemoryFragment:
@@ -1618,6 +1629,8 @@ public sealed class Run
             default:
                 throw new DomainException($"Reward type '{choice.RewardType}' is not supported.");
         }
+
+        return null;
     }
 
     public void ApplyRewardEffect(RewardChoice choice)
@@ -1625,11 +1638,8 @@ public sealed class Run
         ApplyReward(choice);
     }
 
-    // Unconditional, unlimited add — used by reward selection (ApplyReward/EnrichLastAddedItem,
-    // which assumes the just-added item is always _runItems.LastOrDefault()) and NPC-granted
-    // offerings. Both are curated, bounded flows (a chosen reward option, an authored offer),
-    // deliberately left outside the run-bag capacity check below — only exploration pickups
-    // (TryAddRunItem) enforce RunItemCapacity (SFD "Équipement et sac permanent" § 5).
+    // Direct grants (such as authored NPC offerings) bypass bag capacity. Combat loot uses
+    // the capacity-aware ground collection path so an uncollected reward stays in the room.
     public void AddRunItem(RunItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -2069,7 +2079,7 @@ public sealed class Run
         return new FloorEndModifierConsumptionResult(preteurClawbackDue);
     }
 
-    private void AddRunItemFromPayload(string payloadKey)
+    private static RunItem CreateRunItemFromPayload(string payloadKey)
     {
         // Payload format: "item:<definitionKey>:<displayName>:<description>:<type>:<rarity>:<effectType>:<effectAmount>"
         var parts = payloadKey.Split(':', StringSplitOptions.TrimEntries);
@@ -2087,7 +2097,7 @@ public sealed class Run
         var effectType = Enum.Parse<RunItemEffectType>(parts[6], ignoreCase: true);
         var effectAmount = int.Parse(parts[7]);
 
-        var item = RunItem.Create(
+        return RunItem.Create(
             definitionKey,
             displayName,
             description,
@@ -2096,18 +2106,12 @@ public sealed class Run
             1,
             effectType,
             effectAmount);
-
-        // Straight into the inventory, not onto the ground: this item is the reward the
-        // player already chose from a curated offer, not something to walk over and collect.
-        // AddRunItem also applies the grant modifiers (Guard bonus, attack-type override, …)
-        // immediately, matching every other reward-selection path.
-        AddRunItem(item);
     }
 
     /// <summary>
     /// Translates certain RunItemEffectTypes into a permanent (until-run-ends)
     /// RunModifier at the moment the item is granted — whether selected as a reward
-    /// (<see cref="AddRunItemFromPayload"/>) or given by an NPC (<see cref="AddRunItem"/>).
+    /// (<see cref="ApplyReward(RewardChoice)"/>) or given by an NPC (<see cref="AddRunItem"/>).
     /// </summary>
     private void ApplyItemGrantModifiers(RunItemEffectType effectType, int effectAmount, string definitionKey)
     {
@@ -2700,22 +2704,15 @@ public sealed class Run
         _activeCurse = null;
     }
 
-    /// <summary>
-    /// Uses a consumable item from the run inventory.
-    /// Applies its effect to <see cref="PlayerState"/> and, if a combat is active,
-    /// to the player combatant inside that combat.
-    /// </summary>
-    /// <returns>
-    /// A tuple describing what was applied: the effect type, the amount, and whether
-    /// the item was fully consumed (quantity reached zero).
-    /// </returns>
     /// <summary>"Loi des Poches Cousues" (law.poches-cousues) out-of-combat consumable bonus, in percent.</summary>
     private const int ConsumablesRestrictedBonusPercent = 25;
 
-    public (RunItemEffectType effectType, int amount, bool itemDepleted) UseItem(RunItemId itemId)
+    /// <summary>Uses the shared bag outside combat. Without a target, the protagonist remains the default.</summary>
+    public (RunItemEffectType effectType, int amount, bool itemDepleted) UseItem(
+        RunItemId itemId, Guid? targetCharacterId = null)
     {
-        if (Status == RunStatus.Resolved)
-            throw new DomainException("Cannot use items on a closed run.");
+        if (Status != RunStatus.Active)
+            throw new DomainException("Cette traversée n’est pas active.");
         if (HasActiveCombat)
             throw new DomainException(
                 "During tactical combat, items must be used through the tactical targeting action.");
@@ -2729,22 +2726,63 @@ public sealed class Run
                 "Legacy permanent stat-point effects are disabled pending their canonical progression mapping.");
         }
 
+        if (item.EffectType == RunItemEffectType.RevivePercent)
+            throw new DomainException(
+                $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
+
+        RunCharacterSnapshot? companion = null;
+        if (targetCharacterId is { } characterId)
+        {
+            var party = PlayerSnapshot?.Characters.ToArray() ?? [];
+            var index = Array.FindIndex(party, member => member.CharacterId == characterId);
+            if (index < 0)
+                throw new DomainException("Ce personnage ne fait pas partie de cette traversée.");
+            if (index > 0)
+            {
+                companion = party[index];
+                if (!item.CanTargetCompanionOutsideCombat)
+                    throw new DomainException("Cet objet ne peut pas cibler un compagnon hors combat.");
+                if (companion.CurrentVitality == 0)
+                    throw new DomainException("Ce compagnon est K.O. Cet objet ne peut pas le ranimer.");
+            }
+        }
+
         var consumablesRestricted = _runModifiers
             .Any(m => m.Type == RunModifierType.ConsumablesRestrictedInCombat && !m.IsConsumed);
 
         // ConsumeOne validates a consumable-like type and a positive quantity.
         item.ConsumeOne();
 
-        // Bonus only applies out of combat (the "in combat" branch above already threw
-        // Reaching this branch means the item is used outside combat.
+        // Bonus only applies out of combat.
         var effectAmount = consumablesRestricted
             ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
             : item.EffectAmount;
 
-        ApplyItemEffectToPlayerState(item, effectAmount);
+        if (companion is not null)
+            ApplyItemEffectToCompanion(companion, item.EffectType, effectAmount);
+        else
+            ApplyItemEffectToPlayerState(item, effectAmount);
 
         var depleted = item.Quantity == 0;
         return (item.EffectType, effectAmount, depleted);
+    }
+
+    private static void ApplyItemEffectToCompanion(
+        RunCharacterSnapshot companion, RunItemEffectType effect, int amount)
+    {
+        // Persistent companion resources are vitality and mana. Charge/guard and
+        // condition/cleanse effects remain combat-side, not invented on the snapshot.
+        var (heal, mana) = effect switch
+        {
+            RunItemEffectType.Heal => (amount, 0),
+            RunItemEffectType.ManaRestore => (0, amount),
+            RunItemEffectType.HealAndManaRestorePercent => (PercentOf(companion.StatBlock.MaxVitality, amount),
+                PercentOf(companion.StatBlock.Mana, amount)),
+            _ => (PercentOf(companion.StatBlock.MaxVitality, amount), 0)
+        };
+        companion.UpdateCurrentResources(
+            (int)Math.Min(companion.StatBlock.MaxVitality, (long)companion.CurrentVitality + heal),
+            (int)Math.Min(companion.StatBlock.Mana, (long)companion.CurrentMana + mana));
     }
 
     private void ApplyItemEffectToPlayerState(RunItem item, int effectAmount)
@@ -2799,12 +2837,6 @@ public sealed class Run
                     CurrentHp = PlayerState.CurrentVitality;
                 }
                 break;
-
-            case RunItemEffectType.RevivePercent:
-                // Requires a defeated ally to target — meaningless outside a tactical
-                // combat's targeting action (see UseTacticalItemCommandHandler).
-                throw new DomainException(
-                    $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
 
             case RunItemEffectType.ForceWeatherOrage:
                 ForceWeather(6, Math.Max(1, effectAmount), item.DefinitionKey);

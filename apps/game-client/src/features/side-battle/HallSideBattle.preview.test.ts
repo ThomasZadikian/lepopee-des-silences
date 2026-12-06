@@ -35,6 +35,7 @@ it('previews eligible targets before applying a live action, on both the choice 
   });
   const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
   const action = (label: string) => view.findAll('button').find(button => button.text() === label)!;
+  await view.get('[data-action-page=spells]').trigger('click');
   await action('Assaut').trigger('click');
   expect(view.get('.target-estimate').text()).toBe('Immunisé');
   expect(view.text()).not.toContain('99 PV');

@@ -1,3 +1,4 @@
+import type { CombatantStatusEffectDto, EmotionalRegisterCode } from '../combat/types/combatContracts';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
@@ -8,6 +9,9 @@ export type Fighter = {
   rank: CombatRank;
   slot?: number;
   mana?: number; maxMana?: number; guard?: number; charge?: number;
+  attackRegister?: EmotionalRegisterCode;
+  spellRegisters?: Readonly<Record<string, EmotionalRegisterCode>>;
+  periodicEffects?: readonly CombatantStatusEffectDto[];
 };
 export type Battle = {
   fighters: Fighter[];

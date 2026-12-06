@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Common.Exceptions;
@@ -81,13 +82,10 @@ public sealed class SelectRewardCommandHandler
             await SpendForPurchaseAsync(run.PlayerId, selectedChoice, cancellationToken);
         }
 
-        // Item rewards are resolved against the catalog up front — both to enrich the
-        // granted RunItem with display data (as before) and, per the "modèle Hadès",
-        // to decide whether the item ever touches the run's temporary inventory at
-        // all: a permanent-eligible item (CatalogItemDefinitionSnapshot.IsPermanentEligible
-        // — weapons, relics, anything meant to be owned for good) joins the player's
-        // permanent backpack immediately instead of waiting in the Besace for an
-        // end-of-run keepsake confirmation. Only consumables still take the old path.
+        // A selected combat drop belongs to this traversal, even if it is eligible for
+        // the permanent backpack later. Non-combat offers keep their existing direct grant.
+        var combatLoot = rewardOffer.Source is RewardSource.Combat or RewardSource.Elite
+            or RewardSource.Rare or RewardSource.RoomBoss;
         CatalogItemDefinitionSnapshot? itemDefinition = null;
         if (selectedChoice.RewardType == RewardType.TemporaryItem)
         {
@@ -102,21 +100,24 @@ public sealed class SelectRewardCommandHandler
             }
         }
 
-        if (itemDefinition is { IsPermanentEligible: true })
+        RunItemId? groundItemId = null;
+        if (!combatLoot && itemDefinition is { IsPermanentEligible: true })
         {
             await _playerProfileGateway.AddPermanentItemsAsync(
                 run.PlayerId, run.PlayerSnapshot!.Characters.First().CharacterId,
                 [itemDefinition.Key], run.Id.Value, cancellationToken);
-
-            run.AppendJournalEntry(RunJournalNarrator.DescribeItemFound(
-                run.CurrentRoom.CatalogBinding?.DisplayName, itemDefinition.DisplayName));
+        }
+        else if (combatLoot)
+        {
+            // Build a combat drop from structured data before applying it: descriptions can
+            // contain ':', and enriching the last bag entry after merging can change another item.
+            var catalogItem = itemDefinition is not null ? CreateCatalogItem(itemDefinition, choiceId) : null;
+            groundItemId = run.ApplyReward(selectedChoice, catalogItem, respectBagCapacity: true);
         }
         else
         {
-            // Validate + apply the reward effect before marking the offer as selected,
-            // so a failed ApplyRewardEffect does not corrupt the in-memory offer state.
+            // Leave non-combat offer effects and amounts authored by their templates unchanged.
             run.ApplyReward(selectedChoice);
-
             if (itemDefinition is not null)
             {
                 run.EnrichLastAddedItem(
@@ -135,10 +136,13 @@ public sealed class SelectRewardCommandHandler
                     tacticalRange: itemDefinition.TacticalRange,
                     tacticalAreaShape: itemDefinition.TacticalAreaShape,
                     requiresLineOfSight: itemDefinition.RequiresLineOfSight);
-
-                run.AppendJournalEntry(RunJournalNarrator.DescribeItemFound(
-                    run.CurrentRoom.CatalogBinding?.DisplayName, itemDefinition.DisplayName));
             }
+        }
+
+        if (itemDefinition is not null)
+        {
+            run.AppendJournalEntry(RunJournalNarrator.DescribeItemFound(
+                run.CurrentRoom.CatalogBinding?.DisplayName, itemDefinition.DisplayName));
         }
 
         rewardOffer.SelectChoice(choiceId);
@@ -150,8 +154,32 @@ public sealed class SelectRewardCommandHandler
 
         return new SelectRewardResponse(
             RunDto.FromDomain(run),
-            RewardOfferDto.FromDomain(rewardOffer));
+            RewardOfferDto.FromDomain(rewardOffer),
+            groundItemId?.Value);
     }
+
+    private static RunItem CreateCatalogItem(CatalogItemDefinitionSnapshot item, RewardChoiceId choiceId)
+        => RunItem.Create(
+            item.Key, item.DisplayName, item.Description,
+            CatalogRunItemMapper.MapType(item.Category),
+            CatalogRunItemMapper.MapRarity(item.Rarity),
+            quantity: 1,
+            CatalogRunItemMapper.MapEffect(item.EffectRunType), item.EffectValue,
+            isContainer: item.IsContainer,
+            containerCapacity: item.ContainerCapacity,
+            isLiquid: item.IsLiquid,
+            definitionVersion: item.Version,
+            narrativeText: item.NarrativeText,
+            category: item.Category,
+            usageMode: item.UsageMode,
+            lifecycle: item.Lifecycle,
+            maxStack: item.MaxStack,
+            isUsableInCombat: item.IsUsableInCombat,
+            isUsableOutsideCombat: item.IsUsableOutsideCombat,
+            sourceRewardOptionId: choiceId.Value,
+            tacticalRange: item.TacticalRange,
+            tacticalAreaShape: item.TacticalAreaShape,
+            requiresLineOfSight: item.RequiresLineOfSight);
 
     private static string? ParseItemDefinitionKey(string payloadKey)
     {
