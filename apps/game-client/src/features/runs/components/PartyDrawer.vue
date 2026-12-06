@@ -154,7 +154,7 @@ function temporarySkill(
             <!-- Skills -->
             <div v-if="member.skills?.length" class="party-card__skills">
               <span
-                v-for="skill in member.skills"
+                v-for="skill in member.skills.filter((entry) => entry.temporarySlot !== 'DevToolsReserve')"
                 :key="skill.key"
                 class="party-card__skill"
                 :class="{ 'party-card__skill--temporary': skill.temporarySlot && skill.temporarySlot !== 'Permanent' }"
@@ -162,7 +162,7 @@ function temporarySkill(
               >
                 {{ skill.displayName }}
                 <small v-if="skill.temporarySlot && skill.temporarySlot !== 'Permanent'">
-                  {{ skill.temporarySlot === 'Grimoire' ? 'Temp. III' : skill.temporarySlot.replace('Temporary', 'Temp. ') }}
+                  {{ skill.temporarySlot === 'Grimoire' ? 'Temp. III' : ['DevTools', 'DeveloperSandbox'].includes(skill.temporarySlot) ? 'Test' : skill.temporarySlot.replace('Temporary', 'Temp. ') }}
                 </small>
               </span>
             </div>

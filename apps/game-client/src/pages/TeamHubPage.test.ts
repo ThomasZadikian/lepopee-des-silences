@@ -7,6 +7,8 @@ import TeamHubPage from './TeamHubPage.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { playerApi } from '../features/party/api/playerApi';
+import { devToolsApi } from '../features/devtools/api/devToolsApi';
+import type { RunDto, RunPartyMemberDto, RunPartyMemberSkillDto } from '../features/runs/types/runTypes';
 import type { PlayerProfileView } from '../features/party/types/playerTypes';
 
 const mockRouter = { back: vi.fn() };
@@ -157,6 +159,61 @@ describe('TeamHubPage', () => {
     expect(wrapper.text()).not.toContain('Personnage hors run');
     expect(wrapper.text()).toContain('Personnage sélectionné');
     expect(wrapper.text()).toContain('Compagne recrutée');
+  });
+
+  it('selects a run-only companion and equips or reserves its granted spell without touching Player', async () => {
+    const profile = baseProfile();
+    vi.mocked(playerApi.getProfile).mockResolvedValue(profile);
+    const spell: RunPartyMemberSkillDto = {
+      key: 'skill.test', displayName: 'Sort de la compagne', skillType: 'Damage',
+      targetingMode: 'SingleEnemy', effectType: 'Damage', manaCost: 0, chargeCost: 0,
+      basePower: 1, temporarySlot: 'DevToolsReserve',
+    };
+    const member: RunPartyMemberDto = {
+      id: 'companion-1', definitionKey: 'character.test-companion', displayName: 'Compagne de test',
+      isActive: false, isDefeated: false, maxVitality: 30, currentVitality: 30,
+      guard: 0, mana: 0, charge: 0, skills: [spell],
+    };
+    const run = {
+      id: 'run-1', status: 'Active',
+      party: { members: [
+        { ...member, id: 'char-1', displayName: 'Le Porteur', isActive: true, skills: [] },
+        member,
+      ] },
+    } as RunDto;
+    useRunStore().currentRun = run;
+    localStorage.setItem('leds:game-client:devtools-token', 'test-token');
+    const equip = vi.spyOn(devToolsApi, 'setSkillEquipped').mockImplementation(async (_token, _runId, _memberId, _key, equipped) => ({
+      message: 'Test',
+      run: { ...run, party: { members: [run.party!.members[0], {
+        ...member, skills: [{ ...spell, temporarySlot: equipped ? 'DevTools' : 'DevToolsReserve' }],
+      }] } },
+    }));
+    try {
+      const wrapper = mount(TeamHubPage, { props: { embedded: true, initialTab: 'grimoire', allowTestSkills: true } });
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('Sort de la compagne');
+      await wrapper.get('.grimoire-target').setValue('companion-1');
+      expect(wrapper.text()).toContain('Ce compagnon n’a pas de grimoire permanent');
+      expect(wrapper.text()).toContain('En réserve');
+      await wrapper.get('[aria-label="Équiper : Sort de la compagne"]').trigger('click');
+      await flushPromises();
+      expect(equip).toHaveBeenLastCalledWith('test-token', 'run-1', 'companion-1', 'skill.test', true);
+      expect(wrapper.text()).toContain('Équipé pour le prochain combat');
+      await wrapper.get('[aria-label="Déséquiper : Sort de la compagne"]').trigger('click');
+      await flushPromises();
+      expect(equip).toHaveBeenLastCalledWith('test-token', 'run-1', 'companion-1', 'skill.test', false);
+      expect(wrapper.text()).toContain('En réserve');
+      expect(playerApi.equipSkill).not.toHaveBeenCalled();
+      expect(playerApi.unequipSkill).not.toHaveBeenCalled();
+      const mountedWithoutDevTools = mount(TeamHubPage, { props: { initialTab: 'grimoire' } });
+      await flushPromises();
+      expect(mountedWithoutDevTools.text()).not.toContain('Sorts de test de la traversée');
+    } finally {
+      localStorage.removeItem('leds:game-client:devtools-token');
+      equip.mockRestore();
+    }
   });
 
   it('switches to the Statistiques tab and shows the radar chart', async () => {

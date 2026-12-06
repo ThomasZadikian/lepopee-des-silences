@@ -2445,6 +2445,7 @@ public sealed class Run
     {
         var eligible = (PlayerSnapshot?.Characters ?? [])
             .SelectMany(character => character.Skills)
+            .Where(skill => skill.IsAvailableInCombat)
             .Select(skill => skill.SkillDefinitionKey)
             .Where(key => !string.Equals(key, BasicAttackSkillKey, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.Ordinal)

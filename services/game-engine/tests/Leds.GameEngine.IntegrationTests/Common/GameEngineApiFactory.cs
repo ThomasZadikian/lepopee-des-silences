@@ -98,7 +98,20 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
                     TestAuthenticationScheme,
                     _ => { });
 
-            services.AddSingleton<ICatalogContentGateway, StubCatalogContentGateway>();
+            services.AddSingleton<ICatalogContentGateway>(_ =>
+            {
+                var catalog = new StubCatalogContentGateway();
+                // The Island requires a room-bound enemy, independent of the normal playlist.
+                catalog.ActiveEnemyDefinitions =
+                [
+                    ..catalog.ActiveEnemyDefinitions,
+                    new("developer.enemy.training-dummy", "Mannequin de test", "Mannequin",
+                        "Guard", ["Memory"], 1, 1, 5, ["developer-island", "training-dummy"],
+                        ["skill.basic.strike"], 1, Registre: "neutral",
+                        BoundRoomKeys: ["room.developer-island.hub"])
+                ];
+                return catalog;
+            });
             services.AddSingleton<DeterministicRunGenerator>();
             services.AddSingleton<IRunGenerator>(provider =>
                 new FixedSeedRunGenerator(

@@ -77,6 +77,10 @@ public interface IDevToolsRunDebugService
         string skillKey,
         CancellationToken cancellationToken = default);
 
+    Task<DevToolsRunDebugResult> SetRunSkillEquippedAsync(
+        Guid runId, Guid characterId, string skillKey, bool equipped,
+        CancellationToken cancellationToken = default);
+
     Task<DevToolsCombatDebugResult> ApplyCombatantStatusAsync(
         Guid runId,
         Guid combatantId,

@@ -64,7 +64,25 @@ public sealed class RunCharacterSkillSnapshot
     public int Cooldown { get; }
     public bool IsUltimate { get; }
     public string EmotionalRegister { get; }
-    public string TemporarySlot { get; }
+    public const string DevToolsReserve = "DevToolsReserve";
+    public string TemporarySlot { get; private set; }
+    public bool IsDevToolsGrant => TemporarySlot is "DevTools" or "DeveloperSandbox" or DevToolsReserve;
+    public bool IsAvailableInCombat => TemporarySlot != DevToolsReserve;
+
+    public void SetDevToolsEquipped(bool equipped, RunMode mode)
+    {
+        if (!IsDevToolsGrant)
+            throw new DomainException("Only a DevTools grant can be equipped here.");
+
+        TemporarySlot = !equipped ? DevToolsReserve
+            : mode == RunMode.DeveloperSandbox ? "DeveloperSandbox" : "DevTools";
+    }
+
+    public PlayerRuntimeSkill ToRuntimeSkill() => PlayerRuntimeSkill.Create(
+        SkillDefinitionKey, DisplayName, SkillType, TargetingMode,
+        EffectType, ManaCost, ChargeCost, BasePower, Category,
+        BasePowerIsPercentOfMaxVitality, TacticalRange, TacticalAreaShape,
+        RequiresLineOfSight, Cooldown, IsUltimate, EmotionalRegister);
 
     public static RunCharacterSkillSnapshot Create(
         string skillDefinitionKey,

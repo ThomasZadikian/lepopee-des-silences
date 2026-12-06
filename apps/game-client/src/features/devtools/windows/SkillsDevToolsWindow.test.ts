@@ -2,20 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SkillsDevToolsWindow from './SkillsDevToolsWindow.vue';
-import type { PlayerCharacterView } from '../../party/types/playerTypes';
+import type { DevToolsSkillTarget } from '../types/devToolsTypes';
 import type { SkillDefinitionView } from '../../party/types/skillTypes';
 
-const characters: PlayerCharacterView[] = [
-  {
-    id: 'char-1', definitionKey: 'def.hero', displayName: 'Héros', skills: [],
-    stats: {} as PlayerCharacterView['stats'], maxEquippedSkills: 4, items: [],
-    maxEquippedItems: 4, characterType: 'Standard',
-  },
-  {
-    id: 'char-2', definitionKey: 'def.thomas', displayName: 'Thomas', skills: [],
-    stats: {} as PlayerCharacterView['stats'], maxEquippedSkills: 4, items: [],
-    maxEquippedItems: 4, characterType: 'Companion',
-  },
+const characters: DevToolsSkillTarget[] = [
+  { id: 'char-1', displayName: 'Héros', skills: [] },
+  { id: 'char-2', displayName: 'Thomas', skills: [] },
 ];
 
 const allSkills: SkillDefinitionView[] = [
@@ -71,7 +63,7 @@ describe('SkillsDevToolsWindow', () => {
     const select = wrapper.find('select');
     await select.setValue('char-2');
 
-    const btn = wrapper.findAll('button').find((b) => b.text().includes('Débloquer'));
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('Ajouter pour'));
     await btn!.trigger('click');
 
     expect(wrapper.emitted('unlockSkill')).toEqual([['char-2', 'canon.skill.strike']]);
@@ -88,14 +80,33 @@ describe('SkillsDevToolsWindow', () => {
     expect(wrapper.emitted('unlockSkill')).toEqual([['char-1', 'canon.skill.strike']]);
   });
 
-  it('does not show a character selector when there is only one character', () => {
+  it('names the only character and explains how to add a companion', () => {
     const wrapper = mountWindow(false, false, [characters[0]!]);
-    expect(wrapper.find('select').exists()).toBe(false);
+    expect(wrapper.get('select').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('option').text()).toBe('Héros');
+    expect(wrapper.text()).toContain('Compagnons');
   });
 
   it('disables the unlock button while no skill is selected', () => {
     const wrapper = mountWindow();
-    const btn = wrapper.findAll('button').find((b) => b.text().includes('Débloquer'));
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('Ajouter pour'));
     expect(btn).toBeUndefined();
   });
+  it('does not offer to grant a skill already present on the selected character', async () => {
+    const wrapper = mountWindow(false, false, [
+      { ...characters[0]!, skills: [{ ...allSkills[0]!, targetingMode: 'SingleEnemy', temporarySlot: 'DevToolsReserve' }] },
+      characters[1]!,
+    ]);
+    await wrapper.get('.devtools-catalog-cell').trigger('click');
+    expect(wrapper.get('.devtools-catalog-sheet button').attributes('disabled')).toBeDefined();
+    await wrapper.get('select').setValue('char-2');
+    expect(wrapper.get('.devtools-catalog-sheet button').text()).toContain('Ajouter pour Thomas');
+  });
+
+  it('does not offer enemy-only spells', async () => {
+    const wrapper = mountWindow();
+    await wrapper.setProps({ allSkills: [{ ...allSkills[0]!, audience: 'Enemy' }] });
+    expect(wrapper.find('.devtools-catalog-cell').exists()).toBe(false);
+  });
+
 });

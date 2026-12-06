@@ -25,15 +25,21 @@ const selectedSkillKey = ref<string | null>(null);
 
 const filteredSkills = computed(() => {
   const query = search.value.trim().toLowerCase();
-  if (!query) return props.allSkills;
-  return props.allSkills.filter((skill) =>
+  const playerSkills = props.allSkills.filter((skill) => skill.audience !== 'Enemy');
+  if (!query) return playerSkills;
+  return playerSkills.filter((skill) =>
     skill.displayName.toLowerCase().includes(query) ||
     skill.key.toLowerCase().includes(query) ||
     skill.category.toLowerCase().includes(query));
 });
 
 const selectedSkill = computed(() =>
-  props.allSkills.find((skill) => skill.key === selectedSkillKey.value) ?? null);
+  filteredSkills.value.find((skill) => skill.key === selectedSkillKey.value) ?? null);
+
+const selectedCharacter = computed(() => props.characters.find((c) => c.id === selectedCharacterId.value));
+const alreadyKnown = computed(() => selectedCharacter.value?.skills.some(
+  (skill) => skill.key.toLowerCase() === selectedSkillKey.value?.toLowerCase(),
+) ?? false);
 
 function selectSkill(skill: SkillDefinitionView) {
   selectedSkillKey.value = selectedSkillKey.value === skill.key ? null : skill.key;
@@ -41,8 +47,8 @@ function selectSkill(skill: SkillDefinitionView) {
 
 function unlock() {
   const characterId = selectedCharacterId.value;
-  if (!characterId || !selectedSkillKey.value) return;
-  emit('unlockSkill', characterId, selectedSkillKey.value);
+  if (!characterId || !selectedSkill.value || alreadyKnown.value || props.disabled || props.isLoading) return;
+  emit('unlockSkill', characterId, selectedSkill.value.key);
 }
 
 const searchInputId = useId();
@@ -52,16 +58,20 @@ const searchInputId = useId();
   <div class="devtools-window">
     <header class="devtools-window__head">
       <h2>Sorts</h2>
-      <p>Ajoute un sort pour cette traversée, à partir du prochain combat. Ne le débloque pas dans le grimoire permanent.</p>
+      <p>Ajoute un sort à la réserve de test du personnage. Équipe-le ensuite dans Équipe → Grimoire, entre deux combats.</p>
     </header>
 
     <div class="devtools-window__body">
-      <label v-if="characters.length > 1" class="devtools-label">
+      <label v-if="characters.length" class="devtools-label">
         Personnage cible
-        <select v-model="selectedCharacterId" class="devtools-input">
+        <select v-model="selectedCharacterId" class="devtools-input" :disabled="characters.length < 2 || isLoading">
           <option v-for="c in characters" :key="c.id" :value="c.id">{{ c.displayName }}</option>
         </select>
       </label>
+      <p v-if="characters.length === 1" class="devtools-catalog-empty">
+        Un seul membre dans cette traversée. Ajoute un allié via « Compagnons » pour le sélectionner ici.
+      </p>
+      <p v-else-if="characters.length === 0" class="devtools-catalog-empty">Aucun membre dans cette traversée.</p>
 
       <div class="devtools-catalog-layout">
         <div>
@@ -99,10 +109,10 @@ const searchInputId = useId();
           </div>
           <button
             class="devtools-btn"
-            :disabled="props.disabled || props.isLoading || characters.length === 0"
+            :disabled="props.disabled || props.isLoading || !selectedCharacter || alreadyKnown"
             @click="unlock"
           >
-            Débloquer pour {{ characters.find((c) => c.id === selectedCharacterId)?.displayName ?? '…' }}
+            {{ alreadyKnown ? 'Sort déjà connu' : `Ajouter pour ${selectedCharacter?.displayName ?? '…'}` }}
           </button>
         </div>
         <p v-else class="devtools-catalog-empty">Sélectionne un sort pour voir son descriptif.</p>

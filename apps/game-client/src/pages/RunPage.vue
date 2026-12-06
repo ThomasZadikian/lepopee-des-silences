@@ -384,7 +384,8 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                   :items="runStore.currentRun.inventoryItems ?? null"
                   :calice-infini-enabled="runStore.currentRun.caliceInfiniEnabled ?? false"
                   :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false" />
-                <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true" />
+                <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true"
+                  :allow-test-skills="Boolean(devToolsRunId)" />
                 <LawsPopover v-else-if="bookPage === 'laws'" embedded
                   :run-id="runStore.currentRun.id" :laws="runStore.currentRun.activePalaceLaws"
                   :room-climate="activeRoomClimate" show-room-climate

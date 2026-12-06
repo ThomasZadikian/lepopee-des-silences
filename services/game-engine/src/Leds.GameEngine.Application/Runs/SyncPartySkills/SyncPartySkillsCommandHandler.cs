@@ -65,7 +65,16 @@ public sealed class SyncPartySkillsCommandHandler
             var mergedSkills = await _skillMerger.MergeSkillsAsync(
                 character, equipmentEffects, cancellationToken, weapon);
 
-            if (i == 0)
+            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
+                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
+            var mergedKeys = mergedSkills.Select(s => s.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var testSkills = existingSnapshotCharacter?.Skills
+                .Where(skill => skill.IsDevToolsGrant && !mergedKeys.Contains(skill.SkillDefinitionKey))
+                .ToArray() ?? [];
+
+            // Player's ordering need not match the character chosen for this run.
+            var protagonistId = run.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId;
+            if (protagonistId == character.CharacterId || (protagonistId is null && i == 0))
             {
                 run.ReplacePlayerSkills(mergedSkills
                     .Select(s => PlayerRuntimeSkill.Create(
@@ -85,11 +94,9 @@ public sealed class SyncPartySkillsCommandHandler
                         cooldown: s.Cooldown,
                         isUltimate: s.IsUltimate,
                         emotionalRegister: s.EmotionalRegister))
+                    .Concat(testSkills.Where(s => s.IsAvailableInCombat).Select(s => s.ToRuntimeSkill()))
                     .ToArray());
             }
-
-            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
-                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
 
             if (existingSnapshotCharacter is not null)
             {
@@ -111,6 +118,7 @@ public sealed class SyncPartySkillsCommandHandler
                         cooldown: s.Cooldown,
                         isUltimate: s.IsUltimate,
                         emotionalRegister: s.EmotionalRegister))
+                    .Concat(testSkills)
                     .ToArray());
             }
         }

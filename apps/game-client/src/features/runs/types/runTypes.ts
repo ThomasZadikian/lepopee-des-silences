@@ -194,7 +194,7 @@ export type RunPartyMemberSkillDto = {
   manaCost: number;
   chargeCost: number;
   basePower: number;
-  temporarySlot?: 'Permanent' | 'Temporary1' | 'Temporary2' | 'Grimoire' | 'DeveloperSandbox' | 'DevTools';
+  temporarySlot?: 'Permanent' | 'Temporary1' | 'Temporary2' | 'Grimoire' | 'DeveloperSandbox' | 'DevTools' | 'DevToolsReserve';
 };
 
 export type RunPartyMemberDto = {

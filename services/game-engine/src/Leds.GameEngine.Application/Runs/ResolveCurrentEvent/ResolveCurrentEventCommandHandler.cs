@@ -661,6 +661,7 @@ public sealed class ResolveCurrentEventCommandHandler
     private static IReadOnlyCollection<CombatEncounterDraftSkill> MapCharacterSkills(RunCharacterSnapshot character)
     {
         return character.Skills
+            .Where(s => s.IsAvailableInCombat)
             .Select(s => new CombatEncounterDraftSkill(
                 Key: s.SkillDefinitionKey,
                 DisplayName: s.DisplayName,

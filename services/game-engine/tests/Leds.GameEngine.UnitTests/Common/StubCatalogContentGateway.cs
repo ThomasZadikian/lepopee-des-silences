@@ -1409,7 +1409,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         }
 
         var trimmed = roomType.Trim();
-        var results = EnemyDefinitions.Values
+        var results = ActiveEnemyDefinitions
             .Where(d =>
                 d.CompatibleRoomTypes.Contains(trimmed, StringComparer.OrdinalIgnoreCase) &&
                 d.MinRiskLevel <= riskLevel &&

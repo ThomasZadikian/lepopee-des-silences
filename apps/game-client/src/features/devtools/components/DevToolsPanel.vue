@@ -30,7 +30,7 @@ const runStore = useRunStore();
 const playerStore = usePlayerStore();
 const isSandbox = computed(() => runStore.currentRun?.mode === 'DeveloperSandbox');
 const skillTargets = computed(() =>
-  (runStore.currentRun?.party?.members ?? []).map(({ id, displayName }) => ({ id, displayName })),
+  runStore.currentRun?.party?.members ?? [],
 );
 const tacticalCombatStore = useTacticalCombatStore();
 const devTools = useDevTools();
@@ -183,10 +183,10 @@ function startCombatScenario(riskTier: DevToolsCombatRiskTier) {
 }
 
 function unlockSkill(characterId: string, skillKey: string) {
-  void execute(
-    (token) => devToolsApi.unlockSkill(token, props.runId, characterId, skillKey),
-    'Sort débloqué pour cette traversée.',
-  );
+  void devTools.runAction(async (token) => {
+    const { run } = await devToolsApi.unlockSkill(token, props.runId, characterId, skillKey);
+    runStore.applyTestSkillLoadout(run);
+  }, 'Sort ajouté au Grimoire de cette traversée (non équipé).');
 }
 
 function killEnemies() {
