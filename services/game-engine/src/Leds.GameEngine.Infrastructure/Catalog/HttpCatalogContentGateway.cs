@@ -32,6 +32,17 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             ? throw new InvalidOperationException($"Catalog returned an empty {field}.")
             : value.Trim();
 
+    public async Task<IReadOnlyCollection<string>> GetArchetypeProficienciesAsync(
+        string archetypeKey, CancellationToken cancellationToken)
+    {
+        var response = await GetJsonOrNullAsync<ArchetypeProficienciesResponse>(
+            $"/api/v2/catalog/archetype-definitions/{Uri.EscapeDataString(archetypeKey)}", cancellationToken);
+        return response?.Definition?.ProficiencyTags ?? [];
+    }
+
+    private sealed record ArchetypeProficienciesResponse(ArchetypeProficiencies? Definition);
+    private sealed record ArchetypeProficiencies(IReadOnlyCollection<string>? ProficiencyTags);
+
     public async Task<CatalogItemTypeCatalog> GetItemTypeCatalogAsync(
         CancellationToken cancellationToken = default)
     {

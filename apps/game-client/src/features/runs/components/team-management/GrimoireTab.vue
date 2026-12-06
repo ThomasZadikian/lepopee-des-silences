@@ -186,6 +186,10 @@ function cancelChoices() {
 }
 
 const searchInputId = useId();
+const lockedSection = ref<HTMLDetailsElement | null>(null);
+watch(searchQuery, (query) => {
+  if (query.trim() && lockedSection.value) lockedSection.value.open = true;
+});
 </script>
 
 <template>
@@ -194,10 +198,10 @@ const searchInputId = useId();
     <p v-if="saveError" class="grimoire-error">{{ saveError }}</p>
 
     <header class="grimoire-header">
-      <h4 class="grimoire-title">
-        Grimoire
-        <span class="grimoire-count">{{ pendingEquippedKeys.size }} / {{ character.maxEquippedSkills }} équipés</span>
-      </h4>
+      <div class="grimoire-header__identity">
+        <h3 class="grimoire-title">Livre de sorts</h3>
+        <span class="grimoire-count" aria-live="polite">{{ pendingEquippedKeys.size }} / {{ character.maxEquippedSkills }} équipés</span>
+      </div>
       <div class="grimoire-actions">
         <button
           type="button"
@@ -238,10 +242,11 @@ const searchInputId = useId();
     <p v-if="isLoadingSkills" class="grimoire-empty">Chargement du grimoire…</p>
 
     <template v-else>
+      <div class="grimoire-deck">
       <section class="grimoire-section grimoire-section--equipped">
         <header class="grimoire-section__head">
-          <h5 class="grimoire-section__title">Sorts équipés</h5>
-          <span class="grimoire-section__count">{{ equippedSkills.length }} / {{ character.maxEquippedSkills }}</span>
+          <h4 class="grimoire-section__title">Sorts équipés</h4>
+          <span class="grimoire-section__count">{{ pendingEquippedKeys.size }} / {{ character.maxEquippedSkills }}</span>
         </header>
         <p v-if="!equippedSkills.length" class="grimoire-empty">
           {{ searchQuery ? 'Aucun sort équipé ne correspond à la recherche.' : 'Aucun sort équipé pour le moment.' }}
@@ -268,7 +273,7 @@ const searchInputId = useId();
 
       <section class="grimoire-section grimoire-section--available">
         <header class="grimoire-section__head">
-          <h5 class="grimoire-section__title">Sorts disponibles</h5>
+          <h4 class="grimoire-section__title">Sorts disponibles</h4>
           <span class="grimoire-section__count">{{ availableSkills.length }}</span>
         </header>
         <p v-if="!availableSkills.length" class="grimoire-empty">
@@ -295,11 +300,13 @@ const searchInputId = useId();
         />
       </section>
 
-      <section class="grimoire-section grimoire-section--locked">
-        <header class="grimoire-section__head">
-          <h5 class="grimoire-section__title">Sorts verrouillés</h5>
+      </div>
+
+      <details ref="lockedSection" class="grimoire-section grimoire-section--locked">
+        <summary class="grimoire-locked-summary">
+          <span>Sorts verrouillés</span>
           <span class="grimoire-section__count">{{ lockedSkills.length }}</span>
-        </header>
+        </summary>
         <p v-if="!lockedSkills.length" class="grimoire-empty">
           {{ searchQuery ? 'Aucun sort verrouillé ne correspond à la recherche.' : 'Tous les sorts sont débloqués !' }}
         </p>
@@ -321,174 +328,73 @@ const searchInputId = useId();
           @previous="lockedPage.goToPreviousPage"
           @next="lockedPage.goToNextPage"
         />
-      </section>
+      </details>
     </template>
   </div>
 </template>
 
 <style scoped>
-.grimoire-root {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.grimoire-header {
+.grimoire-root { display: grid; gap: 1.05rem; }
+.grimoire-header, .grimoire-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line-soft);
+  gap: .75rem 1rem;
 }
-
-.grimoire-title {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-4);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.grimoire-count {
-  font-family: var(--font-mono);
+.grimoire-header__identity { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .85rem; }
+.grimoire-title { font: 400 clamp(1.45rem, 3vw, 2rem)/1.12 var(--font-display); color: var(--ink); margin: 0; }
+.grimoire-count, .grimoire-section__count {
   color: var(--mint-dim);
-  text-transform: none;
-  letter-spacing: normal;
+  font-size: .865rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
-
-.grimoire-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.grimoire-btn {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 6px 14px;
-  border: 1px solid var(--line-soft);
-  background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.grimoire-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.grimoire-btn--ghost:not(:disabled):hover {
-  border-color: var(--ink-3);
-  color: var(--ink-2);
-}
-
-.grimoire-btn--primary {
-  border-color: var(--mint-dim);
-  color: var(--mint-dim);
-}
-
-.grimoire-btn--primary:not(:disabled):hover {
-  background: var(--panel-2);
-}
-
-.grimoire-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.grimoire-search {
-  flex: 1;
-  min-width: 160px;
-  font-family: var(--font);
-  font-size: 12px;
-  padding: 6px 10px;
-  border: 1px solid var(--line-soft);
+.grimoire-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.grimoire-btn, .grimoire-search, .grimoire-sort__select {
+  min-height: 2.45rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
   background: var(--panel);
-  color: var(--ink-2);
+  color: var(--ink);
+  padding: .45rem .8rem;
+  font: .9rem/1.3 var(--font);
 }
-
-.grimoire-search::placeholder {
-  color: var(--ink-4);
+.grimoire-btn { font-weight: 650; cursor: pointer; }
+.grimoire-btn:disabled { opacity: .63; cursor: not-allowed; }
+.grimoire-btn--primary { background: #254c3e; border-color: #254c3e; color: #fff1cd; }
+.grimoire-btn--primary:not(:disabled):hover { background: #386555; }
+.grimoire-btn--ghost:not(:disabled):hover { border-color: var(--mint-dim); }
+.grimoire-search { flex: 1; min-width: min(100%, 12rem); }
+.grimoire-search::placeholder { color: var(--ink-3); }
+.grimoire-sort { display: flex; align-items: center; gap: .45rem; color: var(--ink-2); font-size: .875rem; }
+.grimoire-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: .85rem;
 }
-
-.grimoire-sort {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-4);
-  white-space: nowrap;
-}
-
-.grimoire-sort__select {
-  font-family: var(--font);
-  font-size: 12px;
-  text-transform: none;
-  letter-spacing: normal;
-  padding: 4px 8px;
-  border: 1px solid var(--line-soft);
-  background: var(--panel);
-  color: var(--ink-2);
-}
-
 .grimoire-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: .7rem;
+  min-width: 0;
+  padding: clamp(.85rem, 1.4vw, 1.15rem);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
 }
-
-.grimoire-section__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.grimoire-section__title {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin: 0;
-}
-
-.grimoire-section__count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-4);
-}
-
-.grimoire-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.grimoire-empty {
-  font-size: 12px;
-  color: var(--ink-4);
-  font-style: italic;
-  margin: 0;
-}
-
-.grimoire-error {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--danger-dim);
-  margin: 0;
-}
+.grimoire-section--equipped { border-top: 3px solid var(--mint-dim); }
+.grimoire-section--available { border-top: 3px solid var(--gold); }
+.grimoire-section__head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.grimoire-section__title, .grimoire-locked-summary { font: 700 1rem/1.35 var(--font); color: var(--ink); margin: 0; }
+.grimoire-section--locked { display: block; }
+.grimoire-locked-summary { cursor: pointer; }
+.grimoire-locked-summary .grimoire-section__count { margin-inline-start: .45rem; }
+.grimoire-section--locked[open] .grimoire-locked-summary { margin-bottom: .85rem; }
+.grimoire-section--locked .grimoire-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); }
+.grimoire-grid { display: grid; gap: .65rem; }
+.grimoire-empty, .grimoire-error { font-size: .925rem; margin: 0; }
+.grimoire-empty { color: var(--ink-3); }
+.grimoire-error { color: var(--danger-dim); }
 </style>

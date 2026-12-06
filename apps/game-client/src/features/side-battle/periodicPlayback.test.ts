@@ -48,4 +48,23 @@ describe('status effects during live combat playback', () => {
     expect(before.fighters[0]?.periodicEffects).toEqual([]);
     expect(settleEvent(before, incoming, state).fighters[0]?.periodicEffects).toEqual([effect]);
   });
+  it('replays a buff at its application then expires it without losing a periodic effect', () => {
+    const buff: CombatantStatusEffectDto = {
+      ...effect, key: 'atk+', displayName: 'Élan', kind: 'StatModifier', stat: 'AttackPower', magnitude: 3,
+    };
+    const without = openingSnapshot({ before: state, after: state, events: [] });
+    const applied = settleEvent(without, {
+      ...tick, kind: 'Skill', impacts: [{
+        ...tick.impacts[0]!, periodicEffectsAfter: undefined, nonVitalityEffectsBefore: [], nonVitalityEffectsAfter: [buff],
+      }],
+    }, state);
+    expect(applied.fighters[0]?.otherEffects).toEqual([buff]);
+    expect(applied.fighters[0]?.periodicEffects).toEqual([effect]);
+    const expired = settleEvent(applied, { ...tick, impacts: [{
+      ...tick.impacts[0]!, periodicEffectsAfter: undefined, nonVitalityEffectsAfter: [],
+    }] }, state);
+    expect(expired.fighters[0]?.otherEffects).toEqual([]);
+    expect(expired.fighters[0]?.periodicEffects).toEqual([effect]);
+  });
+
 });

@@ -88,7 +88,7 @@ public sealed class UseTacticalItemCommandHandler
 
         var item = run.RunItems.FirstOrDefault(i => i.Id.Value == request.ItemId)
             ?? throw new NotFoundException("Run item", request.ItemId);
-        if (!item.IsUsable || !item.IsUsableInCombat)
+        if (!item.CanConsumeInCombat)
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
         var requestedTarget = request.TargetCombatantId;
@@ -247,8 +247,9 @@ public sealed class UseTacticalItemCommandHandler
 
         // A Relieur extension or Iris-forced spell can change these statuses before the
         // next activation. Preserve the special ability's existing charge and turn rules.
-        var periodicImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat)
-            .Where(impact => impact.PeriodicEffectsAfter is not null).ToArray();
+        var statusImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat)
+            .Where(impact => impact.PeriodicEffectsAfter is not null || impact.NonVitalityEffectsAfter is not null)
+            .ToArray();
         combat.MarkOnceSkillUsed(ability.UseKey);
         combat.MarkActiveCombatantActed();
 
@@ -275,7 +276,7 @@ public sealed class UseTacticalItemCommandHandler
                 ability.ItemKey,
                 ability.DisplayName,
                 targetId ?? actor.Id.Value,
-                periodicImpacts), .. following.Events]);
+                statusImpacts), .. following.Events]);
     }
 
     private static void ApplyEffect(

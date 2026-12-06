@@ -292,7 +292,7 @@
 .jm-panel.carnet-paper .jm-scroll { padding: 1.1rem; }
 .jm-panel.carnet-paper .jm-route button { color: #ffebc1; }
 .jm-panel.carnet-paper .jm-route button[aria-current="true"] { background: #e6ca96; color: #29291e; }
-.carnet-paper :is(.bp-cell,.bp-sheet,.grimoire-card,.imk-slot,.imk-stat-panel,.imk-inventory-panel,.imk-item-card,.imk-slot-picker,.imk-comparison-tooltip) {
+.carnet-paper :is(.bp-cell,.bp-sheet,.imk-slot,.imk-stat-panel,.imk-inventory-panel,.imk-item-card,.imk-slot-picker,.imk-comparison-tooltip) {
   border-radius: 6px; border-color: var(--line-soft); background: var(--panel);
 }
 .carnet-paper .bp-root:has(.bp-sheet) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .85rem; align-items: start; }
@@ -368,6 +368,26 @@
 .side-battle .turn-menu.carnet-paper button { background: #faedce; color: var(--ink); border-color: #9c805680; }
 .side-battle .turn-menu.carnet-paper :is(button:hover:not(:disabled),button[aria-expanded=true],button[aria-pressed=true],button[data-primary]) { background: #d9e3bf; color: #243f30; }
 .side-battle .turn-menu.carnet-paper .enemy-options li { color: var(--ink); border-color: var(--line-soft); }
+/* The Catalogue owns the tint; keep the outer rail vivid and text dark enough
+   on parchment even for pastel/near-neutral registers. Disabled still reads. */
+.side-battle .turn-menu.carnet-paper button[data-spell-register],
+.side-battle .turn-menu.carnet-paper .enemy-options li[data-spell-register] {
+  border-inline-start:4px solid color-mix(in srgb,var(--spell-tint) 78%,#493722);
+  background:color-mix(in srgb,var(--spell-tint) 26%,#fbefd2);
+  color:#292119;
+}
+.side-battle .turn-menu.carnet-paper button[data-spell-register]:is(:hover:not(:disabled),[aria-expanded=true],[aria-pressed=true]),
+.side-battle .turn-menu.carnet-paper .enemy-options li[data-spell-register]:is(.scanning,.locked) {
+  background:color-mix(in srgb,var(--spell-tint) 42%,#fff5dc);
+  outline:1px solid color-mix(in srgb,var(--spell-tint) 67%,#493722);
+  outline-offset:-1px;
+  color:#292119;
+}
+.side-battle .turn-menu.carnet-paper .branch-heading[data-spell-register] {
+  border-inline-start:4px solid color-mix(in srgb,var(--spell-tint) 78%,#493722);
+  padding-inline-start:7px;
+}
+
 .side-battle .turn-menu.carnet-paper :is(.enemy-options .scanning,.enemy-options .locked,.enemy-category.category-active) { color: #722e23; background: #eac5a0; border-color: #b27555; }
 .side-battle .turn-menu.carnet-paper .target-estimate { color: #234f40; background: #dce6c9; }
 .side-battle .turn-menu.carnet-paper .target-estimate[data-effectiveness="Immune"] { color: #793b27; background: #ebd5b3; }
@@ -396,4 +416,22 @@
   .carnet-dialog .carnet-spread { height: min(590px, calc(100dvh - 7rem)); }
   .carnet-dialog :is(.carnet-index,.carnet-spread__page) { overflow: auto; overscroll-behavior: contain; }
   .carnet-dialog .carnet-spread__page { scrollbar-color: #9a8058 #f0dfb8; }
+}
+
+/* The Vestiaire is a workbench: its index guides navigation without occupying a third of the book. */
+@media (min-width: 681px) {
+  .carnet-dialog.carnet-dialog--vestiaire {
+    width: min(1480px, calc(100vw - 2rem));
+    max-height: calc(100dvh - 1rem);
+  }
+  .carnet-dialog--vestiaire .carnet-spread {
+    grid-template-columns: clamp(10.5rem, 15vw, 14rem) minmax(0, 1fr);
+    min-height: 0;
+    height: min(812px, calc(100dvh - 5.25rem));
+  }
+  .carnet-dialog--vestiaire .carnet-index { padding: clamp(1.05rem, 1.65vw, 1.5rem); }
+  .carnet-dialog--vestiaire .carnet-index__title { font-size: clamp(1.55rem, 2.4vw, 2.45rem); }
+  .carnet-dialog--vestiaire .carnet-spread__page { padding: 1.55rem clamp(1.25rem, 2.4vw, 2.25rem) 2rem; }
+  .carnet-dialog--vestiaire .carnet-heading { margin: .32rem 2.75rem 1.25rem 0; }
+  .carnet-dialog--vestiaire .carnet-close { width: 2.35rem; height: 2.35rem; }
 }

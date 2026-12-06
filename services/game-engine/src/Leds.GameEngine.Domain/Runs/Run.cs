@@ -179,7 +179,15 @@ public sealed class Run
         _activePalaceLaws.Count(law => law.Polarity == PalaceLawPolarity.Severe) >= SoupapeSevereThreshold;
 
     public IReadOnlyCollection<RunItem> RunItems =>
+        _runItems.Where(item => !item.IsOnGround && !IsRunItemEquipped(item.Id)).ToArray();
+
+    /// <summary>Items acquired in the run, including those being worn by the party.</summary>
+    public IReadOnlyCollection<RunItem> OwnedRunItems =>
         _runItems.Where(item => !item.IsOnGround).ToArray();
+
+    private bool IsRunItemEquipped(RunItemId id) =>
+        PlayerSnapshot?.Characters.Any(character =>
+            character.EquipmentLoadout.Any(item => item.RunItemId == id.Value)) == true;
 
     public IReadOnlyCollection<RunItem> GroundItems =>
         _runItems.Where(item => item.IsOnGround).ToArray();
@@ -830,42 +838,57 @@ public sealed class Run
             character.ReplaceEquipmentLoadout(equipmentLoadout);
     }
 
+    public void ReplaceEquipmentCombatBonuses(
+        IReadOnlyDictionary<string, int> typedDamageReductions, int hitChanceBonusPercent,
+        int dotDurationReductionPercent, int dotDamageReductionPercent, int dotDamageBonusPercent,
+        int magicDamageBonusPercent, int magicDamageReductionPercent, int criticalChanceBonusPercent,
+        int healingBonusPercent)
+    {
+        TypedDamageReductions = typedDamageReductions;
+        HitChanceBonusPercent = hitChanceBonusPercent;
+        DotDurationReductionPercent = dotDurationReductionPercent;
+        DotDamageReductionPercent = dotDamageReductionPercent;
+        DotDamageBonusPercent = dotDamageBonusPercent;
+        MagicDamageBonusPercent = magicDamageBonusPercent;
+        MagicDamageReductionPercent = magicDamageReductionPercent;
+        CriticalChanceBonusPercent = criticalChanceBonusPercent;
+        HealingBonusPercent = healingBonusPercent;
+    }
+
     /// <summary>
     /// Equipment-driven typed damage reductions (EmotionalType name -> percent 0-100),
-    /// computed once at run start from equipped items (SFD equipment §8) and immutable
-    /// for the run's lifetime, same as Attack/Defense/Speed/Focus.
+    /// computed from the current equipment (SFD equipment §8).
     /// </summary>
-    public IReadOnlyDictionary<string, int> TypedDamageReductions { get; }
+    public IReadOnlyDictionary<string, int> TypedDamageReductions { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to the protagonist's hit chance
-    /// (e.g. Lunettes d'érudit: +10%). Computed once at run start, immutable for
-    /// the run's lifetime, same as TypedDamageReductions.
+    /// (e.g. Lunettes d'érudit: +10%). Computed from the current equipment.
     /// </summary>
-    public int HitChanceBonusPercent { get; }
+    public int HitChanceBonusPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage (0-100) by which incoming DamageOverTime effects
     /// have their duration/per-tick damage reduced (e.g. Main de Khasma).
     /// </summary>
-    public int DotDurationReductionPercent { get; }
-    public int DotDamageReductionPercent { get; }
+    public int DotDurationReductionPercent { get; private set; }
+    public int DotDamageReductionPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to the DAMAGE DEALT by the
     /// protagonist's DamageOverTime effects (e.g. l'Écrivain's Plume d'écrivain).
-    /// Computed once at run start, immutable for the run's lifetime.
+    /// Computed from the current equipment.
     /// </summary>
-    public int DotDamageBonusPercent { get; }
+    public int DotDamageBonusPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to / subtracted from Magic-category
     /// skill damage (e.g. Pomenian's monocle). Computed once at run start, immutable
     /// for the run's lifetime, same as HitChanceBonusPercent.
     /// </summary>
-    public int MagicDamageBonusPercent { get; }
-    public int MagicDamageReductionPercent { get; }
-    public int CriticalChanceBonusPercent { get; }
+    public int MagicDamageBonusPercent { get; private set; }
+    public int MagicDamageReductionPercent { get; private set; }
+    public int CriticalChanceBonusPercent { get; private set; }
 
     /// <summary>
     /// Computed once at run start from equipped items; can be raised mid-run by
@@ -876,7 +899,7 @@ public sealed class Run
     /// <summary>
     /// Percentage bonus applied to positive NPC relationship-score gains (e.g. Mina's
     /// "Peluche de Mina", owned — not equipped). Never applied to penalties (transgressions).
-    /// Computed once at run start, immutable for the run's lifetime.
+    /// Computed from the current equipment.
     /// </summary>
     public int ReputationGainBonusPercent { get; }
 
@@ -891,9 +914,9 @@ public sealed class Run
     /// <summary>
     /// Equipment-driven percentage points added to ALL healing effects (skills, items,
     /// in and out of combat) — e.g. Majordome's legendary "La tasse du majordome": +15%.
-    /// Computed once at run start, immutable for the run's lifetime.
+    /// Computed from the current equipment.
     /// </summary>
-    public int HealingBonusPercent { get; }
+    public int HealingBonusPercent { get; private set; }
 
     public DateTimeOffset StartedAt { get; }
 
@@ -1764,7 +1787,7 @@ public sealed class Run
 
         if (!groundItem.IsOnGround || groundItem.GroundRoomId != CurrentRoom.Id.Value)
             throw new DomainException("The selected ground item is not in the current room.");
-        if (heldItem.IsOnGround)
+        if (heldItem.IsOnGround || IsRunItemEquipped(heldItemId))
             throw new DomainException("The selected replacement is not held in the inventory.");
 
         ConsumeItemGrantModifiers(heldItem.DefinitionKey);

@@ -1,7 +1,16 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 import type { GetRunInventoryResponse, UseGrimoireResponse, UseRunItemResponse } from '../types/inventoryTypes';
 
+import type { RunDto } from '../../runs/types/runTypes';
+
 export const inventoryApi = {
+  changeRunEquipment(runId: string, characterId: string, position: string, itemId: string | null) {
+    return gameEngineApi.post<{ run: RunDto }>(
+      `/api/v2/runs/${runId}/party/${characterId}/equipment/${position}`,
+      { itemId },
+    );
+  },
+
   getRunInventory(runId: string) {
     return gameEngineApi.get<GetRunInventoryResponse>(
       `/api/v2/runs/${runId}/inventory`,

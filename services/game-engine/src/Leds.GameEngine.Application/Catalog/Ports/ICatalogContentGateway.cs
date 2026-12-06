@@ -12,6 +12,10 @@ public interface ICatalogContentGateway
     Task<CatalogEmotionalRegisterCatalog> GetEmotionalRegisterCatalogAsync(
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyCollection<string>> GetArchetypeProficienciesAsync(
+        string archetypeKey, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<string>>([]);
+
     Task<CatalogItemTypeCatalog> GetItemTypeCatalogAsync(
         CancellationToken cancellationToken = default);
 

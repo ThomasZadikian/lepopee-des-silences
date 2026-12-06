@@ -147,6 +147,7 @@ export type CombatUsableItemDto = {
   quantity: number;
   legalTargetIds?: string[] | null;
   targetPreviews?: TacticalTargetPreviewDto[] | null;
+  unavailableReason?: string | null;
   targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies';
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';
 };
@@ -233,6 +234,8 @@ export type TacticalImpactDto = {
   /** Snapshot at the impact. An empty array explicitly removes all periodic badges. */
   periodicEffectsAfter?: CombatantStatusEffectDto[] | null;
   periodicEffectsBefore?: CombatantStatusEffectDto[] | null;
+  nonVitalityEffectsBefore?: CombatantStatusEffectDto[] | null;
+  nonVitalityEffectsAfter?: CombatantStatusEffectDto[] | null;
   /**
    * "Weak" | "Resistant" | "Immune" — résultat du système faiblesse/résistance émotionnel
    * (voir DamageCalculator côté serveur). Absent/null quand l'effet fut neutre.

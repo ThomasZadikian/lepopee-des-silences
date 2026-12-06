@@ -14,28 +14,18 @@ const mocks = vi.hoisted(() => ({
     grantPermanentItem: vi.fn(),
     syncPartyStats: vi.fn(),
   },
-  playerStore: {
-    permanentItems: [] as any[],
-    profile: null as any,
-    isLoading: false,
-    loadProfile: vi.fn(),
-    equipItem: vi.fn(),
-    unequipItem: vi.fn(),
-  },
+
 }));
 
 vi.mock('../../features/runs/stores/runStore', () => ({
   useRunStore: () => mocks.runStore,
 }));
 
-vi.mock('../../features/party/stores/playerStore', () => ({
-  usePlayerStore: () => mocks.playerStore,
-}));
-
 vi.mock('../../features/inventory/api/inventoryApi', () => ({
   inventoryApi: {
     useItem: vi.fn(),
     readGrimoire: vi.fn(),
+    changeRunEquipment: vi.fn(),
   },
 }));
 
@@ -104,11 +94,6 @@ describe('BesacePanel coverage margin', () => {
       },
     };
     mocks.runStore.shouldShowCombatScene = false;
-    mocks.playerStore.permanentItems = [];
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [] }],
-    };
-    mocks.playerStore.isLoading = false;
     vi.mocked(itemsApi.listActive).mockResolvedValue({ items: [] } as any);
     vi.mocked(inventoryApi.useItem).mockResolvedValue({} as any);
     vi.mocked(inventoryApi.readGrimoire).mockResolvedValue({} as any);
@@ -233,27 +218,31 @@ describe('BesacePanel coverage margin', () => {
     expect(wrapper.find('.bp-btn').exists()).toBe(false);
   });
 
-  it('distinguishes actual profile-equipped companions from run-only gear targets', async () => {
-    mocks.runStore.currentRun.party.members.push(
-      { id: 'permanent', displayName: 'Compagnon permanent', skills: [] },
-      { id: 'test', displayName: 'Compagnon de test', skills: [] },
-    );
-    mocks.playerStore.profile.characters.push({
-      id: 'permanent', items: [{ itemKey: 'weapon', isEquipped: false, slot: 'Weapon' }],
+  it('equips the Gantelet de trempe on a run-only ally from Besace without creating a permanent item', async () => {
+    mocks.runStore.currentRun.party.members.push({ id: 'test', displayName: 'Mina', skills: [] });
+    vi.mocked(itemsApi.listActive).mockResolvedValue({
+      items: [{ key: 'item.gantelet-trempe', allowedSlots: ['Hand'] }],
+    } as any);
+    vi.mocked(inventoryApi.changeRunEquipment).mockResolvedValue({
+      run: { ...mocks.runStore.currentRun, inventoryItems: [] },
     });
     const wrapper = mountPanel([item({
-      id: 'weapon', definitionKey: 'weapon', displayName: 'Lame', equipSlot: 'Weapon', type: 'Weapon',
+      id: 'gantelet-123', definitionKey: 'item.gantelet-trempe', displayName: 'Gantelet de trempe',
+      type: 'Equipment', usageMode: 'Equip',
     })]);
-    await findCell(wrapper, 'Lame').trigger('click');
-    await wrapper.get('select').setValue('test');
-    expect(wrapper.text()).toContain('Compagnon de test n’a pas d’équipement permanent modifiable');
-    expect(wrapper.get('.bp-btn').attributes('disabled')).toBeDefined();
+    await flushPromises();
 
-    await wrapper.get('select').setValue('permanent');
+    await findCell(wrapper, 'Gantelet de trempe').trigger('click');
+    await wrapper.findAll('select')[0]!.setValue('test');
+    expect(wrapper.findAll('select')[1]!.element.value).toBe('Hand');
+    expect(wrapper.get('.bp-btn').attributes('disabled')).toBeUndefined();
     await wrapper.get('.bp-btn').trigger('click');
     await flushPromises();
-    expect(mocks.playerStore.equipItem).toHaveBeenCalledExactlyOnceWith('permanent', 'weapon');
+
+    expect(inventoryApi.changeRunEquipment).toHaveBeenCalledExactlyOnceWith('run-1', 'test', 'Hand', 'gantelet-123');
     expect(mocks.runStore.grantPermanentItem).not.toHaveBeenCalled();
+    expect(mocks.runStore.syncPartyStats).not.toHaveBeenCalled();
+    expect(wrapper.find('.bp-sheet').exists()).toBe(false);
   });
 
   it('reads a grimoire, shows replacement warning, and handles read errors', async () => {
@@ -282,42 +271,24 @@ describe('BesacePanel coverage margin', () => {
     expect(wrapper.text()).toContain('La lecture a échoué.');
   });
 
-  it('grants and equips a run-found item, synchronizes stats, then covers unequip and full-slot states', async () => {
-    const weapon = item({ id: 'weapon', definitionKey: 'weapon', displayName: 'Lame', equipSlot: 'Weapon', type: 'Weapon' });
-    const wrapper = mountPanel([weapon]);
+  it('warns before replacing the selected ring and shows authoritative rejection', async () => {
+    mocks.runStore.currentRun.party.members[0].equipmentLoadout = [{ position: 'Ring2', definitionKey: 'old-ring' }];
+    vi.mocked(itemsApi.listActive).mockResolvedValue({
+      items: [{ key: 'ring', allowedSlots: ['Ring'] }],
+    } as any);
+    vi.mocked(inventoryApi.changeRunEquipment).mockRejectedValueOnce(new Error('Seconde bague unique interdite'));
+    const wrapper = mountPanel([item({
+      id: 'ring-instance', definitionKey: 'ring', displayName: 'Bague', type: 'Equipment', usageMode: 'Equip',
+    })]);
+    await flushPromises();
+    await findCell(wrapper, 'Bague').trigger('click');
+    await wrapper.findAll('select')[1]!.setValue('Ring2');
+    expect(wrapper.text()).toContain('Remplace l’objet porté');
+    await wrapper.get('.bp-btn').trigger('click');
     await flushPromises();
 
-    await findCell(wrapper, 'Lame').trigger('click');
-    expect(wrapper.text()).toContain('sac permanent');
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(mocks.runStore.grantPermanentItem).toHaveBeenCalledWith('weapon', 'char-1');
-    expect(mocks.playerStore.loadProfile).toHaveBeenCalled();
-    expect(mocks.playerStore.equipItem).toHaveBeenCalledWith('char-1', 'weapon');
-    expect(mocks.runStore.syncPartyStats).toHaveBeenCalled();
-
-    wrapper.unmount();
-    mocks.playerStore.permanentItems = [{ itemDefinitionKey: 'weapon' }];
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [{ itemKey: 'weapon', isEquipped: true, slot: 'Weapon' }] }],
-    };
-    const equipped = mountPanel([weapon]);
-    await flushPromises();
-    await findCell(equipped, 'Lame').trigger('click');
-    expect(equipped.find('.bp-btn').text()).toBe('Déséquiper');
-    await equipped.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(mocks.playerStore.unequipItem).toHaveBeenCalledWith('char-1', 'weapon');
-
-    equipped.unmount();
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [{ itemKey: 'other', isEquipped: true, slot: 'Weapon' }] }],
-    };
-    const full = mountPanel([weapon]);
-    await flushPromises();
-    await findCell(full, 'Lame').trigger('click');
-    expect(full.text()).toContain('déjà occupé');
-    expect(full.find('.bp-btn').attributes('disabled')).toBeDefined();
+    expect(inventoryApi.changeRunEquipment).toHaveBeenCalledExactlyOnceWith('run-1', 'char-1', 'Ring2', 'ring-instance');
+    expect(wrapper.get('[role="alert"]').text()).toBe('Seconde bague unique interdite');
   });
 
   it('handles empty bags and catalog failures without surfacing an error', async () => {

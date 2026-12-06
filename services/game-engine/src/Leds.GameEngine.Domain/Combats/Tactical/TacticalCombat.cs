@@ -22,7 +22,9 @@ public sealed class TacticalCombat : ICombatContext
     public sealed record ActivationTicks(
         Guid CombatantId, string Name, IReadOnlyCollection<StatusTickEvent> Ticks,
         IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsAfter = null,
-        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null);
+        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null,
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsAfter = null,
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsBefore = null);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -362,15 +364,27 @@ public sealed class TacticalCombat : ICombatContext
         var combatant = RequireCombatant(combatantId);
         var wasAlive = !combatant.IsDefeated;
         var statusClock = StatusClockFor(combatantId);
-        var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, statusClock - CombatTime.TicksPerTurn);
+        var earlierClock = statusClock - CombatTime.TicksPerTurn;
+        var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
+        var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
         var statusTicks = combatant.TickStatusEffects(statusClock);
-        if (statusTicks.Count > 0 || periodicBefore.Count > 0)
-            _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
-                periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null,
-                periodicBefore.Count > 0 ? periodicBefore : null));
+        var periodicAfter = periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null;
+
+        void RecordActivation()
+        {
+            var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
+            var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
+            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged)
+                _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
+                    periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
+                    nonVitalityChanged ? nonVitalityAfter : null,
+                    nonVitalityChanged ? nonVitalityBefore : null));
+        }
+
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);
         if (combatant.IsDefeated)
         {
+            RecordActivation();
             RegisterCombatantDefeated();
             OnCombatantDefeated(combatantId);
             CompleteIfAllEnemiesDefeated();
@@ -401,7 +415,10 @@ public sealed class TacticalCombat : ICombatContext
             combatant.GainMana(regenerated);
         }
 
-        ApplyMetronomeIfActive();
+        var metronome = ApplyMetronomeIfActive(combatantId);
+        RecordActivation();
+        if (metronome is not null)
+            _activationStatusTicks.Add(metronome);
         ApplyFalaiseWindIfActive();
 
         if (Status == CombatStatus.Active
@@ -414,14 +431,14 @@ public sealed class TacticalCombat : ICombatContext
         }
     }
 
-    private void ApplyMetronomeIfActive()
+    private ActivationTicks? ApplyMetronomeIfActive(Guid activeCombatantId)
     {
         if (CurrentTick % 5 != 0
             || !_allies.Any(ally =>
                 !ally.IsDefeated
                 && HasEquipmentBehavior(ally.Id.Value, "team-silence-every-five-activations")))
         {
-            return;
+            return null;
         }
 
         var target = _enemies
@@ -430,14 +447,26 @@ public sealed class TacticalCombat : ICombatContext
             .ThenBy(enemy => enemy.Id.Value)
             .FirstOrDefault();
         if (target is null)
-            return;
+            return null;
 
+        var targetId = target.Id.Value;
+        var clock = StatusClockFor(targetId);
+        // The active holder's effects are already included in RecordActivation, so only
+        // emit a distinct status frame when the metronome affected somebody else.
+        var before = targetId != activeCombatantId ? NonVitalityStatusSnapshot.Capture(target, clock) : null;
         target.ApplyStatusEffect(CombatStatusEffect.Create(
             "equipment.metronome-choeur.silence",
             "Silence du métronome",
             StatusEffectKind.Silence,
-            StatusClockFor(target.Id.Value),
+            clock,
             CombatTime.TicksPerTurn));
+        if (before is null)
+            return null;
+
+        var after = NonVitalityStatusSnapshot.Capture(target, clock);
+        return NonVitalityStatusSnapshot.StateChanged(before, after)
+            ? new ActivationTicks(targetId, target.DisplayName, [], NonVitalityEffectsAfter: after, NonVitalityEffectsBefore: before)
+            : null;
     }
 
     private void ApplyFalaiseWindIfActive()

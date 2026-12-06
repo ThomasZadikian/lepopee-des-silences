@@ -29,6 +29,9 @@ public sealed record RunPartySnapshotDto(
                     IsActive: isMain,
                     IsDefeated: isMain ? playerState.IsDefeated : character.CurrentVitality == 0,
                     EquippedItemKeys: character.EquippedItemKeys,
+                    EquipmentLoadout: character.EquipmentLoadout.Select(item =>
+                        new RunPartyEquipmentDto(item.RunItemId, item.ItemDefinitionKey, item.Position,
+                            item.SourceOwnedItemInstanceId.HasValue)).ToArray(),
                     Skills: character.Skills
                         .Select(RunPartyMemberSkillDto.FromDomain)
                         .ToArray());
@@ -52,7 +55,10 @@ public sealed record RunPartyMemberDto(
     bool IsDefeated,
     IReadOnlyCollection<RunPartyMemberSkillDto> Skills,
     int Movement = 4,
-    IReadOnlyCollection<string>? EquippedItemKeys = null);
+    IReadOnlyCollection<string>? EquippedItemKeys = null,
+    IReadOnlyCollection<RunPartyEquipmentDto>? EquipmentLoadout = null);
+
+public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem);
 
 public sealed record RunPartyMemberSkillDto(
     string Key,
@@ -63,7 +69,8 @@ public sealed record RunPartyMemberSkillDto(
     int ManaCost,
     int ChargeCost,
     int BasePower,
-    string TemporarySlot = "Permanent")
+    string TemporarySlot = "Permanent",
+    string? EmotionalRegister = null)
 {
     public static RunPartyMemberSkillDto FromDomain(RunCharacterSkillSnapshot skill) => new(
         skill.SkillDefinitionKey,
@@ -74,5 +81,6 @@ public sealed record RunPartyMemberSkillDto(
         skill.ManaCost,
         skill.ChargeCost,
         skill.BasePower,
-        skill.TemporarySlot);
+        skill.TemporarySlot,
+        skill.EmotionalRegister);
 }

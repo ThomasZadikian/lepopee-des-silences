@@ -196,9 +196,11 @@ export type RunPartyMemberSkillDto = {
   chargeCost: number;
   basePower: number;
   temporarySlot?: 'Permanent' | 'Temporary1' | 'Temporary2' | 'Grimoire' | 'DeveloperSandbox' | 'DevTools' | 'DevToolsReserve';
+  emotionalRegister?: string | null;
 };
 
 export type RunPartyMemberDto = {
+  equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean }[];
   id: string;
   definitionKey: string;
   displayName: string;

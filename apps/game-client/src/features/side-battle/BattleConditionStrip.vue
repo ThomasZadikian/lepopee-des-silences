@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
+import { ticksToTurns } from '../combat/constants/combatTime';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
 
 defineProps<{
@@ -28,16 +29,62 @@ function dismiss(event: KeyboardEvent, index: number) {
   dismissed.value = true;
 }
 
-function amount(effect: CombatantStatusEffectDto) {
-  const size = Math.abs(effect.signedPerTickAmount ?? effect.perTickAmount);
-  return size ? `${effect.kind === 'DamageOverTime' ? '−' : '+'}${size}` : '0';
+const statLabels: Record<string, string> = {
+  AttackPower: 'Attaque', Defense: 'Défense', Speed: 'Vitesse', Movement: 'Déplacement',
+  Focus: 'Focus', Evasion: 'Évasion', MagicAttack: 'Attaque magique', MagicDefense: 'Défense magique',
+  MagicDamageBonus: 'Dégâts magiques', MagicDamageReduction: 'Réduction des dégâts magiques',
+  CriticalChanceBonus: 'Chance de critique', DotDurationReduction: 'Réduction de durée des dégâts continus',
+  DotDamageBonus: 'Dégâts continus infligés', DotDamageReduction: 'Réduction des dégâts continus reçus',
+  HealingBonus: 'Soins prodigués', PhysicalDamageBonus: 'Dégâts physiques',
+  FireDamageBonus: 'Dégâts de feu', SkillCostReductionPercent: 'Coût des sorts', FlatManaCostBonus: 'Coût en mana',
+};
+type ColorRole = 'damage' | 'heal' | 'buff' | 'debuff' | 'state';
+function condition(effect: CombatantStatusEffectDto): { tone: ColorRole; label: string; glyph: string } {
+  switch (effect.kind) {
+    case 'DamageOverTime': return { tone: 'damage', label: 'Dégâts continus', glyph: '◆' };
+    case 'HealOverTime': return { tone: 'heal', label: 'Soins continus', glyph: '✚' };
+    case 'GuardOverTime': return { tone: 'buff', label: 'Garde continue', glyph: '⬡' };
+    case 'StatModifier': {
+      const isCost = effect.stat === 'SkillCostReductionPercent' || effect.stat === 'FlatManaCostBonus';
+      const beneficial = isCost ? effect.magnitude < 0 : effect.magnitude >= 0;
+      return beneficial ? { tone: 'buff', label: 'Renforcement', glyph: '↑' }
+        : { tone: 'debuff', label: 'Affaiblissement', glyph: '↓' };
+    }
+    case 'Stun': return { tone: 'debuff', label: 'Étourdissement', glyph: '✦' };
+    case 'Silence': return { tone: 'debuff', label: 'Silence', glyph: '⊘' };
+    case 'SkillGrant': return { tone: 'buff', label: 'Sort temporaire', glyph: '◇' };
+    default: return { tone: 'state', label: 'Effet actif', glyph: '•' };
+  }
 }
-
+function signed(value: number) {
+  return value === 0 ? '0' : `${value < 0 ? '−' : '+'}${Math.abs(value)}`;
+}
+function isPeriodic(effect: CombatantStatusEffectDto) {
+  return effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime' || effect.kind === 'GuardOverTime';
+}
+function amount(effect: CombatantStatusEffectDto) {
+  if (effect.kind === 'StatModifier')
+    return `${signed(effect.magnitude)}${effect.isMagnitudePercentOfBaseStat ? '%' : ''}`;
+  if (!isPeriodic(effect)) return effect.stacks > 1 ? `×${effect.stacks}` : '';
+  const size = Math.abs(effect.signedPerTickAmount ?? effect.perTickAmount);
+  return signed(effect.kind === 'DamageOverTime' ? -size : size);
+}
+function details(effect: CombatantStatusEffectDto) {
+  if (effect.kind === 'StatModifier') return `${statLabels[effect.stat] ?? 'Modification de statistique'} : ${amount(effect)}`;
+  if (isPeriodic(effect)) return `${amount(effect)} ${effect.kind === 'GuardOverTime' ? 'garde' : 'PV'} ${cadence(effect)}`;
+  return condition(effect).label;
+}
 function cadence(effect: CombatantStatusEffectDto) {
   if (effect.tickIntervalTurns === 1) return 'par tour';
   if (effect.tickIntervalTurns != null && effect.tickIntervalTurns > 1)
     return `tous les ${effect.tickIntervalTurns} tours`;
   return 'par application';
+}
+function timeLeft(effect: CombatantStatusEffectDto) {
+  if (effect.isPermanent) return 'Jusqu’à la fin du combat';
+  if (effect.ticksRemaining == null) return null;
+  const turns = ticksToTurns(effect.ticksRemaining);
+  return turns <= 1 ? 'Dernier tour' : `${turns} tours restants`;
 }
 
 function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]) {
@@ -49,27 +96,28 @@ function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]
 </script>
 
 <template>
-  <div v-if="effects.length" class="battle-conditions" :data-edge="side" aria-label="Effets dans la durée"
+  <div v-if="effects.length" class="battle-conditions" :data-edge="side" aria-label="Effets actifs"
     @pointerleave="pointer = undefined">
     <span v-for="(effect, i) in effects" :key="effect.key + ':' + i" class="condition"
-      :data-kind="effect.kind" @pointerenter="reveal(i, 'pointer')">
+      :data-kind="effect.kind" :data-tone="condition(effect).tone" @pointerenter="reveal(i, 'pointer')">
       <button type="button" class="condition-badge"
-        :aria-label="`${effect.displayName} · ${effect.kind === 'DamageOverTime' ? 'dégâts continus' : 'soins continus'}`"
+        :aria-label="`${effect.displayName} · ${condition(effect).label}`"
         :aria-describedby="visible(i) ? `${tooltipPrefix}-${i}` : undefined"
         @focus="reveal(i, 'focus')" @blur="focus = undefined" @keydown.esc="dismiss($event, i)">
-        <span aria-hidden="true">{{ effect.kind === 'DamageOverTime' ? '◆' : '✚' }}</span>
+        <span aria-hidden="true">{{ condition(effect).glyph }}</span>
         {{ amount(effect) }}
       </button>
       <span v-if="visible(i)" :id="`${tooltipPrefix}-${i}`" class="condition-tooltip" role="tooltip">
         <b>{{ effect.displayName }}{{ effect.stacks > 1 ? ` ×${effect.stacks}` : '' }}</b>
-        <span>{{ amount(effect) }} PV {{ cadence(effect) }}</span>
+        <span>{{ details(effect) }}</span>
+        <span v-if="!isPeriodic(effect) && timeLeft(effect)">{{ timeLeft(effect) }}</span>
         <span v-if="effect.nextTickInTurns != null">
           {{ effect.nextTickInTurns <= 1 ? 'À la prochaine activation de la cible' : `Dans ${effect.nextTickInTurns} activations de la cible` }}
         </span>
         <template v-if="effect.sources?.length">
           <span v-for="(source, j) in effect.sources" :key="j" class="condition-source">{{ origin(source) }}</span>
         </template>
-        <span v-else class="condition-source">Origine non renseignée</span>
+        <span v-else-if="isPeriodic(effect)" class="condition-source">Origine non renseignée</span>
       </span>
     </span>
   </div>
@@ -78,7 +126,10 @@ function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]
 <style scoped>
 .battle-conditions { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; margin-block-start:2px; pointer-events:auto }
 .condition { --condition-color:#ffd0a1; position:relative }
-.condition[data-kind='HealOverTime'] { --condition-color:#cbf4c8 }
+.condition[data-tone='heal'] { --condition-color:#cbf4c8 }
+.condition[data-tone='buff'] { --condition-color:#ffdfa1 }
+.condition[data-tone='debuff'] { --condition-color:#e4caff }
+.condition[data-tone='state'] { --condition-color:#cbe1eb }
 .condition-badge {
   display:flex; align-items:center; gap:3px; padding:2px 4px; min-height:19px;
   border:1px solid color-mix(in srgb,var(--condition-color),transparent 40%);

@@ -2,7 +2,8 @@
 import { useId, computed, onMounted, ref } from 'vue';
 import { rankAreaLabel } from '../../features/combat/rankArea';
 import { useRunStore } from '../../features/runs/stores/runStore';
-import { usePlayerStore } from '../../features/party/stores/playerStore';
+import { allowedEquipmentPositions, equipmentPositions, useRunEquipmentMutation, type EquipmentPosition }
+  from '../../features/runs/components/team-management/runEquipment';
 import type { RunItemDto } from '../../features/runs/types/runTypes';
 import { inventoryApi } from '../../features/inventory/api/inventoryApi';
 import { itemsApi } from '../../features/party/api/itemsApi';
@@ -21,7 +22,7 @@ const props = defineProps<{
 }>();
 
 const runStore = useRunStore();
-const playerStore = usePlayerStore();
+const equipment = useRunEquipmentMutation();
 
 const selectedItemId = ref<string | null>(null);
 const isLoading = ref(false);
@@ -30,17 +31,22 @@ const readablePagesByKey = ref<Record<string, string[]>>({});
 const costByKey = ref<Record<string, { palaceShardCost: number; himLitShardCost: number }>>({});
 const isReaderOpen = ref(false);
 const selectedCharacterId = ref('');
+const selectedEquipmentPosition = ref<EquipmentPosition | ''>('');
+const equipmentSlotsByKey = ref<Record<string, string[]>>({});
+const equipmentCatalogReady = ref(false);
 const openGroups = ref<Record<string, boolean>>({});
 
 onMounted(async () => {
   try {
     const { items: catalogItems } = await itemsApi.listActive();
     const byKey: Record<string, string[]> = {};
+    const equipSlots: Record<string, string[]> = {};
     const costs: Record<string, { palaceShardCost: number; himLitShardCost: number }> = {};
     for (const item of catalogItems) {
       if (item.readablePages && item.readablePages.length > 0) {
         byKey[item.key] = item.readablePages;
       }
+      equipSlots[item.key] = item.allowedSlots ?? [];
       costs[item.key] = {
         palaceShardCost: item.palaceShardCost ?? 0,
         himLitShardCost: item.himLitShardCost ?? 0,
@@ -48,6 +54,8 @@ onMounted(async () => {
     }
     readablePagesByKey.value = byKey;
     costByKey.value = costs;
+    equipmentSlotsByKey.value = equipSlots;
+    equipmentCatalogReady.value = true;
   } catch {
     // Best-effort: a failed catalog fetch just hides the "Lire"/"Valeur" affordances.
   }
@@ -139,6 +147,8 @@ const isBagFull = computed(() =>
 
 function selectItem(item: RunItemDto) {
   selectedItemId.value = item.id;
+  selectedEquipmentPosition.value = '';
+  equipment.error.value = '';
   if (!party.value.some((member) => member.id === selectedCharacterId.value))
     selectedCharacterId.value = party.value[0]?.id ?? '';
   error.value = null;
@@ -178,76 +188,29 @@ async function readGrimoire() {
   }
 }
 
-// Weapon/Equipment/Relic run items map to a permanent equipment slot — resolved
-// server-side (CatalogRunItemMapper.MapEquipSlot) and carried on RunItemDto.equipSlot,
-// never re-derived here from type/category strings.
-const equipSlotLabels = { Weapon: 'Arme', Accessory: 'Accessoire', Relic: 'Relique' } as const;
-type EquipSlot = keyof typeof equipSlotLabels;
-const slotLimits: Record<EquipSlot, number> = { Weapon: 1, Accessory: 1, Relic: 3 };
+const equipmentChoices = computed(() => selectedItem.value
+  ? allowedEquipmentPositions(equipmentSlotsByKey.value[selectedItem.value.definitionKey])
+  : []);
+const equipmentPosition = computed(() => equipmentChoices.value.includes(selectedEquipmentPosition.value as EquipmentPosition)
+  ? selectedEquipmentPosition.value : equipmentChoices.value[0] ?? '');
+const isWearable = computed(() => equipmentChoices.value.length > 0
+  || Boolean(selectedItem.value?.equipSlot)
+  || (Boolean(selectedItem.value) && !selectedItem.value?.isUsable
+    && ['Equipment', 'Weapon', 'Relic'].includes(selectedItem.value?.type ?? '')));
+const previousEquipment = computed(() => selectedReader.value?.equipmentLoadout
+  ?.find((entry) => entry.position === equipmentPosition.value));
 
-const selectedItemEquipSlot = computed(() =>
-  (selectedItem.value?.equipSlot as EquipSlot | undefined) ?? null);
-
-// Equipping requires the item to already belong to the selected character — a
-// freshly-found run item normally only gets there through the end-of-run keepsake ceremony,
-// but toggleEquip() grants it right away the moment the player actually tries to equip it.
-const equipTargetCharacter = computed(() =>
-  playerStore.profile?.characters.find((c) => c.id === selectedReader.value?.id));
-
-const selectedItemIsPermanentlyOwned = computed(() =>
-  Boolean(
-    selectedItem.value &&
-      equipTargetCharacter.value?.items.some(
-        (owned) => owned.itemKey === selectedItem.value!.definitionKey,
-      ),
-  ));
-
-const isEquippedOnTarget = computed(() =>
-  Boolean(
-    selectedItem.value &&
-      equipTargetCharacter.value?.items.some((i) => i.itemKey === selectedItem.value!.definitionKey && i.isEquipped),
-  ));
-
-const isTargetSlotFull = computed(() => {
-  const slot = selectedItemEquipSlot.value;
-  const character = equipTargetCharacter.value;
-  if (!slot || !character) return true;
-  return character.items.filter((i) => i.isEquipped && (i.slot ?? 'Relic') === slot).length >= slotLimits[slot];
-});
-
-async function toggleEquip() {
-  const characterId = equipTargetCharacter.value?.id;
-  if (!selectedItem.value || !characterId || playerStore.isLoading || combatLocked.value || isLoading.value) return;
-  const itemKey = selectedItem.value.definitionKey;
-  isLoading.value = true;
-  error.value = null;
-  try {
-    if (isEquippedOnTarget.value) {
-      await playerStore.unequipItem(characterId, itemKey);
-    } else {
-      if (isTargetSlotFull.value) return;
-      if (!selectedItemIsPermanentlyOwned.value) {
-        await runStore.grantPermanentItem(itemKey, characterId);
-        if (runStore.error) throw new Error(runStore.error);
-        await playerStore.loadProfile();
-        if (playerStore.error) throw new Error(playerStore.error);
-      }
-      await playerStore.equipItem(characterId, itemKey);
-    }
-    if (playerStore.error) throw new Error(playerStore.error);
-    if (runStore.currentRun && !runStore.shouldShowCombatScene) {
-      await runStore.syncPartyStats();
-      if (runStore.error) throw new Error(runStore.error);
-    }
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Le changement d’équipement a échoué.";
-  } finally {
-    isLoading.value = false;
-  }
+async function equipItem() {
+  const itemId = selectedItem.value?.id;
+  const characterId = selectedReader.value?.id;
+  if (!itemId || !characterId || !equipmentPosition.value || combatLocked.value) return;
+  if (await equipment.change(props.runId, characterId, equipmentPosition.value, itemId))
+    selectedItemId.value = null;
 }
 
 const learnCharacterId = useId();
 const equipCharacterId = useId();
+const equipPositionId = useId();
 const consumeCharacterId = useId();
 </script>
 
@@ -322,28 +285,28 @@ const consumeCharacterId = useId();
             {{ isLoading ? 'Lecture…' : 'Apprendre' }}
           </button>
         </template>
-        <template v-else-if="selectedItemEquipSlot">
+        <template v-else-if="isWearable">
           <label :for="equipCharacterId">Personnage à équiper</label>
-          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="isLoading">
+          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="equipment.busy.value">
             <option v-for="member in party" :key="member.id" :value="member.id">{{ member.displayName }}</option>
           </select>
-          <p v-if="equipTargetCharacter && !selectedItemIsPermanentlyOwned" class="bp-sheet__warning">
-            L'équiper le fera rejoindre ton sac permanent — il te suivra dans tes prochaines traversées aussi.
+          <template v-if="equipmentChoices.length">
+            <label :for="equipPositionId">Emplacement</label>
+            <select :id="equipPositionId" :value="equipmentPosition" class="bp-sheet__select" :disabled="equipment.busy.value"
+              @change="selectedEquipmentPosition = ($event.target as HTMLSelectElement).value as EquipmentPosition">
+              <option v-for="slot in equipmentChoices" :key="slot" :value="slot">{{ equipmentPositions[slot] }}</option>
+            </select>
+          </template>
+          <p v-if="combatLocked" class="bp-sheet__warning">L’équipement se change entre les combats.</p>
+          <p v-else-if="previousEquipment" class="bp-sheet__warning">
+            Remplace l’objet porté à cet emplacement pour cette traversée.
           </p>
-          <button
-            type="button"
-            class="bp-btn"
-            :disabled="isLoading || combatLocked || playerStore.isLoading || !equipTargetCharacter || (!isEquippedOnTarget && isTargetSlotFull)"
-            @click="toggleEquip"
-          >
-            {{ isEquippedOnTarget ? 'Déséquiper' : `Équiper (${equipSlotLabels[selectedItemEquipSlot]})` }}
-          </button>
-          <span v-if="!equipTargetCharacter && selectedReader" class="bp-sheet__inert">
-            {{ selectedReader.displayName }} n’a pas d’équipement permanent modifiable dans cette traversée.
-          </span>
-          <span v-else-if="equipTargetCharacter && !isEquippedOnTarget && isTargetSlotFull" class="bp-sheet__inert">
-            Emplacement {{ equipSlotLabels[selectedItemEquipSlot] }} déjà occupé sur ce personnage.
-          </span>
+          <p v-else-if="!equipmentPosition" class="bp-sheet__warning">
+            {{ equipmentCatalogReady ? 'Aucun emplacement défini dans le catalogue.' : 'Emplacements du catalogue indisponibles.' }}
+          </p>
+          <button type="button" class="bp-btn" :disabled="equipment.busy.value || combatLocked || !selectedReader || !equipmentPosition"
+            @click="equipItem">{{ equipment.busy.value ? 'Équipement…' : 'Équiper' }}</button>
+          <p v-if="equipment.error.value" role="alert" class="bp-sheet__warning">{{ equipment.error.value }}</p>
         </template>
         <button v-else-if="selectedItemPages" type="button" class="bp-btn" @click="isReaderOpen = true">Lire</button>
         <span v-else-if="reviveOnly" class="bp-sheet__inert">En combat uniquement, sur un allié K.O.</span>

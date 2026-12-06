@@ -63,6 +63,7 @@ const verdict = computed(() => {
   if (live.busy.value) return null;
   if (live.terminal.value === 'Completed') return 'victory';
   if (live.terminal.value === 'Failed') return 'defeat';
+  if (live.terminal.value === 'Escaped') return 'escape';
   return null;
 });
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
@@ -75,7 +76,6 @@ function commandPage(command: LiveCommand): ActionPage {
   if (command.key.startsWith('skill:') && !isBasicAction(command)) return 'spells';
   return 'general';
 }
-const hasItems = computed(() => live.commands.value.some(command => commandPage(command) === 'items'));
 const generalCommands = computed(() => live.commands.value.filter(command => commandPage(command) === 'general'));
 const basicActions = computed(() => basicActionKeys.flatMap(key =>
   generalCommands.value.filter(command => command.key === key),
@@ -91,6 +91,14 @@ const submenuRestrictions = computed(() => restrictions(submenuCommands.value));
 const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
 const registers = useEmotionalRegisterCatalog();
+const chosenRegister = computed(() => registers.definitionOf(selectedLive.value?.register));
+function enemyOptionRegister(option: string) {
+  return registers.definitionOf(actor.value?.spellRegistersByName?.[option]);
+}
+function fighterEffects(fighter: Fighter) {
+  return [...(fighter.periodicEffects ?? []), ...(fighter.otherEffects ?? [])];
+}
+
 function frameRegister(fighter: Fighter) {
   const cue = announcement.value;
   const enemySkill = cue && cue.actorId === fighter.id && ['locked', 'cast', 'impact'].includes(cue.phase)
@@ -568,8 +576,8 @@ onBeforeUnmount(() => {
           <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
-          <BattleConditionStrip v-if="fighter.hp && fighter.periodicEffects?.length" :effects="fighter.periodicEffects"
-            :side="tooltipSide(fighter.id)" />
+          <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
+            :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />
         </div>
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
@@ -622,7 +630,7 @@ onBeforeUnmount(() => {
               :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
             <button type="button" data-action-page="spells" :aria-expanded="actionPage === 'spells'"
               :disabled="live.busy.value" @click="browseActions('spells')">Sorts <span aria-hidden="true">›</span></button>
-            <button v-if="hasItems" type="button" data-action-page="items" :aria-expanded="actionPage === 'items'"
+            <button type="button" data-action-page="items" :aria-expanded="actionPage === 'items'"
               :disabled="live.busy.value" @click="browseActions('items')">Objets <span aria-hidden="true">›</span></button>
             <BattleActionButton v-for="command in generalActions" :key="command.key" :command="command"
               :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
@@ -637,7 +645,10 @@ onBeforeUnmount(() => {
             <li v-for="(option, index) in announcement.options" :key="option"
               :class="{ scanning: announcement.phase === 'browse' && announcement.cursor === index,
                 locked: announcement.phase !== 'browse' && announcement.cursor === index }"
-              :aria-current="announcement.cursor === index ? 'true' : undefined">
+              :aria-current="announcement.cursor === index ? 'true' : undefined"
+              :data-spell-register="enemyOptionRegister(option)?.code" :style="{ '--spell-tint': enemyOptionRegister(option)?.color }"
+              :title="enemyOptionRegister(option)?.displayName">
+              <span v-if="enemyOptionRegister(option)" aria-hidden="true">{{ enemyOptionRegister(option)?.glyph }}</span>
               <span v-if="announcement.cursor === index" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option }}
             </li>
           </ul>
@@ -665,7 +676,7 @@ onBeforeUnmount(() => {
             <BattleActionButton v-for="command in submenuCommands" :key="command.key" :command="command"
               :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
             <p v-if="!submenuCommands.length" class="action-description">
-              {{ actionPage === 'spells' ? 'Aucun sort équipé.' : 'Aucun objet utilisable.' }}
+              {{ actionPage === 'spells' ? 'Aucun sort équipé.' : 'Aucun consommable de combat dans la Besace.' }}
             </p>
           </div>
           <p v-for="restriction in submenuRestrictions" :key="restriction" class="action-description skill-restriction">{{ restriction }}</p>
@@ -674,7 +685,10 @@ onBeforeUnmount(() => {
       <div v-if="actor.side === 'ally' && choiceOpen && selectedLive" ref="targetBar" class="turn-menu menu-branch carnet-paper"
         data-menu-level="choice" :style="menuStyle(actionPage === 'general' ? 1 : 2)"
         :class="{ 'menu-left': menuPositions[actionPage === 'general' ? 1 : 2]?.align === 'left' }">
-        <h3 class="branch-heading">{{ liveKey === 'move' ? 'Rang' : selectedLive.label }}</h3>
+        <h3 class="branch-heading" :data-spell-register="chosenRegister?.code" :style="{ '--spell-tint': chosenRegister?.color }">
+          <span v-if="chosenRegister" aria-hidden="true">{{ chosenRegister.glyph }}</span>
+          {{ liveKey === 'move' ? 'Rang' : selectedLive.label }}
+        </h3>
         <div v-if="liveKey === 'move'" class="targets rank-menu" aria-label="Choisir un rang">
           <small>Déplacement · utilise l’action du tour</small>
           <button v-for="rank in combatRanks" :key="rank" type="button" :disabled="actor.rank === rank || live.busy.value"
@@ -692,10 +706,9 @@ onBeforeUnmount(() => {
     <div class="hud">
       <p v-if="entering" class="entrance-status" role="status">Mise en place du combat…</p>
       <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
-        <strong class="result" role="status">{{ live.terminal.value === 'Escaped' ? 'Fuite réussie'
-          : live.koHandoff?.value ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
-        <button v-if="live.terminal.value" type="button" @click="finish">Continuer</button>
-        <button v-else-if="live.koHandoff?.value" type="button" :disabled="live.busy.value"
+        <strong class="result" role="status">{{ live.koHandoff?.value
+          ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
+        <button v-if="live.koHandoff?.value" type="button" :disabled="live.busy.value"
           @click="live.skipKnockedOut()">Passer au combattant suivant</button>
       </section>
       <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>

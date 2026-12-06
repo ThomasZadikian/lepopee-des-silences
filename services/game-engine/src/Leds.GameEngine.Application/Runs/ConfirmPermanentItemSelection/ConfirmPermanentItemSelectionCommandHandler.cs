@@ -42,7 +42,7 @@ public sealed class ConfirmPermanentItemSelectionCommandHandler
         }
 
         var runItemKeys = new HashSet<string>(
-            run.RunItems.Select(item => item.DefinitionKey),
+            run.OwnedRunItems.Select(item => item.DefinitionKey),
             StringComparer.OrdinalIgnoreCase);
 
         foreach (var key in requestedKeys)
@@ -74,7 +74,7 @@ public sealed class ConfirmPermanentItemSelectionCommandHandler
         // permanent item itself was just added above, this only sets its mutable content.
         foreach (var key in requestedKeys)
         {
-            var runItem = run.RunItems.FirstOrDefault(item =>
+            var runItem = run.OwnedRunItems.FirstOrDefault(item =>
                 string.Equals(item.DefinitionKey, key, StringComparison.OrdinalIgnoreCase)
                 && item.IsContainer
                 && item.ContainedLiquidDefinitionKey is not null);

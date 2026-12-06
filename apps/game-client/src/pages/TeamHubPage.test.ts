@@ -173,7 +173,8 @@ describe('TeamHubPage', () => {
     const member: RunPartyMemberDto = {
       id: 'rental', definitionKey: 'npc.mane', displayName: 'Mané',
       isActive: false, isDefeated: false, currentVitality: 25, maxVitality: 50,
-      guard: 0, mana: 12, charge: 0, equippedItemKeys: ['Lame de Mané'],
+      guard: 0, mana: 12, charge: 0,
+      equipmentLoadout: [{ position: 'MainWeapon', itemId: 'item-base-mane', definitionKey: 'Lame de Mané', isProfileItem: true }],
       skills: [{
         key: 'skill.mane', displayName: 'Souffle de Mané', skillType: 'Heal', targetingMode: 'SingleAlly',
         effectType: 'Heal', manaCost: 2, chargeCost: 0, basePower: 5, temporarySlot: 'Permanent',
@@ -196,13 +197,17 @@ describe('TeamHubPage', () => {
     expect(picker.text()).toContain('Mané');
 
     await picker.setValue('permanent');
+    expect(wrapper.get('.run-equipment').exists()).toBe(true);
+    expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
+    const permanentButton = wrapper.findAll('.team-hub__scope-switch button')
+      .find((button) => button.text() === 'Tenue permanente')!;
+    await permanentButton.trigger('click');
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(true);
     expect(wrapper.text()).toContain('Mina');
 
     await picker.setValue('rental');
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
-    expect(wrapper.text()).toContain('Son équipement ne peut pas être modifié');
-    expect(wrapper.text()).toContain('Lame de Mané');
+    expect(wrapper.get('.run-equipment').text()).toContain('Lame de Mané');
 
     const grimoire = wrapper.findAll('.team-hub__tab').find((button) => button.text() === 'Grimoire')!;
     await grimoire.trigger('click');
@@ -246,6 +251,12 @@ describe('TeamHubPage', () => {
       expect(wrapper.text()).not.toContain('Sort de la compagne');
       await wrapper.get('.grimoire-target').setValue('companion-1');
       expect(wrapper.text()).toContain('Ce compagnon n’a pas de grimoire permanent');
+      expect(wrapper.text()).not.toContain('En réserve');
+      const atelier = wrapper.findAll('.team-hub__scope-switch button')
+        .find((button) => button.text() === 'Atelier de test')!;
+      await atelier.trigger('click');
+      expect(atelier.attributes('aria-pressed')).toBe('true');
+      expect(wrapper.text()).not.toContain('Ce compagnon n’a pas de grimoire permanent');
       expect(wrapper.text()).toContain('En réserve');
       await wrapper.get('[aria-label="Équiper : Sort de la compagne"]').trigger('click');
       await flushPromises();

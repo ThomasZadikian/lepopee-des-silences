@@ -106,14 +106,28 @@ public sealed record TacticalCombatRuntimeDto(
     private static CombatUsableItemDto ProjectItem(TacticalCombat combat, Combatant? actor, CombatUsableItemDto item)
     {
         var targetIds = ItemTargets(combat, actor, item);
+        item = item with { LegalTargetIds = targetIds };
+        if (targetIds.Count == 0)
+        {
+            var reason = actor is null || combat.Status != CombatStatus.Active
+                ? null
+                : combat.TurnStateOf(actor.Id.Value).HasActed
+                    ? "Cette unité a déjà agi."
+                    : combat.NextActionRestrictedToBasicAttack
+                        ? "Loi de l’Éloge Funèbre : seule l’attaque de base est disponible."
+                        : item.EffectType == "RevivePercent"
+                            ? "Aucun allié K.O. ne peut être réanimé."
+                            : "Aucune cible disponible.";
+            return item with { UnavailableReason = reason };
+        }
+
         if (actor is null || item.EffectType is not ("Heal" or "HealPercent"
             or "ConditionalHealOrPoison" or "HealPercentAndCleanseDot" or "HealPercentAndSilence"
             or "HealPercentAndEvasion" or "HealAndManaRestorePercent" or "RevivePercent"))
-            return item with { LegalTargetIds = targetIds };
+            return item;
 
         return item with
         {
-            LegalTargetIds = targetIds,
             TargetPreviews = [.. combat.Allies.Where(target => targetIds.Contains(target.Id.Value)).Select(target =>
             {
                 var healing = item.EffectType == "RevivePercent"

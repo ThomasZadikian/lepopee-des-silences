@@ -56,6 +56,11 @@ public sealed class SyncPartyStatsCommandHandler
         for (var i = 0; i < snapshot.Characters.Count; i++)
         {
             var character = snapshot.Characters.ElementAt(i);
+            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
+                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
+            // Permanent equipment changes apply to the next journey after a run-only loadout fork.
+            if (existingSnapshotCharacter?.EquipmentBaseline is not null)
+                continue;
             var equipmentEffects = await _skillMerger.CollectEquippedItemEffectsAsync(
                 character.EquippedItems, cancellationToken);
             var effectiveStats = _statMerger.ComputeEffectiveStats(character.Stats, equipmentEffects);
@@ -74,9 +79,6 @@ public sealed class SyncPartyStatsCommandHandler
                     magicDefense: effectiveStats.MagicDefense,
                     guardBonusPercent: effectiveStats.GuardBonusPercent);
             }
-
-            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
-                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
 
             if (existingSnapshotCharacter is not null)
             {

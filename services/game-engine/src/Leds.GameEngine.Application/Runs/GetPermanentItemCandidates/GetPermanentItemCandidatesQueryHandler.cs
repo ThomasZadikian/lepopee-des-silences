@@ -27,7 +27,7 @@ public sealed class GetPermanentItemCandidatesQueryHandler
         var run = await _runRepository.GetByIdAsync(new RunId(request.RunId), cancellationToken)
             ?? throw new NotFoundException("Run", request.RunId);
 
-        var distinctKeys = run.RunItems
+        var distinctKeys = run.OwnedRunItems
             .Select(item => item.DefinitionKey)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 

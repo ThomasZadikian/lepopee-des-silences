@@ -1,5 +1,11 @@
 <script setup lang="ts">
-defineProps<{ kicker: string; title: string; description?: string }>();
+import { ref, watch } from 'vue';
+
+const props = defineProps<{ kicker: string; title: string; description?: string; pageKey?: string }>();
+const paper = ref<HTMLElement | null>(null);
+watch(() => props.pageKey, () => {
+  if (paper.value) paper.value.scrollTop = 0;
+}, { flush: 'post' });
 </script>
 
 <template>
@@ -11,7 +17,7 @@ defineProps<{ kicker: string; title: string; description?: string }>();
       <slot name="index" />
       <p class="carnet-index__motto">Le Palais n’oublie rien.</p>
     </aside>
-    <div class="carnet-paper carnet-spread__page">
+    <div ref="paper" class="carnet-paper carnet-spread__page">
       <slot />
     </div>
   </section>

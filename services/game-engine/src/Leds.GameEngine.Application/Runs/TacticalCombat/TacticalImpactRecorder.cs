@@ -14,7 +14,8 @@ public static class TacticalImpactRecorder
 {
     public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard,
         IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null,
-        IReadOnlyList<PeriodicStatusSnapshot>? Periodic = null);
+        IReadOnlyList<PeriodicStatusSnapshot>? Periodic = null,
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitality = null);
 
     public static IReadOnlyList<Snapshot> Capture(
         IEnumerable<Combatant> targets, bool includeStateEffects = false, TacticalFight? combat = null) =>
@@ -22,7 +23,8 @@ public static class TacticalImpactRecorder
             includeStateEffects
                 ? t.StatusEffects.ToDictionary(e => e.Key, e => (e.Stacks, e.ExpiresAtTick), StringComparer.OrdinalIgnoreCase)
                 : null,
-            combat is null ? null : PeriodicStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value))))];
+            combat is null ? null : PeriodicStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
+            combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value))))];
 
     /// <summary>Type de ligne de journal émis par le noyau de résolution sur un jet raté.</summary>
     private const string MissLogType = "AttackMissed";
@@ -92,6 +94,10 @@ public static class TacticalImpactRecorder
                 : PeriodicStatusSnapshot.Capture(target, combat.StatusClockFor(target.Id.Value));
             var periodicChanged = periodicAfter is not null && snapshot.Periodic is { } periodicBefore
                 && PeriodicStateChanged(periodicBefore, periodicAfter);
+            var nonVitalityAfter = snapshot.NonVitality is null || combat is null ? null
+                : NonVitalityStatusSnapshot.Capture(target, combat.StatusClockFor(target.Id.Value));
+            var nonVitalityChanged = nonVitalityAfter is not null && snapshot.NonVitality is { } nonVitalityBefore
+                && NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
 
             // Manquée ET intacte : une cible qu'un second effet de la même compétence a
             // touchée a bien perdu de la vitalité, et c'est ce chiffre-là qui doit s'afficher.
@@ -104,14 +110,16 @@ public static class TacticalImpactRecorder
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
             if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune"
-                && guardGranted == 0 && applied.Length == 0 && !periodicChanged)
+                && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged)
                 continue;
 
             impacts.Add(new TacticalImpactDto(
                 snapshot.CombatantId, delta, newlyDefeated, missed, guardAbsorbed,
                 effectiveness, guardGranted, applied.Length > 0 ? applied : null,
                 PeriodicEffectsAfter: periodicChanged ? Project(periodicAfter, combat!) : null,
-                PeriodicEffectsBefore: periodicChanged ? Project(snapshot.Periodic, combat!) : null));
+                PeriodicEffectsBefore: periodicChanged ? Project(snapshot.Periodic, combat!) : null,
+                NonVitalityEffectsAfter: nonVitalityChanged ? ProjectNonVitality(nonVitalityAfter, combat!) : null,
+                NonVitalityEffectsBefore: nonVitalityChanged ? ProjectNonVitality(snapshot.NonVitality, combat!) : null));
         }
 
         return impacts;
@@ -129,8 +137,15 @@ public static class TacticalImpactRecorder
     private static CombatantStatusEffectDto[]? Project(
         IReadOnlyList<PeriodicStatusSnapshot>? effects, TacticalFight combat) =>
         effects?.Select(effect => CombatantStatusEffectDto.FromPeriodicSnapshot(effect,
-            id => combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName))
-            .ToArray();
+            id => ResolveCaster(combat, id))).ToArray();
+
+    private static CombatantStatusEffectDto[]? ProjectNonVitality(
+        IReadOnlyList<NonVitalityStatusSnapshot>? effects, TacticalFight combat) =>
+        effects?.Select(effect => CombatantStatusEffectDto.FromNonVitalitySnapshot(effect,
+            id => ResolveCaster(combat, id))).ToArray();
+
+    private static string? ResolveCaster(TacticalFight combat, Guid id) =>
+        combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName;
 
     /// <summary>One event per activation, including combatants auto-skipped during a handoff.</summary>
     public static IReadOnlyList<TacticalCombatEventDto> BuildTickEvents(TacticalFight combat)
@@ -154,19 +169,28 @@ public static class TacticalImpactRecorder
                 })
                 .ToArray();
 
-            if (activation.PeriodicEffectsAfter is not null)
+            if (activation.PeriodicEffectsAfter is not null || activation.NonVitalityEffectsAfter is not null)
             {
                 var after = Project(activation.PeriodicEffectsAfter, combat);
                 var before = Project(activation.PeriodicEffectsBefore, combat);
+                var nonVitalityAfter = ProjectNonVitality(activation.NonVitalityEffectsAfter, combat);
+                var nonVitalityBefore = ProjectNonVitality(activation.NonVitalityEffectsBefore, combat);
                 if (impacts.Length == 0)
                 {
                     impacts = [new TacticalImpactDto(activation.CombatantId, 0, false,
-                        PeriodicEffectsAfter: after, PeriodicEffectsBefore: before)];
+                        PeriodicEffectsAfter: after, PeriodicEffectsBefore: before,
+                        NonVitalityEffectsAfter: nonVitalityAfter, NonVitalityEffectsBefore: nonVitalityBefore)];
                 }
                 else
                 {
                     // Apply the activation's net change with the last tick impact for this holder.
-                    impacts[^1] = impacts[^1] with { PeriodicEffectsAfter = after, PeriodicEffectsBefore = before };
+                    impacts[^1] = impacts[^1] with
+                    {
+                        PeriodicEffectsAfter = after,
+                        PeriodicEffectsBefore = before,
+                        NonVitalityEffectsAfter = nonVitalityAfter,
+                        NonVitalityEffectsBefore = nonVitalityBefore
+                    };
                 }
             }
 

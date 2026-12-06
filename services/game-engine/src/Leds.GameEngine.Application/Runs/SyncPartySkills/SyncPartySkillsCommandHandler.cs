@@ -54,22 +54,29 @@ public sealed class SyncPartySkillsCommandHandler
         for (var i = 0; i < snapshot.Characters.Count; i++)
         {
             var character = snapshot.Characters.ElementAt(i);
+            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
+                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
 
             var equippedDefinitions = await _skillMerger.ResolveEquippedItemsAsync(
-                character.EquippedItems, cancellationToken);
+                existingSnapshotCharacter?.EquipmentBaseline is not null
+                    ? existingSnapshotCharacter.EquipmentLoadout.Select(item => item.ItemDefinitionKey).ToArray()
+                    : character.EquippedItems, cancellationToken);
             var equipmentEffects = equippedDefinitions
                 .SelectMany(item => item.EquipmentEffects ?? [])
                 .ToArray();
-            var weapon = equippedDefinitions.SingleOrDefault(item =>
-                string.Equals(item.Category, "Weapon", StringComparison.OrdinalIgnoreCase));
+            var mainWeaponKey = existingSnapshotCharacter?.EquipmentLoadout.FirstOrDefault(
+                item => item.Position == "MainWeapon")?.ItemDefinitionKey;
+            var weapon = existingSnapshotCharacter?.EquipmentBaseline is not null
+                ? equippedDefinitions.FirstOrDefault(item => item.Key == mainWeaponKey)
+                : equippedDefinitions.FirstOrDefault(item => string.Equals(item.Category, "Weapon", StringComparison.OrdinalIgnoreCase));
             var mergedSkills = await _skillMerger.MergeSkillsAsync(
                 character, equipmentEffects, cancellationToken, weapon);
 
-            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
-                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
+            var permanentKeys = character.SkillKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var mergedKeys = mergedSkills.Select(s => s.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var testSkills = existingSnapshotCharacter?.Skills
-                .Where(skill => skill.IsDevToolsGrant && !mergedKeys.Contains(skill.SkillDefinitionKey))
+                .Where(skill => (skill.IsDevToolsGrant || skill.TemporarySlot == "Grimoire")
+                    && !mergedKeys.Contains(skill.SkillDefinitionKey))
                 .ToArray() ?? [];
 
             // Player's ordering need not match the character chosen for this run.
@@ -117,7 +124,8 @@ public sealed class SyncPartySkillsCommandHandler
                         requiresLineOfSight: s.RequiresLineOfSight,
                         cooldown: s.Cooldown,
                         isUltimate: s.IsUltimate,
-                        emotionalRegister: s.EmotionalRegister))
+                        emotionalRegister: s.EmotionalRegister,
+                        temporarySlot: permanentKeys.Contains(s.Key) ? "Permanent" : "Equipment"))
                     .Concat(testSkills)
                     .ToArray());
             }

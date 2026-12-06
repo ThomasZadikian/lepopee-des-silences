@@ -44,6 +44,8 @@ async function request<TResponse>(
         throw new Error('Cette traversée n’est plus active. Reprends-la ou ouvre une autre traversée.');
       if (error.status === 404 && path === '/api/dev/v2/status')
         throw new Error('DevTools désactivés sur cette API. Relance le jeu avec le script de développement.');
+      if (error.status === 404 && path.endsWith('/equipped') && (error.body === '' || error.body == null))
+        throw new Error('L’API DevTools ne trouve pas cette commande ou cette traversée. Recharge la traversée. Si le message persiste, relance les API depuis la même version que le client.');
     }
 
     throw error;

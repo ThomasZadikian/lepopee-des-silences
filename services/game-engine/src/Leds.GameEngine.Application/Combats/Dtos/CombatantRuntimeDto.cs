@@ -89,17 +89,8 @@ public sealed record CombatantRuntimeDto(
             CriticalChanceBonusPercent: combatant.EffectiveCriticalChanceBonusPercent,
             StatusEffects: combatant.StatusEffects
                 .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
-                .Select(e => periodic.GetValueOrDefault(e.Key) ?? new CombatantStatusEffectDto(
-                    e.Key,
-                    e.DisplayName,
-                    e.Kind.ToString(),
-                    e.Stat.ToString(),
-                    e.Magnitude,
-                    e.Stacks,
-                    e.IsMagnitudePercentOfBaseStat,
-                    e.PeekPerTickAmount(combatant.MaxVitality),
-                    e.IsPermanent ? null : Math.Max(0, e.ExpiresAtTick - currentTick),
-                    e.IsPermanent))
+                .Select(e => periodic.GetValueOrDefault(e.Key) ?? CombatantStatusEffectDto.FromNonVitalitySnapshot(
+                    NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick), resolveCaster))
                 .ToArray(),
             Skills: combatant.Skills
                 .Select(skill => CombatantSkillRuntimeDto.FromDomain(skill) with

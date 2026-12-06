@@ -363,7 +363,8 @@ describe('combat de profil dans une traversée', () => {
     battle.value = { ...battle.value, outcome: 'defeat' };
     await flushPromises();
     expect(view.get('[role=status]').text()).toBe('Fuite réussie');
-    expect(view.find('.battle-verdict').exists()).toBe(false);
+    expect(view.get('.battle-verdict').attributes('data-verdict')).toBe('escape');
+    expect(view.find('.turn-menu').exists()).toBe(false);
     await buttons(view, 'Continuer').trigger('click');
     expect(view.emitted('finished')).toEqual([['Escaped']]);
     view.unmount();

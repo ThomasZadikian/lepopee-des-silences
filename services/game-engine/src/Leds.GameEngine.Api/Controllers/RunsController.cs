@@ -26,6 +26,7 @@ using Leds.GameEngine.Application.Runs.StartRun;
 using Leds.GameEngine.Application.Runs.SyncPartySkills;
 using Leds.GameEngine.Application.Runs.SyncPartyStats;
 using Leds.GameEngine.Application.Runs.UseRunItem;
+using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Application.Runs.UseGrimoire;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
@@ -250,6 +251,20 @@ public sealed class RunsController : ControllerBase
         var command = new UseRunItemCommand(runId, itemId, request?.TargetCharacterId, playerId);
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
+    }
+
+    [HttpPost("{runId:guid}/party/{characterId:guid}/equipment/{position}")]
+    [Authorize]
+    public async Task<ActionResult<ChangeRunEquipmentResponse>> ChangeEquipment(
+        Guid runId, Guid characterId, string position, [FromBody] ChangeRunEquipmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ChangeRunEquipmentCommand(
+            runId, characterId, position, request.ItemId, playerId), cancellationToken));
     }
 
     [HttpPost("{runId:guid}/inventory/{itemId:guid}/read-grimoire")]
@@ -585,3 +600,5 @@ public sealed record ConfirmPermanentItemSelectionRequest(
     IReadOnlyCollection<string> ItemDefinitionKeys, Guid? CharacterId = null);
 
 public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid LiquidItemId);
+
+public sealed record ChangeRunEquipmentRequest(Guid? ItemId);

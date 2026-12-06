@@ -240,6 +240,17 @@ describe('GrimoireTab', () => {
     expect(wrapper.find('.grimoire-section--available').text()).toContain('Aucun sort disponible ne correspond à la recherche.');
   });
 
+  it('folds locked spells by default and reveals them for a search', async () => {
+    const wrapper = mount(GrimoireTab, { props: { character: baseCharacter() } });
+    await flushPromises();
+
+    const details = wrapper.get<HTMLDetailsElement>('.grimoire-section--locked');
+    expect(details.element.open).toBe(false);
+    await wrapper.get('.grimoire-search').setValue('Secret');
+    expect(details.element.open).toBe(true);
+    expect(details.text()).toContain('Secret');
+  });
+
   describe('locked section: sort + pagination', () => {
     function manyLockedSkills(): SkillDefinitionView[] {
       // skill.a/skill.b are known (per baseCharacter) and land in Équipés/Disponibles;

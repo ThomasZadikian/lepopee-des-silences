@@ -17,6 +17,10 @@
 ## Ouvrir le carnet
 
 - **Équipe → Vestiaire** : État de l’équipe pour les ressources et modificateurs de la traversée ; Statistiques, Équipement, Grimoire pour les écrans du personnage. Voir [SFD-040](040-progression-et-equipement.md).
+  - Le Vestiaire utilise une page de travail élargie sur ordinateur, avec un index compact et un panneau principal défilant. Changer de page revient en haut sans réinitialiser le personnage sélectionné dans les écrans d’administration du personnage.
+  - **État de l’équipe** montre la vitalité, le mana, la garde et la charge des membres de la traversée, les KO et les modificateurs actifs. Les sorts se déplient sur demande ; la Besace reste un écran distinct.
+  - **Équipement** ouvre d’abord la tenue de traversée et le choix d’un objet de la Besace. Pour les personnages du profil, le mode **Tenue permanente** garde le comparatif, les emplacements et l’inventaire hors traversée.
+  - **Grimoire** sépare le livre permanent et, si les outils de développement sont actifs, l’**Atelier de test**. Le livre affiche d’abord les sorts équipés et disponibles ; les sorts verrouillés sont repliés et restent accessibles par recherche.
 - **Besace** : inventaire de traversée et actions réellement supportées par les objets.
 - **Lois** : lois actives et climat ; révoquer une loi seulement lorsque la capacité correspondante est disponible.
 - **Journal** : le Journal de traversée dépend de la possession du **Carnet de bord**. Sans cet objet, le chapitre ouvre **Aide & références**, qui reste accessible avec les liens Tutoriel, Statuts, Manifestations et Réputation. Le journal de combat n’a pas cette condition.

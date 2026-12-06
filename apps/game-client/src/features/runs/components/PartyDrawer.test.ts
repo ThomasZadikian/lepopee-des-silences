@@ -85,7 +85,7 @@ describe('PartyDrawer', () => {
 
   it('shows guard stat when guard > 0', () => {
     const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('GARDE');
+    expect(wrapper.text()).toContain('Garde');
     expect(wrapper.text()).toContain('10');
   });
 
@@ -102,7 +102,7 @@ describe('PartyDrawer', () => {
 
   it('shows charge stat when charge > 0', () => {
     const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('CHARGE');
+    expect(wrapper.text()).toContain('Charge');
     expect(wrapper.text()).toContain('2');
   });
 
@@ -120,7 +120,18 @@ describe('PartyDrawer', () => {
 
   it('shows empty state when no allies', () => {
     const wrapper = mountDrawer([]);
-    expect(wrapper.text()).toContain('Données disponibles en combat uniquement.');
+    expect(wrapper.text()).toContain('Aucun allié dans la traversée.');
+  });
+
+  it('shows a live roster meter and opens Besace without duplicating inventory in the Carnet', async () => {
+    const wrapper = mount(PartyDrawer, { props: {
+      embedded: true, allies: [baseAlly], modifiers: null, items: [baseItem],
+    } });
+    expect(wrapper.get('[role="meter"]').attributes('aria-valuenow')).toBe('75');
+    expect(wrapper.text()).toContain('1 type d’objet collecté');
+    expect(wrapper.text()).not.toContain('Potion de soin');
+    await wrapper.get('.party-drawer__besace button').trigger('click');
+    expect(wrapper.emitted('openBesace')).toHaveLength(1);
   });
 
   it('displays modifiers section', () => {
@@ -128,6 +139,14 @@ describe('PartyDrawer', () => {
     expect(wrapper.text()).toContain('Modificateurs actifs');
     expect(wrapper.text()).toContain('Garde initiale');
     expect(wrapper.text()).toContain('+5');
+  });
+
+  it('describes a palace law and the remaining floor scope without exposing enum names', () => {
+    const wrapper = mountDrawer(null, [{ ...baseModifier, type: 'FirstHitCritical', duration: 'UntilFloorEnds', value: 1 }]);
+    expect(wrapper.text()).toContain('Premier coup réussi garanti critique');
+    expect(wrapper.text()).toContain('Jusqu’à la fin de l’étage');
+    expect(wrapper.text()).not.toContain('FirstHitCritical');
+    expect(wrapper.text()).not.toContain('+1');
   });
 
   it('displays items section', () => {
@@ -204,7 +223,7 @@ describe('PartyDrawer', () => {
   it('formats modifier duration correctly', () => {
     const mod = { ...baseModifier, duration: 'Permanent' };
     const wrapper = mountDrawer(null, [mod]);
-    expect(wrapper.text()).toContain('permanent');
+    expect(wrapper.text()).toContain('Permanent');
   });
 
   it('formats modifier source correctly', () => {

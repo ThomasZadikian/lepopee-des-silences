@@ -47,4 +47,25 @@ describe('active periodic effects on combat frames', () => {
     await badge.trigger('keydown', { key: 'Escape' });
     expect(view.find('[role=tooltip]').exists()).toBe(false);
   });
+  it('distinguishes buffs and debuffs with a signed stat, duration and known origin', async () => {
+    const boost: CombatantStatusEffectDto = {
+      ...poison, key: 'atk', displayName: 'Autorité', kind: 'StatModifier', stat: 'AttackPower', stacks: 1,
+      magnitude: 18, isMagnitudePercentOfBaseStat: true, ticksRemaining: 5000,
+      sources: [{ actionName: 'Discours du Hall', casterName: 'Majordome' }],
+    };
+    const silence: CombatantStatusEffectDto = {
+      ...boost, key: 'silence', displayName: 'Silence', kind: 'Silence', stat: 'None', magnitude: 0,
+    };
+    const cost: CombatantStatusEffectDto = { ...boost, key: 'cost', stat: 'SkillCostReductionPercent', magnitude: -10 };
+    const effects = [boost, silence, cost];
+    const view = mount(BattleConditionStrip, { props: { side: 'center', effects } });
+    expect(view.findAll('.condition').map(row => row.attributes('data-tone'))).toEqual(['buff', 'debuff', 'buff']);
+    await view.findAll('button')[0]!.trigger('focus');
+    const tip = view.get('[role=tooltip]').text();
+    expect(tip).toContain('Attaque : +18%');
+    expect(tip).toContain('2 tours restants');
+    expect(tip).toContain('Discours du Hall · par Majordome');
+    expect(tip).not.toContain('PV');
+  });
+
 });

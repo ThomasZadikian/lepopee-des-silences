@@ -125,6 +125,20 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(liveCommands(snapshot).find(command => command.key === 'item:vial')?.targetPreviews).toBe(healingPreviews);
   });
 
+  it('disables a stock item with no authoritative targets and explains why', () => {
+    const snapshot = state();
+    const unavailableReason = 'Aucun allié K.O. ne peut être réanimé.';
+    snapshot.usableBattleItems = [{ ...potion, legalTargetIds: [], unavailableReason }];
+    expect(liveCommands(snapshot).find(command => command.key === 'item:vial')).toMatchObject({
+      disabled: true, targetIds: [], unavailableReason,
+    });
+
+    snapshot.usableBattleItems = [{ ...potion, targetingType: 'Self', legalTargetIds: undefined }];
+    expect(liveCommands(snapshot).find(command => command.key === 'item:vial')).toMatchObject({
+      disabled: true, targetIds: [],
+    });
+  });
+
   it('submits the real actor and chosen rank, never a prototype outcome', async () => {
     const store = useTacticalCombatStore();
     const before = state();

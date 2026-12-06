@@ -37,7 +37,13 @@ public sealed record TacticalImpactDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<CombatantStatusEffectDto>? PeriodicEffectsAfter = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<CombatantStatusEffectDto>? PeriodicEffectsBefore = null);
+    IReadOnlyList<CombatantStatusEffectDto>? PeriodicEffectsBefore = null,
+    /// <summary>Full non-vitality list after this impact (null = unchanged, empty = cleared).</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsAfter = null,
+    /// <summary>Full non-vitality list just before this impact, for reconstructing replay start.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsBefore = null);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 

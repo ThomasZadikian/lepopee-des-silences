@@ -45,6 +45,10 @@ public sealed class RunCharacterSnapshot
     public IReadOnlyCollection<RunCharacterSkillSnapshot> Skills => _skills.AsReadOnly();
     public IReadOnlyCollection<string> EquippedItemKeys { get; private set; }
     public IReadOnlyCollection<RunEquipmentAssignment> EquipmentLoadout { get; private set; }
+    public RunEquipmentBaseline? EquipmentBaseline { get; private set; }
+
+    public void SetEquipmentBaseline(RunEquipmentBaseline equipmentBaseline) =>
+        EquipmentBaseline ??= equipmentBaseline;
 
     public static RunCharacterSnapshot Create(
         Guid characterId,
@@ -177,3 +181,9 @@ public sealed record RunEquipmentAssignment(
     Guid? SourceOwnedItemInstanceId,
     string ItemDefinitionKey,
     string Position);
+
+/// <summary>Frozen base stats and original profile gear for run-only equipment changes.</summary>
+public sealed record RunEquipmentBaseline(
+    int MaxVitality, int AttackPower, int Defense, int StartingGuard, int Speed,
+    int Initiative, int Focus, int Mana, int Charge, int MagicAttack, int MagicDefense,
+    int Movement, IReadOnlyCollection<RunEquipmentAssignment> ProfileEquipment);

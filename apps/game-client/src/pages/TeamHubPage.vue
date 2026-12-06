@@ -10,6 +10,7 @@ import RunAllyLoadout from '../features/runs/components/team-management/RunAllyL
 import TestGrimoire from '../features/runs/components/team-management/TestGrimoire.vue';
 import GrimoireTab from '../features/runs/components/team-management/GrimoireTab.vue';
 import ItemManagementTab from '../features/runs/components/team-management/ItemManagementTab.vue';
+import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
 import BesacePanel from '../shared/components/BesacePanel.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import { useRunStore } from '../features/runs/stores/runStore';
@@ -66,6 +67,19 @@ const selectedCharacter = computed(() => selectedRunMember.value
 
 const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
 const runCapacity = computed(() => runStore.currentRun?.runItemCapacity ?? null);
+const grimoireMode = ref<'permanent' | 'test'>('permanent');
+const equipmentMode = ref<'run' | 'permanent'>('run');
+const hasTestGrimoire = computed(() => Boolean(props.allowTestSkills && selectedRunMember.value));
+watch(hasTestGrimoire, (available) => {
+  if (!available) grimoireMode.value = 'permanent';
+});
+watch([selectedCharacter, selectedRunMember], ([character, member]) => {
+  if (!character || !member) equipmentMode.value = 'run';
+});
+watch(activeTab, (tab) => {
+  if (tab !== 'grimoire') grimoireMode.value = 'permanent';
+  if (tab !== 'equipement') equipmentMode.value = 'run';
+});
 
 onMounted(async () => {
   // Toujours rafraîchi à l'ouverture : un profil déjà en cache (visite précédente, autre
@@ -99,27 +113,40 @@ onMounted(async () => {
         </button>
       </nav>
 
-      <label v-if="needsCharacter && selectedRunMember" class="team-hub__picker team-hub__picker--run">
-        Personnage de la traversée
-        <select class="grimoire-target" :value="selectedRunMember.id"
-          @change="selectedCharacterId = ($event.target as HTMLSelectElement).value">
-          <option v-for="member in runParty" :key="member.id" :value="member.id">{{ member.displayName }}</option>
-        </select>
-      </label>
-      <CharacterPicker
-        v-else-if="needsCharacter && characters.length"
-        v-model="selectedCharacterId"
-        :characters="characters"
-        class="team-hub__picker"
-      />
+      <div v-if="needsCharacter && (selectedRunMember || characters.length > 1)" class="team-hub__context">
+        <label v-if="selectedRunMember" class="team-hub__picker team-hub__picker--run">
+          <span>Personnage de la traversée</span>
+          <select class="grimoire-target" :value="selectedRunMember.id"
+            @change="selectedCharacterId = ($event.target as HTMLSelectElement).value">
+            <option v-for="member in runParty" :key="member.id" :value="member.id">{{ member.displayName }}</option>
+          </select>
+        </label>
+        <CharacterPicker
+          v-else
+          v-model="selectedCharacterId"
+          :characters="characters"
+          class="team-hub__picker"
+        />
+        <nav v-if="activeTab === 'grimoire' && hasTestGrimoire" class="team-hub__scope-switch" aria-label="Mode du grimoire">
+          <button type="button" :aria-pressed="grimoireMode === 'permanent'" @click="grimoireMode = 'permanent'">Sorts permanents</button>
+          <button type="button" :aria-pressed="grimoireMode === 'test'" @click="grimoireMode = 'test'">Atelier de test</button>
+        </nav>
 
-      <TestGrimoire v-if="allowTestSkills && activeTab === 'grimoire' && selectedRunMember"
+        <nav v-if="activeTab === 'equipement' && selectedRunMember && selectedCharacter"
+          class="team-hub__scope-switch" aria-label="Équipement de traversée ou permanent">
+          <button type="button" :aria-pressed="equipmentMode === 'run'" @click="equipmentMode = 'run'">Tenue de traversée</button>
+          <button type="button" :aria-pressed="equipmentMode === 'permanent'" @click="equipmentMode = 'permanent'">Tenue permanente</button>
+        </nav>
+      </div>
+
+      <TestGrimoire v-if="activeTab === 'grimoire' && hasTestGrimoire && grimoireMode === 'test' && selectedRunMember"
         :key="selectedRunMember.id" :member="selectedRunMember" />
-
-      <p v-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
+      <RunEquipmentTab v-else-if="activeTab === 'equipement' && equipmentMode === 'run' && selectedRunMember && runStore.currentRun"
+        :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
+      <p v-else-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
       <RunAllyLoadout v-else-if="needsCharacter && selectedRunMember && !selectedCharacter"
         :key="selectedRunMember.id" :member="selectedRunMember"
-        :section="activeTab === 'grimoire' || activeTab === 'equipement' ? activeTab : 'statistiques'" />
+        :section="activeTab === 'grimoire' ? activeTab : 'statistiques'" />
       <p v-else-if="needsCharacter && !selectedCharacter" class="team-hub__status">Aucun personnage disponible.</p>
       <p v-else-if="activeTab === 'equipe' && !characters.length" class="team-hub__status">Aucun personnage disponible.</p>
 
@@ -137,15 +164,54 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.team-hub__context {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1.25rem;
+  padding: .8rem 1rem;
+  margin-bottom: 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+}
+.team-hub__picker--run { display: flex; align-items: center; gap: .45rem .85rem; flex-wrap: wrap; font-size: .9rem; font-weight: 650; color: var(--ink); }
 .grimoire-target {
-  font: inherit;
-  padding: .35rem .65rem;
+  width: clamp(10rem, 19vw, 16rem);
+  max-width: 100%;
+  min-height: 2.45rem;
+  font: 600 1rem/1.2 var(--font);
+  padding: .4rem .8rem;
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: .25rem;
+  border-radius: .3rem;
 }
-.team-hub__picker--run { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.team-hub__scope-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.team-hub__scope-switch button {
+  min-height: 2.45rem;
+  padding: .35rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 650 .9rem/1.2 var(--font);
+  cursor: pointer;
+}
+.team-hub__scope-switch button[aria-pressed='true'] { background: #254c3e; border-color: #254c3e; color: #fff1cd; }
+.team-hub__scope-switch button:not([aria-pressed='true']):hover { border-color: var(--mint-dim); }
+.team-hub__context :deep(.character-picker__chip) {
+  min-height: 2.45rem;
+  font: 600 .95rem/1.2 var(--font);
+  padding: .45rem .8rem;
+  border-radius: 5px;
+  background: var(--panel);
+}
 .team-hub {
   position: relative;
   min-height: 100dvh;
@@ -159,7 +225,7 @@ onMounted(async () => {
 .team-hub__content {
   position: relative;
   z-index: 2;
-  max-width: 900px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 48px 40px 96px;
 }
@@ -220,15 +286,11 @@ onMounted(async () => {
   border-color: var(--mint-dim);
 }
 
-.team-hub__picker {
-  margin-bottom: 20px;
-}
+.team-hub__picker { margin: 0; }
 
 .team-hub__status {
   margin-top: 24px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: .08em;
-  color: var(--ink-4);
+  font: .95rem/1.45 var(--font);
+  color: var(--ink-3);
 }
 </style>

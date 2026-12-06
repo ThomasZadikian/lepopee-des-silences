@@ -30,16 +30,16 @@ const emit = defineEmits<{ previous: []; next: [] }>();
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: .5rem;
   padding-top: 8px;
 }
 
 .grimoire-page-btn {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 6px 14px;
+  font: 650 .865rem/1.3 var(--font);
+  min-height: 2.25rem;
+  padding: .35rem .65rem;
+  border-radius: 5px;
   border: 1px solid var(--line-soft);
   background: transparent;
   color: var(--ink-3);
@@ -48,7 +48,7 @@ const emit = defineEmits<{ previous: []; next: [] }>();
 }
 
 .grimoire-page-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.63;
   cursor: not-allowed;
 }
 
@@ -58,8 +58,8 @@ const emit = defineEmits<{ previous: []; next: [] }>();
 }
 
 .grimoire-page-indicator {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font: .865rem/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
 </style>

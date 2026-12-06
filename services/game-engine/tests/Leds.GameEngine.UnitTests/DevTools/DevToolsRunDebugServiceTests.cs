@@ -140,6 +140,13 @@ public sealed class DevToolsRunDebugServiceTests
         var grantedItem = result.Run.InventoryItems.Should().ContainSingle().Subject;
         grantedItem.DefinitionKey.Should().Be("item.the-seuil");
         grantedItem.DisplayName.Should().Be("Thé du seuil");
+        var storedItem = run.RunItems.Should().ContainSingle().Subject;
+        storedItem.DefinitionVersion.Should().Be("1");
+        storedItem.UsageMode.Should().Be("UseAnywhere");
+        storedItem.Lifecycle.Should().Be("RuntimeRunOnly");
+        storedItem.EffectiveMaxStack.Should().Be(20);
+        storedItem.IsUsableInCombat.Should().BeTrue();
+        storedItem.IsUsableOutsideCombat.Should().BeTrue();
         grantedItem.Quantity.Should().Be(3);
     }
 

@@ -111,7 +111,7 @@ public sealed class SelectRewardCommandHandler
         {
             // Build a combat drop from structured data before applying it: descriptions can
             // contain ':', and enriching the last bag entry after merging can change another item.
-            var catalogItem = itemDefinition is not null ? CreateCatalogItem(itemDefinition, choiceId) : null;
+            var catalogItem = itemDefinition is not null ? CatalogRunItemMapper.Create(itemDefinition, quantity: 1, sourceRewardOptionId: choiceId.Value) : null;
             groundItemId = run.ApplyReward(selectedChoice, catalogItem, respectBagCapacity: true);
         }
         else
@@ -157,29 +157,6 @@ public sealed class SelectRewardCommandHandler
             RewardOfferDto.FromDomain(rewardOffer),
             groundItemId?.Value);
     }
-
-    private static RunItem CreateCatalogItem(CatalogItemDefinitionSnapshot item, RewardChoiceId choiceId)
-        => RunItem.Create(
-            item.Key, item.DisplayName, item.Description,
-            CatalogRunItemMapper.MapType(item.Category),
-            CatalogRunItemMapper.MapRarity(item.Rarity),
-            quantity: 1,
-            CatalogRunItemMapper.MapEffect(item.EffectRunType), item.EffectValue,
-            isContainer: item.IsContainer,
-            containerCapacity: item.ContainerCapacity,
-            isLiquid: item.IsLiquid,
-            definitionVersion: item.Version,
-            narrativeText: item.NarrativeText,
-            category: item.Category,
-            usageMode: item.UsageMode,
-            lifecycle: item.Lifecycle,
-            maxStack: item.MaxStack,
-            isUsableInCombat: item.IsUsableInCombat,
-            isUsableOutsideCombat: item.IsUsableOutsideCombat,
-            sourceRewardOptionId: choiceId.Value,
-            tacticalRange: item.TacticalRange,
-            tacticalAreaShape: item.TacticalAreaShape,
-            requiresLineOfSight: item.RequiresLineOfSight);
 
     private static string? ParseItemDefinitionKey(string payloadKey)
     {

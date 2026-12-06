@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useRunStore } from '../stores/runStore';
 import { statDescriptions } from '../../party/constants/statDescriptions';
-import type { RunItemDto, RunModifierDto, RunPartyMemberDto } from '../types/runTypes';
+import type { RunItemDto, RunModifierDto, RunPartyMemberDto, RunPartyMemberSkillDto } from '../types/runTypes';
 import StatTooltip from '../../../shared/components/StatTooltip.vue';
 
-defineProps<{
+const props = defineProps<{
   embedded?: boolean;
   allies: RunPartyMemberDto[] | null;
   modifiers: RunModifierDto[] | null;
@@ -13,9 +14,10 @@ defineProps<{
   canUseCaliceInfini?: boolean;
 }>();
 
-defineEmits<{ close: [] }>();
+defineEmits<{ close: []; openBesace: [] }>();
 
 const runStore = useRunStore();
+const inventoryKinds = computed(() => new Set(props.items?.map((item) => item.definitionKey || item.displayName)).size);
 
 function vitalityPct(m: RunPartyMemberDto): number {
   if (!m.maxVitality) return 0;
@@ -29,30 +31,68 @@ function vitalityColor(pct: number): string {
 }
 
 const modifierTypeLabels: Record<string, string> = {
-  AddStartingGuard:         'Garde initiale',
-  ModifyDifficultyMultiplier: 'Difficulté ×',
-  ModifyRewardPowerMultiplier: 'Puissance récompense ×',
-  ModifyAttackPower:        'Attaque',
-  ModifyDefense:            'Défense',
-  ModifySpeed:              'Vitesse',
-  ModifyInitiative:         'Initiative',
+  AddStartingGuard: 'Garde initiale', StartingGuardBonus: 'Garde initiale',
+  ModifyDifficultyMultiplier: 'Difficulté', NextCombatDifficultyMultiplier: 'Difficulté du prochain combat',
+  PermanentCombatDifficultyBonus: 'Difficulté', CombatDifficultyMultiplier: 'Difficulté des combats',
+  ModifyRewardPowerMultiplier: 'Puissance des récompenses', RewardPowerMultiplierBonus: 'Puissance des récompenses',
+  RewardPowerMultiplier: 'Puissance des récompenses', ModifyAttackPower: 'Attaque', AttackPowerBonus: 'Attaque',
+  ModifyDefense: 'Défense', DefenseBonus: 'Défense', ModifySpeed: 'Vitesse', SpeedBonus: 'Vitesse',
+  ModifyInitiative: 'Initiative', InitiativeBonus: 'Initiative', FocusBonus: 'Focus',
+  ManaBonus: 'Mana', ChargeBonus: 'Charge', DamageAmplificationBelowHpThreshold: 'Dégâts reçus à faible vitalité',
+  RoomTraversalHpDrain: 'Vitalité perdue en changeant de salle', DotDurationExtension: 'Tours de dégâts continus en plus',
+  AllyHealingBonus: 'Soins reçus par les alliés', LootChanceBonusPercent: 'Chance de butin',
+  RoomTollAmount: 'Éclats exigés à l’entrée', MaxHpReductionPercent: 'Réduction de la vitalité maximale',
+  CurrencyGainBonusPercent: 'Éclats gagnés', ItemNodeRerollCharge: 'Relance de récompense',
+};
+const plainModifierLabels: Record<string, string> = {
+  FirstHitCritical: 'Premier coup réussi garanti critique',
+  DuelDamageAsymmetry: 'Les attaques à cible unique sont renforcées ; les attaques de zone sont affaiblies',
+  TapisPropreEnabled: 'Pas d’attaque au premier tour de chaque combattant',
+  ConsumablesRestrictedInCombat: 'Consommables interdits en combat',
+  ThirdCupHealCorruptionEnabled: 'Un soin peut être altéré par la troisième tasse',
+  TurnOrderLock: 'Ordre des tours verrouillé',
+  TurnOrderReverse: 'Ordre des tours inversé',
+  AttackTypeOverride: 'Registre d’attaque modifié',
+  RoomClimate: 'Climat de la salle modifié',
+  HitCounterDoubleDamage: 'Certains coups comptés infligent des dégâts doublés',
+  MirrorCombatCopy: 'Un double de combat apparaît',
+  SuspendSevereLaws: 'Lois sévères suspendues',
+  CruelDestinyForEveryone: 'Une destinée cruelle touche les deux camps',
+  ReputationChangeDoubled: 'Variations de réputation doublées',
+  WoundHealingBlocked: 'Certains liens ne peuvent pas être réparés',
+  SilenceDuActive: 'Silence dû : coups physiques renforcés et sorts plus coûteux',
+  PostDeathBasicAttackOnly: 'Après un K.O., le prochain combattant ne peut que faire une attaque de base',
+  AbondanceExtraChoiceEnabled: 'Un choix de récompense supplémentaire',
+  PresentationsEnabled: 'Les ennemis annoncent leur première action',
+  MiroirEnabled: 'Le premier sort allié est copié par un ennemi',
+  SkillForgotten: 'Un sort reste oublié pour l’étage',
+  ForcedWeatherPlan: 'Climat imposé dans les prochaines salles',
+  UpcomingRoomNamesRevealEnabled: 'Les prochaines salles sont révélées',
 };
 
 function modifierLabel(mod: RunModifierDto): string {
-  const label = modifierTypeLabels[mod.type]
-    ?? mod.type.replace(/([A-Z])/g, ' $1').trim();
+  const plain = plainModifierLabels[mod.type];
+  if (plain) return plain;
+  const label = modifierTypeLabels[mod.type];
+  if (!label) return 'Effet actif';
   const sign = mod.value >= 0 ? '+' : '';
-  return `${label} ${sign}${mod.value}`;
+  return `${label} ${sign}${new Intl.NumberFormat('fr-FR').format(mod.value)}`;
 }
 
 function durationLabel(d: string): string {
   const map: Record<string, string> = {
-    UntilRunEnds: 'run entière',
-    Permanent:    'permanent',
-    UntilRoomEnd: 'fin de salle',
-    UntilCombatEnd: 'fin de combat',
+    UntilRunEnds: 'Traversée entière',
+    UntilFloorEnds: 'Jusqu’à la fin de l’étage',
+    Permanent: 'Permanent',
+    PermanentCandidate: 'À confirmer en fin de traversée',
+    UntilRoomEnd: 'Jusqu’à la fin de la salle',
+    UntilRoomEnds: 'Jusqu’à la fin de la salle',
+    UntilCombatEnd: 'Jusqu’à la fin du combat',
+    NextCombatOnly: 'Prochain combat',
+    NextRewardOnly: 'Prochaine récompense',
+    Immediate: 'Immédiat',
   };
-  return map[d] ?? d;
+  return map[d] ?? 'Durée non précisée';
 }
 
 function sourceLabel(s: string): string {
@@ -78,11 +118,24 @@ const temporarySlots = [
   { key: 'Grimoire', label: 'Temp. III' },
 ] as const;
 
+function visibleSkills(member: RunPartyMemberDto) {
+  return member.skills?.filter((skill) => skill.temporarySlot !== 'DevToolsReserve') ?? [];
+}
+
 function temporarySkill(
   member: RunPartyMemberDto,
   slot: typeof temporarySlots[number]['key'],
 ) {
-  return member.skills.find((skill) => skill.temporarySlot === slot);
+  return member.skills?.find((skill) => skill.temporarySlot === slot);
+}
+function temporaryLabel(slot: RunPartyMemberSkillDto['temporarySlot']): string | undefined {
+  switch (slot) {
+    case 'Temporary1': return 'Temp. I';
+    case 'Temporary2': return 'Temp. II';
+    case 'Grimoire': return 'Temp. III';
+    case 'DevTools':
+    case 'DeveloperSandbox': return 'Test';
+  }
 }
 </script>
 
@@ -98,9 +151,12 @@ function temporarySkill(
 
       <!-- ── Alliés ── -->
       <section class="party-drawer__section">
-        <h4 class="party-drawer__section-title">Alliés</h4>
+        <header class="party-drawer__section-head">
+          <h3 class="party-drawer__section-title">Alliés</h3>
+          <span v-if="allies?.length" class="party-drawer__count">{{ allies.length }}</span>
+        </header>
 
-        <template v-if="allies && allies.length">
+        <div v-if="allies && allies.length" class="party-drawer__roster">
           <article
             v-for="member in allies"
             :key="member.id"
@@ -109,21 +165,21 @@ function temporarySkill(
           >
             <div class="party-card__top">
               <div class="party-card__name">
-                <span class="party-card__displayname">{{ member.displayName }}</span>
+                <h4 class="party-card__displayname">{{ member.displayName }}</h4>
                 <span v-if="member.isDefeated" class="pd-chip pd-chip--danger">KO</span>
-                <span v-else-if="!member.isActive" class="pd-chip">Allié</span>
+                <span v-else class="pd-chip">{{ member.isActive ? 'Principal' : 'Allié' }}</span>
               </div>
 
               <div class="party-card__stats">
                 <span class="party-card__stat">
-                  <span class="party-card__stat-k">VIT</span>
+                  <span class="party-card__stat-k">Vitalité</span>
                   <span class="party-card__stat-v" :style="{ color: vitalityColor(vitalityPct(member)) }">
                     {{ member.currentVitality }} / {{ member.maxVitality }}
                   </span>
                 </span>
                 <span v-if="member.guard > 0" class="party-card__stat">
-                  <span class="party-card__stat-k">GARDE</span>
-                  <span class="party-card__stat-v" style="color: var(--mint-dim)">{{ member.guard }}</span>
+                  <span class="party-card__stat-k">Garde</span>
+                  <span class="party-card__stat-v">{{ member.guard }}</span>
                 </span>
                 <span class="party-card__stat">
                   <StatTooltip :text="statDescriptions.Mana" placement="bottom">
@@ -133,7 +189,7 @@ function temporarySkill(
                 </span>
                 <span v-if="member.charge > 0" class="party-card__stat">
                   <StatTooltip text="Jauge de combat limitée à 5, générée par les actions utiles pendant le combat." placement="bottom">
-                    <span class="party-card__stat-k">CHARGE</span>
+                    <span class="party-card__stat-k">Charge</span>
                   </StatTooltip>
                   <span class="party-card__stat-v">{{ member.charge }}</span>
                 </span>
@@ -141,7 +197,10 @@ function temporarySkill(
             </div>
 
             <!-- Vitality bar -->
-            <div class="party-card__bar-track">
+            <div class="party-card__bar-track" role="meter" :aria-label="`Vitalité : ${member.displayName}`"
+              :aria-valuemin="0" :aria-valuemax="Math.max(member.maxVitality, 1)"
+              :aria-valuenow="Math.min(Math.max(member.currentVitality, 0), Math.max(member.maxVitality, 1))"
+              :aria-valuetext="`${member.currentVitality} sur ${member.maxVitality}`">
               <div
                 class="party-card__bar-fill"
                 :style="{
@@ -151,37 +210,37 @@ function temporarySkill(
               />
             </div>
 
-            <!-- Skills -->
-            <div v-if="member.skills?.length" class="party-card__skills">
-              <span
-                v-for="skill in member.skills.filter((entry) => entry.temporarySlot !== 'DevToolsReserve')"
-                :key="skill.key"
-                class="party-card__skill"
-                :class="{ 'party-card__skill--temporary': skill.temporarySlot && skill.temporarySlot !== 'Permanent' }"
-                :title="`${skill.displayName} · ${skill.skillType} · ${skill.targetingMode}`"
-              >
-                {{ skill.displayName }}
-                <small v-if="skill.temporarySlot && skill.temporarySlot !== 'Permanent'">
-                  {{ skill.temporarySlot === 'Grimoire' ? 'Temp. III' : ['DevTools', 'DeveloperSandbox'].includes(skill.temporarySlot) ? 'Test' : skill.temporarySlot.replace('Temporary', 'Temp. ') }}
-                </small>
-              </span>
-            </div>
-            <div class="party-card__temporary-slots" aria-label="Compétences temporaires">
-              <span
-                v-for="slot in temporarySlots"
-                :key="slot.key"
-                class="party-card__temporary-slot"
-                :class="{ 'party-card__temporary-slot--filled': temporarySkill(member, slot.key) }"
-              >
-                <small>{{ slot.label }}</small>
-                {{ temporarySkill(member, slot.key)?.displayName ?? 'Libre' }}
-              </span>
-            </div>
+            <details class="party-card__loadout">
+              <summary>Sorts de combat <span>{{ visibleSkills(member).length }}</span></summary>
+              <p v-if="!visibleSkills(member).length" class="party-card__spells-empty">Aucun sort équipé.</p>
+              <div v-else class="party-card__skills">
+                <span
+                  v-for="skill in visibleSkills(member)"
+                  :key="skill.key"
+                  class="party-card__skill"
+                  :class="{ 'party-card__skill--temporary': temporaryLabel(skill.temporarySlot) }"
+                >
+                  {{ skill.displayName }}
+                  <small v-if="temporaryLabel(skill.temporarySlot)">{{ temporaryLabel(skill.temporarySlot) }}</small>
+                </span>
+              </div>
+              <div class="party-card__temporary-slots" aria-label="Compétences temporaires">
+                <span
+                  v-for="slot in temporarySlots"
+                  :key="slot.key"
+                  class="party-card__temporary-slot"
+                  :class="{ 'party-card__temporary-slot--filled': temporarySkill(member, slot.key) }"
+                >
+                  <small>{{ slot.label }}</small>
+                  {{ temporarySkill(member, slot.key)?.displayName ?? 'Libre' }}
+                </span>
+              </div>
+            </details>
           </article>
-        </template>
+        </div>
 
         <p v-else class="party-drawer__empty">
-          Données disponibles en combat uniquement.
+          Aucun allié dans la traversée.
         </p>
       </section>
 
@@ -200,7 +259,7 @@ function temporarySkill(
 
       <!-- ── Modificateurs actifs ── -->
       <section v-if="modifiers && modifiers.length" class="party-drawer__section">
-        <h4 class="party-drawer__section-title">Modificateurs actifs</h4>
+        <h3 class="party-drawer__section-title">Modificateurs actifs</h3>
         <ul class="party-drawer__list">
           <li v-for="mod in modifiers" :key="mod.id" class="party-drawer__mod">
             <span class="party-drawer__mod-label">{{ modifierLabel(mod) }}</span>
@@ -211,9 +270,16 @@ function temporarySkill(
         </ul>
       </section>
 
-      <!-- ── Objets de run ── -->
-      <section v-if="items && items.length" class="party-drawer__section">
-        <h4 class="party-drawer__section-title">Objets de run</h4>
+      <section v-if="embedded" class="party-drawer__besace" aria-label="Besace de traversée">
+        <div>
+          <h3 class="party-drawer__section-title">Besace</h3>
+          <p v-if="!inventoryKinds">Aucun objet collecté.</p>
+          <p v-else>{{ inventoryKinds }} {{ inventoryKinds === 1 ? 'type d’objet collecté' : 'types d’objets collectés' }}</p>
+        </div>
+        <button type="button" class="party-drawer__manage-btn" @click="$emit('openBesace')">Ouvrir la Besace <span aria-hidden="true">→</span></button>
+      </section>
+      <section v-else-if="items && items.length" class="party-drawer__section">
+        <h3 class="party-drawer__section-title">Objets de run</h3>
         <ul class="party-drawer__list">
           <li v-for="item in items" :key="item.id" class="party-drawer__item">
             <div class="party-drawer__item-top">
@@ -537,6 +603,68 @@ function temporarySkill(
   margin: 0;
   padding-left: 4px;
 }
+
+
+.party-drawer__section-head, .party-drawer__besace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-bottom: .45rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+.party-drawer__section-title { font: 600 1.05rem/1.3 var(--font); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.party-drawer__section-head .party-drawer__section-title,
+.party-drawer__besace .party-drawer__section-title { border: 0; padding: 0; }
+.party-drawer__count { min-width: 1.75rem; padding: .18rem .4rem; border: 1px solid var(--line); border-radius: 2rem; text-align: center; }
+.party-drawer__roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  align-items: start;
+  gap: .9rem;
+}
+.party-card {
+  min-width: 0;
+  padding: clamp(1rem, 1.8vw, 1.45rem);
+  gap: .8rem;
+  border-radius: 7px;
+}
+.party-card--defeated { opacity: 1; border-inline-start: 4px solid var(--danger-dim); }
+.party-card__top { gap: .85rem; }
+.party-card__name { flex-wrap: wrap; gap: .45rem .8rem; }
+.party-card__displayname { margin: 0; font: 400 clamp(1.45rem, 2.45vw, 2rem)/1.1 var(--font-display); color: var(--ink); }
+.party-card__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: .45rem .65rem; }
+.party-card__stat { flex-direction: column; align-items: start; gap: .1rem; }
+.party-card__stat-k, .party-card__stat-v { font-family: var(--font); text-transform: none; letter-spacing: 0; }
+.party-card__stat-k { font-size: .865rem; color: var(--ink-3); }
+.party-card__stat-v { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.party-card__bar-track { height: 7px; border-radius: 1rem; background: var(--line-soft); }
+.party-card__bar-fill { border-radius: inherit; }
+.party-card__loadout { border-top: 1px solid var(--line-soft); padding-top: .6rem; }
+.party-card__loadout summary { cursor: pointer; font-size: .875rem; font-weight: 650; color: var(--ink-2); padding-block: .2rem; }
+.party-card__loadout summary span { margin-inline-start: .4rem; color: var(--mint-dim); font-variant-numeric: tabular-nums; }
+.party-card__loadout[open] summary { margin-bottom: .7rem; }
+.party-card__spells-empty { margin: .2rem 0 .6rem; font-size: .9rem; color: var(--ink-3); }
+.party-card__skills { gap: .35rem; margin-bottom: .65rem; }
+.party-card__skill { font: 500 .875rem/1.3 var(--font); text-transform: none; letter-spacing: 0; padding: .25rem .4rem; border-radius: 4px; color: var(--ink-2); }
+.party-card__skill small, .party-card__temporary-slot small { font-size: .75rem; }
+.party-card__temporary-slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: .45rem; }
+.party-card__temporary-slot { font-size: .865rem; padding: .35rem .5rem; white-space: normal; color: var(--ink-2); }
+.pd-chip { font: 600 .78rem/1.25 var(--font); letter-spacing: 0; text-transform: none; padding: .22rem .5rem; border-radius: 1rem; }
+.party-drawer__manage-btn {
+  width: auto;
+  min-height: 2.45rem;
+  align-self: flex-start;
+  font: 650 .9rem/1.2 var(--font);
+  text-transform: none;
+  letter-spacing: 0;
+  border-radius: 5px;
+}
+.party-drawer__besace { border-bottom: 0; border-top: 1px solid var(--line-soft); padding-top: .85rem; }
+.party-drawer__besace p { margin: .2rem 0 0; font-size: .9rem; color: var(--ink-3); }
+.party-drawer__mod { flex-wrap: wrap; font-size: .95rem; }
+.party-drawer__mod-meta, .party-drawer__empty { font: .865rem/1.4 var(--font); color: var(--ink-3); }
 
 @media (prefers-reduced-motion: reduce) {
   .party-drawer { animation: none; }

@@ -12,7 +12,9 @@ export type Fighter = {
   mana?: number; maxMana?: number; guard?: number; charge?: number;
   attackRegister?: EmotionalRegisterCode;
   spellRegisters?: Readonly<Record<string, EmotionalRegisterCode>>;
+  spellRegistersByName?: Readonly<Record<string, EmotionalRegisterCode>>;
   periodicEffects?: readonly CombatantStatusEffectDto[];
+  otherEffects?: readonly CombatantStatusEffectDto[];
 };
 export type Battle = {
   fighters: Fighter[];

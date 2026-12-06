@@ -358,14 +358,15 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           </nav>
 
           <Teleport to="body">
-            <CarnetDialog v-if="selectedChapter" label="Carnet du Pèlerin" @close="closeBook">
+            <CarnetDialog v-if="selectedChapter" label="Carnet du Pèlerin"
+              :class="{ 'carnet-dialog--vestiaire': bookChapter === 'party' }" @close="closeBook">
               <nav class="carnet-tabs" aria-label="Chapitres du carnet">
                 <button v-for="(chapter, key) in chapters" :key="key" type="button"
                   :aria-current="bookChapter === key ? 'page' : undefined" @click="openChapter(key)">
                   {{ chapter.label }}
                 </button>
               </nav>
-              <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" :title="selectedChapter.title"
+              <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" :title="selectedChapter.title" :page-key="bookPage"
                 description="La traversée reste ouverte derrière le carnet.">
                 <template #index>
                   <nav aria-label="Pages du chapitre">
@@ -383,7 +384,8 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                   :modifiers="runStore.currentRun.activeModifiers ?? null"
                   :items="runStore.currentRun.inventoryItems ?? null"
                   :calice-infini-enabled="runStore.currentRun.caliceInfiniEnabled ?? false"
-                  :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false" />
+                  :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false"
+                  @open-besace="openChapter('besace')" />
                 <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true"
                   :allow-test-skills="Boolean(devToolsRunId)" />
                 <LawsPopover v-else-if="bookPage === 'laws'" embedded

@@ -14,7 +14,7 @@ public static class CombatItemHelper
     public static IReadOnlyCollection<CombatUsableItemDto> GetUsableBattleItems(Run run)
     {
         return run.RunItems
-            .Where(i => i.IsUsable && i.IsBattleItem)
+            .Where(i => i.CanConsumeInCombat)
             .Select(i => new CombatUsableItemDto(
                 i.Id.Value,
                 i.DefinitionKey,

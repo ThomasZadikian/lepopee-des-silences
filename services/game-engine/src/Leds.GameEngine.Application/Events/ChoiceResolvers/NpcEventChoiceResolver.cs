@@ -341,20 +341,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                     return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
                 }
 
-                // Category/ItemType/Rarity are free-authored strings in the catalog (not enum-backed
-                // at rest) — mapping them straight through Enum.Parse throws for almost any real
-                // catalog value (e.g. ItemType "Container"/"Potion", Rarity "Legendary"/"Unique" has
-                // no RunItemRarity equivalent). Map defensively instead of trusting an exact match.
-                run.AddRunItem(RunItem.Create(
-                    itemDef.Key, itemDef.DisplayName, itemDef.Description,
-                    CatalogRunItemMapper.MapType(itemDef.Category),
-                    CatalogRunItemMapper.MapRarity(itemDef.Rarity),
-                    quantity: offering.Amount > 0 ? offering.Amount : 1,
-                    CatalogRunItemMapper.MapEffect(itemDef.EffectRunType),
-                    effectAmount: itemDef.EffectValue,
-                    isContainer: itemDef.IsContainer,
-                    containerCapacity: itemDef.ContainerCapacity,
-                    isLiquid: itemDef.IsLiquid));
+                run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity: Math.Max(1, offering.Amount)));
                 return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
 
             default:

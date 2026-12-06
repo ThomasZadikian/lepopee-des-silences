@@ -25,13 +25,6 @@ public sealed record CombatantStatusEffectDto(
         Func<Guid, string?>? resolveCaster = null)
     {
         var ticksUntilNext = Math.Max(0L, (long)effect.NextTickAtTick - effect.CurrentTick);
-        var sources = effect.Origins.Select(origin => new CombatStatusOriginDto(
-                origin.ActionName,
-                origin.CasterName ?? (origin.CasterId is { } casterId ? resolveCaster?.Invoke(casterId) : null)))
-            .Where(origin => origin.ActionName is not null || origin.CasterName is not null)
-            .Distinct()
-            .ToArray();
-
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), "None", effect.Magnitude, effect.Stacks,
             IsMagnitudePercentOfBaseStat: false, effect.PerTickAmount,
@@ -43,8 +36,38 @@ public sealed record CombatantStatusEffectDto(
                 ? effect.TickInterval / CombatTime.TicksPerTurn : null,
             NextTickInTurns: effect.NextTickAtTick <= effect.ExpiresAtTick
                 ? (int)((ticksUntilNext + CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn) : null,
-            Sources: sources);
+            Sources: ProjectOrigins(effect.Origins, resolveCaster));
     }
+
+    public static CombatantStatusEffectDto FromNonVitalitySnapshot(
+        NonVitalityStatusSnapshot effect,
+        Func<Guid, string?>? resolveCaster = null)
+    {
+        var ticksUntilNext = Math.Max(0L, (long)effect.NextTickAtTick - effect.CurrentTick);
+        var hasCadence = effect.Kind == StatusEffectKind.GuardOverTime && effect.TickInterval > 0;
+        var sources = ProjectOrigins(effect.Origins, resolveCaster);
+
+        return new(
+            effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),
+            effect.Magnitude, effect.Stacks, effect.IsMagnitudePercentOfBaseStat, effect.PerTickAmount,
+            effect.IsPermanent ? null : Math.Max(0, effect.ExpiresAtTick - effect.CurrentTick),
+            effect.IsPermanent,
+            TickIntervalTurns: hasCadence && effect.TickInterval % CombatTime.TicksPerTurn == 0
+                ? effect.TickInterval / CombatTime.TicksPerTurn : null,
+            NextTickInTurns: hasCadence && effect.NextTickAtTick <= effect.ExpiresAtTick
+                ? (int)((ticksUntilNext + CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn) : null,
+            Sources: sources.Length > 0 ? sources : null);
+    }
+
+    private static CombatStatusOriginDto[] ProjectOrigins(
+        IReadOnlyList<CombatStatusOrigin> origins,
+        Func<Guid, string?>? resolveCaster) =>
+        origins.Select(origin => new CombatStatusOriginDto(
+                origin.ActionName,
+                origin.CasterName ?? (origin.CasterId is { } casterId ? resolveCaster?.Invoke(casterId) : null)))
+            .Where(origin => origin.ActionName is not null || origin.CasterName is not null)
+            .Distinct()
+            .ToArray();
 }
 
 public sealed record CombatStatusOriginDto(string? ActionName, string? CasterName);

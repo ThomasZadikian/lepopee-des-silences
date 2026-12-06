@@ -281,6 +281,9 @@ public sealed class RunItem
         && Quantity > 0
         && IsBattleItem;
 
+    public bool CanConsumeInCombat =>
+        IsConsumableType(Type) && Quantity > 0 && IsUsableInCombat && IsCombatEffect(EffectType);
+
     public void PlaceOnGround(Guid roomId)
     {
         if (roomId == Guid.Empty)

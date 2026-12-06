@@ -31,6 +31,7 @@ export type LiveCommand = {
   manaCost?: number;
   chargeCost?: number;
   quantity?: number;
+  register?: string | null;
   cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
   vitalitySacrifice?: number;
@@ -126,6 +127,7 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const unavailableReason = skill.unavailableReason ?? undefined;
   return {
     key: `skill:${skill.key}`, label: skill.displayName, description: description ?? skill.displayName,
+    register: skill.key === 'skill.basic.strike' ? actor.combatant.effectiveAttackRegister : skill.emotionalRegister,
     action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
       : damage ? 'strike' : 'interrupt',
     needsTarget, targetIds, targetPreviews: skill.targetPreviews,
@@ -146,14 +148,21 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   const skills = actor.combatant.skills.map(skill => skillCommand(combat, actor, skill));
   const items = combat.usableBattleItems.map((item): LiveCommand => {
     const candidates = inferredTargets(combat, item.targetingType, actor);
-    const targetIds = item.legalTargetIds ?? (item.targetingType === 'Self' ? candidates : []);
+    const targetIds = item.legalTargetIds ?? [];
+    const effect = item.effectType === 'Heal'
+      ? `Restaure ${item.effectAmount} PV`
+      : item.effectType === 'HealPercent'
+        ? `Restaure ${item.effectAmount} % des PV max.`
+        : item.displayName;
     return {
       key: `item:${item.itemId}`, label: item.displayName,
-      description: [item.effectType === 'Heal' ? `Restaure ${item.effectAmount} PV` : item.displayName, `Stock : ${item.quantity}`].join(' · '),
+      description: [effect, `Stock : ${item.quantity}`].join(' · '),
       action: targetSide(item.targetingType) === 'Enemy' ? 'strike' : 'cover',
       needsTarget: item.targetingType !== 'Self', targetIds, targetPreviews: item.targetPreviews,
       unavailableTargetIds: candidates.filter(id => id !== actor.combatant.id && !targetIds.includes(id)),
-      disabled: actor.hasActed || item.quantity <= 0 || (item.targetingType === 'Self' && !targetIds.length), quantity: item.quantity,
+      unavailableReason: item.unavailableReason ?? undefined,
+      disabled: actor.hasActed || item.quantity <= 0 || !targetIds.length || Boolean(item.unavailableReason),
+      quantity: item.quantity,
     };
   });
   const commands: LiveCommand[] = [
@@ -170,8 +179,14 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   return commands;
 }
 
+function isVitalityEffect(effect: { kind: string }) {
+  return effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime';
+}
 function periodicEffects(effects: readonly CombatantStatusEffectDto[] | undefined) {
-  return effects?.filter(effect => effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime') ?? [];
+  return effects?.filter(isVitalityEffect) ?? [];
+}
+function otherEffects(effects: readonly CombatantStatusEffectDto[] | undefined) {
+  return effects?.filter(effect => !isVitalityEffect(effect)) ?? [];
 }
 
 function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
@@ -190,7 +205,10 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         spellRegisters: Object.fromEntries(entity.skills
           .filter(skill => skill.key !== 'skill.basic.strike')
           .map(skill => [skill.key, skill.emotionalRegister])),
+        spellRegistersByName: Object.fromEntries(entity.skills
+          .map(skill => [skill.displayName, skill.key === 'skill.basic.strike' ? entity.effectiveAttackRegister : skill.emotionalRegister])),
         periodicEffects: periodicEffects(entity.statusEffects),
+        otherEffects: otherEffects(entity.statusEffects),
       };
     }),
   ).sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
@@ -253,11 +271,13 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
       const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : undefined;
       const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
       const oldConditions = matching.find(impact => impact.periodicEffectsBefore != null)?.periodicEffectsBefore;
+      const oldOthers = matching.find(impact => impact.nonVitalityEffectsBefore != null)?.nonVitalityEffectsBefore;
       const newEffectKeys = new Set(matching.flatMap(impact => impact.appliedEffects?.map(effect => effect.key) ?? []));
       const conditions = oldConditions == null
         ? unit.periodicEffects?.filter(effect => !newEffectKeys.has(effect.key))
         : periodicEffects(oldConditions);
-      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions };
+      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions,
+        otherEffects: oldOthers ?? unit.otherEffects?.filter(effect => !newEffectKeys.has(effect.key)) };
     }), end.fighters);
   return { ...end, fighters, round: 1 };
 }
@@ -270,11 +290,13 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
       .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
       ? event.rank : undefined;
-    const updatedConditions = event.impacts.filter(impact => impact.combatantId === unit.id)
-      .reverse().find(impact => impact.periodicEffectsAfter != null)?.periodicEffectsAfter;
-    if (hp === unit.hp && guard === (unit.guard ?? 0) && !rank && updatedConditions == null) return unit;
+    const matching = event.impacts.filter(impact => impact.combatantId === unit.id).reverse();
+    const updatedConditions = matching.find(impact => impact.periodicEffectsAfter != null)?.periodicEffectsAfter;
+    const updatedOthers = matching.find(impact => impact.nonVitalityEffectsAfter != null)?.nonVitalityEffectsAfter;
+    if (hp === unit.hp && guard === (unit.guard ?? 0) && !rank && updatedConditions == null && updatedOthers == null) return unit;
     return { ...unit, hp, rank: rank ?? unit.rank, guard,
-      periodicEffects: updatedConditions == null ? unit.periodicEffects : periodicEffects(updatedConditions) };
+      periodicEffects: updatedConditions == null ? unit.periodicEffects : periodicEffects(updatedConditions),
+      otherEffects: updatedOthers ?? unit.otherEffects };
   });
   // This is a playback cursor, never a gameplay actor used to decide legality.
   const cursor = fighters.findIndex(unit => unit.id === event.actorId);

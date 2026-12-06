@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Runs;
 
@@ -12,6 +13,28 @@ namespace Leds.GameEngine.Application.Catalog;
 /// </summary>
 public static class CatalogRunItemMapper
 {
+    /// <summary>Creates a run item without discarding the Catalog's usage restrictions.</summary>
+    public static RunItem Create(CatalogItemDefinitionSnapshot item, int quantity, Guid? sourceRewardOptionId = null)
+        => RunItem.Create(
+            item.Key, item.DisplayName, item.Description,
+            MapType(item.Category), MapRarity(item.Rarity), quantity,
+            MapEffect(item.EffectRunType), item.EffectValue,
+            isContainer: item.IsContainer,
+            containerCapacity: item.ContainerCapacity,
+            isLiquid: item.IsLiquid,
+            definitionVersion: item.Version,
+            narrativeText: item.NarrativeText,
+            category: item.Category,
+            usageMode: item.UsageMode,
+            lifecycle: item.Lifecycle,
+            maxStack: item.MaxStack,
+            isUsableInCombat: item.IsUsableInCombat,
+            isUsableOutsideCombat: item.IsUsableOutsideCombat,
+            sourceRewardOptionId: sourceRewardOptionId,
+            tacticalRange: item.TacticalRange,
+            tacticalAreaShape: item.TacticalAreaShape,
+            requiresLineOfSight: item.RequiresLineOfSight);
+
     /// <summary>
     /// Resolves a catalog item's runtime kind from its single authored classification
     /// field, <c>category</c> (Catalog's <c>ItemCategory</c>). Most category names are

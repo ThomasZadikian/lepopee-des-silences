@@ -61,6 +61,8 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
         class="grimoire-toggle"
         :class="{ 'grimoire-toggle--active': isEquipped }"
         :disabled="!isEquipped && disabled"
+        :aria-label="`${isEquipped ? 'Déséquiper' : 'Équiper'} : ${skill.displayName}`"
+        :aria-pressed="isEquipped"
         @click="emit('toggleEquip', skill.key)"
       >
         {{ isEquipped ? 'Équipé' : 'Équiper' }}
@@ -81,17 +83,18 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 .grimoire-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: .55rem;
+  padding: .8rem;
   border: 1px solid var(--line-soft);
   border-left: 3px solid var(--line-soft);
   background: var(--panel-2);
+  border-radius: 6px;
 }
 
 /* Sorts avec un registre émotionnel intrinsèque (voir EmotionalTypeProfileProvider)
    portent l'accent pastel de leur type en bordure gauche ET en fond très atténué . */
 .grimoire-card[style*='--type-color'] {
-  border-left-color: color-mix(in oklch, var(--type-color), transparent 35%);
+  border-left-color: color-mix(in oklch, var(--type-color), var(--ink) 28%);
   background: color-mix(in oklch, var(--type-color), var(--panel-2) 92%);
 }
 
@@ -100,12 +103,11 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 }
 
 .grimoire-card--equipped[style*='--type-color'] {
-  border-left-color: color-mix(in oklch, var(--type-color), transparent 35%);
+  border-left-color: color-mix(in oklch, var(--type-color), var(--ink) 28%);
 }
 
 .grimoire-card--locked {
-  opacity: 0.5;
-  filter: grayscale(0.6);
+  border-style: dashed;
 }
 
 .grimoire-card__head {
@@ -116,15 +118,17 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 }
 
 .grimoire-card__name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-2);
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .grimoire-chip {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 1px 6px;
+  font-family: var(--font);
+  font-size: .78rem;
+  padding: .15rem .4rem;
+  border-radius: 1rem;
   border: 1px solid var(--line-soft);
   color: var(--ink-3);
 }
@@ -140,7 +144,7 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 
 .grimoire-card__desc {
   margin: 0;
-  font-size: 12px;
+  font-size: .94rem;
   color: var(--ink-4);
   line-height: 1.4;
 }
@@ -148,7 +152,7 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
 .grimoire-effects {
   margin: 0;
   padding-left: 16px;
-  font-size: 11px;
+  font-size: .865rem;
   color: var(--ink-3);
   line-height: 1.5;
 }
@@ -157,32 +161,33 @@ const typeMeta = computed(() => registerStore.definitionOf(props.skill.emotional
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font);
+  font-size: .865rem;
   color: var(--ink-3);
 }
 
 .grimoire-lock-hint {
   margin: 0;
-  font-size: 11px;
+  font-size: .865rem;
   font-style: italic;
   color: var(--ink-4);
 }
 
 .grimoire-archetype-hint {
   margin: 0;
-  font-size: 11px;
+  font-size: .865rem;
   font-style: italic;
   color: var(--danger-dim);
 }
 
 .grimoire-toggle {
   align-self: flex-start;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 4px 10px;
+  font-family: var(--font);
+  font-size: .875rem;
+  font-weight: 650;
+  min-height: 2.25rem;
+  padding: .4rem .8rem;
+  border-radius: 4px;
   border: 1px solid var(--line-soft);
   background: transparent;
   color: var(--ink-4);
