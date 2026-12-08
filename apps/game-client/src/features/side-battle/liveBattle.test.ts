@@ -7,6 +7,7 @@ import { useTacticalCombatStore } from '../combat/stores/useTacticalCombatStore'
 import type {
   CombatUsableItemDto,
   CombatantSkillRuntimeDto,
+  CombatantStatusEffectDto,
   TacticalCombatantRuntimeDto,
   TacticalCombatEventDto,
   TacticalCombatResponse,
@@ -86,6 +87,37 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(allyIsProtected(again)).toBe(true);
     const ko = event({ targetId: 'ally1', impacts: [{ combatantId: 'ally1', vitalityDelta: 10, defeated: true, missed: false }] });
     expect(allyIsProtected(settleEvent(again, ko, snapshot))).toBe(false);
+  });
+
+  it('replays collective protection on the living party independently from rank and retains the native aura after expiration', () => {
+    const before = state();
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };
+    before.allies = [unit('ally1', 'Player', 'middle', 0), unit('ally2', 'Player', 'front', 1),
+      { ...unit('ally3', 'Player', 'back', 2), isRearProtected: true }, unit('ally4', 'Player', 'back', 3, 0)];
+    const after = { ...before, allies: before.allies.map(u => ({ ...u, isRearProtected: u.combatant.status !== 'Defeated' })) };
+    const effect: CombatantStatusEffectDto = {
+      key: 'talent.porteur.garde-collective', displayName: 'Protection arrière', kind: 'StatModifier',
+      stat: 'IncomingDamageReductionPercent', magnitude: 10, stacks: 1, perTickAmount: 0,
+      isMagnitudePercentOfBaseStat: false, ticksRemaining: 5001, isPermanent: false,
+    };
+    const start = openingSnapshot({ before, after, events: [] });
+    const protectedIds = (frame: typeof start) => frame.fighters.filter(f => f.isRearProtected).map(f => f.id);
+    expect(protectedIds(start)).toEqual(['ally3']);
+    const riposte = event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.delayed-riposte', targetId: 'e1',
+      impacts: ['ally1', 'ally2', 'ally3'].map(combatantId => ({
+        combatantId, vitalityDelta: 0, defeated: false, missed: false, nonVitalityEffectsBefore: [], nonVitalityEffectsAfter: [effect],
+      })) });
+    const collective = settleEvent(start, riposte, after);
+    expect(protectedIds(collective)).toEqual(['ally1', 'ally2', 'ally3']);
+    const ko = settleEvent(collective, event({ targetId: 'ally2', impacts: [
+      { combatantId: 'ally2', vitalityDelta: 10, defeated: true, missed: false },
+    ] }), after);
+    expect(protectedIds(ko)).toEqual(['ally1', 'ally3']);
+    const expire = settleEvent(collective, event({ kind: 'Tick',
+      impacts: ['ally1', 'ally2', 'ally3'].map(combatantId => ({
+        combatantId, vitalityDelta: 0, defeated: false, missed: false, nonVitalityEffectsAfter: [],
+      })) }), after);
+    expect(protectedIds(expire)).toEqual(['ally3']);
   });
 
   it('reads protection markers on resume separately and changes them at the corresponding impact', () => {

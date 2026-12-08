@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
+import { gardeDuration, hyperAttentiveEffectKey, solidarityGuardEffectKey } from './porteurTalentEffects';
 import { ticksToTurns } from '../combat/constants/combatTime';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
 
@@ -36,7 +37,7 @@ const statLabels: Record<string, string> = {
   CriticalChanceBonus: 'Chance de critique', DotDurationReduction: 'Réduction de durée des dégâts continus',
   DotDamageBonus: 'Dégâts continus infligés', DotDamageReduction: 'Réduction des dégâts continus reçus',
   HealingBonus: 'Soins prodigués', PhysicalDamageBonus: 'Dégâts physiques',
-  PhysicalDamageTakenPercent: 'Dégâts physiques subis',
+  PhysicalDamageTakenPercent: 'Dégâts physiques subis', IncomingDamageReductionPercent: 'Dégâts subis',
   FireDamageBonus: 'Dégâts de feu', SkillCostReductionPercent: 'Coût des sorts', FlatManaCostBonus: 'Coût en mana',
 };
 type ColorRole = 'damage' | 'heal' | 'buff' | 'debuff' | 'state';
@@ -64,6 +65,8 @@ function isPeriodic(effect: CombatantStatusEffectDto) {
   return effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime' || effect.kind === 'GuardOverTime';
 }
 function amount(effect: CombatantStatusEffectDto) {
+  if (effect.stat === 'IncomingDamageReductionPercent') return `${signed(-effect.magnitude)} %`;
+  if (effect.key === hyperAttentiveEffectKey) return `${signed(effect.magnitude)} pts`;
   if (effect.kind === 'StatModifier')
     return `${signed(effect.magnitude)}${effect.isMagnitudePercentOfBaseStat || effect.stat === 'PhysicalDamageTakenPercent' ? '%' : ''}`;
   if (!isPeriodic(effect)) return effect.stacks > 1 ? `×${effect.stacks}` : '';
@@ -82,7 +85,9 @@ function cadence(effect: CombatantStatusEffectDto) {
   return 'par application';
 }
 function timeLeft(effect: CombatantStatusEffectDto) {
-  if (effect.key === 'talent.porteur.bond.expose') return 'Jusqu’à la fin de sa prochaine activation';
+  if (effect.key === 'talent.porteur.bond.expose' || effect.key === hyperAttentiveEffectKey)
+    return 'Jusqu’à la fin de sa prochaine activation';
+  if (effect.key === solidarityGuardEffectKey) return gardeDuration(effect.ticksRemaining);
   if (effect.isPermanent) return 'Jusqu’à la fin du combat';
   if (effect.ticksRemaining == null) return null;
   const turns = ticksToTurns(effect.ticksRemaining);

@@ -68,4 +68,23 @@ describe('active periodic effects on combat frames', () => {
     expect(tip).not.toContain('PV');
   });
 
+  it('shows Hyper attentif in evasion points and Garde solidaire in reduced damage for two activations', async () => {
+    const boost: CombatantStatusEffectDto = {
+      ...poison, key: 'talent.porteur.bond.hyper-attentif', displayName: 'Hyper attentif', kind: 'StatModifier',
+      stat: 'Evasion', magnitude: 10, stacks: 1, isMagnitudePercentOfBaseStat: false, ticksRemaining: 2501,
+    };
+    const solidarity: CombatantStatusEffectDto = {
+      ...boost, key: 'talent.porteur.garde-solidaire', displayName: 'Garde solidaire',
+      stat: 'IncomingDamageReductionPercent', magnitude: 25, ticksRemaining: 5001,
+    };
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [boost, solidarity] } });
+    expect(view.findAll('button').map(button => button.text())).toEqual(['↑ +10 pts', '↑ −25 %']);
+    await view.findAll('button')[0]!.trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('Évasion : +10 pts');
+    expect(view.get('[role=tooltip]').text()).toContain('Jusqu’à la fin de sa prochaine activation');
+    await view.findAll('button')[1]!.trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('Dégâts subis : −25 %');
+    expect(view.get('[role=tooltip]').text()).toContain('2 activations restantes');
+  });
+
 });

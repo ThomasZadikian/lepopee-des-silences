@@ -40,8 +40,19 @@ const thirdRow = [
     prerequisite: 'talent-protection-arriere', path: 'M12 3v6m0 0-7 6m7-6 7 6M5 15v5m14-5v5M3 18l2 2 2-2m10 0 2 2 2-2',
     detail: 'Lorsqu’un allié sous Protection arrière subit des dégâts physiques directs, il en reçoit 75 %, le Porteur en reçoit 15 % et les 10 % restants sont annulés. Cette répartition remplace la réduction habituelle de Protection arrière pour ce coup. Les autres dégâts conservent la réduction de 10 %.' },
 ] as const;
+const fourthRow = [
+  { id: 'talent-hyper-attentif', name: 'Hyper attentif', tone: 'amber', hint: '+10 points d’évasion après Bond',
+    prerequisite: 'talent-bond', path: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z',
+    detail: 'Après Bond, le Porteur gagne 10 points d’évasion jusqu’à la fin de sa prochaine activation. Ce bonus dure aussi longtemps qu’Exposé, sans annuler ses 10 % de dégâts physiques subis en plus.' },
+  { id: 'talent-garde-collective', name: 'Garde collective', tone: 'mint', hint: 'Protection arrière pour tout le groupe',
+    prerequisite: 'talent-double-riposte', path: 'M12 3 17 6v5c0 3-5 5-5 5s-5-2-5-5V6l5-3ZM2 9v5c0 2 2 4 5 5m15-10v5c0 2-2 4-5 5m-8-8 2 2 4-4',
+    detail: 'Quand Riposte différée se déclenche, tous les membres vivants du groupe, Porteur compris, bénéficient de Protection arrière quel que soit leur rang. Chaque bénéficiaire subit 10 % de dégâts en moins pendant ses deux prochaines activations. La réduction ne se cumule pas avec celle de Protection arrière liée au rang.' },
+  { id: 'talent-garde-solidaire', name: 'Garde solidaire', tone: 'violet', hint: '−25 % de dégâts au Porteur',
+    prerequisite: 'talent-partage', path: 'M12 3 20 7v5c0 4-8 9-8 9s-8-5-8-9V7l8-4ZM8 10h8m-4-4v12m-5-3 5 3 5-3',
+    detail: 'Si le Porteur reçoit des dégâts alors qu’au moins deux autres alliés sont sous Protection arrière, il subit 25 % de dégâts en moins sur les coups suivants, pendant ses deux prochaines activations. Les dégâts absorbés par sa garde peuvent déclencher ce bonus. Le coup qui le déclenche n’est pas réduit par ce bonus. Un nouveau déclenchement renouvelle la durée sans cumuler la réduction.' },
+] as const;
 const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
-const rows = [firstRow, secondRow, thirdRow] as const;
+const rows = [firstRow, secondRow, thirdRow, fourthRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
 const openDetail = ref<Talent['id'] | 'root' | null>(null);
@@ -83,7 +94,7 @@ async function toggleDetail(id: Talent['id'] | 'root') {
 
 <template>
   <div class="talent-atlas">
-    <div class="atlas-map" aria-label="Contre-garde et ses neuf talents">
+    <div class="atlas-map" aria-label="Arbre de talents de Contre-garde">
       <div class="map-folio" aria-hidden="true">FIG. 01 <span>✦</span> CONTRE-GARDE</div>
       <svg class="map-orbit" viewBox="0 0 360 200" aria-hidden="true">
         <circle v-for="radius in [39, 67, 94, 122]" :key="radius" cx="180" cy="67" :r="radius" />

@@ -79,11 +79,13 @@ describe('DeveloperIslandPage', () => {
     await wrapper.get('[data-island-page=talents]').trigger('click');
     expect(wrapper.get('h1').text()).toBe('Talents du Porteur');
     expect(wrapper.find('select').exists()).toBe(false);
-    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(9);
+    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(12);
     expect(wrapper.findAll('[aria-label="Talents de la ligne 2"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
       .toEqual(['talent-elan', 'talent-riposte-differee', 'talent-protection-arriere']);
     expect(wrapper.findAll('[aria-label="Talents de la ligne 3"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
       .toEqual(['talent-bond', 'talent-double-riposte', 'talent-partage']);
+    expect(wrapper.findAll('[aria-label="Talents de la ligne 4"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
+      .toEqual(['talent-hyper-attentif', 'talent-garde-collective', 'talent-garde-solidaire']);
     await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
     expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
@@ -161,6 +163,29 @@ describe('DeveloperIslandPage', () => {
     await third.trigger('click');
     expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(button => button.attributes('data-talent-node')))
       .toEqual([first, previous, scenario]);
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+  });
+
+  it.each([
+    ['talent-hyper-attentif', ['talent-interposition', 'talent-elan', 'talent-bond'], 'gagne 10 points d’évasion'],
+    ['talent-garde-collective', ['talent-designation', 'talent-riposte-differee', 'talent-double-riposte'], 'pendant ses deux prochaines activations'],
+    ['talent-garde-solidaire', ['talent-repli', 'talent-protection-arriere', 'talent-partage'], '25 % de dégâts en moins sur les coups suivants'],
+  ] as const)('starts rank four talent %s with only its own branch and accurate help', async (scenario, prerequisites, rule) => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    const button = wrapper.get(`[data-talent-node=${scenario}]`);
+    const help = wrapper.get(`[data-talent-help=${scenario}]`);
+    await help.trigger('click');
+    expect(help.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.get(`[id="${help.attributes('aria-controls')}"]`).text()).toContain(rule);
+    expect(button.attributes('aria-pressed')).toBe('false');
+    await button.trigger('click');
+    expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(node => node.attributes('data-talent-node')))
+      .toEqual([...prerequisites, scenario]);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
   });

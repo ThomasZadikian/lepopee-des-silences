@@ -16,7 +16,8 @@ public static class DeveloperCombatTraining
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
         "talent-interposition", "talent-designation", "talent-repli", "talents-first-row",
         "talent-elan", "talent-riposte-differee", "talent-protection-arriere",
-        "talent-bond", "talent-double-riposte", "talent-partage"];
+        "talent-bond", "talent-double-riposte", "talent-partage",
+        "talent-hyper-attentif", "talent-garde-collective", "talent-garde-solidaire"];
 
     private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
         "developer-combat-training-neutral-v1",
@@ -47,17 +48,21 @@ public static class DeveloperCombatTraining
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
         // The reaction presets deliberately let one use of Garde absorb the
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
-        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" ? 20 : 8);
+        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
+        var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
             100, 100, 12, 6, 24, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
             8, 3, 5, basicSkills);
+        var rearAlly = scenario == "talent-garde-solidaire"
+            ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", 85, 85, 8, 3, 6, basicSkills) : null;
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
             room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: 24,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
             mana: TrainingMana, maxMana: TrainingMana,
             emotionalAffinityMatrix: TrainingAffinities, mode: RunMode.DeveloperCombatTraining);
-        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(playerId, accountName, [porteurSnapshot, companionSnapshot], now));
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(playerId, accountName,
+            rearAlly is null ? [porteurSnapshot, companionSnapshot] : [porteurSnapshot, companionSnapshot, rearAlly], now));
         run.SelectNode(node.Id.Value);
 
         var porteur = CreateAlly(porteurSnapshot, basicSkills, "Protagonist");
@@ -73,15 +78,27 @@ public static class DeveloperCombatTraining
             "talent-bond" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike,
             "talent-double-riposte" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte,
             "talent-partage" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection,
+            "talent-hyper-attentif" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan
+                | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap,
+            "talent-garde-collective" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte
+                | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.CollectiveRearProtection,
+            "talent-garde-solidaire" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection
+                | CounterGuardTalents.SharedProtection | CounterGuardTalents.SteadfastGuard,
             "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
             _ => CounterGuardTalents.None,
         };
         var enemies = CreateEnemies(scenario)
-            .Select((enemy, index) => (enemy, new SideBattlePosition(scenario == "talent-bond" ? SideBattleRank.Back : SideBattleRank.Front, index))).ToArray();
+            .Select((enemy, index) => (enemy, new SideBattlePosition(leapScenario ? SideBattleRank.Back : SideBattleRank.Front, index))).ToArray();
+        var allies = new List<(Combatant, SideBattlePosition)>
+        {
+            (porteur, new SideBattlePosition(leapScenario ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
+            (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))
+        };
+        if (rearAlly is not null)
+            allies.Add((CreateAlly(rearAlly, basicSkills, "Support"), new SideBattlePosition(SideBattleRank.Back, 2)));
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
-            [(porteur, new SideBattlePosition(scenario == "talent-bond" ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
-             (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))],
-            enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu, emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
+            allies, enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu,
+            emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
         run.StartTacticalCombat(combat);
 
         return run;
@@ -97,14 +114,14 @@ public static class DeveloperCombatTraining
     private static Combatant[] CreateEnemies(string scenario) => scenario switch
     {
         "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row"
-            or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" =>
+            or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" or "talent-hyper-attentif" or "talent-garde-solidaire" =>
         [
             Enemy("instructor", "Maître d’armes", 16,
                 CombatantSkill.Create("skill.training.instructor", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
                     0, 0, basePower: 42, tags: ["melee", "visual:sword"], category: "Physical",
                     tacticalRange: 1, emotionalRegister: "Neutral"), vitality: 200),
         ],
-        "talent-riposte-differee" =>
+        "talent-riposte-differee" or "talent-garde-collective" =>
         [
             // Mina plays between the two enemies so the player can see the mark
             // and then test that the same round's second hit can trigger it.

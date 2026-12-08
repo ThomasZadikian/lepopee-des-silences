@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
+import { collectiveGuardEffectKey, gardeDuration } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -102,9 +103,15 @@ const chosenRegister = computed(() => registers.definitionOf(selectedLive.value?
 function enemyOptionRegister(option: string) {
   return registers.definitionOf(actor.value?.spellRegistersByName?.[option]);
 }
-function fighterEffects(fighter: Fighter) {
-  return [...(fighter.periodicEffects ?? []), ...(fighter.otherEffects ?? [])];
-}
+const frameConditions = computed(() => Object.fromEntries(battle.value.fighters.map(fighter => [
+  fighter.id, [...(fighter.periodicEffects ?? []), ...(fighter.otherEffects ?? []).filter(effect => effect.key !== collectiveGuardEffectKey)],
+])));
+const collectiveGuardTips = computed(() => Object.fromEntries(battle.value.fighters.flatMap(fighter => {
+  const effect = fighter.otherEffects?.find(effect => effect.key === collectiveGuardEffectKey);
+  if (!effect) return [];
+  return [[fighter.id, ['Garde collective : −10 % de dégâts subis, quel que soit le rang.',
+    gardeDuration(effect.ticksRemaining), 'Ne se cumule pas avec la réduction de Protection arrière liée au rang.'].filter(Boolean).join(' ')]];
+})));
 
 function frameRegister(fighter: Fighter) {
   const cue = announcement.value;
@@ -655,7 +662,10 @@ onBeforeUnmount(() => {
           <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
-          <span v-if="hasRearProtectionAura(fighter)" class="ally-ward rear-protection-label">
+          <ProtectionBadge v-if="hasRearProtectionAura(fighter) && collectiveGuardTips[fighter.id]"
+            class="rear-protection-label" label="Protection arrière" :edge="tooltipSide(fighter.id)"
+            :detail="collectiveGuardTips[fighter.id]!" />
+          <span v-else-if="hasRearProtectionAura(fighter)" class="ally-ward rear-protection-label">
             <span aria-hidden="true">◇</span> Protection arrière
           </span>
           <span v-if="fighter.hp && fighter.guardianProtectedBy" class="ally-ward guardian-protection-label"
@@ -674,8 +684,8 @@ onBeforeUnmount(() => {
           <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
             class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
             detail="Ne bloque pas les dégâts. Dès l’action suivante et jusqu’à la fin du round suivant l’interception, le Porteur riposte à 50 % des dégâts normaux au premier ennemi vivant dont les dégâts retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé." />
-          <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
-            :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />
+          <BattleConditionStrip v-if="fighter.hp && frameConditions[fighter.id]?.length"
+            :effects="frameConditions[fighter.id]!" :side="tooltipSide(fighter.id)" />
         </div>
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />

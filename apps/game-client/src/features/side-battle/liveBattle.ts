@@ -15,6 +15,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
+import { collectiveGuardEffectKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, entranceDuration, motionDuration, motionContactMs } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
@@ -341,13 +342,15 @@ function redirectRank(event: TacticalCombatEventDto, id: string) {
 // During playback, apply the server's aura policy to the replayed ranks and HP,
 // not the final turn's positions while an earlier movement is still animating.
 function withReplayedRearProtection(fighters: Fighter[], combat: TacticalCombatRuntimeDto) {
-  if (!combat.counterGuard?.rearProtection) return fighters;
-  const porteur = fighters.find(unit => unit.id === combat.counterGuard?.porteurId);
+  const porteur = combat.counterGuard?.rearProtection
+    ? fighters.find(unit => unit.id === combat.counterGuard?.porteurId) : undefined;
   const position = asCombatRank(porteur?.rank);
   return fighters.map(unit => {
     const rank = asCombatRank(unit.rank);
-    const protectedNow = unit.side === 'ally' && unit.hp > 0 && Boolean(porteur && porteur.hp > 0)
-      && position !== undefined && rank !== undefined && rankDistance(rank) > rankDistance(position);
+    const collective = unit.otherEffects?.some(effect => effect.key === collectiveGuardEffectKey);
+    const behind = Boolean(porteur && porteur.hp > 0) && position !== undefined && rank !== undefined
+      && rankDistance(rank) > rankDistance(position);
+    const protectedNow = unit.side === 'ally' && unit.hp > 0 && (collective === true || behind);
     return protectedNow === Boolean(unit.isRearProtected) ? unit : { ...unit, isRearProtected: protectedNow };
   });
 }

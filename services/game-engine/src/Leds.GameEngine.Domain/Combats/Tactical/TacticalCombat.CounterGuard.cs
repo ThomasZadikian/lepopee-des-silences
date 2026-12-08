@@ -16,6 +16,9 @@ public enum CounterGuardTalents
     LeapingStrike = 64,
     DoubleRiposte = 128,
     SharedProtection = 256,
+    VigilantLeap = 512,
+    CollectiveRearProtection = 1024,
+    SteadfastGuard = 2048,
 }
 
 public sealed partial class TacticalCombat
@@ -48,17 +51,26 @@ public sealed partial class TacticalCombat
     /// <summary>Multiplier for incoming combat damage before Guard, including periodic damage.</summary>
     public decimal CounterGuardDamageMultiplier(Combatant defender)
     {
-        if (CounterGuardPorteur is not { IsDefeated: false } porteur || defender.IsDefeated)
+        if (defender.IsDefeated)
             return 1m;
 
-        if (porteur == defender)
-            return CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
-                && defender.StatusEffects.Any(effect => effect.Key == CounterGuardElanEffectKey)
-                ? .95m : 1m;
-        return IsRearProtected(defender) ? .90m : 1m;
+        var multiplier = IsRearProtected(defender) ? .90m : 1m;
+        if (CounterGuardPorteur == defender)
+        {
+            if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
+                && defender.StatusEffects.Any(effect => effect.Key == CounterGuardElanEffectKey))
+                multiplier *= .95m;
+            if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.SteadfastGuard)
+                && defender.StatusEffects.FirstOrDefault(effect => effect.Key == SteadfastGuardKey) is { } shield)
+                multiplier *= 1m - shield.Magnitude / 100m;
+        }
+        return multiplier;
     }
 
     public bool IsRearProtected(Combatant defender) =>
+        IsPositionallyRearProtected(defender) || HasCollectiveRearProtection(defender);
+
+    private bool IsPositionallyRearProtected(Combatant defender) =>
         Status == CombatStatus.Active && !defender.IsDefeated
         && CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && _allies.Contains(defender)
         && CounterGuardPorteur is { IsDefeated: false } porteur && defender != porteur
@@ -67,7 +79,7 @@ public sealed partial class TacticalCombat
     public Combatant? SharedProtectionFor(Combatant actor, Combatant defender, CombatantSkill skill) =>
         CounterGuardUpgrades.HasFlag(CounterGuardTalents.SharedProtection) && _enemies.Contains(actor)
         && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
-        && IsRearProtected(defender) ? CounterGuardPorteur : null;
+        && IsPositionallyRearProtected(defender) ? CounterGuardPorteur : null;
 
     /// <summary>Consumes the matching window after hostile damage to vitality or guard, unless the Porteur is blocked.</summary>
     public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)

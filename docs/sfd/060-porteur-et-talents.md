@@ -52,7 +52,17 @@ Chaque talent d’essai inclut les deux talents au-dessus de lui. Ces passifs n�
 | Centre · **Double riposte** | Après une riposte immédiate ou différée, si le Porteur et sa cible sont encore debout, le Porteur tente une seconde frappe à **25 %** des dégâts d’une riposte normale. C’est un impact séparé, sans nouvelle action ni autre riposte en chaîne. |
 | Droite · **Partage des dégâts** | Sur une attaque adverse physique directe contre un allié situé strictement derrière le Porteur, l’allié reçoit **75 %** des dégâts, le Porteur **15 %**, et **10 %** sont annulés. Les parts sont calculées avant la garde de chacun. Ce partage remplace la réduction de Protection arrière sur ce coup : pas de deuxième réduction de 10 %. Il inclut les coups physiques à distance et de zone, mais pas les dégâts magiques ou périodiques, qui conservent la Protection arrière habituelle. Si le coup a été entièrement détourné par Contre-garde ou la Gardienne, on applique le partage seulement au destinataire effectif s’il est couvert. |
 
-L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue et aucun autre rang n’est ajouté.
+## Quatrième ligne
+
+Chaque talent d’essai inclut les trois prérequis de sa branche. Les effets sont calculés avant la garde, sauf le déclenchement de Garde solidaire qui intervient après l’application du coup reçu.
+
+| Nœud | Effet |
+| --- | --- |
+| Gauche · **Hyper attentif** | Dès que le Porteur devient Exposé en utilisant Bond, il gagne **10 points d’esquive** selon le calcul habituel de la précision. Il conserve le malus Exposé et le bonus prend fin en même temps que celui-ci. Un nouveau Bond renouvelle les effets sans les cumuler. |
+| Centre · **Garde collective** | Quand la **Riposte différée** part, tous les membres vivants du groupe, Porteur compris, gagnent **Protection arrière** : **−10 % de dégâts subis** quel que soit leur rang jusqu’à la fin de leur deuxième activation à venir. Une unité déjà protégée par son placement ne reçoit pas une seconde réduction de 10 %. Une riposte immédiate seule ne donne pas cet effet. |
+| Droite · **Garde solidaire** | Quand le Porteur reçoit des dégâts et qu’au moins **deux autres alliés vivants** ont Protection arrière, il gagne **−25 % de dégâts subis** jusqu’à la fin de sa deuxième activation à venir. Une perte de PV ou de garde permet de déclencher l’effet, y compris via Partage des dégâts. Le coup qui active l’effet n’est pas réduit par ce nouveau bonus. Un nouveau déclenchement renouvelle la durée sans cumuler le bonus. |
+
+Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue ; la cinquième ligne n’est pas implémentée.
 
 ## Acceptation
 

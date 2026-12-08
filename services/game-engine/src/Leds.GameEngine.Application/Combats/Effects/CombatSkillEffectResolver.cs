@@ -208,6 +208,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         [
             CreateLog(logKind, $"{porteur.DisplayName} riposte contre {enemy.DisplayName}.", porteur, skill, [enemy])
         ];
+        if (skill.Key == DelayedRiposteKey)
+            combat.GrantCollectiveRearProtection();
         // Reactions bypass reach, spend no turn, and cannot start another Counter-guard.
         ResolveDamage(combat, porteur, skill, [enemy], log, [], allowCounterGuard: false, out _, damageMultiplier: multiplier);
         return (TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, skill.Key, skill.DisplayName,
@@ -625,6 +627,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     {
         riposte = null;
         int? counterGuardRedirectIndex = null;
+        var steadfastTriggered = false;
         var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
@@ -779,8 +782,12 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 {
                     var previousHp = actor.CurrentVitality;
                     var previousGuard = actor.Guard;
+                    var canBrace = hornCombat.IsEligibleForSteadfastGuard(actor);
                     actor.ApplyDamage(reflected);
-                    CollectDelayedReaction(actor, target, previousHp - actor.CurrentVitality, previousGuard - actor.Guard);
+                    var hpLost = previousHp - actor.CurrentVitality;
+                    var guardLost = previousGuard - actor.Guard;
+                    steadfastTriggered |= canBrace && (hpLost > 0 || guardLost > 0);
+                    CollectDelayedReaction(actor, target, hpLost, guardLost);
                 }
 
                 logEntries.Add(CreateLog(
@@ -794,15 +801,23 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
             var share = sharingProtector is null ? 0
                 : Math.Min(ScaleDamage(incoming, .15m), incoming - targetAmount);
-            if (share > 0 && sharingProtector is not null)
-                ApplySharedProtection(battle!, actor, target, sharingProtector, skill,
-                    ScaleDamage(share, LeapingStrikeDamageMultiplier(combat, actor, skill, sharingProtector, false)),
+            if (share > 0 && sharingProtector is not null && battle is not null)
+            {
+                var beforeShare = sharingProtector.CurrentVitality + sharingProtector.Guard;
+                var canBrace = battle.IsEligibleForSteadfastGuard(sharingProtector);
+                ApplySharedProtection(battle, actor, target, sharingProtector, skill,
+                    ScaleDamage(share, battle.CounterGuardDamageMultiplier(sharingProtector)
+                        * LeapingStrikeDamageMultiplier(combat, actor, skill, sharingProtector, false)),
                     logEntries, allyRedirects);
+                steadfastTriggered |= canBrace && beforeShare > sharingProtector.CurrentVitality + sharingProtector.Guard;
+            }
 
+            var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             target.ApplyDamage(outcome.FinalAmount);
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
+            steadfastTriggered |= targetCanBrace && (vitalityDamage > 0 || absorbed > 0);
             CollectDelayedReaction(target, actor, vitalityDamage, absorbed);
 
             target.RecordLastAttacker(actor.Id.Value);
@@ -883,6 +898,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     ally, skill, [ally]));
             }
         }
+
+        if (steadfastTriggered && combat is TacticalCombat afterHit && afterHit.CounterGuardPorteur is { } protectedPorteur)
+            afterHit.ApplySteadfastGuard(protectedPorteur);
 
         return hitTargetIds;
 

@@ -162,6 +162,25 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('uses the single rear aura and accessible badge for Garde collective, including the Porteur himself', async () => {
+    const {view, battle} = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'pilgrim'
+      ? { ...fighter, isRearProtected: true, otherEffects: [{ key: 'talent.porteur.garde-collective',
+        displayName: 'Protection arrière', kind: 'StatModifier', stat: 'IncomingDamageReductionPercent',
+        magnitude: 10, stacks: 1, isMagnitudePercentOfBaseStat: false, perTickAmount: 0,
+        ticksRemaining: 5001, isPermanent: false }] } : fighter) };
+    await flushPromises();
+    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
+    expect(view.get('.silhouette.pilgrim').attributes('data-rear-protected')).toBe('true');
+    const frame = view.get('[data-fighter-id=pilgrim]');
+    expect(frame.findAll('.rear-protection-label')).toHaveLength(1);
+    expect(frame.find('.battle-conditions').exists()).toBe(false);
+    await frame.get('.rear-protection-label button').trigger('focus');
+    expect(frame.get('[role=tooltip]').text()).toContain('Garde collective : −10 % de dégâts subis');
+    expect(frame.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    view.unmount();
+  });
+
   it('does not render a turn menu for a KO actor and offers only initiative handoff', async () => {
     const {view, battle, koHandoff} = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map((fighter, i) => i === 0 ? { ...fighter, hp: 0 } : fighter) };

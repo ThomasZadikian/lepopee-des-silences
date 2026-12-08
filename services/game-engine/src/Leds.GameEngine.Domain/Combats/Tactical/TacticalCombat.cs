@@ -239,13 +239,15 @@ public sealed partial class TacticalCombat : ICombatContext
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
+        defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
+        defeated.RemoveStatusEffect(SteadfastGuardKey);
         if (CounterGuardProtectorId == combatantId || CounterGuardProtectedId == combatantId)
             ClearCounterGuard();
         if (defeated == CounterGuardPorteur)
         {
             _counterGuardDelayedWindows.Clear();
             defeated.RemoveStatusEffect(CounterGuardElanEffectKey);
-            defeated.RemoveStatusEffect(LeapingStrikeExposureKey);
+            ClearLeapingStrikeExposure(defeated);
         }
         else
             _counterGuardDelayedWindows.RemoveAll(window => window.ProtectedId == combatantId);
@@ -321,6 +323,7 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             var completed = RequireCombatant(completedId);
             completed.AdvanceEmotionalAffinityModifiers();
+            ExpireRankFourProtection(completed);
             if (completed == CounterGuardPorteur)
             {
                 ExpireCounterGuardElan(completed);
@@ -396,7 +399,11 @@ public sealed partial class TacticalCombat : ICombatContext
         var earlierClock = statusClock - CombatTime.TicksPerTurn;
         var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
         var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
+        var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
         var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant));
+        if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
+            && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
+            ApplySteadfastGuard(combatant);
         Guid? delayedRiposteEnemyId = null;
         if (_counterGuardDelayedWindows.Count > 0)
         {
