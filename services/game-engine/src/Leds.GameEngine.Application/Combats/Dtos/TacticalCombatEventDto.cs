@@ -43,7 +43,14 @@ public sealed record TacticalImpactDto(
     IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsAfter = null,
     /// <summary>Full non-vitality list just before this impact, for reconstructing replay start.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsBefore = null);
+    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsBefore = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MaxVitalityBefore = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MaxVitalityAfter = null,
+    /// <summary>A temporary capacity grant or clamp changes HP, but is not a heal or attack.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool VitalityCapacityOnly = false);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 
@@ -113,7 +120,9 @@ public sealed record AllyRedirectDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<TacticalRankChangeDto>? RankChanges = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    int? DelayedRiposteTriggerRound = null);
+    int? DelayedRiposteTriggerRound = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsDamageCancelled = false);
 
 public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
 {

@@ -132,25 +132,45 @@ public sealed class UseTacticalSkillCommandHandler
 
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
-        var leapingStrike = targets.Count == 1 && SideBattleTargeting.IsLeapingStrike(combat, actor, skill, targets.First());
+        var leapingStrike = targets.Any(candidate => SideBattleTargeting.IsLeapingStrike(combat, actor, skill, candidate));
         var resolution = _effectResolver.Resolve(combat, actor, skill, targets);
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
 
-        var impacts = TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
-        var chargeImpacts = impacts.Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
-        TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
-        events.Add(TacticalCombatEventDto.Skill(
-            actorId,
-            actor.DisplayName,
-            skill.Key,
-            skill.DisplayName,
-            target.Value,
-            impacts,
-            visual: leapingStrike ? TacticalActionVisual.Leap
-                : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
+        if (resolution.PrimaryEvents is { } primaryEvents)
+        {
+            // Damage numbers stay attached to their own hit. Charge is still paid once
+            // per useful target, as for any single action, regardless of strike count.
+            var chargeImpacts = primaryEvents.SelectMany(cast => cast.Impacts)
+                .Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId))
+                .GroupBy(impact => impact.CombatantId)
+                .Select(group => group.Last() with
+                {
+                    VitalityDelta = group.Sum(impact => impact.VitalityDelta),
+                    Defeated = group.Any(impact => impact.Defeated),
+                }).ToArray();
+            TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
+            events.AddRange(primaryEvents);
+        }
+        else
+        {
+            var impacts = TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
+            var chargeImpacts = impacts.Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
+            TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
+            events.Add(TacticalCombatEventDto.Skill(
+                actorId,
+                actor.DisplayName,
+                skill.Key,
+                skill.DisplayName,
+                target.Value,
+                impacts,
+                visual: leapingStrike ? TacticalActionVisual.Leap
+                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
+        }
 
-        if (combat.TryConsumeMirrorTrigger(actor)
+        // The Mirror does not copy techniques conferred by the Porteur's class talents.
+        if (!Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
+            && combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
             var center = SideBattleTargeting.LegalCenters(combat, mirror, skill)

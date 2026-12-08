@@ -47,11 +47,11 @@ public sealed partial class TacticalCombat
             magnitude: percent, stat: CombatStat.IncomingDamageReductionPercent,
             sourceCombatantId: porteur.Id.Value, sourceActionName: sourceName, sourceCasterName: porteur.DisplayName));
 
-    private void ExpireRankFourProtection(Combatant member)
+    private void ExpirePorteurTurnEffects(Combatant member)
     {
         var clock = StatusClockFor(member.Id.Value);
         var expired = member.StatusEffects.Where(effect => clock >= effect.ExpiresAtTick - 1
-            && effect.Key is CollectiveRearProtectionKey or SteadfastGuardKey).ToArray();
+            && effect.Key is CollectiveRearProtectionKey or SteadfastGuardKey or FlurryEffectKey or FrenzyKey).ToArray();
         if (expired.Length == 0) return;
 
         var before = NonVitalityStatusSnapshot.Capture(member, clock);

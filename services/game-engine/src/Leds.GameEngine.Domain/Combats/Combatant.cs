@@ -6,6 +6,9 @@ namespace Leds.GameEngine.Domain.Combats;
 
 public sealed class Combatant
 {
+    public const string LastBastionStatusKey = "talent.porteur.dernier-rempart";
+    public const int LastBastionDefensePercent = 25;
+    public const int LastBastionDamageReductionPercent = 20;
     private Combatant(
         CombatantId id,
         string sourceKey,
@@ -40,7 +43,7 @@ public sealed class Combatant
             ? rarity.Trim()
             : null;
         NaturalEmotionalType = naturalEmotionalType;
-        MaxVitality = maxVitality;
+        BaseMaxVitality = maxVitality;
         CurrentVitality = currentVitality;
         Guard = guard;
         BaseGuard = baseGuard;
@@ -64,7 +67,8 @@ public sealed class Combatant
     /// <summary>Catalog rarity at encounter generation, independent of encounter tier.</summary>
     public string? Rarity { get; }
     public EmotionalType NaturalEmotionalType { get; }
-    public int MaxVitality { get; }
+    public int BaseMaxVitality { get; }
+    public int MaxVitality => BaseMaxVitality + (HasLastBastion ? LastBastionBonus(BaseMaxVitality) : 0);
     public int CurrentVitality { get; private set; }
     public int Guard { get; private set; }
 
@@ -87,7 +91,13 @@ public sealed class Combatant
 
     public void MarkActedThisCombat() => HasActedThisCombat = true;
 
-    private readonly IReadOnlyCollection<CombatantSkill> _permanentSkills;
+    private IReadOnlyCollection<CombatantSkill> _permanentSkills;
+
+    internal void IncludeCombatTalentSkill(CombatantSkill skill)
+    {
+        if (!_permanentSkills.Any(known => string.Equals(known.Key, skill.Key, StringComparison.OrdinalIgnoreCase)))
+            _permanentSkills = [.. _permanentSkills, skill];
+    }
 
     /// <summary>The combatant's own, permanently-owned skills (what persistence should
     /// save) — excludes anything temporarily granted via a SkillGrant status effect
@@ -790,7 +800,11 @@ public sealed class Combatant
             return false;
 
         if (effect.RemoveOneStack())
+        {
             _statusEffects.Remove(effect);
+            if (effect.Key == LastBastionStatusKey)
+                ClampToCurrentVitalityLimit();
+        }
 
         return true;
     }
@@ -824,8 +838,41 @@ public sealed class Combatant
         ApplyStatusEffect(status);
     }
 
-    internal void RemoveStatusEffect(string key) =>
-        _statusEffects.RemoveAll(effect => string.Equals(effect.Key, key, StringComparison.OrdinalIgnoreCase));
+    internal void RemoveStatusEffect(string key)
+    {
+        var removed = _statusEffects.RemoveAll(effect => string.Equals(effect.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (removed > 0 && string.Equals(key, LastBastionStatusKey, StringComparison.OrdinalIgnoreCase))
+            ClampToCurrentVitalityLimit();
+    }
+
+    public bool HasLastBastion => _statusEffects.Any(effect => effect.Key == LastBastionStatusKey);
+
+    internal void ApplyLastBastionStatus(CombatStatusEffect status)
+    {
+        if (IsDefeated) return;
+        var existing = _statusEffects.FindIndex(effect => effect.Key == LastBastionStatusKey);
+        if (existing >= 0)
+        {
+            // Replace the clock in place: removing the old effect would clamp
+            // health and adding another one would heal on every refresh.
+            _statusEffects[existing] = status;
+            return;
+        }
+
+        _statusEffects.Add(status);
+        var bonus = MaxVitality - BaseMaxVitality;
+        if (bonus > 0)
+            ApplyHeal(bonus);
+    }
+
+    private static int LastBastionBonus(int value) =>
+        (int)Math.Round(value * (LastBastionDefensePercent / 100m), MidpointRounding.AwayFromZero);
+
+    private void ClampToCurrentVitalityLimit()
+    {
+        var excess = CurrentVitality - MaxVitality;
+        if (excess > 0) ApplyVitalityDamage(excess);
+    }
 
     /// <summary>Rehydration only: re-attaches a persisted effect without stacking.</summary>
     public void RehydrateStatusEffect(CombatStatusEffect effect) => _statusEffects.Add(effect);
@@ -901,6 +948,8 @@ public sealed class Combatant
             if (effect.IsExpired(currentTick))
             {
                 _statusEffects.Remove(effect);
+                if (effect.Key == LastBastionStatusKey)
+                    ClampToCurrentVitalityLimit();
                 events.Add(new StatusTickEvent(
                     effect.Key, effect.DisplayName, effect.Kind, 0, true,
                     effect.StackSourceIds));
@@ -932,13 +981,15 @@ public sealed class Combatant
     // Effective stats = base snapshot + active StatModifier effects (flat and/or
     // percent-of-base; debuffs are negative).
     public int EffectiveAttackPower => Math.Max(0, EffectiveStat(CombatStat.AttackPower, BaseStatSnapshot.AttackPower));
-    public int EffectiveDefense => Math.Max(0, EffectiveStat(CombatStat.Defense, BaseStatSnapshot.Defense));
+    public int EffectiveDefense => Math.Max(0, EffectiveStat(CombatStat.Defense, BaseStatSnapshot.Defense)
+        + (HasLastBastion ? LastBastionBonus(BaseStatSnapshot.Defense) : 0));
     public int EffectiveSpeed => Math.Max(1, EffectiveStat(CombatStat.Speed, BaseStatSnapshot.Speed));
     public int EffectiveMovement => Math.Max(1, EffectiveStat(CombatStat.Movement, BaseStatSnapshot.Movement));
     public int EffectiveFocus => Math.Max(0, EffectiveStat(CombatStat.Focus, BaseStatSnapshot.Focus));
     public int EffectiveEvasion => Math.Max(0, EffectiveStat(CombatStat.Evasion, 0));
     public int EffectiveMagicAttack => Math.Max(0, EffectiveStat(CombatStat.MagicAttack, BaseStatSnapshot.MagicAttack));
-    public int EffectiveMagicDefense => Math.Max(0, EffectiveStat(CombatStat.MagicDefense, BaseStatSnapshot.MagicDefense));
+    public int EffectiveMagicDefense => Math.Max(0, EffectiveStat(CombatStat.MagicDefense, BaseStatSnapshot.MagicDefense)
+        + (HasLastBastion ? LastBastionBonus(BaseStatSnapshot.MagicDefense) : 0));
 
     // Control flags consumed by tactical action validation.
     public bool IsStunned => _statusEffects.Any(e => e.Kind == StatusEffectKind.Stun);

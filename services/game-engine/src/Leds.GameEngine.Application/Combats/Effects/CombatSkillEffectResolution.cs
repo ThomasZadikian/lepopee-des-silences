@@ -17,4 +17,5 @@ public sealed record CombatSkillEffectResolution(
     IReadOnlyCollection<CombatLogEntryDto> LogEntries,
     IReadOnlyList<AllyRedirectDto>? AllyRedirects = null,
     IReadOnlyList<TacticalImpactDto>? PrimaryImpacts = null,
-    IReadOnlyList<TacticalCombatEventDto>? FollowUpEvents = null);
+    IReadOnlyList<TacticalCombatEventDto>? FollowUpEvents = null,
+    IReadOnlyList<TacticalCombatEventDto>? PrimaryEvents = null);

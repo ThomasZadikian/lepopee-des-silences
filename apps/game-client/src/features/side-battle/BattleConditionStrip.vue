@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
-import { gardeDuration, hyperAttentiveEffectKey, solidarityGuardEffectKey } from './porteurTalentEffects';
+import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, lastBastionEffectKey, solidarityGuardEffectKey, unleashedEffectKey } from './porteurTalentEffects';
 import { ticksToTurns } from '../combat/constants/combatTime';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
 
@@ -65,6 +65,8 @@ function isPeriodic(effect: CombatantStatusEffectDto) {
   return effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime' || effect.kind === 'GuardOverTime';
 }
 function amount(effect: CombatantStatusEffectDto) {
+  if (effect.key === unleashedEffectKey) return signed(effect.magnitude * effect.stacks) + ' %';
+  if (effect.key === frenzyEffectKey) return '+25 %';
   if (effect.stat === 'IncomingDamageReductionPercent') return `${signed(-effect.magnitude)} %`;
   if (effect.key === hyperAttentiveEffectKey) return `${signed(effect.magnitude)} pts`;
   if (effect.kind === 'StatModifier')
@@ -74,6 +76,14 @@ function amount(effect: CombatantStatusEffectDto) {
   return signed(effect.kind === 'DamageOverTime' ? -size : size);
 }
 function details(effect: CombatantStatusEffectDto) {
+  if (effect.key === unleashedEffectKey) {
+    const total = effect.magnitude * effect.stacks;
+    return 'Dégâts infligés et vitesse de base : ' + signed(total) + ' % chacun (' + effect.magnitude + ' % par application).';
+  }
+  if (effect.key === lastBastionEffectKey)
+    return 'PV maximum et défenses physique et magique de base : +25 %. Dégâts subis : −20 %.';
+  if (effect.key === frenzyEffectKey)
+    return 'Dégâts infligés : +25 %. Dégâts subis : +12,5 %. Contre-garde annule le coup intercepté et double sa riposte immédiate.';
   if (effect.kind === 'StatModifier') return `${statLabels[effect.stat] ?? 'Modification de statistique'} : ${amount(effect)}`;
   if (isPeriodic(effect)) return `${amount(effect)} ${effect.kind === 'GuardOverTime' ? 'garde' : 'PV'} ${cadence(effect)}`;
   return condition(effect).label;
@@ -87,7 +97,8 @@ function cadence(effect: CombatantStatusEffectDto) {
 function timeLeft(effect: CombatantStatusEffectDto) {
   if (effect.key === 'talent.porteur.bond.expose' || effect.key === hyperAttentiveEffectKey)
     return 'Jusqu’à la fin de sa prochaine activation';
-  if (effect.key === solidarityGuardEffectKey) return gardeDuration(effect.ticksRemaining);
+  if ([solidarityGuardEffectKey, lastBastionEffectKey, frenzyEffectKey, unleashedEffectKey].includes(effect.key))
+    return gardeDuration(effect.ticksRemaining);
   if (effect.isPermanent) return 'Jusqu’à la fin du combat';
   if (effect.ticksRemaining == null) return null;
   const turns = ticksToTurns(effect.ticksRemaining);

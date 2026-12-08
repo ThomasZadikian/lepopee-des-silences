@@ -25,7 +25,10 @@ public sealed partial class TacticalCombat : ICombatContext
         IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null,
         IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsAfter = null,
         IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsBefore = null,
-        Guid? DelayedRiposteEnemyId = null);
+        Guid? DelayedRiposteEnemyId = null,
+        int? MaxVitalityBefore = null,
+        int? MaxVitalityAfter = null,
+        int VitalityCapacityDelta = 0);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -241,6 +244,9 @@ public sealed partial class TacticalCombat : ICombatContext
         var defeated = RequireCombatant(combatantId);
         defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
         defeated.RemoveStatusEffect(SteadfastGuardKey);
+        defeated.RemoveStatusEffect(FlurryEffectKey);
+        defeated.RemoveStatusEffect(Combatant.LastBastionStatusKey);
+        defeated.RemoveStatusEffect(FrenzyKey);
         if (CounterGuardProtectorId == combatantId || CounterGuardProtectedId == combatantId)
             ClearCounterGuard();
         if (defeated == CounterGuardPorteur)
@@ -323,11 +329,13 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             var completed = RequireCombatant(completedId);
             completed.AdvanceEmotionalAffinityModifiers();
-            ExpireRankFourProtection(completed);
+            AdvanceFullOwnerTurnCooldowns(completedId);
+            ExpirePorteurTurnEffects(completed);
             if (completed == CounterGuardPorteur)
             {
                 ExpireCounterGuardElan(completed);
                 ExpireLeapingStrikeExposure(completed);
+                ExpireLastBastion(completed);
             }
         }
 
@@ -383,7 +391,7 @@ public sealed partial class TacticalCombat : ICombatContext
         CurrentTick++;
 
         foreach (var key in _skillCooldowns.Keys
-                     .Where(key => key.CombatantId == combatantId)
+                     .Where(key => key.CombatantId == combatantId && !UsesFullOwnerTurnCooldown(key.SkillKey))
                      .ToArray())
         {
             var remaining = _skillCooldowns[key] - 1;
@@ -658,7 +666,8 @@ public sealed partial class TacticalCombat : ICombatContext
             StringComparison.OrdinalIgnoreCase);
 
         if (usedSkill is { Cooldown: > 0 })
-            _skillCooldowns[(combatantId, usedSkill.Key)] = usedSkill.Cooldown;
+            _skillCooldowns[(combatantId, usedSkill.Key)] = usedSkill.Cooldown
+                + (UsesFullOwnerTurnCooldown(usedSkill.Key) ? 1 : 0);
     }
 
     /// <summary>Proximity along the two opposing formations, independent of visual slots.</summary>
@@ -863,6 +872,7 @@ public sealed partial class TacticalCombat : ICombatContext
             AllySupportGranted = allySupportGranted,
             CounterGuardUpgrades = counterGuardTalents,
         };
+        combat.GrantPorteurCombatTalentSkills();
         combat.BeginActiveActivation();
         return combat;
     }
@@ -968,6 +978,8 @@ public sealed partial class TacticalCombat : ICombatContext
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,
         };
+
+        combat.GrantPorteurCombatTalentSkills();
 
         combat._counterGuardDelayedWindows.AddRange((counterGuardDelayedWindows ?? [])
             .Where(window => window.TriggerRound >= roundNumber && window.TriggerRound - roundNumber <= 1

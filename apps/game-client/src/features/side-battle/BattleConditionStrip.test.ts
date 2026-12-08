@@ -87,4 +87,28 @@ describe('active periodic effects on combat frames', () => {
     expect(view.get('[role=tooltip]').text()).toContain('2 activations restantes');
   });
 
+  it('describes the real cumulative Déchaîné effects, both Frénésie multipliers and all of Dernier rempart', async () => {
+    const buff: CombatantStatusEffectDto = {
+      ...poison, key: 'talent.porteur.dechaine', displayName: 'Déchaîné', kind: 'StatModifier',
+      stat: 'Speed', magnitude: 2, stacks: 3, isMagnitudePercentOfBaseStat: true, ticksRemaining: 5001,
+    };
+    const frenzy: CombatantStatusEffectDto = {
+      ...buff, key: 'talent.porteur.frenesie', displayName: 'En frénésie', stat: 'None', magnitude: 25, stacks: 1,
+    };
+    const rempart: CombatantStatusEffectDto = {
+      ...buff, key: 'talent.porteur.dernier-rempart', displayName: 'Dernier rempart',
+      stat: 'IncomingDamageReductionPercent', magnitude: 20, stacks: 1, ticksRemaining: 12501,
+    };
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [buff, frenzy, rempart] } });
+    expect(view.findAll('button').map(button => button.text())).toEqual(['↑ +6 %', '↑ +25 %', '↑ −20 %']);
+    await view.findAll('button')[0]!.trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('Dégâts infligés et vitesse de base : +6 % chacun (2 % par application)');
+    await view.findAll('button')[1]!.trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('Dégâts subis : +12,5 %');
+    expect(view.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    await view.findAll('button')[2]!.trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('PV maximum et défenses physique et magique de base : +25 %');
+    expect(view.get('[role=tooltip]').text()).toContain('5 activations restantes');
+  });
+
 });

@@ -250,6 +250,10 @@ export type TacticalImpactDto = {
   combatantId: string;
   /** Vitalité perdue ; négative pour un soin. */
   vitalityDelta: number;
+  /** A temporary status raised or restored the maximum PV alongside this delta. */
+  maxVitalityBefore?: number | null;
+  maxVitalityAfter?: number | null;
+  vitalityCapacityOnly?: boolean;
   defeated: boolean;
   /**
    * Le coup est parti mais n'a pas touché. Sans ce drapeau, une esquive est indistinguable
@@ -287,7 +291,7 @@ export type TacticalImpactDto = {
  */
 /** Presentation only; the engine's declared attack profile never changes the damage rules. */
 export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
-  | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic';
+  | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic';
 
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
@@ -303,6 +307,7 @@ export type TacticalCombatEventDto = {
   delayedRiposteProtectedId?: string | null;
   allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null;
     delayedRiposteTriggerRound?: number | null;
+    isDamageCancelled?: boolean;
     rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null }[] | null;
   skillKey: string | null;
   skillName: string | null;

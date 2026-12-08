@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
+import { frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}` | 'talents-first-row'>;
 const model = defineModel<TalentPreset | null>({ required: true });
@@ -51,17 +52,38 @@ const fourthRow = [
     prerequisite: 'talent-partage', path: 'M12 3 20 7v5c0 4-8 9-8 9s-8-5-8-9V7l8-4ZM8 10h8m-4-4v12m-5-3 5 3 5-3',
     detail: 'Si le Porteur reçoit des dégâts alors qu’au moins deux autres alliés sont sous Protection arrière, il subit 25 % de dégâts en moins sur les coups suivants, pendant ses deux prochaines activations. Les dégâts absorbés par sa garde peuvent déclencher ce bonus. Le coup qui le déclenche n’est pas réduit par ce bonus. Un nouveau déclenchement renouvelle la durée sans cumuler la réduction.' },
 ] as const;
+const fifthRow = [
+  { id: 'talent-bond-rang', name: 'Bond de rang', tone: 'amber', hint: 'Technique de zone · Tous les rangs',
+    prerequisite: 'talent-hyper-attentif', path: 'M2 17c5-9 10-10 18-11m-5-3 5 3-3 5M6 17h15m-4-3v6',
+    detail: porteurAdvancedSkillDetails[rankWideBondSkillKey] },
+  { id: 'talent-rafale', name: 'Rafale', tone: 'mint', hint: 'Trois frappes · Déchaîné',
+    prerequisite: 'talent-garde-collective', path: 'M3 9l8-5M4 15 18 5M8 20 21 9m-4 0h4v4',
+    detail: porteurAdvancedSkillDetails[rafaleSkillKey] },
+  { id: 'talent-dernier-rempart', name: 'Dernier rempart', tone: 'violet', hint: 'PV et défenses · Réduction des dégâts',
+    prerequisite: 'talent-garde-solidaire', path: 'M4 10V4h4v3h3V4h3v3h3V4h3v6l-2 2v8H6v-8Zm5 10v-4h6v4',
+    detail: porteurAdvancedSkillDetails[lastBastionSkillKey] },
+] as const;
+const capstone = {
+  id: 'talent-frenesie', name: 'Frénésie',
+  hint: 'Contre-garde annule le coup · Riposte immédiate doublée',
+  path: 'M12 2c1 5 6 7 6 12 0 4-2 7-6 7s-7-2-7-6c0-3 2-5 4-7 0 3 1 4 2 4 3-2 3-6 1-10Z',
+  detail: porteurAdvancedSkillDetails[frenzySkillKey],
+} as const;
 const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
-const rows = [firstRow, secondRow, thirdRow, fourthRow] as const;
+const rows = [firstRow, secondRow, thirdRow, fourthRow, fifthRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
-const openDetail = ref<Talent['id'] | 'root' | null>(null);
+type DetailId = Talent['id'] | typeof capstone.id | 'root';
+const openDetail = ref<DetailId | null>(null);
+const capstoneTrial = computed(() => model.value === capstone.id);
 const selected = computed(() => rows.flat().find(branch => branch.id === model.value));
 const all = computed(() => model.value === 'talents-first-row');
-const title = computed(() => all.value ? 'Les trois talents de la ligne 1' : selected.value?.name ?? 'Contre-garde seule');
+const title = computed(() => capstoneTrial.value ? capstone.name
+  : all.value ? 'Les trois talents de la ligne 1' : selected.value?.name ?? 'Contre-garde seule');
 
 const included = computed(() => {
   const ids = new Set<Talent['id']>();
+  if (capstoneTrial.value) return new Set(rows.flat().map(talent => talent.id));
   if (all.value) firstRow.forEach(talent => ids.add(talent.id));
   for (let talent: Talent | undefined = selected.value; talent && !ids.has(talent.id);) {
     ids.add(talent.id);
@@ -79,11 +101,11 @@ function choose(preset: TalentPreset | null) {
   model.value = preset;
 }
 
-function detailId(id: Talent['id'] | 'root') {
+function detailId(id: DetailId) {
   return `${detailNamespace}-${id}`;
 }
 
-async function toggleDetail(id: Talent['id'] | 'root') {
+async function toggleDetail(id: DetailId) {
   openDetail.value = openDetail.value === id ? null : id;
   if (openDetail.value === id) {
     await nextTick();
@@ -136,13 +158,33 @@ async function toggleDetail(id: Talent['id'] | 'root') {
           <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }}</p>
         </div>
       </div>
+      <div class="capstone" role="group" aria-label="Talent final commun">
+        <svg class="branch-links capstone-links" viewBox="0 0 600 57" preserveAspectRatio="none" aria-hidden="true">
+          <path :class="{ lit: capstoneTrial }" class="tone-amber" d="M100 0v9q0 12 18 12h164q18 0 18 16v20" />
+          <path :class="{ lit: capstoneTrial }" class="tone-mint" d="M300 0v57" />
+          <path :class="{ lit: capstoneTrial }" class="tone-violet" d="M500 0v9q0 12-18 12H318q-18 0-18 16v20" />
+        </svg>
+        <div class="branch-card capstone-card tone-scarlet" :class="{ included: capstoneTrial }">
+          <button type="button" class="branch-node" :data-talent-node="capstone.id" :disabled="disabled"
+            :aria-pressed="capstoneTrial" @click="choose(capstone.id)">
+            <span class="branch-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="capstone.path" /></svg></span>
+            <strong>{{ capstone.name }}</strong>
+            <span class="branch-hint">{{ capstone.hint }}</span>
+          </button>
+          <button type="button" class="node-help" :aria-label="'Description : ' + capstone.name"
+            :aria-controls="detailId(capstone.id)" :aria-expanded="openDetail === capstone.id" :data-talent-help="capstone.id"
+            @click="toggleDetail(capstone.id)">?</button>
+          <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }}</p>
+        </div>
+      </div>
     </div>
 
     <div class="atlas-reading">
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
+        <p v-if="capstoneTrial">Cet essai active les trois branches et leur talent final commun.</p>
+        <p v-else-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>
       <div class="atlas-presets" role="group" aria-label="Configurations rapides">
         <button type="button" :disabled="disabled" :aria-pressed="model === null"
@@ -181,6 +223,10 @@ async function toggleDetail(id: Talent['id'] | 'root') {
 .tone-amber { --branch: #f1c57e; }
 .tone-mint { --branch: #a7e5cd; }
 .tone-violet { --branch: #e0c3f5; }
+.tone-scarlet { --branch: #ffb99f; }
+.capstone { position: relative; display: grid; justify-items: center; padding-top: 37px; }
+.capstone-card { inline-size: min(390px, calc(100% - 14px)); }
+.capstone-card .branch-node { padding-inline: 25px; }
 .constellation-next { padding-top: 21px; align-items: start; }
 .constellation-next .branch-card { min-block-size: 104px; }
 .branch-card { min-width: 0; position: relative; display: flex; flex-direction: column; border-radius: 8px;

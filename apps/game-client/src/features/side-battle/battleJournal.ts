@@ -30,7 +30,9 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
   const target = targetId ? name(targetId) : undefined;
   const actor = name(event.actorId) ?? event.actorName;
   const redirectText = (redirect: NonNullable<TacticalCombatEventDto['allyRedirects']>[number]) =>
-    redirect.kind === 'CounterGuard'
+    redirect.isDamageCancelled
+      ? 'Frénésie : le coup destiné à ' + (name(redirect.protectedId) ?? 'l’allié') + ' est annulé'
+      : redirect.kind === 'CounterGuard'
       ? `${name(redirect.protectorId) ?? 'Le Porteur'} intercepte le coup destiné à ${name(redirect.protectedId) ?? 'l’allié'}`
       : `La Gardienne détourne le coup initialement destiné à ${name(redirect.protectedId) ?? 'l’allié'}`;
   return {
@@ -47,8 +49,8 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       for (const redirect of event.allyRedirects ?? [])
         if (redirect.protectorId === impact.combatantId)
           add(redirectText(redirect));
-      if (impact.vitalityDelta > 0) add(`−${impact.vitalityDelta} PV`, 'damage');
-      if (impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
+      if (!impact.vitalityCapacityOnly && impact.vitalityDelta > 0) add(`−${impact.vitalityDelta} PV`, 'damage');
+      if (!impact.vitalityCapacityOnly && impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
       if (impact.guardAbsorbed) add(`${impact.guardAbsorbed} absorbés par la garde`, 'guard');
       if (impact.guardGranted) add(`+${impact.guardGranted} garde`, 'guard');
       if (impact.missed) add('Raté');

@@ -17,7 +17,15 @@ public static class DeveloperCombatTraining
         "talent-interposition", "talent-designation", "talent-repli", "talents-first-row",
         "talent-elan", "talent-riposte-differee", "talent-protection-arriere",
         "talent-bond", "talent-double-riposte", "talent-partage",
-        "talent-hyper-attentif", "talent-garde-collective", "talent-garde-solidaire"];
+        "talent-hyper-attentif", "talent-garde-collective", "talent-garde-solidaire",
+        "talent-bond-rang", "talent-rafale", "talent-dernier-rempart", "talent-frenesie"];
+
+    private const CounterGuardTalents LeapBranch = CounterGuardTalents.Interposition | CounterGuardTalents.Elan
+        | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap;
+    private const CounterGuardTalents ReactionBranch = CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte
+        | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.CollectiveRearProtection;
+    private const CounterGuardTalents DefenseBranch = CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection
+        | CounterGuardTalents.SharedProtection | CounterGuardTalents.SteadfastGuard;
 
     private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
         "developer-combat-training-neutral-v1",
@@ -48,16 +56,18 @@ public static class DeveloperCombatTraining
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
         // The reaction presets deliberately let one use of Garde absorb the
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
-        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
+        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" or "talent-frenesie" ? 20 : 8);
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
+        // The Rafale fixture shows the first +2% as a visible integer speed point.
+        var porteurSpeed = scenario == "talent-rafale" ? 50 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
-            100, 100, 12, 6, 24, basicSkills);
+            100, 100, 12, 6, porteurSpeed, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
             8, 3, 5, basicSkills);
-        var rearAlly = scenario == "talent-garde-solidaire"
+        var rearAlly = scenario is "talent-garde-solidaire" or "talent-dernier-rempart" or "talent-frenesie"
             ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", 85, 85, 8, 3, 6, basicSkills) : null;
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
-            room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: 24,
+            room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: porteurSpeed,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
             mana: TrainingMana, maxMana: TrainingMana,
             emotionalAffinityMatrix: TrainingAffinities, mode: RunMode.DeveloperCombatTraining);
@@ -78,20 +88,25 @@ public static class DeveloperCombatTraining
             "talent-bond" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike,
             "talent-double-riposte" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte,
             "talent-partage" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection,
-            "talent-hyper-attentif" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan
-                | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap,
-            "talent-garde-collective" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte
-                | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.CollectiveRearProtection,
-            "talent-garde-solidaire" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection
-                | CounterGuardTalents.SharedProtection | CounterGuardTalents.SteadfastGuard,
+            "talent-hyper-attentif" => LeapBranch,
+            "talent-garde-collective" => ReactionBranch,
+            "talent-garde-solidaire" => DefenseBranch,
+            "talent-bond-rang" => LeapBranch | CounterGuardTalents.RankWideLeap,
+            "talent-rafale" => ReactionBranch | CounterGuardTalents.Flurry,
+            "talent-dernier-rempart" => DefenseBranch | CounterGuardTalents.LastBastion,
+            "talent-frenesie" => LeapBranch | ReactionBranch | DefenseBranch | CounterGuardTalents.RankWideLeap
+                | CounterGuardTalents.Flurry | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
             _ => CounterGuardTalents.None,
         };
         var enemies = CreateEnemies(scenario)
-            .Select((enemy, index) => (enemy, new SideBattlePosition(leapScenario ? SideBattleRank.Back : SideBattleRank.Front, index))).ToArray();
+            .Select((enemy, index) => (enemy, new SideBattlePosition(
+                leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
+                index))).ToArray();
         var allies = new List<(Combatant, SideBattlePosition)>
         {
-            (porteur, new SideBattlePosition(leapScenario ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
+            (porteur, new SideBattlePosition(scenario == "talent-bond-rang" ? SideBattleRank.Back
+                : leapScenario ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
             (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))
         };
         if (rearAlly is not null)
@@ -114,7 +129,7 @@ public static class DeveloperCombatTraining
     private static Combatant[] CreateEnemies(string scenario) => scenario switch
     {
         "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row"
-            or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" or "talent-hyper-attentif" or "talent-garde-solidaire" =>
+            or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" or "talent-hyper-attentif" or "talent-garde-solidaire" or "talent-dernier-rempart" =>
         [
             Enemy("instructor", "Maître d’armes", 16,
                 CombatantSkill.Create("skill.training.instructor", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
@@ -130,7 +145,13 @@ public static class DeveloperCombatTraining
             Enemy("mage", "Mage d’essai", 3,
                 Attack("skill.training.staff", "Onde magique", "staff", magic: true), vitality: 200),
         ],
-        "talent-double-riposte" =>
+        "talent-bond-rang" =>
+        [
+            Enemy("rank-1", "Cible de ligne A", 15, Attack("skill.training.rank-1", "Frappe d’essai", "sword"), vitality: 200),
+            Enemy("rank-2", "Cible de ligne B", 14, Attack("skill.training.rank-2", "Frappe d’essai", "claw"), vitality: 200),
+            Enemy("rank-3", "Cible d’avant", 13, Attack("skill.training.rank-3", "Frappe d’essai", "fist"), vitality: 200),
+        ],
+        "talent-double-riposte" or "talent-rafale" or "talent-frenesie" =>
         [
             // Keep the intended ally wounded but alive after his second hit,
             // even after the Porteur has had a chance to counter the first one.

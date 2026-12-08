@@ -3,7 +3,7 @@ import type { BattleAction, BattlePose, CombatMotion } from './battle';
 export const actionDuration = 640;
 const leapDuration = 1440;
 export function motionDuration(motion?: CombatMotion) {
-  return motion === 'leap' ? leapDuration : actionDuration;
+  return motion === 'leap' ? leapDuration : motion === 'flurry' ? 350 : actionDuration;
 }
 export function motionContactMs(motion?: CombatMotion) {
   return Math.round(motionDuration(motion) * .54);
@@ -198,6 +198,7 @@ const profiles: Record<CombatMotion, Profile> = {
   fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
   claw:       { thrust: .81, sweep: 1.07, hand: .22, lift: .23, tilt: .18, contact: .79, timing: clawSweep },
   sword:      { thrust: .81, sweep: 1.28, hand: .15, lift: .11, tilt: .17, contact: 1 },
+  flurry:     { thrust: .66, sweep: 1.38, hand: .18, lift: .10, tilt: .15, contact: .96, timing: snap },
   dagger:     { thrust: .52, sweep: .57, hand: .39, lift: .06, tilt: .22, contact: .68, timing: flick },
   spear:      { thrust: 1.14, sweep: .23, hand: .52, lift: .05, tilt: .14, contact: 1.06, timing: snap },
   greatsword: { thrust: .64, sweep: 1.58, hand: .07, lift: .28, tilt: .26, contact: 1.20, timing: heavy },

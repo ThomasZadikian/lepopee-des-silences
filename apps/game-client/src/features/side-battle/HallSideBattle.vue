@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
-import { collectiveGuardEffectKey, gardeDuration } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, gardeDuration, rankWideBondSkillKey } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -308,6 +308,12 @@ const inspectedEnemy = computed(() =>
 const canInspect = computed(() => !targeting.value && !live.busy.value && !verdict.value && !entering.value);
 const activeStageTarget = computed(() => targeting.value
   ? pointerTarget.value ?? keyboardTarget.value : null);
+const bondRankTargets = computed(() => {
+  if (selectedLive.value?.key !== 'skill:' + rankWideBondSkillKey) return new Set<string>();
+  const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
+  return subject ? new Set(availableTargets.value.filter(fighter => fighter.side === 'enemy'
+    && fighter.rank === subject.rank && fighter.hp > 0).map(fighter => fighter.id)) : new Set<string>();
+});
 const stageHighlight = computed(() => {
   const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
   return subject ? { id: subject.id, side: subject.side } : null;
@@ -624,7 +630,8 @@ onBeforeUnmount(() => {
         <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id)].filter(Boolean).join(' · ')"
-          :data-stage-target="fighter.id" :data-side="fighter.side" :class="{ aiming: activeStageTarget === fighter.id }"
+          :data-stage-target="fighter.id" :data-side="fighter.side" :data-bond-rank="bondRankTargets.has(fighter.id) || undefined"
+          :class="{ aiming: activeStageTarget === fighter.id }"
           :style="targetStyle(fighter.id)" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
           @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
           <span class="target-marker" aria-hidden="true">{{ fighter.side === 'ally' ? '+' : '⌖' }}</span>
@@ -644,7 +651,7 @@ onBeforeUnmount(() => {
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`, '--fighter-register': frameRegister(fighter)?.color }">
-          <span v-if="hovered === fighter.id && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
+          <span v-if="(hovered === fighter.id || bondRankTargets.has(fighter.id)) && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
             {{ targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id) }}
           </span>
@@ -966,6 +973,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   box-shadow:0 0 0 1px #0e233cbb, 0 0 9px color-mix(in srgb,var(--wash) 55%,transparent);
 }
 .stage-target[data-side='ally'] { --zone:#c5ffd0; --wash:#39c979 }
+.stage-target[data-bond-rank] { --zone:#ffe1a3; --wash:#dfa859; border-style:solid }
 .stage-target:is(:hover,.aiming,:focus-visible) {
   border-style:solid; border-color:var(--zone); outline:1px solid var(--zone); outline-offset:3px;
   background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--wash) 26%,transparent),transparent 77%);

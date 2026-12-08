@@ -19,6 +19,10 @@ public enum CounterGuardTalents
     VigilantLeap = 512,
     CollectiveRearProtection = 1024,
     SteadfastGuard = 2048,
+    RankWideLeap = 4096,
+    Flurry = 8192,
+    LastBastion = 16384,
+    Frenzy = 32768,
 }
 
 public sealed partial class TacticalCombat
@@ -40,7 +44,7 @@ public sealed partial class TacticalCombat
     public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound, int FirstEligibleTick = 0);
     public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
     public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position,
-        int? DelayedRiposteTriggerRound = null);
+        int? DelayedRiposteTriggerRound = null, bool DamageCancelled = false);
 
     private void ClearCounterGuard()
     {
@@ -55,6 +59,10 @@ public sealed partial class TacticalCombat
             return 1m;
 
         var multiplier = IsRearProtected(defender) ? .90m : 1m;
+        if (defender.HasLastBastion)
+            multiplier *= 1m - Combatant.LastBastionDamageReductionPercent / 100m;
+        if (HasFrenzy(defender))
+            multiplier *= 1.125m;
         if (CounterGuardPorteur == defender)
         {
             if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
@@ -227,6 +235,6 @@ public sealed partial class TacticalCombat
         }
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
             ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
-        return new(protector, focused, position, expiryRound);
+        return new(protector, focused, position, expiryRound, DamageCancelled: HasFrenzy(protector));
     }
 }

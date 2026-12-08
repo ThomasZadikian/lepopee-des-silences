@@ -565,6 +565,66 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
   });
 
+  it('replays the capacity increase and expiry of Dernier rempart without losing the HP delta', () => {
+    const before = state();
+    before.allies[0]!.combatant.maxVitality = before.allies[0]!.combatant.currentVitality = 100;
+    const gain = event({
+      actorId: 'ally1', skillKey: 'skill.porteur.dernier-rempart', targetId: 'ally1',
+      impacts: [{ combatantId: 'ally1', vitalityDelta: -25, missed: false, defeated: false, vitalityCapacityOnly: true,
+        maxVitalityBefore: 100, maxVitalityAfter: 125 }],
+    });
+    const restore = event({
+      kind: 'Tick', actorId: 'ally1', skillKey: null, targetId: 'ally1',
+      impacts: [{ combatantId: 'ally1', vitalityDelta: 25, missed: false, defeated: false, vitalityCapacityOnly: true,
+        maxVitalityBefore: 125, maxVitalityAfter: 100 }],
+    });
+    const after = { ...before, allies: [{ ...before.allies[0]!, combatant: {
+      ...before.allies[0]!.combatant, maxVitality: 125, currentVitality: 125,
+    } }] };
+    const getHero = (snap: ReturnType<typeof openingSnapshot>) => snap.fighters.find(fighter => fighter.id === 'ally1');
+    const withoutBefore = openingSnapshot({ after, events: [gain] });
+    expect(getHero(withoutBefore)).toMatchObject({ hp: 100, maxHp: 100 });
+    const buffed = settleEvent(withoutBefore, gain, after);
+    expect(getHero(buffed)).toMatchObject({ hp: 125, maxHp: 125 });
+    expect(getHero(settleEvent(buffed, restore, before))).toMatchObject({ hp: 100, maxHp: 100 });
+    expect(getHero(openingSnapshot({ after: before, events: [restore] }))).toMatchObject({ hp: 125, maxHp: 125 });
+  });
+
+  it.each([true, false])('replays the three Rafale strikes one by one with motion %s', async motion => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state(), after = state();
+    const key = 'skill.porteur.rafale';
+    before.allies[0]!.combatant.skills = [{ ...attack, key, displayName: 'Rafale', cooldown: 1 }];
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 4);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [1, 2, 3].map(damage =>
+      event({ actorId: 'ally1', skillKey: key, skillName: 'Rafale', visual: 'sword', targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: damage, defeated: false, missed: false }] }))));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    await ui.apply('skill:' + key, 'e1');
+    expect(ui.poseCue.value?.motion).toBe('flurry');
+    const lead = motionContactMs('flurry');
+    const dwell = motion ? motionDuration('flurry') - lead : 450;
+    for (const [index, hp] of [9, 7, 4].entries()) {
+      if (index > 0) await vi.advanceTimersByTimeAsync(dwell);
+      await vi.advanceTimersByTimeAsync(lead);
+      expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(hp);
+      expect(ui.journal.value.filter(entry => entry.action === 'Rafale')).toHaveLength(index + 1);
+    }
+  });
+
+  it('adds the active Frénésie rules to Contre-garde instead of hiding them in the talent tree', () => {
+    const combat = state();
+    combat.counterGuard = { porteurId: 'ally1', active: false, available: true };
+    combat.allies[0]!.combatant.statusEffects = [{
+      key: 'talent.porteur.frenesie', displayName: 'En frénésie', kind: 'StatModifier', stat: 'AttackPower',
+      magnitude: 25, stacks: 1, perTickAmount: 0, ticksRemaining: 5001, isPermanent: false, isMagnitudePercentOfBaseStat: true,
+    }];
+    expect(liveCommands(combat).find(command => command.key === 'counter-guard')?.description)
+      .toContain('le coup intercepté est entièrement annulé');
+  });
+
   it('casts map-wide and self skills at the actor without arming a false single target', async () => {
     const store = useTacticalCombatStore();
     const before = state();

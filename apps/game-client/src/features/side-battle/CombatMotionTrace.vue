@@ -17,6 +17,7 @@ const tracery = {
   fist: { color: '#ffe6ad', paths: ['M-19 0h8M11 0h8M0-19v8M0 11v8M-13-13l5 5m16 16l5 5m0-26l-5 5M-8 8l-5 5', 'M-8-3 0-8l8 5-2 8-7 4-6-4Z'] },
   claw: { color: '#ffb2a1', paths: ['M-19-2Q-8-14 3-16T19-13M-18 7Q-5-7 6-7l13 3M-14 16Q-2 3 12 3l8 4'] },
   sword: { color: '#ffe6ba', paths: ['M-20 14Q-2 8 19-17Q10 10-20 14Z', 'M-19 17Q4 17 20-10'] },
+  flurry: { color: '#bff4da', paths: ['M-19 14Q-2 8 19-17Q10 10-19 14Z', 'M-16 17Q4 17 20-10M-19 7q8-1 16-9'] },
   dagger: { color: '#ffdbb4', paths: ['M-17 10Q-3 7 11-11Q4 8-17 10Z', 'M-11-8Q3-2 17 13Q-1 6-11-8Z'] },
   spear: { color: '#bdf4e6', paths: ['M-22 0h41m-9-5 10 5-10 5', 'M-15-6h17M-17 6h16'] },
   greatsword: { color: '#fff2c7', paths: ['M-22 12Q-15-17 21-15Q3-10-10 4Z', 'M-22 17Q-5 13 13-9', 'M-14 19Q4 18 19-2'] },

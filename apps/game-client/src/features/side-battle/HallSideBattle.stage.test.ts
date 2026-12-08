@@ -29,11 +29,11 @@ const enemy = (id: string, name: string) => ({
   },
 }) satisfies TacticalCombatantRuntimeDto;
 
-function sceneFixture() {
+function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   mock.live.mockReturnValue({
-    battle, commands: shallowRef([atk, heal]), busy: ref(false), entranceStartedAt: ref(null),
+    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]),
     apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
     koHandoff, skipKnockedOut: mock.skip,
@@ -78,6 +78,26 @@ describe('ciblage et inspection directement dans la scène', () => {
     expect(view.get('.silhouette.watcher').classes()).toContain('target-hover');
     await watch.trigger('click');
     expect(mock.apply).toHaveBeenLastCalledWith('skill:skill.basic.strike', 'watcher', false);
+    await flushPromises();
+    view.unmount();
+  });
+
+  it('shows all legal members of the selected Bond rank, not other ranks', async () => {
+    const bond: LiveCommand = { ...atk, key: 'skill:skill.porteur.bond', label: 'Bond',
+      unavailableTargetIds: [], targetIds: ['watcher', 'clay', 'mask'],
+      targetPreviews: ['watcher', 'clay', 'mask'].map(targetId => ({
+        targetId, kind: 'Damage', amount: 4, isLeapingStrike: true,
+      })) };
+    const {view, battle} = sceneFixture([atk, bond]);
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'clay' ? { ...fighter, rank: 'back' } : fighter) };
+    await view.get('[data-action-page=spells]').trigger('click');
+    await view.get('[data-action-key="skill:skill.porteur.bond"]').trigger('click');
+    await view.get('[data-stage-target=watcher]').trigger('pointerenter');
+    expect(view.findAll('[data-bond-rank]').map(el => el.attributes('data-stage-target'))).toEqual(['watcher', 'clay']);
+    expect(view.findAll('.target-glance')).toHaveLength(2);
+    await view.get('[data-stage-target=mask]').trigger('click');
+    expect(mock.apply).toHaveBeenLastCalledWith('skill:skill.porteur.bond', 'mask', false);
     await flushPromises();
     view.unmount();
   });

@@ -12,7 +12,7 @@ using Leds.GameEngine.Domain.Common;
 
 namespace Leds.GameEngine.Application.Combats.Effects;
 
-public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
+public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolver
 {
     private sealed record ResourcePayment(int VitalityCost, bool IsLethal);
     private readonly ICombatantTypeProfileProvider _typeProfileProvider;
@@ -47,6 +47,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             throw new DomainException("At least one target is required to resolve a skill effect.");
         }
 
+        if (combat is TacticalCombat flurry && flurry.IsPorteurFlurry(actor, skill) && targets.Count == 1)
+            return ResolvePorteurFlurry(flurry, actor, skill, targets.First());
+
         var logEntries = new List<CombatLogEntryDto>();
         var possibleRiposte = combat is TacticalCombat guarded && ResolveEffectType(skill) == "Damage"
             && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy && targets.Count == 1
@@ -65,8 +68,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var payment = ConsumeResources(combat, actor, skill);
         if (payment.IsLethal)
             skill = skill.WithPowerMultiplier(1.5);
-        if (combat is TacticalCombat leapBattle && targets.Count == 1
-            && SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, targets.First()))
+        if (combat is TacticalCombat leapBattle
+            && targets.Any(target => SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, target)))
             leapBattle.ApplyLeapingStrikeExposure(actor);
 
         // Gates AppliesToActor status effects (e.g. a self-buff on hit) and, per-target,
@@ -85,8 +88,19 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
+            case "Frenzy" when combat is TacticalCombat frenzyCombat:
+                frenzyCombat.ApplyFrenzy(actor);
+                logEntries.Add(CreateLog("FrenzyActivated", $"{actor.DisplayName} entre en Frénésie.", actor, skill, [actor]));
+                break;
+
             case "Guard":
                 ResolveGuard(actor, skill, targets, logEntries);
+                break;
+
+            case "LastBastion" when combat is TacticalCombat bastionBattle:
+                bastionBattle.ApplyLastBastion(actor);
+                logEntries.Add(CreateLog("EffectApplied", $"{actor.DisplayName} active Dernier rempart.",
+                    actor, skill, [actor]));
                 break;
 
             case "Weaken":
@@ -158,7 +172,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             {
                 primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
                 var reaction = ResolveRipostes(tactical, porteur, actor, CounterGuardRiposte, "CounterGuardRiposte",
-                    riposte.Focused ? 1.05m : 1m);
+                    (riposte.Focused ? 1.05m : 1m) * (riposte.DamageCancelled ? 2m : 1m),
+                    doubleImmediateFollowUp: riposte.DamageCancelled);
                 followUp.AddRange(reaction.Events);
                 logEntries.AddRange(reaction.Log);
             }
@@ -189,13 +204,14 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     }
 
     private (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log) ResolveRipostes(
-        TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier)
+        TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier,
+        bool doubleImmediateFollowUp = false)
     {
         var first = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier);
         if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || !porteur.CanPerformRiposte)
             return ([first.Event], first.Log);
 
-        var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", .25m);
+        var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", doubleImmediateFollowUp ? .50m : .25m);
         return ([first.Event, second.Event], [.. first.Log, .. second.Log]);
     }
 
@@ -362,7 +378,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         foreach (var target in targets)
         {
-            if (target.IsDefeated || target.Id == actor.Id || target.Skills.Count == 0)
+            if (target.IsDefeated || target.Id == actor.Id)
+                continue;
+            var copyable = target.Skills.Where(known => !TacticalCombat.IsPorteurTalentSkill(known.Key)).ToArray();
+            if (copyable.Length == 0)
                 continue;
 
             actor.ApplyStatusEffect(CombatStatusEffect.Create(
@@ -371,7 +390,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 kind: StatusEffectKind.SkillGrant,
                 currentTick: combat.CurrentTick,
                 durationTicks: durationTicks,
-                grantedSkills: target.Skills));
+                grantedSkills: copyable));
 
             logEntries.Add(CreateLog(
                 "StatusApplied",
@@ -578,7 +597,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             : 1.0;
 
         var magnitude = spec.Kind == StatusEffectKind.DamageOverTime
-            ? Math.Max(1, (int)Math.Round(spec.Magnitude * statMultiplier * bonusMultiplier, MidpointRounding.AwayFromZero))
+            ? Math.Max(1, (int)Math.Round(spec.Magnitude * statMultiplier * bonusMultiplier
+                * (double)(FrenzyOutgoingDamageMultiplier(combat, caster) * TacticalCombat.FlurryOutgoingDamageMultiplier(caster)),
+                MidpointRounding.AwayFromZero))
             : spec.Magnitude;
 
         // "Loi de la Marée Haute" (law.maree-haute, Pluie violacée): "+1 dégât par tour à
@@ -623,7 +644,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         bool allowCounterGuard,
         out TacticalCombat.CounterGuardReaction? riposte,
         decimal damageMultiplier = 1m,
-        List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null)
+        List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null,
+        int strikeIndex = 0,
+        double? variationOverride = null)
     {
         riposte = null;
         int? counterGuardRedirectIndex = null;
@@ -641,9 +664,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         {
             var target = intendedTarget;
             var focused = false;
+            var damageCancelled = false;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
                 actor.HitChanceBonusPercent - target.EffectiveEvasion);
-            var hitRoll = DeterministicCombatRoll.UnitInterval(BuildHitSeed(combat, actor, target, skill));
+            var hitRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
 
             if (hitRoll >= hitChance)
             {
@@ -674,15 +698,20 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 counterGuardRedirectIndex = allyRedirects.Count;
                 allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard",
                     reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null,
-                    DelayedRiposteTriggerRound: reaction.DelayedRiposteTriggerRound));
+                    DelayedRiposteTriggerRound: reaction.DelayedRiposteTriggerRound,
+                    IsDamageCancelled: reaction.DamageCancelled));
                 logEntries.Add(CreateLog("CounterGuardIntercepted",
-                    $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
+                    reaction.DamageCancelled
+                        ? $"{porteur.DisplayName} annule le coup destiné à {target.DisplayName} grâce à Frénésie."
+                        : $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
                     porteur, skill, [target, porteur]));
                 target = porteur;
+                damageCancelled = reaction.DamageCancelled;
                 if (TacticalCombat.IsCounterGuardMelee(skill)) riposte = reaction;
             }
 
-            hitTargetIds.Add(target.Id.Value);
+            if (!damageCancelled)
+                hitTargetIds.Add(target.Id.Value);
 
             // "Loi du Treizième Coup": every 13th landed hit (all sides combined) deals
             // double damage. Registered here, right as the hit is confirmed to land.
@@ -692,13 +721,15 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             // side, whoever lands it) is forced to critical. Combat-scoped, not
             // combatant-scoped — consumed the moment ANY hit lands, at most once.
             var isFirstHitCritical = combat.TryConsumeFirstHitCritical();
+            if (damageCancelled)
+                continue;
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
-            var critRoll = DeterministicCombatRoll.UnitInterval(BuildCritSeed(combat, actor, target, skill));
+            var critRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildCritSeed(combat, actor, target, skill), strikeIndex));
             var basePower = ResolveDamagePower(combat, actor, target, skill,
-                combat is TacticalCombat
+                variationOverride ?? (combat is TacticalCombat
                     ? DeterministicCombatRoll.UnitInterval(BuildVariationSeed(combat, actor, target, skill))
-                    : 0.5);
+                    : 0.5));
 
             var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
@@ -734,7 +765,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
             var multiplier = (focused ? .95m : damageMultiplier)
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
-                * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard);
+                * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
+                * FrenzyOutgoingDamageMultiplier(combat, actor)
+                * TacticalCombat.FlurryOutgoingDamageMultiplier(actor);
             var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
@@ -1032,12 +1065,16 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         ICombatantTypeProfileProvider typeProfileProvider, ICombatContext combat, Combatant actor, CombatantSkill skill)
     {
         if (combat is TacticalCombat tactical
-            && string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+                || SideBattleTargeting.IsDedicatedBond(skill))
             && tactical.HasNeutralBasicAttack(actor))
             return EmotionalType.Neutral;
 
         return typeProfileProvider.ResolveAttackType(actor, skill);
     }
+
+    private static decimal FrenzyOutgoingDamageMultiplier(ICombatContext combat, Combatant actor) =>
+        combat is TacticalCombat tactical && tactical.HasFrenzy(actor) ? 1.25m : 1m;
 
     private static decimal LeapingStrikeDamageMultiplier(
         ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant target, bool allowLeapingStrike = true)
@@ -1069,6 +1106,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             return new(target.Id.Value, "Heal", Math.Clamp(healing, 0, target.MaxVitality - target.CurrentVitality));
         }
 
+        if (combat.IsPorteurFlurry(actor, skill))
+            return PreviewPorteurFlurry(combat, actor, skill, target);
+
         var attackType = ResolveSkillAttackType(PreviewTypeProfile, combat, actor, skill);
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
         // Normal landed hit at the middle of the variation band. No hit/crit/variation
@@ -1081,7 +1121,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
         var amount = ScaleDamage(outcome.FinalAmount, (sharing ? 1m : combat.CounterGuardDamageMultiplier(target))
-            * LeapingStrikeDamageMultiplier(combat, actor, skill, target));
+            * LeapingStrikeDamageMultiplier(combat, actor, skill, target)
+            * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor));
         if (sharing)
             amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)
@@ -1102,10 +1143,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         && combat.HasEquipmentBehavior(target.Id.Value, "reflect-first-melee-hit");
 
     private static DamageOutcome ApplyLowVitalityAmplification(
-        ICombatContext combat, Combatant target, DamageOutcome outcome)
+        ICombatContext combat, Combatant target, DamageOutcome outcome, int? predictedVitality = null)
     {
         if (combat.LowHpDamageAmplificationEnabled && outcome.FinalAmount > 0
-            && target.CurrentVitality * 100 < target.MaxVitality * CombatRules.LowHpDamageAmplificationThresholdPercent)
+            && (predictedVitality ?? target.CurrentVitality) * 100 < target.MaxVitality * CombatRules.LowHpDamageAmplificationThresholdPercent)
         {
             outcome = outcome with
             {
@@ -1272,6 +1313,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         logEntries.Add(CreateLog(type, message, actor, skill, [target]));
     }
+
+    private static string StrikeSeed(string seed, int strikeIndex) =>
+        strikeIndex == 0 ? seed : FormattableString.Invariant($"{seed}|strike:{strikeIndex}");
 
     private static string BuildCritSeed(ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill)
     {

@@ -65,3 +65,21 @@ it('attributes a Contre-garde interception to the Porteur rather than the Gardie
     { text: '−4 PV', tone: 'damage' },
   ] }]);
 });
+
+it('reports a frenzy cancellation without calling it a wound, heal or ordinary Guard absorption', () => {
+  const entry = journalEvent({ ...sample, allyRedirects: [{
+    protectedId: 'center', protectorId: 'zone', kind: 'CounterGuard', isDamageCancelled: true,
+  }] }, fighters, 'Vague', 'zone');
+  expect(entry.results).toEqual([{ target: 'Veilleur 2', effects: [
+    { text: 'Frénésie : le coup destiné à Veilleur 1 est annulé', tone: 'note' },
+  ] }]);
+});
+
+it('does not misrepresent temporary HP capacity changes as healing or damage', () => {
+  const entry = journalEvent({ ...sample, impacts: [{
+    combatantId: 'center', vitalityDelta: -25, defeated: false, missed: false,
+    maxVitalityBefore: 100, maxVitalityAfter: 125, vitalityCapacityOnly: true,
+    appliedEffects: [{ key: 'rempart', name: 'Dernier rempart', kind: 'StatModifier' }],
+  }] }, fighters, 'Dernier rempart', 'center');
+  expect(entry.results[0]?.effects).toEqual([{ text: 'Effet : Dernier rempart', tone: 'note' }]);
+});

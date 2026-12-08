@@ -30,7 +30,7 @@ public static class CombatPersistenceMapper
             Side = combatant.Side.ToString(),
             Archetype = combatant.Archetype,
             NaturalEmotionalRegister = combatant.NaturalEmotionalType.ToString(),
-            MaxVitality = combatant.MaxVitality,
+            MaxVitality = combatant.BaseMaxVitality,
             CurrentVitality = combatant.CurrentVitality,
             Guard = combatant.Guard,
             BaseGuard = combatant.BaseGuard,

@@ -16,7 +16,8 @@ public static class TacticalImpactRecorder
     public sealed record Snapshot(Guid CombatantId, int Vitality, bool WasDefeated, int Guard,
         IReadOnlyDictionary<string, (int Stacks, int ExpiresAt)>? Statuses = null,
         IReadOnlyList<PeriodicStatusSnapshot>? Periodic = null,
-        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitality = null);
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitality = null,
+        int? MaxVitality = null);
 
     public static IReadOnlyList<Snapshot> Capture(
         IEnumerable<Combatant> targets, bool includeStateEffects = false, TacticalFight? combat = null) =>
@@ -25,7 +26,8 @@ public static class TacticalImpactRecorder
                 ? t.StatusEffects.ToDictionary(e => e.Key, e => (e.Stacks, e.ExpiresAtTick), StringComparer.OrdinalIgnoreCase)
                 : null,
             combat is null ? null : PeriodicStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
-            combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value))))];
+            combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
+            t.MaxVitality))];
 
     /// <summary>Type de ligne de journal émis par le noyau de résolution sur un jet raté.</summary>
     private const string MissLogType = "AttackMissed";
@@ -81,6 +83,7 @@ public static class TacticalImpactRecorder
 
             var delta = snapshot.Vitality - target.CurrentVitality;
             var newlyDefeated = target.IsDefeated && !snapshot.WasDefeated;
+            var maxChanged = snapshot.MaxVitality.HasValue && snapshot.MaxVitality.Value != target.MaxVitality;
             // The Guard ledger only ever goes down from a hit (it's restored to base at the
             // start of a round, never mid-resolution) — anything it lost this diff is exactly
             // what it kept off the vitality total below.
@@ -111,7 +114,7 @@ public static class TacticalImpactRecorder
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
             if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune"
-                && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged)
+                && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
                 continue;
 
             impacts.Add(new TacticalImpactDto(
@@ -120,7 +123,10 @@ public static class TacticalImpactRecorder
                 PeriodicEffectsAfter: periodicChanged ? Project(periodicAfter, combat!) : null,
                 PeriodicEffectsBefore: periodicChanged ? Project(snapshot.Periodic, combat!) : null,
                 NonVitalityEffectsAfter: nonVitalityChanged ? ProjectNonVitality(nonVitalityAfter, combat!) : null,
-                NonVitalityEffectsBefore: nonVitalityChanged ? ProjectNonVitality(snapshot.NonVitality, combat!) : null));
+                NonVitalityEffectsBefore: nonVitalityChanged ? ProjectNonVitality(snapshot.NonVitality, combat!) : null,
+                MaxVitalityBefore: maxChanged ? snapshot.MaxVitality : null,
+                MaxVitalityAfter: maxChanged ? target.MaxVitality : null,
+                VitalityCapacityOnly: maxChanged && !newlyDefeated));
         }
 
         return impacts;
@@ -178,9 +184,12 @@ public static class TacticalImpactRecorder
                 var nonVitalityBefore = ProjectNonVitality(activation.NonVitalityEffectsBefore, combat);
                 if (impacts.Length == 0)
                 {
-                    impacts = [new TacticalImpactDto(activation.CombatantId, 0, false,
+                    impacts = [new TacticalImpactDto(activation.CombatantId, activation.VitalityCapacityDelta, false,
                         PeriodicEffectsAfter: after, PeriodicEffectsBefore: before,
-                        NonVitalityEffectsAfter: nonVitalityAfter, NonVitalityEffectsBefore: nonVitalityBefore)];
+                        NonVitalityEffectsAfter: nonVitalityAfter, NonVitalityEffectsBefore: nonVitalityBefore,
+                        MaxVitalityBefore: activation.MaxVitalityBefore,
+                        MaxVitalityAfter: activation.MaxVitalityAfter,
+                        VitalityCapacityOnly: activation.MaxVitalityBefore.HasValue)];
                 }
                 else
                 {

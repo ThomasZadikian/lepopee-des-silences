@@ -62,7 +62,20 @@ Chaque talent d’essai inclut les trois prérequis de sa branche. Les effets so
 | Centre · **Garde collective** | Quand la **Riposte différée** part, tous les membres vivants du groupe, Porteur compris, gagnent **Protection arrière** : **−10 % de dégâts subis** quel que soit leur rang jusqu’à la fin de leur deuxième activation à venir. Une unité déjà protégée par son placement ne reçoit pas une seconde réduction de 10 %. Une riposte immédiate seule ne donne pas cet effet. |
 | Droite · **Garde solidaire** | Quand le Porteur reçoit des dégâts et qu’au moins **deux autres alliés vivants** ont Protection arrière, il gagne **−25 % de dégâts subis** jusqu’à la fin de sa deuxième activation à venir. Une perte de PV ou de garde permet de déclencher l’effet, y compris via Partage des dégâts. Le coup qui active l’effet n’est pas réduit par ce nouveau bonus. Un nouveau déclenchement renouvelle la durée sans cumuler le bonus. |
 
-Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue ; la cinquième ligne n’est pas implémentée.
+Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue.
+
+## Cinquième ligne et talent final
+
+Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun ; son préréglage d’essai donne accès à l’arbre entier, sans définir le déblocage permanent.
+
+| Nœud | Effet |
+| --- | --- |
+| Gauche · **Bond de rang** | **Bond** devient une technique distincte de l’attaque de base : depuis n’importe quel rang allié, cible n’importe quel rang ennemi et frappe chaque ennemi vivant de ce rang à **75 %** des dégâts normaux. Le Porteur reprend sa place, devient Exposé et reçoit Hyper attentif. L’attaque de base retrouve sa portée normale. |
+| Centre · **Rafale** | Jusqu’à **trois frappes rapides** au corps à corps contre le même ennemi, avec un résultat séparé par frappe. Chacune part de **75 % du haut de la plage de dégâts normale**, avant critique et autres modificateurs habituels. La séquence s’arrête si la cible ou le Porteur est K.O., sans changer de cible. Chaque lancement applique une charge de **Déchaîné** (**+2 %** de dégâts infligés et **+2 %** de vitesse de base par charge, maximum cinq selon la règle des statuts). Les charges durent deux activations du Porteur et un nouveau lancement renouvelle leur durée. **Un tour entier de recharge.** |
+| Droite · **Dernier rempart** | **+25 %** aux PV maximum et aux défenses physique et magique de base ; **−20 %** de dégâts subis, pendant cinq activations du Porteur. Au premier lancement, les PV actuels augmentent du même montant que le maximum. Relancer pendant l’effet renouvelle sa durée sans rendre ces PV à nouveau. À la fin, les PV excédant le maximum normal sont retirés sans être affichés comme une attaque. |
+| Commun · **Frénésie** | **+25 %** de dégâts infligés et **+12,5 %** de dégâts subis pendant deux activations du Porteur. Tant que l’effet est actif, **Contre-garde annule le coup intercepté** : ni l’allié ni le Porteur n’encaissent ce coup, et ses dégâts ne sont pas renvoyés. La riposte qui suit immédiatement l’interception au corps à corps est **doublée**, ainsi que sa seconde frappe si Double riposte est active. Une attaque distante admissible est annulée sans riposte immédiate ; magie, zones et coups manqués conservent leurs exclusions d’interception. **Cinq tours entiers de recharge.** |
+
+Les délais de recharge de Rafale et Frénésie bloquent les activations suivantes du Porteur, pas les tours des autres combattants. Les techniques conférées par les talents ne peuvent pas être empruntées par la copie de sorts ni reproduites par le Miroir.
 
 ## Acceptation
 

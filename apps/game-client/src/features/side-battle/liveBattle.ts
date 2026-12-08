@@ -15,7 +15,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, entranceDuration, motionDuration, motionContactMs } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
@@ -63,6 +63,7 @@ const enemyMenuMs = 600;
 const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
 const impactGapMs = 160;
+const rapidFeedbackMs = 450;
 const counterGuardKey = 'skill.porteur.counter-guard';
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
 const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
@@ -93,7 +94,8 @@ const skillEffects: Record<CombatantSkillRuntimeDto['skillType'], string> = {
 };
 
 function catalogDescription(combat: TacticalCombatRuntimeDto, key: string) {
-  return combat.skillDescriptions?.[key.toLowerCase()]?.trim() || undefined;
+  const knownKey = key.toLowerCase();
+  return porteurAdvancedSkillDetails[knownKey] || combat.skillDescriptions?.[knownKey]?.trim() || undefined;
 }
 
 function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaCost = skill.manaCost, remainingCooldown = 0) {
@@ -101,7 +103,7 @@ function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaC
   const mechanical = [
     kind,
     skill.skillType === 'Damage' ? skill.category === 'Physical' ? 'Physique' : 'Magique' : '',
-    skill.basePower > 0 ? `Puissance de base : ${skill.basePower}` : '',
+    skill.basePower > 0 && !porteurAdvancedSkillDetails[skill.key] ? `Puissance de base : ${skill.basePower}` : '',
     skill.tacticalAreaShape !== 'Single' ? rankAreaLabel(skill.tacticalAreaShape) : '',
     manaCost > 0 ? `${manaCost} mana` : '',
     skill.chargeCost > 0 ? `${skill.chargeCost} charge` : '',
@@ -114,6 +116,7 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
   if (key === counterGuardKey) return counterGuardDescription;
+  if (porteurAdvancedSkillDetails[key]) return porteurAdvancedSkillDetails[key];
   if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de sa prochaine activation.';
   if (key === secondRiposteKey) return 'Après une riposte, le Porteur frappe une seconde fois la même cible à 25 % des dégâts normaux si elle est encore en vie.';
   if (key === delayedRiposteKey) return delayedRiposteDescription;
@@ -137,7 +140,9 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const cooldown = actor.skillCooldowns[skill.key] ?? 0;
   const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
   const damage = skill.skillType === 'Damage';
-  const description = describeSkill(skill, catalogDescription(combat, skill.key), manaCost, cooldown);
+  const authored = catalogDescription(combat, skill.key);
+  const description = porteurAdvancedSkillDetails[skill.key] && cooldown === 0 && manaCost === 0 && skill.chargeCost === 0
+    ? authored : describeSkill(skill, authored, manaCost, cooldown);
   const unavailableReason = skill.unavailableReason ?? undefined;
   return {
     key: `skill:${skill.key}`, label: skill.displayName, description: description ?? skill.displayName,
@@ -194,6 +199,8 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       targeted
         ? 'Protège uniquement l’allié choisi contre le premier coup physique monocible avant ton prochain tour. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte. Riposte seulement au corps à corps si tu restes debout.'
         : counterGuardDescription,
+      actor.combatant.statusEffects?.some(effect => effect.key === frenzyEffectKey)
+        && 'En frénésie : le coup intercepté est entièrement annulé et la riposte immédiate inflige le double de ses dégâts habituels.',
       guard.interposition && 'Interposition : le Porteur prend le rang de l’allié protégé.',
       guard.retreat && 'Repli couvert : l’allié protégé recule d’un rang après l’impact.',
       guard.elan && 'Après un changement de rang : +10 % de vitesse de base et −5 % de dégâts subis jusqu’à la fin du prochain tour du Porteur.',
@@ -300,8 +307,10 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
   }
   for (const impact of event.impacts) {
     const entry = feedbackFor(impact.combatantId);
-    entry.damage += Math.max(0, impact.vitalityDelta);
-    entry.heal += Math.max(0, -impact.vitalityDelta);
+    if (!impact.vitalityCapacityOnly) {
+      entry.damage += Math.max(0, impact.vitalityDelta);
+      entry.heal += Math.max(0, -impact.vitalityDelta);
+    }
     entry.guard += impact.guardAbsorbed ?? 0;
     entry.guardGranted += impact.guardGranted ?? 0;
     entry.missed ||= impact.missed;
@@ -313,6 +322,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     }
   }
   for (const redirect of event.allyRedirects ?? []) {
+    if (redirect.isDamageCancelled) feedbackFor(redirect.protectorId).statuses.set('counter-guard-cancelled', 'Coup annulé');
     for (const change of redirect.rankChanges ?? []) {
       feedbackFor(change.combatantId).statuses.set('counter-guard-rank',
         change.combatantId === redirect.protectedId ? `Repli : ${rankLabels[change.rank]}` : `Rang : ${rankLabels[change.rank]}`);
@@ -405,19 +415,21 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
   const end = projectCombat(batch.after);
   const fighters = batch.events.reduceRight((lineup, event) =>
     lineup.map(unit => {
-      const reversed = event.impacts.filter(impact => impact.combatantId === unit.id)
-        .reduceRight((hp, impact) => Math.min(unit.maxHp, Math.max(0, hp + impact.vitalityDelta)), unit.hp);
-      const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
-        .reduceRight((before, impact) => Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
-      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : redirectRank(event, unit.id)?.previousRank;
       const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
+      const reversed = matching.reduceRight(({ hp, maxHp }, impact) => {
+        const previousMax = impact.maxVitalityBefore ?? maxHp;
+        return { hp: Math.min(previousMax, Math.max(0, hp + impact.vitalityDelta)), maxHp: previousMax };
+      }, { hp: unit.hp, maxHp: unit.maxHp });
+      const guard = matching.reduceRight((before, impact) =>
+        Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
+      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : redirectRank(event, unit.id)?.previousRank;
       const oldConditions = matching.find(impact => impact.periodicEffectsBefore != null)?.periodicEffectsBefore;
       const oldOthers = matching.find(impact => impact.nonVitalityEffectsBefore != null)?.nonVitalityEffectsBefore;
       const newEffectKeys = new Set(matching.flatMap(impact => impact.appliedEffects?.map(effect => effect.key) ?? []));
       const conditions = oldConditions == null
         ? unit.periodicEffects?.filter(effect => !newEffectKeys.has(effect.key))
         : periodicEffects(oldConditions);
-      return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions,
+      return { ...unit, ...reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions,
         otherEffects: oldOthers ?? unit.otherEffects?.filter(effect => !newEffectKeys.has(effect.key)) };
     }), end.fighters);
   return { ...end, fighters: withReplayedRearProtection(fighters, batch.after), round: 1 };
@@ -425,17 +437,20 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
 
 export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto): Snapshot {
   const fighters = snapshot.fighters.map(unit => {
-    const hp = event.impacts.filter(impact => impact.combatantId === unit.id)
-      .reduce((current, impact) => Math.min(unit.maxHp, Math.max(0, current - impact.vitalityDelta)), unit.hp);
-    const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
-      .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
+    const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
+    const { hp, maxHp } = matching.reduce((current, impact) => {
+      const currentMax = impact.maxVitalityAfter ?? current.maxHp;
+      return { hp: Math.min(currentMax, Math.max(0, current.hp - impact.vitalityDelta)), maxHp: currentMax };
+    }, { hp: unit.hp, maxHp: unit.maxHp });
+    const guard = matching.reduce((current, impact) =>
+      Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
       ? event.rank : redirectRank(event, unit.id)?.rank;
-    const matching = event.impacts.filter(impact => impact.combatantId === unit.id).reverse();
+    matching.reverse();
     const updatedConditions = matching.find(impact => impact.periodicEffectsAfter != null)?.periodicEffectsAfter;
     const updatedOthers = matching.find(impact => impact.nonVitalityEffectsAfter != null)?.nonVitalityEffectsAfter;
-    if (hp === unit.hp && guard === (unit.guard ?? 0) && !rank && updatedConditions == null && updatedOthers == null) return unit;
-    return { ...unit, hp, rank: rank ?? unit.rank, guard,
+    if (hp === unit.hp && maxHp === unit.maxHp && guard === (unit.guard ?? 0) && !rank && updatedConditions == null && updatedOthers == null) return unit;
+    return { ...unit, hp, maxHp, rank: rank ?? unit.rank, guard,
       periodicEffects: updatedConditions == null ? unit.periodicEffects : periodicEffects(updatedConditions),
       otherEffects: updatedOthers ?? unit.otherEffects };
   });
@@ -545,6 +560,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
         const nextEvent = batch.events[index + 1];
         const targetId = eventTarget(event);
+        const rapid = event.skillKey === rafaleSkillKey;
+        const rapidFollows = rapid && nextEvent?.skillKey === rafaleSkillKey && nextEvent.actorId === actor.id
+          && eventTarget(nextEvent) === targetId;
         const chained = isFirstRiposte && nextEvent?.skillKey === secondRiposteKey
           && nextEvent.actorId === actor.id && eventTarget(nextEvent) === targetId;
         const closing = event.skillKey === secondRiposteKey && poseCue.value?.riposteChain === 'opening'
@@ -565,16 +583,16 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const target = targetId ?? actor.id;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : isRiposte || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
         const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
         // Publish this identity once to start the pose, then keep it through impact.
         // A new identity would look like a second swing to the renderer.
-        const motion = isRiposte ? 'riposte' : event.visual ?? undefined;
+        const motion = rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
         const animatedMotion = motionEnabled();
-        const leadMs = animatedMotion ? motionContactMs(motion) : castLeadMs;
+        const leadMs = animatedMotion || rapid ? motionContactMs(motion) : castLeadMs;
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText,
           ...(motion && { motion }), ...(interpose && { interpose }),
@@ -644,8 +662,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         // are disabled. The next actor cannot open its menu before this hit has read.
         const incomingCounter = nextEvent?.skillKey === counterGuardRiposteKey && nextEvent.actorId === interpose?.protectorId;
         const keepAttackPose = Boolean(incomingCounter || chained);
-        const reactionFollows = keepAttackPose || nextEvent?.skillKey === delayedRiposteKey;
-        const dwellMs = chained && animatedMotion ? motionDuration(motion) - leadMs
+        const reactionFollows = keepAttackPose || rapidFollows || nextEvent?.skillKey === delayedRiposteKey;
+        const dwellMs = rapidFollows ? animatedMotion ? motionDuration(motion) - leadMs : rapidFeedbackMs
+          : chained && animatedMotion ? motionDuration(motion) - leadMs
           : event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
         if (dwellMs) {
