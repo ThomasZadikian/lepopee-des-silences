@@ -20,7 +20,7 @@ Le menu **Sorts** présente une seule Contre-garde : immédiate sans Garde dési
 
 ## Arbre du Porteur : première ligne
 
-Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. L’atelier de l’Île des développeurs permet de tester chaque talent séparément ou les trois ensemble, sans équipement et sans modifier la progression du compte. Tous les rangs et résultats sont calculés par le moteur et persistent dans le combat d’essai.
+Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. La page **Talents du Porteur**, ouverte depuis l’index du Carnet sur l’Île des développeurs, représente les trois branches reliées au sort inné. Elle est distincte de **Combat d’essai**, où l’on choisit les attaques ennemies. Elle permet de tester chaque talent séparément ou les trois ensemble, sans équipement et sans modifier la progression du compte. Tous les rangs et résultats sont calculés par le moteur et persistent dans le combat d’essai.
 
 | Nœud | Effet |
 | --- | --- |

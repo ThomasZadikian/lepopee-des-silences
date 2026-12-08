@@ -69,6 +69,30 @@ describe('DeveloperIslandPage', () => {
     expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
   });
 
+  it('keeps combat and talent presets on separate pages of the Carnet', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-talent-node]').exists()).toBe(false);
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    expect(wrapper.get('h1').text()).toBe('Talents du Porteur');
+    expect(wrapper.find('select').exists()).toBe(false);
+    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(3);
+    await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
+    expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('talent-designation');
+
+    await wrapper.get('[data-island-page=combat]').trigger('click');
+    await wrapper.get('select').setValue('ranged');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('ranged');
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+  });
+
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {
     const wrapper = mount(DeveloperIslandPage, {
       global: { stubs },

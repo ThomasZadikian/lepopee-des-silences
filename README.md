@@ -26,7 +26,8 @@ En développement uniquement, le mot de passe des comptes de test ci-dessous est
 
 Le Seuil signale la suspension de la campagne. Pour tester une compétence sans
 catalogue, connecte-toi avec le profil développeur, choisis un personnage puis
-ouvre **Île des développeurs → Attaque à tester → Démarrer un combat de test**.
+ouvre **Île des développeurs → Combat d’essai** pour choisir une attaque ennemie,
+ou **Talents du Porteur** pour choisir une configuration de Contre-garde.
 Le menu **Sorts** du Porteur contient sa **Contre-garde** innée. Les talents sélectionnés dans l’atelier modifient ce sort ; la sélection d’attaques ne change que les adversaires. Les héros ne reçoivent aucun sort de démonstration. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
 
 ## Développer et documenter
