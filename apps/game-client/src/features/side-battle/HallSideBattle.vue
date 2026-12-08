@@ -11,7 +11,7 @@ import CombatMotionTrace from './CombatMotionTrace.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
-import { actionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, motionForCue, reliefRig } from './poses';
+import { actionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { placeActionMenu, placeActionMenuBranch, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -149,6 +149,12 @@ const svgPose = computed(() => {
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
       Math.min(1, (now - beganAt) / actionDuration), svgCounterGuard.sample(now));
+});
+const svgForeground = computed(() => {
+  if (!svgPose.value) return [];
+  const interpose = svgCounterGuard.sample(svgClock.value);
+  return foregroundFighterIds(svgPose.value.pose ? livePose.value : null,
+    interpose && interpose.factor > 0 ? interpose.protectorId : undefined);
 });
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : svgPose.value?.points ?? fallback.value);
 const trace = computed(() => {
@@ -568,6 +574,7 @@ onBeforeUnmount(() => {
       <template v-if="!hasScene">
         <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
             'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
+            'pose-foreground': svgForeground.includes(fighter.id),
             'pose-active': livePose?.actor === fighter.id && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: entering && fighter.hp }]"
@@ -893,6 +900,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .ground-ring { position:absolute; width:clamp(35px,8vw,95px); height:19px; transform:translate(-50%,-50%); z-index:2; pointer-events:none;
   border:2px solid var(--cyan); border-radius:50%; box-shadow:0 0 14px #76ffeea9 }
 .silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; overflow:visible; --direction:1 }
+.silhouette.pose-foreground { z-index:2 }
 .silhouette.enemy { --direction:-1 }
 .side-battle:not(.still) .silhouette.arriving {
   animation: formation-arrival var(--entry-duration) cubic-bezier(.36,.03,.38,1) var(--entry-delay) both;
@@ -914,8 +922,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
-.side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 2.8s ease-in-out infinite }
-.side-battle:not(.still) .silhouette:not(.fallen) .joint-gesture { animation: joint-sway 2.4s ease-in-out infinite }
+.side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 3.2s ease-in-out infinite }
+.side-battle:not(.still) .silhouette:not(.fallen) .joint-gesture { animation: joint-sway 2.75s ease-in-out infinite }
 .side-battle:not(.still) .silhouette.pose-active { rotate: var(--pose-tilt); }
 .side-battle:not(.still) .silhouette:is(.pose-active,.pose-interposing) :is(.joint-gesture,.joint-cloth) { animation: none; }
 .side-battle:not(.still) .silhouette.pose-active .joint-gesture { rotate: var(--pose-gesture); translate: var(--pose-hand) 0; }
@@ -960,7 +968,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .battle-inspection[data-side='right'] {
   right:auto; left:clamp(16px,calc(var(--inspect-x) + var(--inspect-size) + 12px),calc(100% - var(--inspection-width) - 16px));
 }
-.live-impact { position:absolute; z-index:4; pointer-events:none; transform:translate(-50%,-50%);
+.live-impact { position:absolute; z-index:9; pointer-events:none; transform:translate(-50%,-50%);
   display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
   font-variant-numeric:tabular-nums; color:#fff1b8; }
 .live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
@@ -969,7 +977,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .live-impact .damage { color:#ffd0c8 }
 .live-impact .heal { color:#9cf4c5 }
 .live-impact :is(.miss,.immune) { color:#e4dcff }
-.side-battle:not(.still) .live-impact { animation:live-impact-rise 620ms ease-out both }
+.side-battle:not(.still) .live-impact { animation:live-impact-rise 760ms ease-out both }
 @keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
 .hud { bottom:clamp(28px,5.2vh,52px); right:auto; width:min(440px,calc(100% - 32px),39vw) }
 .hud:has(.journal-tooltip) { z-index:6 }

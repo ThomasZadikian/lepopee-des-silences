@@ -15,7 +15,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankLabels } from './ranks';
-import { actionDuration, entranceDuration } from './poses';
+import { actionDuration, castLeadMs, entranceDuration } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
 export type LiveCommand = {
@@ -60,7 +60,6 @@ const impactReadMs = 1400;
 const enemyMenuMs = 600;
 const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
-const castLeadMs = 260;
 const impactGapMs = 160;
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
 const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';

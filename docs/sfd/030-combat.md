@@ -30,7 +30,7 @@ Un joueur peut changer le rang de son unité active : le déplacement consomme s
 ## Lecture du combat et verdict
 
 - L’IA choisit sur le serveur. Le client met en scène les options réellement disponibles, le parcours du menu puis le verrouillage de l’action, avant son impact ; ce n’est pas un second calcul d’IA dans l’interface.
-- Même lorsqu’une réponse contient plusieurs tours ennemis, afficher **une action et ses propres effets à la fois**, dans l’ordre reçu. Les repères en cours sont 600 ms de menu, 650 ms de parcours, 900 ms de verrouillage, 260 ms avant l’impact et 1 400 ms de lecture d’impact. Ne pas supprimer la lisibilité de l’impact lorsque les animations sont réduites.
+- Même lorsqu’une réponse contient plusieurs tours ennemis, afficher **une action et ses propres effets à la fois**, dans l’ordre reçu. Les repères en cours sont 600 ms de menu, 650 ms de parcours, 900 ms de verrouillage, 346 ms avant l’impact et 1 400 ms de lecture d’impact. Ne pas supprimer la lisibilité de l’impact lorsque les animations sont réduites.
 - Les cadres des deux camps reprennent la couleur et le nom du registre d’attaque réel défini par le Catalogue. Lorsqu’un sort est ciblé ou que l’ennemi a verrouillé son action, le registre du sort prend le relais s’il est renseigné. Le rang, la cible indisponible et le tour actif gardent leurs propres repères visuels.
 - L’attaque de base, la garde de base (si équipée), le déplacement et l’attente restent des actions générales. Les autres compétences figurent dans **Sorts**, les consommables de combat dans **Objets**. Chaque sort affiche le nom et la couleur de son registre sur sa propre commande. Un sort en recharge reste visible avec un anneau et le nombre de tours restants donné par le moteur, sans être sélectionnable.
 - Les renforcements, affaiblissements et autres états actifs sont visibles chez les alliés et les ennemis. Le survol ou le focus indique la statistique et la durée quand le moteur les connaît. Les changements de badges suivent les actions qui les produisent.
@@ -72,6 +72,10 @@ affichés. Le client garde une animation générique quand aucune variante n’e
 
 Poing, griffe, épée et garde se lisent séparément. Dague, lance, espadon,
 arc, arbalète, marteau, bâton et grimoire ont des mouvements distincts.
+Un geste de combat dure 640 ms. Sa silhouette, sa cible et l’éventuel
+intercepteur passent devant le décor et les combattants inactifs pendant le
+geste, sans changer de rang. Les tracés et chiffres d’impact restent au premier
+plan dans la scène. Les menus et verdicts restent utilisables.
 Le rendu est procédural. Les éléments d’exploration et les rangs réels ne
 se déplacent pas avec les silhouettes.
 

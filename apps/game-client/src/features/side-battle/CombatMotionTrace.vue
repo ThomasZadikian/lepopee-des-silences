@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { actionDuration } from './poses';
 import type { CombatMotion } from './battle';
 
 type Point = { x: number; y: number };
@@ -38,6 +39,7 @@ const targetStyle = computed(() => ({
   '--start-y': `${props.source.y - props.target.y}vh`,
   '--angle': `${Math.atan2(props.target.y - props.source.y, props.target.x - props.source.x)}rad`,
   '--motion-colour': shape.value.color,
+  '--motion-duration': `${actionDuration}ms`,
 }));
 </script>
 
@@ -54,19 +56,19 @@ const targetStyle = computed(() => ({
 
 <style scoped>
 .motion-trace {
-  position: absolute; z-index: 3; width: clamp(44px, 6vw, 104px); transform: translate(-50%, -50%);
+  position: absolute; z-index: 8; width: clamp(44px, 6vw, 104px); transform: translate(-50%, -50%);
   color: var(--motion-colour); pointer-events: none; opacity: .8;
 }
 svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 1px 5px #061826); }
 path { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .motion-trace:not(.projectile)[data-side="enemy"] g { scale: -1 1; }
-.animated { animation: motion-mark 490ms ease-out both; }
-.is-guard.animated { animation: motion-ward 450ms ease-out both; }
+.animated { animation: motion-mark var(--motion-duration) ease-out both; }
+.is-guard.animated { animation: motion-ward var(--motion-duration) ease-out both; }
 .projectile svg { rotate: var(--angle); }
-.projectile.animated { animation: motion-shot 455ms cubic-bezier(.33,.1,.76,1) both; }
+.projectile.animated { animation: motion-shot var(--motion-duration) linear both; }
 @keyframes motion-mark {
   0%, 30% { opacity: 0; scale: .58; }
-  52% { opacity: 1; scale: 1; }
+  54% { opacity: 1; scale: 1; }
   73% { opacity: .72; scale: 1.08; }
   100% { opacity: 0; scale: 1.14; }
 }
@@ -75,7 +77,7 @@ path { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: rou
 }
 @keyframes motion-shot {
   0%, 22% { translate: var(--start-x) var(--start-y); opacity: 0; }
-  30% { opacity: .85; } 57% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; }
+  30% { opacity: .85; } 54% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { .motion-trace { animation: none; } }
 </style>

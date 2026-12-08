@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { actionPose, combatMotionKinds, createInterposeTracker, entranceDuration, entrancePose, idlePose, motionForCue } from './poses';
+import { actionDuration, castLeadMs, foregroundFighterIds, actionPose, combatMotionKinds, createInterposeTracker, entranceDuration, entrancePose, idlePose, motionForCue } from './poses';
 import type { BattleAction, CombatMotion } from './battle';
 
 describe('poses du combat de profil', () => {
+  it('gives each action a readable wind-up, contact and recovery', () => {
+    expect(actionDuration).toBeGreaterThanOrEqual(600);
+    expect(castLeadMs / actionDuration).toBeCloseTo(.54, 2);
+    expect(actionPose('strike', castLeadMs / actionDuration, 'sword').contact).toBeGreaterThan(0);
+  });
+
+  it('brings the actor, real recipient and interposing fighter forward, without lifting unrelated units', () => {
+    const cue = { actor: 'enemy', target: 'porteur', message: '', action: 'enemy' as const };
+    expect(foregroundFighterIds(cue)).toEqual(['porteur', 'enemy']);
+    expect(foregroundFighterIds(cue, 'interceptor')).toEqual(['porteur', 'enemy', 'interceptor']);
+    expect(foregroundFighterIds({ ...cue, actor: 'porteur' })).toEqual(['porteur']);
+    expect(foregroundFighterIds({ ...cue, action: 'pass' })).toEqual([]);
+    expect(foregroundFighterIds(null, 'porteur')).toEqual(['porteur']);
+  });
+
   it('lets each figure settle into a distinct idle loop', () => {
     const poses = ['pilgrim', 'guardian', 'scribe', 'watcher'].map(id => {
       const before = idlePose(id, .12);
@@ -55,14 +70,14 @@ describe('poses du combat de profil', () => {
       interpose: { protectorId: 'porteur', protectedId: 'ally' } };
     state.update(incoming, 0, true);
     expect(state.sample(0)?.factor).toBe(0);
-    expect(state.sample(220)?.factor).toBe(1);
+    expect(state.sample(castLeadMs)?.factor).toBe(1);
     expect(state.sample(700)?.factor).toBe(1);
     state.update({ ...incoming, actor: 'porteur', target: 'enemy', action: 'strike', motion: 'riposte' }, 700, true);
     expect(state.sample(700)?.factor).toBe(1);
     expect(state.sample(960)?.factor).toBe(1);
-    expect(state.sample(1150)?.factor).toBeGreaterThan(0);
-    expect(state.sample(1180)?.factor).toBe(0);
-    state.update(incoming, 1250, false);
+    expect(state.sample(700 + actionDuration - 40)?.factor).toBeGreaterThan(0);
+    expect(state.sample(700 + actionDuration)?.factor).toBe(0);
+    state.update(incoming, 1400, false);
     expect(state.sample(1450)).toBeUndefined();
   });
 
@@ -75,7 +90,7 @@ describe('poses du combat de profil', () => {
     expect(state.sample(800)?.factor).toBe(1);
     expect(state.sample(880)?.factor).toBeGreaterThan(0);
     expect(state.sample(880)?.factor).toBeLessThan(1);
-    expect(state.sample(1000)).toBeUndefined();
+    expect(state.sample(1050)).toBeUndefined();
   });
 
   it('moves accessories without sending the party forward for non-attacks', () => {

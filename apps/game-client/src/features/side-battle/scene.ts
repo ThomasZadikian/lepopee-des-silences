@@ -11,7 +11,7 @@ import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
 import type { Battle, BattlePose, Fighter } from './battle';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
-import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
@@ -25,13 +25,15 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
+  const foreground = new Scene();
+  const lifted = new Set<string>();
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
   const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
   if (island) {
     scene.background = new Color(islandPalette.sky);
-    scene.fog = new Fog(islandPalette.haze, 29, 68);
+    scene.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
   }
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
@@ -59,21 +61,31 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
   scene.add(key, rim);
+  const foregroundAmbient = ambient.clone();
+  foreground.add(foregroundAmbient, key.clone(), rim.clone());
 
   function render() {
     if (disposed) return;
     renderer.render(scene, camera);
-    if (lights && candlesLit) {
-      lights.update(performance.now(), idle);
-      renderer.autoClear = false;
-      try { renderer.render(lights.scene, camera); } finally { renderer.autoClear = true; }
-    }
+    renderer.autoClear = false;
+    try {
+      if (lights && candlesLit) {
+        lights.update(performance.now(), idle);
+        renderer.render(lights.scene, camera);
+      }
+      if (lifted.size) {
+        // Keep the room's color, but let the moving figures win against its
+        // depth and the idle figures. Participants still occlude one another naturally.
+        renderer.clearDepth();
+        renderer.render(foreground, camera);
+      }
+    } finally { renderer.autoClear = true; }
   }
 
   function setSconcesExtinguished(extinguished: boolean) {
     if (!hall || candlesLit === !extinguished) return;
     candlesLit = !extinguished;
-    ambient.intensity = candlesLit ? 1.25 : .78;
+    ambient.intensity = foregroundAmbient.intensity = candlesLit ? 1.25 : .78;
     hall.setCandlesLit(candlesLit);
     render();
   }
@@ -108,6 +120,19 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const active = motion && opening === null ? action : undefined;
     const progress = active ? Math.min(1, (now - active.start) / actionDuration) : 1;
     const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now)) : undefined;
+    const front = new Set(foregroundFighterIds(progress < 1 ? active?.action : null, interpose?.id));
+    for (const id of lifted) {
+      if (front.has(id)) continue;
+      const rig = figures.get(id);
+      if (rig) scene.add(rig.root);
+      lifted.delete(id);
+    }
+    for (const id of front) {
+      const rig = figures.get(id);
+      if (!rig || lifted.has(id)) continue;
+      foreground.add(rig.root);
+      lifted.add(id);
+    }
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
     function visualPosition(fighter: Fighter) {

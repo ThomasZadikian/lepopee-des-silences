@@ -1,9 +1,23 @@
 import type { BattleAction, BattlePose, CombatMotion } from './battle';
 
-export const actionDuration = 480;
+export const actionDuration = 640;
+export const castLeadMs = Math.round(actionDuration * .54);
+const interposeApproach = Math.round(actionDuration * .385);
+const interposeReturn = Math.round(actionDuration * .375);
+const riposteHold = Math.round(actionDuration * .59);
+
+export function foregroundFighterIds(cue?: BattlePose | null, displacedId?: string): string[] {
+  const ids = new Set<string>();
+  if (cue && cue.action !== 'pass') {
+    ids.add(cue.target);
+    ids.add(cue.actor);
+  }
+  if (displacedId) ids.add(displacedId);
+  return [...ids];
+}
 export const idleFrameInterval = 1000 / 24;
-const entranceTravel = 730;
-const entranceStagger = 65;
+const entranceTravel = 880;
+const entranceStagger = 75;
 export const entranceDuration = entranceTravel + 3 * entranceStagger;
 export const entranceDelay = (slot: number) => Math.min(3, Math.max(0, slot)) * entranceStagger;
 export const entranceTravelDuration = entranceTravel;
@@ -147,7 +161,7 @@ const sway: Record<string, [seconds: number, lead: number, cloth: number]> = {
 
 export function idlePose(id: string, seconds: number) {
   const [period, arm, cloth] = sway[id] ?? sway.pilgrim!;
-  const phase = seconds * Math.PI * 2 / period;
+  const phase = seconds * Math.PI * 2 / (period * 1.15);
   return { lean: Math.sin(phase + .3) * .018, cloth: Math.sin(phase - .68) * cloth,
     gesture: Math.sin(phase + .46) * arm };
 }
@@ -213,9 +227,6 @@ const smooth = (value: number) => {
 
 /** Renderer-local offsets. They never alter combatants' slots or change authored ranks. */
 export function createInterposeTracker() {
-  const approach = 185;
-  const release = 180;
-  const riposteHold = 285;
   let cue: BattlePose | null | undefined;
   let startAt = 0;
   let leaving: { position: InterposePlacement; startAt: number } | undefined;
@@ -224,14 +235,14 @@ export function createInterposeTracker() {
     if (cue?.interpose) {
       return { ...cue.interpose, factor: cue.motion === 'riposte'
         ? 1 - smooth((now - startAt - riposteHold) / (actionDuration - riposteHold))
-        : smooth((now - startAt) / approach) };
+        : smooth((now - startAt) / interposeApproach) };
     }
     if (!leaving) return;
-    if (now - leaving.startAt >= release) {
+    if (now - leaving.startAt >= interposeReturn) {
       leaving = undefined;
       return;
     }
-    return { ...leaving.position, factor: leaving.position.factor * (1 - smooth((now - leaving.startAt) / release)) };
+    return { ...leaving.position, factor: leaving.position.factor * (1 - smooth((now - leaving.startAt) / interposeReturn)) };
   }
 
   return {
@@ -250,7 +261,7 @@ export function createInterposeTracker() {
     },
     sample: sampleAt,
     moving(now: number) {
-      return Boolean(leaving || (cue?.interpose && now - startAt < (cue.motion === 'riposte' ? actionDuration : approach)));
+      return Boolean(leaving || (cue?.interpose && now - startAt < (cue.motion === 'riposte' ? actionDuration : interposeApproach)));
     },
   };
 }
