@@ -1,7 +1,14 @@
 import type { BattleAction, BattlePose, CombatMotion } from './battle';
 
 export const actionDuration = 640;
-export const castLeadMs = Math.round(actionDuration * .54);
+const leapDuration = 1440;
+export function motionDuration(motion?: CombatMotion) {
+  return motion === 'leap' ? leapDuration : actionDuration;
+}
+export function motionContactMs(motion?: CombatMotion) {
+  return Math.round(motionDuration(motion) * .54);
+}
+export const castLeadMs = motionContactMs();
 const interposeApproach = Math.round(actionDuration * .385);
 const interposeReturn = Math.round(actionDuration * .375);
 const riposteHold = Math.round(actionDuration * .59);
@@ -178,8 +185,14 @@ const heavy = [[0, 0], [.16, -.26], [.34, -.85], [.54, 1], [.67, .92], [.88, .22
 const clawSweep = [[0, 0], [.13, -.33], [.45, .90], [.56, -.41], [.73, .78], [.88, .12], [1, 0]] as const;
 const flick = [[0, 0], [.18, -.35], [.37, .82], [.46, -.2], [.58, .97], [.72, .19], [1, 0]] as const;
 const draw = [[0, 0], [.13, -.21], [.41, -.92], [.51, .79], [.61, .22], [.94, .04], [1, 0]] as const;
-const leapStep = [[0, 0], [.12, -.018], [.33, .6], [.51, 1], [.63, .99], [.83, .34], [1, 0]] as const;
-const leapLift = [[0, 0], [.12, 0], [.35, 1.6], [.53, .13], [.63, .04], [.81, .97], [1, 0]] as const;
+const leapStep = [[0, 0], [.10, -.024], [.20, .06], [.31, .31], [.42, .65], [.54, 1], [.65, 1], [.76, .77], [.89, .28], [1, 0]] as const;
+const leapLift = [[0, 0], [.11, 0], [.22, .82], [.35, 1.6], [.47, .77], [.54, .12], [.65, .04], [.81, .97], [1, 0]] as const;
+const leapSwing = [[0, 0], [.28, -.16], [.44, -.62], [.54, 1], [.63, .46], [.79, .04], [1, 0]] as const;
+// Identical boundary samples carry the forward weight and blade into the second swing.
+const riposteOpenStep = [[0, 0], [.18, -.12], [.50, 1], [.64, .93], [.87, .57], [1, .53]] as const;
+const riposteCloseStep = [[0, .53], [.22, .47], [.50, .98], [.66, .84], [.82, .33], [1, 0]] as const;
+const riposteOpenSwing = [[0, 0], [.28, -.54], [.48, 1], [.59, .54], [.89, -.34], [1, -.46]] as const;
+const riposteCloseSwing = [[0, -.46], [.29, -.69], [.51, 1.1], [.63, .48], [.84, .04], [1, 0]] as const;
 const brace = [[0, 0], [.17, .18], [.38, .92], [.68, 1], [.87, .36], [1, 0]] as const;
 const profiles: Record<CombatMotion, Profile> = {
   fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
@@ -195,7 +208,7 @@ const profiles: Record<CombatMotion, Profile> = {
   grimoire:   { thrust: 0, sweep: .77, hand: .09, lift: .16, tilt: .04, contact: .33, timing: brace },
   guard:      { thrust: 0, sweep: -.68, hand: -.09, lift: .035, tilt: -.18, contact: 0, timing: brace },
   riposte:    { thrust: 1.19, sweep: .78, hand: .28, lift: .19, tilt: .26, contact: 1.06, timing: snap },
-  leap:       { thrust: 1, sweep: 1.12, hand: .23, lift: 0, tilt: .21, contact: 1.12, timing: snap },
+  leap:       { thrust: 1, sweep: 1.12, hand: .23, lift: 0, tilt: .21, contact: 1.12, timing: leapSwing },
   magic:      { thrust: .04, sweep: .88, hand: .17, lift: .12, tilt: .06, contact: .54, timing: draw },
   generic:    { thrust: 1, sweep: 1, hand: .08, lift: .06, tilt: .16, contact: 1 },
 };
@@ -207,15 +220,18 @@ export function motionForCue(cue: BattlePose | null | undefined): CombatMotion |
     : cue.action === 'interrupt' ? 'magic' : 'generic';
 }
 
-export function actionPose(kind: BattleAction, progress: number, motion?: CombatMotion) {
+export function actionPose(kind: BattleAction, progress: number, motion?: CombatMotion, chain?: BattlePose['riposteChain']) {
   const hits = kind === 'strike' || kind === 'enemy';
   const usesGesture = hits || kind === 'cover' || kind === 'interrupt';
   const profile = motion && Object.hasOwn(profiles, motion) ? profiles[motion] : profiles.generic;
-  const drive = hits ? sample(motion === 'leap' ? leapStep : step, progress) * profile.thrust : 0;
-  const swing = usesGesture ? sample(profile.timing ?? gesture, progress) * profile.sweep : 0;
+  const travel = motion === 'leap' ? leapStep : chain === 'opening' ? riposteOpenStep
+    : chain === 'closing' ? riposteCloseStep : step;
+  const timing = chain === 'opening' ? riposteOpenSwing : chain === 'closing' ? riposteCloseSwing : profile.timing ?? gesture;
+  const drive = hits ? sample(travel, progress) * profile.thrust : 0;
+  const swing = usesGesture ? sample(timing, progress) * profile.sweep : 0;
   const weight = Math.abs(swing);
   return { drive, swing, contact: hits ? sample(contact, progress) * profile.contact : 0,
-    hand: usesGesture ? Math.max(0, sample(profile.timing ?? gesture, progress)) * profile.hand : 0,
+    hand: usesGesture ? Math.max(0, sample(timing, progress)) * profile.hand : 0,
     lift: motion === 'leap' && hits ? sample(leapLift, progress) : usesGesture ? weight * profile.lift : 0,
     lean: usesGesture ? swing * profile.tilt : 0,
     front: hits ? profile.thrust * sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
@@ -237,7 +253,8 @@ export function createInterposeTracker() {
   function sampleAt(now: number): InterposePlacement | undefined {
     if (cue?.interpose) {
       return { ...cue.interpose, factor: cue.motion === 'riposte'
-        ? 1 - smooth((now - startAt - riposteHold) / (actionDuration - riposteHold))
+        ? cue.riposteChain === 'opening' ? 1
+          : 1 - smooth((now - startAt - riposteHold) / (actionDuration - riposteHold))
         : smooth((now - startAt) / interposeApproach) };
     }
     if (!leaving) return;
@@ -264,7 +281,10 @@ export function createInterposeTracker() {
     },
     sample: sampleAt,
     moving(now: number) {
-      return Boolean(leaving || (cue?.interpose && now - startAt < (cue.motion === 'riposte' ? actionDuration : interposeApproach)));
+      if (leaving) return true;
+      if (!cue?.interpose || cue.riposteChain === 'opening') return false;
+      const duration = cue.motion === 'riposte' ? actionDuration : interposeApproach;
+      return now - startAt < duration;
     },
   };
 }

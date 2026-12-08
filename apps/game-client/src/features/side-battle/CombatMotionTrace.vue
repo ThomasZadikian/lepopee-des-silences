@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { actionDuration } from './poses';
+import { motionDuration } from './poses';
 import type { CombatMotion } from './battle';
 
 type Point = { x: number; y: number };
@@ -40,7 +40,7 @@ const targetStyle = computed(() => ({
   '--start-y': `${props.source.y - props.target.y}vh`,
   '--angle': `${Math.atan2(props.target.y - props.source.y, props.target.x - props.source.x)}rad`,
   '--motion-colour': shape.value.color,
-  '--motion-duration': `${actionDuration}ms`,
+  '--motion-duration': `${motionDuration(props.motion)}ms`,
 }));
 </script>
 

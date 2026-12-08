@@ -154,7 +154,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         List<TacticalCombatEventDto> followUp = [];
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
         {
-            if (riposte is { Protector: { IsDefeated: false } porteur } && !actor.IsDefeated)
+            if (riposte is { Protector: { CanPerformRiposte: true } porteur } && !actor.IsDefeated)
             {
                 primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
                 var reaction = ResolveRipostes(tactical, porteur, actor, CounterGuardRiposte, "CounterGuardRiposte",
@@ -182,7 +182,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     internal (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log)? ResolveDelayedRiposte(
         TacticalCombat combat, Combatant enemy, Guid protectedId)
     {
-        if (combat.Status != CombatStatus.Active || combat.CounterGuardPorteur is not { IsDefeated: false } porteur
+        if (combat.Status != CombatStatus.Active || combat.CounterGuardPorteur is not { CanPerformRiposte: true } porteur
             || enemy.IsDefeated || !combat.Enemies.Contains(enemy)) return null;
         var result = ResolveRipostes(combat, porteur, enemy, DelayedRiposte, "CounterGuardDelayedRiposte", .50m);
         return ([result.Events[0] with { DelayedRiposteProtectedId = protectedId }, .. result.Events.Skip(1)], result.Log);
@@ -192,7 +192,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier)
     {
         var first = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier);
-        if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || porteur.IsDefeated)
+        if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || !porteur.CanPerformRiposte)
             return ([first.Event], first.Log);
 
         var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", .25m);
@@ -778,8 +778,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 if (reflected > 0)
                 {
                     var previousHp = actor.CurrentVitality;
+                    var previousGuard = actor.Guard;
                     actor.ApplyDamage(reflected);
-                    CollectDelayedReaction(actor, target, previousHp - actor.CurrentVitality);
+                    CollectDelayedReaction(actor, target, previousHp - actor.CurrentVitality, previousGuard - actor.Guard);
                 }
 
                 logEntries.Add(CreateLog(
@@ -802,7 +803,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
-            CollectDelayedReaction(target, actor, vitalityDamage);
+            CollectDelayedReaction(target, actor, vitalityDamage, absorbed);
 
             target.RecordLastAttacker(actor.Id.Value);
             target.RecordDamageTaken(outcome.FinalAmount);
@@ -885,9 +886,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         return hitTargetIds;
 
-        void CollectDelayedReaction(Combatant victim, Combatant source, int vitalityLost)
+        void CollectDelayedReaction(Combatant victim, Combatant source, int vitalityLost, int guardAbsorbed)
         {
-            if (vitalityLost > 0 && delayedReactions is not null && combat is TacticalCombat formationCombat
+            if ((vitalityLost > 0 || guardAbsorbed > 0) && delayedReactions is not null
+                && combat is TacticalCombat formationCombat
                 && formationCombat.TryConsumeDelayedCounterGuard(victim.Id.Value, [source.Id.Value]) is { } enemy)
                 delayedReactions.Add((victim.Id.Value, enemy));
         }

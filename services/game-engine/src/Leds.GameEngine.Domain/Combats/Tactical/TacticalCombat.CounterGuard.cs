@@ -69,11 +69,11 @@ public sealed partial class TacticalCombat
         && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
         && IsRearProtected(defender) ? CounterGuardPorteur : null;
 
-    /// <summary>Consumes the matching window only when the caller has confirmed actual HP loss.</summary>
+    /// <summary>Consumes the matching window after hostile damage to vitality or guard, unless the Porteur is blocked.</summary>
     public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)
     {
         if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) || Status != CombatStatus.Active
-            || CounterGuardPorteur is not { IsDefeated: false } porteur || porteur.Id.Value == damagedAllyId)
+            || CounterGuardPorteur is not { CanPerformRiposte: true } porteur || porteur.Id.Value == damagedAllyId)
             return null;
 
         var index = _counterGuardDelayedWindows.FindIndex(window =>

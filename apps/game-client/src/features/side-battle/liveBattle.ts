@@ -15,7 +15,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { actionDuration, castLeadMs, entranceDuration } from './poses';
+import { actionDuration, castLeadMs, entranceDuration, motionDuration, motionContactMs } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
 export type LiveCommand = {
@@ -66,7 +66,7 @@ const counterGuardKey = 'skill.porteur.counter-guard';
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
 const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
 const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
-const delayedRiposteDescription = 'Après une interception, riposte à 50 % au premier ennemi vivant qui retire des PV à cet allié, dès l’action suivante et jusqu’à la fin du round suivant.';
+const delayedRiposteDescription = 'Après l’interception, dès l’action suivante et jusqu’à la fin du round suivant, le Porteur riposte à 50 % au premier ennemi vivant dont les dégâts directs ou périodiques retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé.';
 const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
@@ -538,10 +538,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
-        const isRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === secondRiposteKey;
+        const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey;
+        const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
+        const nextEvent = batch.events[index + 1];
+        const targetId = eventTarget(event);
+        const chained = isFirstRiposte && nextEvent?.skillKey === secondRiposteKey
+          && nextEvent.actorId === actor.id && eventTarget(nextEvent) === targetId;
+        const closing = event.skillKey === secondRiposteKey && poseCue.value?.riposteChain === 'opening'
+          && poseCue.value.actor === actor.id && poseCue.value.target === targetId;
         const interpose = redirect ? { protectorId: redirect.protectorId, protectedId: redirect.protectedId,
           protectedRank: previous.fighters.find(fighter => fighter.id === redirect.protectedId)?.rank }
-          : isRiposte ? interposed : undefined;
+          : isRiposte && interposed?.protectorId === actor.id ? interposed : undefined;
         interposed = undefined;
         const impacts = describeImpacts(event);
         // Full-health regeneration and expiry still update the badge, but are
@@ -550,23 +557,25 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           replay.value = settleEvent(previous, event, batch.after);
           continue;
         }
-        const targetId = eventTarget(event);
         const rank = event.rank;
         const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const target = targetId ?? actor.id;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : isRiposte || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
         const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
         // Publish this identity once to start the pose, then keep it through impact.
         // A new identity would look like a second swing to the renderer.
-        const motion = event.visual ?? (isRiposte ? 'riposte' : undefined);
+        const motion = isRiposte ? 'riposte' : event.visual ?? undefined;
+        const animatedMotion = motionEnabled();
+        const leadMs = animatedMotion ? motionContactMs(motion) : castLeadMs;
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText,
           ...(motion && { motion }), ...(interpose && { interpose }),
+          ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick';
         const options = event.kind === 'Skill'
@@ -606,13 +615,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
           cue('cast', selectedIndex, intendedTargetId);
           if (event.kind !== 'Move') last.value = poseCue.value = played;
-          await wait(castLeadMs);
+          await wait(leadMs);
           if (cancelled) return;
         } else if (event.kind === 'Ally') {
           supportCue.value = { targetId: target, name: label };
         } else if (event.kind === 'Skill' || event.kind === 'Item') {
           last.value = poseCue.value = played;
-          await wait(castLeadMs);
+          await wait(leadMs);
           if (cancelled) return;
         }
         record(journalEvent(event, previous.fighters, label, targetId, eventSkillDescription(event, batch)));
@@ -630,11 +639,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
-        const nextKey = batch.events[index + 1]?.skillKey;
-        const counterFollows = nextKey === counterGuardRiposteKey || nextKey === secondRiposteKey;
-        const reactionFollows = counterFollows || nextKey === delayedRiposteKey;
-        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
-          : enemyActing || motionEnabled() ? actionDuration : 0;
+        const incomingCounter = nextEvent?.skillKey === counterGuardRiposteKey && nextEvent.actorId === interpose?.protectorId;
+        const keepAttackPose = Boolean(incomingCounter || chained);
+        const reactionFollows = keepAttackPose || nextEvent?.skillKey === delayedRiposteKey;
+        const dwellMs = chained && animatedMotion ? motionDuration(motion) - leadMs
+          : event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
+          : enemyActing || animatedMotion ? actionDuration : 0;
         if (dwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
           await nextTick();
@@ -643,7 +653,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = supportCue.value = null;
-        if (counterFollows && interpose) interposed = interpose;
+        if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.

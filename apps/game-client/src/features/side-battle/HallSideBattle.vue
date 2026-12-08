@@ -12,7 +12,7 @@ import CombatMotionTrace from './CombatMotionTrace.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
-import { actionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
+import { motionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { placeActionMenu, placeActionMenuBranch, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -134,7 +134,7 @@ function stopSvgFrames() {
 function updateSvgFrame(now: number) {
   svgFrame = 0;
   svgClock.value = now;
-  const attackMoving = Boolean(livePose.value && now - beganAt < actionDuration);
+  const attackMoving = Boolean(livePose.value && now - beganAt < motionDuration(livePose.value.motion));
   if (!hasScene.value && motionEnabled.value && (attackMoving || svgCounterGuard.moving(now))
     && typeof requestAnimationFrame !== 'undefined') svgFrame = requestAnimationFrame(updateSvgFrame);
 }
@@ -150,7 +150,7 @@ const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
-      Math.min(1, (now - beganAt) / actionDuration), svgCounterGuard.sample(now));
+      Math.min(1, (now - beganAt) / motionDuration(livePose.value?.motion)), svgCounterGuard.sample(now));
 });
 const svgForeground = computed(() => {
   if (!svgPose.value) return [];
@@ -673,7 +673,7 @@ onBeforeUnmount(() => {
             detail="Le Porteur intercepte le prochain coup physique monocible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
           <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
             class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
-            detail="Ne bloque pas les dégâts. Si un ennemi vivant retire des PV à cet allié, le Porteur peut riposter à 50 % des dégâts normaux, dès l’action suivante et jusqu’à la fin du round suivant l’interception." />
+            detail="Ne bloque pas les dégâts. Dès l’action suivante et jusqu’à la fin du round suivant l’interception, le Porteur riposte à 50 % des dégâts normaux au premier ennemi vivant dont les dégâts retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé." />
           <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
             :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />
         </div>

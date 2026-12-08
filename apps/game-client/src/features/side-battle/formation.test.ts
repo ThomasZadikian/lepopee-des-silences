@@ -15,7 +15,7 @@ describe('formation du combat de profil', () => {
     const leap = { actor: 'porteur', target: 'enemy', action: 'strike', message: '', motion: 'leap' } as const;
     const rising = combatMotion(leap, source, target, .35);
     expect(rising.lift).toBeGreaterThan(1.3);
-    const landing = combatMotion(leap, source, target, .53);
+    const landing = combatMotion(leap, source, target, .54);
     expect(landing.x).toBeGreaterThan(13);
     expect(landing.z).toBeLessThan(-3);
     expect(landing.lift).toBeLessThan(.25);
@@ -24,6 +24,25 @@ describe('formation du combat de profil', () => {
     const home = projectFormation(fighters, aspect);
     const result = projectActionFrame(fighters, aspect, { ...leap, actor: pilgrim.id, target: watcher.id }, 1);
     expect(result.points[pilgrim.id]).toEqual(home[pilgrim.id]);
+  });
+
+  it('projects both riposte swings without returning to the slot or replaying the guard pose', () => {
+    const home = projectFormation(fighters, aspect);
+    for (const interpose of [undefined, { protectorId: pilgrim.id, protectedId: scribe.id, factor: 1 }]) {
+      const first = { actor: pilgrim.id, target: watcher.id, action: 'strike', message: '', motion: 'riposte',
+        riposteChain: 'opening' } as const;
+      const second = { ...first, riposteChain: 'closing' } as const;
+      const before = projectActionFrame(fighters, aspect, first, 1, interpose);
+      const after = projectActionFrame(fighters, aspect, second, 0, interpose);
+      expect(before.points[pilgrim.id]).toEqual(after.points[pilgrim.id]);
+      expect(before.pose).toEqual(after.pose);
+      expect(before.points[pilgrim.id]).not.toEqual(home[pilgrim.id]);
+      const firstHit = projectActionFrame(fighters, aspect, first, .54, interpose);
+      const secondHit = projectActionFrame(fighters, aspect, second, .54, interpose);
+      expect(firstHit.pose?.contact).toBeGreaterThan(0);
+      expect(secondHit.pose?.contact).toBeGreaterThan(0);
+      expect(projectActionFrame(fighters, aspect, second, 1).points).toEqual(home);
+    }
   });
 
   it('uses the same straight ground lane for any fighter at the same rank', () => {

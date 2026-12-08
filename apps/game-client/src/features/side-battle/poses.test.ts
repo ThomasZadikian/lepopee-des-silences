@@ -81,6 +81,23 @@ describe('poses du combat de profil', () => {
     expect(state.sample(1450)).toBeUndefined();
   });
 
+  it('holds interposition between both strikes and returns only once after the closing blow', () => {
+    const state = createInterposeTracker();
+    const incoming = { actor: 'enemy', target: 'porteur', message: '', action: 'enemy' as const,
+      interpose: { protectorId: 'porteur', protectedId: 'ally' } };
+    const first = { ...incoming, actor: 'porteur', target: 'enemy', action: 'strike',
+      motion: 'riposte', riposteChain: 'opening' } as const;
+    const second = { ...first, riposteChain: 'closing' } as const;
+    state.update(incoming, 0, true);
+    state.update(first, 700, true);
+    expect(state.sample(700 + actionDuration)?.factor).toBe(1);
+    state.update(second, 700 + actionDuration, true);
+    expect(state.sample(700 + actionDuration)?.factor).toBe(1);
+    expect(state.sample(700 + actionDuration + castLeadMs)?.factor).toBe(1);
+    expect(state.sample(700 + 2 * actionDuration - 40)?.factor).toBeGreaterThan(0);
+    expect(state.sample(700 + 2 * actionDuration)?.factor).toBe(0);
+  });
+
   it('returns smoothly without a riposte after an intercepted shot', () => {
     const state = createInterposeTracker();
     const incoming = { actor: 'enemy', target: 'porteur', message: '', action: 'enemy' as const,

@@ -12,6 +12,54 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
+    public void DelayedCounterGuardTriggersThroughBothFightersGuardWithoutSpendingTheirAction()
+    {
+        var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
+        var resolver = new CombatSkillEffectResolver();
+        combat.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        combat.AdvanceToNextCombatant();
+        resolver.Resolve(combat, archer, arrow, [mina]).AllyRedirects.Should().ContainSingle();
+        combat.AdvanceToNextCombatant();
+        mina.GainGuard(250);
+        porteur.GainGuard(250);
+        var startingVitality = mina.CurrentVitality;
+        var hit = resolver.Resolve(combat, mage, magic, [mina]);
+
+        mina.CurrentVitality.Should().Be(startingVitality);
+        hit.PrimaryImpacts.Should().ContainSingle(impact => impact.CombatantId == mina.Id.Value
+            && impact.GuardAbsorbed > 0 && impact.VitalityDelta == 0);
+        hit.FollowUpEvents.Should().ContainSingle(evt => evt.ActorId == porteur.Id.Value && evt.TargetId == mage.Id.Value);
+        porteur.Guard.Should().Be(250);
+        combat.ActiveCombatantId.Should().Be(mage.Id.Value);
+        combat.CounterGuardDelayedWindows.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(StatusEffectKind.Stun)]
+    [InlineData(StatusEffectKind.Silence)]
+    [InlineData(StatusEffectKind.StatModifier)]
+    public void DelayedCounterGuardWaitsIfPorteurHasAnActionBlockingStatus(StatusEffectKind blockingKind)
+    {
+        var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
+        var resolver = new CombatSkillEffectResolver();
+        combat.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        combat.AdvanceToNextCombatant();
+        resolver.Resolve(combat, archer, arrow, [mina]).AllyRedirects.Should().ContainSingle();
+        combat.AdvanceToNextCombatant();
+        const string key = "test.reaction.blocked";
+        porteur.ApplyStatusEffect(CombatStatusEffect.Create(key, "Bloqué", blockingKind,
+            combat.StatusClockFor(porteur.Id.Value), durationTicks: CombatTime.TicksPerTurn,
+            magnitude: blockingKind == StatusEffectKind.StatModifier ? -100 : 0,
+            stat: blockingKind == StatusEffectKind.StatModifier ? CombatStat.Movement : CombatStat.None));
+        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull();
+        combat.CounterGuardDelayedWindows.Should().ContainSingle();
+
+        porteur.TickStatusEffects(combat.StatusClockFor(porteur.Id.Value) + CombatTime.TicksPerTurn);
+        combat.AdvanceToNextCombatant();
+        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().ContainSingle();
+    }
+
+    [Fact]
     public void DelayedCounterGuardTriggersOnTheNextEnemyActivationBeforeTheRoundChanges()
     {
         var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
@@ -67,11 +115,6 @@ public sealed partial class SideBattleTests
         combat = TacticalCombatPersistenceMapper.ToDomain(saved, combat.EmotionalAffinityMatrix);
         mina = combat.Allies.Single(ally => ally.Id == mina.Id);
         mage = combat.Enemies.Single(enemy => enemy.Id == mage.Id);
-        mina.GainGuard(250);
-        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull("no HP lost through guard");
-
-        // Spend the remaining guard without going through a second attacker.
-        if (mina.Guard > 0) mina.ApplyDamage(mina.Guard);
         var hit = resolver.Resolve(combat, mage, magic, [mina]);
         hit.PrimaryImpacts.Should().ContainSingle().Which.CombatantId.Should().Be(mina.Id.Value);
         var reaction = hit.FollowUpEvents.Should().ContainSingle().Which;
@@ -84,8 +127,10 @@ public sealed partial class SideBattleTests
         resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull("the window is spent");
     }
 
-    [Fact]
-    public void DelayedCounterGuardPublishesThePeriodicHitThenTheRiposte()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DelayedCounterGuardPublishesThePeriodicHitThenTheRiposte(bool guardAbsorbs)
     {
         var (combat, porteur, mina, archer, mage, arrow, _) = RowTwoFight();
         var resolver = new CombatSkillEffectResolver();
@@ -97,11 +142,15 @@ public sealed partial class SideBattleTests
         mina.ApplyStatusEffect(CombatStatusEffect.Create("test.row2.poison", "Venin", StatusEffectKind.DamageOverTime,
             combat.StatusClockFor(mina.Id.Value), durationTicks: 4 * CombatTime.TicksPerTurn,
             magnitude: 20, tickInterval: CombatTime.TicksPerTurn, sourceCombatantId: mage.Id.Value));
+        if (guardAbsorbs)
+            mina.GainGuard(250);
         while (combat.ActiveCombatantId != mina.Id.Value) combat.AdvanceToNextCombatant();
 
         var events = TacticalImpactRecorder.BuildTickEvents(combat);
         events.Select(evt => evt.Kind).Should().Equal("Tick", "Skill");
-        events[0].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(20);
+        var tick = events[0].Impacts.Should().ContainSingle().Which;
+        tick.VitalityDelta.Should().Be(guardAbsorbs ? 0 : 20);
+        tick.GuardAbsorbed.Should().Be(guardAbsorbs ? 20 : 0);
         events[1].SkillName.Should().Be("Riposte différée");
         events[1].TargetId.Should().Be(mage.Id.Value);
         events[1].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(6);

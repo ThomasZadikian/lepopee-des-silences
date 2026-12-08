@@ -12,7 +12,7 @@ import { createFigureTone } from './figureTone';
 import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
-import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import { motionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
@@ -122,9 +122,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function pose(now: number, motion: boolean) {
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
-    const progress = active ? Math.min(1, (now - active.start) / actionDuration) : 1;
+    const progress = active ? Math.min(1, (now - active.start) / motionDuration(active.action.motion)) : 1;
     const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now)) : undefined;
-    const front = new Set(foregroundFighterIds(progress < 1 ? active?.action : null, interpose?.id));
+    const front = new Set(foregroundFighterIds(progress < 1 || active?.action.riposteChain === 'opening' ? active?.action : null, interpose?.id));
     for (const id of lifted) {
       if (front.has(id)) continue;
       const rig = figures.get(id);
@@ -148,7 +148,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const offsets = active && source && target
       ? combatMotion(active.action, visualPosition(source), visualPosition(target), progress)
       : undefined;
-    let displaced: StageOffsets | undefined;
+    let displaced: Record<string, StageOffsets[string]> | undefined;
     for (const [index, fighter] of fighters.entries()) {
       const rig = figures.get(fighter.id);
       if (!rig) continue;
@@ -180,8 +180,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
-      if (fighter.id === interpose?.id) {
-        displaced = { [fighter.id]: { x: interpose.x + step + hit, z: interpose.z + depth, lift } };
+      const isInterposed = fighter.id === interpose?.id;
+      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.riposteChain)
+        && (progress < 1 || active?.action.riposteChain === 'opening');
+      if (isInterposed || followsActor) {
+        displaced ??= {};
+        displaced[fighter.id] = { x: (isInterposed ? interpose.x : 0) + step + hit,
+          z: (isInterposed ? interpose.z : 0) + depth, lift };
       }
       for (const joint of joints) {
         const part = rig.joints[joint];
@@ -195,7 +200,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     }
     if (displaced || movedAnchor) project(displaced);
     movedAnchor = Boolean(displaced);
-    if (progress === 1) action = undefined;
+    if (progress === 1 && active?.action.riposteChain !== 'opening') action = undefined;
   }
 
   function tick(now: number) {
@@ -206,7 +211,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       pose(now, true);
       render();
     }
-    if (action || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
+    if (action && now < action.start + motionDuration(action.action.motion) || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
   function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null) {

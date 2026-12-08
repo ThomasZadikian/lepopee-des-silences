@@ -45,7 +45,9 @@ public static class DeveloperCombatTraining
         var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
         room.AttachCatalogBinding(new CatalogRoomBinding("room.developer-island.training", "Île · Atelier de combat",
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
-        var basicSkills = CreateBasicSkills();
+        // The reaction presets deliberately let one use of Garde absorb the
+        // instructor's whole hit so the zero-vitality-loss case is reproducible.
+        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" ? 20 : 8);
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
             100, 100, 12, 6, 24, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
@@ -85,10 +87,10 @@ public static class DeveloperCombatTraining
         return run;
     }
 
-    private static CombatantSkill[] CreateBasicSkills() =>
+    private static CombatantSkill[] CreateBasicSkills(int guardPower) =>
     [
         Attack("skill.basic.strike", "Coup de poing", "fist"),
-        CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, 8,
+        CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, guardPower,
             tags: ["visual:guard"], emotionalRegister: "Neutral"),
     ];
 

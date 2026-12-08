@@ -1,4 +1,4 @@
-import { effectScope, nextTick, ref } from 'vue';
+import { effectScope, nextTick, ref, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../shared/api/httpClient';
@@ -13,7 +13,7 @@ import type {
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
 import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
-import { actionDuration, castLeadMs, entranceDuration } from './poses';
+import { actionDuration, castLeadMs, entranceDuration, motionContactMs, motionDuration } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
@@ -476,6 +476,61 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
     await vi.advanceTimersByTimeAsync(1400);
     expect(ui.busy.value).toBe(false);
+  });
+
+  it.each([['riposte', true, true], ['delayed-riposte', true, true], ['riposte', false, true], ['riposte', true, false]] as const)(
+    'chains %s without clearing its pose (motion: %s; second damage: %s)', async (mode, motion, secondDamage) => {
+      vi.useFakeTimers();
+      const store = useTacticalCombatStore();
+      const before = state();
+      const after = state();
+      after.enemies[0] = unit('e1', 'Enemy', 'front', 0, secondDamage ? 7 : 8);
+      const riposte = event({ actorId: 'ally1', skillKey: `skill.porteur.counter-guard.${mode}`,
+        skillName: 'Riposte', targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false }] });
+      const second = event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.second-riposte',
+        skillName: 'Seconde riposte', targetId: 'e1',
+        impacts: secondDamage ? [{ combatantId: 'e1', vitalityDelta: 1, defeated: false, missed: false }] : [] });
+      vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [riposte, second]));
+      store.setCombat(before);
+      const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+      const pattern: Array<string | undefined> = [];
+      scope.run(() => watch(ui.poseCue, cue => pattern.push(cue?.riposteChain), { flush: 'sync' }));
+      await ui.apply('skill:strike', 'e1');
+      expect(ui.poseCue.value).toMatchObject({ riposteChain: 'opening', motion: 'riposte' });
+      await vi.advanceTimersByTimeAsync(castLeadMs);
+      expect(ui.impactFeedback.value?.label).toBe('Riposte');
+      expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(8);
+      await vi.advanceTimersByTimeAsync(motion ? actionDuration - castLeadMs : 700);
+      expect(ui.poseCue.value).toMatchObject({ riposteChain: 'closing', motion: 'riposte', action: 'strike' });
+      expect(pattern).toEqual(['opening', 'closing']);
+      await vi.advanceTimersByTimeAsync(castLeadMs);
+      expect(ui.impactFeedback.value?.label).toBe(secondDamage ? 'Seconde riposte' : undefined);
+      expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(secondDamage ? 7 : 8);
+      expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
+    },
+  );
+
+  it.each([true, false])('delays Bond impact until actual arrival when motion is enabled (%s)', async motion => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state(), after = state();
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 9);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'strike', skillName: 'Attaque', targetId: 'e1', visual: 'leap',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 1, defeated: false, missed: false }] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value?.motion).toBe('leap');
+    const contact = motion ? motionContactMs('leap') : castLeadMs;
+    await vi.advanceTimersByTimeAsync(contact - 1);
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
+    expect(motionDuration('leap')).toBeGreaterThan(actionDuration * 2);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
   });
 
   it('casts map-wide and self skills at the actor without arming a false single target', async () => {

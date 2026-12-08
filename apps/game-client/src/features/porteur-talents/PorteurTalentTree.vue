@@ -24,7 +24,7 @@ const secondRow = [
     detail: 'Quand le Porteur change de rang, avec ou sans Contre-garde, il gagne 10 % de sa vitesse de base et subit 5 % de dégâts en moins jusqu’à la fin de son prochain tour. Un nouveau changement de rang renouvelle la durée sans cumuler les bonus.' },
   { id: 'talent-riposte-differee', name: 'Riposte différée', tone: 'mint', hint: 'Riposte à 50 % dès le prochain tour',
     prerequisite: 'talent-designation', path: 'M5 10a7 7 0 1 1 1 7M5 5v5h5m2-3v5l3 2',
-    detail: 'Dès la prochaine activation après l’interception, et jusqu’à la fin du round suivant, la première perte de PV de cet allié causée par un ennemi vivant déclenche une riposte à 50 % des dégâts normaux. Les dégâts directs et périodiques comptent ; un coup entièrement absorbé ne consomme pas la riposte.' },
+    detail: 'Dès la prochaine action après l’interception, et jusqu’à la fin du round suivant, la première perte de PV ou absorption de dégâts par la garde de cet allié déclenche une riposte à 50 % des dégâts normaux. Les dégâts directs et périodiques d’un ennemi vivant comptent, même si la garde absorbe tout. Une esquive ou une immunité qui annule tous les dégâts ne déclenche rien. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé.' },
   { id: 'talent-protection-arriere', name: 'Protection arrière', tone: 'violet', hint: '−10 % dégâts subis derrière le Porteur',
     prerequisite: 'talent-repli', path: 'M12 3l7 3v5c0 5-7 9-7 9s-7-4-7-9V6l7-3Zm-3 8h6m-5 3h4',
     detail: 'Tant que le Porteur est vivant, tous les alliés vivants placés sur un rang strictement derrière lui subissent 10 % de dégâts en moins. Les alliés sur son rang ou devant lui ne sont pas protégés.' },

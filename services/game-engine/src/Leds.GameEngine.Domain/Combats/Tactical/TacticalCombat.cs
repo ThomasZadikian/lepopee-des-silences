@@ -400,7 +400,7 @@ public sealed partial class TacticalCombat : ICombatContext
         Guid? delayedRiposteEnemyId = null;
         if (_counterGuardDelayedWindows.Count > 0)
         {
-            foreach (var damage in statusTicks.Where(tick => !tick.Expired && tick.AppliedAmount > 0
+            foreach (var damage in statusTicks.Where(tick => !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)
                 && tick.Kind == StatusEffectKind.DamageOverTime))
             {
                 if (TryConsumeDelayedCounterGuard(combatantId, damage.StackSourceIds.OfType<Guid>()) is not { } enemy)

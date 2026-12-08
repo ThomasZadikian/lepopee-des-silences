@@ -116,7 +116,7 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number, o
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   const motion = motionForCue(action);
-  const pose = actionPose(action?.action ?? 'pass', progress, motion);
+  const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain);
   const dx = target.x - actor.x, dz = target.z - actor.z;
   const distance = Math.max(1, Math.hypot(dx, dz));
   const reach = motion === 'leap' ? Math.max(0, 1 - 1.15 / distance) : Math.min(.38, 1.9 / distance);
@@ -145,7 +145,7 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
   if (subject) offsets[subject.id] = { x: subject.x, z: subject.z };
   const attacker = fighters.find(fighter => fighter.id === cue?.actor);
   const target = fighters.find(fighter => fighter.id === cue?.target);
-  const active = cue && attacker && target && progress < 1;
+  const active = cue && attacker && target && (progress < 1 || cue.riposteChain === 'opening');
   let pose: ReturnType<typeof combatMotion> | undefined;
   if (active && attacker && target) {
     const original = fighterPosition(fighters, attacker);

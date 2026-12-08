@@ -944,4 +944,8 @@ public sealed class Combatant
     public bool IsStunned => _statusEffects.Any(e => e.Kind == StatusEffectKind.Stun);
     public bool IsSilenced => _statusEffects.Any(e => e.Kind == StatusEffectKind.Silence);
     public bool IsActivationBlocked => IsStunned || IsSilenced;
+    // EffectiveMovement retains its legacy display floor of one; a modifier
+    // that actually reduces movement to zero still prevents a moving reaction.
+    public bool IsImmobilized => EffectiveStat(CombatStat.Movement, BaseStatSnapshot.Movement) <= 0;
+    public bool CanPerformRiposte => !IsDefeated && !IsActivationBlocked && !IsImmobilized;
 }
