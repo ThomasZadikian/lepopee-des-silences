@@ -62,6 +62,8 @@ const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
 const castLeadMs = 260;
 const impactGapMs = 160;
+const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
+const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -106,6 +108,8 @@ function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaC
 function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybackBatch) {
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
+  if (key === 'skill.porteur.counter-guard') return counterGuardDescription;
+  if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant sans changer de rang.';
   const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
   const findSkill = (combat: TacticalCombatRuntimeDto) => allUnits(combat)
     .find(unit => unit.combatant.id === event.actorId)?.combatant.skills
@@ -174,6 +178,14 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
       action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: false },
   ];
+  const guard = combat.counterGuard;
+  if (guard?.porteurId === actor.combatant.id) {
+    commands.push({
+      key: 'counter-guard', label: 'Contre-garde', description: counterGuardDescription,
+      action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false,
+      disabled: !guard.available || actor.hasActed, unavailableReason: guard.unavailableReason ?? undefined,
+    });
+  }
   if (combat.allySupport) {
     const support = combat.allySupport;
     const targetIds = support.legalTargets.map(target => target.targetId);
@@ -262,8 +274,11 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     }
     targets.set(impact.combatantId, entry);
   }
+  const counterProtectors = new Set(event.allyRedirects?.filter(redirect => redirect.kind === 'CounterGuard')
+    .map(redirect => redirect.protectorId));
   return [...targets].flatMap(([targetId, entry]) => {
     const labels: ImpactLabel[] = [];
+    if (counterProtectors.has(targetId)) labels.push({ kind: 'status', text: 'Interception' });
     if (entry.damage) labels.push({ kind: 'damage', text: `−${entry.damage} PV` });
     if (entry.heal) labels.push({ kind: 'heal', text: `+${entry.heal} PV` });
     if (entry.guard) labels.push({ kind: 'guard', text: `${entry.guard} absorbés` });
@@ -467,10 +482,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             await wait(enemyBrowseMs);
             if (cancelled) return;
           }
-          cue('locked', selectedIndex, targetId);
+          const intendedTargetId = event.targetId ?? targetId;
+          cue('locked', selectedIndex, intendedTargetId);
           await wait(enemyLockedMs);
           if (cancelled) return;
-          cue('cast', selectedIndex, targetId);
+          cue('cast', selectedIndex, intendedTargetId);
           if (event.kind !== 'Move') last.value = poseCue.value = played;
           await wait(castLeadMs);
           if (cancelled) return;
@@ -492,11 +508,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
 
         if (impacts.length) {
           impactFeedback.value = { id: ++impactId, actorId: actor.id, label, targets: impacts };
-          if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact' };
+          if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact', targetId };
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
-        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? impactReadMs : enemyActing || motionEnabled() ? actionDuration : 0;
+        const counterFollows = batch.events[index + 1]?.skillKey === counterGuardRiposteKey;
+        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? (counterFollows ? 700 : impactReadMs)
+          : enemyActing || motionEnabled() ? actionDuration : 0;
         if (dwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
           await nextTick();
@@ -505,7 +523,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = null;
-        if (impacts.length && index + 1 < batch.events.length) {
+        if (impacts.length && !counterFollows && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.
           await nextTick();
           if (cancelled) return;
@@ -531,6 +549,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       return;
     }
     if (key === 'flee') return store.flee(id, actor.combatant.id);
+    if (key === 'counter-guard') return store.armCounterGuard(id, actor.combatant.id);
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
@@ -555,8 +574,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   }
 
   const activeProtection = computed(() => busy.value ? null : live.value?.allySupport?.activeProtection);
+  const activeCounterGuard = computed(() => {
+    const guard = live.value?.counterGuard;
+    return !busy.value && guard?.active ? guard.porteurId : null;
+  });
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, supportCue, activeProtection, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, supportCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

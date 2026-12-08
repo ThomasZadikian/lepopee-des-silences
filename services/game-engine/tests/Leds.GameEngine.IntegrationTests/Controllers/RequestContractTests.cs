@@ -18,6 +18,7 @@ public sealed class RequestContractTests
     public void RequiredValueTypesCannotSilentlyBecomeZeroOrEmptyGuid()
     {
         AssertRequired(new StartRunRequest(Id), "playerId");
+        AssertRequired(new ArmCounterGuardRequest(Id), "actorId");
         AssertRequired(new SelectRewardRequest(Id), "choiceId");
         AssertRequired(new SwapGroundItemRequest(Id), "heldItemId");
         AssertRequired(new UseTacticalItemRequest(Id), "itemId");
@@ -58,6 +59,25 @@ public sealed class RequestContractTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(body.TryGetProperty("errors", out var errors));
         Assert.Equal(JsonValueKind.Object, errors.ValueKind);
+    }
+
+    [Fact]
+    public async Task CounterGuardRequiresAuthenticationEvenWhenTraversalsEnabled()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Authentication:Jwt:SigningKey", "request-contract-test-jwt-key-not-for-production");
+            builder.UseSetting("CatalogContent:RunsEnabled", "true");
+            builder.UseSetting("Outbox:DispatcherEnabled", "false");
+        });
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+        using var response = await client.PostAsJsonAsync($"/api/v2/runs/{Id}/tactical-combat/counter-guard",
+            new ArmCounterGuardRequest(Id));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private static void AssertRequired<T>(T request, params string[] fields)

@@ -52,3 +52,16 @@ it('records the Gardienne redirect even if protection or defense leaves no damag
     { text: 'La Gardienne détourne le coup initialement destiné à Veilleur 1', tone: 'note' },
   ] }]);
 });
+
+
+it('attributes a Contre-garde interception to the Porteur rather than the Gardienne', () => {
+  const roster = fighters.map(unit => unit.id === 'zone' ? { ...unit, name: 'Le Porteur' } : unit);
+  const interception = journalEvent({ ...sample,
+    allyRedirects: [{ protectedId: 'center', protectorId: 'zone', kind: 'CounterGuard' }],
+    impacts: [{ combatantId: 'zone', vitalityDelta: 4, missed: false, defeated: false }],
+  }, roster, 'Griffe', 'zone');
+  expect(interception.results).toEqual([{ target: 'Le Porteur', effects: [
+    { text: 'Le Porteur intercepte le coup destiné à Veilleur', tone: 'note' },
+    { text: '−4 PV', tone: 'damage' },
+  ] }]);
+});

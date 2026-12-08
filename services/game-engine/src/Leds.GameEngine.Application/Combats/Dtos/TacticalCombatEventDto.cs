@@ -99,4 +99,8 @@ public sealed record TacticalCombatEventDto(
 }
 
 /// <summary>Actual change of recipient decided by the combat engine.</summary>
-public sealed record AllyRedirectDto(Guid ProtectedId, Guid ProtectorId);
+public sealed record AllyRedirectDto(
+    Guid ProtectedId,
+    Guid ProtectorId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Kind = null);

@@ -23,6 +23,8 @@ public sealed record AllySupportDto(
     string? UnavailableReason,
     AllySupportTargetDto? ActiveProtection);
 
+public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason);
+
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record TacticalCombatRuntimeDto(
     Guid Id,
@@ -39,7 +41,9 @@ public sealed record TacticalCombatRuntimeDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyDictionary<string, string>? SkillDescriptions = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AllySupportDto? AllySupport = null)
+    AllySupportDto? AllySupport = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    CounterGuardDto? CounterGuard = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -61,7 +65,19 @@ public sealed record TacticalCombatRuntimeDto(
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             CanFlee: combat.CanFlee,
             RiskTier: combat.RiskTier.ToString(),
-            AllySupport: ProjectAllySupport(combat));
+            AllySupport: ProjectAllySupport(combat),
+            CounterGuard: ProjectCounterGuard(combat));
+    }
+
+    private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)
+    {
+        if (combat.CounterGuardPorteur is not { } porteur)
+            return null;
+        var id = porteur.Id.Value;
+        var reason = combat.CounterGuardUnavailableReason(id);
+        return new CounterGuardDto(id,
+            combat.Status == CombatStatus.Active && combat.CounterGuardProtectorId == id,
+            reason is null, reason);
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

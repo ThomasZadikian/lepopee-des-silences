@@ -36,12 +36,12 @@ describe('CharacterSelectionPage', () => {
     api.getAccount.mockResolvedValue({ role: 'Player', characters: [] });
   });
 
-  it('shows the current archetype and future locked slots', async () => {
+  it('shows the fixed class without presenting a class picker', async () => {
     const wrapper = await mountReadyPage();
 
     expect(wrapper.text()).toContain('Porteur');
-    expect(wrapper.findAll('.archetype-card--locked')).toHaveLength(2);
-    expect(wrapper.text()).toContain('archétype immuable');
+    expect(wrapper.find('[role=radiogroup]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Classe fixe');
   });
 
   it('requires a character name before entering the Palace', async () => {
@@ -62,7 +62,7 @@ describe('CharacterSelectionPage', () => {
 
     expect(api.createCharacter).toHaveBeenCalledWith(
       'access-token',
-      { displayName: 'Aster', archetypeKey: 'archetype.porteur' },
+      { displayName: 'Aster' },
     );
     expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });

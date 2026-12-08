@@ -205,6 +205,13 @@ export type AllySupportDto = {
   activeProtection?: AllySupportTargetDto | null;
 };
 
+export type CounterGuardDto = {
+  porteurId: string;
+  active: boolean;
+  available: boolean;
+  unavailableReason?: string | null;
+};
+
 export type TacticalCombatRuntimeDto = {
   id: string;
   status: CombatStatus;
@@ -216,6 +223,7 @@ export type TacticalCombatRuntimeDto = {
   enemies: TacticalCombatantRuntimeDto[];
   usableBattleItems: CombatUsableItemDto[];
   allySupport?: AllySupportDto | null;
+  counterGuard?: CounterGuardDto | null;
   usedOnceSkillKeys: string[];
   /** Optional Catalog text on encounter entry or resume, keyed by skill. */
   skillDescriptions?: Record<string, string> | null;
@@ -274,7 +282,7 @@ export type TacticalCombatEventDto = {
   targetId?: string | null;
   options?: string[] | null;
   allyProtectorId?: string | null;
-  allyRedirects?: { protectedId: string; protectorId: string }[] | null;
+  allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null }[] | null;
   skillKey: string | null;
   skillName: string | null;
   impacts: TacticalImpactDto[];

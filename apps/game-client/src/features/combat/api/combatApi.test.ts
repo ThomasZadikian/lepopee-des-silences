@@ -62,6 +62,14 @@ describe('combatApi', () => {
     );
   });
 
+  it('arms the signature using only the active actor', async () => {
+    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
+    await combatApi.armCounterGuard('run-1', 'actor-1');
+    expect(gameEngineApi.post).toHaveBeenCalledWith(
+      '/api/v2/runs/run-1/tactical-combat/counter-guard', { actorId: 'actor-1' },
+    );
+  });
+
   it('does not confirm a sacrifice implicitly', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
 

@@ -1,4 +1,5 @@
-﻿using Leds.GameEngine.Application.Combats.Actions;
+﻿using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Typing;
@@ -14,6 +15,11 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 {
     private sealed record ResourcePayment(int VitalityCost, bool IsLethal);
     private readonly ICombatantTypeProfileProvider _typeProfileProvider;
+
+    private static readonly CombatantSkill CounterGuardRiposte = CombatantSkill.Create(
+        TacticalCombat.CounterGuardRiposteKey, TacticalCombat.CounterGuardRiposteName,
+        "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 10,
+        category: "Physical", emotionalRegister: "Neutral");
 
     public CombatSkillEffectResolver(ICombatantTypeProfileProvider? typeProfileProvider = null)
     {
@@ -32,6 +38,14 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         }
 
         var logEntries = new List<CombatLogEntryDto>();
+        var possibleRiposte = combat is TacticalCombat { CounterGuardProtectorId: not null } guarded
+            && actor.Side == CombatantSide.Enemy && targets.Count == 1
+            && ResolveEffectType(skill) == "Damage" && TacticalCombat.IsCounterGuardInterceptable(skill)
+            && TacticalCombat.IsCounterGuardMelee(skill) ? guarded : null;
+        var observed = possibleRiposte is null ? null : possibleRiposte.Allies.Concat(possibleRiposte.Enemies).ToArray();
+        var beforeCast = observed is null
+            ? null : TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: possibleRiposte);
+        Combatant? riposteBy = null;
 
         // Players pay mana/charge to cast (enemies cast freely); affordability was
         // already validated for player-side actors.
@@ -50,7 +64,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         switch (ResolveEffectType(skill))
         {
             case "Damage":
-                hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries, allyRedirects);
+                hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
+                    allyRedirects, allowCounterGuard: true, out riposteBy);
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
@@ -119,7 +134,33 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 [actor]));
         }
 
-        return new CombatSkillEffectResolution(logEntries, allyRedirects.Count > 0 ? allyRedirects : null);
+        IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
+        IReadOnlyList<TacticalCombatEventDto>? followUp = null;
+        if (riposteBy is { IsDefeated: false } porteur && !actor.IsDefeated
+            && possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
+        {
+            // Complete the incoming action's effects before reporting or performing the riposte.
+            // Keeping two snapshots prevents the target of the riposte displaying damage
+            // during the enemy strike or being included in its useful-action Charge.
+            primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
+            var beforeRiposte = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: tactical);
+            var reactionLog = new List<CombatLogEntryDto>
+            {
+                CreateLog("CounterGuardRiposte", $"{porteur.DisplayName} riposte contre {actor.DisplayName}.",
+                    porteur, CounterGuardRiposte, [actor])
+            };
+            // A reaction has no selectable center or turn to consume. Regular physical hit
+            // calculation applies, but this direct call bypasses reach and any new Counter-guard.
+            ResolveDamage(combat, porteur, CounterGuardRiposte, [actor], reactionLog, [],
+                allowCounterGuard: false, out _);
+            followUp = [TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName,
+                CounterGuardRiposte.Key, CounterGuardRiposte.DisplayName, actor.Id.Value,
+                TacticalImpactRecorder.Diff(beforeRiposte, observed, reactionLog, tactical))];
+            logEntries.AddRange(reactionLog);
+        }
+
+        return new CombatSkillEffectResolution(logEntries, allyRedirects.Count > 0 ? allyRedirects : null,
+            primaryImpacts, followUp);
     }
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
@@ -523,8 +564,11 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         CombatantSkill skill,
         IReadOnlyCollection<Combatant> targets,
         List<CombatLogEntryDto> logEntries,
-        List<AllyRedirectDto> allyRedirects)
+        List<AllyRedirectDto> allyRedirects,
+        bool allowCounterGuard,
+        out Combatant? riposteBy)
     {
+        riposteBy = null;
         var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
@@ -561,6 +605,16 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     $"La Gardienne du seuil détourne le coup contre {target.DisplayName} vers {protector.DisplayName}.",
                     actor, skill, [target, protector]));
                 target = protector;
+            }
+            else if (allowCounterGuard && targets.Count == 1 && combat is TacticalCombat counterGuard
+                && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } porteur)
+            {
+                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard"));
+                logEntries.Add(CreateLog("CounterGuardIntercepted",
+                    $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
+                    porteur, skill, [target, porteur]));
+                target = porteur;
+                if (TacticalCombat.IsCounterGuardMelee(skill)) riposteBy = porteur;
             }
 
             hitTargetIds.Add(target.Id.Value);
@@ -771,7 +825,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             signatureSkill,
             [nearestTarget]));
 
-        ResolveDamage(combat, defeated, signatureSkill, [nearestTarget], logEntries, allyRedirects);
+        ResolveDamage(combat, defeated, signatureSkill, [nearestTarget], logEntries, allyRedirects,
+            allowCounterGuard: false, out _);
     }
 
     // Equipment-driven typed damage reduction (e.g. Craie créatrice: -15% Mémoire),

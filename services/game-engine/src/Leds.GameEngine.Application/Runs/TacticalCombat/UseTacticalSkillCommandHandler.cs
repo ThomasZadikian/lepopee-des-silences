@@ -164,7 +164,7 @@ public sealed class UseTacticalSkillCommandHandler
                     mirror,
                     skill.WithoutResourceCosts(),
                     mirrorTargets);
-                var mirrorImpacts = TacticalImpactRecorder.Diff(
+                var mirrorImpacts = mirrorResolution.PrimaryImpacts ?? TacticalImpactRecorder.Diff(
                     mirrorBefore,
                     observed,
                     mirrorResolution.LogEntries,
@@ -185,6 +185,7 @@ public sealed class UseTacticalSkillCommandHandler
                     skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
                     mirrorImpacts,
                     allyRedirects: mirrorResolution.AllyRedirects));
+                if (mirrorResolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
             }
         }
 

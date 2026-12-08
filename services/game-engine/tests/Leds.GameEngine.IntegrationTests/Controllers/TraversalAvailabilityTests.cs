@@ -13,6 +13,7 @@ public sealed class TraversalAvailabilityTests
     [InlineData("POST", "/api/v2/runs")]
     [InlineData("POST", "/api/v2/runs/11111111-1111-1111-1111-111111111111/resume")]
     [InlineData("POST", "/api/v2/runs/11111111-1111-1111-1111-111111111111/abandon")]
+    [InlineData("POST", "/api/v2/runs/11111111-1111-1111-1111-111111111111/tactical-combat/counter-guard")]
     [InlineData("POST", "/api/dev/v2/sandboxes/reset")]
     [InlineData("POST", "/api/dev/v2/runs/11111111-1111-1111-1111-111111111111/advance-room")]
     public async Task DraftBlocksTraversalsBeforeAnyHandlerCanMutateThem(string method, string path)

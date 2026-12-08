@@ -508,6 +508,19 @@ public sealed class RunsController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("{runId:guid}/tactical-combat/counter-guard")]
+    [Authorize]
+    public async Task<ActionResult<TacticalCombatResponse>> ArmCounterGuard(
+        Guid runId, [FromBody] ArmCounterGuardRequest request, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ArmCounterGuardCommand(
+            runId, playerId, request.ActorId), cancellationToken));
+    }
+
     [HttpPost("{runId:guid}/tactical-combat/ally")]
     [Authorize]
     public async Task<ActionResult<TacticalCombatResponse>> CallAllySupport(
@@ -660,3 +673,5 @@ public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid Liqu
 public sealed record ChangeRunEquipmentRequest(Guid? ItemId);
 
 public sealed record CallAllySupportRequest(Guid ActorId, Guid TargetCombatantId);
+
+public sealed record ArmCounterGuardRequest([property: JsonRequired] Guid ActorId);

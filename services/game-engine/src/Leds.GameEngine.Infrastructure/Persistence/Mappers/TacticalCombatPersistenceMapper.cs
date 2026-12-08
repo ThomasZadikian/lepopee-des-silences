@@ -22,6 +22,7 @@ public static class TacticalCombatPersistenceMapper
     private const string SupportGranted = SupportPrefix + "granted";
     private const string SupportUsed = SupportPrefix + "used";
     private const string SupportWardPrefix = SupportPrefix + "ward:";
+    private const string CounterGuardWardPrefix = SupportPrefix + "counter-guard:";
 
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
@@ -29,6 +30,8 @@ public static class TacticalCombatPersistenceMapper
         if (combat.AllySupportUsed) yield return SupportUsed;
         if (combat.ActiveInterception is { } ward)
             yield return $"{SupportWardPrefix}{ward.ProtectedId:N}:{ward.ProtectorId:N}";
+        if (combat.CounterGuardProtectorId is { } porteur)
+            yield return $"{CounterGuardWardPrefix}{porteur:N}";
     }
 
     private static TacticalCombat.Interception? ParseSupportWard(IReadOnlyCollection<string> storedKeys)
@@ -37,6 +40,13 @@ public static class TacticalCombatPersistenceMapper
         var ids = marker?[SupportWardPrefix.Length..].Split(':');
         return ids is { Length: 2 } && Guid.TryParseExact(ids[0], "N", out var target)
             && Guid.TryParseExact(ids[1], "N", out var protector) ? new(target, protector) : null;
+    }
+
+    private static Guid? ParseCounterGuardWard(IReadOnlyCollection<string> storedKeys)
+    {
+        var marker = storedKeys.FirstOrDefault(key => key.StartsWith(CounterGuardWardPrefix, StringComparison.Ordinal));
+        return marker is not null && Guid.TryParseExact(marker[CounterGuardWardPrefix.Length..], "N", out var porteur)
+            ? porteur : null;
     }
 
     public static bool IsFormation(CombatEntity entity) =>
@@ -204,7 +214,8 @@ public static class TacticalCombatPersistenceMapper
             emotionalAffinityMatrix,
             allySupportGranted: storedKeys.Contains(SupportGranted),
             allySupportUsed: storedKeys.Contains(SupportUsed),
-            activeInterception: ParseSupportWard(storedKeys));
+            activeInterception: ParseSupportWard(storedKeys),
+            counterGuardProtectorId: ParseCounterGuardWard(storedKeys));
     }
 
     private static List<Guid> ParseGuidList(string? csv) =>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import AccountAccessShell from '../features/account/components/AccountAccessShell.vue';
@@ -9,7 +9,6 @@ import { playerApi, type AccountCharacterResponse } from '../shared/api/playerAp
 
 const router = useRouter();
 const characterName = ref('');
-const selectedArchetype = ref('archetype.porteur');
 const error = ref<string | null>(null);
 const accountError = ref<string | null>(null);
 const busy = ref(false);
@@ -17,32 +16,6 @@ const accountLoaded = ref(false);
 const characters = ref<AccountCharacterResponse[]>([]);
 const accountRole = ref('Player');
 const showCreation = ref(false);
-
-const archetypes = [
-  {
-    key: 'archetype.porteur',
-    name: 'Porteur',
-    description: 'L’archétype actuellement disponible. Équilibré, résilient et conçu comme fondation du système de combat.',
-    available: true,
-    glyph: '◇',
-  },
-  {
-    key: 'future-1',
-    name: 'Archétype à venir',
-    description: 'Un autre rapport au Palais prendra place ici dans une future version.',
-    available: false,
-    glyph: '○',
-  },
-  {
-    key: 'future-2',
-    name: 'Archétype à venir',
-    description: 'Le système est déjà prévu pour accueillir plusieurs personnages par compte.',
-    available: false,
-    glyph: '○',
-  },
-] as const;
-
-const selected = computed(() => archetypes.find((item) => item.key === selectedArchetype.value));
 
 async function loadAccountCharacters() {
   const accessToken = getAccessToken();
@@ -75,11 +48,6 @@ async function continueToPalace() {
     error.value = 'Donnez un nom à votre personnage.';
     return;
   }
-  if (!selected.value?.available) {
-    error.value = 'Cet archétype n’est pas encore disponible.';
-    return;
-  }
-
   const accessToken = getAccessToken();
   if (!accessToken) {
     error.value = 'Votre session a expiré. Reconnectez-vous avant de créer un personnage.';
@@ -91,7 +59,6 @@ async function continueToPalace() {
     const existingIds = new Set(characters.value.map((character) => character.id));
     const profile = await playerApi.createCharacter(accessToken, {
       displayName: characterName.value.trim(),
-      archetypeKey: selected.value.key,
     });
     const createdCharacter = profile.characters.find((character) =>
       character.characterType === 'Player' && !existingIds.has(character.id));
@@ -131,18 +98,17 @@ function cancelCharacterCreation() {
 }
 
 function archetypeName(character: AccountCharacterResponse): string {
-  return archetypes.find((archetype) => archetype.key === character.archetypeKey)?.name
-    ?? character.archetypeKey
-    ?? 'Archétype inconnu';
+  return character.archetypeKey === 'archetype.porteur' ? 'Porteur'
+    : character.archetypeKey ?? 'Classe non renseignée';
 }
 </script>
 
 <template>
   <AccountAccessShell
     kicker="Votre incarnation"
-    :title="showCreation ? 'Choisir un archétype' : 'Choisir un personnage'"
+    :title="showCreation ? 'Créer le Porteur' : 'Choisir un personnage'"
     :subtitle="showCreation
-      ? 'Le Palais appartient au compte ; le nom, l’équipement et l’archétype appartiennent au personnage. L’archétype choisi est définitif.'
+      ? 'Donnez un nom au Porteur. Sa classe et sa compétence signature lui sont propres.'
       : 'Votre compte peut abriter plusieurs personnages. Choisissez celui avec lequel vous souhaitez jouer.'"
   >
     <p v-if="!accountLoaded" class="character-selection__loading" role="status">
@@ -189,31 +155,11 @@ function archetypeName(character: AccountCharacterResponse): string {
         <input v-model="characterName" class="character-name__input" maxlength="40" autocomplete="off" placeholder="Nommer votre personnage" />
       </label>
 
-      <div class="archetype-grid" role="radiogroup" aria-label="Archétype du personnage">
-        <button
-          v-for="archetype in archetypes"
-          :key="archetype.key"
-          type="button"
-          class="archetype-card"
-          :class="{
-            'archetype-card--selected': selectedArchetype === archetype.key,
-            'archetype-card--locked': !archetype.available,
-          }"
-          :disabled="!archetype.available || busy"
-          @click="selectedArchetype = archetype.key"
-        >
-          <span class="archetype-card__glyph">{{ archetype.glyph }}</span>
-          <span class="archetype-card__name">{{ archetype.name }}</span>
-          <span class="archetype-card__description">{{ archetype.description }}</span>
-          <span class="archetype-card__status">{{ archetype.available ? 'Disponible' : 'Verrouillé' }}</span>
-        </button>
-      </div>
-
-      <div class="character-selection__summary">
-        <span class="character-selection__summary-label">Sélection</span>
-        <strong>{{ selected?.name }}</strong>
-        <span>· archétype immuable après création</span>
-      </div>
+      <section class="character-selection__class" aria-labelledby="fixed-class-name">
+        <span class="character-selection__summary-label">Classe fixe</span>
+        <h2 id="fixed-class-name">Le Porteur</h2>
+        <p>Un combattant mobile qui prend un coup pour un allié et peut riposter avec sa Contre-garde.</p>
+      </section>
 
       <p v-if="error" class="character-selection__error" role="alert">{{ error }}</p>
 
@@ -339,61 +285,24 @@ function archetypeName(character: AccountCharacterResponse): string {
 
 .character-name__input:focus { border-color: var(--mint-dim); }
 
-.archetype-grid {
+.character-selection__class {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  gap: 7px;
+  padding: 18px;
+  border: 1px solid var(--mint-dim);
+  background: color-mix(in srgb, var(--mint) 6%, var(--bg-2));
 }
-
-.archetype-card {
-  min-height: 220px;
-  padding: 22px 18px;
-  border: 1px solid var(--line);
-  background: var(--bg-2);
+.character-selection__class h2 {
+  margin: 0;
+  color: var(--ink);
+  font: italic 22px var(--font-display);
+}
+.character-selection__class p {
+  margin: 0;
   color: var(--ink-3);
-  font-family: var(--font);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  gap: 12px;
-  cursor: pointer;
-  transition: border-color .3s, background .3s, transform .3s;
+  line-height: 1.55;
+  font-size: 13px;
 }
-
-.archetype-card:hover:not(:disabled) {
-  border-color: var(--mint-dim);
-  transform: translateY(-2px);
-}
-
-.archetype-card--selected {
-  border-color: var(--mint-dim);
-  background: color-mix(in srgb, var(--mint) 8%, var(--bg-2));
-}
-
-.archetype-card--locked {
-  opacity: .42;
-  cursor: not-allowed;
-}
-
-.archetype-card__glyph { color: var(--mint-dim); font-size: 24px; }
-.archetype-card__name { color: var(--ink); font-family: var(--font-display); font-size: 22px; font-style: italic; }
-.archetype-card__description { flex: 1; font-size: 12px; line-height: 1.6; }
-.archetype-card__status { font: 10px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-4); }
-
-.character-selection__summary {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  padding: 13px 0;
-  border-top: 1px solid var(--line-soft);
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--ink-4);
-  font-size: 12px;
-}
-
-.character-selection__summary strong { color: var(--ink-2); font-weight: 500; }
 .character-selection__error { color: var(--danger); font-size: 12px; }
 .character-selection__loading { padding: 30px; color: var(--ink-3); font-size: 12px; }
 .character-selection__account-error { padding: 30px; color: var(--danger); font-size: 12px; }
@@ -416,8 +325,6 @@ function archetypeName(character: AccountCharacterResponse): string {
 .character-selection__actions { display: flex; justify-content: flex-end; gap: 12px; }
 
 @media (max-width: 760px) {
-  .archetype-grid { grid-template-columns: 1fr; }
-  .archetype-card { min-height: 150px; }
   .character-selection { padding: 20px; }
   .character-list { padding: 20px; }
   .character-list__header { align-items: stretch; flex-direction: column; }

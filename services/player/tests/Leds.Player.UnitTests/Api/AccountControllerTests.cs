@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using FluentAssertions;
 using Leds.Player.Api.Controllers;
 using Leds.Player.Application.Accounts;
@@ -149,12 +150,32 @@ public sealed class AccountControllerTests
 
         (await controller.Me(CancellationToken.None)).Result.Should().BeOfType<OkObjectResult>();
         (await controller.Sessions(CancellationToken.None)).Result.Should().BeOfType<OkObjectResult>();
-        (await controller.CreateCharacter(new("Aube", "porteur"), CancellationToken.None))
+        (await controller.CreateCharacter(new("Aube"), CancellationToken.None))
             .Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(201);
+        sender.Verify(x => x.Send(It.Is<CreateAccountCharacterCommand>(command =>
+            command.AccountId == AccountId && command.DisplayName == "Aube" &&
+            command.ArchetypeKey == ArchetypeDefinitionSnapshot.PorteurKey), It.IsAny<CancellationToken>()), Times.Once);
         (await controller.ArchiveCharacter(Guid.NewGuid(), CancellationToken.None)).Result.Should().BeOfType<OkObjectResult>();
         (await controller.HeartbeatGameSession(CancellationToken.None)).Result.Should().BeOfType<OkObjectResult>();
         (await controller.ReleaseGameSession(CancellationToken.None)).Should().BeOfType<NoContentResult>();
         (await controller.Logout(CancellationToken.None)).Should().BeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task CharacterCreationCannotSelectAnotherClassFromTheRequestBody()
+    {
+        var sender = new Mock<ISender>();
+        var profile = PlayerProfileDto.FromDomain(PlayerProfile.Create("Aube", Now));
+        sender.Setup(x => x.Send(It.IsAny<CreateAccountCharacterCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        var controller = CreateController(sender, authenticated: true);
+        var request = JsonSerializer.Deserialize<CreateAccountCharacterRequest>(
+            """{"displayName":"Aube","archetypeKey":"archetype.scribe"}""", new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        await controller.CreateCharacter(request, CancellationToken.None);
+
+        sender.Verify(x => x.Send(It.Is<CreateAccountCharacterCommand>(command =>
+            command.DisplayName == "Aube" && command.ArchetypeKey == ArchetypeDefinitionSnapshot.PorteurKey),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]

@@ -69,7 +69,7 @@ const verdict = computed(() => {
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
-const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
+const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard', 'counter-guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
   if (command.key === 'ally') return 'ally';
@@ -587,6 +587,10 @@ onBeforeUnmount(() => {
           <span v-if="live.activeProtection?.value?.targetId === fighter.id" class="ally-ward"
             :title="`Le prochain coup physique sera redirigé vers ${live.activeProtection.value.protectorName}.`">
             ◈ Protégé par la Gardienne
+          </span>
+          <span v-if="live.activeCounterGuard?.value === fighter.id && fighter.hp" class="ally-ward"
+            title="Le Porteur interceptera le premier coup physique monocible qui touchera un autre allié.">
+            ◈ Contre-garde prête
           </span>
           <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
             :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />

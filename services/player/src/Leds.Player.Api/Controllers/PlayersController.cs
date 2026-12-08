@@ -48,7 +48,7 @@ public sealed class PlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var profile = await _sender.Send(
-            new CreatePlayableCharacterCommand(playerId, request.DisplayName, request.ArchetypeKey),
+            new CreatePlayableCharacterCommand(playerId, request.DisplayName, ArchetypeDefinitionSnapshot.PorteurKey),
             cancellationToken);
 
         return CreatedAtAction(
@@ -180,5 +180,5 @@ public sealed class PlayersController : ControllerBase
 }
 
 public sealed record CreatePlayerProfileRequest(string DisplayName);
-public sealed record CreatePlayableCharacterRequest(string DisplayName, string ArchetypeKey);
+public sealed record CreatePlayableCharacterRequest(string DisplayName);
 public sealed record EquipmentResourceContext(int? CurrentVitality = null, int? CurrentMana = null);

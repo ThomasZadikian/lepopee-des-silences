@@ -153,7 +153,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             combat.ConsumeBasicAttackRestriction();
 
         var resolution = _effectResolver.Resolve(combat, actor, action.Skill, action.Targets);
-        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(
+        var impacts = resolution.PrimaryImpacts ?? Runs.TacticalCombat.TacticalImpactRecorder.Diff(
             before, observed, resolution.LogEntries, combat);
         // A redirected recipient is a real target for Charge, unlike a passive
         // change to an unrelated unit that happened in the same cast.
@@ -175,6 +175,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects));
+        if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,

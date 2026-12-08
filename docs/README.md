@@ -17,6 +17,7 @@
 | [030 · Combat](sfd/030-combat.md) | Rencontres, initiative, rangs, cibles, actions, effets et issues. |
 | [040 · Progression et équipement](sfd/040-progression-et-equipement.md) | Butin, commerce, sac, équipement, sorts et progression. |
 | [050 · Interface](sfd/050-interface.md) | Carnet, chapitres, menus de traversée et de combat, écran de test et priorités d’interaction. |
+| [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, et proposition de design pour l’arbre permanent. |
 
 ## Références techniques et de design
 

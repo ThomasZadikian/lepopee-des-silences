@@ -238,6 +238,8 @@ public sealed partial class TacticalCombat : ICombatContext
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
+        if (CounterGuardProtectorId == combatantId)
+            CounterGuardProtectorId = null;
         if (ActiveInterception is { } interception
             && (interception.ProtectedId == combatantId || interception.ProtectorId == combatantId))
             ActiveInterception = null;
@@ -352,6 +354,8 @@ public sealed partial class TacticalCombat : ICombatContext
 
         if (ActiveInterception?.ProtectedId == combatantId)
             ActiveInterception = null;
+        if (CounterGuardProtectorId == combatantId)
+            CounterGuardProtectorId = null;
 
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
         CurrentTick++;
@@ -877,7 +881,8 @@ public sealed partial class TacticalCombat : ICombatContext
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
         bool allySupportGranted = false,
         bool allySupportUsed = false,
-        Interception? activeInterception = null)
+        Interception? activeInterception = null,
+        Guid? counterGuardProtectorId = null)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -914,6 +919,7 @@ public sealed partial class TacticalCombat : ICombatContext
             AllySupportGranted = allySupportGranted,
             AllySupportUsed = allySupportUsed,
             ActiveInterception = activeInterception,
+            CounterGuardProtectorId = counterGuardProtectorId,
             HitCounter = hitCounter,
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,

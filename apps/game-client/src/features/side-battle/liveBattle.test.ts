@@ -93,6 +93,29 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.koHandoff.value).toBeNull();
   });
 
+  it('only offers Contre-garde to the server-designated hero and submits without target selection', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.counterGuard = { porteurId: 'ally2', active: false, available: true };
+    expect(liveCommands(before).some(command => command.key === 'counter-guard')).toBe(false);
+    before.counterGuard = { porteurId: 'ally1', active: false, available: false, unavailableReason: 'Aucun autre allié.' };
+    expect(liveCommands(before).find(command => command.key === 'counter-guard')).toMatchObject({
+      disabled: true, needsTarget: false, unavailableReason: 'Aucun autre allié.',
+    });
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true };
+    const after = { ...before, counterGuard: { ...before.counterGuard, active: true, available: false } };
+    expect(liveCommands(before).find(command => command.key === 'counter-guard')).toMatchObject({
+      label: 'Contre-garde', disabled: false, needsTarget: false,
+    });
+    const handler = vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('counter-guard');
+    expect(handler).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith('run', 'ally1');
+    expect(ui.activeCounterGuard.value).toBe('ally1');
+  });
+
   it('uses the server target list, resource costs and KO revive targets', () => {
     const commands = liveCommands(state());
     expect(commands.find(c => c.key === 'skill:strike')).toMatchObject({
@@ -310,6 +333,42 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat({ ...state(), id: 'next' });
     await nextTick();
     expect(ui.journal.value).toEqual([]);
+  });
+
+  it('announces the intended ally, then shows interception and riposte as separate impacts', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.allies[1] = unit('ally2', 'Player', 'front', 1);
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true };
+    const after = state();
+    after.allies = [unit('ally1', 'Player', 'back', 0, 7), before.allies[1]!];
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 8);
+    after.activeCombatantId = 'ally2';
+    vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard', skillName: 'Contre-garde', targetId: 'ally1' }),
+      event({ targetId: 'ally2', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard' }],
+        impacts: [{ combatantId: 'ally1', vitalityDelta: 3, defeated: false, missed: false }] }),
+      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.riposte', skillName: 'Riposte', targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false }] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('counter-guard');
+
+    await vi.advanceTimersByTimeAsync(260 + 600 + 650);
+    expect(ui.enemyPreview.value).toMatchObject({ phase: 'locked', targetId: 'ally2' });
+    await vi.advanceTimersByTimeAsync(900 + 260);
+    expect(ui.impactFeedback.value?.targets).toEqual([{ targetId: 'ally1', labels: [
+      { kind: 'status', text: 'Interception' }, { kind: 'damage', text: '−3 PV' },
+    ] }]);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally2')?.hp).toBe(10);
+    await vi.advanceTimersByTimeAsync(700 + 260);
+    expect(ui.impactFeedback.value).toMatchObject({ actorId: 'ally1', label: 'Riposte', targets: [{ targetId: 'e1' }] });
+    expect(ui.journal.value.map(entry => entry.action)).toEqual(['Contre-garde', 'Griffe', 'Riposte']);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(ui.busy.value).toBe(false);
   });
 
   it('casts map-wide and self skills at the actor without arming a false single target', async () => {

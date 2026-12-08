@@ -41,7 +41,6 @@ export type AuthenticatedSessionResponse = {
 
 export type CreateCharacterRequest = {
   displayName: string;
-  archetypeKey: string;
 };
 
 export type AccountCharacterResponse = {

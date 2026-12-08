@@ -1,0 +1,227 @@
+using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.UnitTests.Common.Factories;
+using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.SharedBuildingBlocks.Time;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.Combats.Tactical;
+
+public sealed partial class SideBattleTests
+{
+    [Theory]
+    [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 1, true, true)]
+    [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 4, true, false)]
+    [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Cross, 1, false, false)]
+    [InlineData("Physical", "AllEnemies", TacticalAreaShape.Single, 1, false, false)]
+    [InlineData("Magic", "SingleEnemy", TacticalAreaShape.Single, 1, false, false)]
+    public void CounterGuardUsesAuthoredAttackClassificationAndSeparatesImpacts(
+        string category, string targeting, TacticalAreaShape shape, int range, bool intercepted, bool riposte)
+    {
+        var attack = CombatantSkill.Create("test.enemy.attack", "Attaque", "Damage", targeting, "Damage",
+            manaCost: 0, chargeCost: 0, basePower: 25, category: category, tacticalRange: range,
+            tacticalAreaShape: shape, emotionalRegister: "Neutral");
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        porteur.GainGuard(20);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var ally = Ally("min.ally", "Mina", "Support", 100, speed: 5);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [attack], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        // Only Mina is reachable by a physical attack from the rear; the Porteur's
+        // physical attack could not reach the rear enemy through his usual action.
+        var combat = Make([(porteur, SideBattleRank.Back), (ally, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Back)]);
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+
+        var resolution = new CombatSkillEffectResolver().Resolve(combat, enemy, attack, [ally]);
+
+        if (intercepted)
+        {
+            resolution.AllyRedirects.Should().ContainSingle()
+                .Which.Should().Be(new AllyRedirectDto(ally.Id.Value, porteur.Id.Value, "CounterGuard"));
+            ally.CurrentVitality.Should().Be(100);
+            porteur.Guard.Should().BeLessThan(20);
+            combat.CounterGuardProtectorId.Should().BeNull();
+        }
+        else
+        {
+            resolution.AllyRedirects.Should().BeNull();
+            ally.CurrentVitality.Should().BeLessThan(100);
+            porteur.Guard.Should().Be(20);
+            combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
+        }
+
+        if (riposte)
+        {
+            resolution.PrimaryImpacts.Should().ContainSingle()
+                .Which.CombatantId.Should().Be(porteur.Id.Value);
+            var counter = resolution.FollowUpEvents.Should().ContainSingle().Which;
+            counter.ActorId.Should().Be(porteur.Id.Value);
+            counter.SkillKey.Should().Be(TacticalCombat.CounterGuardRiposteKey);
+            counter.TargetId.Should().Be(enemy.Id.Value);
+            counter.Impacts.Should().ContainSingle().Which.VitalityDelta.Should().BeGreaterThan(0);
+            enemy.CurrentVitality.Should().BeLessThan(100);
+        }
+        else
+        {
+            resolution.FollowUpEvents.Should().BeNull();
+            enemy.CurrentVitality.Should().Be(100);
+        }
+        combat.RankOf(porteur).Should().Be(SideBattleRank.Back);
+    }
+
+    [Fact]
+    public void CounterGuardRoundTripsAndExpiresOnPorteurNotProtectedAllyActivation()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 50, speed: 20);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 15);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, speed: 10);
+        var original = Make([(porteur, SideBattleRank.Back), (ally, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Front)]);
+        original.ArmCounterGuard(porteur.Id.Value);
+        original.TurnStateOf(porteur.Id.Value).HasActed.Should().BeTrue();
+        original.AdvanceToNextCombatant();
+
+        var saved = TacticalCombatPersistenceMapper.ToEntity(original, original.RunId.Value);
+        var combat = TacticalCombatPersistenceMapper.ToDomain(saved, original.EmotionalAffinityMatrix);
+
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.Active.Should().BeTrue();
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.Available.Should().BeFalse();
+        combat.UsedOnceSkillKeys.Should().BeEmpty();
+
+        combat.AdvanceToNextCombatant();
+        combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+        combat.ActiveCombatantId.Should().Be(porteur.Id.Value);
+        combat.CounterGuardProtectorId.Should().BeNull();
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.Available.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CounterGuardDoesNotTriggerOnMissOrSelfAndDoesNotCounterIfPorteurIsDefeated()
+    {
+        var strike = Skill("test.kill", "Physical");
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 1, speed: 20);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 15);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [strike], speed: 10);
+        var combat = Make([(porteur, SideBattleRank.Back), (ally, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Front)]);
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+        combat.AdvanceToNextCombatant();
+
+        var resolver = new CombatSkillEffectResolver();
+        enemy.ApplyEquipmentCombatModifiers(-100, 0, 0);
+        resolver.Resolve(combat, enemy, strike, [ally]).LogEntries.Should()
+            .Contain(entry => entry.Type == "AttackMissed");
+        combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
+        resolver.Resolve(combat, enemy, strike, [porteur]).AllyRedirects.Should().BeNull();
+        combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
+
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var hit = resolver.Resolve(combat, enemy, strike, [ally]);
+        hit.AllyRedirects.Should().ContainSingle();
+        hit.FollowUpEvents.Should().BeNull();
+        ally.CurrentVitality.Should().Be(100);
+        porteur.IsDefeated.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CounterGuardEventsPutEnemyImpactThenRiposteAndKeepInitiativeWhenTheAttackerDies()
+    {
+        var attack = Skill("test.melee", "Physical");
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 1, [attack], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var secondEnemy = Combatant.CreateEnemy("e2", "Second", "Guard", 20, speed: 1);
+        var combat = Make([(porteur, SideBattleRank.Back), (ally, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Back), (secondEnemy, SideBattleRank.Front)]);
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+
+        var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), []);
+        var turn = driver.PlayWhileEnemyHasInitiative(combat);
+
+        turn.Events.Select(action => action.SkillKey).Should()
+            .Equal(attack.Key, TacticalCombat.CounterGuardRiposteKey);
+        turn.Events[0].Impacts.Select(i => i.CombatantId).Should().Equal(porteur.Id.Value);
+        turn.Events[1].Impacts.Single().Defeated.Should().BeTrue();
+        combat.ActiveCombatantId.Should().Be(ally.Id.Value);
+        combat.TurnStateOf(ally.Id.Value).HasActed.Should().BeFalse();
+    }
+    [Fact]
+    public async Task CounterGuardCommandRequiresOwnerAndFixedClassAndConsumesOneAction()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var ally = Ally("ally", "Mina", "Guard", 100, speed: 15);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, speed: 10);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(porteur, SideBattleRank.Back), (ally, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Front)], run: run);
+        var handler = new ArmCounterGuardCommandHandler(RepositoryWith(run), EmptyDriver(),
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>());
+
+        await FluentActions.Awaiting(() => handler.Handle(
+            new(run.Id.Value, Guid.NewGuid(), porteur.Id.Value), default))
+            .Should().ThrowAsync<NotFoundException>();
+        await FluentActions.Awaiting(() => handler.Handle(
+            new(run.Id.Value, run.PlayerId, ally.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>();
+        combat.CounterGuardProtectorId.Should().BeNull();
+        combat.TurnStateOf(porteur.Id.Value).HasActed.Should().BeFalse();
+
+        var response = await handler.Handle(new(run.Id.Value, run.PlayerId, porteur.Id.Value), default);
+        response.Events.Should().ContainSingle().Which.SkillKey.Should().Be(TacticalCombat.CounterGuardSkillKey);
+        response.Combat.ActiveCombatantId.Should().Be(ally.Id.Value);
+        response.Combat.CounterGuard.Should().Be(new CounterGuardDto(porteur.Id.Value,
+            Active: true, Available: false, "Le Porteur n’a pas la main."));
+
+        await FluentActions.Awaiting(() => handler.Handle(
+            new(run.Id.Value, run.PlayerId, porteur.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    public void SpecificGardienneProtectionTakesPrecedenceWithoutConsumingCounterGuard()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var guard = Ally("guard", "Mané", "Guard", 100, speed: 15);
+        var rear = Ally("rear", "Mina", "Support", 100, speed: 5);
+        var strike = Skill("test.shared-ward", "Physical");
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [strike], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var combat = Make([(porteur, SideBattleRank.Back), (guard, SideBattleRank.Front), (rear, SideBattleRank.Back)],
+            [(enemy, SideBattleRank.Front)], allySupport: true);
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+        combat.CallAllySupport(guard.Id.Value, rear.Id.Value);
+        combat.AdvanceToNextCombatant();
+
+        var resolver = new CombatSkillEffectResolver();
+        var first = resolver.Resolve(combat, enemy, strike, [rear]);
+
+        first.AllyRedirects.Should().ContainSingle()
+            .Which.Should().Be(new AllyRedirectDto(rear.Id.Value, guard.Id.Value));
+        first.FollowUpEvents.Should().BeNull();
+        combat.ActiveInterception.Should().BeNull();
+        combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
+
+        var second = resolver.Resolve(combat, enemy, strike, [rear]);
+        second.AllyRedirects.Should().ContainSingle()
+            .Which.Should().Be(new AllyRedirectDto(rear.Id.Value, porteur.Id.Value, "CounterGuard"));
+        combat.CounterGuardProtectorId.Should().BeNull();
+    }
+
+}
