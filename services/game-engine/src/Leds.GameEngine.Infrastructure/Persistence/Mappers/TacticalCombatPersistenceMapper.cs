@@ -24,6 +24,9 @@ public static class TacticalCombatPersistenceMapper
     private const string SupportWardPrefix = SupportPrefix + "ward:";
     private const string CounterGuardWardPrefix = SupportPrefix + "counter-guard:";
 
+    private const string CounterGuardFocusPrefix = SupportPrefix + "counter-guard-focus:";
+    private const string CounterGuardTalentsPrefix = SupportPrefix + "counter-guard-talents:";
+
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
         if (combat.AllySupportGranted) yield return SupportGranted;
@@ -32,6 +35,10 @@ public static class TacticalCombatPersistenceMapper
             yield return $"{SupportWardPrefix}{ward.ProtectedId:N}:{ward.ProtectorId:N}";
         if (combat.CounterGuardProtectorId is { } porteur)
             yield return $"{CounterGuardWardPrefix}{porteur:N}";
+        if (combat.CounterGuardProtectedId is { } protectedId)
+            yield return $"{CounterGuardFocusPrefix}{protectedId:N}";
+        if (combat.CounterGuardUpgrades != CounterGuardTalents.None)
+            yield return $"{CounterGuardTalentsPrefix}{(int)combat.CounterGuardUpgrades}";
     }
 
     private static TacticalCombat.Interception? ParseSupportWard(IReadOnlyCollection<string> storedKeys)
@@ -42,10 +49,10 @@ public static class TacticalCombatPersistenceMapper
             && Guid.TryParseExact(ids[1], "N", out var protector) ? new(target, protector) : null;
     }
 
-    private static Guid? ParseCounterGuardWard(IReadOnlyCollection<string> storedKeys)
+    private static Guid? ParseCounterGuardId(IReadOnlyCollection<string> storedKeys, string prefix)
     {
-        var marker = storedKeys.FirstOrDefault(key => key.StartsWith(CounterGuardWardPrefix, StringComparison.Ordinal));
-        return marker is not null && Guid.TryParseExact(marker[CounterGuardWardPrefix.Length..], "N", out var porteur)
+        var marker = storedKeys.FirstOrDefault(key => key.StartsWith(prefix, StringComparison.Ordinal));
+        return marker is not null && Guid.TryParseExact(marker[prefix.Length..], "N", out var porteur)
             ? porteur : null;
     }
 
@@ -215,7 +222,17 @@ public static class TacticalCombatPersistenceMapper
             allySupportGranted: storedKeys.Contains(SupportGranted),
             allySupportUsed: storedKeys.Contains(SupportUsed),
             activeInterception: ParseSupportWard(storedKeys),
-            counterGuardProtectorId: ParseCounterGuardWard(storedKeys));
+            counterGuardProtectorId: ParseCounterGuardId(storedKeys, CounterGuardWardPrefix),
+            counterGuardProtectedId: ParseCounterGuardId(storedKeys, CounterGuardFocusPrefix),
+            counterGuardTalents: ParseCounterGuardTalents(storedKeys));
+    }
+
+    private static CounterGuardTalents ParseCounterGuardTalents(IReadOnlyCollection<string> keys)
+    {
+        var marker = keys.FirstOrDefault(key => key.StartsWith(CounterGuardTalentsPrefix, StringComparison.Ordinal));
+        var all = CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat;
+        return marker is not null && int.TryParse(marker[CounterGuardTalentsPrefix.Length..], out var value)
+            && (value & ~(int)all) == 0 ? (CounterGuardTalents)value : CounterGuardTalents.None;
     }
 
     private static List<Guid> ParseGuidList(string? csv) =>

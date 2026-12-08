@@ -46,7 +46,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var observed = possibleRiposte is null ? null : possibleRiposte.Allies.Concat(possibleRiposte.Enemies).ToArray();
         var beforeCast = observed is null
             ? null : TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: possibleRiposte);
-        Combatant? riposteBy = null;
+        TacticalCombat.CounterGuardReaction? riposte = null;
 
         // Players pay mana/charge to cast (enemies cast freely); affordability was
         // already validated for player-side actors.
@@ -66,7 +66,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         {
             case "Damage":
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out riposteBy);
+                    allyRedirects, allowCounterGuard: true, out riposte);
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
@@ -137,7 +137,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
 
         IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
         IReadOnlyList<TacticalCombatEventDto>? followUp = null;
-        if (riposteBy is { IsDefeated: false } porteur && !actor.IsDefeated
+        if (riposte is { Protector: { IsDefeated: false } porteur } && !actor.IsDefeated
             && possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
         {
             // Complete the incoming action's effects before reporting or performing the riposte.
@@ -153,7 +153,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             // A reaction has no selectable center or turn to consume. Regular physical hit
             // calculation applies, but this direct call bypasses reach and any new Counter-guard.
             ResolveDamage(combat, porteur, CounterGuardRiposte, [actor], reactionLog, [],
-                allowCounterGuard: false, out _);
+                allowCounterGuard: false, out _, damageMultiplier: riposte.Focused ? 1.05m : 1m);
             followUp = [TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName,
                 CounterGuardRiposte.Key, CounterGuardRiposte.DisplayName, actor.Id.Value,
                 TacticalImpactRecorder.Diff(beforeRiposte, observed, reactionLog, tactical),
@@ -568,9 +568,11 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         List<CombatLogEntryDto> logEntries,
         List<AllyRedirectDto> allyRedirects,
         bool allowCounterGuard,
-        out Combatant? riposteBy)
+        out TacticalCombat.CounterGuardReaction? riposte,
+        decimal damageMultiplier = 1m)
     {
-        riposteBy = null;
+        riposte = null;
+        int? counterGuardRedirectIndex = null;
         var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
@@ -583,6 +585,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         foreach (var intendedTarget in targets)
         {
             var target = intendedTarget;
+            var focused = false;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
                 actor.HitChanceBonusPercent - target.EffectiveEvasion);
             var hitRoll = DeterministicCombatRoll.UnitInterval(BuildHitSeed(combat, actor, target, skill));
@@ -609,14 +612,18 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 target = protector;
             }
             else if (allowCounterGuard && targets.Count == 1 && combat is TacticalCombat counterGuard
-                && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } porteur)
+                && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } reaction)
             {
-                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard"));
+                var porteur = reaction.Protector;
+                focused = reaction.Focused;
+                counterGuardRedirectIndex = allyRedirects.Count;
+                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard",
+                    reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null));
                 logEntries.Add(CreateLog("CounterGuardIntercepted",
                     $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
                     porteur, skill, [target, porteur]));
                 target = porteur;
-                if (TacticalCombat.IsCounterGuardMelee(skill)) riposteBy = porteur;
+                if (TacticalCombat.IsCounterGuardMelee(skill)) riposte = reaction;
             }
 
             hitTargetIds.Add(target.Id.Value);
@@ -667,6 +674,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             // 25% of its max vitality — checked against vitality as it stood BEFORE
             // this hit lands, symmetric across both sides.
             outcome = ApplyLowVitalityAmplification(combat, target, outcome);
+            var multiplier = focused ? .95m : damageMultiplier;
+            if (multiplier != 1m && outcome.FinalAmount > 0)
+                outcome = outcome with { FinalAmount = (int)Math.Round(outcome.FinalAmount * multiplier, MidpointRounding.AwayFromZero) };
 
             logEntries.Add(CreateLog(
                 "SkillUsed",
@@ -783,6 +793,21 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     actor,
                     skill,
                     [target]));
+            }
+        }
+
+        if (counterGuardRedirectIndex is { } index && combat is TacticalCombat formation)
+        {
+            var redirect = allyRedirects[index];
+            var ally = formation.Allies.First(unit => unit.Id.Value == redirect.ProtectedId);
+            if (formation.CompleteCounterGuardRetreat(ally) is { } retreat)
+            {
+                allyRedirects[index] = redirect with
+                {
+                    RankChanges = [.. redirect.RankChanges ?? [], TacticalRankChangeDto.FromDomain(retreat)]
+                };
+                logEntries.Add(CreateLog("CounterGuardRetreat", $"{ally.DisplayName} recule d’un rang.",
+                    ally, skill, [ally]));
             }
         }
 

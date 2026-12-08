@@ -16,7 +16,7 @@ using FormationCombat = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 
-public sealed record ArmCounterGuardCommand(Guid RunId, Guid PlayerId, Guid ActorId)
+public sealed record ArmCounterGuardCommand(Guid RunId, Guid PlayerId, Guid ActorId, Guid? ProtectedId = null)
     : IRequest<TacticalCombatResponse>;
 
 public sealed class ArmCounterGuardCommandHandler(
@@ -36,7 +36,7 @@ public sealed class ArmCounterGuardCommandHandler(
         Combatant porteur;
         try
         {
-            porteur = combat.ArmCounterGuard(request.ActorId);
+            porteur = combat.ArmCounterGuard(request.ActorId, request.ProtectedId);
         }
         catch (DomainException exception)
         {
@@ -44,7 +44,7 @@ public sealed class ArmCounterGuardCommandHandler(
         }
 
         var ready = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName,
-            FormationCombat.CounterGuardSkillKey, FormationCombat.CounterGuardName, porteur.Id.Value, [],
+            FormationCombat.CounterGuardSkillKey, FormationCombat.CounterGuardName, request.ProtectedId ?? porteur.Id.Value, [],
             visual: TacticalActionVisual.Guard);
         var log = new CombatLogEntryDto(clock.UtcNow.UtcDateTime, "CounterGuardArmed",
             $"{porteur.DisplayName} se tient prêt à intercepter.", porteur.Id.Value,

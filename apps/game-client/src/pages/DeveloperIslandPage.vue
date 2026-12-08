@@ -19,6 +19,12 @@ const trainingMode = computed(() => availability.value?.enabled === false
   && availability.value.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
 const scenario = ref<DeveloperTrainingScenario>('melee');
+const talents = [
+  { id: 'talent-interposition', name: 'Interposition', description: 'Le Porteur prend le rang de l’allié protégé.' },
+  { id: 'talent-designation', name: 'Garde désignée', description: 'Choisis l’allié : −5 % de dégâts subis, +5 % sur la riposte.' },
+  { id: 'talent-repli', name: 'Repli couvert', description: 'L’allié protégé recule d’un rang après l’impact.' },
+] as const;
+const selectedTalents = ref<DeveloperTrainingScenario | null>(null);
 const launching = ref(false);
 
 onMounted(async () => {
@@ -47,7 +53,7 @@ async function resetSandbox() {
 
   launching.value = true;
   try {
-    if (trainingMode.value) await runStore.resetDeveloperSandbox(scenario.value);
+    if (trainingMode.value) await runStore.resetDeveloperSandbox(selectedTalents.value ?? scenario.value);
     else await runStore.resetDeveloperSandbox();
     await openSandbox();
   } finally { launching.value = false; }
@@ -77,13 +83,29 @@ async function resetSandbox() {
         <p v-else>Aucune traversée d’essai active pour ce compte.</p>
         <label v-if="trainingMode" class="developer-island-entry__scenario">
           <span>Attaque à tester</span>
-          <select v-model="scenario" :disabled="launching || confirmingReset">
+          <select v-model="scenario" :disabled="launching || confirmingReset || !!selectedTalents">
             <option value="melee">Mêlée · épée, griffe et poing</option>
             <option value="ranged">Distance · flèche</option>
             <option value="magic">Magie · projection</option>
             <option value="area">Zone · balayage</option>
           </select>
         </label>
+        <fieldset v-if="trainingMode" class="talent-row" :disabled="launching || confirmingReset">
+          <legend>Arbre du Porteur · première ligne</legend>
+          <p>◆ Contre-garde innée</p>
+          <div class="talent-row__branches">
+            <label v-for="talent in talents" :key="talent.id">
+              <input v-model="selectedTalents" type="radio" name="talent" :value="talent.id" />
+              <strong>{{ talent.name }}</strong>
+              <small>{{ talent.description }}</small>
+            </label>
+          </div>
+          <div class="talent-row__options">
+            <label><input v-model="selectedTalents" type="radio" name="talent" value="talents-first-row" /> Les trois ensemble</label>
+            <label><input v-model="selectedTalents" type="radio" name="talent" :value="null" /> Sans talent</label>
+          </div>
+          <small v-if="selectedTalents">Test en mêlée, sans déblocage sur le compte.</small>
+        </fieldset>
         <div class="developer-island-entry__actions">
           <button
             v-if="runStore.currentRun"
@@ -166,6 +188,14 @@ async function resetSandbox() {
   outline-offset: 3px;
 }
 
+.talent-row { margin: 20px 0 0; padding: 10px; border: 1px solid #75dcccc0; }
+.talent-row legend, .talent-row p { color: #b6eee4; font-weight: 700; }
+.talent-row p { margin: 0 0 12px; }
+.talent-row__branches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.talent-row__branches label { display: grid; gap: 4px; justify-items: center; padding: 6px; border: 1px solid #75dccc70; cursor: pointer; }
+.talent-row__branches label:has(:checked) { background: #193937; border-color: #75dccc; }
+.talent-row__options { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0; }
+.talent-row small { line-height: 1.3; }
 .developer-island-entry__actions {
   display: flex;
   flex-wrap: wrap;

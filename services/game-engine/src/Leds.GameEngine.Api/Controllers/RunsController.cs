@@ -518,7 +518,7 @@ public sealed class RunsController : ControllerBase
             return Unauthorized();
 
         return Ok(await _sender.Send(new ArmCounterGuardCommand(
-            runId, playerId, request.ActorId), cancellationToken));
+            runId, playerId, request.ActorId, request.ProtectedId), cancellationToken));
     }
 
     [HttpPost("{runId:guid}/tactical-combat/ally")]
@@ -674,4 +674,4 @@ public sealed record ChangeRunEquipmentRequest(Guid? ItemId);
 
 public sealed record CallAllySupportRequest(Guid ActorId, Guid TargetCombatantId);
 
-public sealed record ArmCounterGuardRequest([property: JsonRequired] Guid ActorId);
+public sealed record ArmCounterGuardRequest([property: JsonRequired] Guid ActorId, Guid? ProtectedId = null);

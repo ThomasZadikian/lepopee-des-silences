@@ -10,7 +10,7 @@ export type BattlePose = {
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
-  interpose?: { protectorId: string; protectedId: string };
+  interpose?: { protectorId: string; protectedId: string; protectedRank?: CombatRank };
 };
 type Side = 'ally' | 'enemy';
 export type Fighter = {

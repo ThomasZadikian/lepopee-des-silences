@@ -206,6 +206,8 @@ export type AllySupportDto = {
 };
 
 export type CounterGuardDto = {
+  designationTargets?: string[] | null;
+  protectedId?: string | null;
   porteurId: string;
   active: boolean;
   available: boolean;
@@ -287,7 +289,8 @@ export type TacticalCombatEventDto = {
   targetId?: string | null;
   options?: string[] | null;
   allyProtectorId?: string | null;
-  allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null }[] | null;
+  allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null;
+    rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null }[] | null;
   skillKey: string | null;
   skillName: string | null;
   impacts: TacticalImpactDto[];

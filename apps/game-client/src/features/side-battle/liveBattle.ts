@@ -108,7 +108,7 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
   if (key === 'skill.porteur.counter-guard') return counterGuardDescription;
-  if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant sans changer de rang.';
+  if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant.';
   const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
   const findSkill = (combat: TacticalCombatRuntimeDto) => allUnits(combat)
     .find(unit => unit.combatant.id === event.actorId)?.combatant.skills
@@ -184,6 +184,12 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false,
       disabled: !guard.available || actor.hasActed, unavailableReason: guard.unavailableReason ?? undefined,
     });
+    if (guard.designationTargets?.length) commands.push({
+      key: 'counter-guard-target', label: 'Garde désignée',
+      description: 'Protège uniquement l’allié choisi. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte.',
+      action: 'cover', targetIds: guard.designationTargets, unavailableTargetIds: [], needsTarget: true,
+      disabled: !guard.available || actor.hasActed, unavailableReason: guard.unavailableReason ?? undefined,
+    });
   }
   if (combat.allySupport) {
     const support = combat.allySupport;
@@ -256,10 +262,17 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     damage: number; heal: number; guard: number; guardGranted: number; missed: boolean; immune: boolean;
     statuses: Map<string, string>;
   }>();
-  for (const impact of event.impacts) {
-    const entry = targets.get(impact.combatantId) ?? {
+  function feedbackFor(targetId: string) {
+    const current = targets.get(targetId);
+    if (current) return current;
+    const entry = {
       damage: 0, heal: 0, guard: 0, guardGranted: 0, missed: false, immune: false, statuses: new Map<string, string>(),
     };
+    targets.set(targetId, entry);
+    return entry;
+  }
+  for (const impact of event.impacts) {
+    const entry = feedbackFor(impact.combatantId);
     entry.damage += Math.max(0, impact.vitalityDelta);
     entry.heal += Math.max(0, -impact.vitalityDelta);
     entry.guard += impact.guardAbsorbed ?? 0;
@@ -271,7 +284,12 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
         : status.kind === 'HealOverTime' ? 'Soin sur la durée' : status.name;
       entry.statuses.set(status.key, label);
     }
-    targets.set(impact.combatantId, entry);
+  }
+  for (const redirect of event.allyRedirects ?? []) {
+    for (const change of redirect.rankChanges ?? []) {
+      feedbackFor(change.combatantId).statuses.set('counter-guard-rank',
+        change.combatantId === redirect.protectedId ? `Repli : ${rankLabels[change.rank]}` : `Rang : ${rankLabels[change.rank]}`);
+    }
   }
   const counterProtectors = new Set(event.allyRedirects?.filter(redirect => redirect.kind === 'CounterGuard')
     .map(redirect => redirect.protectorId));
@@ -289,6 +307,11 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
   });
 }
 
+function redirectRank(event: TacticalCombatEventDto, id: string) {
+  return event.allyRedirects?.flatMap(redirect => redirect.rankChanges ?? [])
+    .find(change => change.combatantId === id);
+}
+
 export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
   if (batch.before) return projectCombat(batch.before);
   const end = projectCombat(batch.after);
@@ -298,7 +321,7 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
         .reduceRight((hp, impact) => Math.min(unit.maxHp, Math.max(0, hp + impact.vitalityDelta)), unit.hp);
       const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
         .reduceRight((before, impact) => Math.max(0, before - (impact.guardGranted ?? 0) + (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
-      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : undefined;
+      const oldRank = event.kind === 'Move' && unit.id === event.actorId ? event.previousRank : redirectRank(event, unit.id)?.previousRank;
       const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
       const oldConditions = matching.find(impact => impact.periodicEffectsBefore != null)?.periodicEffectsBefore;
       const oldOthers = matching.find(impact => impact.nonVitalityEffectsBefore != null)?.nonVitalityEffectsBefore;
@@ -319,7 +342,7 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
     const guard = event.impacts.filter(impact => impact.combatantId === unit.id)
       .reduce((current, impact) => Math.max(0, current + (impact.guardGranted ?? 0) - (impact.guardAbsorbed ?? 0)), unit.guard ?? 0);
     const rank = event.kind === 'Move' && unit.id === event.actorId
-      ? event.rank : undefined;
+      ? event.rank : redirectRank(event, unit.id)?.rank;
     const matching = event.impacts.filter(impact => impact.combatantId === unit.id).reverse();
     const updatedConditions = matching.find(impact => impact.periodicEffectsAfter != null)?.periodicEffectsAfter;
     const updatedOthers = matching.find(impact => impact.nonVitalityEffectsAfter != null)?.nonVitalityEffectsAfter;
@@ -424,14 +447,15 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         return;
       }
       replay.value = before;
-      let interposed: { protectorId: string; protectedId: string } | undefined;
+      let interposed: NonNullable<Battle['last']>['interpose'];
       for (const [index, event] of batch.events.entries()) {
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
         const isRiposte = event.skillKey === counterGuardRiposteKey;
-        const interpose = redirect ? { protectorId: redirect.protectorId, protectedId: redirect.protectedId }
+        const interpose = redirect ? { protectorId: redirect.protectorId, protectedId: redirect.protectedId,
+          protectedRank: previous.fighters.find(fighter => fighter.id === redirect.protectedId)?.rank }
           : isRiposte ? interposed : undefined;
         interposed = undefined;
         const impacts = describeImpacts(event);
@@ -564,7 +588,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
-    if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
+    if (key === 'counter-guard-target') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
+    else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
     else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
@@ -589,8 +614,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const guard = live.value?.counterGuard;
     return !busy.value && guard?.active ? guard.porteurId : null;
   });
+  const activeCounterGuardTarget = computed(() => activeCounterGuard.value ? live.value?.counterGuard?.protectedId : null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, supportCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, supportCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

@@ -130,7 +130,7 @@ export function counterGuardOffset(fighters: readonly Fighter[], placement?: Int
   const target = fighters.find(fighter => fighter.id === placement.protectedId);
   if (!protector || !target || protector.id === target.id || protector.side !== 'ally' || target.side !== 'ally') return undefined;
   const origin = fighterPosition(fighters, protector);
-  const covered = fighterPosition(fighters, target);
+  const covered = fighterPosition(fighters, placement.protectedRank ? { ...target, rank: placement.protectedRank } : target);
   return { id: protector.id, x: (covered.x + .68 - origin.x) * placement.factor,
     z: (covered.z + .28 - origin.z) * placement.factor };
 }

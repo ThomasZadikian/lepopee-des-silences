@@ -107,4 +107,12 @@ public sealed record AllyRedirectDto(
     Guid ProtectedId,
     Guid ProtectorId,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Kind = null);
+    string? Kind = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null);
+
+public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
+{
+    public static TacticalRankChangeDto FromDomain(TacticalCombat.CounterGuardRankChange change) =>
+        new(change.CombatantId, SideBattleRanks.WireName(change.Previous), SideBattleRanks.WireName(change.Rank));
+}

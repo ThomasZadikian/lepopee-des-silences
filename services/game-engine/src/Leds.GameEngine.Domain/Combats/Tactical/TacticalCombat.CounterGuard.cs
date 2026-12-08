@@ -2,6 +2,15 @@ using Leds.GameEngine.Domain.Common;
 
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
+[Flags]
+public enum CounterGuardTalents
+{
+    None = 0,
+    Interposition = 1,
+    Designation = 2,
+    Retreat = 4,
+}
+
 public sealed partial class TacticalCombat
 {
     public const string CounterGuardSkillKey = "skill.porteur.counter-guard";
@@ -10,6 +19,33 @@ public sealed partial class TacticalCombat
     public const string CounterGuardRiposteName = "Riposte";
 
     public Guid? CounterGuardProtectorId { get; private set; }
+    public Guid? CounterGuardProtectedId { get; private set; }
+    public CounterGuardTalents CounterGuardUpgrades { get; private init; }
+    public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
+    public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position);
+
+    private void ClearCounterGuard()
+    {
+        CounterGuardProtectorId = null;
+        CounterGuardProtectedId = null;
+    }
+
+    private CounterGuardRankChange? ChangeCounterGuardRank(Combatant ally, SideBattleRank rank)
+    {
+        var id = ally.Id.Value;
+        var origin = PositionOf(id);
+        if (rank == origin.Rank) return null;
+        _positions[id] = origin with { Rank = rank };
+        if (ActiveInterception?.ProtectorId == id && rank >= PositionOf(ActiveInterception.ProtectedId).Rank)
+            ActiveInterception = null;
+        return new(id, origin.Rank, rank);
+    }
+
+    public CounterGuardRankChange? CompleteCounterGuardRetreat(Combatant ally) =>
+        CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat) && _allies.Contains(ally)
+        && !ally.IsDefeated && RankOf(ally) < SideBattleRank.Back
+            ? ChangeCounterGuardRank(ally, RankOf(ally) + 1)
+            : null;
 
     /// <summary>The playable Porteur, not just any ally with a guard role or similar name.</summary>
     public Combatant? CounterGuardPorteur => Protagonist is { } protagonist &&
@@ -31,14 +67,19 @@ public sealed partial class TacticalCombat
             ? null : "Aucun autre allié en vie à protéger.";
     }
 
-    public Combatant ArmCounterGuard(Guid actorId)
+    public Combatant ArmCounterGuard(Guid actorId, Guid? protectedId = null)
     {
         if (CounterGuardUnavailableReason(actorId) is { } reason)
             throw new DomainException(reason);
 
+        if (protectedId is { } target && (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation)
+            || !_allies.Any(ally => ally.Id.Value == target && target != actorId && !ally.IsDefeated)))
+            throw new DomainException("Contre-garde ciblée requiert le talent Garde désignée et un autre allié en vie.");
+
         var porteur = CounterGuardPorteur!;
         MarkActiveCombatantActed();
         CounterGuardProtectorId = actorId;
+        CounterGuardProtectedId = protectedId;
         return porteur;
     }
 
@@ -54,16 +95,20 @@ public sealed partial class TacticalCombat
         && (skill.Tags.Contains("melee", StringComparer.OrdinalIgnoreCase) || skill.TacticalRange <= 1);
 
     /// <summary>Only the direct-hit resolver may consume this stance, after a confirmed hit roll.</summary>
-    public Combatant? TryInterceptCounterGuardHit(Combatant actor, Combatant intendedTarget, CombatantSkill skill)
+    public CounterGuardReaction? TryInterceptCounterGuardHit(Combatant actor, Combatant intendedTarget, CombatantSkill skill)
     {
         if (Status != CombatStatus.Active || CounterGuardProtectorId is not { } protectorId
             || !_enemies.Contains(actor) || actor.IsDefeated
             || !_allies.Contains(intendedTarget) || intendedTarget.IsDefeated
+            || CounterGuardProtectedId is { } selected && selected != intendedTarget.Id.Value
             || protectorId == intendedTarget.Id.Value || !IsCounterGuardInterceptable(skill)
             || CounterGuardPorteur is not { IsDefeated: false } protector || protector.Id.Value != protectorId)
             return null;
 
-        CounterGuardProtectorId = null;
-        return protector;
+        var focused = CounterGuardProtectedId.HasValue;
+        ClearCounterGuard();
+        var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
+            ? ChangeCounterGuardRank(protector, RankOf(intendedTarget)) : null;
+        return new(protector, focused, position);
     }
 }

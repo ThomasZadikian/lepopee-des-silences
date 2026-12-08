@@ -12,7 +12,7 @@ import type {
   TacticalCombatResponse,
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
-import { liveCommands, useLiveSideBattle } from './liveBattle';
+import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
 import { actionDuration, castLeadMs, entranceDuration } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
@@ -114,6 +114,40 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(handler).toHaveBeenCalledOnce();
     expect(handler).toHaveBeenCalledWith('run', 'ally1');
     expect(ui.activeCounterGuard.value).toBe('ally1');
+  });
+
+  it('offers the designation separately and accepts only a listed ally', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true, designationTargets: ['ally2'] };
+    const after = { ...before, counterGuard: { ...before.counterGuard, active: true, protectedId: 'ally2' } };
+    expect(liveCommands(before).find(command => command.key === 'counter-guard-target')).toMatchObject({
+      targetIds: ['ally2'], needsTarget: true,
+    });
+    const handler = vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('counter-guard-target', 'e1');
+    expect(handler).not.toHaveBeenCalled();
+    await ui.apply('counter-guard-target', 'ally2');
+    expect(handler).toHaveBeenCalledWith('run', 'ally1', 'ally2');
+    expect(ui.activeCounterGuardTarget.value).toBe('ally2');
+  });
+
+  it('replays both server-assigned ranks on interception, not in advance', () => {
+    const after = state();
+    after.allies[0]!.rank = 'middle';
+    after.allies[1]!.rank = 'back';
+    const hit = event({ targetId: 'ally2', allyRedirects: [{
+      kind: 'CounterGuard', protectedId: 'ally2', protectorId: 'ally1', rankChanges: [
+        { combatantId: 'ally1', previousRank: 'front', rank: 'middle' },
+        { combatantId: 'ally2', previousRank: 'middle', rank: 'back' },
+      ],
+    }] });
+    const opening = openingSnapshot({ after, before: null, events: [hit] });
+    expect(opening.fighters.filter(unit => unit.side === 'ally').map(unit => unit.rank)).toEqual(['front', 'middle']);
+    const resolved = settleEvent(opening, hit, after);
+    expect(resolved.fighters.filter(unit => unit.side === 'ally').map(unit => unit.rank)).toEqual(['middle', 'back']);
   });
 
   it('uses the server target list, resource costs and KO revive targets', () => {

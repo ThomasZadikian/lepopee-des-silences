@@ -238,8 +238,8 @@ public sealed partial class TacticalCombat : ICombatContext
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
-        if (CounterGuardProtectorId == combatantId)
-            CounterGuardProtectorId = null;
+        if (CounterGuardProtectorId == combatantId || CounterGuardProtectedId == combatantId)
+            ClearCounterGuard();
         if (ActiveInterception is { } interception
             && (interception.ProtectedId == combatantId || interception.ProtectorId == combatantId))
             ActiveInterception = null;
@@ -355,7 +355,7 @@ public sealed partial class TacticalCombat : ICombatContext
         if (ActiveInterception?.ProtectedId == combatantId)
             ActiveInterception = null;
         if (CounterGuardProtectorId == combatantId)
-            CounterGuardProtectorId = null;
+            ClearCounterGuard();
 
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
         CurrentTick++;
@@ -773,7 +773,8 @@ public sealed partial class TacticalCombat : ICombatContext
         bool miroirEnabled = false,
         string? forgottenSkillKey = null,
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
-        bool allySupportGranted = false)
+        bool allySupportGranted = false,
+        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -823,6 +824,7 @@ public sealed partial class TacticalCombat : ICombatContext
             MiroirEnabled = miroirEnabled,
             ForgottenSkillKey = forgottenSkillKey,
             AllySupportGranted = allySupportGranted,
+            CounterGuardUpgrades = counterGuardTalents,
         };
         combat.BeginActiveActivation();
         return combat;
@@ -882,7 +884,9 @@ public sealed partial class TacticalCombat : ICombatContext
         bool allySupportGranted = false,
         bool allySupportUsed = false,
         Interception? activeInterception = null,
-        Guid? counterGuardProtectorId = null)
+        Guid? counterGuardProtectorId = null,
+        Guid? counterGuardProtectedId = null,
+        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -917,9 +921,11 @@ public sealed partial class TacticalCombat : ICombatContext
             HasMirrorTriggered = hasMirrorTriggered,
             ForgottenSkillKey = forgottenSkillKey,
             AllySupportGranted = allySupportGranted,
+            CounterGuardUpgrades = counterGuardTalents,
             AllySupportUsed = allySupportUsed,
             ActiveInterception = activeInterception,
             CounterGuardProtectorId = counterGuardProtectorId,
+            CounterGuardProtectedId = counterGuardProtectorId.HasValue ? counterGuardProtectedId : null,
             HitCounter = hitCounter,
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,

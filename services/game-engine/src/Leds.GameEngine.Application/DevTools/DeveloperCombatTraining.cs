@@ -13,7 +13,8 @@ public static class DeveloperCombatTraining
 {
     private const int TrainingMana = 8;
     private const string SeedPrefix = "developer-combat-training-v1:";
-    private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area"];
+    private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
+        "talent-interposition", "talent-designation", "talent-repli", "talents-first-row"];
 
     private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
         "developer-combat-training-neutral-v1",
@@ -58,12 +59,20 @@ public static class DeveloperCombatTraining
 
         var porteur = CreateAlly(porteurSnapshot, porteurSkills, "Protagonist");
         var companion = CreateAlly(companionSnapshot, companionSkills, "Support");
+        var talents = scenario switch
+        {
+            "talent-interposition" => CounterGuardTalents.Interposition,
+            "talent-designation" => CounterGuardTalents.Designation,
+            "talent-repli" => CounterGuardTalents.Retreat,
+            "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
+            _ => CounterGuardTalents.None,
+        };
         var enemies = CreateEnemies(scenario)
             .Select((enemy, index) => (enemy, new SideBattlePosition(SideBattleRank.Front, index))).ToArray();
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
             [(porteur, new SideBattlePosition(SideBattleRank.Front, 0)),
              (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))],
-            enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu, emotionalAffinityMatrix: TrainingAffinities);
+            enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu, emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
         run.StartTacticalCombat(combat);
 
         return run;
@@ -88,6 +97,13 @@ public static class DeveloperCombatTraining
 
     private static Combatant[] CreateEnemies(string scenario) => scenario switch
     {
+        "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row" =>
+        [
+            Enemy("instructor", "Maître d’armes", 16,
+                CombatantSkill.Create("skill.training.instructor", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
+                    0, 0, basePower: 42, tags: ["melee", "visual:sword"], category: "Physical",
+                    tacticalRange: 1, emotionalRegister: "Neutral"), vitality: 200),
+        ],
         "ranged" => [Enemy("archer", "Archer d’essai", 16,
             Attack("skill.training.bow", "Flèche", "bow", ranged: true))],
         "magic" => [Enemy("mage", "Mage d’essai", 16,
@@ -128,9 +144,9 @@ public static class DeveloperCombatTraining
             attackPower: snapshot.StatBlock.AttackPower, defense: snapshot.StatBlock.Defense, speed: snapshot.StatBlock.Speed,
             maxMana: snapshot.StatBlock.Mana, characterInstanceId: snapshot.CharacterId, sourceDefinitionKey: snapshot.DefinitionKey);
 
-    private static Combatant Enemy(string identity, string name, int speed, CombatantSkill skill)
+    private static Combatant Enemy(string identity, string name, int speed, CombatantSkill skill, int vitality = 30)
     {
-        var enemy = Combatant.CreateEnemy($"developer.training.{identity}", name, "Guard", maxVitality: 30,
+        var enemy = Combatant.CreateEnemy($"developer.training.{identity}", name, "Guard", maxVitality: vitality,
             skills: [skill], attackPower: 4, defense: 1, speed: speed, magicAttack: 4, mana: TrainingMana);
         // Keep the first exchange reproducible for visual testing. This is a training-only stat bonus,
         // not an item or a change to the shared hit pipeline.

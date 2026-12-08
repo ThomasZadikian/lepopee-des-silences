@@ -23,7 +23,8 @@ public sealed record AllySupportDto(
     string? UnavailableReason,
     AllySupportTargetDto? ActiveProtection);
 
-public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason);
+public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason,
+    IReadOnlyList<Guid>? DesignationTargets = null, Guid? ProtectedId = null);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record TacticalCombatRuntimeDto(
@@ -77,7 +78,12 @@ public sealed record TacticalCombatRuntimeDto(
         var reason = combat.CounterGuardUnavailableReason(id);
         return new CounterGuardDto(id,
             combat.Status == CombatStatus.Active && combat.CounterGuardProtectorId == id,
-            reason is null, reason);
+            reason is null, reason,
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation)
+                ? combat.Allies.Where(ally => ally.Id.Value != id && !ally.IsDefeated)
+                    .Select(ally => ally.Id.Value).ToArray()
+                : null,
+            combat.CounterGuardProtectedId);
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

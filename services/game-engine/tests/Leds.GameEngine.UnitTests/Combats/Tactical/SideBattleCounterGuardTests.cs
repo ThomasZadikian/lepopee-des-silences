@@ -18,6 +18,73 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed partial class SideBattleTests
 {
+    [Fact]
+    public void FirstRowTalentsPersistAndMoveRealRanksOnlyWhenDesignatedAllyIsIntercepted()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
+        var other = Ally("other", "Mané", "Support", 100, speed: 4);
+        var strike = Skill("test.talent-strike", "Physical");
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [strike], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var combat = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle), (other, SideBattleRank.Front)],
+            [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat);
+        combat.ArmCounterGuard(porteur.Id.Value, ally.Id.Value);
+        combat.AdvanceToNextCombatant();
+        var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(saved, combat.EmotionalAffinityMatrix);
+        var resolver = new CombatSkillEffectResolver();
+        var attacker = restored.Enemies.Single();
+        var mina = restored.Allies.Single(unit => unit.Id == ally.Id);
+        var uncontrolled = restored.Allies.Single(unit => unit.Id == other.Id);
+        resolver.Resolve(restored, attacker, strike, [uncontrolled]).AllyRedirects.Should().BeNull();
+        restored.CounterGuardProtectedId.Should().Be(ally.Id.Value);
+        var result = resolver.Resolve(restored, attacker, strike, [mina]);
+        result.AllyRedirects.Should().ContainSingle().Which.RankChanges!.Should().HaveCount(2);
+        restored.RankOf(restored.CounterGuardPorteur!).Should().Be(SideBattleRank.Middle);
+        restored.RankOf(mina).Should().Be(SideBattleRank.Back);
+        restored.TurnStateOf(mina.Id.Value).HasActed.Should().BeFalse();
+        mina.CurrentVitality.Should().Be(100);
+        result.FollowUpEvents.Should().ContainSingle();
+        restored.CounterGuardProtectedId.Should().BeNull();
+    }
+
+    [Fact]
+    public void FocusedCounterGuardScalesBothHitsAndRejectsSelfBeforeSpendingTurn()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
+        var attack = CombatantSkill.Create("test.rank1.damage", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
+            manaCost: 0, chargeCost: 0, basePower: 42, category: "Physical", emotionalRegister: "Neutral");
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [attack], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var combat = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle)],
+            [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation);
+        var bad = () => combat.ArmCounterGuard(porteur.Id.Value, porteur.Id.Value);
+        bad.Should().Throw<DomainException>();
+        combat.TurnStateOf(porteur.Id.Value).HasActed.Should().BeFalse();
+        var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
+        (int Incoming, int Counter) Resolve(Guid? selected)
+        {
+            var copy = TacticalCombatPersistenceMapper.ToDomain(saved, combat.EmotionalAffinityMatrix);
+            copy.ArmCounterGuard(porteur.Id.Value, selected);
+            copy.AdvanceToNextCombatant();
+            var outcome = new CombatSkillEffectResolver().Resolve(copy, copy.Enemies.Single(), attack,
+                [copy.Allies.Single(unit => unit.Id == ally.Id)]);
+            return (outcome.PrimaryImpacts!.Single().VitalityDelta,
+                outcome.FollowUpEvents!.Single().Impacts.Single().VitalityDelta);
+        }
+
+        var normal = Resolve(null);
+        var focused = Resolve(ally.Id.Value);
+        focused.Incoming.Should().Be((int)Math.Round(normal.Incoming * .95m, MidpointRounding.AwayFromZero));
+        focused.Counter.Should().Be((int)Math.Round(normal.Counter * 1.05m, MidpointRounding.AwayFromZero));
+        focused.Incoming.Should().BeLessThan(normal.Incoming);
+        focused.Counter.Should().BeGreaterThan(normal.Counter);
+    }
+
     [Theory]
     [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 1, true, true)]
     [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 4, true, false)]

@@ -14,17 +14,23 @@ Capacité signature innée du Porteur. Elle ne demande pas d'objet, n'occupe pas
 | Magique, même monocible | Non | Non |
 | Coup manqué ou dégâts sur la durée | Non | Non |
 
-Le rang de l'allié protégé n'est pas une condition. Le type et la portée déclarés de l'attaque gouvernent le résultat, pas le rang de l'attaquant. Une zone ne devient pas monocible parce que les autres cibles sont absentes ou K.-O. L'interception consomme la préparation ; les événements exclus ne la consomment pas. Si la Gardienne a déjà posé sa protection sur la cible et détourne ce coup, elle intervient en priorité et la préparation du Porteur reste active. L'impact utilise les défenses et la garde du Porteur. La riposte est une frappe séparée, pas un renvoi des dégâts encaissés. Elle ne coûte pas une seconde action, ne change pas le rang et ne déclenche pas une chaîne de contre-attaques.
+Le rang de l'allié protégé n'est pas une condition. Le type et la portée déclarés de l'attaque gouvernent le résultat, pas le rang de l'attaquant. Une zone ne devient pas monocible parce que les autres cibles sont absentes ou K.-O. L'interception consomme la préparation ; les événements exclus ne la consomment pas. Si la Gardienne a déjà posé sa protection sur la cible et détourne ce coup, elle intervient en priorité et la préparation du Porteur reste active. L'impact utilise les défenses et la garde du Porteur. La riposte est une frappe séparée, pas un renvoi des dégâts encaissés. Elle ne coûte pas une seconde action, ne change pas elle-même le rang et ne déclenche pas une chaîne de contre-attaques.
 
-Le menu de combat affiche l'action sur le Porteur sans sélection de cible. Le journal distingue l'attaque détournée, sa cible initiale, les dégâts subis par le Porteur et le coup de retour. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
+Le menu de combat affiche l’action innée sur le Porteur sans sélection de cible. Garde désignée ajoute un choix distinct. Le journal distingue l'attaque détournée, sa cible initiale, les dégâts subis par le Porteur et le coup de retour. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
 
-## Arbre permanent : direction à valider
+## Arbre du Porteur : première ligne
 
-Maquette proposée, sans achats, points ou déblocages fonctionnels connectés au profil. Le Carnet et le Portail distinguent « appris définitivement » et « équipé pour le prochain départ ». La compétence centrale est acquise. Les deux branches sont indépendantes ; elles ne constituent pas deux classes exclusives.
+Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. L’atelier de l’Île des développeurs permet de tester chaque talent séparément ou les trois ensemble, sans équipement et sans modifier la progression du compte. Tous les rangs et résultats sont calculés par le moteur et persistent dans le combat d’essai.
 
-- **Interception** : une amélioration pourrait permettre une riposte après une flèche, sans ouvrir l'interception à la magie ni à la zone.
-- **Placement** : Prendre l'avant et Repli couvert ouvrent des actions de mouvement différentes au lieu d'ajouter un bonus passif à chaque nœud.
-- **Progression** : un point sur un jalon atteint pour la première fois est une hypothèse. Prix, jalons, nombre de nœuds, compétences équipables et conditions de déblocage restent à valider.
+| Nœud | Effet |
+| --- | --- |
+| Gauche · **Interposition** | Sur une interception, le Porteur prend le rang réel qu’occupait l’allié protégé avant le coup. |
+| Centre · **Garde désignée** | Ajoute une action ciblée : seul l’autre allié vivant désigné peut déclencher l’interception. Dégâts du coup détourné ×0,95 et dégâts de l’éventuelle riposte ×1,05, arrondis au point le plus proche avant application de la garde. La Contre-garde non ciblée reste disponible, sans bonus. |
+| Droite · **Repli couvert** | Après le coup détourné, l’allié protégé recule d’un rang, sans dépenser son action. Déjà à l’Arrière, il y reste. |
+
+Combinés, Interposition et Repli couvert prennent le rang initial de l’allié comme référence. Exemple : Mina était au Milieu ; le Porteur prend le Milieu, puis Mina passe à l’Arrière. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.
+
+Pas d’autres rangées, de talent final, de points ou de déblocage permanent dans cette livraison. Le mode normal ne reçoit pas les talents d’essai. L’acquisition durable sera définie séparément.
 
 ## Acceptation
 
