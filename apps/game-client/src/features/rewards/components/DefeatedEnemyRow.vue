@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
-import ChipBadge from '@/shared/components/ChipBadge.vue'
+import { itemRarityMeta } from '@/shared/theme/typeColors'
 import SigilIcon from '@/shared/components/SigilIcon.vue'
 import { useClickOutside } from '../../../shared/composables/useClickOutside'
 import type { DefeatedEnemySummaryDto } from '../types/rewardTypes'
@@ -64,27 +64,6 @@ useClickOutside(popoverRef, close, {
   ignoreSelectors: ['.del-row__trigger'],
 })
 
-function rarityTone(rarity: string): 'sap' | 'frost' | 'gold' | null {
-  switch (rarity) {
-    case 'Uncommon': return 'sap'
-    case 'Rare':      return 'frost'
-    case 'Epic':
-    case 'Legendary':
-    case 'Unique':    return 'gold'
-    default:          return null
-  }
-}
-
-function rarityLabel(rarity: string): string {
-  switch (rarity) {
-    case 'Uncommon':  return 'Peu commun'
-    case 'Rare':       return 'Rare'
-    case 'Epic':       return 'Épique'
-    case 'Legendary':  return 'Légendaire'
-    case 'Unique':     return 'Unique'
-    default:           return 'Commun'
-  }
-}
 </script>
 
 <template>
@@ -135,7 +114,9 @@ function rarityLabel(rarity: string): string {
             <li v-for="entry in enemy.lootEntries" :key="entry.itemKey" class="del-pop__loot-entry">
               <span class="del-pop__loot-name">{{ entry.itemDisplayName }}</span>
               <span class="del-pop__loot-right">
-                <ChipBadge :tone="rarityTone(entry.rarity)">{{ rarityLabel(entry.rarity) }}</ChipBadge>
+                <span class="del-pop__loot-rarity" :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
+                  {{ itemRarityMeta(entry.rarity).label }}
+                </span>
                 <span class="del-pop__loot-pct">{{ entry.dropPercent }}%</span>
               </span>
             </li>
@@ -330,6 +311,15 @@ function rarityLabel(rarity: string): string {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.del-pop__loot-rarity {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  padding: 2px 5px;
+  font-family: var(--font-caps);
+  font-size: 9.5px;
 }
 
 .del-pop__loot-pct {

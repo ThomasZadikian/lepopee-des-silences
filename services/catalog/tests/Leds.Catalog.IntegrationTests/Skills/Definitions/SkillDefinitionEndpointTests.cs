@@ -38,17 +38,17 @@ public sealed class SkillDefinitionEndpointTests
         payload.Definitions.Should().OnlyContain(d => d.Status == "Active");
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("skill.basic.strike")
-            .And.Contain("skill.basic.guard")
-            .And.Contain("canon.skill.flamme-froide")
-            .And.Contain("canon.skill.brume");
+            .Contain("fixture.skill.strike")
+            .And.Contain("fixture.skill.guard")
+            .And.Contain("fixture.skill.frost")
+            .And.Contain("fixture.skill.mist");
     }
 
     [Fact]
     public async Task GetSkillDefinitionByKey_ShouldReturnExpectedSkill()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/skill-definitions/skill.basic.strike");
+            "/api/v2/catalog/skill-definitions/fixture.skill.strike");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -61,8 +61,8 @@ public sealed class SkillDefinitionEndpointTests
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
 
-        payload.Definition!.Key.Should().Be("skill.basic.strike");
-        payload.Definition.Name.Should().Be("Frappe");
+        payload.Definition!.Key.Should().Be("fixture.skill.strike");
+        payload.Definition.Name.Should().Be("Test strike");
         payload.Definition.Status.Should().Be("Active");
         payload.Definition.SkillType.Should().Be("Damage");
         payload.Definition.TargetingType.Should().Be("SingleEnemy");
@@ -73,10 +73,10 @@ public sealed class SkillDefinitionEndpointTests
     }
 
     [Fact]
-    public async Task GetSkillDefinitionByKey_ShouldExposeMultipleSimultaneousEffects_ForConstructionPerpetuelle()
+    public async Task GetSkillDefinitionByKey_ShouldExposeMultipleSimultaneousEffects()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/skill-definitions/canon.skill.construction-perpetuelle");
+            "/api/v2/catalog/skill-definitions/fixture.skill.two-effects");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -141,7 +141,7 @@ public sealed class SkillDefinitionEndpointTests
         payload!.Definitions.Should().NotBeEmpty();
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("canon.skill.brume");
+            .Contain("fixture.skill.mist");
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class SkillDefinitionEndpointTests
     {
         var response = await _client.PostAsJsonAsync(
             "/api/v2/catalog/skill-definitions/batch/by-keys",
-            new { keys = new[] { "skill.basic.strike", "canon.skill.flamme-froide" } });
+            new { keys = new[] { "fixture.skill.strike", "fixture.skill.frost" } });
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -176,8 +176,8 @@ public sealed class SkillDefinitionEndpointTests
         payload!.Definitions.Should().NotBeEmpty();
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("skill.basic.strike")
-            .And.Contain("canon.skill.flamme-froide");
+            .Contain("fixture.skill.strike")
+            .And.Contain("fixture.skill.frost");
     }
 
     [Fact]

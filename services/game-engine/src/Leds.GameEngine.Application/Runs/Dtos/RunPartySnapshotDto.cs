@@ -7,11 +7,13 @@ public sealed record RunPartySnapshotDto(
 {
     public static RunPartySnapshotDto? FromDomain(
         RunPlayerSnapshot? snapshot,
-        PlayerRuntimeState playerState)
+        PlayerRuntimeState playerState,
+        IReadOnlyCollection<RunItem>? ownedRunItems = null)
     {
         if (snapshot is null)
             return null;
 
+        var itemOrigins = (ownedRunItems ?? []).ToDictionary(item => item.Id.Value, item => item.Origin);
         var members = snapshot.Characters
             .Select((character, index) =>
             {
@@ -31,7 +33,8 @@ public sealed record RunPartySnapshotDto(
                     EquippedItemKeys: character.EquippedItemKeys,
                     EquipmentLoadout: character.EquipmentLoadout.Select(item =>
                         new RunPartyEquipmentDto(item.RunItemId, item.ItemDefinitionKey, item.Position,
-                            item.SourceOwnedItemInstanceId.HasValue)).ToArray(),
+                            item.SourceOwnedItemInstanceId.HasValue,
+                            RunItemOriginDto.FromDomain(item.Origin ?? itemOrigins.GetValueOrDefault(item.RunItemId)))).ToArray(),
                     Skills: character.Skills
                         .Select(RunPartyMemberSkillDto.FromDomain)
                         .ToArray());
@@ -58,7 +61,7 @@ public sealed record RunPartyMemberDto(
     IReadOnlyCollection<string>? EquippedItemKeys = null,
     IReadOnlyCollection<RunPartyEquipmentDto>? EquipmentLoadout = null);
 
-public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem);
+public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem, RunItemOriginDto? Origin = null);
 
 public sealed record RunPartyMemberSkillDto(
     string Key,

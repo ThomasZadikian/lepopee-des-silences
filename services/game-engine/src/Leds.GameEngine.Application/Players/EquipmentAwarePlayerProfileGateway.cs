@@ -76,6 +76,12 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
         => await EnrichAsync(await _inner.AddPermanentItemsAsync(
             playerId, characterId, itemDefinitionKeys, sourceRunId, cancellationToken), cancellationToken);
 
+    public async Task<PlayerProfileView> AddPermanentItemsWithOriginAsync(
+        Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
+        Guid? sourceRunId, Leds.GameEngine.Domain.Runs.RunItemOrigin origin, CancellationToken cancellationToken)
+        => await EnrichAsync(await _inner.AddPermanentItemsWithOriginAsync(
+            playerId, characterId, itemDefinitionKeys, sourceRunId, origin, cancellationToken), cancellationToken);
+
     public async Task<PlayerProfileView> SetPermanentItemContentAsync(
         Guid playerId, string itemDefinitionKey, string liquidDefinitionKey, CancellationToken cancellationToken)
         => await EnrichAsync(await _inner.SetPermanentItemContentAsync(playerId, itemDefinitionKey, liquidDefinitionKey, cancellationToken), cancellationToken);

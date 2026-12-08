@@ -335,13 +335,16 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                 // la run — même règle qu'à la sélection de récompense.
                 if (itemDef.IsPermanentEligible)
                 {
-                    await _playerProfileGateway.AddPermanentItemsAsync(
+                    await _playerProfileGateway.AddPermanentItemsWithOriginAsync(
                         run.PlayerId, run.PlayerSnapshot!.Characters.First().CharacterId,
-                        [itemDef.Key], run.Id.Value, cancellationToken);
+                        [itemDef.Key], run.Id.Value,
+                        new RunItemOrigin(RunItemOriginKind.Gift, run.CurrentRoom.CatalogBinding?.DisplayName, npc.DisplayName),
+                        cancellationToken);
                     return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
                 }
 
-                run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity: Math.Max(1, offering.Amount)));
+                run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity: Math.Max(1, offering.Amount)),
+                    new RunItemOrigin(RunItemOriginKind.Gift, run.CurrentRoom.CatalogBinding?.DisplayName, npc.DisplayName));
                 return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
 
             default:

@@ -20,7 +20,8 @@ public sealed record PlayerRunSnapshotCharacterResponse(
 public sealed record PlayerRunSnapshotEquipmentResponse(
     Guid ItemInstanceId,
     string ItemDefinitionKey,
-    string Position);
+    string Position,
+    Leds.Player.Domain.Players.PlayerItemOrigin? Origin = null);
 
 public sealed record PlayerRunSnapshotCharacterStatsResponse(
     int MaxVitality,

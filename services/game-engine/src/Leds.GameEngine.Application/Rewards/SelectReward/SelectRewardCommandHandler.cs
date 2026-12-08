@@ -103,9 +103,13 @@ public sealed class SelectRewardCommandHandler
         RunItemId? groundItemId = null;
         if (!combatLoot && itemDefinition is { IsPermanentEligible: true })
         {
-            await _playerProfileGateway.AddPermanentItemsAsync(
-                run.PlayerId, run.PlayerSnapshot!.Characters.First().CharacterId,
-                [itemDefinition.Key], run.Id.Value, cancellationToken);
+            var ownerId = run.PlayerSnapshot!.Characters.First().CharacterId;
+            if (run.GetRewardItemOrigin(selectedChoice, combatReward: false) is { } origin)
+                await _playerProfileGateway.AddPermanentItemsWithOriginAsync(
+                    run.PlayerId, ownerId, [itemDefinition.Key], run.Id.Value, origin, cancellationToken);
+            else
+                await _playerProfileGateway.AddPermanentItemsAsync(
+                    run.PlayerId, ownerId, [itemDefinition.Key], run.Id.Value, cancellationToken);
         }
         else if (combatLoot)
         {

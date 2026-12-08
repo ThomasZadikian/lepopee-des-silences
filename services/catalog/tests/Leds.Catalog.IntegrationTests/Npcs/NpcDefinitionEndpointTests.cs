@@ -35,9 +35,9 @@ public sealed class NpcDefinitionEndpointTests
         var response = await _client.GetAsync("/api/v2/catalog/npc-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListNpcDefinitionsResponse>();
 
-        var hitomi = payload!.Definitions.Should().ContainSingle(d => d.Key == "npc.hitomi").Subject;
+        var hitomi = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.npc.room-bound").Subject;
 
-        hitomi.BoundRoomKeys.Should().BeEquivalentTo("room.room08");
+        hitomi.BoundRoomKeys.Should().BeEquivalentTo("fixture.room.main-entry");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class NpcDefinitionEndpointTests
         var response = await _client.GetAsync("/api/v2/catalog/npc-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListNpcDefinitionsResponse>();
 
-        var majordome = payload!.Definitions.Should().ContainSingle(d => d.Key == "npc.majordome").Subject;
+        var majordome = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.npc.unbound").Subject;
 
         majordome.BoundRoomKeys.Should().BeEmpty();
     }

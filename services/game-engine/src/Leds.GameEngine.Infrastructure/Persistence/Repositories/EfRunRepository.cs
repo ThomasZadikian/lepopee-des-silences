@@ -338,6 +338,9 @@ public sealed class EfRunRepository : IRunRepository
                     IsUsableInCombat = incomingItem.IsUsableInCombat,
                     IsUsableOutsideCombat = incomingItem.IsUsableOutsideCombat,
                     SourceRewardOptionId = incomingItem.SourceRewardOptionId,
+                    OriginKind = incomingItem.OriginKind,
+                    OriginRoomName = incomingItem.OriginRoomName,
+                    OriginActorName = incomingItem.OriginActorName,
                     IsContainer = incomingItem.IsContainer,
                     ContainerCapacity = incomingItem.ContainerCapacity,
                     IsLiquid = incomingItem.IsLiquid,
@@ -352,8 +355,10 @@ public sealed class EfRunRepository : IRunRepository
                 continue;
             }
 
-            // Only mutable field is Quantity (stacking consumables).
             existingItem.Quantity = incomingItem.Quantity;
+            existingItem.OriginKind = incomingItem.OriginKind;
+            existingItem.OriginRoomName = incomingItem.OriginRoomName;
+            existingItem.OriginActorName = incomingItem.OriginActorName;
             existingItem.ContainedLiquidDefinitionKey = incomingItem.ContainedLiquidDefinitionKey;
             existingItem.GroundRoomId = incomingItem.GroundRoomId;
         }

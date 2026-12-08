@@ -32,6 +32,9 @@ public sealed class RunItemEntityConfiguration : IEntityTypeConfiguration<RunIte
         builder.Property(item => item.IsUsableInCombat).HasColumnName("is_usable_in_combat");
         builder.Property(item => item.IsUsableOutsideCombat).HasColumnName("is_usable_outside_combat");
         builder.Property(item => item.SourceRewardOptionId).HasColumnName("source_reward_option_id");
+        builder.Property(item => item.OriginKind).HasColumnName("origin_kind").HasMaxLength(32);
+        builder.Property(item => item.OriginRoomName).HasColumnName("origin_room_name");
+        builder.Property(item => item.OriginActorName).HasColumnName("origin_actor_name");
         builder.Property(item => item.CreatedAtUtc).HasColumnName("created_at_utc");
         builder.Property(item => item.IsContainer).HasColumnName("is_container").HasDefaultValue(false);
         builder.Property(item => item.ContainerCapacity).HasColumnName("container_capacity");

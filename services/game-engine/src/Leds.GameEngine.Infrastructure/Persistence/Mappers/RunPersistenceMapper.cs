@@ -164,6 +164,9 @@ public static class RunPersistenceMapper
                 IsUsableInCombat = item.IsUsableInCombat,
                 IsUsableOutsideCombat = item.IsUsableOutsideCombat,
                 SourceRewardOptionId = item.SourceRewardOptionId,
+                OriginKind = item.Origin?.Kind.ToString(),
+                OriginRoomName = item.Origin?.RoomName,
+                OriginActorName = item.Origin?.ActorName,
                 CreatedAtUtc = item.CreatedAtUtc,
                 IsContainer = item.IsContainer,
                 ContainerCapacity = item.ContainerCapacity,
@@ -465,7 +468,10 @@ public static class RunPersistenceMapper
             tacticalRange: item.TacticalRange,
             tacticalAreaShape: item.TacticalAreaShape,
             requiresLineOfSight: item.RequiresLineOfSight,
-            groundRoomId: item.GroundRoomId)).ToList();
+            groundRoomId: item.GroundRoomId,
+            origin: Enum.TryParse<RunItemOriginKind>(item.OriginKind, out var originKind)
+                ? new RunItemOrigin(originKind, item.OriginRoomName, item.OriginActorName)
+                : null)).ToList();
 
         var runModifiers = entity.RunModifiers.Select(m => RunModifier.Rehydrate(
             new RunModifierId(m.Id),

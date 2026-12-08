@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import PermanentItemSelectionPanel from './PermanentItemSelectionPanel.vue';
 import type { PermanentItemCandidateDto } from '../types/runTypes';
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
+
+beforeEach(() => {
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+});
 
 const candidates: PermanentItemCandidateDto[] = [
   { itemDefinitionKey: 'item.relic.tome', displayName: 'Tome-38', description: 'Un tome oublié.', rarity: 'Epic' },
@@ -21,6 +27,13 @@ describe('PermanentItemSelectionPanel', () => {
     expect(wrapper.findAll('.pis-card')).toHaveLength(2);
     expect(wrapper.text()).toContain('Tome-38');
     expect(wrapper.text()).toContain('Sac renforcé');
+  });
+
+  it('renders the Catalog rarity colors on retained items', () => {
+    const chips = mountPanel().findAll('.pis-chip');
+    expect(chips.map(chip => chip.text())).toEqual(['Épique', 'Rare']);
+    expect(chips[0].attributes('style')).toContain('--item-rarity-color: #c7a2ff');
+    expect(chips[1].attributes('style')).toContain('--item-rarity-color: #78b7ff');
   });
 
   it('shows the empty state when there are no candidates', () => {

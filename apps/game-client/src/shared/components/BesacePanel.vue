@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { itemOriginLabel } from '../formatters/itemOrigin';
 import { useId, computed, onMounted, ref } from 'vue';
 import { rankAreaLabel } from '../../features/combat/rankArea';
 import { useRunStore } from '../../features/runs/stores/runStore';
@@ -267,6 +268,7 @@ const consumeCharacterId = useId();
         {{ itemTypeMeta(selectedItem.type).glyph }} {{ itemTypeMeta(selectedItem.type).label }}
       </span>
       <p class="bp-sheet__desc">{{ selectedItem.description }}</p>
+      <p class="bp-sheet__origin">Provenance : {{ itemOriginLabel(selectedItem.origin) }}</p>
 
       <div v-if="effectLabel(selectedItem)" class="bp-sheet__effect">{{ effectLabel(selectedItem) }}</div>
       <div v-if="selectedItem.tacticalAreaShape" class="bp-sheet__contract">Zone : {{ rankAreaLabel(selectedItem.tacticalAreaShape) }}</div>
@@ -461,6 +463,9 @@ const consumeCharacterId = useId();
 
 .bp-sheet__name { font-family: var(--font-display); font-style: italic; font-size: 16px; color: var(--ink); }
 .bp-sheet__rarity { font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.bp-cell__rarity, .bp-sheet__rarity {
+  align-self: flex-start; background: #222630; border-radius: .2rem; padding: .12rem .3rem;
+}
 .bp-sheet__qty { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
 
 .bp-sheet__type {
@@ -488,6 +493,7 @@ const consumeCharacterId = useId();
 }
 
 .bp-sheet__contract,
+.bp-sheet__origin,
 .bp-sheet__value {
   margin-top: 8px;
   font-family: var(--font-mono);

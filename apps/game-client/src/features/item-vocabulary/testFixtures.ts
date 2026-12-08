@@ -24,14 +24,14 @@ export const TEST_ITEM_TYPES: ItemTypeCatalog = {
 };
 
 export const TEST_ITEM_RARITIES: ItemRarityCatalog = {
-  version: 'item-rarities-test-1.0.0',
+  version: 'item-rarities-test-1.1.0',
   definitions: [
-    { code: 'common', displayName: 'Commune', glyph: '○', color: 'oklch(0.65 0.02 270)', palaceShardCost: 150, himLitShardCost: 0 },
-    { code: 'uncommon', displayName: 'Peu commune', glyph: '◇', color: 'oklch(0.80 0.10 150)', palaceShardCost: 250, himLitShardCost: 0 },
-    { code: 'rare', displayName: 'Rare', glyph: '◈', color: 'oklch(0.80 0.10 230)', palaceShardCost: 350, himLitShardCost: 0 },
-    { code: 'epic', displayName: 'Épique', glyph: '❖', color: 'oklch(0.80 0.12 300)', palaceShardCost: 500, himLitShardCost: 25 },
-    { code: 'legendary', displayName: 'Légendaire', glyph: '✶', color: 'oklch(0.85 0.12 85)', palaceShardCost: 750, himLitShardCost: 50 },
-    { code: 'unique', displayName: 'Unique', glyph: '✺', color: 'oklch(0.78 0.15 20)', palaceShardCost: 1000, himLitShardCost: 75 },
+    { code: 'common', displayName: 'Commun', glyph: '○', color: '#a6acb7', palaceShardCost: 150, himLitShardCost: 0 },
+    { code: 'uncommon', displayName: 'Non commun', glyph: '◇', color: '#f8fafc', palaceShardCost: 250, himLitShardCost: 0 },
+    { code: 'rare', displayName: 'Rare', glyph: '◈', color: '#78b7ff', palaceShardCost: 350, himLitShardCost: 0 },
+    { code: 'epic', displayName: 'Épique', glyph: '❖', color: '#c7a2ff', palaceShardCost: 500, himLitShardCost: 25 },
+    { code: 'legendary', displayName: 'Légendaire', glyph: '✶', color: '#ffae67', palaceShardCost: 750, himLitShardCost: 50 },
+    { code: 'unique', displayName: 'Unique', glyph: '✺', color: '#f29bb2', palaceShardCost: 1000, himLitShardCost: 75 },
   ],
 };
 

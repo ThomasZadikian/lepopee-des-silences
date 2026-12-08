@@ -22,6 +22,9 @@ public sealed class RunItemEntity
     public bool? IsUsableInCombat { get; set; }
     public bool? IsUsableOutsideCombat { get; set; }
     public Guid? SourceRewardOptionId { get; set; }
+    public string? OriginKind { get; set; }
+    public string? OriginRoomName { get; set; }
+    public string? OriginActorName { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public bool IsContainer { get; set; }
     public int? ContainerCapacity { get; set; }

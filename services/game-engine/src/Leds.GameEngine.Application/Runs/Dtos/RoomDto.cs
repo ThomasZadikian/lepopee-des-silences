@@ -85,14 +85,16 @@ public sealed record GroundItemDto(
     string DefinitionKey,
     string DisplayName,
     string Rarity,
-    int Quantity)
+    int Quantity,
+    RunItemOriginDto? Origin = null)
 {
     public static GroundItemDto FromDomain(RunItem item) => new(
         item.Id.Value,
         item.DefinitionKey,
         item.DisplayName,
         item.Rarity.ToString(),
-        item.Quantity);
+        item.Quantity,
+        RunItemOriginDto.FromDomain(item.Origin));
 }
 
 public sealed record PalaceRoomStateDto(

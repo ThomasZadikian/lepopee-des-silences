@@ -135,15 +135,16 @@ public sealed class PlayerCommandHandlerTests
         var repository = RepositoryFor(profile);
         var handler = new AddPermanentItemsCommandHandler(repository.Object, TimeProvider.System);
         var sourceRunId = Guid.NewGuid();
+        var origin = new PlayerItemOrigin("Gift", "Hall du Palais", "Majordome");
 
         var response = await handler.Handle(
             new AddPermanentItemsCommand(
                 profile.Id.Value, character.Id.Value,
-                ["item.sac-a-dos", "item.amulette"], sourceRunId), CancellationToken.None);
+                ["item.sac-a-dos", "item.amulette"], sourceRunId, origin), CancellationToken.None);
 
         response.PermanentItems.Should().HaveCount(2);
         response.PermanentItems.Should().Contain(i =>
-            i.ItemDefinitionKey == "item.sac-a-dos" && i.SourceRunId == sourceRunId);
+            i.ItemDefinitionKey == "item.sac-a-dos" && i.SourceRunId == sourceRunId && i.Origin == origin);
         response.Characters.Single().Items.Should().HaveCount(2);
         repository.Verify(r => r.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Once);
     }

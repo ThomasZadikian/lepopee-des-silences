@@ -44,8 +44,17 @@ describe('RunItemCard', () => {
     expect(wrapper.find('.ric__qty').exists()).toBe(false);
   });
 
-  it('displays the rarity label', () => {
-    expect(mountCard(baseItem).text()).toContain('Peu commune');
+  it.each([
+    ['Common', 'Commun', '#a6acb7'],
+    ['Uncommon', 'Non commun', '#f8fafc'],
+    ['Rare', 'Rare', '#78b7ff'],
+    ['Epic', 'Épique', '#c7a2ff'],
+    ['Legendary', 'Légendaire', '#ffae67'],
+    ['Unique', 'Unique', '#f29bb2'],
+  ])('renders the Catalog rarity name and accent for %s', (rarity, label, color) => {
+    const wrapper = mountCard({ ...baseItem, rarity });
+    expect(wrapper.get('.ric__rarity').text()).toBe(label);
+    expect(wrapper.element.style.getPropertyValue('--item-rarity-color')).toBe(color);
   });
 
   it('displays the item type', () => {
@@ -88,25 +97,6 @@ describe('RunItemCard', () => {
     await wrapper.find('.ric__use-btn').trigger('click');
     const events = wrapper.emitted('use') as string[][];
     expect(events[0][0]).toBe('item-1');
-  });
-
-  it('applies sap rarity class for Uncommon', () => {
-    expect(mountCard(baseItem).find('.ric--sap').exists()).toBe(true);
-  });
-
-  it('applies frost rarity class for Rare', () => {
-    const wrapper = mountCard({ ...baseItem, rarity: 'Rare' });
-    expect(wrapper.find('.ric--frost').exists()).toBe(true);
-  });
-
-  it('applies gold rarity class for Epic', () => {
-    const wrapper = mountCard({ ...baseItem, rarity: 'Epic' });
-    expect(wrapper.find('.ric--gold').exists()).toBe(true);
-  });
-
-  it('applies common class for Common rarity', () => {
-    const wrapper = mountCard({ ...baseItem, rarity: 'Common' });
-    expect(wrapper.find('.ric--common').exists()).toBe(true);
   });
 
   it('renders NarrativeFragment effect correctly', () => {

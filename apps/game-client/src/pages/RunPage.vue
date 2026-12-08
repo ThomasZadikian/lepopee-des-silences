@@ -33,6 +33,8 @@ import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
+import { itemRarityMeta } from '../shared/theme/typeColors';
+import { itemOriginLabel } from '../shared/formatters/itemOrigin';
 
 const route = useRoute();
 const router = useRouter();
@@ -325,6 +327,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                 <h3 id="ground-choice-title" class="es-h2">
                   {{ pendingGroundItem.displayName }}
                 </h3>
+                <p class="es-lede es-dim">Provenance : {{ itemOriginLabel(pendingGroundItem.origin) }}</p>
                 <p class="es-lede es-dim">
                   Choisissez un objet à déposer dans cette salle, ou laissez ce butin au sol.
                 </p>
@@ -338,7 +341,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                     @click="runStore.swapGroundItem(pendingGroundItem.id, item.id)"
                   >
                     <span>{{ item.displayName }}</span>
-                    <small>{{ item.quantity > 1 ? `×${item.quantity} · ` : '' }}{{ item.rarity }}</small>
+                    <small>{{ item.quantity > 1 ? `×${item.quantity} · ` : '' }}<span :style="{ color: itemRarityMeta(item.rarity).color }">{{ itemRarityMeta(item.rarity).label }}</span></small>
                   </button>
                 </div>
                 <button

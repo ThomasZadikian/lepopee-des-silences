@@ -9,7 +9,8 @@ import { usePlayerStore } from '../../../party/stores/playerStore';
 import { playerApi } from '../../../party/api/playerApi';
 import { itemsApi } from '../../../party/api/itemsApi';
 import { getActivePlayerId, useRunStore } from '../../stores/runStore';
-import { itemTypeMeta } from '../../../../shared/theme/typeColors';
+import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
+import { itemRarityMeta, itemTypeMeta } from '../../../../shared/theme/typeColors';
 
 const props = defineProps<{ character: PlayerCharacterView }>();
 const playerStore = usePlayerStore();
@@ -187,6 +188,13 @@ const equippablePermanentItems = computed(() => {
       ? ownedInstanceIds.has(item.itemInstanceId) || legacyOwnedKeys.has(item.itemDefinitionKey)
       : legacyOwnedKeys.has(item.itemDefinitionKey)));
 });
+
+function permanentOriginLabel(item: PlayerPermanentItemView) {
+  const actualAssignment = item.itemInstanceId
+    ? props.character.items.find(owned => owned.itemInstanceId === item.itemInstanceId)
+    : undefined;
+  return itemOriginLabel(item.origin ?? (actualAssignment?.source === 'archetype' ? { kind: 'Starter' } : undefined));
+}
 
 function equippedAssignment(item: PlayerPermanentItemView): PlayerCharacterItemView | undefined {
   return props.character.items.find((owned) => owned.isEquipped && (
@@ -439,7 +447,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small>{{ definition(item.itemDefinitionKey)?.rarity ?? 'Objet' }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -536,7 +544,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small>{{ definition(item.itemDefinitionKey)?.rarity ?? 'Objet' }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -587,6 +595,10 @@ async function syncRun() {
           <span class="imk-item-card__icon" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, equippedAssignment(item)?.position ?? undefined) }}</span>
           <div class="imk-row__info">
             <span class="imk-row__name">{{ itemDisplayName(item.itemDefinitionKey) }}</span>
+            <small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">
+              {{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}
+            </small>
+            <small>Provenance : {{ permanentOriginLabel(item) }}</small>
             <small class="imk-row__effect">{{ allowedPositions(item.itemDefinitionKey).map((p) => visiblePositions.find((v) => v.key === p)?.label).join(' · ') || 'Objet permanent' }}</small>
           </div>
           <button v-if="!equippedAssignment(item)" type="button" class="imk-toggle"
@@ -1254,4 +1266,5 @@ async function syncRun() {
   .imk-paper-doll, .imk-stat-panel { grid-template-columns: minmax(0, 1fr); }
   .imk-slot-column { grid-row: auto; }
 }
+.imk-item-rarity { background: #222630; border-radius: .2rem; padding: .02rem .3rem; width: fit-content; }
 </style>

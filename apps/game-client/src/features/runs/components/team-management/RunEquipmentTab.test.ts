@@ -23,8 +23,8 @@ describe('RunEquipmentTab', () => {
       id: 'hero-2', displayName: 'Mina', definitionKey: 'mina', currentVitality: 10, maxVitality: 12,
       guard: 0, mana: 2, charge: 0, isActive: false, isDefeated: false, skills: [],
       equipmentLoadout: [
-        { itemId: 'loaned-weapon', definitionKey: 'weapon', position: 'MainWeapon', isProfileItem: true },
-        { itemId: 'run-glove', definitionKey: 'gantelet', position: 'Hand', isProfileItem: false },
+        { itemId: 'loaned-weapon', definitionKey: 'weapon', position: 'MainWeapon', isProfileItem: true, origin: { kind: 'Starter' } },
+        { itemId: 'run-glove', definitionKey: 'gantelet', position: 'Hand', isProfileItem: false, origin: { kind: 'Combat', roomName: 'Hall du Palais', actorName: 'Sentinelle du seuil' } },
       ],
     };
     const original = { id: 'run-1', party: { members: [member] } } as RunDto;
@@ -44,6 +44,7 @@ describe('RunEquipmentTab', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Gantelet de trempe');
     expect(wrapper.text()).toContain('Équipement de départ');
+    expect(wrapper.text()).toContain('Hall du Palais · Sentinelle du seuil');
     expect(wrapper.findAll('.run-equipment__list li')[0]?.text()).toContain('Gantelet de trempe');
     await wrapper.findAll('button').find((button) => button.text() === 'Retirer')!.trigger('click');
     await flushPromises();

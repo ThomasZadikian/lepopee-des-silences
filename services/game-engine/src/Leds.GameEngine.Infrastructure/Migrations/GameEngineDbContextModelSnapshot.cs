@@ -2515,6 +2515,19 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("run_id");
 
+                    b.Property<string>("OriginActorName")
+                        .HasColumnType("text")
+                        .HasColumnName("origin_actor_name");
+
+                    b.Property<string>("OriginKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("origin_kind");
+
+                    b.Property<string>("OriginRoomName")
+                        .HasColumnType("text")
+                        .HasColumnName("origin_room_name");
+
                     b.Property<Guid?>("SourceRewardOptionId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_reward_option_id");

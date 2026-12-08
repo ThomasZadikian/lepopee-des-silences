@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
+import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
@@ -12,18 +13,28 @@ const runStore = useRunStore();
 const error = computed(() => runStore.runActionError || runStore.error);
 const isChecking = ref(true);
 const confirmingReset = ref(false);
+const availability = ref<TraversalAvailability | null>(null);
+const traversalsEnabled = computed(() => availability.value?.enabled === true);
 
 onMounted(async () => {
-  await runStore.findDeveloperSandbox();
-  isChecking.value = false;
+  try {
+    availability.value = await getTraversalAvailability();
+    if (traversalsEnabled.value) await runStore.findDeveloperSandbox();
+  } catch {
+    availability.value = { enabled: false, message: 'Impossible de vérifier si les traversées sont ouvertes.' };
+  } finally {
+    isChecking.value = false;
+  }
 });
 
 async function openSandbox() {
+  if (!traversalsEnabled.value) return;
   const runId = runStore.currentRun?.id;
   if (runId) await router.replace(`/run/${runId}`);
 }
 
 async function resetSandbox() {
+  if (!traversalsEnabled.value) return;
   if (runStore.currentRun && !confirmingReset.value) {
     confirmingReset.value = true;
     return;
@@ -49,8 +60,9 @@ async function resetSandbox() {
       <h1>Île des développeurs</h1>
       <p>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
       <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
+      <p v-else-if="availability && !traversalsEnabled" role="status">{{ availability.message }}</p>
       <p v-else-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
-      <template v-if="!isChecking && !error">
+      <template v-if="!isChecking && traversalsEnabled && !error">
         <p v-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
         <p v-else>Aucune traversée d’essai active pour ce compte.</p>
         <div class="developer-island-entry__actions">

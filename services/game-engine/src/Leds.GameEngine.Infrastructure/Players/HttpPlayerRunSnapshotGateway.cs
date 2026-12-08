@@ -92,7 +92,7 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
                         EquippedItemKeys: c.EquippedItemKeys ?? [],
                         EquipmentLoadout: (c.EquipmentLoadout ?? [])
                             .Select(item => new PlayerRunSnapshotEquipment(
-                                item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
+                                item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin?.ToDomain()))
                             .ToArray());
                 })
                 .ToArray());
@@ -118,7 +118,8 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
     private sealed record PlayerRunSnapshotEquipmentResponse(
         Guid ItemInstanceId,
         string ItemDefinitionKey,
-        string Position);
+        string Position,
+        Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin = null);
 
     private sealed record PlayerRunSnapshotCharacterStatsResponse(
         int MaxVitality,

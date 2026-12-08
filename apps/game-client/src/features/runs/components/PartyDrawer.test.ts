@@ -4,9 +4,12 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PartyDrawer from './PartyDrawer.vue';
 import type { RunPartyMemberDto, RunModifierDto, RunItemDto } from '../types/runTypes';
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
 });
 
 function mountDrawer(
@@ -161,11 +164,12 @@ describe('PartyDrawer', () => {
     expect(wrapper.text()).toContain('×3');
   });
 
-  it('shows rarity tone for epic items', () => {
+  it('uses the shared violet accent and label for epic items', () => {
     const item = { ...baseItem, rarity: 'Epic' };
     const wrapper = mountDrawer(null, null, [item]);
     const chip = wrapper.find('.party-drawer__item .pd-chip');
-    expect(chip.classes()).toContain('pd-chip--mint');
+    expect(chip.text()).toBe('Épique');
+    expect(chip.attributes('style')).toContain('--item-rarity-color: #c7a2ff');
   });
 
   it('shows empty state when all sections are empty', () => {

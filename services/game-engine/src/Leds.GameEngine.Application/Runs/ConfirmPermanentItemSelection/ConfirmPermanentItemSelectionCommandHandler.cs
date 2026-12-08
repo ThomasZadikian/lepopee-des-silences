@@ -66,9 +66,16 @@ public sealed class ConfirmPermanentItemSelectionCommandHandler
         if (!snapshot.Characters.Any(character => character.CharacterId == ownerCharacterId))
             throw new DomainException("Le personnage destinataire n'appartient pas à cette run.");
 
-        await _playerProfileGateway.AddPermanentItemsAsync(
-            run.PlayerId, ownerCharacterId,
-            requestedKeys, run.Id.Value, cancellationToken);
+        foreach (var group in requestedKeys.GroupBy(key => GetOrigin(run, key)))
+        {
+            var keys = group.ToArray();
+            if (group.Key is { } origin)
+                await _playerProfileGateway.AddPermanentItemsWithOriginAsync(
+                    run.PlayerId, ownerCharacterId, keys, run.Id.Value, origin, cancellationToken);
+            else
+                await _playerProfileGateway.AddPermanentItemsAsync(
+                    run.PlayerId, ownerCharacterId, keys, run.Id.Value, cancellationToken);
+        }
 
         // Carries a container's poured-in liquid over into the permanent backpack — the
         // permanent item itself was just added above, this only sets its mutable content.
@@ -87,5 +94,19 @@ public sealed class ConfirmPermanentItemSelectionCommandHandler
         }
 
         return new ConfirmPermanentItemSelectionResponse(run.Id.Value, requestedKeys);
+    }
+
+    private static RunItemOrigin? GetOrigin(Run run, string key)
+    {
+        var origins = run.OwnedRunItems
+            .Where(item => string.Equals(item.DefinitionKey, key, StringComparison.OrdinalIgnoreCase))
+            .Select(item => item.Origin)
+            .Distinct()
+            .ToArray();
+        if (origins.Any(origin => origin?.Kind == RunItemOriginKind.Mixed)
+            || origins.Count(origin => origin is not null) > 1)
+            return new RunItemOrigin(RunItemOriginKind.Mixed);
+
+        return origins.Length == 1 ? origins[0] : null;
     }
 }

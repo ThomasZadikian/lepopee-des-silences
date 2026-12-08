@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import ItemsDevToolsWindow from './ItemsDevToolsWindow.vue';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
+
+beforeEach(() => {
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+});
 
 const allItems: ItemDefinitionView[] = [
   {
@@ -24,6 +30,16 @@ describe('ItemsDevToolsWindow', () => {
     const wrapper = mountWindow();
     expect(wrapper.text()).toContain('Thé du seuil');
     expect(wrapper.text()).toContain("Sceau de l'invité reconnu");
+  });
+
+  it('shows the Catalog rarity label and accent on the list and selected item', async () => {
+    const wrapper = mountWindow();
+    const card = wrapper.findAll('.devtools-catalog-cell')[1];
+    const label = card.get('.devtools-item-rarity');
+    expect(label.text()).toBe('Épique');
+    expect(label.attributes('style')).toContain('--item-rarity-color: #c7a2ff');
+    await card.trigger('click');
+    expect(wrapper.get('.devtools-catalog-sheet .devtools-item-rarity').text()).toBe('Épique');
   });
 
   it('filters items by search query', async () => {

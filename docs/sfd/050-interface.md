@@ -1,5 +1,7 @@
 # SFD-050 · Menus et Carnet du Pèlerin
 
+> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+
 **Périmètre :** interface Web PC des menus, références, superpositions et décision en combat. Le design validé du carnet découle de la maquette 02 ; ses fonctions proviennent des écrans raccordés, pas des exemples illustratifs.
 
 ## Parcours et hiérarchie des menus

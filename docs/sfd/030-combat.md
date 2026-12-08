@@ -1,5 +1,7 @@
 # SFD-030 · Combat de côté au tour par tour
 
+> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
 
 ## Ouverture et tour

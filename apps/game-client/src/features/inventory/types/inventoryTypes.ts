@@ -1,3 +1,4 @@
+import type { RunItemOrigin } from '../../runs/types/runTypes';
 
 export interface RunItemDto {
   id: string;
@@ -5,7 +6,8 @@ export interface RunItemDto {
   displayName: string;
   description: string;
   type: 'Consumable' | 'Passive' | 'Fragment' | 'Equipment' | 'Relic' | 'Grimoire' | 'WeatherInstrument' | 'SkillEssence' | 'Weapon';
-  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic';
+  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+  origin?: RunItemOrigin | null;
   quantity: number;
   effectType: string;
   effectAmount: number;

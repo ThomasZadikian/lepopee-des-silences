@@ -35,40 +35,40 @@ public sealed class RoomDefinitionEndpointTests
         var response = await _client.GetAsync("/api/v2/catalog/room-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListRoomDefinitionsResponse>();
 
-        var hallDentree = payload!.Definitions.Should().ContainSingle(d => d.Key == "room.halldentree").Subject;
+        var entry = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.room.main-entry").Subject;
 
-        hallDentree.WorldKey.Should().Be("palais");
-        hallDentree.IsWorldEntryRoom.Should().BeTrue();
+        entry.WorldKey.Should().Be("fixture-world");
+        entry.IsWorldEntryRoom.Should().BeTrue();
     }
 
     [Fact]
-    public async Task ListRoomDefinitions_ShouldExposeDeveloperIslandEntryRoom()
+    public async Task ListRoomDefinitions_ShouldExposeSecondWorldEntryRoom()
     {
         var response = await _client.GetAsync("/api/v2/catalog/room-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListRoomDefinitionsResponse>();
 
         var hub = payload!.Definitions.Should()
-            .ContainSingle(d => d.Key == "room.developer-island.hub").Subject;
+            .ContainSingle(d => d.Key == "fixture.room.sandbox").Subject;
 
-        hub.WorldKey.Should().Be("developer-island");
+        hub.WorldKey.Should().Be("fixture-sandbox");
         hub.IsWorldEntryRoom.Should().BeTrue();
         hub.MinDepth.Should().Be(0);
         hub.MaxDepth.Should().Be(0);
     }
 
     [Fact]
-    public async Task ListRoomDefinitions_ShouldResolveStrictChainForFalaise()
+    public async Task ListRoomDefinitions_ShouldResolveStrictChain()
     {
         var response = await _client.GetAsync("/api/v2/catalog/room-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListRoomDefinitionsResponse>();
 
-        var falaise = payload!.Definitions.Should().ContainSingle(d => d.Key == "room.falaise").Subject;
+        var chainHead = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.room.chain-head").Subject;
 
-        falaise.TriggersStrictChain.Should().BeTrue();
-        falaise.ReachableRoomKeys.Should().BeEquivalentTo("room.enfer1");
+        chainHead.TriggersStrictChain.Should().BeTrue();
+        chainHead.ReachableRoomKeys.Should().BeEquivalentTo("fixture.room.chain-middle");
 
-        var enfer4 = payload.Definitions.Should().ContainSingle(d => d.Key == "room.enfer4").Subject;
-        enfer4.ReachableRoomKeys.Should().BeEmpty();
+        var chainEnd = payload.Definitions.Should().ContainSingle(d => d.Key == "fixture.room.chain-end").Subject;
+        chainEnd.ReachableRoomKeys.Should().BeEmpty();
     }
 
     private sealed record ListRoomDefinitionsResponse(IReadOnlyCollection<RoomDefinitionResponseDto> Definitions);

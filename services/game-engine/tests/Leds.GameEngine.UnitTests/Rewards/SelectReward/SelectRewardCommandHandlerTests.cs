@@ -503,7 +503,9 @@ public sealed class SelectRewardCommandHandlerTests
             RewardType.TemporaryItem,
             "Arc du relieur",
             "Un arc.",
-            "item:item.weapon.arc-relieur:Arc du relieur:Un arc.:Weapon:Rare:None:0");
+            "item:item.weapon.arc-relieur:Arc du relieur:Un arc.:Weapon:Rare:None:0",
+            sourceEnemyKey: "enemy.relieur",
+            sourceEnemyDisplayName: "Relieur");
 
         if (bagFull)
         {
@@ -573,6 +575,8 @@ public sealed class SelectRewardCommandHandlerTests
                 var ground = response.Run.CurrentRoom.GroundItems.Should()
                     .ContainSingle(item => item.DefinitionKey == "item.weapon.arc-relieur").Which;
                 response.GroundItemId.Should().Be(ground.Id);
+                ground.Origin!.Kind.Should().Be("Combat");
+                ground.Origin.ActorName.Should().Be("Relieur");
 
                 var held = run.RunItems.First();
                 run.SwapGroundItemIntoInventory(new RunItemId(ground.Id), held.Id);

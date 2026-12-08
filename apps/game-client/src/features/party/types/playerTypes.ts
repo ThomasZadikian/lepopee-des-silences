@@ -1,3 +1,4 @@
+import type { RunItemOrigin } from '../../runs/types/runTypes';
 export type PlayerCharacterSkillView = {
   skillKey: string;
   unlockedAtUtc: string;
@@ -66,6 +67,7 @@ export type PlayerPermanentItemView = {
   sourceRunId: string | null;
   acquiredAtUtc: string;
   containedLiquidDefinitionKey?: string | null;
+  origin?: RunItemOrigin | null;
   itemInstanceId?: string;
 };
 

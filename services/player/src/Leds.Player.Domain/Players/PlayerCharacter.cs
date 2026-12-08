@@ -63,7 +63,7 @@ public sealed class PlayerCharacter
     public int BaseCharge => StatBlock.Charge;
     public IReadOnlyCollection<PlayerCharacterSkill> Skills => _skills.AsReadOnly();
     public IEnumerable<string> SkillKeys => _skills.Select(s => s.SkillDefinitionKey);
-    public IEnumerable<string> EquippedSkillKeys => _skills
+    public IEnumerable<string> EquippedSkillKeys => _skills.Count == 0 ? [] : _skills
         .Where(s => s.IsEquipped)
         .Select(s => s.SkillDefinitionKey)
         .Append(BasicSkillKey)
@@ -166,7 +166,7 @@ public sealed class PlayerCharacter
         PlayerCharacterStatBlock statBlock,
         IReadOnlyCollection<PlayerCharacterSkill> skills)
     {
-        ValidateCreation(definitionKey, displayName, statBlock, skills);
+        ValidateCreation(definitionKey, displayName, statBlock, skills, requireSkill: false);
 
         if (string.IsNullOrWhiteSpace(archetypeKey))
             throw new DomainException("Character archetype key is required.");
@@ -188,7 +188,8 @@ public sealed class PlayerCharacter
         string definitionKey,
         string displayName,
         PlayerCharacterStatBlock statBlock,
-        IReadOnlyCollection<PlayerCharacterSkill> skills)
+        IReadOnlyCollection<PlayerCharacterSkill> skills,
+        bool requireSkill = true)
     {
         if (string.IsNullOrWhiteSpace(definitionKey))
             throw new DomainException("Character definition key is required.");
@@ -198,7 +199,7 @@ public sealed class PlayerCharacter
 
         ArgumentNullException.ThrowIfNull(statBlock);
 
-        if (skills is null || skills.Count == 0)
+        if (skills is null || (requireSkill && skills.Count == 0))
             throw new DomainException("Character must have at least one skill.");
 
         if (skills.Select(s => s.SkillDefinitionKey).Distinct(StringComparer.OrdinalIgnoreCase).Count() != skills.Count)

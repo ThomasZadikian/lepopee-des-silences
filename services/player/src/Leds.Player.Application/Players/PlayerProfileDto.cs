@@ -64,10 +64,11 @@ public sealed record PlayerPermanentItemDto(
     Guid? SourceRunId,
     DateTimeOffset AcquiredAtUtc,
     string? ContainedLiquidDefinitionKey = null,
-    Guid ItemInstanceId = default)
+    Guid ItemInstanceId = default,
+    PlayerItemOrigin? Origin = null)
 {
     public static PlayerPermanentItemDto FromDomain(PlayerPermanentItem item) => new(
-        item.ItemDefinitionKey, item.SourceRunId, item.AcquiredAtUtc, item.ContainedLiquidDefinitionKey, item.Id.Value);
+        item.ItemDefinitionKey, item.SourceRunId, item.AcquiredAtUtc, item.ContainedLiquidDefinitionKey, item.Id.Value, item.Origin);
 }
 
 public sealed record PlayerCharacterDto(

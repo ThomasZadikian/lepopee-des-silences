@@ -55,7 +55,8 @@ public sealed record PlayerPermanentItemView(
     Guid? SourceRunId,
     DateTimeOffset AcquiredAtUtc,
     string? ContainedLiquidDefinitionKey = null,
-    Guid ItemInstanceId = default);
+    Guid ItemInstanceId = default,
+    Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin = null);
 
 public sealed record PlayerCharacterStatsView(
     int MaxVitality,

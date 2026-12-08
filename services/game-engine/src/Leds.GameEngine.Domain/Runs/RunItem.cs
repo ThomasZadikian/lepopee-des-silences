@@ -90,6 +90,21 @@ public sealed class RunItem
     public bool IsUsableInCombat { get; }
     public bool IsUsableOutsideCombat { get; }
     public Guid? SourceRewardOptionId { get; }
+    public RunItemOrigin? Origin { get; private set; }
+
+    /// <summary>Assign once at acquisition; moving/equipping an item does not change provenance.</summary>
+    internal void RecordOrigin(RunItemOrigin origin) => Origin ??= origin;
+
+    internal void MergeStack(RunItem incoming)
+    {
+        AddQuantity(incoming.Quantity);
+        if (Origin?.Kind == RunItemOriginKind.Mixed || incoming.Origin?.Kind == RunItemOriginKind.Mixed)
+            Origin = new RunItemOrigin(RunItemOriginKind.Mixed);
+        else if (Origin is null || incoming.Origin is null)
+            Origin = null;
+        else if (Origin != incoming.Origin)
+            Origin = new RunItemOrigin(RunItemOriginKind.Mixed);
+    }
     public DateTime CreatedAtUtc { get; }
     public bool IsContainer { get; }
     public int? ContainerCapacity { get; }
@@ -192,7 +207,8 @@ public sealed class RunItem
         int tacticalRange = 1,
         string tacticalAreaShape = "Single",
         bool requiresLineOfSight = false,
-        Guid? groundRoomId = null)
+        Guid? groundRoomId = null,
+        RunItemOrigin? origin = null)
     {
         return new RunItem(
             id, definitionKey, displayName, description,
@@ -201,7 +217,7 @@ public sealed class RunItem
             maxStack, effectSummary, isUsableInCombat, isUsableOutsideCombat,
             sourceRewardOptionId, isContainer, containerCapacity, isLiquid, containedLiquidDefinitionKey,
             tacticalRange, tacticalAreaShape, requiresLineOfSight,
-            groundRoomId);
+            groundRoomId) { Origin = origin };
     }
 
     public void AddQuantity(int amount)

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using System.Net;
 using System.Net.Http.Json;
 using System.Numerics;
@@ -36,14 +36,14 @@ public sealed class PalaceLawDefinitionEndpointTests
 
         payload.Definitions.Select(definition => definition.Key)
             .Should()
-            .Contain("law.silence-du");
+            .Contain("fixture.law.silence");
     }
 
     [Fact]
     public async Task GetPalaceLawByKey_ShouldReturnDefinition_WhenKeyExists()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/palace-laws/law.silence-du");
+            "/api/v2/catalog/palace-laws/fixture.law.silence");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -57,8 +57,8 @@ public sealed class PalaceLawDefinitionEndpointTests
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
 
-        payload.Definition!.Key.Should().Be("law.silence-du");
-        payload.Definition.Name.Should().Be("Loi du Silence Dû");
+        payload.Definition!.Key.Should().Be("fixture.law.silence");
+        payload.Definition.Name.Should().Be("Test law");
         payload.Definition.Status.Should().Be("Active");
         payload.Definition.Visibility.Should().Be("Visible");
         payload.Definition.ImpactDomains.Should().Contain("Combat");

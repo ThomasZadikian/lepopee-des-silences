@@ -32,6 +32,11 @@ public interface IPlayerProfileGateway
         Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
         Guid? sourceRunId, CancellationToken cancellationToken);
 
+    Task<PlayerProfileView> AddPermanentItemsWithOriginAsync(
+        Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
+        Guid? sourceRunId, Leds.GameEngine.Domain.Runs.RunItemOrigin origin, CancellationToken cancellationToken)
+        => AddPermanentItemsAsync(playerId, characterId, itemDefinitionKeys, sourceRunId, cancellationToken);
+
     Task<PlayerProfileView> SetPermanentItemContentAsync(Guid playerId, string itemDefinitionKey, string liquidDefinitionKey, CancellationToken cancellationToken);
 
     Task<PlayerProfileView> ClearPermanentItemContentAsync(Guid playerId, string itemDefinitionKey, CancellationToken cancellationToken);

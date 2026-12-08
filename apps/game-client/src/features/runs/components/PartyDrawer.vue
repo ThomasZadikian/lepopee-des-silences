@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRunStore } from '../stores/runStore';
 import { statDescriptions } from '../../party/constants/statDescriptions';
 import type { RunItemDto, RunModifierDto, RunPartyMemberDto, RunPartyMemberSkillDto } from '../types/runTypes';
+import { itemRarityMeta } from '../../../shared/theme/typeColors';
 import StatTooltip from '../../../shared/components/StatTooltip.vue';
 
 const props = defineProps<{
@@ -103,13 +104,6 @@ function sourceLabel(s: string): string {
     Event:     'Événement',
   };
   return map[s] ?? s;
-}
-
-function rarityTone(rarity: string): string {
-  const r = rarity.toLowerCase();
-  if (r.includes('epic') || r.includes('épic') || r.includes('relique')) return 'pd-chip--mint';
-  if (r.includes('rare')) return 'pd-chip--mauve';
-  return '';
 }
 
 const temporarySlots = [
@@ -283,7 +277,9 @@ function temporaryLabel(slot: RunPartyMemberSkillDto['temporarySlot']): string |
         <ul class="party-drawer__list">
           <li v-for="item in items" :key="item.id" class="party-drawer__item">
             <div class="party-drawer__item-top">
-              <span :class="['pd-chip', rarityTone(item.rarity)]">{{ item.rarity }}</span>
+              <span class="pd-chip pd-chip--rarity" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
+                {{ itemRarityMeta(item.rarity).label }}
+              </span>
               <span class="party-drawer__item-name">{{ item.displayName }}</span>
               <span v-if="item.quantity > 1" class="party-drawer__item-qty">×{{ item.quantity }}</span>
             </div>
@@ -549,8 +545,10 @@ function temporaryLabel(slot: RunPartyMemberSkillDto['temporarySlot']): string |
   flex-shrink: 0;
 }
 
-.pd-chip--mint { border-color: var(--mint-dim); color: var(--mint-dim); }
-.pd-chip--mauve { border-color: var(--mauve-dim); color: var(--mauve-dim); }
+.pd-chip--rarity {
+  border-color: color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+}
 .pd-chip--danger { border-color: var(--danger-dim); color: var(--danger-dim); }
 
 /* ── Modifiers ── */

@@ -186,7 +186,7 @@ public sealed class InternalPlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new AddPermanentItemsCommand(
-            playerId, request.CharacterId, request.ItemDefinitionKeys, request.SourceRunId);
+            playerId, request.CharacterId, request.ItemDefinitionKeys, request.SourceRunId, request.Origin);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -314,7 +314,8 @@ public sealed record HasClaimedNpcOfferingResponse(bool Claimed);
 public sealed record AddPermanentItemsRequest(
     [property: JsonRequired] Guid CharacterId,
     IReadOnlyCollection<string> ItemDefinitionKeys,
-    Guid? SourceRunId);
+    Guid? SourceRunId,
+    Leds.Player.Domain.Players.PlayerItemOrigin? Origin = null);
 
 public sealed record SetPermanentItemContentRequest(string LiquidDefinitionKey);
 

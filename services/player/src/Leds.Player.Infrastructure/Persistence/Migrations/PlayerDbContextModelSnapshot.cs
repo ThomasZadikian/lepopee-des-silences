@@ -496,6 +496,19 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("item_definition_key");
 
+                    b.Property<string>("OriginActorName")
+                        .HasColumnType("text")
+                        .HasColumnName("origin_actor_name");
+
+                    b.Property<string>("OriginKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("origin_kind");
+
+                    b.Property<string>("OriginRoomName")
+                        .HasColumnType("text")
+                        .HasColumnName("origin_room_name");
+
                     b.Property<Guid>("PlayerProfileId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_profile_id");

@@ -66,6 +66,9 @@ public sealed class PlayerPermanentItemEntity
     public Guid? SourceRunId { get; set; }
     public DateTimeOffset AcquiredAtUtc { get; set; }
     public string? ContainedLiquidDefinitionKey { get; set; }
+    public string? OriginKind { get; set; }
+    public string? OriginRoomName { get; set; }
+    public string? OriginActorName { get; set; }
 
     public PlayerProfileEntity PlayerProfile { get; set; } = null!;
 }

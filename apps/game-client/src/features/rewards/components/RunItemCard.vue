@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { RunItemDto } from '../../runs/types/runTypes';
 import { itemEffectTypeMeta, itemRarityMeta } from '../../../shared/theme/typeColors';
 
@@ -11,24 +12,7 @@ const emit = defineEmits<{
   use: [itemId: string];
 }>();
 
-// Tone bucketing is this card's own visual language (4 fixed CSS classes), kept
-// separate from the canonical label/color — but it must stay exhaustive over the 5
-// rarity tiers so a tier never silently falls back to the "Common" look, which is
-// exactly the bug this replaces (Legendary items rendered indistinguishable from
-// Common ones).
-function rarityTone(rarity: string): 'sap' | 'frost' | 'gold' | 'blood' | '' {
-  switch (rarity) {
-    case 'Uncommon':  return 'sap';
-    case 'Rare':      return 'frost';
-    case 'Epic':      return 'gold';
-    case 'Legendary': return 'blood';
-    default:          return '';
-  }
-}
-
-function rarityLabel(rarity: string): string {
-  return itemRarityMeta(rarity).label;
-}
+const rarity = computed(() => itemRarityMeta(props.item.rarity));
 
 function effectLabel(effectType: string, effectAmount: number): string {
   if (effectType === 'None') return '';
@@ -74,10 +58,8 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
 <template>
   <article
     class="ric"
-    :class="[
-      rarityTone(item.rarity) ? `ric--${rarityTone(item.rarity)}` : 'ric--common',
-      compact && 'ric--compact',
-    ]"
+    :class="{ 'ric--compact': compact }"
+    :style="{ '--item-rarity-color': rarity.color }"
   >
     <!-- Header row -->
     <div class="ric__head">
@@ -85,12 +67,7 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
         <span class="ric__name">{{ item.displayName }}</span>
         <span v-if="item.quantity > 1" class="ric__qty">×{{ item.quantity }}</span>
       </div>
-      <span
-        class="ric__rarity"
-        :class="rarityTone(item.rarity) ? `ric__rarity--${rarityTone(item.rarity)}` : ''"
-      >
-        {{ rarityLabel(item.rarity) }}
-      </span>
+      <span class="ric__rarity">{{ rarity.label }}</span>
     </div>
 
     <!-- Type -->
@@ -121,6 +98,7 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
 <style scoped>
 .ric {
   border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--item-rarity-color);
   border-radius: 5px;
   background: linear-gradient(180deg, oklch(0.30 0.034 60 / 0.38), oklch(0.24 0.028 60 / 0.30));
   padding: 13px 14px;
@@ -129,9 +107,6 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   gap: 7px;
 }
 
-.ric--sap   { border-left: 2px solid var(--sap); }
-.ric--frost { border-left: 2px solid var(--frost); }
-.ric--gold  { border-left: 2px solid var(--gold); }
 .ric--compact { padding: 9px 11px; gap: 4px; }
 
 .ric__head {
@@ -173,14 +148,10 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   text-transform: uppercase;
   padding: 2px 7px;
   border-radius: 3px;
-  border: 1px solid var(--line);
-  color: var(--ink-4);
-  background: oklch(0.26 0.025 60 / 0.5);
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  background: color-mix(in srgb, var(--item-rarity-color) 12%, transparent);
 }
-
-.ric__rarity--sap   { border-color: oklch(0.70 0.09 162 / 0.45); color: var(--sap);   background: oklch(0.50 0.07 162 / 0.12); }
-.ric__rarity--frost { border-color: oklch(0.70 0.07 232 / 0.45); color: var(--frost); background: oklch(0.50 0.06 232 / 0.12); }
-.ric__rarity--gold  { border-color: oklch(0.72 0.10 85  / 0.45); color: var(--gold);  background: oklch(0.55 0.08 85  / 0.12); }
 
 .ric__type {
   font-family: var(--font-caps);

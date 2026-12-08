@@ -16,7 +16,7 @@ export type RewardChoiceDto = {
   label: string;
   description: string;
   payloadKey?: string;
-  rarity?: string;
+  rarity?: string | null;
   isSelected?: boolean;
   /** Which enemy this loot came from; null/absent means it came from the generic fallback pool. */
   sourceEnemyDisplayName?: string | null;

@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Leds.Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Leds.Catalog.IntegrationTests.Persistence;
 
@@ -27,8 +26,7 @@ public sealed class EnemyDefinitionRiskLevelValidationTests
     {
         var (context, _) = _fixture.CreateContext();
         await using var _ = context;
-        var runner = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await runner.ApplyBaseSeedAsync(CancellationToken.None);
+        await CatalogContractFixture.SeedAsync(context);
 
         var enemies = await context.EnemyDefinitions
             .Where(e => e.Status == "Active")

@@ -33,7 +33,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddDbContext<CatalogDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("CatalogDb")));
 
-        services.AddScoped<CatalogSeedRunner>();
         services.AddScoped<ExternalCatalogContentSeeder>();
         services.AddScoped<CatalogIntegrityValidator>();
         services.AddScoped<ISkillDefinitionReadStore, EfSkillDefinitionReadStore>();

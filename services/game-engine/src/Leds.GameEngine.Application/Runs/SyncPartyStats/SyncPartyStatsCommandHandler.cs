@@ -102,7 +102,7 @@ public sealed class SyncPartyStatsCommandHandler
                             existingSnapshotCharacter.EquipmentLoadout
                                 .FirstOrDefault(current => current.SourceOwnedItemInstanceId == item.ItemInstanceId)
                                 ?.RunItemId ?? Guid.NewGuid(),
-                            item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
+                            item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
                         .ToArray());
             }
         }

@@ -27,23 +27,26 @@ if (app.Environment.IsDevelopment())
 
 using (var scope = app.Services.CreateScope())
 {
+    var dbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     if (app.Environment.IsDevelopment())
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         await dbContext.Database.MigrateAsync();
-    }
 
-    if (app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
+    var runsEnabled = app.Configuration.GetValue<bool>("CatalogContent:RunsEnabled");
+    // In draft mode even a previously configured local pack must stay untouched.
+    if (runsEnabled && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
     {
-        var seedRunner = scope.ServiceProvider.GetRequiredService<CatalogSeedRunner>();
-        await seedRunner.ApplyBaseSeedAsync();
-
         var externalSeeder = scope.ServiceProvider.GetRequiredService<ExternalCatalogContentSeeder>();
         await externalSeeder.ApplyAsync();
     }
 
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
-    await integrityValidator.ValidateAsync();
+    if (runsEnabled)
+        await integrityValidator.ValidateAsync();
+    else
+    {
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(dbContext);
+        await integrityValidator.ValidateDraftAsync();
+    }
 }
 
 app.MapControllers();

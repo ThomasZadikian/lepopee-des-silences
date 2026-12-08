@@ -1,5 +1,7 @@
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rewards;
+using Leds.GameEngine.Domain.Runs;
+using RewardTypeCode = Leds.GameEngine.Domain.Rewards.RewardType;
 
 namespace Leds.GameEngine.Application.Rewards.Dtos;
 
@@ -59,7 +61,8 @@ public sealed record RewardChoiceDto(
     string PayloadKey,
     string? SourceEnemyDisplayName,
     int PalaceShardCost = 0,
-    int HimLitShardCost = 0)
+    int HimLitShardCost = 0,
+    string? Rarity = null)
 {
     public static RewardChoiceDto FromDomain(RewardChoice choice)
     {
@@ -71,7 +74,24 @@ public sealed record RewardChoiceDto(
             choice.PayloadKey,
             choice.SourceEnemyDisplayName,
             choice.PalaceShardCost,
-            choice.HimLitShardCost);
+            choice.HimLitShardCost,
+            ResolveItemRarity(choice));
+    }
+
+    private static string? ResolveItemRarity(RewardChoice choice)
+    {
+        if (choice.RewardType != RewardTypeCode.TemporaryItem)
+            return null;
+
+        var parts = choice.PayloadKey.Split(':', StringSplitOptions.TrimEntries);
+        if (parts.Length < 8 || parts[0] != "item")
+            return null;
+
+        // The last four fields are type, rarity, effect, amount. Descriptions can
+        // contain colons, so fixed positions from the start would mislabel an item.
+        var rarityCode = parts[^3];
+        return Enum.GetNames<RunItemRarity>().FirstOrDefault(name =>
+            string.Equals(name, rarityCode, StringComparison.OrdinalIgnoreCase));
     }
 }
 

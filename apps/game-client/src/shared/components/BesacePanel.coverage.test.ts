@@ -108,7 +108,7 @@ describe('BesacePanel coverage margin', () => {
       ],
     } as any);
     const items = [
-      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalAreaShape: 'Cross' }),
+      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalAreaShape: 'Cross', origin: { kind: 'Combat', roomName: 'Hall du Palais', actorName: 'Sentinelle du seuil' } }),
       item({ id: 'a', definitionKey: 'accessory', displayName: 'Accessoire', equipSlot: 'Accessory', type: 'Equipment', effectType: 'NarrativeFragment', effectAmount: 0, tacticalAreaShape: 'Diamond' }),
       item({ id: 'r', definitionKey: 'relic', displayName: 'Relique', equipSlot: 'Relic', type: 'Relic', tacticalAreaShape: 'Map' }),
       item({ id: 'c', definitionKey: 'consumable', displayName: 'Soin', type: 'Consumable', isUsable: true, effectType: 'Heal', effectAmount: 10, tacticalAreaShape: 'Single' }),
@@ -127,6 +127,7 @@ describe('BesacePanel coverage margin', () => {
     await findCell(wrapper, 'Arme').trigger('click');
     expect(wrapper.text()).toContain('+25% HealthPercent');
     expect(wrapper.text()).toContain('Zone : Même rang');
+    expect(wrapper.find('.bp-sheet__origin').text()).toBe('Provenance : Hall du Palais · Sentinelle du seuil');
     expect(wrapper.text()).not.toContain('ligne de vue');
     expect(wrapper.text()).toContain("4 éclats · 2 éclats de Him'Lit");
 
@@ -146,6 +147,7 @@ describe('BesacePanel coverage margin', () => {
     await findCell(wrapper, 'Autre').trigger('click');
     expect(wrapper.find('.bp-sheet__effect').exists()).toBe(false);
     expect(wrapper.find('.bp-sheet__contract').exists()).toBe(false);
+    expect(wrapper.find('.bp-sheet__origin').text()).toBe('Provenance : Non renseignée');
     expect(wrapper.find('.bp-sheet__value').exists()).toBe(false);
 
     await findCell(wrapper, 'Livre').trigger('click');

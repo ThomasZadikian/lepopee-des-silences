@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId, computed, ref } from 'vue';
+import { itemRarityMeta } from '../../../shared/theme/typeColors';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 
 const props = defineProps<{
@@ -70,7 +71,11 @@ const quantityInputId = useId();
               @click="selectItem(item)"
             >
               <span class="devtools-catalog-cell__name">{{ item.displayName }}</span>
-              <span class="devtools-catalog-cell__meta">{{ item.rarity }} · {{ item.category }}</span>
+              <span class="devtools-catalog-cell__meta">
+                <span class="devtools-item-rarity" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
+                  {{ itemRarityMeta(item.rarity).label }}
+                </span> · {{ item.category }}
+              </span>
             </button>
           </div>
         </div>
@@ -79,7 +84,9 @@ const quantityInputId = useId();
           <h3 class="devtools-catalog-sheet__name">{{ selectedItem.displayName }}</h3>
           <p class="devtools-catalog-sheet__desc">{{ selectedItem.description }}</p>
           <div class="devtools-catalog-sheet__facts">
-            <span class="devtools-catalog-fact">{{ selectedItem.rarity }}</span>
+            <span class="devtools-catalog-fact devtools-item-rarity" :style="{ '--item-rarity-color': itemRarityMeta(selectedItem.rarity).color }">
+              {{ itemRarityMeta(selectedItem.rarity).label }}
+            </span>
             <span class="devtools-catalog-fact">{{ selectedItem.category }}</span>
             <span class="devtools-catalog-fact">{{ selectedItem.flavorTag }}</span>
           </div>
@@ -96,3 +103,9 @@ const quantityInputId = useId();
     </div>
   </div>
 </template>
+
+<style scoped>
+.devtools-item-rarity {
+  color: var(--item-rarity-color);
+}
+</style>

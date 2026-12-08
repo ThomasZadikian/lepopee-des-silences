@@ -337,7 +337,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 equippedItemKeys: character.EquippedItems,
                 equipmentLoadout: (character.EquipmentLoadout ?? [])
                     .Select(item => new RunEquipmentAssignment(
-                        Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
+                        Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
                     .ToArray()));
         }
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { itemRarityMeta } from '../../../shared/theme/typeColors';
 import type { PermanentItemCandidateDto } from '../types/runTypes';
 
 const props = defineProps<{
@@ -27,24 +28,6 @@ function confirmSelection() {
   emit('confirm', Array.from(selectedKeys.value));
 }
 
-// Alignée sur l'échelle de rareté déjà retenue pour la Besace : commun/peu commun restent
-// neutres (aucune classe), rare/épique gagnent en intensité de mint plutôt qu'en teinte différente.
-function getRarityTone(rarity: string): 'mint-dim' | 'mint' | null {
-  switch (rarity) {
-    case 'Rare': return 'mint-dim';
-    case 'Epic': return 'mint';
-    default:     return null;
-  }
-}
-
-function getRarityLabel(rarity: string): string {
-  switch (rarity) {
-    case 'Uncommon': return 'Peu commun';
-    case 'Rare':     return 'Rare';
-    case 'Epic':     return 'Épique';
-    default:         return 'Commun';
-  }
-}
 </script>
 
 <template>
@@ -76,9 +59,9 @@ function getRarityLabel(rarity: string): string {
           <h3 class="pis-card__name">{{ candidate.displayName }}</h3>
           <span
             class="pis-chip"
-            :style="getRarityTone(candidate.rarity) ? { color: `var(--${getRarityTone(candidate.rarity)})`, borderColor: `var(--${getRarityTone(candidate.rarity)})` } : {}"
+            :style="{ '--item-rarity-color': itemRarityMeta(candidate.rarity).color }"
           >
-            {{ getRarityLabel(candidate.rarity) }}
+            {{ itemRarityMeta(candidate.rarity).label }}
           </span>
         </div>
         <p class="pis-card__desc">{{ candidate.description }}</p>
@@ -197,8 +180,9 @@ function getRarityLabel(rarity: string): string {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   padding: 2px 7px;
-  border: 1px solid var(--line);
-  color: var(--ink-4);
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  background: #222630;
 }
 
 .pis-card__desc {

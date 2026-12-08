@@ -44,6 +44,7 @@ public sealed class RequestContractTests
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
+                    ["CatalogContent:RunsEnabled"] = "true",
                     ["Outbox:DispatcherEnabled"] = "false"
                 }));
         });

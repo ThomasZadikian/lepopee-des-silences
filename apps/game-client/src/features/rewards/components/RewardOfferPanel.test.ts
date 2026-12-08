@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import RewardOfferPanel from './RewardOfferPanel.vue';
 import type { RewardOfferDto } from '../types/rewardTypes';
+
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
+
+beforeEach(() => {
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+});
 
 const baseOffer: RewardOfferDto = {
   id: 'offer-1',
@@ -141,6 +148,20 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.find('.rop-card').exists()).toBe(true);
   });
 
+  it('shows the Catalog rarity on an item offer without recoloring non-items', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      choices: [
+        { id: 'item', rewardType: 'TemporaryItem', label: 'Objet', description: 'Un objet.', rarity: 'Legendary' },
+        { id: 'heal', rewardType: 'Heal', label: 'Soin', description: 'PV.' },
+      ],
+    });
+    const [item, heal] = wrapper.findAll('.rop-card');
+    expect(item.get('.rop-card__rarity').text()).toBe('Légendaire');
+    expect(item.element.style.getPropertyValue('--item-rarity-color')).toBe('#ffae67');
+    expect(heal.find('.rop-card__rarity').exists()).toBe(false);
+  });
+
   it('disables interaction when isLoading is true', async () => {
     const wrapper = mountPanel(baseOffer, true);
     await wrapper.find('.rop-card').trigger('click');
@@ -224,6 +245,7 @@ describe('RewardOfferPanel', () => {
     expect(popoverText).toContain('30%');
     expect(popoverText).toContain('Cendre bénite');
     expect(popoverText).toContain('40%');
+    expect(popover?.querySelector('.del-pop__loot-rarity')?.textContent?.trim()).toBe('Rare');
   });
 
   // ── Merchant purchase: price display + insufficient-funds error handling ──

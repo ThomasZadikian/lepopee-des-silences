@@ -17,9 +17,9 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldReportPermanentEligible_ForPermanentDurationItem()
     {
-        // canon.item.tome-38 is seeded with Duration="Permanent" (a unique lore relic) —
+        // fixture.item.ledger is seeded with Duration="Permanent" (a unique lore relic) —
         // this asserts that flag now genuinely drives IsPermanentEligible end-to-end.
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.tome-38");
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.ledger");
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
@@ -35,8 +35,8 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldReportNotPermanentEligible_ForRunOnlyDurationItem()
     {
-        // canon.item.lanterne is seeded with Duration="RunOnly".
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.lanterne");
+        // fixture.item.lantern is seeded with Duration="RunOnly".
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.lantern");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();
@@ -47,8 +47,8 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldReportContainer_ForFioleDeCristal()
     {
-        // canon.item.fiole-cristal is seeded with IsContainer=true, ContainerCapacity=1.
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.fiole-cristal");
+        // fixture.item.flask is seeded with IsContainer=true, ContainerCapacity=1.
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.flask");
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
@@ -65,7 +65,7 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldReportNotContainer_ForRegularItem()
     {
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.lanterne");
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.lantern");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();
@@ -77,8 +77,8 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldExposeDamageReductionEquipmentEffect_ForCraieCreatrice()
     {
-        // canon.item.craie-creatrice is seeded with a DamageReductionByType equipment effect.
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.craie-creatrice");
+        // fixture.item.chalk is seeded with a DamageReductionByType equipment effect.
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.chalk");
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
@@ -102,14 +102,14 @@ public sealed class ItemDefinitionEndpointTests
 
         payload.Should().NotBeNull();
         payload!.Definitions.Should().NotBeEmpty();
-        payload.Definitions.Should().Contain(d => d.Key == "canon.item.tome-38");
+        payload.Definitions.Should().Contain(d => d.Key == "fixture.item.ledger");
     }
 
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldExposeFixedRarityCost_ForUniqueItem()
     {
-        // canon.item.tome-38 is seeded with Rarity="Unique" → 1000 Éclats du Palais + 75 Éclats de Him'Lit.
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.tome-38");
+        // fixture.item.ledger is seeded with Rarity="Unique" → 1000 Éclats du Palais + 75 Éclats de Him'Lit.
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.ledger");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();
@@ -121,8 +121,8 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldExposeFixedRarityCost_ForRareItem()
     {
-        // canon.item.carnet-pomenian is seeded with Rarity="Rare" → 350 Éclats du Palais, no Him'Lit.
-        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/canon.item.carnet-pomenian");
+        // fixture.item.journal is seeded with Rarity="Rare" → 350 Éclats du Palais, no Him'Lit.
+        var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.journal");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();

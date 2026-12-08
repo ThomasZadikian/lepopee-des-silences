@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router';
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { clearSelectedCharacter } from '../features/account/selectedCharacter';
+import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -16,7 +17,17 @@ const resumableRun = computed(() => runStore.resumableRun);
 const hasResumable = computed(() => Boolean(resumableRun.value));
 const lifecycleError = computed(() => runStore.runActionError || runStore.error);
 
-onMounted(() => runStore.loadResumableRun());
+const availability = ref<TraversalAvailability | null>(null);
+const traversalsEnabled = computed(() => availability.value?.enabled === true);
+
+onMounted(async () => {
+  try {
+    availability.value = await getTraversalAvailability();
+  } catch {
+    availability.value = { enabled: false, message: 'Impossible de vérifier si les traversées sont ouvertes.' };
+  }
+  if (traversalsEnabled.value) await runStore.loadResumableRun();
+});
 
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
@@ -29,7 +40,7 @@ function startTransition(label: string) {
 
 async function resumeRun() {
   const run = resumableRun.value;
-  if (!run) return;
+  if (!traversalsEnabled.value || !run) return;
   startTransition('Vous reprenez votre traversée…');
   try {
     await runStore.loadRun(run.id);
@@ -40,6 +51,7 @@ async function resumeRun() {
 }
 
 async function startRun() {
+  if (!traversalsEnabled.value) return;
   startTransition('Vous franchissez le seuil…');
   try {
     if (bringThresholdLantern.value) await runStore.startRun(true);
@@ -57,6 +69,7 @@ function onClickReprendre() {
 }
 
 function onClickNouvelle() {
+  if (!traversalsEnabled.value) return;
   if (hasResumable.value) {
     showConfirm.value = true;
     return;
@@ -70,6 +83,7 @@ async function changeCharacter() {
 }
 
 async function confirmAbandon() {
+  if (!traversalsEnabled.value) return;
   showConfirm.value = false;
   startTransition('Le Palais referme l’ancienne traversée…');
   const abandoned = await runStore.abandonResumableRun();
@@ -105,12 +119,16 @@ const TOTAL_ROOMS = 27;
         <div class="threshold-title-rule" />
       </div>
 
+      <p v-if="availability && !traversalsEnabled" role="status" class="threshold-info">
+        {{ availability.message }}
+      </p>
+
       <div class="threshold-links">
         <button
           type="button"
           class="threshold-link"
           :class="{ 'threshold-link--disabled': !hasResumable }"
-          :disabled="!hasResumable || runStore.isLoadingResumableRun || isTransitioning"
+          :disabled="!traversalsEnabled || !hasResumable || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickReprendre"
         >
           <span class="threshold-link__glyph">◈</span>
@@ -122,7 +140,7 @@ const TOTAL_ROOMS = 27;
         <button
           type="button"
           class="threshold-link"
-          :disabled="runStore.isLoadingResumableRun || isTransitioning"
+          :disabled="!traversalsEnabled || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickNouvelle"
         >
           <span class="threshold-link__glyph">○</span>
@@ -131,7 +149,7 @@ const TOTAL_ROOMS = 27;
 
       </div>
 
-      <section class="portal-preparation" aria-label="Portail · préparation du prochain départ">
+      <section v-if="traversalsEnabled" class="portal-preparation" aria-label="Portail · préparation du prochain départ">
         <p class="es-kicker">Le Portail · Préparation facultative</p>
         <label class="portal-preparation__choice">
           <input v-model="bringThresholdLantern" type="checkbox" :disabled="isTransitioning" />
@@ -142,7 +160,7 @@ const TOTAL_ROOMS = 27;
         </label>
       </section>
 
-      <div v-if="resumableRun" class="threshold-info">
+      <div v-if="traversalsEnabled && resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
         <span class="threshold-info__sep">·</span>
         <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span> / {{ TOTAL_ROOMS }}</span>

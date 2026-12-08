@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { itemRarityMeta } from '../../../../shared/theme/typeColors';
+import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
 import { computed, onMounted, ref } from 'vue';
 import { itemsApi } from '../../../party/api/itemsApi';
 import type { ItemDefinitionView } from '../../../party/types/itemTypes';
@@ -60,7 +62,12 @@ async function equip() {
             <div>
               <small>{{ equipmentPositions[entry.position as EquipmentPosition] ?? entry.position }}</small>
               <strong>{{ definitionsByKey.get(entry.definitionKey)?.displayName ?? entry.definitionKey }}</strong>
-              <small v-if="entry.isProfileItem">Équipement de départ</small>
+              <small v-if="definitionsByKey.get(entry.definitionKey)?.rarity" class="run-equipment__rarity"
+                :style="{ color: itemRarityMeta(definitionsByKey.get(entry.definitionKey)?.rarity).color }">
+                {{ itemRarityMeta(definitionsByKey.get(entry.definitionKey)?.rarity).label }}
+              </small>
+              <small v-if="entry.isProfileItem">Équipement du profil</small>
+              <small>Provenance : {{ itemOriginLabel(entry.origin) }}</small>
             </div>
             <button v-if="!entry.isProfileItem" type="button" :disabled="busy || locked"
               @click="change(runId, member.id, entry.position, null)">Retirer</button>
@@ -84,7 +91,10 @@ async function equip() {
               <option v-for="slot in selected.positions" :key="slot" :value="slot">{{ equipmentPositions[slot] }}</option>
             </select>
           </label>
+          <small v-if="selected" class="run-equipment__rarity"
+            :style="{ color: itemRarityMeta(selected.item.rarity).color }">{{ itemRarityMeta(selected.item.rarity).label }}</small>
           <p v-if="selected">{{ selected.item.description }}</p>
+          <p v-if="selected">Provenance : {{ itemOriginLabel(selected.item.origin) }}</p>
           <p v-if="equipped">{{ definitionsByKey.get(equipped.definitionKey)?.displayName ?? equipped.definitionKey }} sera remplacé.</p>
           <button type="submit" :disabled="!position || !selected || busy || locked">Équiper</button>
         </template>
@@ -105,6 +115,7 @@ async function equip() {
 .run-equipment__list li { display: flex; justify-content: space-between; align-items: start; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid #554b3433; }
 .run-equipment__list :is(small, strong) { display: block; }
 .run-equipment__list small { font-size: .875rem; }
+.run-equipment__rarity { background: #222630; border-radius: .2rem; padding: .05rem .3rem; width: fit-content; }
 .run-equipment__form, .run-equipment__form label { display: grid; gap: .45rem; align-content: start; }
 .run-equipment select, .run-equipment button { border-radius: .4rem; border: 1px solid #425647; padding: .45rem .7rem; font: inherit; }
 .run-equipment select { background: #fffaf0; color: #242a24; width: 100%; }

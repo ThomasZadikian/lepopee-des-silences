@@ -1,5 +1,7 @@
 # SFD-040 · Progression, besace et équipement
 
+> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+
 **Périmètre :** équipement permanent, inventaire de traversée, aperçu et synchronisation. Ne pas confondre une définition du Catalogue, un exemplaire possédé et un objet utilisable dans une traversée.
 
 ## Groupe de départ et profil permanent
@@ -35,7 +37,7 @@ Une nouvelle traversée normale garde le Porteur sélectionné, puis les compagn
 
 - [Vestiaire et onglets](../../apps/game-client/src/pages/TeamHubPage.vue), [comparaison/confirmation d’équipement](../../apps/game-client/src/features/runs/components/team-management/ItemManagementTab.vue), [Besace](../../apps/game-client/src/shared/components/BesacePanel.vue).
 - [Commandes d’équipement Player](../../services/player/src/Leds.Player.Application/Players/Equipment/EquipmentCommands.cs), [commandes d’équipement de traversée](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunEquipment/ChangeRunEquipmentCommand.cs), [instantané de départ](../../services/player/src/Leds.Player.Application/Players/GetPlayerRunSnapshotQueryHandler.cs), [synchronisation du groupe](../../services/game-engine/src/Leds.GameEngine.Application/Runs/SyncPartyStats/SyncPartyStatsCommandHandler.cs).
-- [Contenu du Catalogue](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/PalaceItemSeedRunner.cs), [construction des offres](../../services/game-engine/src/Leds.GameEngine.Application/Rewards/RewardOfferFactory/RewardOfferFactory.cs), [sélection d’une récompense](../../services/game-engine/src/Leds.GameEngine.Application/Rewards/SelectReward/SelectRewardCommandHandler.cs).
+- [Reconstruction du Catalogue](../reference/reconstruction-catalogue.md), [construction des offres](../../services/game-engine/src/Leds.GameEngine.Application/Rewards/RewardOfferFactory/RewardOfferFactory.cs), [sélection d’une récompense](../../services/game-engine/src/Leds.GameEngine.Application/Rewards/SelectReward/SelectRewardCommandHandler.cs).
 - [Tests du comparatif](../../apps/game-client/src/features/runs/components/team-management/ItemManagementTab.test.ts), [tests de sélection de récompense](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Rewards/SelectReward/SelectRewardCommandHandlerTests.cs).
 
 ## Sorts de test de la traversée

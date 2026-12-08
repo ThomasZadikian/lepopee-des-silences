@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DeveloperIslandPage from './DeveloperIslandPage.vue';
 
+const getAvailability = vi.hoisted(() => vi.fn());
+vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
+
 const router = { replace: vi.fn() };
 const stubs = {
   LivingWalls: true,
@@ -27,9 +30,21 @@ vi.mock('../features/runs/stores/runStore', () => ({ useRunStore: () => runStore
 describe('DeveloperIslandPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getAvailability.mockResolvedValue({ enabled: true, message: null });
     runStore.currentRun = { id: 'sandbox-1' };
     runStore.runActionError = null;
     runStore.error = null;
+  });
+
+  it('does not open or reset the sandbox while traversals are suspended', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, message: 'Traversées suspendues.' });
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    expect(wrapper.get('[role="status"]').text()).toBe('Traversées suspendues.');
+    expect(wrapper.find('[data-testid="reset-sandbox"]').exists()).toBe(false);
+    expect(runStore.findDeveloperSandbox).not.toHaveBeenCalled();
+    expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
   });
 
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {

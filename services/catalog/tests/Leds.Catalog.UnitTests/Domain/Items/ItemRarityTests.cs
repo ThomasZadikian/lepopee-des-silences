@@ -5,6 +5,19 @@ namespace Leds.Catalog.UnitTests.Domain.Items;
 
 public sealed class ItemRarityTests
 {
+    [Theory]
+    [InlineData(ItemRarity.Common, "Commun", "#a6acb7")]
+    [InlineData(ItemRarity.Uncommon, "Non commun", "#f8fafc")]
+    [InlineData(ItemRarity.Rare, "Rare", "#78b7ff")]
+    [InlineData(ItemRarity.Epic, "Épique", "#c7a2ff")]
+    [InlineData(ItemRarity.Legendary, "Légendaire", "#ffae67")]
+    public void Catalog_ShouldExposeTheAgreedPalette(ItemRarity rarity, string label, string color)
+    {
+        var entry = ItemRarityCatalog.All.Single(definition => definition.Value == rarity);
+        entry.DisplayName.Should().Be(label);
+        entry.Color.Should().Be(color);
+    }
+
     [Fact]
     public void ShouldHaveExpectedValues()
     {

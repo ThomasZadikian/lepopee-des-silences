@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ChipBadge from '@/shared/components/ChipBadge.vue'
+import { itemRarityMeta, type TypeColorMeta } from '@/shared/theme/typeColors'
 import { computed, ref, watch } from 'vue'
 import DefeatedEnemyList from './DefeatedEnemyList.vue'
 import type { RewardOfferDto } from '../types/rewardTypes'
@@ -52,22 +53,11 @@ type NormalizedCard = {
   id: string
   label: string
   description: string
-  rarity: string | undefined
+  rarity: TypeColorMeta | null
   rewardType: string | undefined
-  tone: 'gold' | 'frost' | null
   sourceEnemyDisplayName: string | null | undefined
   palaceShardCost: number
   himLitShardCost: number
-}
-
-function getTone(rarity?: string, rewardType?: string): 'gold' | 'frost' | null {
-  const r = (rarity ?? '').toLowerCase()
-  const t = (rewardType ?? '').toLowerCase()
-  if (r.includes('relique') || r.includes('epic') || r.includes('épique')) return 'gold'
-  if (r.includes('rare') || r.includes('mémoire')) return 'frost'
-  if (t === 'memoryfragment') return 'frost'
-  if (t === 'statbonus' || t === 'temporaryitem') return 'gold'
-  return null
 }
 
 const normalizedCards = computed<NormalizedCard[]>(() => {
@@ -78,9 +68,8 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       id: c.id,
       label: c.label,
       description: c.description,
-      rarity: c.rarity,
+      rarity: c.rarity ? itemRarityMeta(c.rarity) : null,
       rewardType: c.rewardType,
-      tone: getTone(c.rarity, c.rewardType),
       sourceEnemyDisplayName: c.sourceEnemyDisplayName,
       palaceShardCost: c.palaceShardCost ?? 0,
       himLitShardCost: c.himLitShardCost ?? 0,
@@ -95,9 +84,8 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       id,
       label: o.displayName ?? o.name ?? o.label ?? id,
       description: o.description ?? '',
-      rarity: o.rarity,
+      rarity: o.rarity ? itemRarityMeta(o.rarity) : null,
       rewardType: o.rewardType ?? o.type,
-      tone: getTone(o.rarity, o.rewardType ?? o.type),
       sourceEnemyDisplayName: null,
       palaceShardCost: 0,
       himLitShardCost: 0,
@@ -196,11 +184,15 @@ const confirmBtnClass = 'es-btn--mint'
             selectedId === card.id && 'rop-card--sel',
             isExpiredOrSelected && 'rop-card--frozen',
           ]"
+          :style="card.rarity ? { '--item-rarity-color': card.rarity.color } : undefined"
           :disabled="isExpiredOrSelected"
           @click="selectCard(card.id)"
         >
           <div class="rop-card__top">
-            <ChipBadge :tone="card.tone ? 'mint' : null">{{ rewardTypeLabel(card.rewardType) }}</ChipBadge>
+            <span v-if="card.rarity" class="rop-card__rarity">{{ card.rarity.label }}</span>
+            <ChipBadge v-else :tone="['MemoryFragment', 'StatBonus', 'TemporaryItem'].includes(card.rewardType ?? '') ? 'mint' : null">
+              {{ rewardTypeLabel(card.rewardType) }}
+            </ChipBadge>
             <span v-if="selectedId === card.id" class="rop-card__pick">✓</span>
           </div>
           <span v-if="card.sourceEnemyDisplayName" class="rop-card__source">{{ card.sourceEnemyDisplayName }}</span>
@@ -351,6 +343,7 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 14px 16px;
   cursor: pointer;
   border: 1px solid var(--line);
+  border-left-color: var(--item-rarity-color, var(--line));
   background: var(--panel-2);
   transition: border-color 0.2s;
 }
@@ -364,6 +357,15 @@ const confirmBtnClass = 'es-btn--mint'
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.rop-card__rarity {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  padding: 2px 5px;
+  font-family: var(--font-caps);
+  font-size: 9.5px;
 }
 
 .rop-card__pick {

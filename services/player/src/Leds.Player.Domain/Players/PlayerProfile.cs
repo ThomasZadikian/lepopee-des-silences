@@ -81,8 +81,6 @@ public sealed class PlayerProfile
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(key => PlayerCharacterSkill.Create(key, now, "archetype", equipped.Contains(key)))
             .ToArray();
-        if (skills.Length == 0)
-            throw new DomainException("An archetype must declare at least one starter skill.");
 
         var character = PlayerCharacter.CreatePlayable(
             "character.player.self", displayName, archetype.Key, archetype.BaseStats, skills);
@@ -92,7 +90,7 @@ public sealed class PlayerProfile
             if (string.IsNullOrWhiteSpace(starter.ItemDefinitionKey))
                 throw new DomainException("Starter item definition key is required.");
             var id = OwnedItemInstanceId.New();
-            var owned = PlayerPermanentItem.Create(id, starter.ItemDefinitionKey, null, now);
+            var owned = PlayerPermanentItem.Create(id, starter.ItemDefinitionKey, null, now, new PlayerItemOrigin("Starter"));
             _permanentItems.Add(owned);
             var item = PlayerCharacterItem.Rehydrate(id, starter.ItemDefinitionKey, now, "archetype", null);
             character.AddItem(item);
@@ -160,7 +158,8 @@ public sealed class PlayerProfile
         PlayerCharacterId ownerCharacterId,
         IReadOnlyCollection<string> itemDefinitionKeys,
         Guid? sourceRunId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        PlayerItemOrigin? origin = null)
     {
         var owner = Roster.GetRequired(ownerCharacterId);
 
@@ -170,7 +169,7 @@ public sealed class PlayerProfile
                 && string.Equals(item.ItemDefinitionKey, itemDefinitionKey, StringComparison.OrdinalIgnoreCase));
             if (owned is null)
             {
-                owned = PlayerPermanentItem.Create(itemDefinitionKey, sourceRunId, now);
+                owned = PlayerPermanentItem.Create(itemDefinitionKey, sourceRunId, now, origin);
                 _permanentItems.Add(owned);
             }
 

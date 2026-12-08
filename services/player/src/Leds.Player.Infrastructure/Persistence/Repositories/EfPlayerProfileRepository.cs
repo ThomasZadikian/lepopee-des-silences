@@ -415,7 +415,8 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
 
         var permanentItems = entity.PermanentItems
             .Select(i => PlayerPermanentItem.Rehydrate(
-                new OwnedItemInstanceId(i.Id), i.ItemDefinitionKey, i.SourceRunId, i.AcquiredAtUtc, i.ContainedLiquidDefinitionKey))
+                new OwnedItemInstanceId(i.Id), i.ItemDefinitionKey, i.SourceRunId, i.AcquiredAtUtc, i.ContainedLiquidDefinitionKey,
+                i.OriginKind is null ? null : new PlayerItemOrigin(i.OriginKind, i.OriginRoomName, i.OriginActorName)))
             .ToList();
 
         var npcReputationScores = entity.NpcReputationScores
@@ -509,6 +510,9 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             PlayerProfileId = playerProfileId,
             ItemDefinitionKey = item.ItemDefinitionKey,
             SourceRunId = item.SourceRunId,
+            OriginKind = item.Origin?.Kind,
+            OriginRoomName = item.Origin?.RoomName,
+            OriginActorName = item.Origin?.ActorName,
             AcquiredAtUtc = item.AcquiredAtUtc,
             ContainedLiquidDefinitionKey = item.ContainedLiquidDefinitionKey
         };

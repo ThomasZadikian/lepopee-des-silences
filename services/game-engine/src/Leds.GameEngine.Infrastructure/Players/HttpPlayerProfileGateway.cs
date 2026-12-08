@@ -99,10 +99,21 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
     public async Task<PlayerProfileView> AddPermanentItemsAsync(
         Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
         Guid? sourceRunId, CancellationToken cancellationToken)
+        => await AddPermanentItemsCoreAsync(playerId, characterId, itemDefinitionKeys, sourceRunId, null, cancellationToken);
+
+    public async Task<PlayerProfileView> AddPermanentItemsWithOriginAsync(
+        Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
+        Guid? sourceRunId, Leds.GameEngine.Domain.Runs.RunItemOrigin origin, CancellationToken cancellationToken)
+        => await AddPermanentItemsCoreAsync(playerId, characterId, itemDefinitionKeys, sourceRunId,
+            Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto.FromDomain(origin), cancellationToken);
+
+    private async Task<PlayerProfileView> AddPermanentItemsCoreAsync(
+        Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys, Guid? sourceRunId,
+        Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? origin, CancellationToken cancellationToken)
     {
         var response = await _httpClient.PostAsJsonAsync(
             $"/api/v2/internal/players/{playerId}/permanent-items",
-            new AddPermanentItemsRequestBody(characterId, itemDefinitionKeys, sourceRunId), cancellationToken);
+            new AddPermanentItemsRequestBody(characterId, itemDefinitionKeys, sourceRunId, origin), cancellationToken);
 
         return await ReadProfileAsync(response, playerId, cancellationToken);
     }
@@ -363,7 +374,7 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
             PermanentItems: (dto.PermanentItems ?? [])
                 .Select(i => new PlayerPermanentItemView(
                     i.ItemDefinitionKey, i.SourceRunId, i.AcquiredAtUtc,
-                    i.ContainedLiquidDefinitionKey, i.ItemInstanceId))
+                    i.ContainedLiquidDefinitionKey, i.ItemInstanceId, i.Origin))
                 .ToArray(),
             MainStory: dto.MainStory is null
                 ? MainStoryProgressView.Incomplete
@@ -405,7 +416,8 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
     private sealed record SourceRunRequestBody(Guid? SourceRunId);
 
     private sealed record AddPermanentItemsRequestBody(
-        Guid CharacterId, IReadOnlyCollection<string> ItemDefinitionKeys, Guid? SourceRunId);
+        Guid CharacterId, IReadOnlyCollection<string> ItemDefinitionKeys, Guid? SourceRunId,
+        Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin);
 
     private sealed record SetPermanentItemContentRequestBody(string LiquidDefinitionKey);
 
@@ -462,7 +474,8 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         Guid? SourceRunId,
         DateTimeOffset AcquiredAtUtc,
         string? ContainedLiquidDefinitionKey = null,
-        Guid ItemInstanceId = default);
+        Guid ItemInstanceId = default,
+        Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin = null);
 
     private sealed record PlayerCharacterStatsResponse(
         int MaxVitality,

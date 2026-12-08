@@ -102,7 +102,7 @@ public sealed record RunDto(
             AbandonedAt: run.Outcome == RunOutcome.Abandon ? run.EndedAt : null,
             PlayerState: PlayerRuntimeStateDto.FromDomain(run.PlayerState),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
-            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState),
+            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
             PalaceIndicators: publicIndicators,
             JournalEnabled: run.JournalEnabled,
             JournalEntries: run.JournalEntries.Select(RunJournalEntryDto.FromDomain).ToArray(),
@@ -252,7 +252,8 @@ public sealed record RunItemDto(
     // CatalogRunItemMapper.MapEquipSlot authority as the catalog item listing and the
     // actual equip command, so the frontend never re-derives it.
     string? EquipSlot = null,
-    bool CanTargetCompanionOutsideCombat = false)
+    bool CanTargetCompanionOutsideCombat = false,
+    RunItemOriginDto? Origin = null)
 {
     public static RunItemDto FromDomain(RunItem item) => new(
         item.Id.Value,
@@ -273,5 +274,6 @@ public sealed record RunItemDto(
         item.TacticalAreaShape,
         item.RequiresLineOfSight,
         CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode),
-        item.CanTargetCompanionOutsideCombat);
+        item.CanTargetCompanionOutsideCombat,
+        RunItemOriginDto.FromDomain(item.Origin));
 }

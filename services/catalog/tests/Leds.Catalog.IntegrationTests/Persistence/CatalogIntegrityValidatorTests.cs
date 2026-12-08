@@ -2,7 +2,6 @@ using FluentAssertions;
 using Leds.Catalog.Infrastructure.Persistence;
 using Leds.Catalog.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Leds.Catalog.IntegrationTests.Persistence;
 
@@ -14,11 +13,10 @@ public sealed class CatalogIntegrityValidatorTests
     public CatalogIntegrityValidatorTests(CatalogPostgresFixture fixture) => _fixture = fixture;
 
     [Fact]
-    public async Task Canonical_seed_should_pass_the_cross_definition_publication_gate()
+    public async Task Valid_contract_fixtures_should_pass_the_cross_definition_publication_gate()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
         var validator = new CatalogIntegrityValidator(context);
 
         var act = () => validator.ValidateAsync();
@@ -30,8 +28,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_a_dialogue_choice_references_a_missing_node()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -65,8 +62,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_a_dialogue_node_has_duplicate_choice_keys()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -101,8 +97,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_the_entry_node_does_not_exist()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -129,8 +124,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_not_gate_publication_on_legacy_enemy_menace()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var enemy = await context.EnemyDefinitions.FirstAsync();
         enemy.MenaceLevel = 0;
@@ -145,8 +139,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_reject_active_legacy_stat_point_offerings()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.OfferingsJson = """
@@ -171,8 +164,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_active_story_entry_step_is_missing()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
         context.StorySequenceDefinitions.Add(new StorySequenceDefinitionEntity
         {
             Id = Guid.NewGuid(),
@@ -203,33 +195,36 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
-    public async Task Canonical_reseed_should_repair_existing_enemy_menace_levels()
+    public async Task Draft_bootstrap_should_be_idempotent_and_leave_existing_catalog_data_untouched()
     {
-        var (context, connectionString) = _fixture.CreateContext();
-        await using (context)
-        {
-            var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-            await seed.ApplyBaseSeedAsync();
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogContractFixture.SeedAsync(context);
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context);
+        var archetype = await context.ArchetypeDefinitions.SingleAsync();
+        archetype.DisplayName = "Existing configuration";
+        await context.SaveChangesAsync();
 
-            var regularEnemy = await context.EnemyDefinitions
-                .SingleAsync(enemy => enemy.Key == "canon.enemy.enfant-argile");
-            var bossEnemy = await context.EnemyDefinitions
-                .SingleAsync(enemy => enemy.Key == "canon.enemy.himlit");
-            regularEnemy.MenaceLevel = 0;
-            bossEnemy.MenaceLevel = 0;
-            await context.SaveChangesAsync();
-        }
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context);
 
-        await using var reseedContext = _fixture.CreateContext(connectionString);
-        var reseed = new CatalogSeedRunner(reseedContext, NullLogger<CatalogSeedRunner>.Instance);
-        await reseed.ApplyBaseSeedAsync();
+        var stored = await context.ArchetypeDefinitions.AsNoTracking().SingleAsync();
+        stored.DisplayName.Should().Be("Existing configuration");
+        stored.Id.Should().Be(archetype.Id);
+        (await context.ItemDefinitions.CountAsync()).Should().Be(7);
+        (await context.SkillDefinitions.CountAsync()).Should().Be(6);
+    }
 
-        var repairedLevels = await reseedContext.EnemyDefinitions
-            .Where(enemy => enemy.Key == "canon.enemy.enfant-argile" || enemy.Key == "canon.enemy.himlit")
-            .ToDictionaryAsync(enemy => enemy.Key, enemy => enemy.MenaceLevel);
+    [Fact]
+    public async Task Draft_validation_should_still_reject_invalid_active_definitions()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogContractFixture.SeedAsync(context);
+        var item = await context.ItemDefinitions.SingleAsync(row => row.Key == "fixture.item.chalk");
+        item.AllowedSlotsJson = "[]";
+        await context.SaveChangesAsync();
 
-        repairedLevels["canon.enemy.enfant-argile"].Should().Be(2);
-        repairedLevels["canon.enemy.himlit"].Should().Be(10);
-        await new CatalogIntegrityValidator(reseedContext).ValidateAsync();
+        var act = () => new CatalogIntegrityValidator(context).ValidateDraftAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*equippable definitions require at least one AllowedSlot*");
     }
 }

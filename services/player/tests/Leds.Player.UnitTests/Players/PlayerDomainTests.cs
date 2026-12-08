@@ -43,6 +43,21 @@ public sealed class PlayerProfileTests
     }
 
     [Fact]
+    public void DraftArchetypeAllowsCharacterWithoutOldItemsOrSkills()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var profile = PlayerProfile.Create("Test", now);
+        var archetype = new ArchetypeDefinitionSnapshot(
+            "archetype.porteur", PlayerCharacterStatBlock.CreateDefaultPorteur(), [], [], [], []);
+
+        var character = profile.CreatePlayableCharacter("Voyageur", archetype, now);
+
+        character.SkillKeys.Should().BeEmpty();
+        character.EquippedSkillKeys.Should().BeEmpty();
+        character.Items.Should().BeEmpty();
+    }
+
+    [Fact]
     public void AwardCurrency_ShouldIncrementProgressionAndTouchProfile()
     {
         var createdAt = DateTimeOffset.UtcNow;

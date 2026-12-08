@@ -1,5 +1,7 @@
 # SFD-020 · Exploration Infinite Way et Hall
 
+> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+
 **Périmètre :** graphe et interactions de la traversée normale. Le Hall est la référence visuelle ; les autres salles n’ont pas nécessairement sa topologie ni sa richesse de décor.
 
 ## Choisir un chemin
@@ -49,7 +51,7 @@ La terrasse de l’Île est une salle hors canon réservée au parcours d’essa
 
 - [Graphe du Hall et des salles](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [résolution de nœud](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ResolveCurrentEvent/ResolveCurrentEventCommandHandler.cs), [résolveur Repos](../../services/game-engine/src/Leds.GameEngine.Application/Events/Resolvers/RestNodeEventResolver.cs).
 - [Intérieur du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [perspective](../../apps/game-client/src/features/infinite-way/hallPerspective.ts), [chemins et entrée du nœud](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue), [appliques côté serveur](../../services/game-engine/src/Leds.GameEngine.Application/Runs/HallSconces/SetHallSconcesCommand.cs), [adaptation au combat](../../apps/game-client/src/features/side-battle/sharedHallStage.ts).
-- [Terrasse de l’Île partagée](../../apps/game-client/src/features/infinite-way/islandInterior.ts), [rendu de l’Île sans WebGL](../../apps/game-client/src/features/infinite-way/IslandScenerySvg.vue), [contenu de la terrasse dans le Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogSeedRunner.cs).
+- [Terrasse de l’Île partagée](../../apps/game-client/src/features/infinite-way/islandInterior.ts), [rendu de l’Île sans WebGL](../../apps/game-client/src/features/infinite-way/IslandScenerySvg.vue).
 - [Tests du plateau](../../apps/game-client/src/features/infinite-way/hallBoard.test.ts), [tests des appliques](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Runs/HallSconces/SetHallSconcesTests.cs).
 
 ## Lanterne du seuil

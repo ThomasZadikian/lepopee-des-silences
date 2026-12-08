@@ -4,6 +4,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 
 import ThresholdPage from './ThresholdPage.vue';
 
+const getAvailability = vi.hoisted(() => vi.fn());
+vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
+
 const router = { push: vi.fn() };
 const runStore: {
   resumableRun: { id: string; seed: string; currentRoomNumber: number; status: string } | null;
@@ -40,6 +43,7 @@ vi.mock('../features/runs/stores/runStore', () => ({
 describe('ThresholdPage tactical-only flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getAvailability.mockResolvedValue({ enabled: true, message: null });
     runStore.resumableRun = null;
     runStore.currentRun = null;
     runStore.runActionError = null;
@@ -55,6 +59,7 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('starts a run directly (no resumable run) without an ATB choice', async () => {
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
+    await flushPromises();
     await wrapper.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
 
@@ -66,7 +71,9 @@ describe('ThresholdPage tactical-only flow', () => {
 
   it('takes the optional preparation only when starting a new traversal', async () => {
     const view = mount(ThresholdPage);
+    await flushPromises();
     await view.get('.portal-preparation input').setValue(true);
+    await flushPromises();
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
 
@@ -80,6 +87,22 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(view.findAll('.threshold-link').map(button => button.get('.threshold-link__label').text())).toEqual([
       'Reprendre la traversée', 'Nouvelle traversée',
     ]);
+    view.unmount();
+  });
+
+  it('shows suspension without loading, restarting or abandoning a traversal', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, message: 'Traversées suspendues.' });
+    const view = mount(ThresholdPage);
+    await flushPromises();
+    expect(view.get('[role="status"]').text()).toContain('Traversées suspendues.');
+    expect(view.find('.portal-preparation').exists()).toBe(false);
+    for (const button of view.findAll<HTMLButtonElement>('.threshold-link')) {
+      expect(button.element.disabled).toBe(true);
+      await button.trigger('click');
+    }
+    expect(runStore.loadResumableRun).not.toHaveBeenCalled();
+    expect(runStore.startRun).not.toHaveBeenCalled();
+    expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
     view.unmount();
   });
 
@@ -103,7 +126,9 @@ describe('ThresholdPage tactical-only flow', () => {
     });
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
+    await flushPromises();
     await wrapper.get('.portal-preparation input').setValue(true);
+    await flushPromises();
     await wrapper.findAll('.threshold-link')[0].trigger('click');
     await flushPromises();
     expect(runStore.startRun).not.toHaveBeenCalled();
@@ -121,6 +146,7 @@ describe('ThresholdPage tactical-only flow', () => {
     };
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
+    await flushPromises();
     await wrapper.findAll('.threshold-link')[1].trigger('click');
     await document.body.querySelector<HTMLButtonElement>('.confirm-btn--danger')!.click();
     await flushPromises();

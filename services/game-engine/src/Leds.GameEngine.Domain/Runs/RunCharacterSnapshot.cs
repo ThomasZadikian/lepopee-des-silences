@@ -180,7 +180,8 @@ public sealed record RunEquipmentAssignment(
     Guid RunItemId,
     Guid? SourceOwnedItemInstanceId,
     string ItemDefinitionKey,
-    string Position);
+    string Position,
+    RunItemOrigin? Origin = null);
 
 /// <summary>Frozen base stats and original profile gear for run-only equipment changes.</summary>
 public sealed record RunEquipmentBaseline(

@@ -1630,6 +1630,8 @@ public sealed class Run
 
             case RewardType.TemporaryItem:
                 var item = catalogItem ?? CreateRunItemFromPayload(choice.PayloadKey);
+                if (GetRewardItemOrigin(choice, respectBagCapacity) is { } origin)
+                    item.RecordOrigin(origin);
                 if (respectBagCapacity)
                 {
                     item.PlaceOnGround(CurrentRoom.Id.Value);
@@ -1656,6 +1658,23 @@ public sealed class Run
         return null;
     }
 
+    public RunItemOrigin? GetRewardItemOrigin(RewardChoice choice, bool combatReward)
+    {
+        var roomName = CurrentRoom.CatalogBinding?.DisplayName;
+        if (combatReward)
+            return new RunItemOrigin(RunItemOriginKind.Combat, roomName, choice.SourceEnemyDisplayName);
+
+        if (CurrentRoom.CurrentNodeId is not { } nodeId)
+            return null;
+
+        return CurrentRoom.GetNode(nodeId).EventType switch
+        {
+            NodeEventType.Merchant => new RunItemOrigin(RunItemOriginKind.Merchant, roomName),
+            NodeEventType.Item => new RunItemOrigin(RunItemOriginKind.Exploration, roomName),
+            _ => null
+        };
+    }
+
     public void ApplyRewardEffect(RewardChoice choice)
     {
         ApplyReward(choice);
@@ -1663,10 +1682,12 @@ public sealed class Run
 
     // Direct grants (such as authored NPC offerings) bypass bag capacity. Combat loot uses
     // the capacity-aware ground collection path so an uncollected reward stays in the room.
-    public void AddRunItem(RunItem item)
+    public void AddRunItem(RunItem item, RunItemOrigin? origin = null)
     {
         ArgumentNullException.ThrowIfNull(item);
 
+        if (origin is not null)
+            item.RecordOrigin(origin);
         item.CollectFromGround();
         var existing = _runItems.FirstOrDefault(i =>
             i.DefinitionKey == item.DefinitionKey &&
@@ -1676,7 +1697,7 @@ public sealed class Run
 
         if (existing is not null)
         {
-            existing.AddQuantity(item.Quantity);
+            existing.MergeStack(item);
         }
         else
         {
@@ -1709,7 +1730,7 @@ public sealed class Run
                 return false;
             }
 
-            existing.AddQuantity(item.Quantity);
+            existing.MergeStack(item);
             return true;
         }
 
@@ -1735,7 +1756,7 @@ public sealed class Run
             if (!stack.CanAddQuantity(groundItem.Quantity))
                 return false;
 
-            stack.AddQuantity(groundItem.Quantity);
+            stack.MergeStack(groundItem);
             _runItems.Remove(groundItem);
             ApplyItemGrantModifiers(
                 groundItem.EffectType,
@@ -1762,6 +1783,7 @@ public sealed class Run
 
         foreach (var item in items)
         {
+            item.RecordOrigin(new RunItemOrigin(RunItemOriginKind.GroundLoot, CurrentRoom.CatalogBinding?.DisplayName));
             item.PlaceOnGround(CurrentRoom.Id.Value);
             _runItems.Add(item);
             TryCollectGroundItem(item);
@@ -1889,7 +1911,7 @@ public sealed class Run
             tacticalRange: tacticalRange,
             tacticalAreaShape: tacticalAreaShape,
             requiresLineOfSight: requiresLineOfSight,
-            groundRoomId: lastItem.GroundRoomId);
+            groundRoomId: lastItem.GroundRoomId, origin: lastItem.Origin);
 
         var index = _runItems.FindIndex(i => i.Id == lastItem.Id);
         if (index >= 0)

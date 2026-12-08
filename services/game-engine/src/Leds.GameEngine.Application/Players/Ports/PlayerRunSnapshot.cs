@@ -24,7 +24,8 @@ public sealed record PlayerRunSnapshotCharacter(
 public sealed record PlayerRunSnapshotEquipment(
     Guid ItemInstanceId,
     string ItemDefinitionKey,
-    string Position);
+    string Position,
+    Leds.GameEngine.Domain.Runs.RunItemOrigin? Origin = null);
 
 public sealed record PlayerRunSnapshotCharacterStats(
     int MaxVitality,

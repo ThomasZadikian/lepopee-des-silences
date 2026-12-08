@@ -72,6 +72,7 @@ export type GroundItemDto = {
   displayName: string;
   rarity: string;
   quantity: number;
+  origin?: RunItemOrigin | null;
 };
 
 export type RoomDto = {
@@ -173,6 +174,12 @@ export type RunJournalEntryDto = {
   text: string;
 };
 
+export type RunItemOrigin = {
+  kind: 'Exploration' | 'Merchant' | 'Gift' | 'Combat' | 'GroundLoot' | 'DevTools' | 'Mixed' | 'Starter';
+  roomName?: string | null;
+  actorName?: string | null;
+};
+
 export type RunItemDto = {
   id: string;
   definitionKey: string;
@@ -188,6 +195,7 @@ export type RunItemDto = {
   tacticalAreaShape?: 'Single' | 'Cross' | 'Diamond' | 'Map';
   /** Weapon/Accessory/Relic, or null when not equippable — resolved server-side. */
   equipSlot?: string | null;
+  origin?: RunItemOrigin | null;
 };
 
 export type SwapGroundItemResponse = {
@@ -208,7 +216,7 @@ export type RunPartyMemberSkillDto = {
 };
 
 export type RunPartyMemberDto = {
-  equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean }[];
+  equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean; origin?: RunItemOrigin | null }[];
   id: string;
   definitionKey: string;
   displayName: string;

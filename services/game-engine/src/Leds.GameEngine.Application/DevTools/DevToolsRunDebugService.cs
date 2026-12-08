@@ -413,7 +413,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         // Add only to the current run inventory. This endpoint never writes the player profile,
         // even for an item otherwise eligible for permanent ownership through normal game rules.
-        run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity));
+        run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity),
+            new RunItemOrigin(RunItemOriginKind.DevTools));
 
         await _runRepository.UpdateAsync(run, cancellationToken);
         return new DevToolsRunDebugResult(

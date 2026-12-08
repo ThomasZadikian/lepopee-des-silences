@@ -23,14 +23,24 @@ public sealed class CatalogIntegrityValidator
 
     public CatalogIntegrityValidator(CatalogDbContext context) => _context = context;
 
-    public async Task ValidateAsync(CancellationToken cancellationToken = default)
+    public Task ValidateAsync(CancellationToken cancellationToken = default) =>
+        ValidateCoreAsync(requirePublishedContent: true, cancellationToken);
+
+    /// <summary>
+    /// The catalog can be empty while traversals are unavailable. Existing active
+    /// definitions still pass the same contract checks as published ones.
+    /// </summary>
+    public Task ValidateDraftAsync(CancellationToken cancellationToken = default) =>
+        ValidateCoreAsync(requirePublishedContent: false, cancellationToken);
+
+    private async Task ValidateCoreAsync(bool requirePublishedContent, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var skills = await _context.SkillDefinitions
             .Where(skill => skill.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (skills.Length == 0)
+        if (requirePublishedContent && skills.Length == 0)
             errors.Add("Catalog must publish at least one active skill.");
         var skillKeys = skills.Select(skill => skill.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var characters = CharacterCombatDefinitionCatalog.All;
@@ -82,7 +92,7 @@ public sealed class CatalogIntegrityValidator
             .Include(enemy => enemy.StatBlock)
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (enemies.Length == 0)
+        if (requirePublishedContent && enemies.Length == 0)
             errors.Add("Catalog must publish at least one active enemy.");
 
         foreach (var enemy in enemies)
@@ -120,7 +130,7 @@ public sealed class CatalogIntegrityValidator
             .Where(npc => npc.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (npcs.Length == 0)
+        if (requirePublishedContent && npcs.Length == 0)
             errors.Add("Catalog must publish at least one active NPC.");
         foreach (var npc in npcs)
         {
@@ -176,7 +186,7 @@ public sealed class CatalogIntegrityValidator
             .Where(item => item.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (items.Length == 0)
+        if (requirePublishedContent && items.Length == 0)
             errors.Add("Catalog must publish at least one active item.");
 
         foreach (var item in items)

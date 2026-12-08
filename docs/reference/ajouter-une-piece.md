@@ -12,7 +12,7 @@ Dans une fiche courte, identifier :
 - les repères visuels fixes, la zone libre de combat, les positions de sortie et ce qui doit rester visible sans WebGL ;
 - un parcours normal, un parcours qui évite l’événement facultatif et le comportement si la progression s’arrête puis reprend.
 
-Le point de départ des pièces du Palais est [SeedPalaisWorldAsync](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogSeedRunner.cs). La liste des liens de Catalogue n’est pas forcément la liste de toutes les portes affichées dans une instance : le générateur et les contraintes de profondeur sélectionnent les destinations. Ne donne pas un statut « jouable » à une pièce dont la définition ne suffit pas à garantir l’accès.
+Le peuplement de l’ancien Palais a été retiré. Commence par le [statut du Catalogue et les conditions de réouverture](reconstruction-catalogue.md). La liste des liens de Catalogue n’est pas forcément la liste de toutes les portes affichées dans une instance : le générateur et les contraintes de profondeur sélectionnent les destinations. Ne donne pas un statut « jouable » à une pièce dont la définition ne suffit pas à garantir l’accès.
 
 ## Raccorder le chemin réel
 
