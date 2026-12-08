@@ -116,20 +116,20 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.activeCounterGuard.value).toBe('ally1');
   });
 
-  it('offers the designation separately and accepts only a listed ally', async () => {
+  it('changes the one innate spell into a targeted protection when the designation talent is active', async () => {
     const store = useTacticalCombatStore();
     const before = state();
     before.counterGuard = { porteurId: 'ally1', active: false, available: true, designationTargets: ['ally2'] };
     const after = { ...before, counterGuard: { ...before.counterGuard, active: true, protectedId: 'ally2' } };
-    expect(liveCommands(before).find(command => command.key === 'counter-guard-target')).toMatchObject({
-      targetIds: ['ally2'], needsTarget: true,
-    });
+    expect(liveCommands(before).filter(command => /counter-guard/.test(command.key))).toMatchObject([{
+      key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive', targetIds: ['ally2'], needsTarget: true,
+    }]);
     const handler = vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
-    await ui.apply('counter-guard-target', 'e1');
+    await ui.apply('counter-guard', 'e1');
     expect(handler).not.toHaveBeenCalled();
-    await ui.apply('counter-guard-target', 'ally2');
+    await ui.apply('counter-guard', 'ally2');
     expect(handler).toHaveBeenCalledWith('run', 'ally1', 'ally2');
     expect(ui.activeCounterGuardTarget.value).toBe('ally2');
   });

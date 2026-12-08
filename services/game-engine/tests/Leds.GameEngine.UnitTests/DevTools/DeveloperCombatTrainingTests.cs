@@ -43,6 +43,10 @@ public sealed class DeveloperCombatTrainingTests
         var combat = run.RequireActiveTacticalCombat();
         combat.Enemies.Should().HaveCount(enemyCount);
         combat.Allies.Concat(combat.Enemies).Should().OnlyContain(fighter => fighter.MaxMana == 8 && fighter.Mana == 8);
+        foreach (var ally in combat.Allies)
+            ally.Skills.Select(skill => skill.Key).Should().BeEquivalentTo(["skill.basic.strike", "skill.basic.guard"]);
+        run.PlayerSnapshot.Characters.SelectMany(character => character.Skills)
+            .Should().OnlyContain(skill => !skill.SkillDefinitionKey.StartsWith("skill.training.", StringComparison.Ordinal));
         var porteur = combat.CounterGuardPorteur!;
         combat.ActiveCombatantId.Should().Be(porteur.Id.Value);
         var companion = combat.Allies.Single(ally => ally != porteur);

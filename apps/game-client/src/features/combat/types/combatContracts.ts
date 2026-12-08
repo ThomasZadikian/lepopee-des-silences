@@ -207,6 +207,8 @@ export type AllySupportDto = {
 
 export type CounterGuardDto = {
   designationTargets?: string[] | null;
+  interposition?: boolean;
+  retreat?: boolean;
   protectedId?: string | null;
   porteurId: string;
   active: boolean;

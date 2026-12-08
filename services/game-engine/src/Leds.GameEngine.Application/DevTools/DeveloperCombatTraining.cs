@@ -43,12 +43,11 @@ public static class DeveloperCombatTraining
         var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
         room.AttachCatalogBinding(new CatalogRoomBinding("room.developer-island.training", "Île · Atelier de combat",
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
-        var porteurSkills = CreateTrainingSkills();
-        var companionSkills = porteurSkills.Take(2).ToArray();
+        var basicSkills = CreateBasicSkills();
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
-            100, 100, 12, 6, 24, porteurSkills);
+            100, 100, 12, 6, 24, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
-            8, 3, 5, companionSkills);
+            8, 3, 5, basicSkills);
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
             room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: 24,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
@@ -57,8 +56,8 @@ public static class DeveloperCombatTraining
         run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(playerId, accountName, [porteurSnapshot, companionSnapshot], now));
         run.SelectNode(node.Id.Value);
 
-        var porteur = CreateAlly(porteurSnapshot, porteurSkills, "Protagonist");
-        var companion = CreateAlly(companionSnapshot, companionSkills, "Support");
+        var porteur = CreateAlly(porteurSnapshot, basicSkills, "Protagonist");
+        var companion = CreateAlly(companionSnapshot, basicSkills, "Support");
         var talents = scenario switch
         {
             "talent-interposition" => CounterGuardTalents.Interposition,
@@ -78,21 +77,11 @@ public static class DeveloperCombatTraining
         return run;
     }
 
-    private static CombatantSkill[] CreateTrainingSkills() =>
+    private static CombatantSkill[] CreateBasicSkills() =>
     [
         Attack("skill.basic.strike", "Coup de poing", "fist"),
         CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, 8,
             tags: ["visual:guard"], emotionalRegister: "Neutral"),
-        Attack("skill.training.claw", "Griffe d’essai", "claw"),
-        Attack("skill.training.sword", "Épée d’essai", "sword"),
-        Attack("skill.training.dagger", "Dague d’essai", "dagger"),
-        Attack("skill.training.spear", "Lance d’essai", "spear"),
-        Attack("skill.training.greatsword", "Espadon d’essai", "greatsword"),
-        Attack("skill.training.hammer", "Marteau d’essai", "hammer"),
-        Attack("skill.training.bow", "Arc d’essai", "bow", ranged: true),
-        Attack("skill.training.crossbow", "Arbalète d’essai", "crossbow", ranged: true),
-        Attack("skill.training.staff", "Bâton d’essai", "staff", magic: true),
-        Attack("skill.training.grimoire", "Grimoire d’essai", "grimoire", magic: true)
     ];
 
     private static Combatant[] CreateEnemies(string scenario) => scenario switch

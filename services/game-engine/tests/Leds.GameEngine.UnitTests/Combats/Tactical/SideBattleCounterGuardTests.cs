@@ -64,6 +64,8 @@ public sealed partial class SideBattleTests
             [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation);
         var bad = () => combat.ArmCounterGuard(porteur.Id.Value, porteur.Id.Value);
         bad.Should().Throw<DomainException>();
+        var missing = () => combat.ArmCounterGuard(porteur.Id.Value);
+        missing.Should().Throw<DomainException>().WithMessage("*Choisis un allié*");
         combat.TurnStateOf(porteur.Id.Value).HasActed.Should().BeFalse();
         var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
         (int Incoming, int Counter) Resolve(Guid? selected)
@@ -77,8 +79,10 @@ public sealed partial class SideBattleTests
                 outcome.FollowUpEvents!.Single().Impacts.Single().VitalityDelta);
         }
 
-        var normal = Resolve(null);
         var focused = Resolve(ally.Id.Value);
+        // Same combat ID, actors and tick: isolate the bonuses from the deterministic rolls.
+        saved.TacticalUsedOnceSkillKeysCsv = null;
+        var normal = Resolve(null);
         focused.Incoming.Should().Be((int)Math.Round(normal.Incoming * .95m, MidpointRounding.AwayFromZero));
         focused.Counter.Should().Be((int)Math.Round(normal.Counter * 1.05m, MidpointRounding.AwayFromZero));
         focused.Incoming.Should().BeLessThan(normal.Incoming);

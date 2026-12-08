@@ -70,10 +70,11 @@ const verdict = computed(() => {
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
-const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard', 'counter-guard', 'counter-guard-target'];
+const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
   if (command.key === 'ally') return 'ally';
+  if (command.key === 'counter-guard') return 'spells';
   if (command.key.startsWith('item:')) return 'items';
   if (command.key.startsWith('skill:') && !isBasicAction(command)) return 'spells';
   return 'general';
@@ -656,7 +657,9 @@ onBeforeUnmount(() => {
             ◈ Protégé par la Gardienne
           </span>
           <span v-if="live.activeCounterGuard?.value === fighter.id && fighter.hp" class="ally-ward"
-            title="Le Porteur interceptera le premier coup physique monocible qui touchera un autre allié.">
+            :title="live.activeCounterGuardTarget?.value
+              ? 'Le Porteur interceptera le premier coup physique monocible contre l’allié désigné.'
+              : 'Le Porteur interceptera le premier coup physique monocible qui touchera un autre allié.'">
             ◈ Contre-garde prête
           </span>
           <span v-if="live.activeCounterGuardTarget?.value === fighter.id && fighter.hp" class="ally-ward">

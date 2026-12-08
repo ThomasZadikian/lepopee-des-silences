@@ -4,7 +4,7 @@
 
 ## Contre-garde
 
-Capacité signature innée du Porteur. Elle ne demande pas d'objet, n'occupe pas un emplacement de sort à apprendre, et ne restaure aucune donnée de l'ancien seed. Elle dépense l'action du tour. Elle attend un seul coup admissible jusqu'à la prochaine activation du Porteur.
+Sort signature inné du Porteur, de type **Protection réactive**, sans registre offensif propre. La riposte qui peut en résulter reste une attaque physique. Elle ne demande pas d'objet, n'occupe pas un emplacement de sort à apprendre, et ne restaure aucune donnée de l'ancien seed. Elle dépense l'action du tour. Elle attend un seul coup admissible jusqu'à la prochaine activation du Porteur.
 
 | Attaque adverse contre un autre allié | Interception | Riposte |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Capacité signature innée du Porteur. Elle ne demande pas d'objet, n'occupe pas
 
 Le rang de l'allié protégé n'est pas une condition. Le type et la portée déclarés de l'attaque gouvernent le résultat, pas le rang de l'attaquant. Une zone ne devient pas monocible parce que les autres cibles sont absentes ou K.-O. L'interception consomme la préparation ; les événements exclus ne la consomment pas. Si la Gardienne a déjà posé sa protection sur la cible et détourne ce coup, elle intervient en priorité et la préparation du Porteur reste active. L'impact utilise les défenses et la garde du Porteur. La riposte est une frappe séparée, pas un renvoi des dégâts encaissés. Elle ne coûte pas une seconde action, ne change pas elle-même le rang et ne déclenche pas une chaîne de contre-attaques.
 
-Le menu de combat affiche l’action innée sur le Porteur sans sélection de cible. Garde désignée ajoute un choix distinct. Le journal distingue l'attaque détournée, sa cible initiale, les dégâts subis par le Porteur et le coup de retour. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
+Le menu **Sorts** présente une seule Contre-garde : immédiate sans Garde désignée, ciblée avec ce talent. Les trois talents modifient ce même sort et ne prennent aucun emplacement. Le journal distingue l'attaque détournée, sa cible initiale, les dégâts subis par le Porteur et le coup de retour. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
 
 ## Arbre du Porteur : première ligne
 
@@ -25,7 +25,7 @@ Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. 
 | Nœud | Effet |
 | --- | --- |
 | Gauche · **Interposition** | Sur une interception, le Porteur prend le rang réel qu’occupait l’allié protégé avant le coup. |
-| Centre · **Garde désignée** | Ajoute une action ciblée : seul l’autre allié vivant désigné peut déclencher l’interception. Dégâts du coup détourné ×0,95 et dégâts de l’éventuelle riposte ×1,05, arrondis au point le plus proche avant application de la garde. La Contre-garde non ciblée reste disponible, sans bonus. |
+| Centre · **Garde désignée** | Fait de Contre-garde un sort ciblé : seul l’autre allié vivant désigné peut déclencher l’interception. Dégâts du coup détourné ×0,95 et dégâts de l’éventuelle riposte ×1,05, arrondis au point le plus proche avant application de la garde. |
 | Droite · **Repli couvert** | Après le coup détourné, l’allié protégé recule d’un rang, sans dépenser son action. Déjà à l’Arrière, il y reste. |
 
 Combinés, Interposition et Repli couvert prennent le rang initial de l’allié comme référence. Exemple : Mina était au Milieu ; le Porteur prend le Milieu, puis Mina passe à l’Arrière. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.

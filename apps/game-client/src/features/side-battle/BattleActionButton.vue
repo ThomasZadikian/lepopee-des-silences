@@ -32,6 +32,7 @@ const recharge = computed(() => {
         <small v-if="command.manaCost">{{ command.manaCost }} M</small>
         <small v-if="command.chargeCost">{{ command.chargeCost }} C</small>
         <span v-if="register" class="command-register"><span aria-hidden="true">{{ register.glyph }}</span> {{ register.displayName }}</span>
+        <span v-if="command.spellKind" class="command-register">{{ command.spellKind }}</span>
       </span>
       <span v-if="recharge" class="recharge" :style="{ '--cooldown-track': recharge.track }"
         :title="recharge.label">

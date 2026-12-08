@@ -34,6 +34,7 @@ export type LiveCommand = {
   chargeCost?: number;
   quantity?: number;
   register?: string | null;
+  spellKind?: string;
   cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
   vitalitySacrifice?: number;
@@ -179,16 +180,20 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   ];
   const guard = combat.counterGuard;
   if (guard?.porteurId === actor.combatant.id) {
+    const targeted = guard.designationTargets != null;
+    const targetIds = guard.designationTargets ?? [];
+    const description = [
+      targeted
+        ? 'Protège uniquement l’allié choisi contre le premier coup physique monocible avant ton prochain tour. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte. Riposte seulement au corps à corps si tu restes debout.'
+        : counterGuardDescription,
+      guard.interposition && 'Interposition : le Porteur prend le rang de l’allié protégé.',
+      guard.retreat && 'Repli couvert : l’allié protégé recule d’un rang après l’impact.',
+    ].filter(Boolean).join(' ');
     commands.push({
-      key: 'counter-guard', label: 'Contre-garde', description: counterGuardDescription,
-      action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false,
-      disabled: !guard.available || actor.hasActed, unavailableReason: guard.unavailableReason ?? undefined,
-    });
-    if (guard.designationTargets?.length) commands.push({
-      key: 'counter-guard-target', label: 'Garde désignée',
-      description: 'Protège uniquement l’allié choisi. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte.',
-      action: 'cover', targetIds: guard.designationTargets, unavailableTargetIds: [], needsTarget: true,
-      disabled: !guard.available || actor.hasActed, unavailableReason: guard.unavailableReason ?? undefined,
+      key: 'counter-guard', label: 'Contre-garde', description, spellKind: 'Protection réactive',
+      action: 'cover', targetIds, unavailableTargetIds: [], needsTarget: targeted,
+      disabled: !guard.available || actor.hasActed || (targeted && !targetIds.length),
+      unavailableReason: guard.unavailableReason ?? undefined,
     });
   }
   if (combat.allySupport) {
@@ -584,11 +589,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       return;
     }
     if (key === 'flee') return store.flee(id, actor.combatant.id);
-    if (key === 'counter-guard') return store.armCounterGuard(id, actor.combatant.id);
+    if (key === 'counter-guard' && !command.needsTarget) return store.armCounterGuard(id, actor.combatant.id);
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
-    if (key === 'counter-guard-target') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
+    if (key === 'counter-guard') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
     else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
     else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);

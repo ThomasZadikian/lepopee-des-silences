@@ -72,7 +72,10 @@ public sealed partial class TacticalCombat
         if (CounterGuardUnavailableReason(actorId) is { } reason)
             throw new DomainException(reason);
 
-        if (protectedId is { } target && (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation)
+        var requiresAlly = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation);
+        if (requiresAlly && !protectedId.HasValue)
+            throw new DomainException("Choisis un allié à protéger avec Contre-garde.");
+        if (protectedId is { } target && (!requiresAlly
             || !_allies.Any(ally => ally.Id.Value == target && target != actorId && !ally.IsDefeated)))
             throw new DomainException("Contre-garde ciblée requiert le talent Garde désignée et un autre allié en vie.");
 

@@ -77,3 +77,32 @@ it('retains the Island terrace and its procedural silhouettes when WebGL is unav
   expect(view.get('[data-fighter-id="' + enemy.id + '"]').exists()).toBe(true);
   view.unmount();
 });
+
+it('shows only the innate Contre-garde under Sorts and opens stage targeting when upgraded', async () => {
+  const b = makeBattleFixture();
+  const [actor, ally, enemy] = [b.fighters[0]!, b.fighters[1]!, b.fighters[4]!];
+  const counter: LiveCommand = {
+    key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive',
+    description: 'Garde désignée : protège cet allié.', action: 'cover',
+    needsTarget: true, disabled: false, targetIds: [ally.id], unavailableTargetIds: [],
+  };
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn() });
+  bindings.apply.mockResolvedValue(undefined);
+  bindings.use.mockReturnValue({
+    battle: ref({ ...b, fighters: [actor, ally, enemy], cursor: 0 }),
+    commands: ref([counter]), busy: ref(false), entranceStartedAt: ref(null), terminal: ref(null), error: ref(null),
+    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
+  });
+  const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
+  expect(view.find('[data-action-key=counter-guard]').exists()).toBe(false);
+  await view.get('[data-action-page=spells]').trigger('click');
+  const menu = view.get('[data-menu-level=spells]');
+  expect(menu.findAll('[data-action-key]')).toHaveLength(1);
+  const spell = menu.get('[data-action-key=counter-guard]');
+  expect(spell.text()).toContain('Protection réactive');
+  await spell.trigger('click');
+  expect(view.find(`[data-stage-target="${enemy.id}"]`).exists()).toBe(false);
+  await view.get(`[data-stage-target="${ally.id}"]`).trigger('click');
+  expect(bindings.apply).toHaveBeenLastCalledWith('counter-guard', ally.id, false);
+  view.unmount();
+});
