@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Common;
 
 namespace Leds.GameEngine.Domain.Combats.Tactical;
@@ -9,18 +10,27 @@ public enum CounterGuardTalents
     Interposition = 1,
     Designation = 2,
     Retreat = 4,
+    Elan = 8,
+    DelayedRiposte = 16,
+    RearProtection = 32,
 }
 
 public sealed partial class TacticalCombat
 {
     public const string CounterGuardSkillKey = "skill.porteur.counter-guard";
     public const string CounterGuardRiposteKey = "skill.porteur.counter-guard.riposte";
+    public const string CounterGuardElanEffectKey = "talent.porteur.formation-elan";
+    public const string CounterGuardElanName = "Déplacement défensif";
     public const string CounterGuardName = "Contre-garde";
     public const string CounterGuardRiposteName = "Riposte";
 
     public Guid? CounterGuardProtectorId { get; private set; }
     public Guid? CounterGuardProtectedId { get; private set; }
     public CounterGuardTalents CounterGuardUpgrades { get; private init; }
+    private readonly List<CounterGuardDelayedWindow> _counterGuardDelayedWindows = [];
+    private readonly HashSet<ActivationTicks> _emittedCounterGuardTickRipostes = new(ReferenceEqualityComparer.Instance);
+    public IReadOnlyList<CounterGuardDelayedWindow> CounterGuardDelayedWindows => _counterGuardDelayedWindows.AsReadOnly();
+    public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound);
     public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
     public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position);
 
@@ -30,12 +40,79 @@ public sealed partial class TacticalCombat
         CounterGuardProtectedId = null;
     }
 
-    private CounterGuardRankChange? ChangeCounterGuardRank(Combatant ally, SideBattleRank rank)
+    /// <summary>Multiplier for incoming combat damage before Guard, including periodic damage.</summary>
+    public decimal CounterGuardDamageMultiplier(Combatant defender)
     {
-        var id = ally.Id.Value;
+        if (CounterGuardPorteur is not { IsDefeated: false } porteur || defender.IsDefeated)
+            return 1m;
+
+        if (porteur == defender)
+            return CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
+                && defender.StatusEffects.Any(effect => effect.Key == CounterGuardElanEffectKey)
+                ? .95m : 1m;
+        return CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && _allies.Contains(defender)
+            && RankOf(defender) > RankOf(porteur) ? .90m : 1m;
+    }
+
+    /// <summary>Consumes the matching window only when the caller has confirmed actual HP loss.</summary>
+    public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)
+    {
+        if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) || Status != CombatStatus.Active
+            || CounterGuardPorteur is not { IsDefeated: false } porteur || porteur.Id.Value == damagedAllyId)
+            return null;
+
+        var index = _counterGuardDelayedWindows.FindIndex(window =>
+            window.ProtectedId == damagedAllyId && window.TriggerRound == RoundNumber);
+        if (index < 0)
+            return null;
+
+        foreach (var sourceId in possibleAttackerIds)
+        {
+            if (_enemies.FirstOrDefault(enemy => enemy.Id.Value == sourceId && !enemy.IsDefeated) is not { } attacker)
+                continue;
+            _counterGuardDelayedWindows.RemoveAt(index);
+            return attacker;
+        }
+        return null;
+    }
+
+    /// <summary>A periodic trigger formed during activation must only be executed once.</summary>
+    public Guid? TakeActivationDelayedRiposte(ActivationTicks activation) =>
+        activation.DelayedRiposteEnemyId is { } enemyId
+        && _activationStatusTicks.Any(queued => ReferenceEquals(queued, activation))
+        && _emittedCounterGuardTickRipostes.Add(activation)
+            ? enemyId : null;
+
+    private void ApplyCounterGuardElan(Combatant combatant)
+    {
+        if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
+            || combatant != CounterGuardPorteur || combatant.IsDefeated)
+            return;
+
+        // The extra tick keeps the modifier active for the whole following
+        // activation. AdvanceActivation removes it as that activation ends.
+        combatant.ReplaceStatusEffect(CombatStatusEffect.Create(
+            CounterGuardElanEffectKey, CounterGuardElanName, StatusEffectKind.StatModifier,
+            StatusClockFor(combatant.Id.Value), CombatTime.TicksPerTurn + 1,
+            magnitude: 10, stat: CombatStat.Speed, isMagnitudePercentOfBaseStat: true,
+            sourceCombatantId: combatant.Id.Value, sourceActionName: CounterGuardElanName,
+            sourceCasterName: combatant.DisplayName));
+    }
+
+    private void ExpireCounterGuardElan(Combatant combatant)
+    {
+        var elan = combatant.StatusEffects.FirstOrDefault(effect => effect.Key == CounterGuardElanEffectKey);
+        if (elan is not null && StatusClockFor(combatant.Id.Value) >= elan.ExpiresAtTick - 1)
+            combatant.RemoveStatusEffect(CounterGuardElanEffectKey);
+    }
+
+    private CounterGuardRankChange? ChangeFormationRank(Combatant combatant, SideBattleRank rank)
+    {
+        var id = combatant.Id.Value;
         var origin = PositionOf(id);
         if (rank == origin.Rank) return null;
         _positions[id] = origin with { Rank = rank };
+        ApplyCounterGuardElan(combatant);
         if (ActiveInterception?.ProtectorId == id && rank >= PositionOf(ActiveInterception.ProtectedId).Rank)
             ActiveInterception = null;
         return new(id, origin.Rank, rank);
@@ -44,7 +121,7 @@ public sealed partial class TacticalCombat
     public CounterGuardRankChange? CompleteCounterGuardRetreat(Combatant ally) =>
         CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat) && _allies.Contains(ally)
         && !ally.IsDefeated && RankOf(ally) < SideBattleRank.Back
-            ? ChangeCounterGuardRank(ally, RankOf(ally) + 1)
+            ? ChangeFormationRank(ally, RankOf(ally) + 1)
             : null;
 
     /// <summary>The playable Porteur, not just any ally with a guard role or similar name.</summary>
@@ -110,8 +187,14 @@ public sealed partial class TacticalCombat
 
         var focused = CounterGuardProtectedId.HasValue;
         ClearCounterGuard();
+        if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
+        {
+            var window = new CounterGuardDelayedWindow(intendedTarget.Id.Value, RoundNumber + 1);
+            if (!_counterGuardDelayedWindows.Contains(window))
+                _counterGuardDelayedWindows.Add(window);
+        }
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
-            ? ChangeCounterGuardRank(protector, RankOf(intendedTarget)) : null;
+            ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
         return new(protector, focused, position);
     }
 }

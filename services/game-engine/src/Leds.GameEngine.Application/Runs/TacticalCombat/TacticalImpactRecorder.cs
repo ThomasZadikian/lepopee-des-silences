@@ -1,5 +1,6 @@
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using TacticalFight = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
@@ -196,6 +197,13 @@ public static class TacticalImpactRecorder
 
             if (impacts.Length > 0)
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts));
+            if (combat.TakeActivationDelayedRiposte(activation) is { } enemyId
+                && combat.Enemies.FirstOrDefault(enemy => enemy.Id.Value == enemyId) is { } attacker
+                && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker) is { } riposte)
+            {
+                events.Add(riposte.Event);
+                combat.CompleteIfAllEnemiesDefeated();
+            }
         }
         return events;
     }

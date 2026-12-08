@@ -1,5 +1,6 @@
 export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area'
-  | 'talent-interposition' | 'talent-designation' | 'talent-repli' | 'talents-first-row';
+  | 'talent-interposition' | 'talent-designation' | 'talent-repli' | 'talents-first-row'
+  | 'talent-elan' | 'talent-riposte-differee' | 'talent-protection-arriere';
 
 export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';

@@ -30,7 +30,17 @@ Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. 
 
 Combinés, Interposition et Repli couvert prennent le rang initial de l’allié comme référence. Exemple : Mina était au Milieu ; le Porteur prend le Milieu, puis Mina passe à l’Arrière. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.
 
-Pas d’autres rangées, de talent final, de points ou de déblocage permanent dans cette livraison. Le mode normal ne reçoit pas les talents d’essai. L’acquisition durable sera définie séparément.
+## Deuxième ligne
+
+Le **?** en haut de chaque case ouvre les règles dans cette case sans changer le talent sélectionné. Choisir un talent de deuxième ligne inclut son prérequis, directement au-dessus. Ces talents restent des modifications de Contre-garde, pas des sorts ou des actions de plus.
+
+| Nœud | Effet |
+| --- | --- |
+| Gauche · **Déplacement défensif** | Tout changement réel de rang du Porteur, manuel ou provoqué, ajoute **10 % à sa vitesse de base** et réduit les dégâts subis de **5 %** jusqu’à la fin de sa prochaine activation. Un nouveau changement renouvelle l’effet sans le cumuler. L’initiative est recalculée au round suivant, pas au milieu du round en cours. |
+| Centre · **Riposte différée** | Après une interception, au **round qui suit celle-ci**, le premier dégât qui enlève des PV à cet allié déclenche une riposte à **50 %** contre l’ennemi vivant qui l’a causé. Cela comprend les attaques directes, les dégâts sur la durée attribuables à un ennemi et les renvois attribuables à un ennemi. Un coup entièrement absorbé, un dégât sans ennemi vivant responsable ou un dégât du même round ne consomme pas la réaction. Le Porteur doit être vivant ; cette réaction ne dépense pas d’action et ne s’enchaîne pas. |
+| Droite · **Protection arrière** | Tant que le Porteur est debout, les alliés vivants placés sur un rang strictement plus en arrière que le sien subissent **10 %** de dégâts en moins. Même rang, devant lui ou Porteur K.O. : pas de réduction. Les deux réductions de placement s’appliquent avant la garde, y compris sur les dégâts périodiques. |
+
+L’atelier permet de tester les branches sans matériel ni progression permanente. La campagne et les rangées suivantes ne changent pas.
 
 ## Acceptation
 

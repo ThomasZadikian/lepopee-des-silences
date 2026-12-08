@@ -816,6 +816,15 @@ public sealed class Combatant
             _statusEffects.Add(effect);
     }
 
+    internal void ReplaceStatusEffect(CombatStatusEffect status)
+    {
+        RemoveStatusEffect(status.Key);
+        ApplyStatusEffect(status);
+    }
+
+    internal void RemoveStatusEffect(string key) =>
+        _statusEffects.RemoveAll(effect => string.Equals(effect.Key, key, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Rehydration only: re-attaches a persisted effect without stacking.</summary>
     public void RehydrateStatusEffect(CombatStatusEffect effect) => _statusEffects.Add(effect);
 
@@ -834,7 +843,7 @@ public sealed class Combatant
     /// Advances all durable effects to <paramref name="currentTick"/>: applies any due
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
-    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick)
+    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -851,6 +860,8 @@ public sealed class Combatant
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
                         var reduced = ApplyPeriodicDamageReduction(amount);
+                        if (incomingDamageMultiplier != 1m)
+                            reduced = (int)Math.Round(reduced * incomingDamageMultiplier, MidpointRounding.AwayFromZero);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
                         if (reduced > 0)

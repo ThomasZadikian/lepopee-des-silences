@@ -1,37 +1,69 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
 
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}` | 'talents-first-row'>;
 const model = defineModel<TalentPreset | null>({ required: true });
 defineProps<{ disabled: boolean }>();
 
-const branches = [
-  { id: 'talent-interposition', number: 'I', name: 'Interposition', tone: 'amber', hint: 'Rejoindre le rang',
+const firstRow = [
+  { id: 'talent-interposition', name: 'Interposition', tone: 'amber', hint: 'Rejoindre le rang',
     path: 'M6 17 12 7l6 10M12 7v14M8 11l4-4 4 4',
-    detail: 'Lorsqu’il intercepte, le Porteur prend le rang qu’occupait l’allié protégé.' },
-  { id: 'talent-designation', number: 'II', name: 'Garde désignée', tone: 'mint', hint: 'Protéger un allié choisi',
+    detail: 'Lorsqu’il intercepte une attaque avec Contre-garde, le Porteur se place sur le rang qu’occupait l’allié protégé avant l’attaque.' },
+  { id: 'talent-designation', name: 'Garde désignée', tone: 'mint', hint: 'Protéger l’allié choisi',
     path: 'M12 3 19 6v5c0 5-7 9-7 9s-7-4-7-9V6l7-3ZM12 8v7m-3-3.5h6',
-    detail: 'Choisis un allié au lancement de Contre-garde. Le Porteur encaisse 5 % de moins et sa riposte inflige 5 % de plus.' },
-  { id: 'talent-repli', number: 'III', name: 'Repli couvert', tone: 'violet', hint: 'Faire reculer l’allié',
+    detail: 'Choisis un autre allié vivant en lançant Contre-garde. Seules les attaques contre lui peuvent être interceptées. Le Porteur subit 5 % de dégâts en moins sur le coup intercepté et sa riposte inflige 5 % de dégâts en plus.' },
+  { id: 'talent-repli', name: 'Repli couvert', tone: 'violet', hint: 'Faire reculer l’allié',
     path: 'M6 5l6 5 6-5M6 10l6 5 6-5M6 15l6 5 6-5',
-    detail: 'Après le coup intercepté, l’allié protégé recule d’un rang, sans dépenser son action.' },
+    detail: 'Après le coup intercepté par Contre-garde, l’allié protégé recule d’un rang sans dépenser son action. S’il est déjà au rang Arrière, il y reste.' },
 ] as const;
-const selected = computed(() => branches.find(branch => branch.id === model.value));
+
+const secondRow = [
+  { id: 'talent-elan', name: 'Déplacement défensif', tone: 'amber', hint: '+10 % vitesse · −5 % dégâts subis',
+    prerequisite: 'talent-interposition', path: 'm2 14 6-7m0 7 6-7m-1 0h8v8m0-8-9 10',
+    detail: 'Quand le Porteur change de rang, avec ou sans Contre-garde, il gagne 10 % de sa vitesse de base et subit 5 % de dégâts en moins jusqu’à la fin de son prochain tour. Un nouveau changement de rang renouvelle la durée sans cumuler les bonus.' },
+  { id: 'talent-riposte-differee', name: 'Riposte différée', tone: 'mint', hint: 'Riposte à 50 % au round suivant',
+    prerequisite: 'talent-designation', path: 'M5 10a7 7 0 1 1 1 7M5 5v5h5m2-3v5l3 2',
+    detail: 'Au round suivant l’interception, la première fois que l’allié protégé perd des PV à cause d’un ennemi vivant, le Porteur contre-attaque cet ennemi à 50 % des dégâts normaux. Les dégâts directs et sur la durée comptent. Sans ennemi vivant responsable, il n’y a pas de riposte.' },
+  { id: 'talent-protection-arriere', name: 'Protection arrière', tone: 'violet', hint: '−10 % dégâts subis derrière le Porteur',
+    prerequisite: 'talent-repli', path: 'M12 3l7 3v5c0 5-7 9-7 9s-7-4-7-9V6l7-3Zm-3 8h6m-5 3h4',
+    detail: 'Tant que le Porteur est vivant, tous les alliés vivants placés sur un rang strictement derrière lui subissent 10 % de dégâts en moins. Les alliés sur son rang ou devant lui ne sont pas protégés.' },
+] as const;
+const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
+const rows = [firstRow, secondRow] as const;
+type Talent = (typeof rows)[number][number];
+const detailNamespace = useId();
+const openDetail = ref<Talent['id'] | 'root' | null>(null);
+const selected = computed(() => rows.flat().find(branch => branch.id === model.value));
 const all = computed(() => model.value === 'talents-first-row');
-const title = computed(() => all.value ? 'Les trois talents' : selected.value?.name ?? 'Contre-garde seule');
-const detail = computed(() => all.value
-  ? 'Les trois effets s’appliquent au même sort. Le Porteur prend le rang initial de l’allié désigné, puis celui-ci recule après le coup.'
-  : selected.value?.detail ?? 'Le Porteur intercepte le premier coup physique monocible contre un autre allié. Il riposte au corps à corps s’il reste debout.');
+const title = computed(() => all.value ? 'Les trois talents de la ligne 1' : selected.value?.name ?? 'Contre-garde seule');
+
+function isIncluded(talent: Talent) {
+  return model.value === talent.id
+    || (all.value && !('prerequisite' in talent))
+    || (selected.value && 'prerequisite' in selected.value && selected.value.prerequisite === talent.id);
+}
 
 function choose(preset: TalentPreset | null) {
   model.value = preset;
+}
+
+function detailId(id: Talent['id'] | 'root') {
+  return `${detailNamespace}-${id}`;
+}
+
+async function toggleDetail(id: Talent['id'] | 'root') {
+  openDetail.value = openDetail.value === id ? null : id;
+  if (openDetail.value === id) {
+    await nextTick();
+    document.getElementById(detailId(id))?.scrollIntoView?.({ block: 'nearest' });
+  }
 }
 </script>
 
 <template>
   <div class="talent-atlas">
-    <div class="atlas-map" aria-label="Contre-garde et les trois talents de la première ligne">
+    <div class="atlas-map" aria-label="Contre-garde et ses six talents">
       <div class="map-folio" aria-hidden="true">FIG. 01 <span>✦</span> CONTRE-GARDE</div>
       <svg class="map-orbit" viewBox="0 0 360 200" aria-hidden="true">
         <circle v-for="radius in [39, 67, 94, 122]" :key="radius" cx="180" cy="67" :r="radius" />
@@ -39,6 +71,9 @@ function choose(preset: TalentPreset | null) {
         <path d="M180 0v12m-6-6h12M34 61v12m-6-6h12M326 61v12m-6-6h12M180 182v12m-6-6h12" />
       </svg>
       <div class="root-node">
+        <button type="button" class="node-help root-help" aria-label="Description de Contre-garde"
+          :aria-controls="detailId('root')" :aria-expanded="openDetail === 'root'" data-talent-help="root"
+          @click="toggleDetail('root')">?</button>
         <div class="root-seal" aria-hidden="true">
           <svg viewBox="0 0 48 48" fill="none">
             <path d="M24 4 43 24 24 44 5 24 24 4Z" opacity=".48" />
@@ -48,21 +83,27 @@ function choose(preset: TalentPreset | null) {
         </div>
         <span class="root-title">Contre-garde</span>
         <span class="root-kind">Protection réactive · Sort inné</span>
+        <p v-show="openDetail === 'root'" :id="detailId('root')" class="node-detail root-detail">{{ innateDetail }}</p>
       </div>
-      <div class="constellation" role="group" aria-label="Talents de la première ligne">
-        <svg class="branch-links" viewBox="0 0 600 57" preserveAspectRatio="none" aria-hidden="true">
-          <path :class="{ lit: all || model === branches[0].id }" class="tone-amber" d="M300 0v9q0 12-18 12H118q-18 0-18 16v20" />
-          <path :class="{ lit: all || model === branches[1].id }" class="tone-mint" d="M300 0v57" />
-          <path :class="{ lit: all || model === branches[2].id }" class="tone-violet" d="M300 0v9q0 12 18 12h164q18 0 18 16v20" />
+      <div v-for="(row, index) in rows" :key="index" class="constellation" :class="{ 'constellation-next': index > 0 }"
+        role="group" :aria-label="`Talents de la ligne ${index + 1}`">
+        <svg v-if="index === 0" class="branch-links" viewBox="0 0 600 57" preserveAspectRatio="none" aria-hidden="true">
+          <path :class="{ lit: isIncluded(firstRow[0]) }" class="tone-amber" d="M300 0v9q0 12-18 12H118q-18 0-18 16v20" />
+          <path :class="{ lit: isIncluded(firstRow[1]) }" class="tone-mint" d="M300 0v57" />
+          <path :class="{ lit: isIncluded(firstRow[2]) }" class="tone-violet" d="M300 0v9q0 12 18 12h164q18 0 18 16v20" />
         </svg>
-        <button v-for="branch in branches" :key="branch.id" type="button" class="branch-node"
-          :class="`tone-${branch.tone}`" :data-talent-node="branch.id" :disabled="disabled"
-          :aria-pressed="all || model === branch.id" @click="choose(branch.id)">
-          <span class="branch-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="branch.path" /></svg></span>
-          <span class="branch-number" aria-hidden="true">{{ branch.number }}</span>
-          <strong>{{ branch.name }}</strong>
-          <span class="branch-hint">{{ branch.hint }}</span>
-        </button>
+        <div v-for="talent in row" :key="talent.id" class="branch-card" :class="[`tone-${talent.tone}`, { included: isIncluded(talent) }]">
+          <button type="button" class="branch-node" :data-talent-node="talent.id" :disabled="disabled"
+            :aria-pressed="Boolean(isIncluded(talent))" @click="choose(talent.id)">
+            <span class="branch-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="talent.path" /></svg></span>
+            <strong>{{ talent.name }}</strong>
+            <span class="branch-hint">{{ talent.hint }}</span>
+          </button>
+          <button type="button" class="node-help" :aria-label="`Description : ${talent.name}`"
+            :aria-controls="detailId(talent.id)" :aria-expanded="openDetail === talent.id" :data-talent-help="talent.id"
+            @click="toggleDetail(talent.id)">?</button>
+          <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }}</p>
+        </div>
       </div>
     </div>
 
@@ -70,13 +111,13 @@ function choose(preset: TalentPreset | null) {
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p>{{ detail }}</p>
+        <p v-if="selected && 'prerequisite' in selected">Inclut le talent précédent de cette branche.</p>
       </div>
       <div class="atlas-presets" role="group" aria-label="Configurations rapides">
         <button type="button" :disabled="disabled" :aria-pressed="model === null"
           data-talent-preset="none" @click="choose(null)">Sans talent</button>
         <button type="button" :disabled="disabled" :aria-pressed="all"
-          data-talent-preset="all" @click="choose('talents-first-row')">Les trois ensemble</button>
+          data-talent-preset="all" @click="choose('talents-first-row')">Toute la ligne 1</button>
       </div>
     </div>
   </div>
@@ -109,22 +150,36 @@ function choose(preset: TalentPreset | null) {
 .tone-amber { --branch: #f1c57e; }
 .tone-mint { --branch: #a7e5cd; }
 .tone-violet { --branch: #e0c3f5; }
-.branch-node { position: relative; display: grid; justify-items: center; gap: 3px;
-  margin-inline: clamp(4px, 1vw, 10px); padding: 8px 5px 9px; color: #fff3d4; font: inherit; text-align: center;
-  background: #10251fe8; border: 1px solid color-mix(in srgb,var(--branch),transparent 58%); border-radius: 8px;
-  cursor: pointer; transition: background .16s ease, box-shadow .16s ease;
-}
-.branch-node::before { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%;
+.constellation-next { padding-top: 21px; align-items: start; }
+.constellation-next .branch-card { min-block-size: 104px; }
+.branch-card { min-width: 0; position: relative; display: flex; flex-direction: column; border-radius: 8px;
+  margin-inline: clamp(4px, 1vw, 10px); background: #10251fe8;
+  border: 1px solid color-mix(in srgb,var(--branch),transparent 58%);
+  transition: background .16s ease, box-shadow .16s ease; }
+.branch-card::before { content: ''; pointer-events: none; position: absolute; width: 6px; height: 6px; border-radius: 50%;
   background: var(--branch); top: -4px; left: calc(50% - 3px); }
-.branch-node[aria-pressed=true] { border-color: var(--branch); background: color-mix(in srgb, var(--branch) 18%, #122a23);
+.constellation-next .branch-card::after { content: ''; pointer-events: none; position: absolute; width: 1px; height: 18px;
+  background: var(--branch); opacity: .46; bottom: calc(100% + 3px); left: calc(50% - .5px); }
+.constellation-next .branch-card.included::after { opacity: 1; width: 2px; left: calc(50% - 1px); }
+.branch-card.included { border-color: var(--branch); background: color-mix(in srgb, var(--branch) 18%, #122a23);
   box-shadow: inset 0 0 0 1px var(--branch), 0 0 14px color-mix(in srgb, var(--branch), transparent 78%); }
-.branch-node:hover:not(:disabled) { background: color-mix(in srgb,var(--branch) 18%,#132821); }
-.branch-node:focus-visible { outline: 2px solid #fff4bc; outline-offset: 3px; }
+.branch-card:hover:not(:has(.branch-node:disabled)) { background: color-mix(in srgb,var(--branch) 18%,#132821); }
+.branch-node { display: grid; justify-items: center; align-content: start; gap: 3px; width: 100%; padding: 6px 6px 9px;
+  background: transparent; color: #fff3d4; font: inherit; text-align: center; border: 0; border-radius: 7px; cursor: pointer; }
+.branch-node:focus-visible, .node-help:focus-visible { outline: 2px solid #fff4bc; outline-offset: 3px; }
 .branch-node:disabled, .atlas-presets button:disabled { cursor: default; opacity: .7; }
+.node-help { position: absolute; top: 5px; inset-inline-end: 5px; border-radius: 50%; width: 27px; height: 27px;
+  background: #182b25; border: 1px solid currentColor; color: var(--branch, var(--atlas-gold));
+  font: 700 .88rem/1 system-ui; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.node-help:hover, .node-help[aria-expanded=true] { color: #192c25; background: var(--branch, var(--atlas-gold)); }
+.root-node { position: relative; }
+.root-help { inset-inline-end: 0; }
+.node-detail { border-top: 1px solid color-mix(in srgb,var(--branch, var(--atlas-gold)),transparent 62%);
+  margin: 0 10px; padding: 8px 0 10px; max-width: 66ch; color: #f7e9ca; font: .82rem/1.45 system-ui; }
+.root-detail { text-align: center; margin-top: 8px; padding-bottom: 4px; }
 .branch-icon { display: grid; place-items: center; width: 35px; height: 35px; color: var(--branch); }
 .branch-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linecap: round; stroke-linejoin: round; }
-.branch-number { position: absolute; top: 8px; right: 9px; color: var(--branch); font: 600 .68rem Georgia,serif; }
 .branch-node strong { font: 600 clamp(.93rem, 1.75vw, 1.22rem)/1.13 var(--font-display,Georgia,serif); }
 .branch-hint { color: #e5d8bb; font: .72rem/1.24 system-ui; }
 .atlas-reading { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: center;
@@ -140,7 +195,9 @@ function choose(preset: TalentPreset | null) {
 @media (max-width: 650px) {
   .atlas-reading { grid-template-columns: 1fr; }
   .atlas-presets { display: flex; flex-wrap: wrap; }
-  .branch-number { display: none; }
+  .branch-icon { margin-top: 13px; }
+  .node-help { width: 25px; height: 25px; }
+  .branch-node strong, .branch-hint, .node-detail { overflow-wrap: anywhere; }
 }
-@media (prefers-reduced-motion: reduce) { .branch-node { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .branch-card { transition: none; } }
 </style>

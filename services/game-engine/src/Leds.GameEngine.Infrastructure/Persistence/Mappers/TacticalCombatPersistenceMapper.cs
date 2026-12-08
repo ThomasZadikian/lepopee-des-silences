@@ -26,6 +26,7 @@ public static class TacticalCombatPersistenceMapper
 
     private const string CounterGuardFocusPrefix = SupportPrefix + "counter-guard-focus:";
     private const string CounterGuardTalentsPrefix = SupportPrefix + "counter-guard-talents:";
+    private const string CounterGuardDelayedPrefix = SupportPrefix + "counter-guard-delayed:";
 
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
@@ -39,6 +40,9 @@ public static class TacticalCombatPersistenceMapper
             yield return $"{CounterGuardFocusPrefix}{protectedId:N}";
         if (combat.CounterGuardUpgrades != CounterGuardTalents.None)
             yield return $"{CounterGuardTalentsPrefix}{(int)combat.CounterGuardUpgrades}";
+        foreach (var window in combat.CounterGuardDelayedWindows)
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"{CounterGuardDelayedPrefix}{window.ProtectedId:N}:{window.TriggerRound}");
     }
 
     private static TacticalCombat.Interception? ParseSupportWard(IReadOnlyCollection<string> storedKeys)
@@ -224,15 +228,31 @@ public static class TacticalCombatPersistenceMapper
             activeInterception: ParseSupportWard(storedKeys),
             counterGuardProtectorId: ParseCounterGuardId(storedKeys, CounterGuardWardPrefix),
             counterGuardProtectedId: ParseCounterGuardId(storedKeys, CounterGuardFocusPrefix),
-            counterGuardTalents: ParseCounterGuardTalents(storedKeys));
+            counterGuardTalents: ParseCounterGuardTalents(storedKeys),
+            counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys));
     }
 
     private static CounterGuardTalents ParseCounterGuardTalents(IReadOnlyCollection<string> keys)
     {
         var marker = keys.FirstOrDefault(key => key.StartsWith(CounterGuardTalentsPrefix, StringComparison.Ordinal));
-        var all = CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat;
+        var all = CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat
+            | CounterGuardTalents.Elan | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.RearProtection;
         return marker is not null && int.TryParse(marker[CounterGuardTalentsPrefix.Length..], out var value)
             && (value & ~(int)all) == 0 ? (CounterGuardTalents)value : CounterGuardTalents.None;
+    }
+
+    private static TacticalCombat.CounterGuardDelayedWindow[] ParseCounterGuardDelayedWindows(
+        IReadOnlyCollection<string> storedKeys)
+    {
+        var windows = new List<TacticalCombat.CounterGuardDelayedWindow>();
+        foreach (var marker in storedKeys.Where(key => key.StartsWith(CounterGuardDelayedPrefix, StringComparison.Ordinal)))
+        {
+            var fields = marker[CounterGuardDelayedPrefix.Length..].Split(':');
+            if (fields.Length == 2 && Guid.TryParseExact(fields[0], "N", out var ally)
+                && int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var round) && round > 1)
+                windows.Add(new(ally, round));
+        }
+        return [.. windows];
     }
 
     private static List<Guid> ParseGuidList(string? csv) =>

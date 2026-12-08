@@ -79,7 +79,9 @@ describe('DeveloperIslandPage', () => {
     await wrapper.get('[data-island-page=talents]').trigger('click');
     expect(wrapper.get('h1').text()).toBe('Talents du Porteur');
     expect(wrapper.find('select').exists()).toBe(false);
-    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(3);
+    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(6);
+    expect(wrapper.findAll('[aria-label="Talents de la ligne 2"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
+      .toEqual(['talent-elan', 'talent-riposte-differee', 'talent-protection-arriere']);
     await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
     expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
@@ -91,6 +93,54 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('ranged');
     await wrapper.get('[data-island-page=talents]').trigger('click');
     expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+  });
+
+  it('reveals literal talent descriptions without selecting or starting a trial', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { attachTo: document.body, global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+
+    const help = wrapper.get('[data-talent-help=talent-elan]');
+    const description = wrapper.get(`[id="${help.attributes('aria-controls')}"]`);
+    expect(description.isVisible()).toBe(false);
+    await help.trigger('click');
+    expect(help.attributes('aria-expanded')).toBe('true');
+    expect(description.isVisible()).toBe(true);
+    expect(description.text()).toContain('il gagne 10 % de sa vitesse de base et subit 5 % de dégâts en moins');
+    expect(wrapper.get('[data-talent-node=talent-elan]').attributes('aria-pressed')).toBe('false');
+    expect(wrapper.get('[data-talent-preset=none]').attributes('aria-pressed')).toBe('true');
+    expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
+
+    const nextHelp = wrapper.get('[data-talent-help=talent-designation]');
+    const nextDescription = wrapper.get(`[id="${nextHelp.attributes('aria-controls')}"]`);
+    await nextHelp.trigger('click');
+    expect(nextDescription.isVisible()).toBe(true);
+    expect(description.isVisible()).toBe(false);
+    await nextHelp.trigger('click');
+    expect(nextDescription.isVisible()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['talent-elan', 'talent-interposition'],
+    ['talent-riposte-differee', 'talent-designation'],
+    ['talent-protection-arriere', 'talent-repli'],
+  ])('starts the %s trial with its prerequisite %s', async (scenario, prerequisite) => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    const second = wrapper.get(`[data-talent-node=${scenario}]`);
+    const first = wrapper.get(`[data-talent-node=${prerequisite}]`);
+    await second.trigger('click');
+    expect(second.attributes('aria-pressed')).toBe('true');
+    expect(first.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-talent-preset=all]').attributes('aria-pressed')).toBe('false');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
   });
 
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {

@@ -209,6 +209,9 @@ export type CounterGuardDto = {
   designationTargets?: string[] | null;
   interposition?: boolean;
   retreat?: boolean;
+  elan?: boolean;
+  delayedRiposte?: boolean;
+  rearProtection?: boolean;
   protectedId?: string | null;
   porteurId: string;
   active: boolean;

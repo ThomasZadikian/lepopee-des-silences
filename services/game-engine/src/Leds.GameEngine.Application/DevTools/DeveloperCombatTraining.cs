@@ -14,7 +14,8 @@ public static class DeveloperCombatTraining
     private const int TrainingMana = 8;
     private const string SeedPrefix = "developer-combat-training-v1:";
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
-        "talent-interposition", "talent-designation", "talent-repli", "talents-first-row"];
+        "talent-interposition", "talent-designation", "talent-repli", "talents-first-row",
+        "talent-elan", "talent-riposte-differee", "talent-protection-arriere"];
 
     private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
         "developer-combat-training-neutral-v1",
@@ -63,6 +64,9 @@ public static class DeveloperCombatTraining
             "talent-interposition" => CounterGuardTalents.Interposition,
             "talent-designation" => CounterGuardTalents.Designation,
             "talent-repli" => CounterGuardTalents.Retreat,
+            "talent-elan" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan,
+            "talent-riposte-differee" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte,
+            "talent-protection-arriere" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection,
             "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
             _ => CounterGuardTalents.None,
         };
@@ -86,12 +90,20 @@ public static class DeveloperCombatTraining
 
     private static Combatant[] CreateEnemies(string scenario) => scenario switch
     {
-        "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row" =>
+        "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row"
+            or "talent-elan" or "talent-protection-arriere" =>
         [
             Enemy("instructor", "Maître d’armes", 16,
                 CombatantSkill.Create("skill.training.instructor", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
                     0, 0, basePower: 42, tags: ["melee", "visual:sword"], category: "Physical",
                     tacticalRange: 1, emotionalRegister: "Neutral"), vitality: 200),
+        ],
+        "talent-riposte-differee" =>
+        [
+            // Keep the intended ally wounded but alive after his second hit,
+            // even after the Porteur has had a chance to counter the first one.
+            Enemy("instructor", "Maître d’armes", 16,
+                Attack("skill.training.instructor", "Frappe d’essai", "sword"), vitality: 320),
         ],
         "ranged" => [Enemy("archer", "Archer d’essai", 16,
             Attack("skill.training.bow", "Flèche", "bow", ranged: true))],

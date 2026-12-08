@@ -25,7 +25,8 @@ public sealed record AllySupportDto(
 
 public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason,
     IReadOnlyList<Guid>? DesignationTargets = null, Guid? ProtectedId = null,
-    bool Interposition = false, bool Retreat = false);
+    bool Interposition = false, bool Retreat = false, bool Elan = false, bool DelayedRiposte = false,
+    bool RearProtection = false);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record TacticalCombatRuntimeDto(
@@ -86,7 +87,10 @@ public sealed record TacticalCombatRuntimeDto(
                 : null,
             combat.CounterGuardProtectedId,
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition),
-            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat));
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat),
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan),
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte),
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection));
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

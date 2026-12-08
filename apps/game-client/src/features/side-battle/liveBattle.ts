@@ -63,6 +63,7 @@ const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
 const impactGapMs = 160;
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
+const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
 const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
@@ -109,6 +110,7 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
   if (key === 'skill.porteur.counter-guard') return counterGuardDescription;
+  if (key === delayedRiposteKey) return 'Après une interception, riposte à 50 % au premier ennemi qui blesse l’allié protégé au round suivant.';
   if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant.';
   const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
   const findSkill = (combat: TacticalCombatRuntimeDto) => allUnits(combat)
@@ -188,6 +190,9 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
         : counterGuardDescription,
       guard.interposition && 'Interposition : le Porteur prend le rang de l’allié protégé.',
       guard.retreat && 'Repli couvert : l’allié protégé recule d’un rang après l’impact.',
+      guard.elan && 'Après un changement de rang : +10 % de vitesse de base et −5 % de dégâts subis jusqu’à la fin du prochain tour du Porteur.',
+      guard.delayedRiposte && 'Au round suivant une interception : riposte à 50 % contre le premier ennemi qui blesse l’allié protégé.',
+      guard.rearProtection && 'Les alliés derrière le Porteur subissent 10 % de dégâts en moins.',
     ].filter(Boolean).join(' ');
     commands.push({
       key: 'counter-guard', label: 'Contre-garde', description, spellKind: 'Protection réactive',
@@ -550,8 +555,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
-        const counterFollows = batch.events[index + 1]?.skillKey === counterGuardRiposteKey;
-        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? (counterFollows ? 700 : impactReadMs)
+        const nextKey = batch.events[index + 1]?.skillKey;
+        const counterFollows = nextKey === counterGuardRiposteKey;
+        const reactionFollows = counterFollows || nextKey === delayedRiposteKey;
+        const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || motionEnabled() ? actionDuration : 0;
         if (dwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
@@ -563,7 +570,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         enemyPreview.value = impactFeedback.value = supportCue.value = null;
         if (counterFollows && interpose) interposed = interpose;
         else poseCue.value = null;
-        if (impacts.length && !counterFollows && index + 1 < batch.events.length) {
+        if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.
           await nextTick();
           if (cancelled) return;

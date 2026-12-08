@@ -23,6 +23,7 @@ const scenario = ref<DeveloperTrainingScenario>('melee');
 type IslandPage = 'combat' | 'talents';
 const page = ref<IslandPage>('combat');
 const heading = ref<HTMLHeadingElement | null>(null);
+const islandPage = ref<HTMLElement | null>(null);
 const selectedTalents = ref<Extract<DeveloperTrainingScenario, `talent-${string}` | 'talents-first-row'> | null>(null);
 const launching = ref(false);
 
@@ -36,6 +37,7 @@ async function changePage(next: IslandPage) {
   confirmingReset.value = false;
   page.value = next;
   await nextTick();
+  if (islandPage.value) islandPage.value.scrollTop = 0;
   heading.value?.focus({ preventScroll: true });
 }
 
@@ -73,7 +75,7 @@ async function resetSandbox() {
 </script>
 
 <template>
-  <main class="developer-island-entry carnet-page">
+  <main ref="islandPage" class="developer-island-entry carnet-page">
     <LivingWalls veins motes />
     <SessionMenu />
     <CarnetSpread class="developer-island-carnet" kicker="Carnet du Pèlerin" title="Atelier de l’Île"
@@ -141,11 +143,12 @@ async function resetSandbox() {
 
 <style scoped>
 .developer-island-entry {
-  min-height: 100vh;
+  height: 100dvh;
   display: grid;
-  place-items: center;
+  align-items: safe center;
+  justify-items: center;
   position: relative;
-  overflow: hidden;
+  overflow: hidden auto;
   background: #080d12;
   color: var(--ink, #e7edf0);
 }
