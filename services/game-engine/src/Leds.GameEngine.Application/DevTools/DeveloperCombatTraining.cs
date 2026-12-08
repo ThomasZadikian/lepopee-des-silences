@@ -11,6 +11,7 @@ namespace Leds.GameEngine.Application.DevTools;
 /// <summary>A disposable, development-only encounter. Nothing is published in the Catalog or granted to the Player profile.</summary>
 public static class DeveloperCombatTraining
 {
+    private const int TrainingMana = 8;
     private const string SeedPrefix = "developer-combat-training-v1:";
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area"];
 
@@ -50,6 +51,7 @@ public static class DeveloperCombatTraining
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
             room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: 24,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
+            mana: TrainingMana, maxMana: TrainingMana,
             emotionalAffinityMatrix: TrainingAffinities, mode: RunMode.DeveloperCombatTraining);
         run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(playerId, accountName, [porteurSnapshot, companionSnapshot], now));
         run.SelectNode(node.Id.Value);
@@ -109,27 +111,27 @@ public static class DeveloperCombatTraining
         int attack, int defense, int speed, IReadOnlyCollection<CombatantSkill> skills)
     {
         var snapshot = RunCharacterSnapshot.Create(id, key, name,
-            RunCharacterStatSnapshot.Create(maximum, attack, defense, 0, speed, 0, 0, 0, 0),
+            RunCharacterStatSnapshot.Create(maximum, attack, defense, 0, speed, 0, 0, TrainingMana, 0),
             skills.Select(skill => RunCharacterSkillSnapshot.Create(skill.Key, skill.DisplayName, skill.SkillType,
                 skill.TargetingType, skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower, skill.Category,
                 tacticalRange: skill.TacticalRange, tacticalAreaShape: skill.TacticalAreaShape.ToString(),
                 emotionalRegister: skill.EmotionalRegister, temporarySlot: "DeveloperSandbox")).ToArray(),
             emotionalRegisterCode: "Neutral");
-        snapshot.UpdateCurrentResources(current, 0);
+        snapshot.UpdateCurrentResources(current, TrainingMana);
         return snapshot;
     }
 
     private static Combatant CreateAlly(RunCharacterSnapshot snapshot, IReadOnlyCollection<CombatantSkill> skills,
         string archetype) =>
         Combatant.Create(CombatantId.New(), snapshot.DefinitionKey, snapshot.DisplayName, CombatantSide.Player,
-            archetype, snapshot.StatBlock.MaxVitality, snapshot.CurrentVitality, 0, 0, 0, 0, skills,
+            archetype, snapshot.StatBlock.MaxVitality, snapshot.CurrentVitality, 0, 0, snapshot.CurrentMana, 0, skills,
             attackPower: snapshot.StatBlock.AttackPower, defense: snapshot.StatBlock.Defense, speed: snapshot.StatBlock.Speed,
-            maxMana: 0, characterInstanceId: snapshot.CharacterId, sourceDefinitionKey: snapshot.DefinitionKey);
+            maxMana: snapshot.StatBlock.Mana, characterInstanceId: snapshot.CharacterId, sourceDefinitionKey: snapshot.DefinitionKey);
 
     private static Combatant Enemy(string identity, string name, int speed, CombatantSkill skill)
     {
         var enemy = Combatant.CreateEnemy($"developer.training.{identity}", name, "Guard", maxVitality: 30,
-            skills: [skill], attackPower: 4, defense: 1, speed: speed, magicAttack: 4);
+            skills: [skill], attackPower: 4, defense: 1, speed: speed, magicAttack: 4, mana: TrainingMana);
         // Keep the first exchange reproducible for visual testing. This is a training-only stat bonus,
         // not an item or a change to the shared hit pipeline.
         enemy.ApplyEquipmentCombatModifiers(10, 0, 0);

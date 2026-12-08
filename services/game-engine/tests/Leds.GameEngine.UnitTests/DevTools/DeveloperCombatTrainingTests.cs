@@ -42,6 +42,7 @@ public sealed class DeveloperCombatTrainingTests
 
         var combat = run.RequireActiveTacticalCombat();
         combat.Enemies.Should().HaveCount(enemyCount);
+        combat.Allies.Concat(combat.Enemies).Should().OnlyContain(fighter => fighter.MaxMana == 8 && fighter.Mana == 8);
         var porteur = combat.CounterGuardPorteur!;
         combat.ActiveCombatantId.Should().Be(porteur.Id.Value);
         var companion = combat.Allies.Single(ally => ally != porteur);
