@@ -44,7 +44,8 @@ public sealed class ArmCounterGuardCommandHandler(
         }
 
         var ready = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName,
-            FormationCombat.CounterGuardSkillKey, FormationCombat.CounterGuardName, porteur.Id.Value, []);
+            FormationCombat.CounterGuardSkillKey, FormationCombat.CounterGuardName, porteur.Id.Value, [],
+            visual: TacticalActionVisual.Guard);
         var log = new CombatLogEntryDto(clock.UtcNow.UtcDateTime, "CounterGuardArmed",
             $"{porteur.DisplayName} se tient prêt à intercepter.", porteur.Id.Value,
             FormationCombat.CounterGuardSkillKey, [porteur.Id.Value]);

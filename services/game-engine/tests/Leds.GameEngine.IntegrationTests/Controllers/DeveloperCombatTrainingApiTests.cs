@@ -1,0 +1,126 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text.Json;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.IntegrationTests.Common;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Leds.GameEngine.IntegrationTests.Controllers;
+
+[Collection("GameEngineApi")]
+public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory)
+{
+    private const string Reset = "/api/dev/v2/sandboxes/reset";
+    private const string Availability = "/api/v2/traversal-availability";
+
+    [Fact]
+    public async Task DeveloperCanArmCounterGuardOnAnOwnedTrainingRunWithoutCatalogOrEquipment()
+    {
+        factory.ResetDatabase();
+        using var app = BuildApp();
+        using var developer = Client(app, "Developer");
+
+        var availability = await Json(developer, Availability);
+        Assert.False(availability.GetProperty("enabled").GetBoolean());
+        Assert.True(availability.GetProperty("developerTrainingEnabled").GetBoolean());
+
+        using var createdResponse = await developer.PostAsJsonAsync(Reset,
+            new { characterId = GameEngineApiFactory.TestPlayerId, scenario = "melee" });
+        Assert.True(createdResponse.IsSuccessStatusCode, await createdResponse.Content.ReadAsStringAsync());
+        var created = await createdResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var run = created.GetProperty("run");
+        var id = run.GetProperty("id").GetGuid();
+        var runPath = $"/api/v2/runs/{id:D}";
+        var combatPath = runPath + "/tactical-combat";
+        Assert.Equal("DeveloperCombatTraining", run.GetProperty("mode").GetString());
+        Assert.Equal(0, run.GetProperty("inventoryItems").GetArrayLength());
+        Assert.NotEqual(Guid.Empty, run.GetProperty("activeCombatId").GetGuid());
+        Assert.Equal("DeveloperCombatTraining", (await Json(developer, runPath))
+            .GetProperty("run").GetProperty("mode").GetString());
+
+        var runtime = await Json(developer, combatPath);
+        Assert.True(runtime.GetProperty("counterGuard").GetProperty("available").GetBoolean());
+        var actorId = runtime.GetProperty("activeCombatantId").GetGuid();
+        var action = await developer.PostAsJsonAsync(combatPath + "/counter-guard", new { actorId });
+        Assert.Equal(HttpStatusCode.OK, action.StatusCode);
+        var events = (await action.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("events");
+        Assert.Equal("Contre-garde", events[0].GetProperty("skillName").GetString());
+        Assert.Contains(events.EnumerateArray(), entry => entry.TryGetProperty("skillName", out var name)
+            && name.GetString() == "Riposte");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await developer.PostAsJsonAsync("/api/v2/runs", new { playerId = GameEngineApiFactory.TestPlayerId })).StatusCode);
+
+        using var outsider = Client(app, "Developer", Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync(combatPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync(runPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await outsider.PostAsJsonAsync(combatPath + "/counter-guard", new { actorId })).StatusCode);
+        using var player = Client(app, "Player");
+        Assert.Equal(HttpStatusCode.Forbidden, (await player.GetAsync(combatPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await player.PostAsJsonAsync(Reset, new { characterId = GameEngineApiFactory.TestPlayerId })).StatusCode);
+        using var anonymous = Client(app);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(combatPath)).StatusCode);
+
+        // A bad character selection cannot silently discard the active training.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await developer.PostAsJsonAsync(Reset, new { characterId = Guid.NewGuid() })).StatusCode);
+        var current = await Json(developer, $"/api/dev/v2/sandboxes/current?characterId={GameEngineApiFactory.TestPlayerId:D}");
+        Assert.Equal(id, current.GetProperty("run").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task TrainingOptOutKeepsBlankCatalogFullySuspended()
+    {
+        using var app = BuildApp(enabled: false);
+        using var developer = Client(app, "Developer");
+        var availability = await Json(developer, Availability);
+        Assert.False(availability.GetProperty("enabled").GetBoolean());
+        Assert.False(availability.GetProperty("developerTrainingEnabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await developer.PostAsJsonAsync(Reset, new { characterId = GameEngineApiFactory.TestPlayerId })).StatusCode);
+    }
+
+    private WebApplicationFactory<Program> BuildApp(bool enabled = true) => factory.WithWebHostBuilder(builder =>
+    {
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["CatalogContent:RunsEnabled"] = "false",
+                ["CatalogContent:DeveloperTrainingEnabled"] = enabled ? "true" : "false"
+            }));
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<ICatalogContentGateway>();
+            services.AddSingleton(DispatchProxy.Create<ICatalogContentGateway, FailOnCatalogAccess>());
+        });
+    });
+
+    private static HttpClient Client(WebApplicationFactory<Program> app, string? role = null, Guid? accountId = null)
+    {
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        if (role is not null)
+            client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        if (accountId is not null)
+            client.DefaultRequestHeaders.Add("X-Test-Player-Id", accountId.Value.ToString("D"));
+        return client;
+    }
+
+    private static async Task<JsonElement> Json(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    public class FailOnCatalogAccess : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new InvalidOperationException($"Training called Catalog: {targetMethod?.Name}.");
+    }
+}

@@ -1,3 +1,9 @@
+export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area';
+
+export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
+  return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';
+}
+
 /** The 5 named combat danger tiers (see backend RiskTier). Only meaningful for
  * combat-flavored nodes (Combat/Elite/Rare/RoomBoss/FinalBoss) — null otherwise. */
 export type CombatRiskTier = 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
@@ -115,7 +121,7 @@ export type RunDto = {
   status: string;
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
-  mode?: 'Normal' | 'DeveloperSandbox';
+  mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperCombatTraining';
   thresholdLantern?: ThresholdLanternDto | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;

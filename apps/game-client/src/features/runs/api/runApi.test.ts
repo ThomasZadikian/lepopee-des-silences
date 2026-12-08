@@ -31,6 +31,15 @@ describe('runApi', () => {
     );
   });
 
+  it('asks the server for the selected test attack without changing the user or profile', async () => {
+    await runApi.resetDeveloperSandbox('character-2', 'access-token', 'area');
+    expect(gameEngineApi.postWithHeaders).toHaveBeenCalledWith(
+      '/api/dev/v2/sandboxes/reset',
+      { characterId: 'character-2', scenario: 'area' },
+      { Authorization: 'Bearer access-token' },
+    );
+  });
+
   it('finds the current developer sandbox with the access token', async () => {
     vi.mocked(gameEngineApi.getWithHeaders).mockResolvedValueOnce({ run: null });
 

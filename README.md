@@ -24,7 +24,10 @@ En développement uniquement, le mot de passe des comptes de test ci-dessous est
 | `developer@leds.test` | Profil développeur |
 | `admin@leds.test` | Administrateur |
 
-Le Seuil signale la suspension ; l’Île des développeurs est aussi fermée. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
+Le Seuil signale la suspension de la campagne. Pour tester une compétence sans
+catalogue, connecte-toi avec le profil développeur, choisis un personnage puis
+ouvre **Île des développeurs → Attaque à tester → Démarrer un combat de test**.
+Les actions du menu **Sorts** permettent d’essayer les gestes des armes sans en équiper. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
 
 ## Développer et documenter
 

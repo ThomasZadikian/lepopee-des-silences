@@ -401,9 +401,12 @@ describe('combat de profil dans une traversée', () => {
 
   it('renders independent damage and healing at their actual targets in reduced motion', async () => {
     const {view, impactFeedback, poseCue} = liveSetup();
-    poseCue.value = { actor: ally, target: front, action: 'strike', message: 'Élise · frappe' };
+    const sprite = view.get(`.silhouette[class*="${ally}"]`);
+    const home = sprite.attributes('style');
+    poseCue.value = { actor: ally, target: front, action: 'strike', motion: 'fist', message: 'Élise · frappe' };
     await flushPromises();
-    expect(view.get(`.silhouette[class*="${ally}"]`).classes()).toContain('lunging');
+    expect(sprite.attributes('style')).toBe(home);
+    expect(view.get('[data-motion="fist"]').classes()).not.toContain('animated');
     impactFeedback.value = { id: 1, actorId: front, label: 'Charge', targets: [
       { targetId: front, labels: [{ kind: 'damage', text: '−8 PV' }] },
       { targetId: ally, labels: [{ kind: 'heal', text: '+3 PV' }] },
@@ -413,11 +416,35 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get(`[data-impact-target="${front}"] .damage`).text()).toBe('−8 PV');
     expect(view.get(`[data-impact-target="${front}"] .impact-source`).text()).toBe('Charge');
     expect(view.get(`[data-impact-target="${front}"]`).attributes('data-impact-actor')).toBe(front);
-    expect(view.get(`.silhouette[class*="${front}"]`).classes()).toContain('live-recoiling');
+    expect(sprite.attributes('style')).toBe(home);
     expect(view.get(`[data-impact-target="${ally}"] .heal`).text()).toBe('+3 PV');
     impactFeedback.value = null;
     await flushPromises();
     expect(view.find('.live-impact').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('marks a reduced-motion interception on the Porteur, then gives the counter its own cue', async () => {
+    const {view, battle, poseCue, impactFeedback} = liveSetup();
+    battle.value = { ...battle.value, fighters: [...battle.value.fighters,
+      { ...makeBattleFixture().fighters[1]!, id: companion, name: 'Mina', side: 'ally' }] };
+    const position = view.get(`.silhouette[class*="${ally}"]`);
+    const interpose = { protectorId: ally, protectedId: companion };
+    const before = position.attributes('style');
+    poseCue.value = { actor: front, target: ally, message: 'Frappe', action: 'enemy', motion: 'sword', interpose };
+    impactFeedback.value = { id: 1, actorId: front, label: 'Frappe', targets: [
+      { targetId: ally, labels: [{ kind: 'status', text: 'Interception' }] },
+    ] };
+    await flushPromises();
+    expect(view.get('.interposition-trace[data-motion="guard"]').classes()).not.toContain('animated');
+    expect(view.get('[data-motion="sword"]').exists()).toBe(true);
+    expect(view.get(`[data-impact-target="${ally}"] .status`).text()).toBe('Interception');
+    expect(view.find(`[data-impact-target="${companion}"]`).exists()).toBe(false);
+    expect(position.attributes('style')).toBe(before);
+    poseCue.value = { actor: ally, target: front, message: 'Riposte', action: 'strike', motion: 'riposte', interpose };
+    await flushPromises();
+    expect(view.find('.interposition-trace').exists()).toBe(false);
+    expect(view.get('[data-motion="riposte"]').classes()).not.toContain('animated');
     view.unmount();
   });
 

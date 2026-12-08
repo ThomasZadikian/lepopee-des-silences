@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
+import type { DeveloperTrainingScenario } from '../features/runs/types/runTypes';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
@@ -14,12 +15,16 @@ const error = computed(() => runStore.runActionError || runStore.error);
 const isChecking = ref(true);
 const confirmingReset = ref(false);
 const availability = ref<TraversalAvailability | null>(null);
-const traversalsEnabled = computed(() => availability.value?.enabled === true);
+const trainingMode = computed(() => availability.value?.enabled === false
+  && availability.value.developerTrainingEnabled === true);
+const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
+const scenario = ref<DeveloperTrainingScenario>('melee');
+const launching = ref(false);
 
 onMounted(async () => {
   try {
     availability.value = await getTraversalAvailability();
-    if (traversalsEnabled.value) await runStore.findDeveloperSandbox();
+    if (developerAccess.value) await runStore.findDeveloperSandbox();
   } catch {
     availability.value = { enabled: false, message: 'Impossible de vérifier si les traversées sont ouvertes.' };
   } finally {
@@ -28,20 +33,24 @@ onMounted(async () => {
 });
 
 async function openSandbox() {
-  if (!traversalsEnabled.value) return;
+  if (!developerAccess.value) return;
   const runId = runStore.currentRun?.id;
   if (runId) await router.replace(`/run/${runId}`);
 }
 
 async function resetSandbox() {
-  if (!traversalsEnabled.value) return;
+  if (!developerAccess.value || launching.value) return;
   if (runStore.currentRun && !confirmingReset.value) {
     confirmingReset.value = true;
     return;
   }
 
-  await runStore.resetDeveloperSandbox();
-  await openSandbox();
+  launching.value = true;
+  try {
+    if (trainingMode.value) await runStore.resetDeveloperSandbox(scenario.value);
+    else await runStore.resetDeveloperSandbox();
+    await openSandbox();
+  } finally { launching.value = false; }
 }
 </script>
 
@@ -58,26 +67,37 @@ async function resetSandbox() {
       <section class="developer-island-entry__panel">
       <span class="developer-island-entry__kicker">Zone hors canon</span>
       <h1>Île des développeurs</h1>
-      <p>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
+      <p v-if="trainingMode">Combat isolé, sans équipement ni objet. Ce test n’accorde ni butin ni progression au compte.</p>
+      <p v-else>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
       <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
-      <p v-else-if="availability && !traversalsEnabled" role="status">{{ availability.message }}</p>
+      <p v-else-if="availability && !developerAccess" role="status">{{ availability.message }}</p>
       <p v-else-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
-      <template v-if="!isChecking && traversalsEnabled && !error">
+      <template v-if="!isChecking && developerAccess && !error">
         <p v-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
         <p v-else>Aucune traversée d’essai active pour ce compte.</p>
+        <label v-if="trainingMode" class="developer-island-entry__scenario">
+          <span>Attaque à tester</span>
+          <select v-model="scenario" :disabled="launching || confirmingReset">
+            <option value="melee">Mêlée · épée, griffe et poing</option>
+            <option value="ranged">Distance · flèche</option>
+            <option value="magic">Magie · projection</option>
+            <option value="area">Zone · balayage</option>
+          </select>
+        </label>
         <div class="developer-island-entry__actions">
           <button
             v-if="runStore.currentRun"
+            :disabled="launching"
             data-testid="resume-sandbox"
             type="button"
             @click="openSandbox"
           >
             Reprendre
           </button>
-          <button data-testid="reset-sandbox" type="button" @click="resetSandbox">
-            {{ runStore.currentRun
-              ? (confirmingReset ? 'Confirmer la réinitialisation' : 'Réinitialiser')
-              : 'Créer l’environnement' }}
+          <button data-testid="reset-sandbox" type="button" :disabled="launching" @click="resetSandbox">
+            {{ launching ? 'Préparation…' : runStore.currentRun
+              ? (confirmingReset ? 'Confirmer la réinitialisation' : trainingMode ? 'Remplacer le combat de test' : 'Réinitialiser')
+              : trainingMode ? 'Démarrer un combat de test' : 'Créer l’environnement' }}
           </button>
           <button
             v-if="confirmingReset"
@@ -125,6 +145,26 @@ async function resetSandbox() {
 
 .developer-island-entry h1 { margin: 12px 0 18px; }
 .developer-island-entry__error { color: #ff9b91; }
+
+.developer-island-entry__scenario {
+  display: grid;
+  gap: 7px;
+  max-width: 22rem;
+  margin: 20px auto 0;
+  text-align: left;
+}
+.developer-island-entry__scenario select {
+  min-height: 42px;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  background: #102324;
+  border: 1px solid rgba(117, 220, 204, .4);
+}
+.developer-island-entry__scenario select:focus-visible {
+  outline: 2px solid #75dccc;
+  outline-offset: 3px;
+}
 
 .developer-island-entry__actions {
   display: flex;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isDeveloperRunMode } from '../features/runs/types/runTypes';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -57,6 +58,10 @@ async function loadDevToolsAccess() {
 }
 function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
   if (runStore.isLoading) return;
+  if (runStore.currentRun?.mode === 'DeveloperCombatTraining') {
+    void handleLeaveRun();
+    return;
+  }
   if (status === 'Completed') void runStore.handleCombatCompleted();
   else if (status === 'Failed') void runStore.handleCombatFailed();
   else void runStore.handleCombatEscaped();
@@ -102,7 +107,7 @@ const isSafePoint = computed(() =>
 const showConfirmAbandon = ref(false);
 
 function runEntryRoute() {
-  return runStore.currentRun?.mode === 'DeveloperSandbox' ? 'developer-island' : 'threshold';
+  return isDeveloperRunMode(runStore.currentRun?.mode) ? 'developer-island' : 'threshold';
 }
 
 async function handleSaveAndExit() {

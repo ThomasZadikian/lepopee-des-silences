@@ -60,3 +60,25 @@ Dans une traversée normale, la Présence du Hall permet de **parler à la Gardi
 - Le serveur propose les alliés vivants qui ont un autre allié vivant strictement devant eux. Il choisit le rang le plus avancé, puis le premier emplacement de ce rang. Le survol nomme ce protecteur avant confirmation. Toute restriction d’action, notamment l’Éloge Funèbre, reste applicable.
 - Le premier coup physique direct réussi contre la cible est redirigé vers ce protecteur. Une esquive, un sort magique et un effet périodique ne déclenchent pas le soutien. La défense, les affinités et la garde du destinataire réel s’appliquent normalement. La protection expire au début de la prochaine activation de la cible, ou si le protecteur est vaincu ou ne se tient plus devant la cible.
 - L’intervention apparaît sans ajouter un combattant à la scène ni à l’initiative ; le journal attribue le coup au bon destinataire. Une sauvegarde de combat conserve l’utilisation et l’éventuelle interception encore armée.
+
+
+## Mise en scène des frappes
+
+Le moteur identifie le mouvement de combat par métadonnée de présentation
+(`visual`), sans changer la portée, la catégorie ou les dégâts. Il utilise
+l’arme principale effectivement équipée pour l’attaque de base du héros et
+les indications du sort / de l’ennemi pour les autres attaques, pas leurs noms
+affichés. Le client garde une animation générique quand aucune variante n’est connue.
+
+Poing, griffe, épée et garde se lisent séparément. Dague, lance, espadon,
+arc, arbalète, marteau, bâton et grimoire ont des mouvements distincts.
+Le rendu est procédural. Les éléments d’exploration et les rangs réels ne
+se déplacent pas avec les silhouettes.
+
+Une Contre-garde présente d’abord la cible choisie par l’ennemi, puis déplace
+visuellement le Porteur sur la trajectoire avant l’impact. Le Porteur reçoit
+le seul retour de dégâts ou de garde, et l’allié initial conserve ses PV.
+Si le moteur émet une riposte, elle enchaîne depuis la position d’interception
+avant le retour du Porteur à sa place. Sans animations, les déplacements sont
+supprimés mais les impacts et le texte du journal restent distincts.
+Voir la [règle précise de Contre-garde](060-porteur-et-talents.md#contre-garde).

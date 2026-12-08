@@ -1,5 +1,6 @@
 ﻿using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.IntegrationEvents;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
@@ -49,6 +50,19 @@ public sealed class CombatResolutionService : ICombatResolutionService
         if (combat.Status is CombatStatus.Completed or CombatStatus.Failed)
         {
             run.CapturePartyResources(combat.Allies);
+        }
+
+        if (DeveloperCombatTraining.IsTraining(run))
+        {
+            // Training has a real combat lifecycle but never touches campaign loot, currencies or Player events.
+            if (combat.Status == CombatStatus.Completed)
+            {
+                run.CompleteActiveCombat();
+                run.CompleteRun(now);
+            }
+            else if (combat.Status == CombatStatus.Failed)
+                run.FailActiveCombat(now);
+            return null;
         }
 
         switch (combat.Status)

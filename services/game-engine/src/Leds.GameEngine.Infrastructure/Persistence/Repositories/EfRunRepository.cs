@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
@@ -11,10 +12,12 @@ namespace Leds.GameEngine.Infrastructure.Persistence.Repositories;
 public sealed class EfRunRepository : IRunRepository
 {
     private readonly GameEngineDbContext _dbContext;
+    private readonly bool _developerTrainingEnabled;
 
-    public EfRunRepository(GameEngineDbContext dbContext)
+    public EfRunRepository(GameEngineDbContext dbContext, DeveloperCombatTrainingAccess? trainingAccess = null)
     {
         _dbContext = dbContext;
+        _developerTrainingEnabled = trainingAccess?.Enabled == true;
     }
 
     public async Task<Run?> GetByIdAsync(RunId runId, CancellationToken cancellationToken)
@@ -51,7 +54,8 @@ public sealed class EfRunRepository : IRunRepository
                 .ThenInclude(snapshot => snapshot!.Characters)
                     .ThenInclude(c => c.Skills)
             .FirstOrDefaultAsync(run => run.Id == runId.Value && run.GeneratorVersion == Room.InfiniteWayLayout
-                && (run.Mode == nameof(RunMode.Normal) || run.Mode == nameof(RunMode.DeveloperSandbox)), cancellationToken);
+                && (run.Mode == nameof(RunMode.Normal) || run.Mode == nameof(RunMode.DeveloperSandbox)
+                    || (_developerTrainingEnabled && run.Mode == nameof(RunMode.DeveloperCombatTraining))), cancellationToken);
 
         return entity is null ? null : RunPersistenceMapper.ToDomain(entity);
     }

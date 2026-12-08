@@ -1,7 +1,17 @@
+import type { CombatMotion } from '../combat/types/combatContracts';
+export type { CombatMotion } from '../combat/types/combatContracts';
 import type { CombatantStatusEffectDto, EmotionalRegisterCode } from '../combat/types/combatContracts';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
+export type BattlePose = {
+  actor: string;
+  target: string;
+  action: BattleAction;
+  message: string;
+  motion?: CombatMotion;
+  interpose?: { protectorId: string; protectedId: string };
+};
 type Side = 'ally' | 'enemy';
 export type Fighter = {
   id: string; name: string; side: Side; figure: string;
@@ -21,7 +31,7 @@ export type Battle = {
   cursor: number;
   round: number;
   outcome: 'active' | 'victory' | 'defeat';
-  last: { actor: string; target: string; action: BattleAction; message: string } | null;
+  last: BattlePose | null;
 };
 
 export function currentActor(battle: Battle): Fighter | null {

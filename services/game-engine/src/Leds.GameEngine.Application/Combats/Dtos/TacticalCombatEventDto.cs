@@ -65,7 +65,10 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<AllyRedirectDto>? AllyRedirects = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Guid? AllyProtectorId = null)
+    Guid? AllyProtectorId = null,
+    /// <summary>Optional presentation cue; never changes the targets or impacts of the action.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Visual = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
@@ -85,8 +88,9 @@ public sealed record TacticalCombatEventDto(
     public static TacticalCombatEventDto Skill(
         Guid actorId, string actorName, string skillKey, string skillName, Guid targetId,
         IReadOnlyList<TacticalImpactDto> impacts, IReadOnlyList<string>? options = null,
-        IReadOnlyList<AllyRedirectDto>? allyRedirects = null) =>
-        new(SkillKind, actorId, actorName, skillKey, skillName, targetId, impacts, Options: options, AllyRedirects: allyRedirects);
+        IReadOnlyList<AllyRedirectDto>? allyRedirects = null, string? visual = null) =>
+        new(SkillKind, actorId, actorName, skillKey, skillName, targetId, impacts, Options: options,
+            AllyRedirects: allyRedirects, Visual: visual);
 
     public static TacticalCombatEventDto Item(
         Guid actorId, string actorName, string itemKey, string itemName, Guid targetId,

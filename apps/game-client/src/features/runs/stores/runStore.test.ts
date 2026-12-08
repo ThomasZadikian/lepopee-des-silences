@@ -398,6 +398,27 @@ describe('useRunStore actions', () => {
     expect(store.currentRun?.id).toBe('sandbox-1');
   });
 
+  it('loads the live opening combat before exposing a catalog-free training run', async () => {
+    setAuthenticatedSession({
+      accountId: 'account-player-id', sessionId: 'session-id', accessToken: 'access-token',
+      accessTokenExpiresAtUtc: '2026-08-31T13:00:00Z',
+    });
+    selectCharacter('character-2');
+    vi.mocked(runApi.resetDeveloperSandbox).mockResolvedValue({
+      run: { id: 'formation-1', mode: 'DeveloperCombatTraining', status: 'Active',
+        currentRoom: {}, activeCombatId: 'combat-1' },
+    } as any);
+    vi.mocked(combatApi.getCurrentTacticalCombat).mockResolvedValue({ id: 'combat-1', status: 'Active' } as any);
+    const store = useRunStore();
+
+    await store.resetDeveloperSandbox('ranged');
+
+    expect(runApi.resetDeveloperSandbox).toHaveBeenCalledWith('character-2', 'access-token', 'ranged');
+    expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('formation-1');
+    expect(store.currentRun?.id).toBe('formation-1');
+    expect(useTacticalCombatStore().combat?.id).toBe('combat-1');
+  });
+
   it('loads the existing developer sandbox without resetting it', async () => {
     setAuthenticatedSession({
       accountId: 'account-player-id',

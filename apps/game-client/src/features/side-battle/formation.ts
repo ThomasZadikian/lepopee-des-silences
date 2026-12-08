@@ -1,6 +1,6 @@
 import type { Battle, Fighter } from './battle';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
-import { actionPose } from './poses';
+import { actionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 
 function cameraGeometry(height: number, distanceZ: number) {
@@ -94,13 +94,20 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
   }));
 }
 
-export function projectFormation(fighters: readonly Fighter[], aspect: number): BattleAnchors {
+type Offset = { x: number; z: number; lift?: number };
+export type StageOffsets = Readonly<Record<string, Offset>>;
+
+export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}): BattleAnchors {
   const project = projection(aspect, fighters);
   return Object.fromEntries(fighters.map(fighter => {
-    const { x, z, scale, head, width } = fighterPosition(fighters, fighter);
-    const top = project(x, head * scale, z);
-    const feet = project(x, .05, z);
-    const centerY = (head * scale + .05) / 2;
+    const world = fighterPosition(fighters, fighter);
+    const offset = offsets[fighter.id];
+    const x = world.x + (offset?.x ?? 0), z = world.z + (offset?.z ?? 0);
+    const { scale, head, width } = world;
+    const lift = offset?.lift ?? 0;
+    const top = project(x, head * scale + lift, z);
+    const feet = project(x, .05 + lift, z);
+    const centerY = (head * scale + .05) / 2 + lift;
     const center = project(x, centerY, z);
     const right = project(x + width * scale / 2, centerY, z);
     return [fighter.id, { x: center.x, y: top.y, feet: feet.y, groundX: feet.x, width: 2 * (right.x - center.x) }];
@@ -108,10 +115,46 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number): 
 }
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
-  const pose = actionPose(action?.action ?? 'pass', progress);
+  const pose = actionPose(action?.action ?? 'pass', progress, motionForCue(action));
   const dx = target.x - actor.x, dz = target.z - actor.z;
-  const reach = Math.min(.38, 1.6 / Math.max(1, Math.hypot(dx, dz)));
+  const reach = Math.min(.38, 1.9 / Math.max(1, Math.hypot(dx, dz)));
   return { x: dx * reach * pose.drive, z: dz * reach * pose.drive,
-    tilt: -Math.sign(dx) * (.16 * pose.drive + (action?.action === 'cover' ? .09 * pose.swing : 0)), recoil: Math.sign(dx) * pose.contact * .24,
+    tilt: -Math.sign(dx) * pose.lean, recoil: Math.sign(dx) * pose.contact * .24,
     ...pose };
+}
+
+/** The Porteur takes the near edge of his ally's space, leaving both silhouettes visible. */
+export function counterGuardOffset(fighters: readonly Fighter[], placement?: InterposePlacement) {
+  if (!placement || placement.factor <= 0) return undefined;
+  const protector = fighters.find(fighter => fighter.id === placement.protectorId);
+  const target = fighters.find(fighter => fighter.id === placement.protectedId);
+  if (!protector || !target || protector.id === target.id || protector.side !== 'ally' || target.side !== 'ally') return undefined;
+  const origin = fighterPosition(fighters, protector);
+  const covered = fighterPosition(fighters, target);
+  return { id: protector.id, x: (covered.x + .68 - origin.x) * placement.factor,
+    z: (covered.z + .28 - origin.z) * placement.factor };
+}
+
+/** Shared floor-space choreography sampled for non-WebGL silhouettes. */
+export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
+  cue: Battle['last'], progress: number, placement?: InterposePlacement) {
+  const subject = counterGuardOffset(fighters, placement);
+  const offsets: Record<string, Offset> = {};
+  if (subject) offsets[subject.id] = { x: subject.x, z: subject.z };
+  const attacker = fighters.find(fighter => fighter.id === cue?.actor);
+  const target = fighters.find(fighter => fighter.id === cue?.target);
+  const active = cue && attacker && target && progress < 1;
+  let pose: ReturnType<typeof combatMotion> | undefined;
+  if (active && attacker && target) {
+    const original = fighterPosition(fighters, attacker);
+    const destination = fighterPosition(fighters, target);
+    const a = offsets[attacker.id], b = offsets[target.id];
+    pose = combatMotion(cue,
+      { x: original.x + (a?.x ?? 0), z: original.z + (a?.z ?? 0) },
+      { x: destination.x + (b?.x ?? 0), z: destination.z + (b?.z ?? 0) }, progress);
+    offsets[attacker.id] = { x: pose.x + (a?.x ?? 0), z: pose.z + (a?.z ?? 0), lift: pose.lift };
+    if (attacker.id !== target.id)
+      offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
+  }
+  return { points: projectFormation(fighters, aspect, offsets), pose };
 }

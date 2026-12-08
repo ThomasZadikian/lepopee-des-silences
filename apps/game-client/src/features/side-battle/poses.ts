@@ -1,4 +1,4 @@
-import type { BattleAction } from './battle';
+import type { BattleAction, BattlePose, CombatMotion } from './battle';
 
 export const actionDuration = 480;
 export const idleFrameInterval = 1000 / 24;
@@ -152,12 +152,107 @@ export function idlePose(id: string, seconds: number) {
     gesture: Math.sin(phase + .46) * arm };
 }
 
-export function actionPose(kind: BattleAction, progress: number) {
+// Pose profiles describe silhouette motion, not reach, timing or damage rules.
+export const combatMotionKinds = ['fist', 'claw', 'sword', 'dagger', 'spear', 'greatsword', 'bow',
+  'crossbow', 'staff', 'hammer', 'grimoire', 'guard', 'riposte', 'magic', 'generic'] as const satisfies readonly CombatMotion[];
+type Profile = {
+  thrust: number; sweep: number; hand: number; lift: number; tilt: number;
+  contact: number; timing?: readonly Key[];
+};
+const snap = [[0, 0], [.28, -.54], [.48, 1], [.59, .46], [.82, .04], [1, 0]] as const;
+const heavy = [[0, 0], [.16, -.26], [.34, -.85], [.54, 1], [.67, .92], [.88, .22], [1, 0]] as const;
+const clawSweep = [[0, 0], [.13, -.33], [.45, .90], [.56, -.41], [.73, .78], [.88, .12], [1, 0]] as const;
+const flick = [[0, 0], [.18, -.35], [.37, .82], [.46, -.2], [.58, .97], [.72, .19], [1, 0]] as const;
+const draw = [[0, 0], [.13, -.21], [.41, -.92], [.51, .79], [.61, .22], [.94, .04], [1, 0]] as const;
+const brace = [[0, 0], [.17, .18], [.38, .92], [.68, 1], [.87, .36], [1, 0]] as const;
+const profiles: Record<CombatMotion, Profile> = {
+  fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
+  claw:       { thrust: .81, sweep: 1.07, hand: .22, lift: .23, tilt: .18, contact: .79, timing: clawSweep },
+  sword:      { thrust: .81, sweep: 1.28, hand: .15, lift: .11, tilt: .17, contact: 1 },
+  dagger:     { thrust: .52, sweep: .57, hand: .39, lift: .06, tilt: .22, contact: .68, timing: flick },
+  spear:      { thrust: 1.14, sweep: .23, hand: .52, lift: .05, tilt: .14, contact: 1.06, timing: snap },
+  greatsword: { thrust: .64, sweep: 1.58, hand: .07, lift: .28, tilt: .26, contact: 1.20, timing: heavy },
+  bow:        { thrust: 0, sweep: .52, hand: .25, lift: .018, tilt: .08, contact: .53, timing: draw },
+  crossbow:   { thrust: 0, sweep: .20, hand: .20, lift: .03, tilt: .16, contact: .88, timing: snap },
+  staff:      { thrust: .23, sweep: .98, hand: .04, lift: .18, tilt: .12, contact: .47, timing: draw },
+  hammer:     { thrust: .46, sweep: 1.64, hand: .02, lift: .39, tilt: .31, contact: 1.34, timing: heavy },
+  grimoire:   { thrust: 0, sweep: .77, hand: .09, lift: .16, tilt: .04, contact: .33, timing: brace },
+  guard:      { thrust: 0, sweep: -.68, hand: -.09, lift: .035, tilt: -.18, contact: 0, timing: brace },
+  riposte:    { thrust: 1.19, sweep: .78, hand: .28, lift: .19, tilt: .26, contact: 1.06, timing: snap },
+  magic:      { thrust: .04, sweep: .88, hand: .17, lift: .12, tilt: .06, contact: .54, timing: draw },
+  generic:    { thrust: 1, sweep: 1, hand: .08, lift: .06, tilt: .16, contact: 1 },
+};
+
+export function motionForCue(cue: BattlePose | null | undefined): CombatMotion | undefined {
+  if (!cue || cue.action === 'pass' || cue.action === 'move') return undefined;
+  if (cue.motion && Object.hasOwn(profiles, cue.motion)) return cue.motion;
+  return cue.action === 'cover' && cue.actor === cue.target ? 'guard'
+    : cue.action === 'interrupt' ? 'magic' : 'generic';
+}
+
+export function actionPose(kind: BattleAction, progress: number, motion?: CombatMotion) {
   const hits = kind === 'strike' || kind === 'enemy';
   const usesGesture = hits || kind === 'cover' || kind === 'interrupt';
-  const drive = hits ? sample(step, progress) : 0;
-  const swing = usesGesture ? sample(gesture, progress) : 0;
-  return { drive, swing, contact: hits ? sample(contact, progress) : 0,
-    front: hits ? sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
-    rear: hits ? sample([[0, 0], [.21, .075], [.51, .21], [.72, -.14], [1, 0]], progress) : 0 };
+  const profile = motion && Object.hasOwn(profiles, motion) ? profiles[motion] : profiles.generic;
+  const drive = hits ? sample(step, progress) * profile.thrust : 0;
+  const swing = usesGesture ? sample(profile.timing ?? gesture, progress) * profile.sweep : 0;
+  const weight = Math.abs(swing);
+  return { drive, swing, contact: hits ? sample(contact, progress) * profile.contact : 0,
+    hand: usesGesture ? Math.max(0, sample(profile.timing ?? gesture, progress)) * profile.hand : 0,
+    lift: usesGesture ? weight * profile.lift : 0,
+    lean: usesGesture ? swing * profile.tilt : 0,
+    front: hits ? profile.thrust * sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
+    rear: hits ? profile.thrust * sample([[0, 0], [.21, .075], [.51, .21], [.72, -.14], [1, 0]], progress) : 0 };
 }
+
+type InterposePlacement = NonNullable<BattlePose['interpose']> & { factor: number };
+const smooth = (value: number) => {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+};
+
+/** Renderer-local offsets. They never alter combatants' slots or change authored ranks. */
+export function createInterposeTracker() {
+  const approach = 185;
+  const release = 180;
+  const riposteHold = 285;
+  let cue: BattlePose | null | undefined;
+  let startAt = 0;
+  let leaving: { position: InterposePlacement; startAt: number } | undefined;
+
+  function sampleAt(now: number): InterposePlacement | undefined {
+    if (cue?.interpose) {
+      return { ...cue.interpose, factor: cue.motion === 'riposte'
+        ? 1 - smooth((now - startAt - riposteHold) / (actionDuration - riposteHold))
+        : smooth((now - startAt) / approach) };
+    }
+    if (!leaving) return;
+    if (now - leaving.startAt >= release) {
+      leaving = undefined;
+      return;
+    }
+    return { ...leaving.position, factor: leaving.position.factor * (1 - smooth((now - leaving.startAt) / release)) };
+  }
+
+  return {
+    update(next: BattlePose | null, now: number, enabled: boolean) {
+      if (!enabled) {
+        cue = null;
+        leaving = undefined;
+        return;
+      }
+      if (next === cue) return;
+      const previous = sampleAt(now);
+      if (next?.interpose) leaving = undefined;
+      else if (cue?.interpose && previous && previous.factor > 0) leaving = { position: previous, startAt: now };
+      cue = next;
+      startAt = now;
+    },
+    sample: sampleAt,
+    moving(now: number) {
+      return Boolean(leaving || (cue?.interpose && now - startAt < (cue.motion === 'riposte' ? actionDuration : approach)));
+    },
+  };
+}
+
+export type { InterposePlacement };

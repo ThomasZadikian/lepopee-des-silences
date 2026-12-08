@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { actionPose, entranceDuration, entrancePose, idlePose } from './poses';
-import type { BattleAction } from './battle';
+import { actionPose, combatMotionKinds, createInterposeTracker, entranceDuration, entrancePose, idlePose, motionForCue } from './poses';
+import type { BattleAction, CombatMotion } from './battle';
 
 describe('poses du combat de profil', () => {
   it('lets each figure settle into a distinct idle loop', () => {
@@ -33,6 +33,51 @@ describe('poses du combat de profil', () => {
       expect(actionPose(kind, 1)).toEqual(actionPose(kind, 0));
     }
   });
+  it('gives each authored motion a distinct silhouette profile without moving bow, crossbow or grimoire users', () => {
+    const poses = combatMotionKinds.map(kind => actionPose(kind === 'guard' ? 'cover' : 'strike', .54, kind));
+    expect(new Set(poses.map(pose => JSON.stringify(pose))).size).toBe(combatMotionKinds.length);
+    for (const kind of ['bow', 'crossbow', 'grimoire', 'guard'] as const) {
+      expect(actionPose(kind === 'guard' ? 'cover' : 'strike', .54, kind).drive).toBe(0);
+    }
+    expect(actionPose('strike', .54, 'fist').hand).toBeGreaterThan(0);
+    expect(actionPose('strike', .54, 'hammer').lift).toBeGreaterThan(0);
+  });
+
+  it('falls back to a safe motion when an older client sees an unknown wire value', () => {
+    const unknown = '__proto__' as CombatMotion;
+    expect(motionForCue({ action: 'strike', actor: 'a', target: 'b', message: '', motion: unknown })).toBe('generic');
+    expect(actionPose('strike', .54, unknown)).toEqual(actionPose('strike', .54, 'generic'));
+  });
+
+  it('interposes before the impact, stays until riposte, then returns without teleporting', () => {
+    const state = createInterposeTracker();
+    const incoming = { actor: 'enemy', target: 'porteur', message: '', action: 'enemy' as const,
+      interpose: { protectorId: 'porteur', protectedId: 'ally' } };
+    state.update(incoming, 0, true);
+    expect(state.sample(0)?.factor).toBe(0);
+    expect(state.sample(220)?.factor).toBe(1);
+    expect(state.sample(700)?.factor).toBe(1);
+    state.update({ ...incoming, actor: 'porteur', target: 'enemy', action: 'strike', motion: 'riposte' }, 700, true);
+    expect(state.sample(700)?.factor).toBe(1);
+    expect(state.sample(960)?.factor).toBe(1);
+    expect(state.sample(1150)?.factor).toBeGreaterThan(0);
+    expect(state.sample(1180)?.factor).toBe(0);
+    state.update(incoming, 1250, false);
+    expect(state.sample(1450)).toBeUndefined();
+  });
+
+  it('returns smoothly without a riposte after an intercepted shot', () => {
+    const state = createInterposeTracker();
+    const incoming = { actor: 'enemy', target: 'porteur', message: '', action: 'enemy' as const,
+      interpose: { protectorId: 'porteur', protectedId: 'ally' } };
+    state.update(incoming, 0, true);
+    state.update(null, 800, true);
+    expect(state.sample(800)?.factor).toBe(1);
+    expect(state.sample(880)?.factor).toBeGreaterThan(0);
+    expect(state.sample(880)?.factor).toBeLessThan(1);
+    expect(state.sample(1000)).toBeUndefined();
+  });
+
   it('moves accessories without sending the party forward for non-attacks', () => {
     for (const kind of ['cover', 'interrupt', 'pass'] satisfies BattleAction[]) {
       const pose = actionPose(kind, .5);

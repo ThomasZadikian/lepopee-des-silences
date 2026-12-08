@@ -9,15 +9,15 @@ import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
-import type { Battle, Fighter } from './battle';
-import { battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectFormation, type BattleAnchors } from './formation';
-import { actionDuration, entranceDuration, entrancePose, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import type { Battle, BattlePose, Fighter } from './battle';
+import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
+import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
   shadow: Mesh;
   mute: (muted: boolean, highlight?: Fighter['side']) => void;
-  joints: Partial<Record<Joint, { node: Group; y: number }>>;
+  joints: Partial<Record<Joint, { node: Group; x: number; y: number }>>;
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
@@ -45,6 +45,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
   let previous: Battle['last'];
+  const counterGuard = createInterposeTracker();
+  let movedAnchor = false;
   let lastRender = Number.NaN;
   let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean; previousFighter?: Fighter } | undefined;
   let idle = false;
@@ -75,7 +77,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     hall.setCandlesLit(candlesLit);
     render();
   }
-  function project() { onAnchors(projectFormation(fighters, camera.aspect)); }
+  function project(offsets?: StageOffsets) { onAnchors(projectFormation(fighters, camera.aspect, offsets)); }
   function configureCamera() {
     const { height, distanceZ, aim } = battleCameraFor(fighters);
     camera.position.set(0, height, distanceZ);
@@ -105,15 +107,23 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
     const progress = active ? Math.min(1, (now - active.start) / actionDuration) : 1;
+    const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now)) : undefined;
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
+    function visualPosition(fighter: Fighter) {
+      const base = fighterPosition(fighters, fighter);
+      return interpose?.id === fighter.id
+        ? { ...base, x: base.x + interpose.x, z: base.z + interpose.z }
+        : base;
+    }
     const offsets = active && source && target
-      ? combatMotion(active.action, fighterPosition(fighters, source), fighterPosition(fighters, target), progress)
+      ? combatMotion(active.action, visualPosition(source), visualPosition(target), progress)
       : undefined;
+    let displaced: StageOffsets | undefined;
     for (const [index, fighter] of fighters.entries()) {
       const rig = figures.get(fighter.id);
       if (!rig) continue;
-      const pos = fighterPosition(fighters, fighter);
+      const pos = visualPosition(fighter);
       const isAttacking = !!offsets && fighter.id === source?.id;
       const isTarget = !!offsets && fighter.id === target?.id && !isAttacking;
       const direction = fighter.side === 'enemy' ? -1 : 1;
@@ -134,35 +144,43 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening) : undefined;
       rig.root.scale.setScalar(pos.scale);
+      const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
+      const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
-        .26 * fall + (entry?.lift ?? 0), pos.z + depth + shiftZ);
-      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) - hit * .36
+        .26 * fall + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ);
+      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
+      if (fighter.id === interpose?.id) {
+        displaced = { [fighter.id]: { x: interpose.x + step + hit, z: interpose.z + depth, lift } };
+      }
       for (const joint of joints) {
         const part = rig.joints[joint];
         if (!part) continue;
         part.node.rotation.z = joint === 'cloth' ? waiting.cloth - direction * swing * .13
-          : joint === 'gesture' ? waiting.gesture + direction * swing * (fighter.side === 'enemy' ? .63 : .48)
+          : joint === 'gesture' ? waiting.gesture + direction * (swing * (fighter.side === 'enemy' ? .63 : .48) - (bracing ? .42 : 0))
           : entry ? entry[joint] : isAttacking ? direction * offsets[joint] : 0;
+        part.node.position.x = part.x + (joint === 'gesture' && isAttacking ? direction * offsets.hand : 0);
         part.node.position.y = part.y + (joint === 'front' && isAttacking ? .29 * Math.abs(offsets.front) : 0);
       }
     }
+    if (displaced || movedAnchor) project(displaced);
+    movedAnchor = Boolean(displaced);
     if (progress === 1) action = undefined;
   }
 
   function tick(now: number) {
     if (disposed) return;
     const entering = openingAt !== null && now - openingAt < entranceDuration;
-    if (action || entering || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
+    if (action || entering || counterGuard.moving(now) || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
       lastRender = now;
       pose(now, true);
       render();
     }
-    if (action || idle || entering) frame = requestAnimationFrame(tick);
+    if (action || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
-  function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null) {
+  function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null) {
     cancelAnimationFrame(frame);
     const last = battle.last;
     const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
@@ -183,13 +201,14 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const pivots: Rig['joints'] = {};
       for (const joint of joints) {
         const node = root.getObjectByName('pose-' + joint);
-        if (node instanceof Group) pivots[joint] = {node, y: node.position.y};
+        if (node instanceof Group) pivots[joint] = {node, x: node.position.x, y: node.position.y};
       }
       const mute = tone.register(root);
       mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
       figures.set(fighter.id, { root, shadow, joints: pivots, mute });
     }
     const now = performance.now();
+    counterGuard.update(cue, now, motion);
     const knockedOut = wasAlive && fighters.some(f => f.id === last?.target && !f.hp);
     if (!motion || !last || last.action === 'pass') {
       action = undefined;
@@ -206,7 +225,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     pose(now, motion);
     render();
     lastRender = now;
-    if (idle || action || openingAt !== null) frame = requestAnimationFrame(tick);
+    if (idle || action || openingAt !== null || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
   function setUnavailable(ids: readonly string[]) {

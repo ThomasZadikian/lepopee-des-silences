@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Typing;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -155,7 +156,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 allowCounterGuard: false, out _);
             followUp = [TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName,
                 CounterGuardRiposte.Key, CounterGuardRiposte.DisplayName, actor.Id.Value,
-                TacticalImpactRecorder.Diff(beforeRiposte, observed, reactionLog, tactical))];
+                TacticalImpactRecorder.Diff(beforeRiposte, observed, reactionLog, tactical),
+                visual: TacticalActionVisual.Riposte)];
             logEntries.AddRange(reactionLog);
         }
 

@@ -95,6 +95,29 @@ public sealed class HttpPlayerGatewaysCoverageTests
     }
 
     [Fact]
+    public async Task RunSnapshotGateway_AllowsAnEmptyLoadoutOnlyForTraining()
+    {
+        var playerId = Guid.NewGuid();
+        var characterId = Guid.NewGuid();
+        var json = $$"""
+        {"PlayerId":"{{playerId}}","DisplayName":"P","Characters":[{
+          "CharacterId":"{{characterId}}","DefinitionKey":"character.player.self","DisplayName":"Porteur",
+          "MaxVitality":1,"BaseMana":0,"BaseCharge":0,"SkillKeys":[],"EquippedItemKeys":[],
+          "Stats":{"MaxVitality":1,"AttackPower":0,"Defense":0,"StartingGuard":0,"Speed":0,"Initiative":0,"Focus":0,"Mana":0,"Charge":0}
+        }]}
+        """;
+        var gateway = new HttpPlayerRunSnapshotGateway(Client(_ => Json(HttpStatusCode.OK, json)));
+
+        var result = await gateway.GetTrainingRunSnapshotAsync(playerId, CancellationToken.None);
+        result.PlayerId.Should().Be(playerId);
+        result.Characters.Single().CharacterId.Should().Be(characterId);
+        result.Characters.Single().Skills.Should().BeEmpty();
+
+        var standard = () => gateway.GetRunSnapshotAsync(playerId, CancellationToken.None);
+        await standard.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no valid equipped skill keys*");
+    }
+
+    [Fact]
     public async Task ProfileGateway_ShouldTranslateReadProfileStatuses()
     {
         var playerId = Guid.NewGuid();

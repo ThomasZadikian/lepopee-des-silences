@@ -32,6 +32,15 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 - L’ajout d’un sort ou d’un objet via le panneau modifie l’instantané ou la Besace de la traversée, pas directement le profil permanent. Si les outils sont utilisés dans une traversée normale, les conséquences de ses actions et les règles usuelles de progression peuvent s’appliquer à la base locale.
 - **Réinitialiser** depuis l’Île ne remplace que la traversée de test concernée ; le Seuil ne réinitialise pas la sandbox ni la traversée normale.
 
+### Combat d’essai sans catalogue
+
+Si la campagne est suspendue, le développement local permet au propriétaire
+Developer ou Administrator d’ouvrir un combat d’essai depuis l’Île. La liste
+propose **Mêlée**, **Distance**, **Magie** et **Zone**. Le Porteur, un allié et les
+adversaires de test sont disponibles immédiatement, sans équipement ni objet.
+Ce mode ne remplace ni une sauvegarde normale ni l’ancien environnement de
+l’Île ; ni le butin ni la progression du compte ne sont modifiés.
+
 ## Vérification fonctionnelle
 
 - Sans session, ouvrir directement `/run` : connexion obligatoire ; avec session sans personnage, retour au choix du personnage.

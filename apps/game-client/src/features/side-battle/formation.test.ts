@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectFormation, projectRankLanes } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankLanes } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -37,6 +37,22 @@ describe('formation du combat de profil', () => {
         }
       }
     }
+  });
+
+  it('projects the impact close to the protected ally without changing either rank', () => {
+    const allies = [{ ...pilgrim, rank: 'back' as const }, { ...scribe, rank: 'front' as const }];
+    const lineup = [...allies, watcher];
+    const home = projectFormation(lineup, aspect);
+    const guard = { protectorId: pilgrim.id, protectedId: scribe.id, factor: 1 };
+    const cue = { actor: watcher.id, target: pilgrim.id, action: 'enemy' as const, motion: 'sword' as const, message: '' };
+    const impact = projectActionFrame(lineup, aspect, cue, .54, guard).points;
+    expect(impact[scribe.id]).toEqual(home[scribe.id]);
+    expect(Math.abs(impact[pilgrim.id]!.x - home[scribe.id]!.x))
+      .toBeLessThan(Math.abs(home[pilgrim.id]!.x - home[scribe.id]!.x));
+    expect(Math.abs(impact[pilgrim.id]!.feet - home[scribe.id]!.feet)).toBeLessThan(3);
+    const returned = projectActionFrame(lineup, aspect, null, 1).points;
+    expect(returned).toEqual(home);
+    expect(allies.map(fighter => fighter.rank)).toEqual(['back', 'front']);
   });
 
   it('frames both teams with a more distant camera and smaller models', () => {

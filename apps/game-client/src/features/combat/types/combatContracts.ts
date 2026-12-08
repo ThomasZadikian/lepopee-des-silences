@@ -273,8 +273,13 @@ export type TacticalImpactDto = {
  * scène — changement de rang, sélection adverse, chiffres qui s'envolent — sans que
  * la décision, elle, soit rejouée.
  */
+/** Presentation only; the engine's declared attack profile never changes the damage rules. */
+export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
+  | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'magic' | 'generic';
+
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
+  visual?: CombatMotion | null;
   actorId: string;
   actorName: string;
   previousRank?: SideCombatRank | null;

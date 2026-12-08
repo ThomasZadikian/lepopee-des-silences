@@ -139,7 +139,7 @@ public sealed partial class SideBattleTests
     [Fact]
     public void CounterGuardEventsPutEnemyImpactThenRiposteAndKeepInitiativeWhenTheAttackerDies()
     {
-        var attack = Skill("test.melee", "Physical");
+        var attack = Skill("test.claw", "Physical");
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
         porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
         var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
@@ -156,6 +156,7 @@ public sealed partial class SideBattleTests
 
         turn.Events.Select(action => action.SkillKey).Should()
             .Equal(attack.Key, TacticalCombat.CounterGuardRiposteKey);
+        turn.Events.Select(action => action.Visual).Should().Equal("claw", "riposte");
         turn.Events[0].Impacts.Select(i => i.CombatantId).Should().Equal(porteur.Id.Value);
         turn.Events[1].Impacts.Single().Defeated.Should().BeTrue();
         combat.ActiveCombatantId.Should().Be(ally.Id.Value);
@@ -183,7 +184,9 @@ public sealed partial class SideBattleTests
         combat.TurnStateOf(porteur.Id.Value).HasActed.Should().BeFalse();
 
         var response = await handler.Handle(new(run.Id.Value, run.PlayerId, porteur.Id.Value), default);
-        response.Events.Should().ContainSingle().Which.SkillKey.Should().Be(TacticalCombat.CounterGuardSkillKey);
+        var ready = response.Events.Should().ContainSingle().Which;
+        ready.SkillKey.Should().Be(TacticalCombat.CounterGuardSkillKey);
+        ready.Visual.Should().Be("guard");
         response.Combat.ActiveCombatantId.Should().Be(ally.Id.Value);
         response.Combat.CounterGuard.Should().Be(new CounterGuardDto(porteur.Id.Value,
             Active: true, Available: false, "Le Porteur n’a pas la main."));

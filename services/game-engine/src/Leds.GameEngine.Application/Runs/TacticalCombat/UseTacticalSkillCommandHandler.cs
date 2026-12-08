@@ -145,7 +145,8 @@ public sealed class UseTacticalSkillCommandHandler
             skill.Key,
             skill.DisplayName,
             target.Value,
-            impacts));
+            impacts,
+            visual: TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
 
         if (combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
@@ -184,7 +185,8 @@ public sealed class UseTacticalSkillCommandHandler
                     skill.DisplayName,
                     skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
                     mirrorImpacts,
-                    allyRedirects: mirrorResolution.AllyRedirects));
+                    allyRedirects: mirrorResolution.AllyRedirects,
+                    visual: TacticalActionVisual.ForSkill(skill)));
                 if (mirrorResolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
             }
         }

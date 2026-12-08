@@ -47,6 +47,28 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
   });
 
+  it('starts a catalog-free combat test while ordinary traversals remain suspended', async () => {
+    getAvailability.mockResolvedValue({
+      enabled: false, developerTrainingEnabled: true, message: 'Traversées suspendues.',
+    });
+    runStore.currentRun = null;
+    runStore.resetDeveloperSandbox.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'formation-1' };
+    });
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    expect(runStore.findDeveloperSandbox).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain('sans équipement');
+    expect(wrapper.get('[data-testid="reset-sandbox"]').text()).toBe('Démarrer un combat de test');
+    await wrapper.get('select').setValue('ranged');
+    await wrapper.get('[data-testid="reset-sandbox"]').trigger('click');
+    await flushPromises();
+
+    expect(runStore.resetDeveloperSandbox).toHaveBeenCalledWith('ranged');
+    expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
+  });
+
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {
     const wrapper = mount(DeveloperIslandPage, {
       global: { stubs },

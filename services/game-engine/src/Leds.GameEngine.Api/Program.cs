@@ -1,6 +1,7 @@
 using Leds.GameEngine.Api.Middleware;
 using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DependencyInjection;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Infrastructure.DependencyInjection;
 using Leds.GameEngine.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -20,6 +21,14 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
+builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
+{
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    return new DeveloperCombatTrainingAccess(environment.IsDevelopment() && DevToolsOptions.FromConfiguration(configuration).Enabled
+        && !configuration.GetValue("CatalogContent:RunsEnabled", false)
+        && configuration.GetValue("CatalogContent:DeveloperTrainingEnabled", true));
+});
 
 var signingKey = builder.Configuration["Authentication:Jwt:SigningKey"];
 if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
@@ -85,9 +94,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors(CorsPolicyName);
-app.UseTraversalAvailability();
-
 app.UseAuthentication();
+app.UseTraversalAvailability();
 app.UseAuthorization();
 
 app.MapControllers();

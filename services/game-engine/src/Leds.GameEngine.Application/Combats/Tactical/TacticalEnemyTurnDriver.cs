@@ -174,7 +174,8 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             action.TargetId,
             impacts,
             options,
-            resolution.AllyRedirects));
+            resolution.AllyRedirects,
+            visual: TacticalActionVisual.ForSkill(action.Skill)));
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(

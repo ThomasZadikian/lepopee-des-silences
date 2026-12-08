@@ -1,3 +1,4 @@
+import { isDeveloperRunMode, type DeveloperTrainingScenario } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { rewardApi } from '../../rewards/api/rewardApi';
@@ -405,7 +406,10 @@ export const useRunStore = defineStore('run', () => {
   // Run lifecycle
   // -------------------------------------------------------------------------
 
-  async function activateStartedRun(run: RunDto) {
+  async function activateStartedRun(run: RunDto, animateOpening = false) {
+    // Training can arrive with an already-active fight. Fetch it before exposing
+    // the run so navigation cannot get stuck in the combat preparation screen.
+    const openedCombat = run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null;
     terminalOpening.value = null;
     lastChoiceResult.value = null;
     currentRun.value = run;
@@ -414,7 +418,11 @@ export const useRunStore = defineStore('run', () => {
     groundPickupNotice.value = null;
     lastOutcome.value = null;
     resetNpcDialogue();
-    useTacticalCombatStore().clearCombat();
+    const tactical = useTacticalCombatStore();
+    if (openedCombat) {
+      tactical.setCombat(openedCombat);
+      if (animateOpening) tactical.playOpening([], openedCombat);
+    } else tactical.clearCombat();
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
 
@@ -462,7 +470,7 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function resetDeveloperSandbox() {
+  async function resetDeveloperSandbox(scenario?: DeveloperTrainingScenario) {
     await execute(async () => {
       currentRun.value = null;
       const characterId = getSelectedCharacterId();
@@ -470,9 +478,11 @@ export const useRunStore = defineStore('run', () => {
       if (!characterId || !accessToken)
         throw new Error('Une session et un personnage sont requis pour rejoindre l’Île des développeurs.');
 
-      const response = await runApi.resetDeveloperSandbox(characterId, accessToken);
+      const response = scenario
+        ? await runApi.resetDeveloperSandbox(characterId, accessToken, scenario)
+        : await runApi.resetDeveloperSandbox(characterId, accessToken);
       const run = unwrapRunResponse(response);
-      await activateStartedRun(run);
+      await activateStartedRun(run, true);
     });
   }
 
@@ -548,7 +558,7 @@ export const useRunStore = defineStore('run', () => {
       lastOutcome.value = null;
 
       await refreshPendingRewardIfNeeded();
-      await progressRunInlineIfReady();
+      if (run.status === 'Active') await progressRunInlineIfReady();
     });
   }
 
@@ -685,7 +695,7 @@ export const useRunStore = defineStore('run', () => {
         try {
           const cachedResponse = await runApi.getRun(cachedRunId);
           const cachedRun = unwrapRunResponse(cachedResponse);
-          if (cachedRun.playerId === getActivePlayerId() && cachedRun.mode !== 'DeveloperSandbox' &&
+          if (cachedRun.playerId === getActivePlayerId() && !isDeveloperRunMode(cachedRun.mode) &&
               (cachedRun.status === 'Active' || cachedRun.status === 'Suspended')) {
             run = cachedRun;
           }
@@ -699,7 +709,7 @@ export const useRunStore = defineStore('run', () => {
         run = response.run;
       }
 
-      if (!run || run.mode === 'DeveloperSandbox' || (run.status !== 'Active' && run.status !== 'Suspended')) {
+      if (!run || isDeveloperRunMode(run.mode) || (run.status !== 'Active' && run.status !== 'Suspended')) {
         clearSuspendedRunId();
         resumableRun.value = null;
         return;
@@ -736,7 +746,7 @@ export const useRunStore = defineStore('run', () => {
       const run = unwrapRunResponse(response);
 
       // La reprise de l’Île passe par son propre point d’entrée et son API.
-      if (run.mode !== 'DeveloperSandbox') {
+      if (!isDeveloperRunMode(run.mode)) {
         setSuspendedRunId(run.id);
         resumableRun.value = {
           id: run.id,
@@ -771,7 +781,7 @@ export const useRunStore = defineStore('run', () => {
       const run = unwrapRunResponse(response);
 
       // La reprise de l’Île passe par son propre point d’entrée et son API.
-      if (run.mode !== 'DeveloperSandbox') {
+      if (!isDeveloperRunMode(run.mode)) {
         setSuspendedRunId(run.id);
         resumableRun.value = {
           id: run.id,

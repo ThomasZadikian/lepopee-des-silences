@@ -7,10 +7,11 @@ import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
 import BattleActionButton from './BattleActionButton.vue';
+import CombatMotionTrace from './CombatMotionTrace.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
-import { projectFormation, projectRankLanes, type BattleAnchors } from './formation';
-import { entranceDelay, entranceTravelDuration, reliefRig } from './poses';
+import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
+import { actionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { placeActionMenu, placeActionMenuBranch, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -117,12 +118,67 @@ function tooltipSide(id: string) {
   return x < 22 ? 'left' : x > 78 ? 'right' : 'center';
 }
 
-const liveDamageTargets = computed(() => live.impactFeedback.value?.targets
-  .filter(target => target.labels.some(label => label.kind === 'damage')).map(target => target.targetId) ?? []);
-
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
-const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : fallback.value);
+const poseSerial = ref(0);
+const svgCounterGuard = createInterposeTracker();
+const svgClock = ref<number>(0);
+let beganAt = 0;
+let svgFrame = 0;
+function stopSvgFrames() {
+  if (svgFrame && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(svgFrame);
+  svgFrame = 0;
+}
+function updateSvgFrame(now: number) {
+  svgFrame = 0;
+  svgClock.value = now;
+  const attackMoving = Boolean(livePose.value && now - beganAt < actionDuration);
+  if (!hasScene.value && motionEnabled.value && (attackMoving || svgCounterGuard.moving(now))
+    && typeof requestAnimationFrame !== 'undefined') svgFrame = requestAnimationFrame(updateSvgFrame);
+}
+watch(livePose, () => { poseSerial.value++; });
+watch([livePose, motionEnabled, hasScene], ([cue, motion, three]) => {
+  stopSvgFrames();
+  const now = performance.now();
+  svgCounterGuard.update(cue, now, motion && !three);
+  beganAt = now;
+  updateSvgFrame(now);
+});
+const svgPose = computed(() => {
+  const now = svgClock.value;
+  return hasScene.value || !motionEnabled.value || !now ? undefined
+    : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
+      Math.min(1, (now - beganAt) / actionDuration), svgCounterGuard.sample(now));
+});
+const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : svgPose.value?.points ?? fallback.value);
+const trace = computed(() => {
+  const cue = livePose.value;
+  const motion = motionForCue(cue);
+  if (!cue || !motion) return;
+  const source = points.value[cue.actor], target = points.value[motion === 'guard' ? cue.actor : cue.target];
+  if (!source || !target) return;
+  return { motion, source: { x: source.x, y: (source.y + source.feet) / 2 },
+    target: { x: target.x, y: (target.y + target.feet) / 2 },
+    side: battle.value.fighters.find(fighter => fighter.id === cue.actor)?.side ?? 'ally' };
+});
+const interposeTrace = computed(() => {
+  const cue = livePose.value;
+  if (!cue?.interpose || cue.motion === 'riposte') return;
+  const point = points.value[cue.interpose.protectorId];
+  if (!point) return;
+  const position = { x: point.x - 1.65, y: (point.y + point.feet) / 2 - 1 };
+  return { motion: 'guard' as const, source: position, target: position, side: 'ally' as const };
+});
+function spriteMotion(fighter: Fighter) {
+  const cue = livePose.value, pose = svgPose.value?.pose;
+  if (!cue || !pose || fighter.id !== cue.actor || !fighter.hp) return {};
+  const direction = fighter.side === 'ally' ? 1 : -1;
+  return {
+    '--pose-tilt': `${-direction * pose.lean}rad`, '--pose-gesture': `${direction * pose.swing * .65}rad`,
+    '--pose-hand': `${direction * pose.hand}px`, '--pose-front': `${direction * pose.front}rad`,
+    '--pose-rear': `${direction * pose.rear}rad`, '--pose-cloth': `${-direction * pose.swing * .12}rad`,
+  };
+}
 const inspectionPosition = computed(() => {
   const point = inspectionId.value && points.value[inspectionId.value];
   if (!point) return undefined;
@@ -423,8 +479,8 @@ function releaseScene() {
   hasScene.value = false;
 }
 
-watch([battle, motionEnabled, live.entranceStartedAt], ([state, motion, startedAt]) => {
-  try { scene?.update(state, motion, startedAt); } catch { releaseScene(); }
+watch([battle, motionEnabled, live.entranceStartedAt, livePose], ([state, motion, startedAt, cue]) => {
+  try { scene?.update(state, motion, startedAt, cue); } catch { releaseScene(); }
 });
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
@@ -450,7 +506,7 @@ onMounted(async () => {
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
-    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value);
+    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
     hasScene.value = true;
@@ -459,6 +515,7 @@ onMounted(async () => {
 watch(sconcesExtinguished, value => scene?.setSconcesExtinguished(value));
 onBeforeUnmount(() => {
   alive = false;
+  stopSvgFrames();
   observer?.disconnect();
   menuObserver?.disconnect();
   releaseScene();
@@ -510,12 +567,12 @@ onBeforeUnmount(() => {
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
         <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
-            'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp, lunging: livePose?.actor === fighter.id && ['strike', 'enemy'].includes(livePose.action),
-            'live-recoiling': liveDamageTargets.includes(fighter.id),
-            arriving: entering && fighter.hp,
-            gesturing: livePose?.actor === fighter.id && ['cover', 'interrupt'].includes(livePose.action) }]"
+            'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
+            'pose-active': livePose?.actor === fighter.id && !!svgPose?.pose && fighter.hp,
+            'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
+            arriving: entering && fighter.hp }]"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%`,
-            '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
+            ...spriteMotion(fighter), '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
           :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
           <template v-if="profileDesigns[fighter.figure]">
@@ -533,6 +590,9 @@ onBeforeUnmount(() => {
           </template>
         </svg>
       </template>
+      <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
+        v-bind="interposeTrace" :animated="motionEnabled" />
+      <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled" />
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -856,17 +916,15 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
 .side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 2.8s ease-in-out infinite }
 .side-battle:not(.still) .silhouette:not(.fallen) .joint-gesture { animation: joint-sway 2.4s ease-in-out infinite }
-.side-battle:not(.still) .silhouette:not(.fallen):is(.lunging,.gesturing) .joint-gesture { animation: swing 480ms ease-in-out both }
-.side-battle:not(.still) .silhouette.lunging .joint-front { animation:step-leg 480ms ease-in-out both }
-.side-battle:not(.still) .silhouette.lunging .joint-rear { animation:step-leg 480ms ease-in-out reverse both }
-.side-battle:not(.still) .silhouette.lunging { animation:lunge 480ms ease-in-out both }
+.side-battle:not(.still) .silhouette.pose-active { rotate: var(--pose-tilt); }
+.side-battle:not(.still) .silhouette:is(.pose-active,.pose-interposing) :is(.joint-gesture,.joint-cloth) { animation: none; }
+.side-battle:not(.still) .silhouette.pose-active .joint-gesture { rotate: var(--pose-gesture); translate: var(--pose-hand) 0; }
+.side-battle:not(.still) .silhouette.pose-active .joint-front { rotate: var(--pose-front); }
+.side-battle:not(.still) .silhouette.pose-active .joint-rear { rotate: var(--pose-rear); }
+.side-battle:not(.still) .silhouette.pose-active .joint-cloth { rotate: var(--pose-cloth); }
+.side-battle:not(.still) .silhouette.pose-interposing:not(.fallen) .joint-gesture { rotate: calc(var(--direction) * -19deg); }
 @keyframes cloth-sway { 0%,100% { rotate:-2.7deg } 50% { rotate:2.7deg } }
-.side-battle:not(.still) .silhouette.live-recoiling:not(.lunging) { animation:live-recoil 210ms ease-out both }
-@keyframes live-recoil { 0% { translate:calc(var(--direction)*-11px) 0 } 100% { translate:0 0 } }
 @keyframes joint-sway { 0%,100% { rotate:-3.5deg } 50% { rotate:3.5deg } }
-@keyframes swing { 0%,100% { rotate:0deg } 20% { rotate:calc(var(--direction)*13deg) } 49%,59% { rotate:calc(var(--direction)*-26deg) } }
-@keyframes step-leg { 0%,100% { rotate:0deg } 26% { rotate:-12deg } 71% { rotate:10deg } }
-@keyframes lunge { 0%,100% { translate:0 0 } 18% { translate:calc(var(--direction)*-7px) 0 } 50%,62% { translate:calc(var(--direction)*43px) 0 } }
 .stage-target,.stage-inspect { position:absolute; z-index:2; transform:translateX(-50%); min-width:38px; min-height:38px; padding:0 }
 .stage-target {
   --zone:#ffd0d0; --wash:#ea5961; cursor:crosshair; border:1px dashed var(--zone); border-radius:44% 44% 34% 34%;

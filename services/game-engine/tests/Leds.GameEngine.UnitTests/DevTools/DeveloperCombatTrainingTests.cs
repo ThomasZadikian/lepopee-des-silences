@@ -1,0 +1,94 @@
+using FluentAssertions;
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Combats.Resolution;
+using Microsoft.Extensions.Logging.Abstractions;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Players.Ports;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Runs;
+using Leds.SharedBuildingBlocks.Time;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.DevTools;
+
+public sealed class DeveloperCombatTrainingTests
+{
+    private static readonly Guid PlayerId = Guid.Parse("a4da7550-5134-4bd1-a605-5a0b7bc72036");
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("melee", 3, true, true, "visual:sword")]
+    [InlineData("ranged", 1, true, false, "visual:bow")]
+    [InlineData("magic", 1, false, false, "visual:staff")]
+    [InlineData("area", 1, false, false, "visual:sword")]
+    public void StartsBareOwnedPorteurInAPlayableIsolatedFixture(
+        string scenario, int enemyCount, bool intercepts, bool ripostes, string visualTag)
+    {
+        var selected = OwnedPorteur();
+        var run = DeveloperCombatTraining.Create(PlayerId, "Compte d’essai", selected, scenario, Now);
+
+        DeveloperCombatTraining.IsTraining(run).Should().BeTrue();
+        run.Mode.Should().Be(RunMode.DeveloperCombatTraining);
+        run.PlayerId.Should().Be(PlayerId);
+        run.RunItems.Should().BeEmpty();
+        run.PendingRewardOfferId.Should().BeNull();
+        run.PlayerSnapshot!.Characters.Count.Should().Be(2);
+        run.PlayerSnapshot.Characters.First().CharacterId.Should().Be(selected.CharacterId);
+        run.PlayerSnapshot.Characters.SelectMany(character => character.EquippedItemKeys).Should().BeEmpty();
+        run.PlayerSnapshot.Characters.SelectMany(character => character.EquipmentLoadout).Should().BeEmpty();
+
+        var combat = run.RequireActiveTacticalCombat();
+        combat.Enemies.Should().HaveCount(enemyCount);
+        var porteur = combat.CounterGuardPorteur!;
+        combat.ActiveCombatantId.Should().Be(porteur.Id.Value);
+        var companion = combat.Allies.Single(ally => ally != porteur);
+        companion.CurrentVitality.Should().BeLessThan(companion.MaxVitality);
+        combat.Enemies.First().Skills.Single().Tags.Should().Contain(visualTag);
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+        var results = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        results.Events.Should().Contain(eventDto => eventDto.TargetId == companion.Id.Value);
+        (results.Events.Any(action => action.AllyRedirects?.Any(redirect => redirect.Kind == "CounterGuard") == true))
+            .Should().Be(intercepts);
+        results.Events.Any(action => action.SkillKey == TacticalCombat.CounterGuardRiposteKey).Should().Be(ripostes);
+    }
+
+    [Theory]
+    [InlineData(true, RunOutcome.Success)]
+    [InlineData(false, RunOutcome.Defeat)]
+    public async Task VerdictDoesNotGrantRewardsOrPublishProgression(bool victory, RunOutcome expectedOutcome)
+    {
+        var run = DeveloperCombatTraining.Create(PlayerId, "Compte d’essai", OwnedPorteur(), "melee", Now);
+        var combat = run.RequireActiveTacticalCombat();
+        foreach (var combatant in victory ? combat.Enemies : combat.Allies)
+            combatant.ApplyVitalityDamage(combatant.CurrentVitality);
+        if (victory)
+            combat.CompleteIfAllEnemiesDefeated();
+        else
+            combat.FailIfAllAlliesDefeated();
+
+        var playerGateway = new Mock<IPlayerProfileGateway>(MockBehavior.Strict);
+        var outbox = new Mock<IOutboxWriter>(MockBehavior.Strict);
+        var resolution = new CombatResolutionService(null!, null!, playerGateway.Object, outbox.Object,
+            NullLogger<CombatResolutionService>.Instance);
+
+        (await resolution.ApplyOutcomeAsync(run, combat, Now)).Should().BeNull();
+        run.Status.Should().Be(RunStatus.Resolved);
+        run.Outcome.Should().Be(expectedOutcome);
+        run.PendingRewardOfferId.Should().BeNull();
+        run.RunItems.Should().BeEmpty();
+        run.GroundItems.Should().BeEmpty();
+        playerGateway.VerifyNoOtherCalls();
+        outbox.VerifyNoOtherCalls();
+    }
+
+    private static PlayerRunSnapshotCharacter OwnedPorteur() => new(
+        Guid.NewGuid(), "character.player.self", "Porteur d’essai",
+        new PlayerRunSnapshotCharacterStats(200, 99, 99, 0, 99, 99, 99, 0, 0), [],
+        EquippedItemKeys: ["ignored.legacy.weapon"]);
+}

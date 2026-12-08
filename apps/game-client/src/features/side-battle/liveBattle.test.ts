@@ -347,9 +347,9 @@ describe('adaptateur du combat de profil en jeu', () => {
     after.activeCombatantId = 'ally2';
     vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after, [
       event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard', skillName: 'Contre-garde', targetId: 'ally1' }),
-      event({ targetId: 'ally2', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard' }],
+      event({ targetId: 'ally2', visual: 'sword', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard' }],
         impacts: [{ combatantId: 'ally1', vitalityDelta: 3, defeated: false, missed: false }] }),
-      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.riposte', skillName: 'Riposte', targetId: 'e1',
+      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.riposte', skillName: 'Riposte', visual: 'riposte', targetId: 'e1',
         impacts: [{ combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false }] }),
     ]));
     store.setCombat(before);
@@ -358,12 +358,21 @@ describe('adaptateur du combat de profil en jeu', () => {
 
     await vi.advanceTimersByTimeAsync(260 + 600 + 650);
     expect(ui.enemyPreview.value).toMatchObject({ phase: 'locked', targetId: 'ally2' });
-    await vi.advanceTimersByTimeAsync(900 + 260);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(ui.poseCue.value).toMatchObject({
+      actor: 'e1', target: 'ally1', motion: 'sword', interpose: { protectorId: 'ally1', protectedId: 'ally2' },
+    });
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(260);
     expect(ui.impactFeedback.value?.targets).toEqual([{ targetId: 'ally1', labels: [
       { kind: 'status', text: 'Interception' }, { kind: 'damage', text: '−3 PV' },
     ] }]);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally2')?.hp).toBe(10);
-    await vi.advanceTimersByTimeAsync(700 + 260);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(ui.poseCue.value).toMatchObject({
+      actor: 'ally1', target: 'e1', motion: 'riposte', interpose: { protectorId: 'ally1', protectedId: 'ally2' },
+    });
+    await vi.advanceTimersByTimeAsync(260);
     expect(ui.impactFeedback.value).toMatchObject({ actorId: 'ally1', label: 'Riposte', targets: [{ targetId: 'e1' }] });
     expect(ui.journal.value.map(entry => entry.action)).toEqual(['Contre-garde', 'Griffe', 'Riposte']);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');

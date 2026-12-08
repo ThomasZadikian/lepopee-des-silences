@@ -425,10 +425,16 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         return;
       }
       replay.value = before;
+      let interposed: { protectorId: string; protectedId: string } | undefined;
       for (const [index, event] of batch.events.entries()) {
         const previous = replay.value;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
+        const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
+        const isRiposte = event.skillKey === counterGuardRiposteKey;
+        const interpose = redirect ? { protectorId: redirect.protectorId, protectedId: redirect.protectedId }
+          : isRiposte ? interposed : undefined;
+        interposed = undefined;
         const impacts = describeImpacts(event);
         // Full-health regeneration and expiry still update the badge, but are
         // not an attack beat or a separate zero-impact line in the journal.
@@ -449,7 +455,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
         // Publish this identity once to start the pose, then keep it through impact.
         // A new identity would look like a second swing to the renderer.
-        const played: NonNullable<Battle['last']> = { actor: actor.id, target, action, message: actionText };
+        const motion = event.visual ?? (isRiposte ? 'riposte' : undefined);
+        const played: NonNullable<Battle['last']> = {
+          actor: actor.id, target, action, message: actionText,
+          ...(motion && { motion }), ...(interpose && { interpose }),
+        };
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick';
         const options = event.kind === 'Skill'
           ? [...[...new Set((event.options ?? []).filter(option => option && option !== label))].slice(0, 2), label]
@@ -522,7 +532,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(dwellMs);
           if (cancelled) return;
         }
-        enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = null;
+        enemyPreview.value = impactFeedback.value = supportCue.value = null;
+        if (counterFollows && interpose) interposed = interpose;
+        else poseCue.value = null;
         if (impacts.length && !counterFollows && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.
           await nextTick();

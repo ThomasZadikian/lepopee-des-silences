@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -40,6 +41,9 @@ public sealed class GetCurrentTacticalCombatQueryHandler
 
         var combat = run.ActiveTacticalCombat;
         var snapshot = TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat));
+        if (DeveloperCombatTraining.IsTraining(run))
+            return snapshot;
+
         var keys = combat.Allies.Concat(combat.Enemies).SelectMany(unit => unit.Skills)
             .Select(skill => skill.Key).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (keys.Length == 0)
