@@ -15,7 +15,8 @@ public static class DeveloperCombatTraining
     private const string SeedPrefix = "developer-combat-training-v1:";
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
         "talent-interposition", "talent-designation", "talent-repli", "talents-first-row",
-        "talent-elan", "talent-riposte-differee", "talent-protection-arriere"];
+        "talent-elan", "talent-riposte-differee", "talent-protection-arriere",
+        "talent-bond", "talent-double-riposte", "talent-partage"];
 
     private static readonly EmotionalAffinityMatrixSnapshot TrainingAffinities = EmotionalAffinityMatrixSnapshot.Create(
         "developer-combat-training-neutral-v1",
@@ -67,13 +68,16 @@ public static class DeveloperCombatTraining
             "talent-elan" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan,
             "talent-riposte-differee" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte,
             "talent-protection-arriere" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection,
+            "talent-bond" => CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike,
+            "talent-double-riposte" => CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte,
+            "talent-partage" => CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection,
             "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
             _ => CounterGuardTalents.None,
         };
         var enemies = CreateEnemies(scenario)
-            .Select((enemy, index) => (enemy, new SideBattlePosition(SideBattleRank.Front, index))).ToArray();
+            .Select((enemy, index) => (enemy, new SideBattlePosition(scenario == "talent-bond" ? SideBattleRank.Back : SideBattleRank.Front, index))).ToArray();
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
-            [(porteur, new SideBattlePosition(SideBattleRank.Front, 0)),
+            [(porteur, new SideBattlePosition(scenario == "talent-bond" ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
              (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))],
             enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu, emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
         run.StartTacticalCombat(combat);
@@ -91,14 +95,14 @@ public static class DeveloperCombatTraining
     private static Combatant[] CreateEnemies(string scenario) => scenario switch
     {
         "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row"
-            or "talent-elan" or "talent-protection-arriere" =>
+            or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" =>
         [
             Enemy("instructor", "Maître d’armes", 16,
                 CombatantSkill.Create("skill.training.instructor", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
                     0, 0, basePower: 42, tags: ["melee", "visual:sword"], category: "Physical",
                     tacticalRange: 1, emotionalRegister: "Neutral"), vitality: 200),
         ],
-        "talent-riposte-differee" =>
+        "talent-riposte-differee" or "talent-double-riposte" =>
         [
             // Keep the intended ally wounded but alive after his second hit,
             // even after the Porteur has had a chance to counter the first one.

@@ -236,7 +236,8 @@ public static class TacticalCombatPersistenceMapper
     {
         var marker = keys.FirstOrDefault(key => key.StartsWith(CounterGuardTalentsPrefix, StringComparison.Ordinal));
         var all = CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat
-            | CounterGuardTalents.Elan | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.RearProtection;
+            | CounterGuardTalents.Elan | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.RearProtection
+            | CounterGuardTalents.LeapingStrike | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.SharedProtection;
         return marker is not null && int.TryParse(marker[CounterGuardTalentsPrefix.Length..], out var value)
             && (value & ~(int)all) == 0 ? (CounterGuardTalents)value : CounterGuardTalents.None;
     }

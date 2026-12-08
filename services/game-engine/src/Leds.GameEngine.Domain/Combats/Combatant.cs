@@ -315,6 +315,8 @@ public sealed class Combatant
     public int EffectiveCriticalChanceBonusPercent
         => CriticalChanceBonusPercent + EffectiveStat(CombatStat.CriticalChanceBonus, 0);
 
+    public int EffectivePhysicalDamageTakenPercent => Math.Max(0, EffectiveStat(CombatStat.PhysicalDamageTakenPercent, 0));
+
     /// <summary>
     /// Percentage points subtracted from a skill's mana/charge cost at cast time — e.g.
     /// Mina's "Protection de Him'Lit" (-5%, permanent). See CombatSkillEffectResolver.
@@ -832,12 +834,22 @@ public sealed class Combatant
     public int PeekStatusPerTickAmount(CombatStatusEffect effect)
     {
         var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
-        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount) : amount;
+        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount, effect) : amount;
     }
 
-    private int ApplyPeriodicDamageReduction(int amount) => DotDamageReductionPercent > 0
-        ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
-        : amount;
+    private int ApplyPeriodicDamageReduction(
+        int amount, CombatStatusEffect effect, decimal incomingDamageMultiplier = 1m)
+    {
+        var reduced = DotDamageReductionPercent > 0
+            ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
+            : amount;
+        var physicalStacks = EffectivePhysicalDamageTakenPercent > 0
+            ? effect.StackOrigins.Count(origin => origin.IsPhysical) : 0;
+        var exposure = physicalStacks > 0
+            ? 1m + EffectivePhysicalDamageTakenPercent * ((decimal)physicalStacks / effect.Stacks) / 100m : 1m;
+        var multiplier = incomingDamageMultiplier * exposure;
+        return multiplier == 1m ? reduced : (int)Math.Round(reduced * multiplier, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>
     /// Advances all durable effects to <paramref name="currentTick"/>: applies any due
@@ -859,9 +871,7 @@ public sealed class Combatant
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
-                        var reduced = ApplyPeriodicDamageReduction(amount);
-                        if (incomingDamageMultiplier != 1m)
-                            reduced = (int)Math.Round(reduced * incomingDamageMultiplier, MidpointRounding.AwayFromZero);
+                        var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
                         if (reduced > 0)

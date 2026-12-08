@@ -79,9 +79,11 @@ describe('DeveloperIslandPage', () => {
     await wrapper.get('[data-island-page=talents]').trigger('click');
     expect(wrapper.get('h1').text()).toBe('Talents du Porteur');
     expect(wrapper.find('select').exists()).toBe(false);
-    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(6);
+    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(9);
     expect(wrapper.findAll('[aria-label="Talents de la ligne 2"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
       .toEqual(['talent-elan', 'talent-riposte-differee', 'talent-protection-arriere']);
+    expect(wrapper.findAll('[aria-label="Talents de la ligne 3"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
+      .toEqual(['talent-bond', 'talent-double-riposte', 'talent-partage']);
     await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
     expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
@@ -139,6 +141,26 @@ describe('DeveloperIslandPage', () => {
     expect(second.attributes('aria-pressed')).toBe('true');
     expect(first.attributes('aria-pressed')).toBe('true');
     expect(wrapper.get('[data-talent-preset=all]').attributes('aria-pressed')).toBe('false');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+  });
+
+  it.each([
+    ['talent-bond', 'talent-elan', 'talent-interposition'],
+    ['talent-double-riposte', 'talent-riposte-differee', 'talent-designation'],
+    ['talent-partage', 'talent-protection-arriere', 'talent-repli'],
+  ])('starts the %s trial with both branch prerequisites', async (scenario, previous, first) => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    const third = wrapper.get(`[data-talent-node=${scenario}]`);
+    await wrapper.get(`[data-talent-help=${scenario}]`).trigger('click');
+    expect(third.attributes('aria-pressed')).toBe('false');
+    await third.trigger('click');
+    expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(button => button.attributes('data-talent-node')))
+      .toEqual([first, previous, scenario]);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
   });

@@ -115,9 +115,11 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number, o
 }
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
-  const pose = actionPose(action?.action ?? 'pass', progress, motionForCue(action));
+  const motion = motionForCue(action);
+  const pose = actionPose(action?.action ?? 'pass', progress, motion);
   const dx = target.x - actor.x, dz = target.z - actor.z;
-  const reach = Math.min(.38, 1.9 / Math.max(1, Math.hypot(dx, dz)));
+  const distance = Math.max(1, Math.hypot(dx, dz));
+  const reach = motion === 'leap' ? Math.max(0, 1 - 1.15 / distance) : Math.min(.38, 1.9 / distance);
   return { x: dx * reach * pose.drive, z: dz * reach * pose.drive,
     tilt: -Math.sign(dx) * pose.lean, recoil: Math.sign(dx) * pose.contact * .24,
     ...pose };

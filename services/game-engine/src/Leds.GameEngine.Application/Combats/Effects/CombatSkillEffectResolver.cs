@@ -27,6 +27,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         DelayedRiposteKey, "Riposte différée", "Damage", "SingleEnemy", "Damage",
         manaCost: 0, chargeCost: 0, basePower: 10, category: "Physical", emotionalRegister: "Neutral");
 
+    private static readonly CombatantSkill SecondRiposte = CombatantSkill.Create(
+        "skill.porteur.counter-guard.second-riposte", "Seconde riposte", "Damage", "SingleEnemy", "Damage",
+        manaCost: 0, chargeCost: 0, basePower: 10, category: "Physical", emotionalRegister: "Neutral");
+
     public CombatSkillEffectResolver(ICombatantTypeProfileProvider? typeProfileProvider = null)
     {
         _typeProfileProvider = typeProfileProvider ?? new EmotionalTypeProfileProvider();
@@ -61,6 +65,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var payment = ConsumeResources(combat, actor, skill);
         if (payment.IsLethal)
             skill = skill.WithPowerMultiplier(1.5);
+        if (combat is TacticalCombat leapBattle && targets.Count == 1
+            && SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, targets.First()))
+            leapBattle.ApplyLeapingStrikeExposure(actor);
 
         // Gates AppliesToActor status effects (e.g. a self-buff on hit) and, per-target,
         // which targets actually receive a Damage skill's attached status effects (DoT,
@@ -150,9 +157,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             if (riposte is { Protector: { IsDefeated: false } porteur } && !actor.IsDefeated)
             {
                 primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
-                var reaction = ResolveReaction(tactical, porteur, actor, CounterGuardRiposte, "CounterGuardRiposte",
+                var reaction = ResolveRipostes(tactical, porteur, actor, CounterGuardRiposte, "CounterGuardRiposte",
                     riposte.Focused ? 1.05m : 1m);
-                followUp.Add(reaction.Event);
+                followUp.AddRange(reaction.Events);
                 logEntries.AddRange(reaction.Log);
             }
             if (delayed is { Count: > 0 })
@@ -162,7 +169,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     if (enemy.IsDefeated || tactical.CounterGuardPorteur is not { IsDefeated: false }) continue;
                     primaryImpacts ??= TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
                     if (ResolveDelayedRiposte(tactical, enemy) is not { } reaction) continue;
-                    followUp.Add(reaction.Event);
+                    followUp.AddRange(reaction.Events);
                     logEntries.AddRange(reaction.Log);
                 }
             }
@@ -172,12 +179,23 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             primaryImpacts, followUp.Count > 0 ? followUp : null);
     }
 
-    internal (TacticalCombatEventDto Event, IReadOnlyList<CombatLogEntryDto> Log)? ResolveDelayedRiposte(
+    internal (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log)? ResolveDelayedRiposte(
         TacticalCombat combat, Combatant enemy)
     {
         if (combat.Status != CombatStatus.Active || combat.CounterGuardPorteur is not { IsDefeated: false } porteur
             || enemy.IsDefeated || !combat.Enemies.Contains(enemy)) return null;
-        return ResolveReaction(combat, porteur, enemy, DelayedRiposte, "CounterGuardDelayedRiposte", .50m);
+        return ResolveRipostes(combat, porteur, enemy, DelayedRiposte, "CounterGuardDelayedRiposte", .50m);
+    }
+
+    private (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log) ResolveRipostes(
+        TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier)
+    {
+        var first = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier);
+        if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || porteur.IsDefeated)
+            return ([first.Event], first.Log);
+
+        var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", .25m);
+        return ([first.Event, second.Event], [.. first.Log, .. second.Log]);
     }
 
     private (TacticalCombatEventDto Event, IReadOnlyList<CombatLogEntryDto> Log) ResolveReaction(
@@ -586,7 +604,9 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             affinityOutcome: spec.AffinityOutcome,
             affinityPriority: spec.AffinityPriority,
             sourceActionName: skill.DisplayName,
-            sourceCasterName: caster.DisplayName));
+            sourceCasterName: caster.DisplayName,
+            sourceIsPhysical: spec.Kind == StatusEffectKind.DamageOverTime
+                && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <returns>The ids of every target actually struck (not missed) by this skill.</returns>
@@ -705,9 +725,14 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             // 25% of its max vitality — checked against vitality as it stood BEFORE
             // this hit lands, symmetric across both sides.
             outcome = ApplyLowVitalityAmplification(combat, target, outcome);
+            var battle = combat as TacticalCombat;
+            var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
             var multiplier = (focused ? .95m : damageMultiplier)
-                * (combat is TacticalCombat battle ? battle.CounterGuardDamageMultiplier(target) : 1m);
-            outcome = outcome with { FinalAmount = ScaleDamage(outcome.FinalAmount, multiplier) };
+                * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
+                * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard);
+            var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
+            var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
+            outcome = outcome with { FinalAmount = targetAmount };
 
             logEntries.Add(CreateLog(
                 "SkillUsed",
@@ -744,9 +769,10 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 && hornCombat.TryConsumeEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger))
             {
                 var reflected = (int)Math.Round(
-                    outcome.FinalAmount * 0.5,
+                    (sharingProtector is null ? outcome.FinalAmount : incoming) * 0.5,
                     MidpointRounding.AwayFromZero);
-                reflected = ScaleDamage(reflected, hornCombat.CounterGuardDamageMultiplier(actor));
+                reflected = ScaleDamage(reflected, hornCombat.CounterGuardDamageMultiplier(actor)
+                    * LeapingStrikeDamageMultiplier(hornCombat, target, skill, actor, allowLeapingStrike: false));
                 if (reflected > 0)
                 {
                     var previousHp = actor.CurrentVitality;
@@ -762,6 +788,13 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                     [actor]));
                 continue;
             }
+
+            var share = sharingProtector is null ? 0
+                : Math.Min(ScaleDamage(incoming, .15m), incoming - targetAmount);
+            if (share > 0 && sharingProtector is not null)
+                ApplySharedProtection(battle!, actor, target, sharingProtector, skill,
+                    ScaleDamage(share, LeapingStrikeDamageMultiplier(combat, actor, skill, sharingProtector, false)),
+                    logEntries, allyRedirects);
 
             target.ApplyDamage(outcome.FinalAmount);
 
@@ -861,6 +894,31 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     private static int ScaleDamage(int amount, decimal multiplier) => multiplier == 1m || amount <= 0
         ? amount : (int)Math.Round(amount * multiplier, MidpointRounding.AwayFromZero);
 
+    private void ApplySharedProtection(TacticalCombat battle, Combatant actor, Combatant target, Combatant protector,
+        CombatantSkill skill, int share, List<CombatLogEntryDto> log, List<AllyRedirectDto> redirects)
+    {
+        var vitality = protector.CurrentVitality;
+        var guard = protector.Guard;
+        protector.ApplyDamage(share);
+        protector.RecordLastAttacker(actor.Id.Value);
+        protector.RecordDamageTaken(share);
+        var lost = vitality - protector.CurrentVitality;
+        var absorbed = guard - protector.Guard;
+        log.Add(CreateLog("SharedProtection",
+            $"Partage des dégâts : {protector.DisplayName} encaisse une part du coup destiné à {target.DisplayName}.",
+            protector, skill, [target, protector]));
+        if (absorbed > 0)
+            log.Add(CreateLog("DamageApplied", $"{protector.DisplayName}'s guard absorbs {absorbed} damage.", actor, skill, [protector]));
+        if (lost > 0)
+            log.Add(CreateLog("DamageApplied", $"{protector.DisplayName} takes {lost} damage.", actor, skill, [protector]));
+        if (!protector.IsDefeated) return;
+
+        battle.RegisterCombatantDefeated();
+        battle.OnCombatantDefeated(protector.Id.Value);
+        log.Add(CreateLog("TargetDefeated", $"{protector.DisplayName} is defeated.", actor, skill, [protector]));
+        TryCastFreeSignatureSkillOnDefeat(battle, protector, log, redirects);
+    }
+
     /// <summary>
     /// "Diapason de l'au-delà" (item.diapason-audela): "lancement gratuit du sort signature"
     /// on the wearer's death. No authored field designates a "signature skill", so the
@@ -959,6 +1017,18 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         return typeProfileProvider.ResolveAttackType(actor, skill);
     }
 
+    private static decimal LeapingStrikeDamageMultiplier(
+        ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant target, bool allowLeapingStrike = true)
+    {
+        if (combat is not TacticalCombat tactical)
+            return 1m;
+        var multiplier = allowLeapingStrike && SideBattleTargeting.IsLeapingStrike(tactical, actor, skill, target)
+            ? .75m : 1m;
+        if (string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase))
+            multiplier *= 1m + target.EffectivePhysicalDamageTakenPercent / 100m;
+        return multiplier;
+    }
+
     internal static TacticalTargetPreviewDto? PreviewTarget(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
     {
@@ -987,14 +1057,19 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
         outcome = ApplyLowVitalityAmplification(combat, target, outcome);
 
-        var amount = ScaleDamage(outcome.FinalAmount, combat.CounterGuardDamageMultiplier(target));
+        var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
+        var amount = ScaleDamage(outcome.FinalAmount, (sharing ? 1m : combat.CounterGuardDamageMultiplier(target))
+            * LeapingStrikeDamageMultiplier(combat, actor, skill, target));
+        if (sharing)
+            amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)
             && !combat.HasConsumedEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger))
             amount = 0;
 
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
-            outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed);
+            outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,
+            IsLeapingStrike: SideBattleTargeting.IsLeapingStrike(combat, actor, skill, target));
     }
 
     private static readonly EmotionalTypeProfileProvider PreviewTypeProfile = new();

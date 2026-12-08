@@ -122,7 +122,8 @@ public sealed class CombatStatusEffect
         DamageEffectiveness? affinityOutcome = null,
         int affinityPriority = 0,
         string? sourceActionName = null,
-        string? sourceCasterName = null)
+        string? sourceCasterName = null,
+        bool sourceIsPhysical = false)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new DomainException("Status effect key is required.");
@@ -158,7 +159,7 @@ public sealed class CombatStatusEffect
             null,
             affinityOutcome,
             affinityPriority,
-            Enumerable.Repeat(new CombatStatusOrigin(sourceCombatantId, sourceActionName, sourceCasterName), stacks).ToArray());
+            Enumerable.Repeat(new CombatStatusOrigin(sourceCombatantId, sourceActionName, sourceCasterName, sourceIsPhysical), stacks).ToArray());
     }
 
     public static CombatStatusEffect Rehydrate(
@@ -272,4 +273,5 @@ public sealed class CombatStatusEffect
 }
 
 /// <summary>Source captured at application, retained independently of the caster's later state.</summary>
-public sealed record CombatStatusOrigin(Guid? CasterId = null, string? ActionName = null, string? CasterName = null);
+public sealed record CombatStatusOrigin(Guid? CasterId = null, string? ActionName = null, string? CasterName = null,
+    bool IsPhysical = false);

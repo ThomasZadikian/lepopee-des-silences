@@ -6,4 +6,6 @@ public sealed record TacticalTargetPreviewDto(
     string Kind,
     int Amount,
     string? Effectiveness = null,
-    int GuardAbsorbed = 0);
+    int GuardAbsorbed = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsLeapingStrike = false);

@@ -132,6 +132,7 @@ public sealed class UseTacticalSkillCommandHandler
 
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
+        var leapingStrike = targets.Count == 1 && SideBattleTargeting.IsLeapingStrike(combat, actor, skill, targets.First());
         var resolution = _effectResolver.Resolve(combat, actor, skill, targets);
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
@@ -146,7 +147,8 @@ public sealed class UseTacticalSkillCommandHandler
             skill.DisplayName,
             target.Value,
             impacts,
-            visual: TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
+            visual: leapingStrike ? TacticalActionVisual.Leap
+                : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
 
         if (combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)

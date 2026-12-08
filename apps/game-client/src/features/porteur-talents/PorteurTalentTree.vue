@@ -29,8 +29,19 @@ const secondRow = [
     prerequisite: 'talent-repli', path: 'M12 3l7 3v5c0 5-7 9-7 9s-7-4-7-9V6l7-3Zm-3 8h6m-5 3h4',
     detail: 'Tant que le Porteur est vivant, tous les alliés vivants placés sur un rang strictement derrière lui subissent 10 % de dégâts en moins. Les alliés sur son rang ou devant lui ne sont pas protégés.' },
 ] as const;
+const thirdRow = [
+  { id: 'talent-bond', name: 'Bond', tone: 'amber', hint: 'Attaque hors de portée à 75 %',
+    prerequisite: 'talent-elan', path: 'M3 19C7 8 12 4 20 9m-5-3 5 3-3 5M3 19h6',
+    detail: 'Lorsqu’il est au Milieu ou à l’Arrière, le Porteur peut utiliser son attaque de base de mêlée contre un ennemi hors de sa portée normale. Il bondit jusqu’à lui, lui inflige 75 % des dégâts normaux, puis reprend son rang. Après le bond, Exposé augmente de 10 % les dégâts physiques directs et périodiques qu’il subit jusqu’à la fin de son prochain tour.' },
+  { id: 'talent-double-riposte', name: 'Double riposte', tone: 'mint', hint: 'Un coup de plus à 25 %',
+    prerequisite: 'talent-riposte-differee', path: 'M4 13l7-7m-2 0h2v3M10 19l9-9m-3 0h3v3',
+    detail: 'Après une riposte de Contre-garde, immédiate ou différée, le Porteur frappe une deuxième fois le même ennemi. Ce coup inflige 25 % des dégâts d’une riposte normale. Il ne se déclenche pas si l’ennemi est déjà K.O. et ne peut pas produire une autre riposte.' },
+  { id: 'talent-partage', name: 'Partage des dégâts', tone: 'violet', hint: '75 % allié · 15 % Porteur · 10 % annulés',
+    prerequisite: 'talent-protection-arriere', path: 'M12 3v6m0 0-7 6m7-6 7 6M5 15v5m14-5v5M3 18l2 2 2-2m10 0 2 2 2-2',
+    detail: 'Lorsqu’un allié sous Protection arrière subit des dégâts physiques directs, il en reçoit 75 %, le Porteur en reçoit 15 % et les 10 % restants sont annulés. Cette répartition remplace la réduction habituelle de Protection arrière pour ce coup. Les autres dégâts conservent la réduction de 10 %.' },
+] as const;
 const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
-const rows = [firstRow, secondRow] as const;
+const rows = [firstRow, secondRow, thirdRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
 const openDetail = ref<Talent['id'] | 'root' | null>(null);
@@ -38,10 +49,19 @@ const selected = computed(() => rows.flat().find(branch => branch.id === model.v
 const all = computed(() => model.value === 'talents-first-row');
 const title = computed(() => all.value ? 'Les trois talents de la ligne 1' : selected.value?.name ?? 'Contre-garde seule');
 
+const included = computed(() => {
+  const ids = new Set<Talent['id']>();
+  if (all.value) firstRow.forEach(talent => ids.add(talent.id));
+  for (let talent: Talent | undefined = selected.value; talent && !ids.has(talent.id);) {
+    ids.add(talent.id);
+    const prerequisite: Talent['id'] | undefined = 'prerequisite' in talent ? talent.prerequisite : undefined;
+    talent = prerequisite ? rows.flat().find(branch => branch.id === prerequisite) : undefined;
+  }
+  return ids;
+});
+
 function isIncluded(talent: Talent) {
-  return model.value === talent.id
-    || (all.value && !('prerequisite' in talent))
-    || (selected.value && 'prerequisite' in selected.value && selected.value.prerequisite === talent.id);
+  return included.value.has(talent.id);
 }
 
 function choose(preset: TalentPreset | null) {
@@ -63,7 +83,7 @@ async function toggleDetail(id: Talent['id'] | 'root') {
 
 <template>
   <div class="talent-atlas">
-    <div class="atlas-map" aria-label="Contre-garde et ses six talents">
+    <div class="atlas-map" aria-label="Contre-garde et ses neuf talents">
       <div class="map-folio" aria-hidden="true">FIG. 01 <span>✦</span> CONTRE-GARDE</div>
       <svg class="map-orbit" viewBox="0 0 360 200" aria-hidden="true">
         <circle v-for="radius in [39, 67, 94, 122]" :key="radius" cx="180" cy="67" :r="radius" />
@@ -111,7 +131,7 @@ async function toggleDetail(id: Talent['id'] | 'root') {
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="selected && 'prerequisite' in selected">Inclut le talent précédent de cette branche.</p>
+        <p v-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>
       <div class="atlas-presets" role="group" aria-label="Configurations rapides">
         <button type="button" :disabled="disabled" :aria-pressed="model === null"

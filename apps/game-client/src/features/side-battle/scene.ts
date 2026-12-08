@@ -9,7 +9,8 @@ import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
-import type { Battle, BattlePose, Fighter } from './battle';
+import { hasRearProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
+import { createRearProtectionOutline } from './rearProtectionOutline';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
@@ -17,6 +18,7 @@ type Rig = {
   root: Group;
   shadow: Mesh;
   mute: (muted: boolean, highlight?: Fighter['side']) => void;
+  setRearProtection: (visible: boolean) => void;
   joints: Partial<Record<Joint, { node: Group; x: number; y: number }>>;
 };
 
@@ -41,6 +43,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   hall?.setCandlesLit(candlesLit);
   const figures = new Map<string, Rig>();
   const tone = createFigureTone();
+  const rearProtection = createRearProtectionOutline();
   let muted = new Set<string>();
   let highlighted: { id: string; side: Fighter['side'] } | null = null;
   const shadowGeometry = new CircleGeometry(.62, 18);
@@ -106,6 +109,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     configureCamera();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
+    rearProtection.resize(width, height);
     project();
     render();
   }
@@ -214,7 +218,11 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     openingAt = motion ? startEntranceAt : null;
     idle = motion && battle.outcome === 'active';
     for (const fighter of fighters) {
-      if (figures.has(fighter.id)) continue;
+      const existing = figures.get(fighter.id);
+      if (existing) {
+        existing.setRearProtection(hasRearProtectionAura(fighter));
+        continue;
+      }
       const { scale } = fighterPosition(fighters, fighter);
       const root = art.figure(fighter.figure);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
@@ -230,7 +238,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       }
       const mute = tone.register(root);
       mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
-      figures.set(fighter.id, { root, shadow, joints: pivots, mute });
+      const setRearProtection = rearProtection.register(root);
+      setRearProtection(hasRearProtectionAura(fighter));
+      figures.set(fighter.id, { root, shadow, joints: pivots, mute, setRearProtection });
     }
     const now = performance.now();
     counterGuard.update(cue, now, motion);
@@ -277,6 +287,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.remove();
     tone.dispose();
+    rearProtection.dispose();
     lights?.dispose();
     hall?.dispose();
     island?.dispose();

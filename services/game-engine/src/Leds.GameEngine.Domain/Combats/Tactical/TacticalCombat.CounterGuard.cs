@@ -13,6 +13,9 @@ public enum CounterGuardTalents
     Elan = 8,
     DelayedRiposte = 16,
     RearProtection = 32,
+    LeapingStrike = 64,
+    DoubleRiposte = 128,
+    SharedProtection = 256,
 }
 
 public sealed partial class TacticalCombat
@@ -50,9 +53,19 @@ public sealed partial class TacticalCombat
             return CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
                 && defender.StatusEffects.Any(effect => effect.Key == CounterGuardElanEffectKey)
                 ? .95m : 1m;
-        return CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && _allies.Contains(defender)
-            && RankOf(defender) > RankOf(porteur) ? .90m : 1m;
+        return IsRearProtected(defender) ? .90m : 1m;
     }
+
+    public bool IsRearProtected(Combatant defender) =>
+        Status == CombatStatus.Active && !defender.IsDefeated
+        && CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && _allies.Contains(defender)
+        && CounterGuardPorteur is { IsDefeated: false } porteur && defender != porteur
+        && RankOf(defender) > RankOf(porteur);
+
+    public Combatant? SharedProtectionFor(Combatant actor, Combatant defender, CombatantSkill skill) =>
+        CounterGuardUpgrades.HasFlag(CounterGuardTalents.SharedProtection) && _enemies.Contains(actor)
+        && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
+        && IsRearProtected(defender) ? CounterGuardPorteur : null;
 
     /// <summary>Consumes the matching window only when the caller has confirmed actual HP loss.</summary>
     public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)

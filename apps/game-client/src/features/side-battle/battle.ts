@@ -18,6 +18,7 @@ export type Fighter = {
   hp: number; maxHp: number;
   rarity?: string | null;
   rank: CombatRank;
+  isRearProtected?: boolean;
   slot?: number;
   mana?: number; maxMana?: number; guard?: number; charge?: number;
   attackRegister?: EmotionalRegisterCode;
@@ -37,4 +38,8 @@ export type Battle = {
 export function currentActor(battle: Battle): Fighter | null {
   const candidate = battle.fighters[battle.cursor];
   return battle.outcome === 'active' && candidate && candidate.hp > 0 ? candidate : null;
+}
+
+export function hasRearProtectionAura(fighter: Fighter): boolean {
+  return fighter.side === 'ally' && fighter.hp > 0 && fighter.isRearProtected === true;
 }

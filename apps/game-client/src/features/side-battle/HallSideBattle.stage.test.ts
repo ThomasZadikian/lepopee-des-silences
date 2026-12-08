@@ -98,6 +98,32 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('shows a static green protection outline only on living allies marked by the simulation', async () => {
+    const {view, battle} = sceneFixture();
+    const original = battle.value.fighters;
+    const update = (hp: number, protectedByPorteur: boolean) => {
+      battle.value = { ...battle.value, fighters: original.map(fighter => {
+        if (fighter.id === 'guardian') return { ...fighter, hp, isRearProtected: protectedByPorteur };
+        if (fighter.id === 'watcher') return { ...fighter, isRearProtected: true };
+        return fighter;
+      }) };
+    };
+    update(10, true);
+    await flushPromises();
+    expect(view.get('.side-battle').classes()).toContain('still');
+    expect(view.get('.silhouette.guardian').attributes('data-rear-protected')).toBe('true');
+    expect(view.get('[data-fighter-id=guardian] .rear-protection-label').text()).toContain('Protection arrière');
+    expect(view.find('.silhouette.watcher[data-rear-protected]').exists()).toBe(false);
+    update(0, true);
+    await flushPromises();
+    expect(view.find('.silhouette[data-rear-protected]').exists()).toBe(false);
+    expect(view.find('.rear-protection-label').exists()).toBe(false);
+    update(10, false);
+    await flushPromises();
+    expect(view.find('.rear-protection-label').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('does not render a turn menu for a KO actor and offers only initiative handoff', async () => {
     const {view, battle, koHandoff} = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map((fighter, i) => i === 0 ? { ...fighter, hp: 0 } : fighter) };

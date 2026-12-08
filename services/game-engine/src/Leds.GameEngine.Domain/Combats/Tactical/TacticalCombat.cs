@@ -245,6 +245,7 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             _counterGuardDelayedWindows.Clear();
             defeated.RemoveStatusEffect(CounterGuardElanEffectKey);
+            defeated.RemoveStatusEffect(LeapingStrikeExposureKey);
         }
         else
             _counterGuardDelayedWindows.RemoveAll(window => window.ProtectedId == combatantId);
@@ -321,7 +322,10 @@ public sealed partial class TacticalCombat : ICombatContext
             var completed = RequireCombatant(completedId);
             completed.AdvanceEmotionalAffinityModifiers();
             if (completed == CounterGuardPorteur)
+            {
                 ExpireCounterGuardElan(completed);
+                ExpireLeapingStrikeExposure(completed);
+            }
         }
 
         if (ActiveCombatantId is { } defeatedId && IsDefeated(defeatedId))

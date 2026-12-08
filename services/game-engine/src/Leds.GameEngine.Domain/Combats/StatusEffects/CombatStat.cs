@@ -43,5 +43,6 @@ public enum CombatStat
     // SkillCostReductionPercent's percentage reduction — see
     // Combatant.EffectiveFlatManaCostBonus / CombatSkillEffectResolver.ConsumeResources.
     // "Loi du Silence Dû" (law.silence-du) is its only source today.
-    FlatManaCostBonus
+    FlatManaCostBonus,
+    PhysicalDamageTakenPercent
 }

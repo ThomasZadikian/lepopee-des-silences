@@ -40,7 +40,19 @@ Le **?** en haut de chaque case ouvre les règles dans cette case sans changer l
 | Centre · **Riposte différée** | Après une interception, au **round qui suit celle-ci**, le premier dégât qui enlève des PV à cet allié déclenche une riposte à **50 %** contre l’ennemi vivant qui l’a causé. Cela comprend les attaques directes, les dégâts sur la durée attribuables à un ennemi et les renvois attribuables à un ennemi. Un coup entièrement absorbé, un dégât sans ennemi vivant responsable ou un dégât du même round ne consomme pas la réaction. Le Porteur doit être vivant ; cette réaction ne dépense pas d’action et ne s’enchaîne pas. |
 | Droite · **Protection arrière** | Tant que le Porteur est debout, les alliés vivants placés sur un rang strictement plus en arrière que le sien subissent **10 %** de dégâts en moins. Même rang, devant lui ou Porteur K.O. : pas de réduction. Les deux réductions de placement s’appliquent avant la garde, y compris sur les dégâts périodiques. |
 
-L’atelier permet de tester les branches sans matériel ni progression permanente. La campagne et les rangées suivantes ne changent pas.
+Une fine aura verte identifie chaque allié actuellement couvert par **Protection arrière**. Elle suit les changements de rang et disparaît si le Porteur ou l’allié est K.O.
+
+## Troisième ligne
+
+Chaque talent d’essai inclut les deux talents au-dessus de lui. Ces passifs n’ajoutent aucun bouton au menu de combat.
+
+| Nœud | Effet |
+| --- | --- |
+| Gauche · **Bond** | Une attaque de base au corps à corps du Porteur depuis le Milieu ou l’Arrière peut viser un ennemi vivant hors de portée. Il saute vers cet ennemi, frappe à **75 %** de la puissance normale et retrouve sa place sans changer de rang. Dès qu’il bondit, même s’il rate, il devient **Exposé** : **+10 % de dégâts physiques subis**, directs ou périodiques, jusqu’à la fin de sa prochaine activation. |
+| Centre · **Double riposte** | Après une riposte immédiate ou différée, si le Porteur et sa cible sont encore debout, le Porteur tente une seconde frappe à **25 %** des dégâts d’une riposte normale. C’est un impact séparé, sans nouvelle action ni autre riposte en chaîne. |
+| Droite · **Partage des dégâts** | Sur une attaque adverse physique directe contre un allié situé strictement derrière le Porteur, l’allié reçoit **75 %** des dégâts, le Porteur **15 %**, et **10 %** sont annulés. Les parts sont calculées avant la garde de chacun. Ce partage remplace la réduction de Protection arrière sur ce coup : pas de deuxième réduction de 10 %. Il inclut les coups physiques à distance et de zone, mais pas les dégâts magiques ou périodiques, qui conservent la Protection arrière habituelle. Si le coup a été entièrement détourné par Contre-garde ou la Gardienne, on applique le partage seulement au destinataire effectif s’il est couvert. |
+
+L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue et aucun autre rang n’est ajouté.
 
 ## Acceptation
 

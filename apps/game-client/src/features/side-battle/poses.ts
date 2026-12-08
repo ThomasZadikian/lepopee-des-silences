@@ -168,7 +168,7 @@ export function idlePose(id: string, seconds: number) {
 
 // Pose profiles describe silhouette motion, not reach, timing or damage rules.
 export const combatMotionKinds = ['fist', 'claw', 'sword', 'dagger', 'spear', 'greatsword', 'bow',
-  'crossbow', 'staff', 'hammer', 'grimoire', 'guard', 'riposte', 'magic', 'generic'] as const satisfies readonly CombatMotion[];
+  'crossbow', 'staff', 'hammer', 'grimoire', 'guard', 'riposte', 'leap', 'magic', 'generic'] as const satisfies readonly CombatMotion[];
 type Profile = {
   thrust: number; sweep: number; hand: number; lift: number; tilt: number;
   contact: number; timing?: readonly Key[];
@@ -178,6 +178,8 @@ const heavy = [[0, 0], [.16, -.26], [.34, -.85], [.54, 1], [.67, .92], [.88, .22
 const clawSweep = [[0, 0], [.13, -.33], [.45, .90], [.56, -.41], [.73, .78], [.88, .12], [1, 0]] as const;
 const flick = [[0, 0], [.18, -.35], [.37, .82], [.46, -.2], [.58, .97], [.72, .19], [1, 0]] as const;
 const draw = [[0, 0], [.13, -.21], [.41, -.92], [.51, .79], [.61, .22], [.94, .04], [1, 0]] as const;
+const leapStep = [[0, 0], [.12, -.018], [.33, .6], [.51, 1], [.63, .99], [.83, .34], [1, 0]] as const;
+const leapLift = [[0, 0], [.12, 0], [.35, 1.6], [.53, .13], [.63, .04], [.81, .97], [1, 0]] as const;
 const brace = [[0, 0], [.17, .18], [.38, .92], [.68, 1], [.87, .36], [1, 0]] as const;
 const profiles: Record<CombatMotion, Profile> = {
   fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
@@ -193,6 +195,7 @@ const profiles: Record<CombatMotion, Profile> = {
   grimoire:   { thrust: 0, sweep: .77, hand: .09, lift: .16, tilt: .04, contact: .33, timing: brace },
   guard:      { thrust: 0, sweep: -.68, hand: -.09, lift: .035, tilt: -.18, contact: 0, timing: brace },
   riposte:    { thrust: 1.19, sweep: .78, hand: .28, lift: .19, tilt: .26, contact: 1.06, timing: snap },
+  leap:       { thrust: 1, sweep: 1.12, hand: .23, lift: 0, tilt: .21, contact: 1.12, timing: snap },
   magic:      { thrust: .04, sweep: .88, hand: .17, lift: .12, tilt: .06, contact: .54, timing: draw },
   generic:    { thrust: 1, sweep: 1, hand: .08, lift: .06, tilt: .16, contact: 1 },
 };
@@ -208,12 +211,12 @@ export function actionPose(kind: BattleAction, progress: number, motion?: Combat
   const hits = kind === 'strike' || kind === 'enemy';
   const usesGesture = hits || kind === 'cover' || kind === 'interrupt';
   const profile = motion && Object.hasOwn(profiles, motion) ? profiles[motion] : profiles.generic;
-  const drive = hits ? sample(step, progress) * profile.thrust : 0;
+  const drive = hits ? sample(motion === 'leap' ? leapStep : step, progress) * profile.thrust : 0;
   const swing = usesGesture ? sample(profile.timing ?? gesture, progress) * profile.sweep : 0;
   const weight = Math.abs(swing);
   return { drive, swing, contact: hits ? sample(contact, progress) * profile.contact : 0,
     hand: usesGesture ? Math.max(0, sample(profile.timing ?? gesture, progress)) * profile.hand : 0,
-    lift: usesGesture ? weight * profile.lift : 0,
+    lift: motion === 'leap' && hits ? sample(leapLift, progress) : usesGesture ? weight * profile.lift : 0,
     lean: usesGesture ? swing * profile.tilt : 0,
     front: hits ? profile.thrust * sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
     rear: hits ? profile.thrust * sample([[0, 0], [.21, .075], [.51, .21], [.72, -.14], [1, 0]], progress) : 0 };

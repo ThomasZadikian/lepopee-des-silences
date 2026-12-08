@@ -8,6 +8,7 @@ namespace Leds.GameEngine.Application.Combats.Tactical;
 public static class TacticalActionVisual
 {
     public const string Guard = "guard";
+    public const string Leap = "leap";
     public const string Riposte = "riposte";
     private const string Fist = "fist";
     private const string Magic = "magic";

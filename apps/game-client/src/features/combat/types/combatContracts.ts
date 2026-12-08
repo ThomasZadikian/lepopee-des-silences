@@ -25,6 +25,7 @@ export type TacticalAreaShape = 'Single' | 'Cross' | 'Diamond' | 'Map';
 /** Projection du moteur pour une cible légale, sans jet de touche ni de critique. */
 export type TacticalTargetPreviewDto = {
   targetId: string;
+  isLeapingStrike?: boolean;
   kind: 'Damage' | 'Heal';
   amount: number;
   effectiveness?: 'Weak' | 'Resistant' | 'Immune' | null;
@@ -187,6 +188,8 @@ export type TacticalCombatantRuntimeDto = {
   rank: SideCombatRank;
   slot: number;
   hasActed: boolean;
+  /** True only when this combatant currently benefits from Rear Protection. */
+  isRearProtected?: boolean;
   /** Remaining owner activations before each skill can be used again. */
   skillCooldowns: Record<string, number>;
 };
@@ -282,7 +285,7 @@ export type TacticalImpactDto = {
  */
 /** Presentation only; the engine's declared attack profile never changes the damage rules. */
 export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
-  | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'magic' | 'generic';
+  | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic';
 
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';

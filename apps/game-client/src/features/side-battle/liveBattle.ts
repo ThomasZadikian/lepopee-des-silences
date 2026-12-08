@@ -14,7 +14,7 @@ import type {
 import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
-import { asCombatRank, rankLabels } from './ranks';
+import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { actionDuration, castLeadMs, entranceDuration } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
@@ -63,6 +63,7 @@ const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
 const impactGapMs = 160;
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
+const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
 const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
 const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';
 
@@ -110,6 +111,8 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
   if (key === 'skill.porteur.counter-guard') return counterGuardDescription;
+  if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de sa prochaine activation.';
+  if (key === secondRiposteKey) return 'Après une riposte, le Porteur frappe une seconde fois la même cible à 25 % des dégâts normaux si elle est encore en vie.';
   if (key === delayedRiposteKey) return 'Après une interception, riposte à 50 % au premier ennemi qui blesse l’allié protégé au round suivant.';
   if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant.';
   const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
@@ -240,6 +243,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side),
         rarity: entity.rarity,
         rank: unit.rank,
+        isRearProtected: unit.isRearProtected,
         slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
         mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
@@ -322,6 +326,20 @@ function redirectRank(event: TacticalCombatEventDto, id: string) {
     .find(change => change.combatantId === id);
 }
 
+// During playback, apply the server's aura policy to the replayed ranks and HP,
+// not the final turn's positions while an earlier movement is still animating.
+function withReplayedRearProtection(fighters: Fighter[], combat: TacticalCombatRuntimeDto) {
+  if (!combat.counterGuard?.rearProtection) return fighters;
+  const porteur = fighters.find(unit => unit.id === combat.counterGuard?.porteurId);
+  const position = asCombatRank(porteur?.rank);
+  return fighters.map(unit => {
+    const rank = asCombatRank(unit.rank);
+    const protectedNow = unit.side === 'ally' && unit.hp > 0 && Boolean(porteur && porteur.hp > 0)
+      && position !== undefined && rank !== undefined && rankDistance(rank) > rankDistance(position);
+    return protectedNow === Boolean(unit.isRearProtected) ? unit : { ...unit, isRearProtected: protectedNow };
+  });
+}
+
 export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
   if (batch.before) return projectCombat(batch.before);
   const end = projectCombat(batch.after);
@@ -342,7 +360,7 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
       return { ...unit, hp: reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions,
         otherEffects: oldOthers ?? unit.otherEffects?.filter(effect => !newEffectKeys.has(effect.key)) };
     }), end.fighters);
-  return { ...end, fighters, round: 1 };
+  return { ...end, fighters: withReplayedRearProtection(fighters, batch.after), round: 1 };
 }
 
 export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto): Snapshot {
@@ -363,7 +381,7 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
   });
   // This is a playback cursor, never a gameplay actor used to decide legality.
   const cursor = fighters.findIndex(unit => unit.id === event.actorId);
-  return { fighters, cursor, round: Math.min(snapshot.round || 1, state.roundNumber) };
+  return { fighters: withReplayedRearProtection(fighters, state), cursor, round: Math.min(snapshot.round || 1, state.roundNumber) };
 }
 
 const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
@@ -463,7 +481,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
-        const isRiposte = event.skillKey === counterGuardRiposteKey;
+        const isRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === secondRiposteKey;
         const interpose = redirect ? { protectorId: redirect.protectorId, protectedId: redirect.protectedId,
           protectedRank: previous.fighters.find(fighter => fighter.id === redirect.protectedId)?.rank }
           : isRiposte ? interposed : undefined;
@@ -556,7 +574,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
         const nextKey = batch.events[index + 1]?.skillKey;
-        const counterFollows = nextKey === counterGuardRiposteKey;
+        const counterFollows = nextKey === counterGuardRiposteKey || nextKey === secondRiposteKey;
         const reactionFollows = counterFollows || nextKey === delayedRiposteKey;
         const dwellMs = event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || motionEnabled() ? actionDuration : 0;

@@ -52,7 +52,19 @@ public static class SideBattleTargeting
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         actor.Side == target.Side
         || !string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
-        || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target));
+        || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
+        || IsLeapingStrike(combat, actor, skill, target);
+
+    /// <summary>Bond extends a single melee basic attack only, never an area or another spell.</summary>
+    public static bool IsLeapingStrike(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
+        combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.LeapingStrike)
+        && combat.CounterGuardPorteur == actor && !actor.IsDefeated
+        && target.Side == CombatantSide.Enemy && !target.IsDefeated
+        && string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+        && TacticalCombat.IsCounterGuardInterceptable(skill)
+        && TacticalCombat.IsCounterGuardMelee(skill)
+        && combat.RankOf(actor) is SideBattleRank.Middle or SideBattleRank.Back
+        && !SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target));
 
     public static IReadOnlyCollection<Combatant> InRankArea(
         TacticalCombat combat, Combatant target, IEnumerable<Combatant> eligible, TacticalAreaShape shape)

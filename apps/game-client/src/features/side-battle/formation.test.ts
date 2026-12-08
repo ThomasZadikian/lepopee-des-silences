@@ -9,6 +9,23 @@ const { fighters } = makeBattleFixture();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
 
 describe('formation du combat de profil', () => {
+  it('moves a Bond animation across the arena in an arc and returns to the original rank', () => {
+    const source = { x: -9, z: 2 };
+    const target = { x: 6, z: -2 };
+    const leap = { actor: 'porteur', target: 'enemy', action: 'strike', message: '', motion: 'leap' } as const;
+    const rising = combatMotion(leap, source, target, .35);
+    expect(rising.lift).toBeGreaterThan(1.3);
+    const landing = combatMotion(leap, source, target, .53);
+    expect(landing.x).toBeGreaterThan(13);
+    expect(landing.z).toBeLessThan(-3);
+    expect(landing.lift).toBeLessThan(.25);
+    expect(combatMotion({ ...leap, motion: 'sword' }, source, target, .53).x).toBeLessThan(2);
+    expect(combatMotion(leap, source, target, 1)).toMatchObject({ x: 0, z: -0, lift: 0 });
+    const home = projectFormation(fighters, aspect);
+    const result = projectActionFrame(fighters, aspect, { ...leap, actor: pilgrim.id, target: watcher.id }, 1);
+    expect(result.points[pilgrim.id]).toEqual(home[pilgrim.id]);
+  });
+
   it('uses the same straight ground lane for any fighter at the same rank', () => {
     for (const rank of combatRanks) {
       const lineup = fighters.map(fighter => ({ ...fighter, rank }));

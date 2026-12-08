@@ -71,6 +71,23 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {
+    const snapshot = state();
+    snapshot.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };
+    snapshot.allies = [unit('ally1', 'Player', 'front', 0), { ...unit('ally2', 'Player', 'middle', 1), isRearProtected: true }];
+    const opening = openingSnapshot({ before: snapshot, after: snapshot, events: [] });
+    const allyIsProtected = (frame: typeof opening) => frame.fighters.find(fighter => fighter.id === 'ally2')?.isRearProtected;
+    expect(allyIsProtected(opening)).toBe(true);
+    const move = event({ kind: 'Move', actorId: 'ally1', previousRank: 'front', rank: 'middle' });
+    const sameRank = settleEvent(opening, move, snapshot);
+    expect(allyIsProtected(sameRank)).toBe(false);
+    const returnToFront = { ...move, previousRank: 'middle' as const, rank: 'front' as const };
+    const again = settleEvent(sameRank, returnToFront, snapshot);
+    expect(allyIsProtected(again)).toBe(true);
+    const ko = event({ targetId: 'ally1', impacts: [{ combatantId: 'ally1', vitalityDelta: 10, defeated: true, missed: false }] });
+    expect(allyIsProtected(settleEvent(again, ko, snapshot))).toBe(false);
+  });
+
   it('cannot issue a normal command for an obsolete active KO slot, but can hand it off', async () => {
     const store = useTacticalCombatStore();
     const before = state();

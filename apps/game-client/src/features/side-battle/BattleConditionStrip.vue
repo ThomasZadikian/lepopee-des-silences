@@ -36,6 +36,7 @@ const statLabels: Record<string, string> = {
   CriticalChanceBonus: 'Chance de critique', DotDurationReduction: 'Réduction de durée des dégâts continus',
   DotDamageBonus: 'Dégâts continus infligés', DotDamageReduction: 'Réduction des dégâts continus reçus',
   HealingBonus: 'Soins prodigués', PhysicalDamageBonus: 'Dégâts physiques',
+  PhysicalDamageTakenPercent: 'Dégâts physiques subis',
   FireDamageBonus: 'Dégâts de feu', SkillCostReductionPercent: 'Coût des sorts', FlatManaCostBonus: 'Coût en mana',
 };
 type ColorRole = 'damage' | 'heal' | 'buff' | 'debuff' | 'state';
@@ -45,8 +46,8 @@ function condition(effect: CombatantStatusEffectDto): { tone: ColorRole; label: 
     case 'HealOverTime': return { tone: 'heal', label: 'Soins continus', glyph: '✚' };
     case 'GuardOverTime': return { tone: 'buff', label: 'Garde continue', glyph: '⬡' };
     case 'StatModifier': {
-      const isCost = effect.stat === 'SkillCostReductionPercent' || effect.stat === 'FlatManaCostBonus';
-      const beneficial = isCost ? effect.magnitude < 0 : effect.magnitude >= 0;
+      const lowerIsBetter = ['SkillCostReductionPercent', 'FlatManaCostBonus', 'PhysicalDamageTakenPercent'].includes(effect.stat);
+      const beneficial = lowerIsBetter ? effect.magnitude < 0 : effect.magnitude >= 0;
       return beneficial ? { tone: 'buff', label: 'Renforcement', glyph: '↑' }
         : { tone: 'debuff', label: 'Affaiblissement', glyph: '↓' };
     }
@@ -64,7 +65,7 @@ function isPeriodic(effect: CombatantStatusEffectDto) {
 }
 function amount(effect: CombatantStatusEffectDto) {
   if (effect.kind === 'StatModifier')
-    return `${signed(effect.magnitude)}${effect.isMagnitudePercentOfBaseStat ? '%' : ''}`;
+    return `${signed(effect.magnitude)}${effect.isMagnitudePercentOfBaseStat || effect.stat === 'PhysicalDamageTakenPercent' ? '%' : ''}`;
   if (!isPeriodic(effect)) return effect.stacks > 1 ? `×${effect.stacks}` : '';
   const size = Math.abs(effect.signedPerTickAmount ?? effect.perTickAmount);
   return signed(effect.kind === 'DamageOverTime' ? -size : size);
@@ -81,6 +82,7 @@ function cadence(effect: CombatantStatusEffectDto) {
   return 'par application';
 }
 function timeLeft(effect: CombatantStatusEffectDto) {
+  if (effect.key === 'talent.porteur.bond.expose') return 'Jusqu’à la fin de sa prochaine activation';
   if (effect.isPermanent) return 'Jusqu’à la fin du combat';
   if (effect.ticksRemaining == null) return null;
   const turns = ticksToTurns(effect.ticksRemaining);

@@ -27,6 +27,7 @@ const tracery = {
   grimoire: { color: '#e5c4ff', paths: ['M0-7q-8-5-17-2V5Q-8 3 0 9Q8 3 17 5V-9Q8-12 0-7v16', 'M-12 15q12 4 24 0M-5-17l5-4 5 4-5 4Z'] },
   magic: { color: '#d8b8ff', paths: ['M0-20 4-5l14 5L4 5 0 20-4 5-14 0l14-5Z', 'M-21-9l3 3m39 12l-3 3'] },
   guard: { color: '#c4f6df', paths: ['M0-18 16-12v11q0 11-16 20-16-9-16-20v-11Z', 'M0-11v20m-7-12h14', 'M-21-12q-4 14 2 23m40-23q4 14-2 23'] },
+  leap: { color: '#ffd796', paths: ['M-23 13Q-10-12 21-10M-19 17Q-5-7 11-5M13-15l8 5-7 7', 'M10 10h14m-7-7v14'] },
   riposte: { color: '#ccf5d9', paths: ['M-18 10-6 2l-5-5 24-11-8 10 7 4-14 8 3 5Z', 'M-21 16Q-4 20 24-13', 'M-10 20Q7 17 21 4'] },
   generic: { color: '#ffe6bd', paths: ['M0-16v8m0 16v8m-16-16h8m16 0h8', 'M0-7 6 0 0 7l-6-7Z'] },
 } satisfies Record<CombatMotion, { color: string; paths: string[] }>;

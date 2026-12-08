@@ -12,7 +12,8 @@ public sealed record TacticalCombatantRuntimeDto(
     bool HasActed,
     IReadOnlyDictionary<string, int> SkillCooldowns,
     string Rank,
-    int Slot);
+    int Slot,
+    bool IsRearProtected = false);
 
 public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
 
@@ -130,7 +131,8 @@ public sealed record TacticalCombatRuntimeDto(
             HasActed: turn.HasActed,
             SkillCooldowns: combat.CooldownsOf(combatant.Id.Value),
             Rank: SideBattleRanks.WireName(position.Rank),
-            Slot: position.Slot);
+            Slot: position.Slot,
+            IsRearProtected: combat.IsRearProtected(combatant));
     }
 
     private static CombatantSkillRuntimeDto ProjectSkill(
