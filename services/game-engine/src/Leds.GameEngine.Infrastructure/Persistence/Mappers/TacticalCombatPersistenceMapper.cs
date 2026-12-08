@@ -42,7 +42,7 @@ public static class TacticalCombatPersistenceMapper
             yield return $"{CounterGuardTalentsPrefix}{(int)combat.CounterGuardUpgrades}";
         foreach (var window in combat.CounterGuardDelayedWindows)
             yield return string.Create(CultureInfo.InvariantCulture,
-                $"{CounterGuardDelayedPrefix}{window.ProtectedId:N}:{window.TriggerRound}");
+                $"{CounterGuardDelayedPrefix}{window.ProtectedId:N}:{window.TriggerRound}:{window.FirstEligibleTick}");
     }
 
     private static TacticalCombat.Interception? ParseSupportWard(IReadOnlyCollection<string> storedKeys)
@@ -249,9 +249,13 @@ public static class TacticalCombatPersistenceMapper
         foreach (var marker in storedKeys.Where(key => key.StartsWith(CounterGuardDelayedPrefix, StringComparison.Ordinal)))
         {
             var fields = marker[CounterGuardDelayedPrefix.Length..].Split(':');
-            if (fields.Length == 2 && Guid.TryParseExact(fields[0], "N", out var ally)
-                && int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var round) && round > 1)
-                windows.Add(new(ally, round));
+            if (fields.Length is not (2 or 3) || !Guid.TryParseExact(fields[0], "N", out var ally)
+                || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var round) || round <= 1)
+                continue;
+            var tick = 0;
+            if (fields.Length == 3 && !int.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out tick))
+                continue;
+            windows.Add(new(ally, round, tick));
         }
         return [.. windows];
     }

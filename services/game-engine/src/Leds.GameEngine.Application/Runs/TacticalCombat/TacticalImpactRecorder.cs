@@ -199,7 +199,7 @@ public static class TacticalImpactRecorder
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts));
             if (combat.TakeActivationDelayedRiposte(activation) is { } enemyId
                 && combat.Enemies.FirstOrDefault(enemy => enemy.Id.Value == enemyId) is { } attacker
-                && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker) is { } riposte)
+                && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker, activation.CombatantId) is { } riposte)
             {
                 events.AddRange(riposte.Events);
                 combat.CompleteIfAllEnemiesDefeated();

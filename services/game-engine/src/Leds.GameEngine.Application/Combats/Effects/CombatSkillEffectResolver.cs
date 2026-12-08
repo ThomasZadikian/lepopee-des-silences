@@ -57,7 +57,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         var beforeCast = observed is null
             ? null : TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: possibleRiposte);
         TacticalCombat.CounterGuardReaction? riposte = null;
-        List<Combatant>? delayed = possibleRiposte?.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) == true
+        List<(Guid ProtectedId, Combatant Enemy)>? delayed = possibleRiposte?.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) == true
             ? [] : null;
 
         // Players pay mana/charge to cast (enemies cast freely); affordability was
@@ -164,11 +164,11 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
             }
             if (delayed is { Count: > 0 })
             {
-                foreach (var enemy in delayed)
+                foreach (var (protectedId, enemy) in delayed)
                 {
                     if (enemy.IsDefeated || tactical.CounterGuardPorteur is not { IsDefeated: false }) continue;
                     primaryImpacts ??= TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
-                    if (ResolveDelayedRiposte(tactical, enemy) is not { } reaction) continue;
+                    if (ResolveDelayedRiposte(tactical, enemy, protectedId) is not { } reaction) continue;
                     followUp.AddRange(reaction.Events);
                     logEntries.AddRange(reaction.Log);
                 }
@@ -180,11 +180,12 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
     }
 
     internal (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log)? ResolveDelayedRiposte(
-        TacticalCombat combat, Combatant enemy)
+        TacticalCombat combat, Combatant enemy, Guid protectedId)
     {
         if (combat.Status != CombatStatus.Active || combat.CounterGuardPorteur is not { IsDefeated: false } porteur
             || enemy.IsDefeated || !combat.Enemies.Contains(enemy)) return null;
-        return ResolveRipostes(combat, porteur, enemy, DelayedRiposte, "CounterGuardDelayedRiposte", .50m);
+        var result = ResolveRipostes(combat, porteur, enemy, DelayedRiposte, "CounterGuardDelayedRiposte", .50m);
+        return ([result.Events[0] with { DelayedRiposteProtectedId = protectedId }, .. result.Events.Skip(1)], result.Log);
     }
 
     private (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log) ResolveRipostes(
@@ -620,7 +621,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         bool allowCounterGuard,
         out TacticalCombat.CounterGuardReaction? riposte,
         decimal damageMultiplier = 1m,
-        List<Combatant>? delayedReactions = null)
+        List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null)
     {
         riposte = null;
         int? counterGuardRedirectIndex = null;
@@ -669,7 +670,8 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
                 focused = reaction.Focused;
                 counterGuardRedirectIndex = allyRedirects.Count;
                 allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard",
-                    reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null));
+                    reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null,
+                    DelayedRiposteTriggerRound: reaction.DelayedRiposteTriggerRound));
                 logEntries.Add(CreateLog("CounterGuardIntercepted",
                     $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
                     porteur, skill, [target, porteur]));
@@ -887,7 +889,7 @@ public sealed class CombatSkillEffectResolver : ICombatSkillEffectResolver
         {
             if (vitalityLost > 0 && delayedReactions is not null && combat is TacticalCombat formationCombat
                 && formationCombat.TryConsumeDelayedCounterGuard(victim.Id.Value, [source.Id.Value]) is { } enemy)
-                delayedReactions.Add(enemy);
+                delayedReactions.Add((victim.Id.Value, enemy));
         }
     }
 

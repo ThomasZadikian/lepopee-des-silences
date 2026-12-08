@@ -37,10 +37,10 @@ Le **?** en haut de chaque case ouvre les règles dans cette case sans changer l
 | Nœud | Effet |
 | --- | --- |
 | Gauche · **Déplacement défensif** | Tout changement réel de rang du Porteur, manuel ou provoqué, ajoute **10 % à sa vitesse de base** et réduit les dégâts subis de **5 %** jusqu’à la fin de sa prochaine activation. Un nouveau changement renouvelle l’effet sans le cumuler. L’initiative est recalculée au round suivant, pas au milieu du round en cours. |
-| Centre · **Riposte différée** | Après une interception, au **round qui suit celle-ci**, le premier dégât qui enlève des PV à cet allié déclenche une riposte à **50 %** contre l’ennemi vivant qui l’a causé. Cela comprend les attaques directes, les dégâts sur la durée attribuables à un ennemi et les renvois attribuables à un ennemi. Un coup entièrement absorbé, un dégât sans ennemi vivant responsable ou un dégât du même round ne consomme pas la réaction. Le Porteur doit être vivant ; cette réaction ne dépense pas d’action et ne s’enchaîne pas. |
+| Centre · **Riposte différée** | Après une interception, **dès la prochaine activation de l’initiative et jusqu’à la fin du round suivant**, le premier dégât qui enlève des PV à cet allié déclenche une riposte à **50 %** contre l’ennemi vivant qui l’a causé. Cela comprend les attaques directes, les dégâts sur la durée attribuables à un ennemi et les renvois attribuables à un ennemi. Un coup entièrement absorbé, un dégât sans ennemi vivant responsable ou un autre impact de la même activation que l’interception ne consomme pas la réaction. Le Porteur doit être vivant ; cette réaction ne dépense pas d’action et ne s’enchaîne pas. |
 | Droite · **Protection arrière** | Tant que le Porteur est debout, les alliés vivants placés sur un rang strictement plus en arrière que le sien subissent **10 %** de dégâts en moins. Même rang, devant lui ou Porteur K.O. : pas de réduction. Les deux réductions de placement s’appliquent avant la garde, y compris sur les dégâts périodiques. |
 
-Une fine aura verte identifie chaque allié actuellement couvert par **Protection arrière**. Elle suit les changements de rang et disparaît si le Porteur ou l’allié est K.O.
+Une fine aura verte et une mention sur le cadre identifient les alliés couverts par **Garde désignée**, **Protection arrière**, ou qui portent la **Riposte différée**. La mention de riposte indique que le Porteur réagira, pas que le coup est bloqué. Chaque effet se retire à sa propre expiration, lors de sa consommation ou si son bénéficiaire ou le Porteur est K.O.
 
 ## Troisième ligne
 

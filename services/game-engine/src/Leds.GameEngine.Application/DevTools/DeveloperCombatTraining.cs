@@ -102,7 +102,16 @@ public static class DeveloperCombatTraining
                     0, 0, basePower: 42, tags: ["melee", "visual:sword"], category: "Physical",
                     tacticalRange: 1, emotionalRegister: "Neutral"), vitality: 200),
         ],
-        "talent-riposte-differee" or "talent-double-riposte" =>
+        "talent-riposte-differee" =>
+        [
+            // Mina plays between the two enemies so the player can see the mark
+            // and then test that the same round's second hit can trigger it.
+            Enemy("archer", "Archer d’essai", 16,
+                Attack("skill.training.bow", "Flèche", "bow", ranged: true), vitality: 200),
+            Enemy("mage", "Mage d’essai", 3,
+                Attack("skill.training.staff", "Onde magique", "staff", magic: true), vitality: 200),
+        ],
+        "talent-double-riposte" =>
         [
             // Keep the intended ally wounded but alive after his second hit,
             // even after the Porteur has had a chance to counter the first one.

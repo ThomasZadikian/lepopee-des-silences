@@ -124,6 +124,44 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('shares one reduced-motion outline across distinct marks without hiding their unit indicators', async () => {
+    const {view, battle} = sceneFixture();
+    const fighters = battle.value.fighters;
+    const apply = (marks: { guardDesignatedBy?: string; delayedRiposteRound?: number; isRearProtected?: boolean }) => {
+      battle.value = { ...battle.value, fighters: fighters.map(fighter => fighter.id === 'guardian'
+        ? { ...fighter, ...marks } : fighter) };
+    };
+    apply({ guardDesignatedBy: 'pilgrim', delayedRiposteRound: 2, isRearProtected: true });
+    await flushPromises();
+    expect(view.get('.side-battle').classes()).toContain('still');
+    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
+    const frame = view.get('[data-fighter-id=guardian]');
+    expect(frame.get('.designated-protection-label').text()).toContain('Garde désignée');
+    expect(frame.get('.delayed-riposte-label').text()).toContain('Riposte différée');
+    expect(frame.get('.rear-protection-label').text()).toContain('Protection arrière');
+    const designated = frame.get('.designated-protection-label button');
+    await designated.trigger('focus');
+    const designationTip = frame.get('.designated-protection-label [role=tooltip]');
+    expect(designationTip.text()).toContain('−5 % de dégâts');
+    expect(designationTip.text()).toContain('+5 % aux dégâts de sa riposte immédiate');
+    await designated.trigger('keydown', { key: 'Escape' });
+    expect(frame.find('.designated-protection-label [role=tooltip]').exists()).toBe(false);
+    await frame.get('.delayed-riposte-label').trigger('pointerenter');
+    const delayedTip = frame.get('.delayed-riposte-label [role=tooltip]');
+    expect(delayedTip.text()).toContain('Ne bloque pas les dégâts');
+    expect(delayedTip.text()).toContain('50 % des dégâts normaux');
+    apply({ delayedRiposteRound: 2 });
+    await flushPromises();
+    expect(frame.find('.designated-protection-label').exists()).toBe(false);
+    expect(frame.find('.rear-protection-label').exists()).toBe(false);
+    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
+    apply({});
+    await flushPromises();
+    expect(view.find('.silhouette[data-protection-aura]').exists()).toBe(false);
+    expect(frame.find('.delayed-riposte-label').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('does not render a turn menu for a KO actor and offers only initiative handoff', async () => {
     const {view, battle, koHandoff} = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map((fighter, i) => i === 0 ? { ...fighter, hp: 0 } : fighter) };

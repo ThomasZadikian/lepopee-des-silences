@@ -24,10 +24,14 @@ public sealed record AllySupportDto(
     string? UnavailableReason,
     AllySupportTargetDto? ActiveProtection);
 
+public sealed record DelayedRiposteTargetDto(Guid ProtectedId, int TriggerRound);
+
 public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason,
     IReadOnlyList<Guid>? DesignationTargets = null, Guid? ProtectedId = null,
     bool Interposition = false, bool Retreat = false, bool Elan = false, bool DelayedRiposte = false,
-    bool RearProtection = false);
+    bool RearProtection = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record TacticalCombatRuntimeDto(
@@ -91,7 +95,11 @@ public sealed record TacticalCombatRuntimeDto(
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat),
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan),
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte),
-            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection));
+            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection),
+            combat.Status == CombatStatus.Active && !porteur.IsDefeated && combat.CounterGuardDelayedWindows.Count > 0
+                ? combat.CounterGuardDelayedWindows.Select(window =>
+                    new DelayedRiposteTargetDto(window.ProtectedId, window.TriggerRound)).ToArray()
+                : null);
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

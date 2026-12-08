@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { computed, ref, useId } from 'vue';
+
+defineProps<{ label: string; detail: string; edge: 'left' | 'center' | 'right' }>();
+const tooltipId = useId();
+const hovered = ref(false);
+const focused = ref(false);
+const dismissed = ref(false);
+const visible = computed(() => (hovered.value || focused.value) && !dismissed.value);
+
+function dismiss(event: KeyboardEvent) {
+  if (!visible.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dismissed.value = true;
+}
+</script>
+
+<template>
+  <span class="protection-badge" :data-edge="edge"
+    @pointerenter="hovered = true; dismissed = false" @pointerleave="hovered = false">
+    <button type="button" class="protection-button" :aria-describedby="visible ? tooltipId : undefined"
+      @focus="focused = true; dismissed = false" @blur="focused = false" @keydown.esc="dismiss">
+      <span aria-hidden="true">◇</span> {{ label }}
+    </button>
+    <span v-if="visible" :id="tooltipId" class="protection-tooltip" role="tooltip">{{ detail }}</span>
+  </span>
+</template>
+
+<style scoped>
+.protection-badge { position:relative; justify-self:center; pointer-events:auto; }
+.protection-button { border:0; border-radius:3px; padding:0 2px; background:transparent; color:#a7f6bd;
+  font:700 .73rem/1.2 system-ui; cursor:help; }
+.protection-button:is(:focus-visible,:hover) { outline:1px solid #a7f6bd; outline-offset:1px; background:#173951; }
+.protection-tooltip { position:absolute; z-index:2; bottom:100%; left:50%; translate:-50% 0;
+  width:clamp(165px,21vw,236px); padding:7px 9px; border:1px solid #70b58b; border-radius:5px;
+  background:#102a31; color:#ecfff1; font:500 11px/1.35 system-ui; text-align:left; box-shadow:0 6px 14px #04101aac; }
+.protection-badge[data-edge='left'] .protection-tooltip { left:0; translate:none; }
+.protection-badge[data-edge='right'] .protection-tooltip { left:auto; right:0; translate:none; }
+</style>

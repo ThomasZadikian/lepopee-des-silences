@@ -33,9 +33,11 @@ public sealed partial class TacticalCombat
     private readonly List<CounterGuardDelayedWindow> _counterGuardDelayedWindows = [];
     private readonly HashSet<ActivationTicks> _emittedCounterGuardTickRipostes = new(ReferenceEqualityComparer.Instance);
     public IReadOnlyList<CounterGuardDelayedWindow> CounterGuardDelayedWindows => _counterGuardDelayedWindows.AsReadOnly();
-    public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound);
+    // The trigger opens at FirstEligibleTick. TriggerRound is the last eligible round.
+    public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound, int FirstEligibleTick = 0);
     public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
-    public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position);
+    public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position,
+        int? DelayedRiposteTriggerRound = null);
 
     private void ClearCounterGuard()
     {
@@ -75,7 +77,7 @@ public sealed partial class TacticalCombat
             return null;
 
         var index = _counterGuardDelayedWindows.FindIndex(window =>
-            window.ProtectedId == damagedAllyId && window.TriggerRound == RoundNumber);
+            window.ProtectedId == damagedAllyId && RoundNumber <= window.TriggerRound && CurrentTick >= window.FirstEligibleTick);
         if (index < 0)
             return null;
 
@@ -200,14 +202,19 @@ public sealed partial class TacticalCombat
 
         var focused = CounterGuardProtectedId.HasValue;
         ClearCounterGuard();
+        int? expiryRound = null;
         if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
         {
-            var window = new CounterGuardDelayedWindow(intendedTarget.Id.Value, RoundNumber + 1);
-            if (!_counterGuardDelayedWindows.Contains(window))
-                _counterGuardDelayedWindows.Add(window);
+            expiryRound = RoundNumber + 1;
+            var targetId = intendedTarget.Id.Value;
+            var firstEligibleTick = CurrentTick + 1;
+            if (_counterGuardDelayedWindows.FirstOrDefault(window => window.ProtectedId == targetId) is { } existing)
+                firstEligibleTick = Math.Min(existing.FirstEligibleTick, firstEligibleTick);
+            _counterGuardDelayedWindows.RemoveAll(window => window.ProtectedId == targetId);
+            _counterGuardDelayedWindows.Add(new(targetId, expiryRound.Value, firstEligibleTick));
         }
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
             ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
-        return new(protector, focused, position);
+        return new(protector, focused, position, expiryRound);
     }
 }

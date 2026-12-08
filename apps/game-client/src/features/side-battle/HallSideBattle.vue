@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { currentActor, hasRearProtectionAura, type Fighter } from './battle';
+import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
+import ProtectionBadge from './ProtectionBadge.vue';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -580,6 +581,7 @@ onBeforeUnmount(() => {
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: entering && fighter.hp }]"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
+          :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%`,
             ...spriteMotion(fighter), '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
           :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
@@ -656,9 +658,9 @@ onBeforeUnmount(() => {
           <span v-if="hasRearProtectionAura(fighter)" class="ally-ward rear-protection-label">
             <span aria-hidden="true">◇</span> Protection arrière
           </span>
-          <span v-if="live.activeProtection?.value?.targetId === fighter.id" class="ally-ward"
-            :title="`Le prochain coup physique sera redirigé vers ${live.activeProtection.value.protectorName}.`">
-            ◈ Protégé par la Gardienne
+          <span v-if="fighter.hp && fighter.guardianProtectedBy" class="ally-ward guardian-protection-label"
+            :title="`Le prochain coup physique sera redirigé vers ${fighter.guardianProtectedBy.name}.`">
+            <span aria-hidden="true">◇</span> Protégé par la Gardienne
           </span>
           <span v-if="live.activeCounterGuard?.value === fighter.id && fighter.hp" class="ally-ward"
             :title="live.activeCounterGuardTarget?.value
@@ -666,9 +668,12 @@ onBeforeUnmount(() => {
               : 'Le Porteur interceptera le premier coup physique monocible qui touchera un autre allié.'">
             ◈ Contre-garde prête
           </span>
-          <span v-if="live.activeCounterGuardTarget?.value === fighter.id && fighter.hp" class="ally-ward">
-            ◈ Garde désignée
-          </span>
+          <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.guardDesignatedBy"
+            class="designated-protection-label" label="Garde désignée" :edge="tooltipSide(fighter.id)"
+            detail="Le Porteur intercepte le prochain coup physique monocible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
+          <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
+            class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
+            detail="Ne bloque pas les dégâts. Si un ennemi vivant retire des PV à cet allié, le Porteur peut riposter à 50 % des dégâts normaux, dès l’action suivante et jusqu’à la fin du round suivant l’interception." />
           <BattleConditionStrip v-if="fighter.hp && (fighter.periodicEffects?.length || fighter.otherEffects?.length)"
             :effects="fighterEffects(fighter)" :side="tooltipSide(fighter.id)" />
         </div>
@@ -832,7 +837,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .side-battle:not([open]) { display:none }
 .side-battle {
-  --rear-ward:drop-shadow(1px 0 0 #80f5ac) drop-shadow(-1px 0 0 #80f5ac) drop-shadow(0 0 5px #63e996a0);
+  --green-ward:drop-shadow(1px 0 0 #80f5ac) drop-shadow(-1px 0 0 #80f5ac) drop-shadow(0 0 5px #63e996a0);
   --ink:#061f30; --pale:#ffedd5; --cyan:#5de9dc; --coral:#ff806b; --gold:#ffe098;
   box-sizing:border-box; position:fixed; margin:0; inset:0; isolation:isolate;
   width:100vw; max-width:none; height:100dvh; max-height:none; border:0; padding:0;
@@ -966,10 +971,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
 .silhouette.enemy.target-hover { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
 .silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
-.silhouette[data-rear-protected] { filter:var(--rear-ward) }
-.silhouette.unreachable[data-rear-protected] { filter:grayscale(1) var(--rear-ward) }
-.silhouette.ally.target-hover[data-rear-protected] {
-  filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) var(--rear-ward);
+.silhouette[data-protection-aura] { filter:var(--green-ward) }
+.silhouette.unreachable[data-protection-aura] { filter:grayscale(1) var(--green-ward) }
+.silhouette.ally.target-hover[data-protection-aura] {
+  filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) var(--green-ward);
 }
 .battle-inspection {
   position:absolute; z-index:6; right:clamp(16px,4vw,70px); top:clamp(110px,17vh,164px);
@@ -1087,7 +1092,7 @@ footer { bottom:15px; color:#bedacf; font-size:11px }
 @media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.top-controls { grid-column:2 }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
 @media(max-height:630px) { .hud { bottom:28px }.top { top:10px } }
 .ally-ward { font-size: .73rem; color: #bce6cf; }
-.rear-protection-label { color: #a7f6bd; }
+.rear-protection-label, .guardian-protection-label { color: #a7f6bd; }
 .ally-apparition { z-index: 8; position: absolute; transform: translate(-50%, -68%);
   display: grid; justify-items: center; pointer-events: none; color: #e9ffe8; white-space: nowrap;
   font-weight: 700; text-shadow: 0 2px 6px #101e17; animation: ally-signal .95s ease both; }

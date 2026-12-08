@@ -214,6 +214,8 @@ export type CounterGuardDto = {
   retreat?: boolean;
   elan?: boolean;
   delayedRiposte?: boolean;
+  /** Active follow-up marks, including eligible grace rounds. */
+  delayedRiposteTargets?: readonly { protectedId: string; triggerRound: number }[] | null;
   rearProtection?: boolean;
   protectedId?: string | null;
   porteurId: string;
@@ -297,7 +299,10 @@ export type TacticalCombatEventDto = {
   targetId?: string | null;
   options?: string[] | null;
   allyProtectorId?: string | null;
+  /** The protected ally whose follow-up mark was consumed by this reaction. */
+  delayedRiposteProtectedId?: string | null;
   allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null;
+    delayedRiposteTriggerRound?: number | null;
     rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null }[] | null;
   skillKey: string | null;
   skillName: string | null;

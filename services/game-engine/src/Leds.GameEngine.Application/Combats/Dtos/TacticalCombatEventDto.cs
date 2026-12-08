@@ -68,7 +68,9 @@ public sealed record TacticalCombatEventDto(
     Guid? AllyProtectorId = null,
     /// <summary>Optional presentation cue; never changes the targets or impacts of the action.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? Visual = null)
+    string? Visual = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? DelayedRiposteProtectedId = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
@@ -109,7 +111,9 @@ public sealed record AllyRedirectDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Kind = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null);
+    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? DelayedRiposteTriggerRound = null);
 
 public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
 {

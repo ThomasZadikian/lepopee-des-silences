@@ -964,8 +964,11 @@ public sealed partial class TacticalCombat : ICombatContext
 
         combat._counterGuardDelayedWindows.AddRange((counterGuardDelayedWindows ?? [])
             .Where(window => window.TriggerRound >= roundNumber && window.TriggerRound - roundNumber <= 1
+                && window.FirstEligibleTick <= currentTick + 1
                 && allies.Any(ally => ally.Id.Value == window.ProtectedId && !ally.IsDefeated))
-            .Distinct());
+            .GroupBy(window => window.ProtectedId)
+            .Select(windows => new CounterGuardDelayedWindow(windows.Key,
+                windows.Max(window => window.TriggerRound), windows.Min(window => window.FirstEligibleTick))));
         combat._initiativeOrder = [.. initiativeOrder];
         combat._activeIndex = activeIndex;
 

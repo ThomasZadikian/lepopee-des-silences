@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
@@ -11,6 +12,47 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
+    public void DelayedCounterGuardTriggersOnTheNextEnemyActivationBeforeTheRoundChanges()
+    {
+        var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
+        var resolver = new CombatSkillEffectResolver();
+        combat.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        combat.AdvanceToNextCombatant();
+        var interception = resolver.Resolve(combat, archer, arrow, [mina]);
+        interception.AllyRedirects.Should().ContainSingle().Which.DelayedRiposteTriggerRound.Should().Be(2);
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.DelayedRiposteTargets.Should()
+            .ContainSingle().Which.ProtectedId.Should().Be(mina.Id.Value);
+        interception.FollowUpEvents.Should().BeNull("ranged hit is intercepted but not countered");
+
+        // Poursuivre un vrai tour d'ennemi : l'initiative n'a pas encore bouclé.
+        combat.AdvanceToNextCombatant();
+        combat.ActiveCombatantId.Should().Be(mage.Id.Value);
+        combat.RoundNumber.Should().Be(1);
+        var hit = resolver.Resolve(combat, mage, magic, [mina]);
+        var reaction = hit.FollowUpEvents.Should().ContainSingle().Which;
+        reaction.SkillName.Should().Be("Riposte différée");
+        reaction.ActorId.Should().Be(porteur.Id.Value);
+        reaction.TargetId.Should().Be(mage.Id.Value);
+        reaction.DelayedRiposteProtectedId.Should().Be(mina.Id.Value);
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.DelayedRiposteTargets.Should().BeNull();
+        combat.CounterGuardDelayedWindows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DelayedCounterGuardDoesNotPersistBeyondTheEndOfTheFollowingRound()
+    {
+        var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
+        var resolver = new CombatSkillEffectResolver();
+        combat.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        combat.AdvanceToNextCombatant();
+        resolver.Resolve(combat, archer, arrow, [mina]).AllyRedirects.Should().ContainSingle();
+        while (combat.RoundNumber < 3) combat.AdvanceToNextCombatant();
+
+        TacticalCombatRuntimeDto.FromDomain(combat).CounterGuard!.DelayedRiposteTargets.Should().BeNull();
+        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull();
+    }
+
+    [Fact]
     public void DelayedCounterGuardOnlyRetaliatesOnceOnTheNextRoundAndAgainstTheActualSource()
     {
         var (combat, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
@@ -18,7 +60,7 @@ public sealed partial class SideBattleTests
         combat.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
         combat.AdvanceToNextCombatant();
         resolver.Resolve(combat, archer, arrow, [mina]).AllyRedirects.Should().ContainSingle();
-        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull("same round");
+        resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull("same activation as the intercepted hit");
 
         while (combat.RoundNumber == 1) combat.AdvanceToNextCombatant();
         var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);

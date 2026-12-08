@@ -9,7 +9,7 @@ import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
-import { hasRearProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
+import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { actionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
@@ -18,7 +18,7 @@ type Rig = {
   root: Group;
   shadow: Mesh;
   mute: (muted: boolean, highlight?: Fighter['side']) => void;
-  setRearProtection: (visible: boolean) => void;
+  setProtectionAura: (visible: boolean) => void;
   joints: Partial<Record<Joint, { node: Group; x: number; y: number }>>;
 };
 
@@ -220,7 +220,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     for (const fighter of fighters) {
       const existing = figures.get(fighter.id);
       if (existing) {
-        existing.setRearProtection(hasRearProtectionAura(fighter));
+        existing.setProtectionAura(hasAllyProtectionAura(fighter));
         continue;
       }
       const { scale } = fighterPosition(fighters, fighter);
@@ -238,9 +238,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       }
       const mute = tone.register(root);
       mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
-      const setRearProtection = rearProtection.register(root);
-      setRearProtection(hasRearProtectionAura(fighter));
-      figures.set(fighter.id, { root, shadow, joints: pivots, mute, setRearProtection });
+      const setProtectionAura = rearProtection.register(root);
+      setProtectionAura(hasAllyProtectionAura(fighter));
+      figures.set(fighter.id, { root, shadow, joints: pivots, mute, setProtectionAura });
     }
     const now = performance.now();
     counterGuard.update(cue, now, motion);
