@@ -28,6 +28,7 @@ const rarityLabels = new Map([
 ]);
 
 const combatant = computed(() => props.enemy.combatant);
+const talents = computed(() => combatant.value.enemyTalents);
 const rarityCode = computed(() => {
   // The Catalogue field is optional on historical combat snapshots. No default
   // is inferred from the name, tier, boss identity or the encounter's risk.
@@ -165,6 +166,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
         <span aria-hidden="true">×</span>
       </button>
       <div class="dossier-meta">
+        <span v-if="talents" class="dossier-tag">Niveau {{ talents.level }}</span>
         <span v-if="rarityLabel" class="dossier-tag" :data-rarity="rarityCode">{{ rarityLabel }}</span>
         <span v-if="rankLabels[enemy.rank]" class="dossier-tag">Rang {{ rankLabels[enemy.rank] }}</span>
         <span v-if="shownSlot !== undefined" class="dossier-tag">Position {{ shownSlot }}</span>
@@ -179,6 +181,20 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
           <dd>{{ resource.value }}</dd>
         </div>
       </dl>
+
+      <section v-if="talents" class="dossier-section dossier-talents">
+        <h3>Talents actifs</h3>
+        <p v-if="talents.branchName">Branche : <strong>{{ talents.branchName }}</strong> · {{ talents.branchRank }}/{{ talents.branchSize }} talents</p>
+        <p v-else>Aucune branche active</p>
+        <ul class="dossier-abilities">
+          <li v-for="talent in talents.talents" :key="talent.name">
+            <b>{{ talent.name }}</b>
+            <span v-if="talent.kind === 'Innate'" class="dossier-ultimate">Inné</span>
+            <span v-if="talent.kind === 'Final'" class="dossier-ultimate">Final</span>
+            <p>{{ talent.detail }}</p>
+          </li>
+        </ul>
+      </section>
 
       <section v-if="naturalRegister || attackRegister || statistics.length" class="dossier-section">
         <h3>Profil</h3>

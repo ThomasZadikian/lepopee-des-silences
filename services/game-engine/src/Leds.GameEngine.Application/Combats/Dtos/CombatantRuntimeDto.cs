@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Combats.Typing;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
@@ -35,7 +36,8 @@ public sealed record CombatantRuntimeDto(
     int HitChanceBonusPercent = 0,
     int Evasion = 0,
     int CriticalChanceBonusPercent = 0,
-    string? Rarity = null)
+    string? Rarity = null,
+    EnemyTalentTreeDto? EnemyTalents = null)
 {
     // Stateless pure provider; safe to share. Resolves the emotional type and
     // affinities (honours an item-driven AttackTypeOverride on the combatant).
@@ -64,6 +66,7 @@ public sealed record CombatantRuntimeDto(
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
             Rarity: combatant.Rarity,
+            EnemyTalents: DeveloperEnemyTalentTraining.Describe(combatant),
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
             Guard: combatant.Guard,
@@ -159,3 +162,8 @@ public sealed record CombatantAffinityModifierDto(
     int MultiplierPercent,
     int Priority,
     int? RemainingActivations);
+
+public sealed record EnemyTalentTreeDto(int Level, string? BranchName, int BranchRank, int BranchSize,
+    IReadOnlyList<EnemyTalentDto> Talents);
+
+public sealed record EnemyTalentDto(string Name, string Detail, string Kind);

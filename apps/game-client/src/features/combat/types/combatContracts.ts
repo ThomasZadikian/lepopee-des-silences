@@ -58,9 +58,19 @@ export type CombatantSkillRuntimeDto = {
   unavailableReason?: string | null;
 };
 
+export type EnemyTalentTreeDto = {
+  level: number;
+  branchName: string | null;
+  branchRank: number;
+  branchSize: number;
+  talents: { name: string; detail: string; kind: 'Innate' | 'Branch' | 'Final' }[];
+};
+
 export type CombatantRuntimeDto = {
   id: string;
   sourceKey: string;
+  sourceDefinitionKey?: string | null;
+  enemyTalents?: EnemyTalentTreeDto | null;
   displayName: string;
   side: CombatSide;
   archetype: string;

@@ -70,6 +70,24 @@ describe('DeveloperIslandPage', () => {
     expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
   });
 
+  it('starts the Mannequin with one chosen branch and level, or only the innate at level one', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    await wrapper.get('select').setValue('dummy');
+    expect(wrapper.find('[data-dummy-branch]').exists()).toBe(false);
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    await flushPromises();
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-1');
+    await wrapper.get('[data-dummy-level]').setValue('7');
+    await wrapper.get('[data-dummy-branch]').setValue('deni');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    await flushPromises();
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-deni-7');
+  });
+
   it('keeps combat and talent presets on separate pages of the Carnet', async () => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;

@@ -7,7 +7,7 @@ import LivingWalls from '../shared/components/LivingWalls.vue';
 import PorteurTalentTree from '../features/porteur-talents/PorteurTalentTree.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
-import type { DeveloperTrainingScenario } from '../features/runs/types/runTypes';
+import type { DeveloperTrainingScenario, DummyBranch, DummyLevel } from '../features/runs/types/runTypes';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
@@ -19,7 +19,14 @@ const availability = ref<TraversalAvailability | null>(null);
 const trainingMode = computed(() => availability.value?.enabled === false
   && availability.value.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
-const scenario = ref<DeveloperTrainingScenario>('melee');
+const scenario = ref<Extract<DeveloperTrainingScenario, 'melee' | 'ranged' | 'magic' | 'area'> | 'dummy'>('melee');
+const dummyLevels = [1, 2, 3, 4, 5, 6, 7] as const;
+const dummyLevel = ref<DummyLevel>(1);
+const dummyBranch = ref<DummyBranch>('effroi');
+const combatScenario = computed<DeveloperTrainingScenario>(() => scenario.value !== 'dummy'
+  ? scenario.value
+  : dummyLevel.value === 1 ? 'dummy-1' : `dummy-${dummyBranch.value}-${dummyLevel.value}`);
+
 type IslandPage = 'combat' | 'talents';
 const page = ref<IslandPage>('combat');
 const heading = ref<HTMLHeadingElement | null>(null);
@@ -67,7 +74,7 @@ async function resetSandbox() {
 
   launching.value = true;
   try {
-    if (trainingMode.value) await runStore.resetDeveloperSandbox(showingTalents.value ? selectedTalents.value ?? 'melee' : scenario.value);
+    if (trainingMode.value) await runStore.resetDeveloperSandbox(showingTalents.value ? selectedTalents.value ?? 'melee' : combatScenario.value);
     else await runStore.resetDeveloperSandbox();
     await openSandbox();
   } finally { launching.value = false; }
@@ -113,14 +120,34 @@ async function resetSandbox() {
             <p v-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
             <p v-else>Aucune traversée d’essai active pour ce compte.</p>
             <label v-if="trainingMode" class="developer-island-entry__scenario">
-              <span>Attaque à tester</span>
+              <span>Scénario à tester</span>
               <select v-model="scenario" :disabled="launching || confirmingReset">
                 <option value="melee">Mêlée · épée, griffe et poing</option>
                 <option value="ranged">Distance · flèche</option>
                 <option value="magic">Magie · projection</option>
                 <option value="area">Zone · balayage</option>
+                <option value="dummy">Mannequin · arbre de talents</option>
               </select>
             </label>
+            <template v-if="trainingMode && scenario === 'dummy'">
+              <label class="developer-island-entry__scenario">
+                <span>Niveau du Mannequin</span>
+                <select v-model="dummyLevel" data-dummy-level :disabled="launching || confirmingReset">
+                  <option v-for="level in dummyLevels" :key="level" :value="level">{{ level }}</option>
+                </select>
+              </label>
+              <label v-if="dummyLevel > 1" class="developer-island-entry__scenario">
+                <span>Branche du Mannequin</span>
+                <select v-model="dummyBranch" data-dummy-branch :disabled="launching || confirmingReset">
+                  <option value="effroi">Effroi</option>
+                  <option value="rupture">Rupture</option>
+                  <option value="deni">Déni</option>
+                </select>
+              </label>
+              <p v-if="dummyLevel === 1">Talent inné seul, aucune branche active.</p>
+              <p v-else-if="dummyLevel === 7">Talent inné, cinq talents de la branche et talent final.</p>
+              <p v-else>Talent inné + {{ dummyLevel - 1 }}/5 talents de la branche choisie.</p>
+            </template>
           </template>
           <footer :class="showingTalents ? 'talent-page-footer' : 'developer-island-entry__actions'">
             <p v-if="showingTalents" class="talent-page-note">

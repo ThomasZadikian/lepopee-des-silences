@@ -18,6 +18,7 @@
 | [040 · Progression et équipement](sfd/040-progression-et-equipement.md) | Butin, commerce, sac, équipement, sorts et progression. |
 | [050 · Interface](sfd/050-interface.md) | Carnet, chapitres, menus de traversée et de combat, écran de test et priorités d’interaction. |
 | [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, et cinq rangs et un talent final jouables dans l’atelier. |
+| [070 · Talents ennemis](sfd/070-talents-ennemis.md) | Niveaux, branches et talent final du Mannequin d’essai. |
 
 ## Références techniques et de design
 

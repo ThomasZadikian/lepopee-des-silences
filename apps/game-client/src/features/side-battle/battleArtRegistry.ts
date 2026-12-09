@@ -32,11 +32,12 @@ const enemies = new Map([
   ['developer.enemy.rare-training-dummy', 'training-dummy'],
 ]);
 
-export function battleFigureFor(sourceKey: string | null | undefined, side: BattleSide): string {
+export function battleFigureFor(sourceKey: string | null | undefined, side: BattleSide, sourceDefinitionKey?: string | null): string {
   const key = sourceKey?.trim().toLowerCase() ?? '';
+  const definition = sourceDefinitionKey?.trim().toLowerCase() ?? '';
   return side === 'ally'
     ? allies.get(key) ?? 'porteur'
-    : enemies.get(key) ?? 'unknown-enemy';
+    : enemies.get(key) ?? enemies.get(definition) ?? 'unknown-enemy';
 }
 
 const metrics: Record<string, Metrics> = {

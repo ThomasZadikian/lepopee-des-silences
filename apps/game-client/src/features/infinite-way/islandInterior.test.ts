@@ -44,6 +44,8 @@ describe('Developer Island scenery', () => {
     const mannequin = battleFigureFor('developer.enemy.training-dummy', 'enemy');
     const warden = battleFigureFor('developer.enemy.training-warden', 'enemy');
     expect(mannequin).toBe('training-dummy');
+    expect(battleFigureFor('developer.enemy.training-dummy.talents-v1.dummy-effroi-7', 'enemy',
+      'developer.enemy.training-dummy')).toBe(mannequin);
     expect(warden).toBe('training-warden');
     expect(profileDesigns[mannequin]?.layers.map(layer => layer.name)).toContain('cible rouge');
     expect(profileDesigns[warden]?.layers.map(layer => layer.name)).toContain('visière de cuivre');

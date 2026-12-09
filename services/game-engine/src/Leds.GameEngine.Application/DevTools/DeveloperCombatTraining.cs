@@ -36,7 +36,8 @@ public static class DeveloperCombatTraining
 
     public static bool IsTraining(Run run) => run.Mode == RunMode.DeveloperCombatTraining;
 
-    public static bool AcceptsScenario(string scenario) => Scenarios.Contains(scenario, StringComparer.Ordinal);
+    public static bool AcceptsScenario(string scenario) => Scenarios.Contains(scenario, StringComparer.Ordinal)
+        || DeveloperEnemyTalentTraining.Parse(scenario) is not null;
 
     public static bool IsPorteur(PlayerRunSnapshotCharacter character) =>
         character.DefinitionKey is "character.player.self" or "player.self";
@@ -102,7 +103,9 @@ public static class DeveloperCombatTraining
             "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
-        var enemies = CreateEnemies(scenario, frenzyScenario)
+        var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
+        var enemyParty = dummy is null ? CreateEnemies(scenario, frenzyScenario) : [DeveloperEnemyTalentTraining.Create(dummy)];
+        var enemies = enemyParty
             .Select((enemy, index) => (enemy, new SideBattlePosition(
                 leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
                 index))).ToArray();
@@ -110,7 +113,7 @@ public static class DeveloperCombatTraining
         {
             (porteur, new SideBattlePosition(scenario == "talent-bond-rang" ? SideBattleRank.Back
                 : leapScenario ? SideBattleRank.Middle : SideBattleRank.Front, 0)),
-            (companion, new SideBattlePosition(scenario == "area" ? SideBattleRank.Front : SideBattleRank.Middle, 1))
+            (companion, new SideBattlePosition(scenario == "area" || dummy is not null ? SideBattleRank.Front : SideBattleRank.Middle, 1))
         };
         if (rearAlly is not null)
             allies.Add((CreateAlly(rearAlly, basicSkills, "Support"), new SideBattlePosition(SideBattleRank.Back, 2)));

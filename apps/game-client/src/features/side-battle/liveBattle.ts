@@ -256,7 +256,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
     units.map((unit): Fighter => {
       const entity = unit.combatant;
       return {
-        id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side),
+        id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey),
         rarity: entity.rarity,
         rank: unit.rank,
         isRearProtected: unit.isRearProtected,

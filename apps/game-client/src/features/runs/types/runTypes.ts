@@ -1,10 +1,14 @@
+export type DummyBranch = 'effroi' | 'rupture' | 'deni';
+export type DummyLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type DummyTalentScenario = 'dummy-1' | `dummy-${DummyBranch}-${Exclude<DummyLevel, 1>}`;
+
 export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area'
   | 'talent-interposition' | 'talent-designation' | 'talent-repli'
   | 'talent-elan' | 'talent-riposte-differee' | 'talent-protection-arriere'
   | 'talent-bond' | 'talent-double-riposte' | 'talent-partage'
   | 'talent-hyper-attentif' | 'talent-garde-collective' | 'talent-garde-solidaire'
   | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart'
-  | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart';
+  | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart' | DummyTalentScenario;
 
 export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';

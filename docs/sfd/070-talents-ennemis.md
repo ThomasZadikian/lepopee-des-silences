@@ -1,0 +1,27 @@
+# SFD-070 · Talents ennemis : atelier du Mannequin
+
+**Périmètre livré :** **Île des développeurs → Combat d’essai → Mannequin · arbre de talents**, lorsque l’atelier de combat de développement est disponible. Les traversées normales, le Catalogue, les autres tests et les boss ne changent pas. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
+
+## Configurer et lire un adversaire
+
+On choisit son niveau (1 à 7) et, à partir du niveau 2, l’une de ses trois branches. Le moteur valide la combinaison avant de remplacer le combat de test existant. L’ennemi reste **Commun** ; ses PV de base ne montent pas avec le niveau. Deux adversaires de même définition peuvent avoir des configurations distinctes. Les combats existants ne sont pas modifiés tant qu’on ne les remplace pas.
+
+- **Niveau 1** : Frappe de bois, l’attaque physique innée, sans branche.
+- **Niveaux 2 à 6** : un talent supplémentaire par niveau, dans la seule branche choisie.
+- **Niveau 7** : les cinq talents de cette branche et Sursaut mécanique, un talent final qui change d’effet selon la branche.
+
+Hors sélection d’une cible, cliquer sur le Mannequin ouvre son dossier : rareté, niveau, nom de la branche, progression et liste des effets déverrouillés. Le dossier reprend le montage appliqué par le moteur ; il n’infère rien à partir du nom ni de la rareté. La configuration et les techniques sont conservées si l’on reprend le combat. Les ennemis sans arbre déclaré n’affichent pas de niveau estimé.
+
+| Branche | Progression mise à l’essai | Sursaut mécanique |
+| --- | --- | --- |
+| Effroi | Grincement gagne des malus d’Attaque et de Vitesse, puis de la puissance et un ciblage de rang. | Onde magique visant tous les adversaires et réduisant leur Vitesse. |
+| Rupture | Frappe de bois devient plus puissante, touche un rang et réduit la Défense. | Frappe physique renforcée sur un rang. |
+| Déni | Arc-bouté accorde une garde plus élevée et un bonus de Défense ; sa recharge diminue. | Donne 18 points de garde et 4 points de Défense. |
+
+L’IA choisit parmi les techniques réellement disponibles. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
+
+## Suite prévue, non implémentée
+
+Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Les boss auront des arbres et des règles de progression propres. Les arbres du Hall et le tirage des niveaux en traversée ne sont pas livrés par cet atelier.
+
+Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](../../apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).

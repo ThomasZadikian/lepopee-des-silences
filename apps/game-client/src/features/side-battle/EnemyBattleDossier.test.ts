@@ -80,6 +80,25 @@ describe('EnemyBattleDossier', () => {
     expect(text).not.toContain('Niveau');
   });
 
+  it('describes the exact level, branch and unlocked talents supplied by the engine', async () => {
+    const dto = enemy();
+    const innate = { name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique innée.' } as const;
+    dto.combatant.enemyTalents = { level: 2, branchName: 'Déni', branchRank: 1, branchSize: 5,
+      talents: [innate, { name: 'Arc-bouté', kind: 'Branch', detail: 'Donne 6 points de garde.' }] };
+    const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
+    expect(view.get('.dossier-meta').text()).toContain('Niveau 2');
+    expect(view.get('.dossier-talents').text()).toContain('Branche : Déni');
+    expect(view.get('.dossier-talents').text()).toContain('1/5 talents');
+    expect(view.get('.dossier-talents').text()).toContain('Donne 6 points de garde.');
+    expect(view.get('.dossier-talents').text()).not.toContain('Sursaut mécanique');
+
+    await view.setProps({ enemy: { ...dto, combatant: { ...dto.combatant,
+      enemyTalents: { level: 1, branchName: null, branchRank: 0, branchSize: 5, talents: [innate] },
+    } } });
+    expect(view.get('.dossier-talents').text()).toContain('Aucune branche active');
+    expect(view.get('.dossier-talents').text()).not.toContain('Arc-bouté');
+  });
+
   it('reports server-projected affinities and effective multipliers, excluding internal register codes', () => {
     const view = mount(EnemyBattleDossier, { props: { enemy: enemy() } });
     expect(view.get('[data-outcome="Weak"]').text()).toContain('Faiblesse · ×1,5');
