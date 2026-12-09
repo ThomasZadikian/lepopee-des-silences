@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DeveloperIslandPage from './DeveloperIslandPage.vue';
+import { useEmotionalRegisterCatalog } from '../features/emotional-registers/store';
 
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
@@ -101,6 +102,28 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('ranged');
     await wrapper.get('[data-island-page=talents]').trigger('click');
     expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+  });
+
+  it('labels the three branches with their existing Catalog registers without selecting talents', async () => {
+    const registers = [
+      { code: 'Effroi', label: 'Effroi', color: '#674bd3' },
+      { code: 'Rupture', label: 'Rupture', color: '#f14d29' },
+      { code: 'Deni', label: 'Déni', color: '#97944d' },
+    ];
+    useEmotionalRegisterCatalog().install('test-registers', registers.map(({ code, label, color }) => ({
+      code, displayName: label, color, glyph: '◇',
+      incomingAffinities: registers.map(({ code: incomingRegister }) => ({ incomingRegister, multiplier: 1 })),
+    })));
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+
+    const branchLabels = wrapper.findAll('.talent-branch-register .type-badge__label');
+    expect(branchLabels.map(badge => badge.text())).toEqual(['Effroi', 'Rupture', 'Déni']);
+    expect(wrapper.findAll('[data-talent-node][aria-pressed=true]')).toHaveLength(0);
+    expect(wrapper.find('[aria-label="Talent final commun"] .type-badge').exists()).toBe(false);
   });
 
   it('reveals literal talent descriptions without selecting or starting a trial', async () => {

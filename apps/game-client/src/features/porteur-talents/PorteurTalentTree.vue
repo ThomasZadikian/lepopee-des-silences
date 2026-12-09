@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue';
+import EmotionalTypeBadge from '../combat/components/EmotionalTypeBadge.vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
 import { frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
@@ -8,13 +9,13 @@ const model = defineModel<TalentPreset | null>({ required: true });
 defineProps<{ disabled: boolean }>();
 
 const firstRow = [
-  { id: 'talent-interposition', name: 'Interposition', tone: 'amber', hint: 'Rejoindre le rang',
+  { id: 'talent-interposition', name: 'Interposition', tone: 'amber', register: 'effroi', hint: 'Rejoindre le rang',
     path: 'M6 17 12 7l6 10M12 7v14M8 11l4-4 4 4',
     detail: 'Lorsqu’il intercepte une attaque avec Contre-garde, le Porteur se place sur le rang qu’occupait l’allié protégé avant l’attaque.' },
-  { id: 'talent-designation', name: 'Garde désignée', tone: 'mint', hint: 'Protéger l’allié choisi',
+  { id: 'talent-designation', name: 'Garde désignée', tone: 'mint', register: 'rupture', hint: 'Protéger l’allié choisi',
     path: 'M12 3 19 6v5c0 5-7 9-7 9s-7-4-7-9V6l7-3ZM12 8v7m-3-3.5h6',
     detail: 'Choisis un autre allié vivant en lançant Contre-garde. Seules les attaques contre lui peuvent être interceptées. Le Porteur subit 5 % de dégâts en moins sur le coup intercepté et sa riposte inflige 5 % de dégâts en plus.' },
-  { id: 'talent-repli', name: 'Repli couvert', tone: 'violet', hint: 'Faire reculer l’allié',
+  { id: 'talent-repli', name: 'Repli couvert', tone: 'violet', register: 'deni', hint: 'Faire reculer l’allié',
     path: 'M6 5l6 5 6-5M6 10l6 5 6-5M6 15l6 5 6-5',
     detail: 'Après le coup intercepté par Contre-garde, l’allié protégé recule d’un rang sans dépenser son action. S’il est déjà au rang Arrière, il y reste.' },
 ] as const;
@@ -161,6 +162,7 @@ async function toggleDetail(id: DetailId) {
             :aria-pressed="Boolean(isIncluded(talent))" @click="choose(talent.id)">
             <span class="branch-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="talent.path" /></svg></span>
             <strong>{{ talent.name }}</strong>
+            <EmotionalTypeBadge v-if="'register' in talent" class="talent-branch-register" :type="talent.register" />
             <span class="branch-hint">{{ talent.hint }}</span>
           </button>
           <button type="button" class="node-help" :aria-label="`Description : ${talent.name}`"

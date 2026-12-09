@@ -2,7 +2,7 @@
 
 **Périmètre :** le Porteur uniquement. La classe est liée au personnage, et n'est pas choisie au départ. Les arbres des autres héros et la distribution de leurs rôles ne sont pas définis ici. La suspension publique des traversées depuis la reconstruction du Catalogue reste en place.
 
-**Porteur v0.1 :** les mécaniques ci-dessous sont validées. Les registres émotionnels des trois branches restent à définir ; aucune affinité nouvelle n’est appliquée.
+**Porteur v0.1 :** les mécaniques ci-dessous sont validées. L’arbre affiche les registres existants du Catalogue : **Effroi** à gauche (menacer par le placement et le Bond), **Rupture** au centre (enchaîner les ripostes et Rafale), **Déni** à droite (partager les dégâts et tenir avec Dernier rempart). Ces registres identifient les branches sans modifier les affinités des frappes. Contre-garde conserve son registre neutre ; Frénésie est commune, sans registre de branche.
 
 ## Contre-garde
 
