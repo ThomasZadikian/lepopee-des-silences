@@ -68,14 +68,14 @@ public sealed class RunCharacterSnapshotCoverageTests
     }
 
     [Fact]
-    public void ReplaceSkills_ShouldRejectNullOrEmptyAndReplaceValidSkills()
+    public void ReplaceSkills_AcceptsEmptyButRejectsNullAndCanReplaceValidSkills()
     {
         var snapshot = Create();
 
         var nullAction = () => snapshot.ReplaceSkills(null!);
         nullAction.Should().Throw<DomainException>();
-        var emptyAction = () => snapshot.ReplaceSkills([]);
-        emptyAction.Should().Throw<DomainException>();
+        snapshot.ReplaceSkills([]);
+        snapshot.Skills.Should().BeEmpty();
 
         snapshot.ReplaceSkills([Skill("skill.two")]);
         snapshot.Skills.Should().ContainSingle().Which.SkillDefinitionKey.Should().Be("skill.two");

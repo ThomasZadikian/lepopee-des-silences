@@ -509,7 +509,8 @@ public sealed class CombatFactory : ICombatFactory
                         mana: build is null
                             ? (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero)
                             : enemy.Mana,
-                        talentLoadout: build?.Talents)
+                        talentLoadout: build?.Talents,
+                        roomStatBonusPercent: checked(2 * Math.Max(0, draft.CompletedRooms)))
                 };
             })
             .ToArray();

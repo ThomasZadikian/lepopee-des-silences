@@ -156,7 +156,8 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             .Select(destination => (Destination: destination, Order: stream.Next())).OrderBy(x => x.Order)
             .Take(3).Select(x => x.Destination).ToArray();
         RoomBossProfile? boss = null;
-        if (!string.IsNullOrWhiteSpace(definition.BossDefinitionKey))
+        if (!string.Equals(definition.Key, Room.HallCatalogKey, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(definition.BossDefinitionKey))
             boss = await _graphBosses
                 .ResolveAsync(roomType, cancellationToken);
         var profile = _eventProfiles.GetProfile(roomType);

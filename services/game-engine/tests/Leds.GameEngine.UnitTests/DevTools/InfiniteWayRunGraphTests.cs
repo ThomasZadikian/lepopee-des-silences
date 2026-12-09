@@ -10,44 +10,30 @@ namespace Leds.GameEngine.UnitTests.DevTools;
 
 public sealed class InfiniteWayRunGraphTests
 {
-    [Theory]
-    [InlineData(NodeEventType.Npc, NodeEventType.Rest, NodeEventType.Merchant)]
-    [InlineData(NodeEventType.Item, NodeEventType.Merchant, NodeEventType.Npc)]
-    [InlineData(NodeEventType.Memory, NodeEventType.Npc, NodeEventType.Item)]
-    [InlineData(NodeEventType.Rest, NodeEventType.Item, NodeEventType.Combat)]
-    [InlineData(NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat)]
-    [InlineData(NodeEventType.Combat, NodeEventType.Rest, NodeEventType.Item)]
-    public void HallBranchesAreAuthoritativeAndRejoinAtAnExit(
-        NodeEventType entranceType, NodeEventType firstSuccessorType, NodeEventType secondSuccessorType)
+    [Fact]
+    public void AllSixOpeningsGiveTwoLegalChoicesAndEventuallyReachTheHallDoor()
     {
-        foreach (var successorType in new[] { firstSuccessorType, secondSuccessorType })
+        foreach (var lane in Enumerable.Range(0, 6))
         {
             var room = Create();
-            Assert.Equal(6, room.AvailableNodes.Count);
-            var opening = room.AvailableNodes.Single(node => node.EventType == entranceType);
-            var later = room.Nodes.First(node => node.Row == 1);
-            Assert.Throws<DomainException>(() => room.SelectNode(later.Id));
+            var opening = room.AvailableNodes.OrderBy(n => n.Lane).ElementAt(lane);
+            var unstarted = room.Nodes.First(node => node.Row == 1);
+            Assert.Throws<DomainException>(() => room.SelectNode(unstarted.Id));
             room.SelectNode(opening.Id);
-            Assert.Equal(opening.Id, room.CurrentNodeId);
             Assert.Empty(room.AvailableNodes);
             room.ResolveSelectedNodeEvent();
             room.ReturnToExploration();
 
-            Assert.Equal(2, room.AvailableNodes.Count);
-            Assert.Contains(room.AvailableNodes, node => node.EventType == firstSuccessorType);
-            Assert.Contains(room.AvailableNodes, node => node.EventType == secondSuccessorType);
-            Assert.All(room.AvailableNodes, child => Assert.Contains(opening.Id, child.ParentNodeIds));
             var portal = room.Nodes.Single(n => n.EventType == NodeEventType.Exit);
+            Assert.Equal(Room.HallCatalogKey, portal.ExitDestinationRoomKey);
             Assert.Throws<DomainException>(() => room.SelectNode(portal.Id));
 
-            room.SelectNode(room.AvailableNodes.Single(node => node.EventType == successorType).Id);
-            room.ResolveSelectedNodeEvent();
-            room.ReturnToExploration();
-            for (var row = 2; row < portal.Row; row++)
+            for (var row = 1; row < portal.Row; row++)
             {
                 Assert.Equal(2, room.AvailableNodes.Count);
                 Assert.All(room.AvailableNodes, child =>
                 {
+                    Assert.Equal(NodeEventType.Combat, child.EventType);
                     Assert.Equal(row, child.Row);
                     Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
                 });
@@ -55,7 +41,6 @@ public sealed class InfiniteWayRunGraphTests
             }
 
             Assert.Equal(portal.Id, Assert.Single(room.AvailableNodes).Id);
-            Assert.Contains(room.CurrentNodeId!.Value, portal.ParentNodeIds);
         }
     }
 
@@ -73,7 +58,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersWithoutStrandedNodesOrForcedCombat(bool hasBoss)
+    public void HallHasSixLayersAndNeverLeaksBossOrNonCombatContent(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -81,7 +66,7 @@ public sealed class InfiniteWayRunGraphTests
         var room = Create(boss: boss, destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
         var rows = room.Nodes.GroupBy(node => node.Row).OrderBy(row => row.Key).ToArray();
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, rows.Select(row => row.Key));
-        Assert.Equal(new[] { 6, 5, 3, 4, 4, 2 }, rows.Select(row => row.Count()));
+        Assert.Equal(new[] { 6, 5, 3, 4, 4, 1 }, rows.Select(row => row.Count()));
 
         for (var row = 0; row < rows.Length - 1; row++)
         {
@@ -95,37 +80,15 @@ public sealed class InfiniteWayRunGraphTests
             foreach (var parent in rows[row])
             {
                 var successors = rows[row + 1].Where(node => node.ParentNodeIds.Contains(parent.Id)).ToArray();
-                Assert.Equal(2, successors.Length);
-                Assert.True(successors.Any(node => !MapNode.IsCombatFlavored(node.EventType)),
-                    $"Row {row}, lane {parent.Lane} ({parent.EventType}) only leads to {string.Join(", ", successors.Select(node => node.EventType))}.");
+                var finalRow = row == rows.Length - 2;
+                Assert.Equal(finalRow ? 1 : 2, successors.Length);
+                Assert.All(successors, node => Assert.Equal(finalRow ? NodeEventType.Exit : NodeEventType.Combat, node.EventType));
             }
         }
 
         Assert.All(rows[^1], exit => Assert.Equal(NodeEventType.Exit, exit.EventType));
-        Assert.Equal(new[] { "room.couloirs", "room.palier" }, rows[^1]
-            .Select(exit => exit.ExitDestinationRoomKey)
-            .OrderBy(key => key, StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public void HallAllowsAFiveEventPeacefulRouteToItsDoors()
-    {
-        var room = Create(destinations: [Destination("room.palier", "Palier"), Destination("room.couloirs", "Couloirs")]);
-        NodeEventType[] peacefulRoute =
-            [NodeEventType.Rest, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest, NodeEventType.Memory];
-
-        for (var row = 0; row < peacefulRoute.Length; row++)
-        {
-            Assert.DoesNotContain(room.AvailableNodes, node => node.EventType == NodeEventType.Exit);
-            var stop = Assert.Single(room.AvailableNodes, node => node.EventType == peacefulRoute[row]);
-            Assert.Equal(row, stop.Row);
-            room.SelectNode(stop.Id);
-            room.ResolveSelectedNodeEvent();
-            room.ReturnToExploration();
-        }
-
-        Assert.Equal(2, room.AvailableNodes.Count);
-        Assert.All(room.AvailableNodes, node => Assert.Equal(NodeEventType.Exit, node.EventType));
+        Assert.Equal(Room.HallCatalogKey, Assert.Single(rows[^1]).ExitDestinationRoomKey);
+        Assert.Null(room.BossProfile);
     }
 
     [Theory]

@@ -66,6 +66,38 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
+    public async Task HallDoorOpensANewInstanceOfTheSameRoomAndAdvancesOnlyOnce()
+    {
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var first = await generator.GenerateInitialRoomAsync("hall-loop");
+        var run = Run.StartNew(Guid.NewGuid(), "hall-loop", Room.InfiniteWayLayout, generator.MarkovMatrixVersion,
+            first, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+        for (var depth = 1; depth <= 3; depth++)
+        {
+            var old = run.CurrentRoom;
+            while (old.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                var node = old.AvailableNodes.First();
+                node.EventType.Should().Be(NodeEventType.Combat);
+                old.SelectNode(node.Id);
+                old.ResolveSelectedNodeEvent();
+                old.ReturnToExploration();
+            }
+            var exit = old.AvailableNodes.Single();
+            exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
+            var definition = catalog.RoomDefinitions.Single(r => r.Key == exit.ExitDestinationRoomKey);
+            var next = await generator.GenerateSpecificRoomAsync(run, definition);
+            run.ConfirmRoomExit(exit.Id, next);
+            run.CurrentRoomIndex.Should().Be(depth);
+            run.CurrentRoom.Id.Should().NotBe(old.Id);
+            run.CurrentRoom.CatalogBinding!.Key.Should().Be(Room.HallCatalogKey);
+            run.Status.Should().Be(RunStatus.Active);
+        }
+    }
+
+    [Fact]
     public async Task GenerateInitialRoom_ShouldAlwaysUsePalais_WhenDeveloperIslandAlsoExists()
     {
         var catalogGateway = GatewayWithPalaisAndDeveloperIsland();

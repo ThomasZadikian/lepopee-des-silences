@@ -35,13 +35,13 @@ public sealed class RunReplaceSkillsTests
     }
 
     [Fact]
-    public void ReplacePlayerSkills_ShouldThrow_WhenGivenNoSkills()
+    public void ReplacePlayerSkills_CanClearTheSpellLoadout()
     {
         var run = TestGameEngineFactory.CreateRun();
 
-        var act = () => run.ReplacePlayerSkills([]);
+        run.ReplacePlayerSkills([]);
 
-        act.Should().Throw<DomainException>().WithMessage("*at least one skill*");
+        run.PlayerState.Skills.Should().BeEmpty();
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public sealed class RunReplaceSkillsTests
     }
 
     [Fact]
-    public void ReplaceCharacterSkills_ShouldThrow_WhenGivenNoSkills()
+    public void ReplaceCharacterSkills_CanClearTheSpellLoadout()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
         var character = run.PlayerSnapshot!.Characters.First();
 
-        var act = () => run.ReplaceCharacterSkills(character.CharacterId, []);
+        run.ReplaceCharacterSkills(character.CharacterId, []);
 
-        act.Should().Throw<DomainException>().WithMessage("*at least one skill*");
+        character.Skills.Should().BeEmpty();
     }
 }

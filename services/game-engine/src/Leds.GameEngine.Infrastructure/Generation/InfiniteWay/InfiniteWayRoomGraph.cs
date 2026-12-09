@@ -49,7 +49,9 @@ public static class InfiniteWayRoomGraph
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
-            eventType = CampaignCombatEvent.Normalize(eventType);
+            // The first campaign slice is deliberately combat-only. Keep the authored
+            // graph (including its convergences) independent of the content placed on it.
+            eventType = isHall ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
             var risk = eventType == NodeEventType.RoomBoss ? 85
                 : eventType == NodeEventType.Combat && depth == 0 ? 14
                 : stream.Next(profile.RiskMin, profile.RiskMax);
@@ -135,12 +137,15 @@ public static class InfiniteWayRoomGraph
         }
 
         var exitParents = exitSources.Select(node => node.Id).ToArray();
-        var exits = destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
+        var exits = isHall
+            ? new List<MapNode> { MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents,
+                exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall") }
+            : destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
             "exit", exitRow, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
             exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName)).ToList();
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, state, theme, boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
+        return Room.Create(depth, type, state, theme, isHall ? null : boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
     }
 }

@@ -72,6 +72,28 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it('offers the universal Attaque without a spell and follows only server-provided legal targets', async () => {
+    const snapshot = state();
+    const hero = snapshot.allies[0]!;
+    hero.combatant.skills = [{ ...attack, key: 'skill.basic.strike' }];
+    hero.basicAttack = { damage: 12, legalTargetIds: ['e1'], targetPreviews: [
+      { targetId: 'e1', kind: 'Damage', amount: 8, guardAbsorbed: 4 },
+    ] };
+    const command = liveCommands(snapshot).find(candidate => candidate.key === 'action.basic.attack');
+    expect(command).toMatchObject({ label: 'Attaque', disabled: false, targetIds: ['e1'], unavailableTargetIds: ['e2'] });
+    expect(command?.description).toContain('12 dégâts bruts');
+    expect(command?.targetPreviews).toBe(hero.basicAttack.targetPreviews);
+    expect(liveCommands(snapshot)).not.toContainEqual(expect.objectContaining({ key: 'skill:skill.basic.strike' }));
+
+    const api = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(snapshot));
+    useTacticalCombatStore().setCombat(snapshot);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('action.basic.attack', 'e2');
+    expect(api).not.toHaveBeenCalled();
+    await ui.apply('action.basic.attack', 'e1');
+    expect(api).toHaveBeenCalledWith('run', 'action.basic.attack', 'e1', false, 'ally1');
+  });
+
   it('keeps the Mannequin’s full learned repertoire on the frame before any enemy choice', () => {
     const snapshot = state();
     const dummy = snapshot.enemies[0]!.combatant;

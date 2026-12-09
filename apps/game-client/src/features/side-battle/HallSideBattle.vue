@@ -102,7 +102,7 @@ const verdict = computed(() => {
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
-const basicActionKeys = ['skill:skill.basic.strike', 'skill:skill.basic.guard'];
+const basicActionKeys = ['action.basic.attack', 'skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
   if (command.key === 'ally') return 'ally';
@@ -133,7 +133,8 @@ const chosenRegister = computed(() => registers.definitionOf(selectedLive.value?
 const enemyMenuRows = computed(() => {
   const cue = announcement.value;
   if (!cue?.options.length) return [];
-  const roster = battle.value.fighters.find(fighter => fighter.id === cue.actorId)?.enemyTalentSkillNames;
+  const roster = cue.category === 'Attaque' ? undefined
+    : battle.value.fighters.find(fighter => fighter.id === cue.actorId)?.enemyTalentSkillNames;
   const labels = [...new Set([...(roster ?? []), ...cue.options, ...Object.keys(cue.optionCooldowns ?? {})])];
   const available = new Set(cue.availableOptions ?? cue.options);
   const selected = cue.cursor === undefined ? undefined : cue.options[cue.cursor];
@@ -175,6 +176,12 @@ function tooltipSide(id: string) {
 const sceneFighters = computed(() => battle.value.fighters.filter(unit => !isRetiredEnemy(battle.value.fighters, unit)));
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
+const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
+const safeRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.safeRank ? [seal.safeRank] : [])));
+const sealAnnouncement = computed(() => {
+  const ranks = [...markedRanks.value].map(rank => rankLabels[rank]).join(', ');
+  return ranks ? `Sceau de la Sentinelle : ${ranks}.` : '';
+});
 const poseSerial = ref(0);
 const svgCounterGuard = createInterposeTracker();
 const svgClock = ref<number>(0);
@@ -716,9 +723,11 @@ onBeforeUnmount(() => {
       </svg>
       <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <line v-for="lane in lanes" :key="lane.side + lane.rank" :data-rank="lane.rank"
+          :class="{ 'lane-sealed': lane.side === 'ally' && markedRanks.has(lane.rank), 'lane-safe': lane.side === 'ally' && safeRanks.has(lane.rank) && !markedRanks.has(lane.rank) }"
           :x1="lane.far.x" :y1="lane.far.y" :x2="lane.near.x" :y2="lane.near.y"
           vector-effect="non-scaling-stroke" />
       </svg>
+      <span v-if="sealAnnouncement" class="seal-announcement" aria-live="polite">{{ sealAnnouncement }}</span>
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
@@ -1090,6 +1099,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .decor-controls { margin-inline-start:auto; align-self:flex-start; pointer-events:auto }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
+.rank-lanes line.lane-sealed { stroke:#ff9d59; stroke-width:5; stroke-dasharray:none; opacity:1; filter:drop-shadow(0 0 5px #ca562c) }
+.rank-lanes line.lane-safe { stroke:#8bffd9; stroke-width:3; stroke-dasharray:6 4; opacity:.9 }
+.seal-announcement { position:absolute; top:8%; left:50%; transform:translateX(-50%); z-index:12; pointer-events:none; padding:.3rem .6rem; color:#ffe5cb; background:#28201eee; border:1px solid #e48f63; border-radius:.4rem }
+
 .rank-lanes,.lane-label { --rank-tint:#b5eee7 }
 .rank-lanes [data-rank="front"],.lane-label[data-rank="front"] { --rank-tint:#ffe19b }
 .rank-lanes [data-rank="back"],.lane-label[data-rank="back"] { --rank-tint:#e1c0ff }

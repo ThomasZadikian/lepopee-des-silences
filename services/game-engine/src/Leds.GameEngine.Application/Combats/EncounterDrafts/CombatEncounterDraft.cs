@@ -11,4 +11,5 @@ public sealed record CombatEncounterDraft(
     IReadOnlyCollection<CombatEncounterDraftEnemy> Enemies,
     IReadOnlyCollection<CombatEncounterDraftAlly> Allies,
     double DifficultyMultiplier = 1.0,
-    string? RoomKey = null);
+    string? RoomKey = null,
+    int CompletedRooms = 0);

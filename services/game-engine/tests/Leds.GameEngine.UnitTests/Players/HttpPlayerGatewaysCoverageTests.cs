@@ -77,8 +77,7 @@ public sealed class HttpPlayerGatewaysCoverageTests
     }
 
     [Theory]
-    [InlineData("null")]
-    [InlineData("[]")]
+    [InlineData("[null]")]
     [InlineData("[\"\"]")]
     public async Task RunSnapshotGateway_ShouldRejectInvalidSkillKeys(string skillKeysJson)
     {
@@ -94,15 +93,17 @@ public sealed class HttpPlayerGatewaysCoverageTests
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no valid equipped skill keys*");
     }
 
-    [Fact]
-    public async Task RunSnapshotGateway_AllowsAnEmptyLoadoutOnlyForTraining()
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public async Task RunSnapshotGateway_AllowsAnEmptySpellLoadoutForBothModes(string skillKeysJson)
     {
         var playerId = Guid.NewGuid();
         var characterId = Guid.NewGuid();
         var json = $$"""
         {"PlayerId":"{{playerId}}","DisplayName":"P","Characters":[{
           "CharacterId":"{{characterId}}","DefinitionKey":"character.player.self","DisplayName":"Porteur",
-          "MaxVitality":1,"BaseMana":0,"BaseCharge":0,"SkillKeys":[],"EquippedItemKeys":[],
+          "MaxVitality":1,"BaseMana":0,"BaseCharge":0,"SkillKeys":{{skillKeysJson}},"EquippedItemKeys":[],
           "Stats":{"MaxVitality":1,"AttackPower":0,"Defense":0,"StartingGuard":0,"Speed":0,"Initiative":0,"Focus":0,"Mana":0,"Charge":0}
         }]}
         """;
@@ -113,8 +114,10 @@ public sealed class HttpPlayerGatewaysCoverageTests
         result.Characters.Single().CharacterId.Should().Be(characterId);
         result.Characters.Single().Skills.Should().BeEmpty();
 
-        var standard = () => gateway.GetRunSnapshotAsync(playerId, CancellationToken.None);
-        await standard.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no valid equipped skill keys*");
+        var standard = await gateway.GetRunSnapshotAsync(playerId, CancellationToken.None);
+        standard.PlayerId.Should().Be(playerId);
+        standard.Characters.Single().CharacterId.Should().Be(characterId);
+        standard.Characters.Single().Skills.Should().BeEmpty();
     }
 
     [Fact]

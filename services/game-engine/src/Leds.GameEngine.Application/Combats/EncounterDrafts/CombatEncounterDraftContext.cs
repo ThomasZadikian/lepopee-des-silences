@@ -19,4 +19,5 @@ public sealed record CombatEncounterDraftContext(
     IReadOnlyCollection<CombatEncounterDraftAlly>? PartyAllies = null,
     string? RoomKey = null,
     string? InfiniteWayEncounterSeed = null,
-    int HeroLevel = 1);
+    int HeroLevel = 1,
+    int CompletedRooms = 0);

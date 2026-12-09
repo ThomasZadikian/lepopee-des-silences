@@ -64,9 +64,21 @@ public static class DeveloperCombatTraining
                 if (enemy.Branch is not null) return "Le Grand mannequin a sa propre branche.";
                 bossFound = true;
             }
-            else if (enemy.Kind != "dummy" || (enemy.Level == 1 && enemy.Branch is not null)
-                || (enemy.Level > 1 && (enemy.Branch is null || !DeveloperEnemyTalentTraining.IsBranch(enemy.Branch))))
-                return "Choisis une branche valide pour chaque mannequin de niveau 2 ou plus.";
+            else
+            {
+                if (enemy.Kind is not ("dummy" or "plateau" or "sentinel"))
+                    return "Choisis un ennemi disponible dans l’atelier.";
+                if (enemy.Level == 1 && enemy.Branch is not null)
+                    return "Un ennemi de niveau 1 ne possède que son inné.";
+                if (enemy.Level > 1 && (enemy.Branch is not { } branch || !(enemy.Kind switch
+                    {
+                        "dummy" => DeveloperEnemyTalentTraining.IsBranch(branch),
+                        "plateau" => DeveloperPlateauTraining.IsBranch(branch),
+                        "sentinel" => DeveloperSentinelTraining.IsBranch(branch),
+                        _ => false,
+                    })))
+                    return "Choisis une branche propre à cet ennemi.";
+            }
         }
         return null;
     }
@@ -76,6 +88,11 @@ public static class DeveloperCombatTraining
         if (enemy.Kind == "boss")
             return DeveloperBossTraining.CreateBoss(new(5, Math.Min(enemy.Level - 1, 5), enemy.Level == 7),
                 enemy.Rarity);
+
+        if (enemy.Kind == "plateau")
+            return DeveloperPlateauTraining.Create(enemy.Level, enemy.Branch, enemy.Rarity);
+        if (enemy.Kind == "sentinel")
+            return DeveloperSentinelTraining.Create(enemy.Level, enemy.Branch, enemy.Rarity);
 
         var build = new DeveloperEnemyTalentTraining.Build(
             enemy.Level == 1 ? "dummy-1" : $"dummy-{enemy.Branch}-{enemy.Level}", enemy.Branch, enemy.Level, enemy.Rarity);
@@ -120,7 +137,8 @@ public static class DeveloperCombatTraining
             calibration: setup is not null || dummy is not null || bossScenario);
         // Keep a player opening for the training menus even against the fastest
         // level-seven Mannequin. Its own initiative and effective speed still scale.
-        var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
+        var porteurSpeed = setup is not null ? 40
+            : scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
             reinforced ? 220 : 100, reinforced ? 220 : 100, reinforced ? 32 : 12, reinforced ? 19 : 6, porteurSpeed, basicSkills, mana);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", reinforced ? 185 : 85, reinforced ? 185 : setup is not null ? 85 : 52,
@@ -170,7 +188,8 @@ public static class DeveloperCombatTraining
         var enemies = enemyParty
             .Select((enemy, index) => (enemy, new SideBattlePosition(
                 (setup is null && bossScenario && index == 0)
-                || (setup is not null && TacticalCombat.HasTrainingBossTalent(enemy, 1)) || leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
+                || (setup is not null && TacticalCombat.HasTrainingBossTalent(enemy, 1)) || leapScenario || (scenario == "talent-bond-rang" && index < 2)
+                    ? SideBattleRank.Back : enemy.EnemyTalents?.InitialRank ?? SideBattleRank.Front,
                 index))).ToArray();
         var allies = new List<(Combatant, SideBattlePosition)>
         {

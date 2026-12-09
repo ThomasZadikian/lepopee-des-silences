@@ -68,12 +68,13 @@ public sealed class UseTacticalSkillCommandHandler
         if (combat.TurnStateOf(actorId).HasActed)
             throw new ConflictException("This combatant has already acted this turn.");
 
-        var skill = actor.Skills.FirstOrDefault(s =>
+        var isBasicAttack = request.SkillKey == TacticalBasicAttack.Key;
+        var skill = isBasicAttack ? TacticalBasicAttack.Descriptor : actor.Skills.FirstOrDefault(s =>
             string.Equals(s.Key, request.SkillKey, StringComparison.Ordinal))
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");
 
-        if (!string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
+        if (!isBasicAttack && !string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
             && string.Equals(
                 skill.Key,
                 combat.ForgottenSkillKey,
@@ -90,7 +91,7 @@ public sealed class UseTacticalSkillCommandHandler
         }
 
         if (combat.NextActionRestrictedToBasicAttack
-            && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase))
+            && !TacticalBasicAttack.IsAnyBasicKey(skill.Key))
         {
             throw new ConflictException(
                 "Loi de l'Éloge Funèbre : seule une attaque basique est permise après une mort.");
@@ -101,7 +102,7 @@ public sealed class UseTacticalSkillCommandHandler
                 $"« {skill.DisplayName} » est encore en recharge pour "
                 + $"{combat.RemainingCooldown(actorId, skill.Key)} activation(s).");
 
-        var effectiveManaCost = Math.Max(
+        var effectiveManaCost = isBasicAttack ? 0 : Math.Max(
             0,
             (int)Math.Round(
                 // EffectiveSkillCostReductionPercent is negative for a beneficial reduction
@@ -175,7 +176,7 @@ public sealed class UseTacticalSkillCommandHandler
         if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
 
         // The Mirror does not copy techniques conferred by the Porteur's class talents.
-        if (!Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
+        if (!isBasicAttack && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
             && combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
         {

@@ -198,6 +198,9 @@ public sealed partial class SideBattleTests
         effects.Setup(resolver => resolver.Resolve(combat, hero, attack,
                 It.Is<IReadOnlyCollection<Combatant>>(targets => targets.Count == 1 && targets.Single() == enemy)))
             .Returns(new CombatSkillEffectResolution([]));
+        effects.Setup(resolver => resolver.Resolve(combat, enemy, TacticalBasicAttack.Descriptor,
+                It.Is<IReadOnlyCollection<Combatant>>(targets => targets.Count == 1 && targets.All(t => t == hero || t == companion))))
+            .Returns(new CombatSkillEffectResolution([]));
         var driver = new TacticalEnemyTurnDriver(effects.Object, clock, []);
         var repository = RepositoryWith(run);
         var resolution = Mock.Of<ICombatResolutionService>();
@@ -272,17 +275,22 @@ public sealed partial class SideBattleTests
         var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 20);
         var combat = Make([(hero, SideBattleRank.Front)], [(enemy, SideBattleRank.Front)], run: run);
         hero.ApplyStatusEffect(Poison(combat.StatusClockFor(hero.Id.Value), duration: 5, damage: 5, interval: 1));
-        var effects = new Mock<ICombatSkillEffectResolver>(MockBehavior.Strict);
         var clock = Mock.Of<IClock>(c => c.UtcNow == new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero));
         var outbox = new Mock<IOutboxWriter>();
         var rewards = new Mock<IRewardOfferRepository>(MockBehavior.Strict);
         var handler = new MoveSideBattleRankCommandHandler(RepositoryWith(run),
-            new TacticalEnemyTurnDriver(effects.Object, clock, []), RealResolutionService(outbox.Object), rewards.Object, clock);
+            new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), clock, []), RealResolutionService(outbox.Object), rewards.Object, clock);
 
         var result = await handler.Handle(new(run.Id.Value, "back", hero.Id.Value), default);
 
         result.Events.Should().SatisfyRespectively(
             movement => movement.Kind.Should().Be(TacticalCombatEventDto.MoveKind),
+            attack =>
+            {
+                attack.ActorId.Should().Be(enemy.Id.Value);
+                attack.SkillKey.Should().Be(TacticalBasicAttack.Key);
+                attack.Impacts.Should().NotContain(impact => impact.Defeated || impact.VitalityDelta > 0);
+            },
             tick =>
             {
                 tick.Kind.Should().Be(TacticalCombatEventDto.TickKind);
@@ -298,7 +306,6 @@ public sealed partial class SideBattleTests
         outbox.Verify(writer => writer.WriteAsync(It.Is<RunFailedIntegrationEvent>(evt => evt.RunId == run.Id.Value),
             It.IsAny<CancellationToken>()), Times.Once);
         rewards.VerifyNoOtherCalls();
-        effects.VerifyNoOtherCalls();
     }
 
     [Fact]

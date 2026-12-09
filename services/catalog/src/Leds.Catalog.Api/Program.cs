@@ -39,12 +39,15 @@ using (var scope = app.Services.CreateScope())
         await externalSeeder.ApplyAsync();
     }
 
+    var hallCombatLoop = app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
+    if (hallCombatLoop)
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(dbContext);
     if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
         await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
 
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
     if (runsEnabled)
-        await integrityValidator.ValidateAsync();
+        await integrityValidator.ValidateAsync(hallCombatLoop: hallCombatLoop);
     else
     {
         await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(dbContext);

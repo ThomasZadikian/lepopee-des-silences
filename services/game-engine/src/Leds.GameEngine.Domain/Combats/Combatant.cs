@@ -468,7 +468,8 @@ public sealed class Combatant
         string? sourceDefinitionKey = null,
         string? rarity = null,
         CombatTalentProgression talents = default,
-        EnemyTalentLoadout? talentLoadout = null)
+        EnemyTalentLoadout? talentLoadout = null,
+        int roomStatBonusPercent = 0)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -513,7 +514,8 @@ public sealed class Combatant
             rarity: rarity);
         if (talentLoadout is not null)
             enemy.RestoreEnemyTalents(talentLoadout);
-        enemy.ApplyStartingStatBonus((talentLoadout?.Progression ?? talents).StatBonusPercent + enemy.RarityStatBonusPercent);
+        enemy.ApplyStartingStatBonus((talentLoadout?.Progression ?? talents).StatBonusPercent
+            + enemy.RarityStatBonusPercent + roomStatBonusPercent);
         return enemy;
     }
 

@@ -16,7 +16,12 @@ public sealed record TacticalCombatantRuntimeDto(
     bool IsRearProtected = false,
     int? Level = null,
     int TalentPoints = 0,
-    int TalentStatBonusPercent = 0);
+    int TalentStatBonusPercent = 0,
+    TacticalBasicAttackDto? BasicAttack = null);
+
+/// <summary>System action provided to all units, outside the learned skill inventory.</summary>
+public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
+    IReadOnlyList<TacticalTargetPreviewDto>? TargetPreviews = null, string? UnavailableReason = null);
 
 public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
 
@@ -37,6 +42,8 @@ public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available
     IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
+public sealed record SentinelSealDto(Guid CasterId, IReadOnlyList<string> Ranks, string? SafeRank);
+
 public sealed record TacticalCombatRuntimeDto(
     Guid Id,
     string Status,
@@ -55,7 +62,8 @@ public sealed record TacticalCombatRuntimeDto(
     AllySupportDto? AllySupport = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     CounterGuardDto? CounterGuard = null,
-    bool? HallSconcesExtinguished = null)
+    bool? HallSconcesExtinguished = null,
+    IReadOnlyList<SentinelSealDto>? SentinelSeals = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -79,7 +87,10 @@ public sealed record TacticalCombatRuntimeDto(
             RiskTier: combat.RiskTier.ToString(),
             AllySupport: ProjectAllySupport(combat),
             CounterGuard: ProjectCounterGuard(combat),
-            HallSconcesExtinguished: combat.HallSconcesExtinguished);
+            HallSconcesExtinguished: combat.HallSconcesExtinguished,
+            SentinelSeals: combat.ActiveSentinelSeals.Select(seal => new SentinelSealDto(seal.CasterId,
+                seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
+                seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray());
     }
 
     private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)
@@ -151,7 +162,16 @@ public sealed record TacticalCombatRuntimeDto(
             Level: combatant.Side == CombatantSide.Player ? heroProgression.Level : enemyTalents?.Level,
             TalentPoints: combatant.Side == CombatantSide.Player ? heroProgression.Points : enemyTalents?.TalentPoints ?? 0,
             TalentStatBonusPercent: combatant.Side == CombatantSide.Player
-                ? heroProgression.StatBonusPercent : enemyTalents?.TalentStatBonusPercent ?? 0);
+                ? heroProgression.StatBonusPercent : enemyTalents?.TalentStatBonusPercent ?? 0,
+            BasicAttack: ProjectBasicAttack(combat, combatant));
+    }
+
+    private static TacticalBasicAttackDto ProjectBasicAttack(TacticalCombat combat, Combatant actor)
+    {
+        var attack = TacticalBasicAttack.Descriptor;
+        var projection = ProjectSkill(combat, actor, attack, CombatantSkillRuntimeDto.FromDomain(attack));
+        return new(actor.EffectiveAttackPower, projection.LegalTargetIds ?? [],
+            projection.TargetPreviews?.ToArray(), projection.UnavailableReason);
     }
 
     private static CombatantSkillRuntimeDto ProjectSkill(
@@ -219,14 +239,15 @@ public sealed record TacticalCombatRuntimeDto(
 
     private static string? SkillRestriction(TacticalCombat combat, Combatant actor, CombatantSkill skill)
     {
-        if (string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
+        if (!TacticalBasicAttack.Is(skill)
+            && string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
             return "Loi de l’Oubli Partiel : compétence oubliée pour cet étage.";
 
         if (combat.IsAttackBlockedByTapisPropre(actor, skill))
             return "Loi du Tapis Propre : pas d’attaque au premier tour. Attendre suffit, sans changer de rang.";
 
         return combat.NextActionRestrictedToBasicAttack
-            && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+            && !TacticalBasicAttack.IsAnyBasicKey(skill.Key)
             ? "Loi de l’Éloge Funèbre : seule l’attaque de base est disponible."
             : null;
     }

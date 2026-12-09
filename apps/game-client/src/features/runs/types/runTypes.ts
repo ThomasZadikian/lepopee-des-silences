@@ -11,11 +11,13 @@ export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area' | 
   | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart' | DummyTalentScenario;
 
 export type TrainingRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+export type WorkshopEnemyKind = 'dummy' | 'boss' | 'plateau' | 'sentinel';
+export type WorkshopEnemyBranch = DummyBranch | 'service' | 'casse' | 'interrompu' | 'bastion' | 'sommation' | 'verdict';
 export interface DeveloperTrainingEnemy {
-  kind: 'dummy' | 'boss';
+  kind: WorkshopEnemyKind;
   level: DummyLevel;
   rarity: TrainingRarity;
-  branch?: DummyBranch;
+  branch?: WorkshopEnemyBranch;
 }
 export interface DeveloperTrainingSetup {
   heroTalent: Extract<DeveloperTrainingScenario, `talent-${string}`> | null;

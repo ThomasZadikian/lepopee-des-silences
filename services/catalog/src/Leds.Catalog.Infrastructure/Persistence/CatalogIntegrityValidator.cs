@@ -23,8 +23,8 @@ public sealed class CatalogIntegrityValidator
 
     public CatalogIntegrityValidator(CatalogDbContext context) => _context = context;
 
-    public Task ValidateAsync(CancellationToken cancellationToken = default) =>
-        ValidateCoreAsync(requirePublishedContent: true, cancellationToken);
+    public Task ValidateAsync(CancellationToken cancellationToken = default, bool hallCombatLoop = false) =>
+        ValidateCoreAsync(requirePublishedContent: true, cancellationToken, hallCombatLoop);
 
     /// <summary>
     /// The catalog can be empty while traversals are unavailable. Existing active
@@ -33,14 +33,14 @@ public sealed class CatalogIntegrityValidator
     public Task ValidateDraftAsync(CancellationToken cancellationToken = default) =>
         ValidateCoreAsync(requirePublishedContent: false, cancellationToken);
 
-    private async Task ValidateCoreAsync(bool requirePublishedContent, CancellationToken cancellationToken)
+    private async Task ValidateCoreAsync(bool requirePublishedContent, CancellationToken cancellationToken, bool hallCombatLoop = false)
     {
         var errors = new List<string>();
         var skills = await _context.SkillDefinitions
             .Where(skill => skill.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && skills.Length == 0)
+        if (requirePublishedContent && !hallCombatLoop && skills.Length == 0)
             errors.Add("Catalog must publish at least one active skill.");
         var skillKeys = skills.Select(skill => skill.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var characters = CharacterCombatDefinitionCatalog.All;
@@ -139,7 +139,7 @@ public sealed class CatalogIntegrityValidator
             .Where(npc => npc.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && npcs.Length == 0)
+        if (requirePublishedContent && !hallCombatLoop && npcs.Length == 0)
             errors.Add("Catalog must publish at least one active NPC.");
         foreach (var npc in npcs)
         {
@@ -195,7 +195,7 @@ public sealed class CatalogIntegrityValidator
             .Where(item => item.Status == "Active")
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
-        if (requirePublishedContent && items.Length == 0)
+        if (requirePublishedContent && !hallCombatLoop && items.Length == 0)
             errors.Add("Catalog must publish at least one active item.");
 
         foreach (var item in items)
@@ -304,6 +304,18 @@ public sealed class CatalogIntegrityValidator
             .Include(world => world.EntryRoomDefinition)
             .AsNoTracking()
             .ToArrayAsync(cancellationToken);
+        if (requirePublishedContent && hallCombatLoop)
+        {
+            var hall = worlds.FirstOrDefault(world => world.Key == CatalogHallCombatLoopBootstrap.WorldKey);
+            if (hall?.EntryRoomDefinition?.Key != CatalogHallCombatLoopBootstrap.HallKey)
+                errors.Add("The combat-only Palais must publish the Hall as its active world entry.");
+            if (!enemies.Any(enemy => !enemy.IsBoss
+                && Deserialize<string>(errors, $"Enemy '{enemy.Key}' BoundRoomKeysJson", enemy.BoundRoomKeysJson)
+                    .Contains(CatalogHallCombatLoopBootstrap.HallKey, StringComparer.OrdinalIgnoreCase)
+                && !Deserialize<string>(errors, $"Enemy '{enemy.Key}' TagsJson", enemy.TagsJson)
+                    .Any(tag => tag is "boss" or "training-dummy" or "unique-escort")))
+                errors.Add("The combat-only Hall requires an ordinary local enemy that can appear on its own.");
+        }
         foreach (var world in worlds)
         {
             if (string.IsNullOrWhiteSpace(world.Key) || string.IsNullOrWhiteSpace(world.Version))

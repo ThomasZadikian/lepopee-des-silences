@@ -93,8 +93,8 @@ public sealed class RunCharacterSnapshot
     /// </summary>
     public void ReplaceSkills(IReadOnlyCollection<RunCharacterSkillSnapshot> skills)
     {
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Character must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         _skills.Clear();
         _skills.AddRange(skills);

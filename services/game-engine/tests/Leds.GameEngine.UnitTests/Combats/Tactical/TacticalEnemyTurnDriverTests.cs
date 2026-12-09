@@ -37,10 +37,9 @@ public sealed class TacticalEnemyTurnDriverTests
             currentTick: 0, durationTicks: CombatTime.TicksPerTurn * 10,
             magnitude: 5, tickInterval: CombatTime.TicksPerTurn));
 
-        var resolver = new Mock<ICombatSkillEffectResolver>();
         var clock = Mock.Of<IClock>(
             c => c.UtcNow == DateTimeOffset.Parse("2026-08-03T10:00:00Z"));
-        var driver = new TacticalEnemyTurnDriver(resolver.Object, clock, bossBehaviors: []);
+        var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), clock, bossBehaviors: []);
 
         var result = driver.PlayWhileEnemyHasInitiative(combat);
 

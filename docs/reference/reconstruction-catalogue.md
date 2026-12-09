@@ -34,32 +34,24 @@ couleur. Ne plus attribuer `Unique` au nouveau contenu. La provenance est une
 donnée d’acquisition, pas une déduction faite à partir du nom de la fiche.
 Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 
-## Premier Hall jouable sur une base neuve : contrôle de livraison
+## Boucle de combat du Hall
 
-- **Entrée et sortie.** Publier le monde actif `palais` avec `room.halldentree`
-  comme entrée. Pour une vraie traversée, publier au moins une destination
-  atteignable à la sortie (par exemple les Couloirs) et un contenu minimal
-  cohérent pour y arriver. Le couloir de sortie générique n’est pas une fin de run.
-- **Équipe capable de partir.** Un compte avec un personnage jouable, et un
-  snapshot qui fournit des compétences de base valides. Le bootstrap brouillon
-  crée un archétype vide ; le chemin normal n’accepte pas un snapshot sans
-  compétences. Prévoir au minimum `skill.basic.strike` publiée et disponible
-  chez le personnage (et la Garde si elle figure dans son kit). Aucune arme
-  de départ ni arbre complet ne sont nécessaires pour ce premier palier.
-- **Rencontres.** Publier le Veilleur (option Catalog `CatalogContent:PublishHallWatcher`)
-  et au moins un autre résident ordinaire lié au Hall avec ses techniques actives.
-  Le Porteur de Plateau **ou** la Sentinelle suffit comme premier compagnon ;
-  les deux ne sont pas un verrou technique. Aucun boss n’est obligatoire en v0.1.
-- **Choix non combattants.** Le contrôle strict exige au moins une définition
-  active de compétence, d’ennemi, de PNJ et d’objet. Pour que le Hall corresponde
-  à son interface, publier le Majordome (`npc.majordome`) avec son dialogue et
-  un objet compatible avec le nœud Objet. Ce dernier demande encore explicitement
-  `canon.item.lanterne` : publier la fiche voulue ou remplacer cette dépendance
-  avant de rouvrir ; un objet arbitraire ne suffit pas. Repos et Souvenir ne
-  nécessitent pas de nouvel inventaire ; le marchand a un secours, et une table
-  de récompenses dédiée est utile pour un butin réel mais pas exigée pour une
-  offre de combat (soins et choix de secours déjà présents).
-- **Ouverture contrôlée.** Sur une base de test, appliquer le kit puis activer
-  `CatalogContent:RunsEnabled=true` dans **Catalog et Game Engine**. Jouer départ,
-  Repos/PNJ/Objet, combat (si possible Veilleur accompagné), récompense et sac,
-  sauvegarde/reprise, puis une porte. Ne pas annoncer le Hall vérifié avant ce test.
+L’atelier est le premier point de test des nouveaux ennemis. Activer leurs
+types dans le configurateur ne les publie pas dans le Catalogue de campagne.
+
+- `CatalogContent:PublishHallCombatLoop=true` dans **Catalog** prépare l’entrée
+  `palais` → `room.halldentree` sans inventer d’objet, de PNJ ni d’adversaire.
+  Après cinq combats et la résolution de leurs récompenses, la porte crée une
+  nouvelle instance du Hall. Aucun objet ni sort de départ n’est requis :
+  **Attaque** fait partie des actions du moteur et le snapshot normal accepte
+  un personnage sans sorts équipés.
+- En mode strict pour cette boucle, publier au moins un résident ordinaire
+  rattaché au Hall qui peut apparaître seul. Si le Veilleur est publié, il
+  respecte sa règle d’escorte. Les deux nouveaux profils de l’atelier ne sont
+  pas publiés automatiquement. Les définitions effectivement publiées, y
+  compris leurs éventuelles techniques, restent soumises à l’intégrité du Catalogue.
+- N’ouvrir la boucle qu’avec `CatalogContent:RunsEnabled=true` dans **Catalog
+  et Game Engine** sur la base de test voulue. Laisser le réglage à false
+  pendant le premier passage des ennemis à l’atelier. Vérifier récompenses,
+  sauvegarde/reprise, puis trois portes successives (0 %, +2 %, +4 %, +6 %
+  selon les salles déjà franchies). Aucune migration destructive n’est requise.

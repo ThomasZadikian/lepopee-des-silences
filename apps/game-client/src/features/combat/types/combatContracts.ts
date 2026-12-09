@@ -197,12 +197,20 @@ export type CombatLogEntryDto = {
   targetIds: string[];
 };
 
+export type TacticalBasicAttackDto = {
+  damage: number;
+  legalTargetIds: string[];
+  targetPreviews?: TacticalTargetPreviewDto[] | null;
+  unavailableReason?: string | null;
+};
+
 export type TacticalCombatantRuntimeDto = {
   combatant: CombatantRuntimeDto;
   /** Talent progression, independent of formation rank and rarity. */
   level?: number | null;
   talentPoints?: number;
   talentStatBonusPercent?: number;
+  basicAttack?: TacticalBasicAttackDto | null;
   rank: SideCombatRank;
   slot: number;
   hasActed: boolean;
@@ -255,6 +263,7 @@ export type TacticalCombatRuntimeDto = {
   allySupport?: AllySupportDto | null;
   counterGuard?: CounterGuardDto | null;
   hallSconcesExtinguished?: boolean | null;
+  sentinelSeals?: Array<{ casterId: string; ranks: Array<'front' | 'middle' | 'back'>; safeRank?: 'front' | 'middle' | 'back' | null }>;
   usedOnceSkillKeys: string[];
   /** Optional Catalog text on encounter entry or resume, keyed by skill. */
   skillDescriptions?: Record<string, string> | null;

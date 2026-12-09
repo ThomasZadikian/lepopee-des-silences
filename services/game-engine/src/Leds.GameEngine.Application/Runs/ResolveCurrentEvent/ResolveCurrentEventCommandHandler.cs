@@ -439,7 +439,8 @@ public sealed class ResolveCurrentEventCommandHandler
             PartyAllies: BuildPartyAllies(run),
             RoomKey: room.CatalogBinding?.Key,
             InfiniteWayEncounterSeed: run.Mode == RunMode.Normal
-                && encounterType == nameof(NodeEventType.Combat) ? run.Seed : null);
+                && encounterType == nameof(NodeEventType.Combat) ? run.Seed : null,
+            CompletedRooms: run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0);
 
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
         return draft with { Enemies = draft.Enemies.Take(TacticalCombatFactory.MaxSideBattleEnemies).ToArray() };

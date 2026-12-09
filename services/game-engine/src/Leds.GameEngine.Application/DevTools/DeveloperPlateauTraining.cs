@@ -1,0 +1,82 @@
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
+
+namespace Leds.GameEngine.Application.DevTools;
+
+/// <summary>Workshop construction of the Hall's authored Plateau kit at an explicit level.</summary>
+public static class DeveloperPlateauTraining
+{
+    private static readonly EnemyTalentEntry Innate = new("Service rapide",
+        "Jet physique à distance, 16 de puissance, 8 mana, sans recharge. Vise un héros adverse de n’importe quel rang.", "Innate");
+    private static readonly EnemyTalentEntry Final = new("Grand service",
+        "Jet à distance de puissance 22. Ricoche à 55 % sur le héros vivant aux PV les plus bas d’un rang adjacent. 18 mana ; recharge de 4 tours.", "Final");
+
+    private static readonly IReadOnlyDictionary<string, (string Name, EnemyTalentEntry[] Ranks)> Branches =
+        new Dictionary<string, (string, EnemyTalentEntry[])>(StringComparer.Ordinal)
+        {
+            ["service"] = (TacticalCombat.PlateauMobilityBranch, [
+                Node("Pas du serveur", "Après un Service réussi du Milieu ou de l’Arrière, avance d’un rang."),
+                Node("Repli de service", "Après un Service réussi depuis l’Avant, recule au Milieu."),
+                Node("Plateau en garde", "Après un déplacement, remonte sa garde à 4 minimum."),
+                Node("Pas glissé", "Change de rang. 6 mana ; recharge de 2 tours."),
+                Node("Angle de service", "Après un déplacement, son prochain Service gagne 20 % de dégâts sur une cible au Milieu ou à l’Arrière. Ne se cumule pas.")
+            ]),
+            ["casse"] = (TacticalCombat.PlateauBreakerBranch, [
+                Node("Bord ferré", "Service retire jusqu’à 5 points de garde avant l’impact sur une touche réussie."),
+                Node("Garde fendue", "Service applique Exposé s’il brise la garde : +10 % de dégâts physiques subis jusqu’à la fin de la prochaine activation de la cible."),
+                Node("Faille exploitée", "Service inflige 15 % de dégâts en plus à une cible déjà Exposée."),
+                Node("Revers de plateau", "Frappe de mêlée de puissance 20. Retire jusqu’à 6 points de garde ; Exposé si elle est brisée. 12 mana ; recharge de 2 tours."),
+                Node("Revers d’expulsion", "Revers repousse d’un rang s’il brise la garde. Aucun déplacement depuis l’Arrière.")
+            ]),
+            ["interrompu"] = (TacticalCombat.PlateauDelayBranch, [
+                Node("Retard de service", "Service réussi réduit la vitesse de 10 % pendant 2 activations de la cible."),
+                Node("Soin contrarié", "Retard réduit aussi de 15 % ses soins prodigués, pas ses soins reçus."),
+                Node("Économie de geste", "Toucher une cible déjà sous Retard avec Service rend 4 mana par lancer. Retard est rafraîchi, sans cumul."),
+                Node("Plateau renversé", "Jet de puissance 12 sur un rang adverse. Les cibles touchées reçoivent Retard. 12 mana ; recharge de 3 tours."),
+                Node("Retard collectif", "Si Plateau renversé touche deux cibles ou plus, il réduit leur vitesse de 15 % au lieu de 10 %.")
+            ])
+        };
+
+    public static bool IsBranch(string? branch) => branch is not null && Branches.ContainsKey(branch);
+
+    public static Combatant Create(int level, string? branch, string rarity, string displayName = "Porteur de Plateau")
+    {
+        if (level is < 1 or > 7) throw new ArgumentOutOfRangeException(nameof(level));
+        if (level > 1 && !IsBranch(branch)) throw new ArgumentException("Branche du Porteur de Plateau invalide.", nameof(branch));
+        var rank = Math.Min(5, level - 1);
+        var final = level == 7;
+        var selected = level > 1 ? Branches[branch!] : default;
+        var talents = new List<EnemyTalentEntry> { Innate };
+        if (rank > 0) talents.AddRange(selected.Ranks.Take(rank));
+        if (final) talents.Add(Final);
+
+        var skills = new List<CombatantSkill> { Service() };
+        if (rank >= 4)
+            skills.Add(branch switch
+            {
+                "service" => CombatantSkill.Create(TacticalCombat.PlateauStep, "Pas glissé", "Buff", "Self",
+                    "PlateauStep", manaCost: 6, chargeCost: 0, basePower: 0, tags: ["visual:guard"],
+                    category: "Physical", cooldown: 2, emotionalRegister: "Rupture"),
+                "casse" => Strike(TacticalCombat.PlateauRevers, "Revers de plateau", 20, 12, 2, melee: true),
+                _ => Strike(TacticalCombat.PlateauRenverse, "Plateau renversé", 12, 12, 3, shape: TacticalAreaShape.Cross)
+            });
+        if (final) skills.Add(Strike(TacticalCombat.PlateauGrandService, "Grand service", 22, 18, 4, ultimate: true));
+
+        return Combatant.CreateEnemy(TacticalCombat.PlateauDefinition, displayName, "Skirmisher", 75,
+            skills: skills, attackPower: 16, defense: 9, speed: 15, focus: 6, magicAttack: 7, magicDefense: 8,
+            startingGuard: 0, mana: 48, naturalEmotionalType: EmotionalType.Rupture, rarity: rarity,
+            talentLoadout: new EnemyTalentLoadout(5, rank, final, selected.Name, SideBattleRank.Middle, talents));
+    }
+
+    private static CombatantSkill Service() => Strike(TacticalCombat.PlateauService, "Service rapide", 16, 8, 0);
+
+    private static EnemyTalentEntry Node(string name, string detail) => new(name, detail, "Branch");
+
+    private static CombatantSkill Strike(string key, string name, int power, int mana, int cooldown,
+        TacticalAreaShape shape = TacticalAreaShape.Single, bool melee = false, bool ultimate = false) =>
+        CombatantSkill.Create(key, name, "Damage", "SingleEnemy", "Damage", mana, 0, power,
+            tags: melee ? ["melee", "visual:fist"] : ["ranged", "visual:staff"],
+            category: "Physical", tacticalRange: melee ? 1 : 4, tacticalAreaShape: shape, cooldown: cooldown,
+            isUltimate: ultimate, emotionalRegister: "Rupture");
+}

@@ -43,11 +43,11 @@ public sealed class PlayerRuntimeStateTests
     }
 
     [Fact]
-    public void Create_ShouldThrow_WhenNoSkills()
+    public void Create_AllowsAnEmptySpellLoadoutButNotNull()
     {
-        var act = () => PlayerRuntimeState.Create(100, []);
-
-        act.Should().Throw<DomainException>().WithMessage("*at least one skill*");
+        PlayerRuntimeState.Create(100, []).Skills.Should().BeEmpty();
+        var act = () => PlayerRuntimeState.Create(100, null!);
+        act.Should().Throw<DomainException>().WithMessage("*spell-loadout*");
     }
 
     [Fact]

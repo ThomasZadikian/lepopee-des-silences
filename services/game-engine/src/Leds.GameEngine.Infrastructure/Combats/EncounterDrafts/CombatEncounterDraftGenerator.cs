@@ -207,7 +207,8 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             Enemies: enemies,
             Allies: allies,
             DifficultyMultiplier: riskProfile.DifficultyMultiplier,
-            RoomKey: context.RoomKey);
+            RoomKey: context.RoomKey,
+            CompletedRooms: context.CompletedRooms);
 
         CombatEncounterDraftValidator.Validate(draft);
         return draft;

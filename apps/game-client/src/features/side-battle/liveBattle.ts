@@ -19,6 +19,9 @@ import { collectiveGuardEffectKey, frenzyEffectKey, porteurAdvancedSkillDetails,
 import { actionDuration, castLeadMs, entranceDuration, motionDuration, motionContactMs } from './poses';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 
+export const basicAttackKey = 'action.basic.attack';
+const basicAttackDetail = 'Attaque physique gratuite. Les dégâts bruts suivent l’Attaque actuelle ; la garde et les protections du combat peuvent les absorber ou les détourner.';
+
 export type LiveCommand = {
   key: string;
   label: string;
@@ -48,7 +51,7 @@ type Announcement = {
   actorId: string;
   label: string;
   phase: EnemyPhase;
-  category: 'Compétences' | 'Objets' | 'Déplacement';
+  category: 'Attaque' | 'Compétences' | 'Objets' | 'Déplacement';
   skillKey?: string | null;
   targetId?: string;
   options: string[];
@@ -117,6 +120,7 @@ function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaC
 function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybackBatch) {
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
+  if (key === basicAttackKey && event.visual !== 'leap') return basicAttackDetail;
   if (key === counterGuardKey) return counterGuardDescription;
   if (porteurAdvancedSkillDetails[key]) return porteurAdvancedSkillDetails[key];
   if (event.skillKey === 'skill.training.boss.rotation') return 'Trois coups sur le rang du milieu, à 25 % des dégâts chacun. Ralentit le rang avant : −15 % de Vitesse pendant un tour. Coût : 20 mana. Recharge : 4 tours.';
@@ -164,11 +168,29 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   };
 }
 
+function basicAttackCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatantRuntimeDto): LiveCommand | undefined {
+  const attack = actor.basicAttack;
+  if (!attack) return undefined;
+  const { legalTargetIds: targetIds, targetPreviews } = attack;
+  const reason = attack.unavailableReason ?? (targetIds.length === 0 && !actor.hasActed
+    ? 'Aucun ennemi à portée depuis ce rang.' : undefined);
+  return {
+    key: basicAttackKey, label: 'Attaque', description: `${attack.damage} dégâts bruts. ${basicAttackDetail}`,
+    action: 'strike', needsTarget: true, targetIds, targetPreviews,
+    unavailableTargetIds: inferredTargets(combat, 'SingleEnemy', actor).filter(id => !targetIds.includes(id)),
+    disabled: actor.hasActed || Boolean(reason) || targetIds.length === 0,
+    unavailableReason: reason,
+  };
+}
+
 export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   const actor = activeUnit(combat);
   if (!actor || actor.combatant.side !== 'Player' || actor.combatant.status === 'Defeated'
     || actor.combatant.currentVitality <= 0 || combat.status !== 'Active') return [];
-  const skills = actor.combatant.skills.map(skill => skillCommand(combat, actor, skill));
+  const basic = basicAttackCommand(combat, actor);
+  const skills = actor.combatant.skills
+    .filter(skill => !basic || skill.key.toLowerCase() !== 'skill.basic.strike')
+    .map(skill => skillCommand(combat, actor, skill));
   const items = combat.usableBattleItems.map((item): LiveCommand => {
     const candidates = inferredTargets(combat, item.targetingType, actor);
     const targetIds = item.legalTargetIds ?? [];
@@ -189,7 +211,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     };
   });
   const commands: LiveCommand[] = [
-    ...skills, ...items,
+    ...(basic ? [basic] : []), ...skills, ...items,
     { key: 'move', label: 'Se déplacer', description: 'Choisis un autre rang. Le déplacement utilise toute l’action du tour.',
       action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasActed },
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
@@ -611,7 +633,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const target = targetId ?? actor.id;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : event.skillKey === basicAttackKey || spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
@@ -640,7 +662,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const selectedIndex = options.length ? options.length - 1 : undefined;
         if (enemyActing) {
           replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
-          const category = event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
+          const category = event.skillKey === basicAttackKey ? 'Attaque' : event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
           const cue = (phase: EnemyPhase, cursor?: number, announcedTarget?: string) => {
             enemyPreview.value = { actorId: actor.id, label, phase, category, options, availableOptions, cursor,
               targetId: announcedTarget, skillKey: event.skillKey, optionCooldowns: event.optionCooldowns };
@@ -746,6 +768,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
     if (key === 'counter-guard') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
+    else if (key === basicAttackKey) await store.useSkill(id, basicAttackKey, target.combatant.id, false, actor.combatant.id);
     else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
     else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
@@ -776,7 +799,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const activeCounterGuardTarget = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.guardDesignatedBy)?.id ?? null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
+  const sentinelSeals = computed(() => live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, hallSconcesExtinguished, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

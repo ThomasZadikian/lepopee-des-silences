@@ -441,7 +441,10 @@ public sealed partial class TacticalCombat : ICombatContext
             WatcherObserveAllyDamage(combatant);
             if (tick.StackSourceIds.OfType<Guid>().FirstOrDefault() is var caster && caster != Guid.Empty
                 && AllCombatants.FirstOrDefault(c => c.Id.Value == caster) is { } source)
+            {
                 RecordWatcherThreat(source, tick.AppliedAmount ?? 0);
+                RecordSentinelDamage(source, tick.AppliedAmount ?? 0);
+            }
         }
         if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
@@ -665,6 +668,7 @@ public sealed partial class TacticalCombat : ICombatContext
 
         MarkActiveCombatantActed();
         ChangeFormationRank(combatant, rank);
+        ApplySentinelSafeMove(combatant, origin.Rank, rank);
         ConsumeBasicAttackRestriction();
     }
 

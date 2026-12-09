@@ -24,6 +24,9 @@ public static class SideBattleTargeting
         if (target is null)
             return [];
 
+        if (skill.Key == TacticalCombat.PlateauGrandService)
+            return TacticalCombat.PlateauTargets(combat, actor, skill, target);
+
         var shape = skill.TacticalAreaShape;
         if (shape == TacticalAreaShape.Map)
         {
@@ -52,6 +55,7 @@ public static class SideBattleTargeting
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
+            || TacticalCombat.IsPlateauRanged(skill)
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
             || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
                 && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value)
@@ -76,7 +80,7 @@ public static class SideBattleTargeting
             return IsDedicatedBond(skill);
 
         return !actor.IsDefeated && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.LeapingStrike)
-            && string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+            && TacticalBasicAttack.IsAnyBasicKey(skill.Key)
             && TacticalCombat.IsCounterGuardInterceptable(skill)
             && TacticalCombat.IsCounterGuardMelee(skill)
             && combat.RankOf(actor) is SideBattleRank.Middle or SideBattleRank.Back

@@ -34,7 +34,7 @@ public interface ITacticalEnemyTurnDriver
 /// pour toujours — le joueur n'a pas la main, et rien ne la lui rend.
 /// </para>
 /// </remarks>
-public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
+public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 {
     private sealed record EnemySkillPlan(
         CombatantSkill Skill,
@@ -115,6 +115,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var actorId = combat.ActiveCombatantId!.Value;
         var actor = combat.Enemies.First(e => e.Id.Value == actorId);
 
+        if (_effectResolver is CombatSkillEffectResolver sentinelEffects)
+            sentinelEffects.ResolveSentinelPendingSeal(combat, actor, events, log);
+        if (actor.IsDefeated || combat.Status != CombatStatus.Active || combat.Allies.All(x => x.IsDefeated))
+            return log;
         var prey = TacticalEnemyAi.ChooseTarget(combat, actorId);
         if (prey is null)
             return log;
@@ -220,8 +224,21 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (TacticalCombat.IsHallPlateau(actor))
+            return ChoosePlateauAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
+        if (TacticalCombat.IsHallSentinel(actor))
+        {
+            var plans = DeveloperSentinelTraining.Candidates(combat, actor)
+                .Where(candidate => CanUseSkillUnderLaws(combat, actor, candidate.Skill)
+                    && actor.Mana >= candidate.Skill.ManaCost
+                    && !string.Equals(candidate.Skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
+                .Select(candidate => BuildPlan(combat, actor, candidate.Skill, candidate.Target))
+                .OfType<EnemySkillPlan>().ToArray();
+            options = plans.Select(plan => plan.Skill.DisplayName).Distinct().ToArray();
+            return plans.FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
+        }
         if (TacticalCombat.IsHallWatcher(actor))
-            return ChooseWatcherAction(combat, actor, prey, out options);
+            return ChooseWatcherAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
         if (TacticalCombat.IsTrainingBoss(actor))
         {
             var rank = combat.RankOf(actor);
@@ -238,7 +255,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 .OfType<EnemySkillPlan>().ToArray();
             options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
             return plans.FirstOrDefault(plan => plan.Skill.Key == TacticalCombat.TrainingBossRotation)
-                ?? plans.FirstOrDefault();
+                ?? plans.FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
         }
         var scripted = _bossBehaviors.FirstOrDefault(behavior =>
                 string.Equals(behavior.BossKey, actor.SourceKey, StringComparison.OrdinalIgnoreCase))
@@ -286,7 +303,16 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         return offensivePlans
             .OrderByDescending(p => SkillPriority(combat, actor, p.Skill))
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
-            .FirstOrDefault();
+            .FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
+    }
+
+    private static EnemySkillPlan? FallbackBasic(TacticalCombat combat, Combatant actor, Combatant prey,
+        ref IReadOnlyList<string> options)
+    {
+        if (!CanUseSkillUnderLaws(combat, actor, TacticalBasicAttack.Descriptor)) return null;
+        var plan = ChooseOffensiveCenter(combat, actor, prey, TacticalBasicAttack.Descriptor);
+        if (plan is not null) options = [.. options, TacticalBasicAttack.Descriptor.DisplayName];
+        return plan;
     }
 
     private static EnemySkillPlan? ChooseWatcherAction(TacticalCombat combat, Combatant actor, Combatant prey,
@@ -338,14 +364,6 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             };
             var plan = centers.Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(p => p is not null);
             if (plan is not null) plans.Add(plan);
-        }
-        if (plans.Count == 0)
-        {
-            var basic = CombatantSkill.Create("skill.basic.strike", "Frappe du Veilleur", "Damage", "SingleEnemy", "Damage",
-                0, 0, 14, tags: ["visual:fist", "melee"], emotionalRegister: "Deni");
-            if (CanUseSkillUnderLaws(combat, actor, basic)
-                && opponents.Select(unit => BuildPlan(combat, actor, basic, unit)).FirstOrDefault(p => p is not null) is { } fallback)
-                plans.Add(fallback);
         }
         options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
         return plans.FirstOrDefault();
@@ -501,10 +519,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         CombatantSkill skill)
     {
         if (combat.NextActionRestrictedToBasicAttack
-            && !string.Equals(
-                skill.Key,
-                "skill.basic.strike",
-                StringComparison.OrdinalIgnoreCase))
+            && !TacticalBasicAttack.IsAnyBasicKey(skill.Key))
         {
             return false;
         }

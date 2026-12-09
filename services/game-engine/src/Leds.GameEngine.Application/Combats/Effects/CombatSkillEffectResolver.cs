@@ -93,12 +93,20 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         switch (ResolveEffectType(skill))
         {
+            case "PlateauStep" when combat is TacticalCombat plateauBattle:
+                ResolvePlateauUtility(plateauBattle, actor, skill, logEntries, watcherEvents);
+                break;
+            case "SentinelPrepareSeal" when combat is TacticalCombat sentinelBattle:
+                ResolveSentinelPreparation(sentinelBattle, actor, skill, targets, logEntries);
+                break;
             case "WatcherWard" or "WatcherVigil" or "WatcherSight" when combat is TacticalCombat watcherBattle:
                 ResolveWatcherUtility(watcherBattle, actor, skill, targets, logEntries, watcherEvents);
                 break;
             case "Damage":
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out riposte, delayedReactions: delayed);
+                    allyRedirects, allowCounterGuard: true, out riposte, delayedReactions: delayed, talentEvents: watcherEvents);
+                if (combat is TacticalCombat plateauDamage)
+                    FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
@@ -264,6 +272,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
     {
+        if (combat is TacticalCombat && TacticalBasicAttack.Is(skill)) return new ResourcePayment(0, false);
         var manaCost = EffectiveManaCost(combat, actor, skill);
         var reductionPercent = actor.EffectiveSkillCostReductionPercent;
         var chargeCost = ApplyCostReduction(skill.ChargeCost, reductionPercent);
@@ -568,6 +577,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             && caster.Side == CombatantSide.Enemy
             && recipient.Side == CombatantSide.Player
             && combat.Enemies.Any(e => !e.IsDefeated
+                && !TacticalCombat.IsHallPlateau(e)
                 && string.Equals(e.SourceKey, "canon.enemy.porteur-plateau", StringComparison.OrdinalIgnoreCase)))
         {
             durationTicks += CombatTime.TicksPerTurn;
@@ -671,12 +681,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         decimal damageMultiplier = 1m,
         List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null,
         int strikeIndex = 0,
-        double? variationOverride = null)
+        double? variationOverride = null,
+        List<TacticalCombatEventDto>? talentEvents = null)
     {
         riposte = null;
         int? counterGuardRedirectIndex = null;
         var steadfastTriggered = false;
-        var attackType = ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
+        var basicAttack = combat is TacticalCombat && TacticalBasicAttack.Is(skill);
+        var attackType = basicAttack ? EmotionalType.Neutral : ResolveSkillAttackType(_typeProfileProvider, combat, actor, skill);
         // Effective Focus = base + active Focus buffs/debuffs; equipment (e.g. Iris's
         // Doudou de Ethan: +5%) adds a flat bonus on top, still capped by MaxCritChance.
         var critChance = Math.Min(
@@ -698,7 +710,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0));
             var hitRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
 
-            if (hitRoll >= hitChance)
+            if (!basicAttack && hitRoll >= hitChance)
             {
                 logEntries.Add(CreateLog(
                     "AttackMissed",
@@ -760,20 +772,20 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             // "Loi de la Première Impression": the combat's very first landed hit (any
             // side, whoever lands it) is forced to critical. Combat-scoped, not
             // combatant-scoped — consumed the moment ANY hit lands, at most once.
-            var isFirstHitCritical = combat.TryConsumeFirstHitCritical();
+            var isFirstHitCritical = !basicAttack && combat.TryConsumeFirstHitCritical();
             if (damageCancelled)
                 continue;
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
             var critRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildCritSeed(combat, actor, target, skill), strikeIndex));
-            var basePower = ResolveDamagePower(combat, actor, target, skill,
+            var basePower = basicAttack ? actor.EffectiveAttackPower : ResolveDamagePower(combat, actor, target, skill,
                 variationOverride ?? (combat is TacticalCombat
                     ? DeterministicCombatRoll.UnitInterval(BuildVariationSeed(combat, actor, target, skill))
                     : 0.5));
 
             var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
-            var outcome = DamageCalculator.Calculate(
+            var outcome = basicAttack ? BasicAttackOutcome(actor) : DamageCalculator.Calculate(
                 basePower,
                 attackType,
                 defenderProfile,
@@ -784,9 +796,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ? CriticalHitCalibration.TacticalCritMultiplier
                     : CriticalHitCalibration.CritMultiplier);
 
-            outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
+            if (!basicAttack) outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
 
-            if (isThirteenthHit && outcome.FinalAmount > 0)
+            if (!basicAttack && isThirteenthHit && outcome.FinalAmount > 0)
             {
                 outcome = outcome with { FinalAmount = outcome.FinalAmount * 2 };
                 logEntries.Add(CreateLog(
@@ -800,10 +812,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             // "Loi de la Curée": +15% damage taken while the TARGET is already below
             // 25% of its max vitality — checked against vitality as it stood BEFORE
             // this hit lands, symmetric across both sides.
-            outcome = ApplyLowVitalityAmplification(combat, target, outcome);
+            if (!basicAttack) outcome = ApplyLowVitalityAmplification(combat, target, outcome);
             var battle = combat as TacticalCombat;
             var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
-            var multiplier = (focused ? .95m : damageMultiplier)
+            var multiplier = basicAttack && battle is not null
+                ? BasicAttackProtectionMultiplier(battle, actor, target, skill, focused, sharingProtector is not null, bossRedirect)
+                : (focused ? .95m : damageMultiplier)
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
@@ -814,7 +828,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * (1m + (TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherFury)?.Magnitude ?? 0) / 100m)
                 * (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
                    && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value
-                    ? 1.05m : 1m);
+                    ? 1.05m : 1m)
+                * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
+                * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
             var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
@@ -846,6 +862,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 continue;
             }
 
+            if (battle is not null) ApplySentinelPreImpact(battle, actor, target, skill, logEntries);
             var guardBefore = target.Guard;
             var vitalityBefore = target.CurrentVitality;
 
@@ -915,6 +932,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 }
             }
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
+            ApplyPlateauGuardChip(battle, actor, target, skill);
             target.ApplyDamage(outcome.FinalAmount);
 
             var absorbed = guardBefore - target.Guard;
@@ -928,6 +946,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 WatcherObserveDamage(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 ApplyWatcherAttack(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 WatcherReflect(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
+                ApplyPlateauHit(battle, actor, target, skill, guardBefore, absorbed, vitalityDamage, talentEvents, logEntries);
+                ObserveSentinelHit(battle, actor, target, skill, guardBefore, vitalityDamage, logEntries);
             }
 
             target.RecordLastAttacker(actor.Id.Value);
@@ -1186,6 +1206,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
             return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
+        if (TacticalBasicAttack.Is(skill))
+            return PreviewBasicAttack(combat, actor, skill, target);
+
         if (combat.IsPorteurFlurry(actor, skill))
             return PreviewPorteurFlurry(combat, actor, skill, target);
 
@@ -1203,7 +1226,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var amount = ScaleDamage(outcome.FinalAmount, (sharing ? 1m : combat.CounterGuardDamageMultiplier(target))
             * LeapingStrikeDamageMultiplier(combat, actor, skill, target)
             * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
-            * TacticalCombat.WatcherIncomingMultiplier(target));
+            * TacticalCombat.WatcherIncomingMultiplier(target)
+            * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
+            * TacticalCombat.SentinelDamageMultiplier(actor, target, skill));
         if (sharing)
             amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)

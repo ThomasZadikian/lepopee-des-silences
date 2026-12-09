@@ -45,7 +45,7 @@ public static class TacticalActionVisual
         // Strike is an immutable slot key shared by every weapon. Its presentation must
         // come from the *acting member's* current run loadout, not the localized skill title
         // or a tag on the unarmed template.
-        var basicStrike = skill.Key == "skill.basic.strike";
+        var basicStrike = TacticalBasicAttack.IsAnyBasicKey(skill.Key);
         if (basicStrike && !string.IsNullOrWhiteSpace(mainWeaponKey))
             return string.Equals(mainWeaponKey, "item.starter.porteur.weapon", StringComparison.OrdinalIgnoreCase)
                 ? "sword" : FindFamily(mainWeaponKey) ?? Generic;

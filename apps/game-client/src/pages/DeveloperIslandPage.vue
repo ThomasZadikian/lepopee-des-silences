@@ -7,7 +7,7 @@ import LivingWalls from '../shared/components/LivingWalls.vue';
 import PorteurTalentTree from '../features/porteur-talents/PorteurTalentTree.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
-import type { DeveloperTrainingEnemy, DeveloperTrainingSetup, DummyBranch, DummyLevel, TrainingRarity } from '../features/runs/types/runTypes';
+import type { DeveloperTrainingEnemy, DeveloperTrainingSetup, DummyLevel, TrainingRarity, WorkshopEnemyKind, WorkshopEnemyBranch } from '../features/runs/types/runTypes';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
@@ -31,17 +31,31 @@ const rarities: Array<{ value: TrainingRarity; label: string }> = [
   { value: 'Rare', label: 'Rare' }, { value: 'Epic', label: 'Épique' },
   { value: 'Legendary', label: 'Légendaire' },
 ];
-const branches: Array<{ value: DummyBranch; label: string }> = [
-  { value: 'effroi', label: 'Effroi' }, { value: 'rupture', label: 'Rupture' }, { value: 'deni', label: 'Déni' },
-];
-const opponents = ref(Array.from({ length: 3 }, (): DeveloperTrainingEnemy & { branch: DummyBranch } =>
+const branches: Record<WorkshopEnemyKind, Array<{ value: WorkshopEnemyBranch; label: string }>> = {
+  dummy: [{ value: 'effroi', label: 'Effroi' }, { value: 'rupture', label: 'Rupture' }, { value: 'deni', label: 'Déni' }],
+  plateau: [{ value: 'service', label: 'Service en salle' }, { value: 'casse', label: 'Casse-service' },
+    { value: 'interrompu', label: 'Service interrompu' }],
+  sentinel: [{ value: 'bastion', label: 'Bastion' }, { value: 'sommation', label: 'Sommation' },
+    { value: 'verdict', label: 'Verdict' }],
+  boss: [],
+};
+const opponents = ref(Array.from({ length: 3 }, (): DeveloperTrainingEnemy =>
   ({ kind: 'dummy', level: 1, rarity: 'Common', branch: 'effroi' })));
+function branchFor(enemy: DeveloperTrainingEnemy) {
+  const choices = branches[enemy.kind];
+  return choices.some(choice => choice.value === enemy.branch) ? enemy.branch : choices[0]?.value;
+}
+function setEnemyKind(enemy: DeveloperTrainingEnemy, kind: WorkshopEnemyKind) {
+  enemy.kind = kind;
+  enemy.branch = branchFor(enemy);
+}
 const activeOpponents = computed(() => opponents.value.slice(0, enemyCount.value));
 const setup = computed<DeveloperTrainingSetup>(() => ({
   heroTalent: selectedTalents.value,
   reinforcedParty: reinforcedParty.value,
-  enemies: activeOpponents.value.map(({ kind, level, rarity, branch }) => ({
-    kind, level, rarity, ...(kind === 'dummy' && level > 1 ? { branch } : {}),
+  enemies: activeOpponents.value.map(enemy => ({
+    kind: enemy.kind, level: enemy.level, rarity: enemy.rarity,
+    ...(enemy.kind !== 'boss' && enemy.level > 1 ? { branch: branchFor(enemy) } : {}),
   })),
 }));
 const resetLabel = computed(() => launching.value ? 'Préparation…' : runStore.currentRun
@@ -51,7 +65,7 @@ const resetLabel = computed(() => launching.value ? 'Préparation…' : runStore
 function setEnemyCount(count: number) {
   // Start newly added slots as dummies; a hidden boss must not reappear beside another boss.
   if (count < enemyCount.value)
-    for (const opponent of opponents.value.slice(count)) opponent.kind = 'dummy';
+    for (const opponent of opponents.value.slice(count)) setEnemyKind(opponent, 'dummy');
   enemyCount.value = count;
 }
 
@@ -138,8 +152,11 @@ async function resetSandbox() {
                 data-enemy-slot :disabled="editingLocked">
                 <legend>Ennemi {{ index + 1 }}</legend>
                 <label>Type
-                  <select v-model="enemy.kind" data-enemy-kind>
+                  <select :value="enemy.kind" data-enemy-kind
+                    @change="setEnemyKind(enemy, ($event.target as HTMLSelectElement).value as WorkshopEnemyKind)">
                     <option value="dummy">Mannequin</option>
+                    <option value="plateau">Porteur de Plateau</option>
+                    <option value="sentinel">Sentinelle du Seuil</option>
                     <option value="boss" :disabled="activeOpponents.some((unit, i) => i !== index && unit.kind === 'boss')">Grand mannequin (boss)</option>
                   </select>
                 </label>
@@ -153,9 +170,9 @@ async function resetSandbox() {
                     <option v-for="rarity in rarities" :key="rarity.value" :value="rarity.value">{{ rarity.label }}</option>
                   </select>
                 </label>
-                <label v-if="enemy.kind === 'dummy' && enemy.level > 1">Branche
+                <label v-if="enemy.kind !== 'boss' && enemy.level > 1">Branche
                   <select v-model="enemy.branch" data-enemy-branch>
-                    <option v-for="branch in branches" :key="branch.value" :value="branch.value">{{ branch.label }}</option>
+                    <option v-for="branch in branches[enemy.kind]" :key="branch.value" :value="branch.value">{{ branch.label }}</option>
                   </select>
                 </label>
                 <p v-else-if="enemy.kind === 'boss'" class="workshop-hint">Branche du boss</p>

@@ -22,6 +22,30 @@ public sealed class DeveloperCombatTrainingTests
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void WorkshopRunsBothHallEnemiesAndPersistsTheirConfiguredLoadouts()
+    {
+        var setup = new DeveloperTrainingSetup([
+            new("plateau", 7, "Rare", "service"),
+            new("sentinel", 7, "Epic", "sommation")
+        ]);
+        DeveloperCombatTraining.ValidationError(setup).Should().BeNull();
+        DeveloperCombatTraining.ValidationError(new([new("plateau", 7, "Rare", "bastion")])).Should().NotBeNull();
+        var selected = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
+            new PlayerRunSnapshotCharacterStats(100, 12, 6, 0, 10, 0, 0, 8, 0), []);
+        var run = DeveloperCombatTraining.Create(PlayerId, "Test", selected, DeveloperCombatTraining.ConfigurationScenario, Now, setup: setup);
+        var battle = run.RequireActiveTacticalCombat();
+        battle.RankOf(battle.Enemies.First()).Should().Be(SideBattleRank.Middle);
+        battle.RankOf(battle.Enemies.Last()).Should().Be(SideBattleRank.Front);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(battle, run.Id.Value),
+            run.EmotionalAffinityMatrix);
+        var dto = TacticalCombatRuntimeDto.FromDomain(restored);
+        dto.Enemies.Select(enemy => enemy.Combatant.EnemyTalents?.Level).Should().Equal(7, 7);
+        dto.Enemies.Select(enemy => enemy.Combatant.Rarity).Should().Equal("Rare", "Epic");
+        dto.Enemies.Select(enemy => enemy.Combatant.EnemyTalents?.BranchName).Should().Equal("Service en salle", "Sommation");
+        dto.Enemies.Should().OnlyContain(enemy => enemy.Combatant.Skills.Count == 3);
+    }
+
+    [Fact]
     public void ConfiguredEncounterResolvesEachBuildAndKeepsItAfterReload()
     {
         var setup = new DeveloperTrainingSetup([

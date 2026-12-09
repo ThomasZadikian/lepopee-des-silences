@@ -7,22 +7,22 @@
 ## Choisir un chemin
 
 - Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, risque/profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
-- Les voies se séparent puis se rejoignent. Le premier palier du Hall offre six entrées : **Présence, Objet, Souvenir, Repos, Marchand, Combat**. Les cinq paliers jouables contiennent respectivement **6, 5, 3, 4 et 4** nœuds, soit **22 nœuds d’événement** dans le graphe et **cinq événements sur un parcours normal jusqu’aux sorties**. Le sixième palier présente jusqu’à trois sorties selon les destinations retenues.
-- Dans le Hall, le survol ou la prise de focus d’un nœud accessible souligne le lien depuis la position courante et ses sorties directes : deux sur les paliers d’événement intermédiaires, puis les portes disponibles. Le clic ou l’activation clavier valide le nœud. Le déplacement avance vers le point de fuite (~620 ms) et ne recule pas après la résolution. L’option Animations coupe le déplacement décoratif, pas la progression logique.
-- Les portes débouchent sur des destinations déterminées par le graphe. Les règles du Hall laissent un itinéraire sans combat : ni le Majordome ni un boss ne sont un passage imposé. Un profil de boss peut remplacer le nœud de malédiction du troisième palier.
+- Version de test du Hall : les voies se séparent puis se rejoignent sur cinq rangées de **6, 5, 3, 4 et 4** nœuds, tous des **Combats**. Le chemin ouvre cinq rencontres et se termine sur une seule porte, **Retour au Hall**. PNJ, Objet, Marchand, Repos, Souvenir et boss du Hall ne sont pas inclus dans ce parcours temporaire.
+- Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat.
+- La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
 - Les événements de nœud s’ouvrent au-dessus du plateau assombri ; le plateau reste visible mais les choix du prochain chemin ne doivent pas se superposer à une résolution active. Un combat bascule à l’écran de combat, une sortie change de salle.
 
 ## Ce que les événements exécutent
 
 | Événement | Résolution dans le jeu |
 | --- | --- |
-| Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Le placement du Majordome à la première entrée est spécifique au Hall. Une silhouette d’aperçu n’est pas systématiquement une garantie d’identité pour les autres rencontres. |
+| Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Le Majordome ne se trouve pas dans la boucle de test actuelle. Une silhouette d’aperçu n’est pas systématiquement une garantie d’identité pour les autres rencontres. |
 | Objet | Génère une offre à résoudre ; la sélection et la contrainte de place sont traitées par le moteur, pas par l’icône du nœud. |
 | Marchand | Ouvre une offre marchande construite par le moteur. |
 | Souvenir | Affiche l’écho narratif résolu ; ne pas le confondre avec une quête scénarisée qui en ouvrirait une autre. |
 | Repos | Résultat narratif « Respiration du Palais ». Le résolveur et la branche actuelle de résolution n’appliquent pas de récupération de ressources démontrée pour ce nœud, malgré le texte de l’écran. |
 | Malédiction / Loi | Choix réel pour les événements prévus par leur résolveur ; distinguer la loi du Palais active ou révélée à l’entrée du Hall d’un embranchement toujours présent dans la topologie. |
-| Combat, élite, rare, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
+| Combat, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
 | Sortie | Confirme la transition vers la salle de destination ; aucune récompense n’est déduite d’un portail en tant que tel. |
 
 Ne pas présenter **HF01–HF14**, leurs micro-événements historiques ou les anciens verrous narratifs du Hall comme raccordés à une traversée. Le graphe, les définitions du Catalogue et les résolveurs déterminent ce qui peut réellement arriver.
@@ -35,17 +35,16 @@ Le décor de référence est généré par code : architecture en perspective, p
 
 La terrasse de l’Île est une salle hors canon réservée au parcours d’essai, distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
 
-- Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants permettent notamment de tester une rencontre d’élite et une rencontre rare ; aucune n’est nécessaire pour sortir.
+- Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants peuvent contenir des combats ordinaires. Le configurateur d’essai donne la rareté et le niveau de chaque ennemi.
 - Le Catalog lie les mannequins et la Gardienne du Phare à cette salle. Choisir la Présence permet de suivre le dialogue et de revenir sur le parcours. Le combat, les objets et le marchand passent par les résolveurs existants.
 - La traversée d’essai est distincte de la traversée du Palais. Un graphe déjà enregistré ne change pas quand le Catalog ou la topologie est mis à jour. Pour voir le nouveau circuit depuis une ancienne sandbox, utiliser **Réinitialiser** sur l’Île après confirmation. Ce bouton ne réinitialise pas la traversée normale. Sauvegarder et quitter la terrasse ramène à l’Île ; le bouton **Reprendre** du Seuil reste dédié à la traversée normale.
 
 ## Vérification fonctionnelle
 
-1. Lancer une vraie traversée. Compter les six départs, vérifier au survol/focus que rien ne se valide et qu’une branche lisible se dessine. Vérifier une traversée pacifique, p. ex. Repos → Objet → Souvenir → Repos → Souvenir → sortie, en résolvant chaque événement.
-2. Répéter avec animations actives puis coupées, et contrôler le cadrage d’une sortie. Vérifier que le changement d’option ne modifie ni liens ni destination.
-3. Changer les appliques en exploration, ouvrir un combat dans le même Hall et comparer l’état ; inverser depuis le combat puis revenir en exploration.
-4. Contrôler qu’un dialogue, un objet ou un marchand impose de finir sa résolution avant le prochain choix, sans transformer la carte en une nouvelle page.
-5. Créer une traversée d’essai sur l’Île. Vérifier la Présence et les trois niveaux de rencontre, puis un itinéraire sans combat vers le retour, par exemple Repos → Objet → Souvenir → Repos → Souvenir → sortie.
+1. Dans une campagne locale ouverte pour le test, compter six départs de type Combat et vérifier le survol sans activation.
+2. Résoudre cinq combats et leurs récompenses, confirmer **Retour au Hall**, puis comparer une deuxième instance : le bonus ennemi est +2 %, sans changement d’univers ni de run. Recharger et contrôler que le bonus ne change pas.
+3. Vérifier la lisibilité et la persistance des appliques dans la même instance, puis sa remise à l’état initial au passage de la porte.
+4. Dans l’Île, lancer les deux adversaires de la [SFD-100](100-adversaires-atelier-du-hall.md), contrôler les branches, le rang annoncé par le Sceau et l’action Attaque même sans sort choisi.
 
 ## Sources de vérité
 

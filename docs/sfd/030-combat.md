@@ -4,6 +4,17 @@
 
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
 
+## Attaque universelle
+
+**Attaque** est une action physique monocible de mêlée, disponible aux héros
+et aux ennemis sans équipement ni sort. Elle consomme l’action, pas le mana.
+Elle part exactement du score **d’attaque physique effective** de l’acteur,
+sans critique, esquive, variance, affinité ni passage par la formule de défense.
+La garde, les redirections et les protections et effets explicites continuent
+à s’appliquer ; le journal affiche les PV réellement retirés. L’action reste
+hors du grimoire et du sous-menu Sorts. Les techniques de rang propres aux
+talents gardent leurs règles (par exemple Bond).
+
 ## Ouverture et tour
 
 1. Un nœud de combat demande au Game Engine de composer la rencontre et de l’ouvrir. Pour une rencontre ordinaire d’Infinite Way, le groupe est tiré de 1 à 3 ennemis ; privilégier les résidents déclarés pour la salle. Le tirage est déterministe pour la graine, l’identifiant de traversée et le nœud ; la taille est indépendante du niveau de risque. Le risque privilégie la plage la plus proche dans le vivier admissible. Si le vivier contient moins de profils que d’adversaires tirés, des instances distinctes peuvent partager un même profil. En l’absence de résidents, seuls des ennemis sans attache sont admissibles au repli. Les boss et l’entraînement ont leurs propres règles. Dans le Hall, les profils du Catalogue comprennent notamment le Veilleur du Tapis, le Porteur de Plateau et la Sentinelle du Seuil.

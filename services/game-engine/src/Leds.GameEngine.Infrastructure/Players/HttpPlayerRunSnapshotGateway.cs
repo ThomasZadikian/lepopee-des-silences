@@ -15,12 +15,12 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
     }
 
     public Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
-        => ReadAsync(playerId, allowNoSkills: false, cancellationToken);
+        => ReadAsync(playerId, cancellationToken);
 
     public Task<PlayerRunSnapshot> GetTrainingRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
-        => ReadAsync(playerId, allowNoSkills: true, cancellationToken);
+        => ReadAsync(playerId, cancellationToken);
 
-    private async Task<PlayerRunSnapshot> ReadAsync(Guid playerId, bool allowNoSkills, CancellationToken cancellationToken)
+    private async Task<PlayerRunSnapshot> ReadAsync(Guid playerId, CancellationToken cancellationToken)
     {
         var response = await _httpClient.GetAsync(
             $"/api/v2/players/{playerId}/run-snapshot", cancellationToken);
@@ -58,7 +58,7 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
                     }
 
                     var skillKeys = c.SkillKeys ?? [];
-                    if ((!allowNoSkills && skillKeys.Count == 0) || skillKeys.Any(string.IsNullOrWhiteSpace))
+                    if (skillKeys.Any(string.IsNullOrWhiteSpace))
                     {
                         throw new InvalidOperationException(
                             $"Player character '{c.DefinitionKey}' has no valid equipped skill keys.");

@@ -46,8 +46,8 @@ public sealed class PlayerRuntimeState
         if (maxVitality <= 0)
             throw new DomainException("Max vitality must be greater than zero.");
 
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Player must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         var resolvedCurrentVitality = currentVitality > 0 ? currentVitality : maxVitality;
 
@@ -174,8 +174,8 @@ public sealed class PlayerRuntimeState
     /// </summary>
     public void ReplaceSkills(IReadOnlyCollection<PlayerRuntimeSkill> skills)
     {
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Player must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         _skills.Clear();
         _skills.AddRange(skills);
