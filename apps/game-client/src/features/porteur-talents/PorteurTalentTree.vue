@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useId } from 'vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
 import { frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
-type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}` | 'talents-first-row'>;
+type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}`>;
 const model = defineModel<TalentPreset | null>({ required: true });
 defineProps<{ disabled: boolean }>();
 
@@ -75,16 +75,27 @@ type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
 type DetailId = Talent['id'] | typeof capstone.id | 'root';
 const openDetail = ref<DetailId | null>(null);
-const capstoneTrial = computed(() => model.value === capstone.id);
-const selected = computed(() => rows.flat().find(branch => branch.id === model.value));
-const all = computed(() => model.value === 'talents-first-row');
-const title = computed(() => capstoneTrial.value ? capstone.name
-  : all.value ? 'Les trois talents de la ligne 1' : selected.value?.name ?? 'Contre-garde seule');
+const frenzyPresets = {
+  'talent-bond-rang': 'talent-frenesie-bond',
+  'talent-rafale': 'talent-frenesie-rafale',
+  'talent-dernier-rempart': 'talent-frenesie-rempart',
+} as const satisfies Record<(typeof fifthRow)[number]['id'], TalentPreset>;
+const completedBranch = computed(() => fifthRow.find(talent =>
+  model.value === talent.id || model.value === frenzyPresets[talent.id]));
+const capstoneTrial = computed(() =>
+  !!completedBranch.value && model.value === frenzyPresets[completedBranch.value.id]);
+const selected = computed(() => completedBranch.value ?? rows.flat().find(talent => talent.id === model.value));
+const title = computed(() => capstoneTrial.value && completedBranch.value
+  ? `${completedBranch.value.name} + Frénésie`
+  : selected.value?.name ?? 'Contre-garde seule');
+
+function toggleFrenzy() {
+  const branch = completedBranch.value;
+  if (branch) choose(capstoneTrial.value ? branch.id : frenzyPresets[branch.id]);
+}
 
 const included = computed(() => {
   const ids = new Set<Talent['id']>();
-  if (capstoneTrial.value) return new Set(rows.flat().map(talent => talent.id));
-  if (all.value) firstRow.forEach(talent => ids.add(talent.id));
   for (let talent: Talent | undefined = selected.value; talent && !ids.has(talent.id);) {
     ids.add(talent.id);
     const prerequisite: Talent['id'] | undefined = 'prerequisite' in talent ? talent.prerequisite : undefined;
@@ -160,16 +171,16 @@ async function toggleDetail(id: DetailId) {
       </div>
       <div class="capstone" role="group" aria-label="Talent final commun">
         <svg class="branch-links capstone-links" viewBox="0 0 600 57" preserveAspectRatio="none" aria-hidden="true">
-          <path :class="{ lit: capstoneTrial }" class="tone-amber" d="M100 0v9q0 12 18 12h164q18 0 18 16v20" />
-          <path :class="{ lit: capstoneTrial }" class="tone-mint" d="M300 0v57" />
-          <path :class="{ lit: capstoneTrial }" class="tone-violet" d="M500 0v9q0 12-18 12H318q-18 0-18 16v20" />
+          <path :class="{ lit: capstoneTrial && completedBranch?.tone === 'amber' }" class="tone-amber" d="M100 0v9q0 12 18 12h164q18 0 18 16v20" />
+          <path :class="{ lit: capstoneTrial && completedBranch?.tone === 'mint' }" class="tone-mint" d="M300 0v57" />
+          <path :class="{ lit: capstoneTrial && completedBranch?.tone === 'violet' }" class="tone-violet" d="M500 0v9q0 12-18 12H318q-18 0-18 16v20" />
         </svg>
         <div class="branch-card capstone-card tone-scarlet" :class="{ included: capstoneTrial }">
-          <button type="button" class="branch-node" :data-talent-node="capstone.id" :disabled="disabled"
-            :aria-pressed="capstoneTrial" @click="choose(capstone.id)">
+          <button type="button" class="branch-node" :data-talent-node="capstone.id" :disabled="disabled || !completedBranch"
+            :aria-pressed="capstoneTrial" @click="toggleFrenzy">
             <span class="branch-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="capstone.path" /></svg></span>
             <strong>{{ capstone.name }}</strong>
-            <span class="branch-hint">{{ capstone.hint }}</span>
+            <span class="branch-hint">{{ completedBranch ? capstone.hint : "Requiert les cinq talents d’une branche" }}</span>
           </button>
           <button type="button" class="node-help" :aria-label="'Description : ' + capstone.name"
             :aria-controls="detailId(capstone.id)" :aria-expanded="openDetail === capstone.id" :data-talent-help="capstone.id"
@@ -183,14 +194,12 @@ async function toggleDetail(id: DetailId) {
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="capstoneTrial">Cet essai active les trois branches et leur talent final commun.</p>
+        <p v-if="capstoneTrial">Cet essai active Contre-garde, les cinq talents de la branche choisie et Frénésie.</p>
         <p v-else-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>
       <div class="atlas-presets" role="group" aria-label="Configurations rapides">
         <button type="button" :disabled="disabled" :aria-pressed="model === null"
-          data-talent-preset="none" @click="choose(null)">Sans talent</button>
-        <button type="button" :disabled="disabled" :aria-pressed="all"
-          data-talent-preset="all" @click="choose('talents-first-row')">Toute la ligne 1</button>
+          data-talent-preset="none" @click="choose(null)">Contre-garde seule</button>
       </div>
     </div>
   </div>

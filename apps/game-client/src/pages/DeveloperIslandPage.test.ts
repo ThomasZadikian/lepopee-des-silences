@@ -146,7 +146,7 @@ describe('DeveloperIslandPage', () => {
     await second.trigger('click');
     expect(second.attributes('aria-pressed')).toBe('true');
     expect(first.attributes('aria-pressed')).toBe('true');
-    expect(wrapper.get('[data-talent-preset=all]').attributes('aria-pressed')).toBe('false');
+    expect(wrapper.get('[data-talent-preset=none]').attributes('aria-pressed')).toBe('false');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
   });
@@ -218,20 +218,40 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
   });
 
-  it('shows the common Frénésie trial and includes all three complete branches', async () => {
+  it.each([
+    ['talent-bond-rang', 'talent-frenesie-bond', ['talent-interposition', 'talent-elan', 'talent-bond', 'talent-hyper-attentif']],
+    ['talent-rafale', 'talent-frenesie-rafale', ['talent-designation', 'talent-riposte-differee', 'talent-double-riposte', 'talent-garde-collective']],
+    ['talent-dernier-rempart', 'talent-frenesie-rempart', ['talent-repli', 'talent-protection-arriere', 'talent-partage', 'talent-garde-solidaire']],
+  ] as const)('adds Frénésie to only the completed %s branch', async (branch, scenario, prerequisites) => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
     await wrapper.get('[data-island-page=talents]').trigger('click');
-    const help = wrapper.get('[data-talent-help=talent-frenesie]');
-    await help.trigger('click');
+    const frenzy = wrapper.get<HTMLButtonElement>('[data-talent-node=talent-frenesie]');
+    const selectedNodes = () => wrapper.findAll('[data-talent-node][aria-pressed=true]')
+      .map(node => node.attributes('data-talent-node'));
+    await wrapper.get('[data-talent-help=talent-frenesie]').trigger('click');
     expect(wrapper.text()).toContain('Contre-garde annule entièrement le coup intercepté');
-    expect(wrapper.findAll('[data-talent-node][aria-pressed=true]')).toHaveLength(0);
-    await wrapper.get('[data-talent-node=talent-frenesie]').trigger('click');
-    expect(wrapper.findAll('[data-talent-node][aria-pressed=true]')).toHaveLength(16);
+    expect(frenzy.element.disabled).toBe(true);
+    expect(wrapper.find('[data-talent-preset=all]').exists()).toBe(false);
+    await wrapper.get('[data-talent-node=talent-elan]').trigger('click');
+    expect(frenzy.element.disabled).toBe(true);
+
+    await wrapper.get(`[data-talent-node=${branch}]`).trigger('click');
+    expect(frenzy.element.disabled).toBe(false);
+    await frenzy.trigger('click');
+    expect(selectedNodes()).toEqual([...prerequisites, branch, 'talent-frenesie']);
+    expect(wrapper.findAll('.capstone-links .lit')).toHaveLength(1);
+    await wrapper.get('[data-island-page=combat]').trigger('click');
+    await wrapper.get('[data-island-page=talents]').trigger('click');
+    expect(selectedNodes()).toEqual([...prerequisites, branch, 'talent-frenesie']);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('talent-frenesie');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+
+    await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
+    expect(selectedNodes()).toEqual(['talent-designation']);
+    expect(wrapper.get<HTMLButtonElement>('[data-talent-node=talent-frenesie]').element.disabled).toBe(true);
   });
 
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {

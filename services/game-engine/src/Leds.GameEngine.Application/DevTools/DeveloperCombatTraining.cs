@@ -14,11 +14,12 @@ public static class DeveloperCombatTraining
     private const int TrainingMana = 8;
     private const string SeedPrefix = "developer-combat-training-v1:";
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
-        "talent-interposition", "talent-designation", "talent-repli", "talents-first-row",
+        "talent-interposition", "talent-designation", "talent-repli",
         "talent-elan", "talent-riposte-differee", "talent-protection-arriere",
         "talent-bond", "talent-double-riposte", "talent-partage",
         "talent-hyper-attentif", "talent-garde-collective", "talent-garde-solidaire",
-        "talent-bond-rang", "talent-rafale", "talent-dernier-rempart", "talent-frenesie"];
+        "talent-bond-rang", "talent-rafale", "talent-dernier-rempart",
+        "talent-frenesie-bond", "talent-frenesie-rafale", "talent-frenesie-rempart"];
 
     private const CounterGuardTalents LeapBranch = CounterGuardTalents.Interposition | CounterGuardTalents.Elan
         | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap;
@@ -56,15 +57,17 @@ public static class DeveloperCombatTraining
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
         // The reaction presets deliberately let one use of Garde absorb the
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
-        var basicSkills = CreateBasicSkills(scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" or "talent-frenesie" ? 20 : 8);
+        var frenzyScenario = scenario is "talent-frenesie-bond" or "talent-frenesie-rafale" or "talent-frenesie-rempart";
+        var basicSkills = CreateBasicSkills(frenzyScenario
+            || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
-        var porteurSpeed = scenario == "talent-rafale" ? 50 : 24;
+        var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
             100, 100, 12, 6, porteurSpeed, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
             8, 3, 5, basicSkills);
-        var rearAlly = scenario is "talent-garde-solidaire" or "talent-dernier-rempart" or "talent-frenesie"
+        var rearAlly = frenzyScenario || scenario is "talent-garde-solidaire" or "talent-dernier-rempart"
             ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", 85, 85, 8, 3, 6, basicSkills) : null;
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
             room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: porteurSpeed,
@@ -94,12 +97,12 @@ public static class DeveloperCombatTraining
             "talent-bond-rang" => LeapBranch | CounterGuardTalents.RankWideLeap,
             "talent-rafale" => ReactionBranch | CounterGuardTalents.Flurry,
             "talent-dernier-rempart" => DefenseBranch | CounterGuardTalents.LastBastion,
-            "talent-frenesie" => LeapBranch | ReactionBranch | DefenseBranch | CounterGuardTalents.RankWideLeap
-                | CounterGuardTalents.Flurry | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
-            "talents-first-row" => CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat,
+            "talent-frenesie-bond" => LeapBranch | CounterGuardTalents.RankWideLeap | CounterGuardTalents.Frenzy,
+            "talent-frenesie-rafale" => ReactionBranch | CounterGuardTalents.Flurry | CounterGuardTalents.Frenzy,
+            "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
-        var enemies = CreateEnemies(scenario)
+        var enemies = CreateEnemies(scenario, frenzyScenario)
             .Select((enemy, index) => (enemy, new SideBattlePosition(
                 leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
                 index))).ToArray();
@@ -126,9 +129,9 @@ public static class DeveloperCombatTraining
             tags: ["visual:guard"], emotionalRegister: "Neutral"),
     ];
 
-    private static Combatant[] CreateEnemies(string scenario) => scenario switch
+    private static Combatant[] CreateEnemies(string scenario, bool frenzyScenario) => scenario switch
     {
-        "talent-interposition" or "talent-designation" or "talent-repli" or "talents-first-row"
+        "talent-interposition" or "talent-designation" or "talent-repli"
             or "talent-elan" or "talent-protection-arriere" or "talent-partage" or "talent-bond" or "talent-hyper-attentif" or "talent-garde-solidaire" or "talent-dernier-rempart" =>
         [
             Enemy("instructor", "Maître d’armes", 16,
@@ -151,7 +154,7 @@ public static class DeveloperCombatTraining
             Enemy("rank-2", "Cible de ligne B", 14, Attack("skill.training.rank-2", "Frappe d’essai", "claw"), vitality: 200),
             Enemy("rank-3", "Cible d’avant", 13, Attack("skill.training.rank-3", "Frappe d’essai", "fist"), vitality: 200),
         ],
-        "talent-double-riposte" or "talent-rafale" or "talent-frenesie" =>
+        _ when frenzyScenario || scenario is "talent-double-riposte" or "talent-rafale" =>
         [
             // Keep the intended ally wounded but alive after his second hit,
             // even after the Porteur has had a chance to counter the first one.

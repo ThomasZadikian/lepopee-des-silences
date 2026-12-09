@@ -64,6 +64,35 @@ public sealed class DeveloperCombatTrainingTests
     }
 
     [Theory]
+    [InlineData("talent-frenesie-bond", TacticalCombat.RankWideLeapSkillKey,
+        CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike
+        | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap)]
+    [InlineData("talent-frenesie-rafale", TacticalCombat.FlurrySkillKey,
+        CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+        | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.Flurry)]
+    [InlineData("talent-frenesie-rempart", TacticalCombat.LastBastionSkillKey,
+        CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection
+        | CounterGuardTalents.SteadfastGuard | CounterGuardTalents.LastBastion)]
+    public void FrenzyTrialGrantsExactlyOneCompleteBranch(string scenario, string technique, CounterGuardTalents branch)
+    {
+        var run = DeveloperCombatTraining.Create(PlayerId, "Compte d’essai", OwnedPorteur(), scenario, Now);
+        var combat = run.RequireActiveTacticalCombat();
+
+        combat.CounterGuardUpgrades.Should().Be(branch | CounterGuardTalents.Frenzy);
+        combat.CounterGuardPorteur!.Skills.Select(skill => skill.Key).Should().BeEquivalentTo(
+            ["skill.basic.strike", "skill.basic.guard", technique, TacticalCombat.FrenzySkillKey]);
+        combat.CounterGuardUnavailableReason(combat.CounterGuardPorteur.Id.Value).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("talent-frenesie")]
+    [InlineData("talents-first-row")]
+    public void RejectsMixedBranchPresets(string scenario)
+    {
+        DeveloperCombatTraining.AcceptsScenario(scenario).Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData(true, RunOutcome.Success)]
     [InlineData(false, RunOutcome.Defeat)]
     public async Task VerdictDoesNotGrantRewardsOrPublishProgression(bool victory, RunOutcome expectedOutcome)

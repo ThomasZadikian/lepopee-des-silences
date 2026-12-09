@@ -1,9 +1,10 @@
 export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area'
-  | 'talent-interposition' | 'talent-designation' | 'talent-repli' | 'talents-first-row'
+  | 'talent-interposition' | 'talent-designation' | 'talent-repli'
   | 'talent-elan' | 'talent-riposte-differee' | 'talent-protection-arriere'
   | 'talent-bond' | 'talent-double-riposte' | 'talent-partage'
   | 'talent-hyper-attentif' | 'talent-garde-collective' | 'talent-garde-solidaire'
-  | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart' | 'talent-frenesie';
+  | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart'
+  | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart';
 
 export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';

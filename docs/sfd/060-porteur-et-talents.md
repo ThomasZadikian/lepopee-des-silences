@@ -20,7 +20,7 @@ Le menu **Sorts** présente une seule Contre-garde : immédiate sans Garde dési
 
 ## Arbre du Porteur : première ligne
 
-Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. La page **Talents du Porteur**, ouverte depuis l’index du Carnet sur l’Île des développeurs, représente les trois branches reliées au sort inné. Elle est distincte de **Combat d’essai**, où l’on choisit les attaques ennemies. Elle permet de tester chaque talent séparément ou les trois ensemble, sans équipement et sans modifier la progression du compte. Tous les rangs et résultats sont calculés par le moteur et persistent dans le combat d’essai.
+Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. La page **Talents du Porteur**, ouverte depuis l’index du Carnet sur l’Île des développeurs, représente les trois branches reliées au sort inné. Elle est distincte de **Combat d’essai**, où l’on choisit les attaques ennemies. Elle permet de tester Contre-garde seule ou un talent avec ses prérequis, dans une seule branche, sans équipement et sans modifier la progression du compte. Tous les rangs et résultats sont calculés par le moteur et persistent dans le combat d’essai.
 
 | Nœud | Effet |
 | --- | --- |
@@ -28,7 +28,7 @@ Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. 
 | Centre · **Garde désignée** | Fait de Contre-garde un sort ciblé : seul l’autre allié vivant désigné peut déclencher l’interception. Dégâts du coup détourné ×0,95 et dégâts de l’éventuelle riposte ×1,05, arrondis au point le plus proche avant application de la garde. |
 | Droite · **Repli couvert** | Après le coup détourné, l’allié protégé recule d’un rang, sans dépenser son action. Déjà à l’Arrière, il y reste. |
 
-Combinés, Interposition et Repli couvert prennent le rang initial de l’allié comme référence. Exemple : Mina était au Milieu ; le Porteur prend le Milieu, puis Mina passe à l’Arrière. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.
+Les trois branches sont mutuellement exclusives. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.
 
 ## Deuxième ligne
 
@@ -66,7 +66,7 @@ Les statuts et leurs durées sont visibles dans les cadres ; Garde collective ut
 
 ## Cinquième ligne et talent final
 
-Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun ; son préréglage d’essai donne accès à l’arbre entier, sans définir le déblocage permanent.
+Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun, accessible après les cinq talents de **n’importe laquelle des trois branches**, sans mélange entre elles. Une configuration complète contient Contre-garde, les cinq talents d’une seule branche et Frénésie. Dans l’atelier, choisir le cinquième talent sélectionne ses quatre prérequis ; cliquer ensuite sur Frénésie l’ajoute à cette seule branche. Choisir un autre talent remplace la configuration d’essai. La méthode de déblocage permanent n’est pas encore définie.
 
 | Nœud | Effet |
 | --- | --- |

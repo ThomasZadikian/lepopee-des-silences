@@ -24,7 +24,7 @@ type IslandPage = 'combat' | 'talents';
 const page = ref<IslandPage>('combat');
 const heading = ref<HTMLHeadingElement | null>(null);
 const islandPage = ref<HTMLElement | null>(null);
-const selectedTalents = ref<Extract<DeveloperTrainingScenario, `talent-${string}` | 'talents-first-row'> | null>(null);
+const selectedTalents = ref<Extract<DeveloperTrainingScenario, `talent-${string}`> | null>(null);
 const launching = ref(false);
 
 const showingTalents = computed(() => trainingMode.value && page.value === 'talents');
@@ -95,7 +95,7 @@ async function resetSandbox() {
         <header v-if="showingTalents" class="talent-page-heading">
           <span class="talent-page-kicker">Fiche de classe · 01</span>
           <h1 ref="heading" tabindex="-1" class="carnet-heading">Talents du Porteur</h1>
-          <p>Trois branches, un seul sort. Choisis l’effet à essayer.</p>
+          <p>Choisis une seule branche. Ses cinq talents ouvrent l’accès à Frénésie.</p>
         </header>
         <template v-else>
           <span class="developer-island-entry__kicker">Zone hors canon</span>
