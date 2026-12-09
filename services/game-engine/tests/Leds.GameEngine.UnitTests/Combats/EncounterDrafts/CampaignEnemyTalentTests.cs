@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
@@ -131,6 +132,65 @@ public sealed class CampaignEnemyTalentTests
             enemy.Skills.Should().ContainSingle().Which.Key.Should().Be(variant);
         }
         replay.Should().BeEquivalentTo(draft);
+    }
+
+    [Fact]
+    public async Task RebuiltHallUsesTheThreeCampaignKitsAndKeepsTheWatcherAccompanied()
+    {
+        const string hall = "room.halldentree";
+        var plateau = DeveloperPlateauTraining.CampaignProfile();
+        var sentinel = DeveloperSentinelTraining.CampaignProfile();
+        var watcher = HallWatcherProfile.Create();
+        var recipes = new[] { plateau, sentinel, watcher };
+        CatalogEnemyDefinition Resident(CampaignEnemyProfile recipe) => new(recipe.EnemyKey, recipe.EnemyKey,
+            "", "Guard", ["Threshold"], 2, 1, 5, recipe == watcher ? ["unique-escort"] : ["hall-campaign"],
+            recipe.Branches.SelectMany(b => b.Ranks.Append(b.Final)).Prepend(recipe.Innate!)
+                .SelectMany(t => t.Grant ?? []).Distinct().ToArray(),
+            1, AttackPower: 12, Speed: 11, Registre: "Neutral", BoundRoomKeys: [hall]);
+
+        var residents = recipes.Select(Resident).ToArray();
+        var stale = residents[0] with { Key = "canon.enemy.obsolete", Tags = [], SkillKeys = ["skill.obsolete"] };
+        var gateway = new Mock<ICatalogContentGateway>();
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([stale, .. residents]);
+        gateway.Setup(g => g.ListSkillDefinitionsByKeysAsync(
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<string> keys, CancellationToken _) => keys.Select(k =>
+                new CatalogSkillDefinition(k, k, "", "Damage", "SingleEnemy", "Damage", 0, 0, 16, [], "Neutral")).ToArray());
+
+        var generator = new CombatEncounterDraftGenerator(gateway.Object, new EncounterCompositionPolicy(),
+            new CombatRiskProfileResolver(), new CampaignEnemyProfiles(recipes));
+        var seen = new HashSet<string>();
+        var sizes = new HashSet<int>();
+        for (var index = 1; index <= 64; index++)
+        {
+            var node = new Guid(index, 0, 0, new byte[8]);
+            var context = new CombatEncounterDraftContext(Guid.Parse("10000000-0000-0000-0000-000000000001"),
+                Guid.Parse("10000000-0000-0000-0000-000000000002"), node, "Threshold", 1, 1, "Combat", 1,
+                PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
+                    IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())],
+                RoomKey: hall, InfiniteWayEncounterSeed: "hall-campaign", HeroLevel: 1, CompletedRooms: 1);
+            var draft = await generator.GenerateAsync(context);
+            draft.CompletedRooms.Should().Be(1);
+            draft.Enemies.Count.Should().BeInRange(1, 3);
+            sizes.Add(draft.Enemies.Count);
+            draft.Enemies.Select(enemy => enemy.EnemyKey).Should().OnlyHaveUniqueItems();
+            if (draft.Enemies.Any(enemy => enemy.EnemyKey == watcher.EnemyKey))
+                draft.Enemies.Count.Should().BeGreaterThan(1);
+
+            foreach (var enemy in draft.Enemies)
+            {
+                seen.Add(enemy.EnemyKey);
+                var recipe = recipes.Single(r => r.EnemyKey == enemy.EnemyKey);
+                var build = enemy.CampaignBuild!;
+                build.MaxVitality.Should().Be(recipe.MaxVitality);
+                build.StartingGuard.Should().Be(recipe.StartingGuard);
+                build.Talents.InitialRank.Should().Be(recipe.InitialRank);
+                build.Talents.Progression.Level.Should().BeInRange(1, 2);
+            }
+        }
+        seen.Should().BeEquivalentTo(recipes.Select(recipe => recipe.EnemyKey));
+        sizes.Should().BeEquivalentTo(new[] { 1, 2, 3 });
     }
 
     [Fact]

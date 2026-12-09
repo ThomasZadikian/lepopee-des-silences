@@ -214,6 +214,25 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
+    public async Task CombatHallBootstrapPublishesOnlyItsThreeEnemiesAndIsIdempotent()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await new CatalogIntegrityValidator(context).ValidateAsync(hallCombatLoop: true);
+
+        var residents = await context.EnemyDefinitions.AsNoTracking().Include(enemy => enemy.StatBlock)
+            .OrderBy(enemy => enemy.Key).ToArrayAsync();
+        residents.Select(enemy => enemy.Key).Should().Equal("canon.enemy.porteur-plateau",
+            "canon.enemy.sentinelle-seuil", "canon.enemy.veilleur-tapis");
+        residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(75, 105, 90);
+        residents.Should().OnlyContain(enemy => enemy.BoundRoomKeysJson == "[\"room.halldentree\"]");
+        (await context.SkillDefinitions.CountAsync()).Should().Be(16);
+        (await context.ItemDefinitions.CountAsync()).Should().Be(0);
+        (await context.NpcDefinitions.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Draft_validation_should_still_reject_invalid_active_definitions()
     {
         await using var context = _fixture.CreateContext().Context;

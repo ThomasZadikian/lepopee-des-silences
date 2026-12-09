@@ -13,10 +13,12 @@ public static class TraversalAvailability
     public static WebApplication UseTraversalAvailability(this WebApplication app)
     {
         var enabled = app.Configuration.GetValue("CatalogContent:RunsEnabled", false);
+        var hallCombatLoop = enabled && app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
         var training = app.Services.GetRequiredService<DeveloperCombatTrainingAccess>().Enabled;
         app.MapGet("/api/v2/traversal-availability", () => TypedResults.Ok(new
         {
             enabled,
+            hallCombatLoop,
             developerTrainingEnabled = training,
             message = enabled ? null : SuspensionMessage
         }));

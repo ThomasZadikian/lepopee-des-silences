@@ -21,7 +21,7 @@
 | [070 · Talents ennemis](sfd/070-talents-ennemis.md) | Niveaux, branches et talent final du Mannequin d’essai. |
 | [080 · Grand mannequin](sfd/080-grand-mannequin.md) | Boss d’essai, aura, phases, renfort et Rotation mortelle. |
 | [090 · Le Veilleur](sfd/090-veilleur-du-hall.md) | Profil du Veilleur, branches, escorte et activation Catalog. |
-| [100 · Adversaires du Hall en atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : essais locaux et talents. |
+| [100 · Adversaires du Hall et atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : campagne, essais locaux et talents. |
 
 ## Références techniques et de design
 

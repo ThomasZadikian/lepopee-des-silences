@@ -49,8 +49,8 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
   });
 
-  it('launches one custom fight with selected talents and independently tuned opponents', async () => {
-    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+  it.each([false, true])('launches its isolated custom fight when campaign enabled=%s', async (enabled) => {
+    getAvailability.mockResolvedValue({ enabled, developerTrainingEnabled: true });
     runStore.currentRun = null;
     runStore.resetDeveloperSandbox.mockImplementationOnce(async () => {
       runStore.currentRun = { id: 'formation-1' };

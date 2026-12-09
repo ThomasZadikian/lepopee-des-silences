@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Leds.Catalog.Infrastructure.Persistence;
 
-/// <summary>Bootstraps just the world entry for the opted-in combat-only Hall; does not publish test enemies.</summary>
+/// <summary>Publishes the Hall entry and its canonical combat-only bestiary, not the historical catalogue.</summary>
 public static class CatalogHallCombatLoopBootstrap
 {
     internal const string HallKey = "room.halldentree";
@@ -46,5 +46,8 @@ public static class CatalogHallCombatLoopBootstrap
             hall.WorldDefinitionId = world.Id;
             await context.SaveChangesAsync(ct);
         }
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context, ct);
+        await CatalogHallResidentsBootstrap.ApplyAsync(context, ct);
+        await CatalogHallWatcherBootstrap.ApplyAsync(context, ct);
     }
 }

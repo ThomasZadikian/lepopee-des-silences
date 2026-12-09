@@ -19,6 +19,7 @@ const lifecycleError = computed(() => runStore.runActionError || runStore.error)
 
 const availability = ref<TraversalAvailability | null>(null);
 const traversalsEnabled = computed(() => availability.value?.enabled === true);
+const hallCombatLoop = computed(() => availability.value?.hallCombatLoop === true);
 
 onMounted(async () => {
   try {
@@ -149,7 +150,9 @@ const TOTAL_ROOMS = 27;
 
       </div>
 
-      <section v-if="traversalsEnabled" class="portal-preparation" aria-label="Portail · préparation du prochain départ">
+      <p v-if="hallCombatLoop" class="threshold-info">Hall du Palais · Traversée de combat en boucle.</p>
+
+      <section v-if="traversalsEnabled && !hallCombatLoop" class="portal-preparation" aria-label="Portail · préparation du prochain départ">
         <p class="es-kicker">Le Portail · Préparation facultative</p>
         <label class="portal-preparation__choice">
           <input v-model="bringThresholdLantern" type="checkbox" :disabled="isTransitioning" />
@@ -163,7 +166,7 @@ const TOTAL_ROOMS = 27;
       <div v-if="traversalsEnabled && resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
         <span class="threshold-info__sep">·</span>
-        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span> / {{ TOTAL_ROOMS }}</span>
+        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span><template v-if="!hallCombatLoop"> / {{ TOTAL_ROOMS }}</template></span>
       </div>
 
       <p v-if="lifecycleError" class="threshold-error">{{ lifecycleError }}</p>
@@ -180,7 +183,7 @@ const TOTAL_ROOMS = 27;
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">
-                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }} sur {{ TOTAL_ROOMS }} — sera perdue. Le Palais n'attend pas deux fois.
+                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }}<template v-if="!hallCombatLoop"> sur {{ TOTAL_ROOMS }}</template> — sera perdue. Le Palais n'attend pas deux fois.
               </p>
             </div>
             <div class="confirm-dialog__actions">

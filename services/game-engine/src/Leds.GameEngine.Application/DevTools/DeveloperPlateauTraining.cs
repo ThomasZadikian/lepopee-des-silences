@@ -1,12 +1,35 @@
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
 
 namespace Leds.GameEngine.Application.DevTools;
 
-/// <summary>Workshop construction of the Hall's authored Plateau kit at an explicit level.</summary>
+/// <summary>Shared talent recipes and workshop construction for the Hall’s Plateau.</summary>
 public static class DeveloperPlateauTraining
 {
+    private const int BaseVitality = 75;
+
+    public static CampaignEnemyProfile CampaignProfile() => new()
+    {
+        EnemyKey = TacticalCombat.PlateauDefinition, MaxVitality = BaseVitality,
+        InitialRank = SideBattleRank.Middle,
+        Innate = new(Innate.Name, Innate.Detail, [TacticalCombat.PlateauService]),
+        Bands = [new(0, 5, 1, 7)],
+        Branches = Branches.Select(pair => new CampaignEnemyBranch(pair.Value.Name,
+            pair.Value.Ranks.Select((rank, index) => new CampaignEnemyTalent(rank.Name, rank.Detail,
+                index == 3 ? [BranchSkillKey(pair.Key)] : null)).ToArray(),
+            new(Final.Name, Final.Detail, [TacticalCombat.PlateauGrandService]))).ToArray(),
+    };
+
+    private static string BranchSkillKey(string branch) => branch switch
+    {
+        "service" => TacticalCombat.PlateauStep,
+        "casse" => TacticalCombat.PlateauRevers,
+        "interrompu" => TacticalCombat.PlateauRenverse,
+        _ => throw new ArgumentOutOfRangeException(nameof(branch)),
+    };
+
     private static readonly EnemyTalentEntry Innate = new("Service rapide",
         "Jet physique à distance, 16 de puissance, 8 mana, sans recharge. Vise un héros adverse de n’importe quel rang.", "Innate");
     private static readonly EnemyTalentEntry Final = new("Grand service",
@@ -63,7 +86,7 @@ public static class DeveloperPlateauTraining
             });
         if (final) skills.Add(Strike(TacticalCombat.PlateauGrandService, "Grand service", 22, 18, 4, ultimate: true));
 
-        return Combatant.CreateEnemy(TacticalCombat.PlateauDefinition, displayName, "Skirmisher", 75,
+        return Combatant.CreateEnemy(TacticalCombat.PlateauDefinition, displayName, "Skirmisher", BaseVitality,
             skills: skills, attackPower: 16, defense: 9, speed: 15, focus: 6, magicAttack: 7, magicDefense: 8,
             startingGuard: 0, mana: 48, naturalEmotionalType: EmotionalType.Rupture, rarity: rarity,
             talentLoadout: new EnemyTalentLoadout(5, rank, final, selected.Name, SideBattleRank.Middle, talents));

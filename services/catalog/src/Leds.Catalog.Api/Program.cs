@@ -32,17 +32,17 @@ using (var scope = app.Services.CreateScope())
         await dbContext.Database.MigrateAsync();
 
     var runsEnabled = app.Configuration.GetValue<bool>("CatalogContent:RunsEnabled");
-    // In draft mode even a previously configured local pack must stay untouched.
-    if (runsEnabled && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
+    var hallCombatLoop = app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
+    // The Hall stage deliberately does not import the previous catalogue.
+    if (runsEnabled && !hallCombatLoop && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
     {
         var externalSeeder = scope.ServiceProvider.GetRequiredService<ExternalCatalogContentSeeder>();
         await externalSeeder.ApplyAsync();
     }
 
-    var hallCombatLoop = app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
     if (hallCombatLoop)
         await CatalogHallCombatLoopBootstrap.ApplyAsync(dbContext);
-    if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
+    else if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
         await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
 
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();

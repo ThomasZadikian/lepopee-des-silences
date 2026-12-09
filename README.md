@@ -2,7 +2,11 @@
 
 Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le Regard d’Élise*, même s’il réemploie l’univers du Palais. Le nom public est **Le tome des silences - Infinite way** ; l’adresse GitHub et les identifiants techniques `Leds.*` ne changent pas.
 
-**État actuel : traversées suspendues.** Le catalogue de jeu est en reconstruction, pièce par pièce. Une base neuve ne reçoit plus les anciens objets, sorts, ennemis ni tables de butin. Le moteur, les décors générés et le Carnet restent en place. Le démarrage ne supprime ni les anciennes données du Catalogue ni les sauvegardes.
+**État actuel : le Hall est ouvert en run normale dans le lanceur local.**
+Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil peuplent ce premier
+palier. Le trajet est une boucle de cinq combats, sans équipement requis.
+Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le
+démarrage ne supprime ni les anciennes données ni les sauvegardes.
 
 **Branche de travail :** `feature/infinite-way`. Le jalon Hall 0.1 n’est pas une mise en production.
 
@@ -24,10 +28,9 @@ En développement uniquement, le mot de passe des comptes de test ci-dessous est
 | `developer@leds.test` | Profil développeur |
 | `admin@leds.test` | Administrateur |
 
-Le Seuil signale la suspension de la campagne. Pour tester une compétence sans
-catalogue, connecte-toi avec le profil développeur, choisis un personnage puis
-ouvre **Île des développeurs → Combat d’essai** pour choisir une attaque ennemie,
-ou **Talents du Porteur** pour choisir une configuration de Contre-garde.
+Pour jouer : **Jouer → Nouvelle traversée** depuis le Seuil. Avec un compte
+développeur, **Au seuil du Palais** depuis l’Île mène à la même traversée.
+L’Île conserve son configurateur isolé, sans butin ni progression du compte.
 Le menu **Sorts** du Porteur contient sa **Contre-garde** innée. Les talents sélectionnés dans l’atelier modifient ce sort ; la sélection d’attaques ne change que les adversaires. Les héros ne reçoivent aucun sort de démonstration. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
 
 ## Développer et documenter

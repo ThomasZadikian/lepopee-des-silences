@@ -23,16 +23,18 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
 var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
-if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey,
-        Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.WatcherKey, StringComparison.OrdinalIgnoreCase)))
-    enemyProfiles = [.. enemyProfiles, HallWatcherProfile.Create()];
+foreach (var builtIn in new[] { HallWatcherProfile.Create(),
+    DeveloperPlateauTraining.CampaignProfile(), DeveloperSentinelTraining.CampaignProfile() })
+{
+    if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey, builtIn.EnemyKey, StringComparison.OrdinalIgnoreCase)))
+        enemyProfiles = [.. enemyProfiles, builtIn];
+}
 builder.Services.AddSingleton(new CampaignEnemyProfiles(enemyProfiles));
 builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
 {
     var environment = provider.GetRequiredService<IWebHostEnvironment>();
     var configuration = provider.GetRequiredService<IConfiguration>();
     return new DeveloperCombatTrainingAccess(environment.IsDevelopment() && DevToolsOptions.FromConfiguration(configuration).Enabled
-        && !configuration.GetValue("CatalogContent:RunsEnabled", false)
         && configuration.GetValue("CatalogContent:DeveloperTrainingEnabled", true));
 });
 

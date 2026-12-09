@@ -1,9 +1,13 @@
-# SFD-100 · Adversaires du Hall à l’atelier
+# SFD-100 · Adversaires du Hall et essais sur l’Île
 
-**Périmètre :** Île des développeurs → Configurer un combat d’essai. Sélectionner
-le type **Porteur de Plateau** ou **Sentinelle du Seuil**, puis niveau (1–7),
-rareté et branche à partir du niveau 2. Le montage est indépendant de la
-progression du compte et n’est pas publié en campagne.
+**Campagne locale :** Jouer → Nouvelle traversée → Hall. Le Porteur de Plateau
+et la Sentinelle du Seuil sont des résidents ordinaires. Le [Veilleur](090-veilleur-du-hall.md)
+les accompagne au besoin ; jamais seul. Les niveaux de campagne vont de 1 au
+niveau du héros + 1 (maximum 7). Les branches se tirent à partir du niveau 2.
+
+**Atelier :** Île des développeurs → Configurer un combat d’essai, pour fixer
+librement le niveau (1–7), la rareté et la branche. L’atelier est indépendant
+de la progression et de l’initiative de la campagne.
 
 ## Porteur de Plateau (Rupture, Milieu)
 

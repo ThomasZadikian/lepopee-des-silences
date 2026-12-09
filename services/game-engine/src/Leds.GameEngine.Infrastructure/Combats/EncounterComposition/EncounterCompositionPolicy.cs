@@ -112,6 +112,13 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         // Exact Bestiaire bindings take precedence over a coarse scaffold (e.g. Memory
         // shared by several different rooms). Only enemies WITHOUT links can be fallback.
         var residents = regular.Where(enemy => IsPreciselyBoundToRoom(enemy, context.RoomKey)).ToArray();
+        // A rebuilt Hall must not randomly reintroduce obsolete enemies from a
+        // pre-reconstruction database. Nothing outside its authored pool is deleted.
+        if (string.Equals(context.RoomKey, "room.halldentree", StringComparison.OrdinalIgnoreCase)
+            && residents.Any(enemy => IsPublishedHallResident(enemy)
+                && !enemy.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase)))
+            residents = residents.Where(IsPublishedHallResident).ToArray();
+
         if (residents.Length == 0)
         {
             var unbound = regular.Where(enemy => enemy.BoundRoomKeys is not { Count: > 0 }).ToArray();
@@ -177,6 +184,14 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         }
         return new EncounterCompositionResult(budget, selected.Length, selected, null);
     }
+
+    private static bool IsPublishedHallResident(CatalogEnemyDefinition enemy) => enemy.Key switch
+    {
+        "canon.enemy.porteur-plateau" or "canon.enemy.sentinelle-seuil" =>
+            enemy.Tags.Contains("hall-campaign", StringComparer.OrdinalIgnoreCase),
+        "canon.enemy.veilleur-tapis" => enemy.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase),
+        _ => false,
+    };
 
     private static int CalculateBudget(EncounterCompositionContext context)
     {

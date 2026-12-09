@@ -125,11 +125,16 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     }
                     : 1.0;
 
-                // Only the authored Watcher fixture enrolls; older copies of that identity
-                // have a different set of Catalog skills and retain their legacy behavior.
-                var build = infiniteWayRoll is null || (e.Key == TacticalCombat.WatcherKey
-                        && !e.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase))
-                    ? null : _campaignProfiles?.Select(
+                // Reconstructed canonical keys may still exist in old catalogues with
+                // incompatible skills. Only the published definitions opt into these recipes.
+                var hasAuthoredKit = e.Key switch
+                {
+                    TacticalCombat.WatcherKey => e.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase),
+                    TacticalCombat.PlateauDefinition or TacticalCombat.SentinelSourceKey =>
+                        e.Tags.Contains("hall-campaign", StringComparer.OrdinalIgnoreCase),
+                    _ => true,
+                };
+                var build = infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
                     e.Key, e.SkillKeys, context.RiskLevel, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
                     context.HeroLevel);
                 var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;

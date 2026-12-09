@@ -16,8 +16,7 @@ const error = computed(() => runStore.runActionError || runStore.error);
 const isChecking = ref(true);
 const confirmingReset = ref(false);
 const availability = ref<TraversalAvailability | null>(null);
-const trainingMode = computed(() => availability.value?.enabled === false
-  && availability.value.developerTrainingEnabled === true);
+const trainingMode = computed(() => availability.value?.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
 const selectedTalents = ref<DeveloperTrainingSetup['heroTalent']>(null);
 const talentTree = ref<InstanceType<typeof PorteurTalentTree> | null>(null);

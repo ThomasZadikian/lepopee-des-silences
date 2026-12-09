@@ -1,12 +1,28 @@
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
 
 namespace Leds.GameEngine.Application.DevTools;
 
-/// <summary>Developer builds for the Hall sentinel. Does not publish a campaign enemy.</summary>
+/// <summary>Shared talent recipes, AI and workshop construction for the Hall’s Sentinel.</summary>
 public static class DeveloperSentinelTraining
 {
+    private const int BaseVitality = 105;
+    private const int StartingGuard = 6;
+
+    public static CampaignEnemyProfile CampaignProfile() => new()
+    {
+        EnemyKey = TacticalCombat.SentinelSourceKey, MaxVitality = BaseVitality, StartingGuard = StartingGuard,
+        InitialRank = SideBattleRank.Front,
+        Innate = new(Innate.Name, Innate.Detail, [TacticalCombat.SentinelSealKey]),
+        Bands = [new(0, 5, 1, 7)],
+        Branches = Branches.Values.Select(branch => new CampaignEnemyBranch(branch.Name,
+            branch.Ranks.Select((rank, index) => new CampaignEnemyTalent(rank.Name, rank.Detail,
+                index == 3 ? [branch.Skill.Key] : null)).ToArray(),
+            new(Final.Name, Final.Detail, [Gate.Key]))).ToArray(),
+    };
+
     private static CombatantSkill Seal(int mana) => CombatantSkill.Create(
         TacticalCombat.SentinelSealKey, "Sceau du Seuil", "Support", "SingleEnemy", "SentinelPrepareSeal",
         mana, 0, 0, category: "Magic", tacticalRange: 4, cooldown: 1, emotionalRegister: "Effroi");
@@ -86,8 +102,8 @@ public static class DeveloperSentinelTraining
         }
 
         return Combatant.CreateEnemy(
-            TacticalCombat.SentinelSourceKey, "Sentinelle du Seuil", "Guard", 105, skills,
-            startingGuard: 6, attackPower: 13, defense: 15, speed: 7, focus: 2,
+            TacticalCombat.SentinelSourceKey, "Sentinelle du Seuil", "Guard", BaseVitality, skills,
+            startingGuard: StartingGuard, attackPower: 13, defense: 15, speed: 7, focus: 2,
             magicAttack: 9, magicDefense: 10, mana: 65, naturalEmotionalType: EmotionalType.Effroi,
             rarity: rarity, talentLoadout: new EnemyTalentLoadout(5, rank, final, branchName, SideBattleRank.Front, entries));
     }
