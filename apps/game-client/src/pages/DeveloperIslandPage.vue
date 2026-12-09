@@ -19,7 +19,7 @@ const availability = ref<TraversalAvailability | null>(null);
 const trainingMode = computed(() => availability.value?.enabled === false
   && availability.value.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
-const scenario = ref<Extract<DeveloperTrainingScenario, 'melee' | 'ranged' | 'magic' | 'area' | 'grand-mannequin'> | 'dummy'>('melee');
+const scenario = ref<Extract<DeveloperTrainingScenario, 'melee' | 'ranged' | 'magic' | 'area' | 'grand-mannequin' | 'dummy-epic-deni-7'> | 'dummy'>('melee');
 const dummyLevels = [1, 2, 3, 4, 5, 6, 7] as const;
 const dummyLevel = ref<DummyLevel>(1);
 const dummyBranch = ref<DummyBranch>('effroi');
@@ -127,6 +127,7 @@ async function resetSandbox() {
                 <option value="magic">Magie · projection</option>
                 <option value="area">Zone · balayage</option>
                 <option value="dummy">Mannequin · arbre de talents</option>
+                <option value="dummy-epic-deni-7">Mannequin · Épique niveau 7 (Déni)</option>
                 <option value="grand-mannequin">Boss · Grand mannequin d’entraînement</option>
               </select>
             </label>

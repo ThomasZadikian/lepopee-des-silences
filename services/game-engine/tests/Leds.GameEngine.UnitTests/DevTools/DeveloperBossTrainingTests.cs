@@ -136,7 +136,7 @@ public sealed class DeveloperBossTrainingTests
     }
 
     [Fact]
-    public void ForcedShieldRequiresTheBackAndWeaknessRequiresMoreThanAQuarterAtTheFront()
+    public void ForcedShieldRequiresTheBackAndWeaknessAccumulatesSeventyFiveAtTheFront()
     {
         var combat = Open().RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
@@ -144,8 +144,9 @@ public sealed class DeveloperBossTrainingTests
         shield.Should().NotBeNull().And.NotBe(boss);
         combat.MoveTrainingBoss(SideBattleRank.Front);
         combat.TrainingBossShieldFor(boss).Should().BeNull();
-        combat.TryWeakenTrainingBoss(boss, boss.MaxVitality / 4).Should().BeNull();
-        combat.TryWeakenTrainingBoss(boss, boss.MaxVitality / 4 + 1).Should().NotBeNull();
+        combat.TryWeakenTrainingBoss(boss, 35).Should().BeNull();
+        combat.TryWeakenTrainingBoss(boss, 39).Should().BeNull();
+        combat.TryWeakenTrainingBoss(boss, 1).Should().NotBeNull();
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
         boss.IsStunned.Should().BeTrue();
         combat.CounterGuardDamageMultiplier(boss).Should().Be(1.15m);
@@ -158,6 +159,48 @@ public sealed class DeveloperBossTrainingTests
         }
         boss.TickStatusEffects(combat.StatusClockFor(boss.Id.Value) + CombatTime.TicksPerTurn * 3);
         boss.IsStunned.Should().BeFalse();
+    }
+
+    [Fact]
+    public void FrontWindowSurvivesReloadButNotLeavingTheFrontRank()
+    {
+        var run = Open();
+        var before = run.RequireActiveTacticalCombat();
+        var boss = before.TrainingBoss!;
+        before.MoveTrainingBoss(SideBattleRank.Front);
+        before.TryWeakenTrainingBoss(boss, 40).Should().BeNull();
+        var after = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
+        after.TryWeakenTrainingBoss(after.TrainingBoss!, 35).Should().NotBeNull();
+
+        before.ReboundTrainingBoss();
+        before.TryWeakenTrainingBoss(boss, 75).Should().BeNull();
+        before.MoveTrainingBoss(SideBattleRank.Front);
+        before.TryWeakenTrainingBoss(boss, 35).Should().BeNull();
+    }
+
+    [Fact]
+    public void CalibratedBossPartyCanBreakTheOpeningWithUpToThreeActualAttacks()
+    {
+        var battle = Open().RequireActiveTacticalCombat();
+        var boss = battle.TrainingBoss!;
+        var skills = battle.Allies.Select(ally => (Ally: ally,
+            Skill: ally.Skills.Single(skill => skill.Key == "skill.training.calibration.opening"))).ToArray();
+        foreach (var (ally, skill) in skills)
+            SideBattleTargeting.LegalCenters(battle, ally, skill).Should().BeEmpty();
+
+        battle.AdvanceTrainingBoss();
+        battle.AdvanceTrainingBoss();
+        boss.ApplyDamage(boss.Guard);
+        var resolver = new CombatSkillEffectResolver();
+        foreach (var (ally, skill) in skills)
+        {
+            if (boss.IsStunned) break;
+            ally.ApplyEquipmentCombatModifiers(100, 0, 0); // Keep the result independent of misses.
+            SideBattleTargeting.LegalCenters(battle, ally, skill).Should().Equal(boss);
+            resolver.Resolve(battle, ally, skill, [boss]);
+        }
+        boss.IsStunned.Should().BeTrue();
+        battle.RankOf(boss).Should().Be(SideBattleRank.Back);
     }
 
     [Fact]

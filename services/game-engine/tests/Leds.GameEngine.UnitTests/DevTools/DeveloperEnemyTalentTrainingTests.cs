@@ -17,6 +17,41 @@ namespace Leds.GameEngine.UnitTests.DevTools;
 public sealed class DeveloperEnemyTalentTrainingTests
 {
     [Theory]
+    [InlineData("dummy-1", "Common", 65, 12, 8, 24, 28, 32)]
+    [InlineData("dummy-deni-7", "Common", 104, 19, 13, 32, 37, 43)]
+    [InlineData("dummy-epic-deni-7", "Epic", 130, 24, 16, 36, 42, 49)]
+    public void ReferenceBuildsMatchTheAgreedDamageBands(string scenario, string rarity,
+        int hp, int attack, int defense, int low, int middle, int high)
+    {
+        var battle = Open(scenario).RequireActiveTacticalCombat();
+        var dummy = battle.Enemies.Single();
+        var hero = battle.Protagonist!;
+        (dummy.Rarity, dummy.MaxVitality, dummy.EffectiveAttackPower, dummy.EffectiveDefense)
+            .Should().Be((rarity, hp, attack, defense));
+        var power = dummy.Skills.Single(skill => skill.Key == "skill.training.dummy.strike").BasePower;
+        power.Should().Be(16);
+        hero.Skills.Single(skill => skill.Key == "skill.basic.strike").BasePower.Should().Be(14);
+        new[] { 0.0, 0.5, 1.0 }.Select(roll => TacticalDamageFormula.CalculateBaseDamage(
+            power, dummy.EffectiveAttackPower, hero.EffectiveDefense, roll)).Should().Equal(low, middle, high);
+    }
+
+    [Fact]
+    public void ReferenceHealingRestoresTwentyOfOneHundredAndCannotBeChainedByTheSameCaster()
+    {
+        var battle = Open("dummy-1").RequireActiveTacticalCombat();
+        var hero = battle.Protagonist!;
+        var skill = hero.Skills.Single(candidate => candidate.Key == "skill.training.calibration.heal");
+        hero.ApplyVitalityDamage(50);
+        new CombatSkillEffectResolver().Resolve(battle, hero, skill, [hero]);
+        hero.CurrentVitality.Should().Be(70);
+        battle.MarkActiveCombatantActed(skill);
+        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != hero.Id.Value);
+        battle.RemainingCooldown(hero.Id.Value, skill.Key).Should().Be(1);
+        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != hero.Id.Value);
+        battle.RemainingCooldown(hero.Id.Value, skill.Key).Should().Be(0);
+    }
+
+    [Theory]
     [InlineData("dummy-1", 1, null, 0, "skill.training.dummy.strike")]
     [InlineData("dummy-effroi-2", 2, "Effroi", 1, "skill.training.dummy.creak")]
     [InlineData("dummy-rupture-4", 4, "Rupture", 3, "skill.training.dummy.sweep")]
@@ -50,9 +85,9 @@ public sealed class DeveloperEnemyTalentTrainingTests
     }
 
     [Theory]
-    [InlineData("dummy-1", 180, 5, 2, 16, 8)]
-    [InlineData("dummy-effroi-2", 198, 6, 2, 18, 9)]
-    [InlineData("dummy-effroi-7", 288, 8, 3, 26, 13)]
+    [InlineData("dummy-1", 65, 12, 8, 16, 8)]
+    [InlineData("dummy-effroi-2", 72, 13, 9, 18, 9)]
+    [InlineData("dummy-effroi-7", 104, 19, 13, 26, 13)]
     public void TalentPointsRaiseFreshCombatStatsAndDoNotApplyTwiceOnReload(
         string scenario, int vitality, int attack, int defense, int speed, int mana)
     {
@@ -223,7 +258,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
             var dto = CombatantRuntimeDto.FromDomain(combat.Enemies.Single(), 0, combat.EmotionalAffinityMatrix);
 
             dto.Rarity.Should().Be("Common");
-            dto.MaxVitality.Should().Be(180 + 18 * (level - 1));
+            dto.MaxVitality.Should().Be((int)Math.Round(65 * (1m + .1m * (level - 1)), MidpointRounding.AwayFromZero));
             dto.EnemyTalents!.Talents.Count(talent => talent.Kind == "Innate").Should().Be(1);
             dto.EnemyTalents.Talents.Count(talent => talent.Kind == "Branch").Should().Be(Math.Min(level - 1, 5));
             dto.EnemyTalents.Talents.Count(talent => talent.Kind == "Final").Should().Be(level == 7 ? 1 : 0);

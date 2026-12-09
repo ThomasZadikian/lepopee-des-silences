@@ -2,6 +2,14 @@
 
 **Périmètre livré :** **Île des développeurs → Combat d’essai → Mannequin · arbre de talents**, lorsque l’atelier de combat de développement est disponible. Cet atelier ne publie pas les arbres du Hall et ne rouvre pas les traversées normales. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
 
+## Banc d’équilibrage
+
+Le Mannequin commun de niveau 1 fixe la référence : **65 PV, 12 Attaque physique, 8 Défense physique**, Frappe de bois de puissance **16**. Traverse solide la porte à **19**. Compare le Déni commun niveau 7 (104 PV, 19 Attaque, 13 Défense) et le choix **Mannequin · Épique niveau 7 (Déni)** (130 PV, 24 Attaque, 16 Défense). Les deux ont le même arbre ; seule la rareté change. Sans garde ni critique sur le Porteur (100 PV, 6 Défense), la même frappe inflige respectivement **24–32**, **32–43** et **36–49 PV**. Le bonus par pièce n’est pas appliqué dans ce banc.
+
+Pour que les choix d’IA des branches restent distincts après la hausse de la frappe de base, Grincement passe de 18 à 21 selon le rang, Balayage de 20 à 23 et les techniques finales offensives valent 26 (Effroi) et 30 (Rupture). Les effets et la garde de Déni ne changent pas.
+
+Le Porteur dispose du Coup de poing de puissance **14** et du Soin d’exercice (20 % des PV max de la cible, une activation complète avant de pouvoir le relancer). Le test n’ajoute ni sort permanent ni contenu au Catalogue.
+
 ## Configurer et lire un adversaire
 
 On choisit son niveau (1 à 7) et, à partir du niveau 2, l’une de ses trois branches. Le moteur valide la combinaison avant de remplacer le combat de test existant. L’ennemi reste **Commun** ; sa base ne change pas, mais chaque point après l’inné gratuit ajoute **+10 % à ses caractéristiques de départ**, PV compris. Ce bonus s’ajoute à celui de la rareté lorsqu’elle n’est pas commune. Deux adversaires de même définition peuvent avoir des configurations distinctes. Les combats existants ne sont pas modifiés tant qu’on ne les remplace pas.

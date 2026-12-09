@@ -4,6 +4,7 @@ using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.DevTools;
+using Battle = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -41,13 +42,22 @@ public sealed class GetCurrentTacticalCombatQueryHandler
 
         var combat = run.ActiveTacticalCombat;
         var snapshot = TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat));
-        if (DeveloperCombatTraining.IsTraining(run))
-            return snapshot;
-
         var keys = combat.Allies.Concat(combat.Enemies).SelectMany(unit => unit.Skills)
             .Select(skill => skill.Key).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (keys.Length == 0)
             return snapshot;
+
+        if (DeveloperCombatTraining.IsTraining(run))
+        {
+            var descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (keys.Contains(Battle.TrainingReferenceHeal))
+                descriptions.Add(Battle.TrainingReferenceHeal,
+                    "Rend 20 % des PV max à un allié. Indisponible à la prochaine activation du lanceur.");
+            if (keys.Contains(Battle.TrainingOpeningStrike))
+                descriptions.Add(Battle.TrainingOpeningStrike,
+                    "Frappe le Grand mannequin uniquement à l’avant, quand son talent Faiblesse est déverrouillé. Contribue aux dégâts cumulés de l’ouverture.");
+            return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = descriptions };
+        }
 
         // Descriptions are optional presentation data: a slow Catalog must not block resuming a fight.
         using var descriptionTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

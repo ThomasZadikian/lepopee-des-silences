@@ -11,6 +11,9 @@ public sealed partial class TacticalCombat
     public const string TrainingBossRotation = "skill.training.boss.rotation";
     public const string TrainingBossAura = "training.boss.aura";
     public const string TrainingBossTerror = "training.boss.terror";
+    public const string TrainingReferenceHeal = "skill.training.calibration.heal";
+    public const string TrainingOpeningStrike = "skill.training.calibration.opening";
+    private const string TrainingBossOpeningDamage = "training.boss.opening-damage";
     public const string TrainingBossWeakness = "training.boss.weakness";
     public const string TrainingBossRally = "training.boss.rally";
     private const string ReinforcementArmed = "training.boss.phase.reinforcement-armed";
@@ -95,8 +98,17 @@ public sealed partial class TacticalCombat
 
     public CounterGuardRankChange? TryWeakenTrainingBoss(Combatant target, int vitalityDamage)
     {
-        if (!HasTrainingBossTalent(target, 5) || target.IsDefeated || RankOf(target) != SideBattleRank.Front
-            || vitalityDamage * 4 <= target.MaxVitality) return null;
+        if (vitalityDamage <= 0 || !HasTrainingBossTalent(target, 5)
+            || target.IsDefeated || RankOf(target) != SideBattleRank.Front) return null;
+
+        var previous = target.StatusEffects.FirstOrDefault(effect => effect.Key == TrainingBossOpeningDamage)?.Magnitude ?? 0;
+        var cumulative = (long)previous + vitalityDamage;
+        if (cumulative * 100 < (long)target.MaxVitality * 15)
+        {
+            // An effect travels with the combatant on replay/reload; leaving the rank clears it.
+            ApplyTrainingBossEffect(target, target, TrainingBossOpeningDamage, "Dégâts cumulés à l’avant", (int)cumulative);
+            return null;
+        }
         // Status ticks run at activation start. Expire at the third start, after two skipped turns.
         ApplyTrainingBossEffect(target, target, TrainingBossWeakness, "Faiblesse", 15,
             duration: CombatTime.TicksPerTurn * 3, kind: StatusEffectKind.Stun);
@@ -105,6 +117,9 @@ public sealed partial class TacticalCombat
         return ChangeFormationRank(target, SideBattleRank.Back);
     }
 
+    private static void ResetTrainingBossOpening(Combatant unit) =>
+        unit.RemoveStatusEffect(TrainingBossOpeningDamage);
+
     public Combatant? TrainingBossShieldFor(Combatant target) =>
         HasTrainingBossTalent(target, 4) && !target.IsDefeated && RankOf(target) == SideBattleRank.Back
             ? _enemies.Where(ally => ally != target && !ally.IsDefeated)
@@ -112,7 +127,7 @@ public sealed partial class TacticalCombat
             : null;
 
     public bool TryStartTrainingBossMarch() =>
-        TrainingBoss is { IsDefeated: false } boss && boss.CurrentVitality * 4 <= boss.MaxVitality
+        TrainingBoss is { IsDefeated: false, IsStunned: false } boss && boss.CurrentVitality * 4 <= boss.MaxVitality
         && _usedOnceSkillKeys.Add(MarchUsed);
 
     public bool TrainingBossCanSummon =>

@@ -1,6 +1,6 @@
 export type DummyBranch = 'effroi' | 'rupture' | 'deni';
 export type DummyLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type DummyTalentScenario = 'dummy-1' | `dummy-${DummyBranch}-${Exclude<DummyLevel, 1>}`;
+export type DummyTalentScenario = 'dummy-1' | 'dummy-epic-deni-7' | `dummy-${DummyBranch}-${Exclude<DummyLevel, 1>}`;
 
 export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area' | 'grand-mannequin'
   | 'talent-interposition' | 'talent-designation' | 'talent-repli'

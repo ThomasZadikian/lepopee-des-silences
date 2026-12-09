@@ -62,11 +62,12 @@ public static class DeveloperCombatTraining
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
         var frenzyScenario = scenario is "talent-frenesie-bond" or "talent-frenesie-rafale" or "talent-frenesie-rempart";
         var bossScenario = scenario == DeveloperBossTraining.Scenario;
-        var basicSkills = CreateBasicSkills(bossScenario ? 28 : frenzyScenario
-            || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
         var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
+        var basicSkills = CreateBasicSkills(bossScenario ? 28 : frenzyScenario
+            || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8,
+            calibration: dummy is not null || bossScenario, bossScenario: bossScenario);
         // Keep a player opening for the training menus even against the fastest
         // level-seven Mannequin. Its own initiative and effective speed still scale.
         var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
@@ -137,12 +138,24 @@ public static class DeveloperCombatTraining
 
     public static TacticalCombatEventDto? Opening(TacticalCombat combat) => DeveloperBossTraining.Opening(combat);
 
-    private static CombatantSkill[] CreateBasicSkills(int guardPower) =>
-    [
-        Attack("skill.basic.strike", "Coup de poing", "fist"),
-        CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, guardPower,
-            tags: ["visual:guard"], emotionalRegister: "Neutral"),
-    ];
+    private static CombatantSkill[] CreateBasicSkills(int guardPower, bool calibration, bool bossScenario)
+    {
+        var skills = new List<CombatantSkill>
+        {
+            Attack("skill.basic.strike", "Coup de poing", "fist", power: calibration ? 14 : 7),
+            CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, guardPower,
+                tags: ["visual:guard"], emotionalRegister: "Neutral"),
+        };
+        if (calibration)
+            skills.Add(CombatantSkill.Create(TacticalCombat.TrainingReferenceHeal, "Soin d’exercice",
+                "Heal", "SingleAlly", "Heal", 0, 0, basePower: 20, basePowerIsPercentOfMaxVitality: true,
+                cooldown: 1, category: "Magic", tags: ["visual:magic"], emotionalRegister: "Neutral"));
+        if (bossScenario)
+            skills.Add(CombatantSkill.Create(TacticalCombat.TrainingOpeningStrike, "Frappe d’ouverture",
+                "Damage", "SingleEnemy", "Damage", 20, 0, basePower: 78, tacticalRange: 4,
+                cooldown: 3, category: "Physical", tags: ["ranged", "visual:hammer"], emotionalRegister: "Neutral"));
+        return skills.ToArray();
+    }
 
     private static Combatant[] CreateEnemies(string scenario, bool frenzyScenario) => scenario switch
     {
@@ -190,8 +203,8 @@ public static class DeveloperCombatTraining
     };
 
     private static CombatantSkill Attack(string key, string name, string visual, bool ranged = false,
-        bool magic = false, TacticalAreaShape shape = TacticalAreaShape.Single) =>
-        CombatantSkill.Create(key, name, "Damage", "SingleEnemy", "Damage", 0, 0, basePower: 7,
+        bool magic = false, TacticalAreaShape shape = TacticalAreaShape.Single, int power = 7) =>
+        CombatantSkill.Create(key, name, "Damage", "SingleEnemy", "Damage", 0, 0, basePower: power,
             tags: [ranged ? "ranged" : "melee", $"visual:{visual}"], category: magic ? "Magic" : "Physical",
             tacticalRange: ranged || magic ? 4 : 1, tacticalAreaShape: shape, emotionalRegister: "Neutral");
 
@@ -202,8 +215,9 @@ public static class DeveloperCombatTraining
             RunCharacterStatSnapshot.Create(maximum, attack, defense, 0, speed, 0, 0, TrainingMana, 0),
             skills.Select(skill => RunCharacterSkillSnapshot.Create(skill.Key, skill.DisplayName, skill.SkillType,
                 skill.TargetingType, skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower, skill.Category,
+                basePowerIsPercentOfMaxVitality: skill.BasePowerIsPercentOfMaxVitality,
                 tacticalRange: skill.TacticalRange, tacticalAreaShape: skill.TacticalAreaShape.ToString(),
-                emotionalRegister: skill.EmotionalRegister, temporarySlot: "DeveloperSandbox")).ToArray(),
+                cooldown: skill.Cooldown, emotionalRegister: skill.EmotionalRegister, temporarySlot: "DeveloperSandbox")).ToArray(),
             emotionalRegisterCode: "Neutral");
         snapshot.UpdateCurrentResources(current, TrainingMana);
         return snapshot;

@@ -149,6 +149,8 @@ public sealed partial class TacticalCombat
         var origin = PositionOf(id);
         if (rank == origin.Rank) return null;
         _positions[id] = origin with { Rank = rank };
+        if (origin.Rank == SideBattleRank.Front && IsTrainingBoss(combatant))
+            ResetTrainingBossOpening(combatant);
         ApplyCounterGuardElan(combatant);
         if (ActiveInterception?.ProtectorId == id && rank >= PositionOf(ActiveInterception.ProtectedId).Rank)
             ActiveInterception = null;

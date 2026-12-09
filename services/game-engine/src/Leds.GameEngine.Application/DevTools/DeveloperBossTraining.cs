@@ -31,7 +31,7 @@ internal static class DeveloperBossTraining
 
     internal static Combatant CreateCompanion(string suffix) =>
         DeveloperEnemyTalentTraining.Create(new DeveloperEnemyTalentTraining.Build("dummy-1", null, 1),
-            "Mannequin d’entraînement " + suffix, maxVitality: 55);
+            "Mannequin d’entraînement " + suffix, maxVitality: 65);
 
     private static readonly EnemyTalentDto[] TalentNodes =
     [
@@ -40,7 +40,7 @@ internal static class DeveloperBossTraining
             new("Balayage de bois", "Depuis l’avant, frappe le rang de sa cible et revient à l’arrière. Annule les cumuls de Montée en force.", "Branch"),
             new("Secousse du retour", "Après le recul du Balayage, chaque unité debout des deux camps perd 2 % de ses PV maximum, garde ignorée.", "Branch"),
             new("Bouclier forcé", "À l’arrière, saisit un mannequin pour encaisser le coup à sa place. Celui-ci subit 150 % des dégâts du coup.", "Branch"),
-            new("Faiblesse", "À l’avant, un coup lui retirant plus de 25 % de ses PV max le repousse à l’arrière. Il subit +15 % de dégâts et passe ses deux tours suivants. Ses alliés infligent +5 % de dégâts.", "Branch"),
+            new("Faiblesse", "À chaque passage à l’avant, cumule les dégâts réellement retirés à ses PV. Dès 15 % de ses PV max, il est repoussé à l’arrière. Il subit +15 % de dégâts et passe ses deux tours suivants. Ses alliés infligent +5 % de dégâts.", "Branch"),
             new("Terreur", "L’aura augmente de 4 % les dégâts subis par tous les héros.", "Final"),
     ];
 

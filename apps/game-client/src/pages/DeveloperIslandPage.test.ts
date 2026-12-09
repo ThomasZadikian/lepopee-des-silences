@@ -86,6 +86,10 @@ describe('DeveloperIslandPage', () => {
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     await flushPromises();
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-deni-7');
+    await wrapper.get('select').setValue('dummy-epic-deni-7');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    await flushPromises();
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-epic-deni-7');
   });
 
   it('launches the authored boss encounter from the combat page without a level selector', async () => {

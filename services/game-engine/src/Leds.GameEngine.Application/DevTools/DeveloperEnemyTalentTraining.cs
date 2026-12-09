@@ -13,7 +13,16 @@ internal static class DeveloperEnemyTalentTraining
     private const string SourcePrefix = DefinitionKey + ".talents-v2.";
     private const string SkillPrefix = "skill.training.dummy.";
     private const int MaxRank = 5;
-    private static readonly EnemyTalentDto Innate = new("Frappe de bois", "Attaque physique innée du Mannequin.", "Innate");
+    private const int ReferenceVitality = 65;
+    private const int ReferenceStrikePower = 16;
+    private const int ReinforcedStrikePower = ReferenceStrikePower + 3;
+    private const int SweepPower = ReferenceStrikePower + 4;
+    private const int ReinforcedSweepPower = SweepPower + 3;
+    private const int CreakPower = ReferenceStrikePower + 2;
+    private const int ReinforcedCreakPower = CreakPower + 3;
+    private const int EffroiFinalPower = ReferenceStrikePower + 10;
+    private const int RuptureFinalPower = ReferenceStrikePower + 14;
+    private static readonly EnemyTalentDto Innate = new("Frappe de bois", $"Attaque physique innée du Mannequin, de puissance {ReferenceStrikePower}.", "Innate");
     private static readonly IReadOnlyDictionary<string, (string Name, EnemyTalentDto[] Talents)> Branches =
         new Dictionary<string, (string, EnemyTalentDto[])>(StringComparer.Ordinal)
         {
@@ -21,14 +30,14 @@ internal static class DeveloperEnemyTalentTraining
                 Node("Grincement", "Débloque une attaque magique qui enlève 2 points d’Attaque."),
                 Node("Hésitation", "Grincement enlève également 2 points de Vitesse. Le Mannequin préfère une cible qui ne subit pas déjà tous ses malus."),
                 Node("Crispation", "Grincement enlève 4 points d’Attaque au lieu de 2."),
-                Node("Résonance", "La puissance de base de Grincement passe de 9 à 12."),
+                Node("Résonance", $"La puissance de base de Grincement passe de {CreakPower} à {ReinforcedCreakPower}."),
                 Node("Écho de rang", "Grincement atteint tout le rang ciblé."),
             ]),
             ["rupture"] = ("Rupture", [
-                Node("Traverse solide", "La puissance de base de Frappe de bois passe de 7 à 10."),
+                Node("Traverse solide", $"La puissance de base de Frappe de bois passe de {ReferenceStrikePower} à {ReinforcedStrikePower}."),
                 Node("Balayage", "Débloque Balayage : frappe un rang et préfère le rang le plus peuplé."),
                 Node("Fêlure", "Balayage enlève 2 points de Défense."),
-                Node("Élan du ressort", "La puissance de base de Balayage passe de 11 à 14."),
+                Node("Élan du ressort", $"La puissance de base de Balayage passe de {SweepPower} à {ReinforcedSweepPower}."),
                 Node("Brèche", "Balayage enlève 4 points de Défense au lieu de 2."),
             ]),
             ["deni"] = ("Déni", [
@@ -40,7 +49,7 @@ internal static class DeveloperEnemyTalentTraining
             ]),
         };
 
-    internal sealed record Build(string Scenario, string? Branch, int Level)
+    internal sealed record Build(string Scenario, string? Branch, int Level, string Rarity = "Common")
     {
         public int Rank => Math.Clamp(Level - 1, 0, MaxRank);
         public bool Final => Level == 7;
@@ -51,6 +60,7 @@ internal static class DeveloperEnemyTalentTraining
 
     public static Build? Parse(string scenario)
     {
+        if (scenario == "dummy-epic-deni-7") return new Build(scenario, "deni", 7, "Epic");
         if (scenario == "dummy-1") return new Build(scenario, null, 1);
         var parts = scenario.Split('-', 3);
         if (parts.Length != 3 || parts[0] != "dummy" || !Branches.ContainsKey(parts[1])
@@ -78,16 +88,16 @@ internal static class DeveloperEnemyTalentTraining
         return EnemyTalentTreeDto.FromProgression(build.Progression, branch.Name, talents);
     }
 
-    public static Combatant Create(Build build, string displayName = "Mannequin d’essai", int maxVitality = 180)
+    public static Combatant Create(Build build, string displayName = "Mannequin d’essai", int maxVitality = ReferenceVitality)
     {
         var rupture = build.Branch == "rupture" ? build.Rank : 0;
         var skills = new List<CombatantSkill>();
         // Protective ultimates should be tried before the ordinary guard by the existing AI.
         if (build.Final && build.Branch == "deni")
             skills.Add(Guard("spring", "Sursaut mécanique", 18, 4, cooldown: 3, ultimate: true));
-        skills.Add(Strike("strike", Innate.Name, rupture >= 1 ? 10 : 7, "Neutral"));
+        skills.Add(Strike("strike", Innate.Name, rupture >= 1 ? ReinforcedStrikePower : ReferenceStrikePower, "Neutral"));
         if (rupture >= 2)
-            skills.Add(Strike("sweep", "Balayage", rupture >= 4 ? 14 : 11, "Rupture",
+            skills.Add(Strike("sweep", "Balayage", rupture >= 4 ? ReinforcedSweepPower : SweepPower, "Rupture",
                 shape: TacticalAreaShape.Cross,
                 statuses: rupture >= 3 ? [Stat("crack", "Défense fendue", rupture >= 5 ? -4 : -2, CombatStat.Defense)] : [],
                 preferCoverage: true));
@@ -95,7 +105,7 @@ internal static class DeveloperEnemyTalentTraining
         {
             var effects = new List<SkillStatusEffectSpec> { Stat("fear", "Attaque réduite", build.Rank >= 3 ? -4 : -2, CombatStat.AttackPower) };
             if (build.Rank >= 2) effects.Add(Stat("hesitation", "Hésitation", -2, CombatStat.Speed));
-            skills.Add(Strike("creak", "Grincement", build.Rank >= 4 ? 12 : 9, "Effroi", magic: true,
+            skills.Add(Strike("creak", "Grincement", build.Rank >= 4 ? ReinforcedCreakPower : CreakPower, "Effroi", magic: true,
                 shape: build.Rank >= 5 ? TacticalAreaShape.Cross : TacticalAreaShape.Single, statuses: effects,
                 preferUnmarked: build.Rank >= 2, preferCoverage: build.Rank >= 5));
         }
@@ -103,15 +113,15 @@ internal static class DeveloperEnemyTalentTraining
             skills.Add(Guard("brace", "Arc-bouté", build.Rank >= 2 ? 10 : 6,
                 build.Rank >= 4 ? 4 : build.Rank >= 3 ? 2 : 0, cooldown: build.Rank >= 5 ? 1 : 2));
         if (build.Final && build.Branch == "effroi")
-            skills.Add(Strike("spring", "Sursaut mécanique", 17, "Effroi", magic: true,
+            skills.Add(Strike("spring", "Sursaut mécanique", EffroiFinalPower, "Effroi", magic: true,
                 shape: TacticalAreaShape.Diamond, statuses: [Stat("hesitation", "Hésitation", -3, CombatStat.Speed)], ultimate: true,
                 preferCoverage: true, preferUnmarked: true));
         if (build.Final && build.Branch == "rupture")
-            skills.Add(Strike("spring", "Sursaut mécanique", 21, "Rupture",
+            skills.Add(Strike("spring", "Sursaut mécanique", RuptureFinalPower, "Rupture",
                 shape: TacticalAreaShape.Cross, ultimate: true, preferCoverage: true));
         return Combatant.CreateEnemy(SourcePrefix + build.Scenario, displayName, "Guard",
-            maxVitality: maxVitality, skills: skills, attackPower: 5, defense: 2, speed: 16,
-            magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: "Common", talents: build.Progression);
+            maxVitality: maxVitality, skills: skills, attackPower: 12, defense: 8, speed: 16,
+            magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: build.Rarity, talents: build.Progression);
     }
 
     private static SkillStatusEffectSpec Stat(string key, string name, int magnitude, CombatStat stat, bool self = false) =>
