@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -9,7 +10,7 @@ namespace Leds.GameEngine.Application.DevTools;
 internal static class DeveloperEnemyTalentTraining
 {
     private const string DefinitionKey = "developer.enemy.training-dummy";
-    private const string SourcePrefix = DefinitionKey + ".talents-v1.";
+    private const string SourcePrefix = DefinitionKey + ".talents-v2.";
     private const string SkillPrefix = "skill.training.dummy.";
     private const int MaxRank = 5;
     private static readonly EnemyTalentDto Innate = new("Frappe de bois", "Attaque physique innée du Mannequin.", "Innate");
@@ -18,17 +19,17 @@ internal static class DeveloperEnemyTalentTraining
         {
             ["effroi"] = ("Effroi", [
                 Node("Grincement", "Débloque une attaque magique qui enlève 2 points d’Attaque."),
-                Node("Hésitation", "Grincement enlève également 2 points de Vitesse."),
+                Node("Hésitation", "Grincement enlève également 2 points de Vitesse. Le Mannequin préfère une cible qui ne subit pas déjà tous ses malus."),
                 Node("Crispation", "Grincement enlève 4 points d’Attaque au lieu de 2."),
                 Node("Résonance", "La puissance de base de Grincement passe de 9 à 12."),
                 Node("Écho de rang", "Grincement atteint tout le rang ciblé."),
             ]),
             ["rupture"] = ("Rupture", [
                 Node("Traverse solide", "La puissance de base de Frappe de bois passe de 7 à 10."),
-                Node("Balayage", "Frappe de bois atteint tout le rang ciblé."),
-                Node("Fêlure", "Frappe de bois enlève 2 points de Défense."),
-                Node("Élan du ressort", "La puissance de base de Frappe de bois passe de 10 à 14."),
-                Node("Brèche", "Frappe de bois enlève 4 points de Défense au lieu de 2."),
+                Node("Balayage", "Débloque Balayage : frappe un rang et préfère le rang le plus peuplé."),
+                Node("Fêlure", "Balayage enlève 2 points de Défense."),
+                Node("Élan du ressort", "La puissance de base de Balayage passe de 11 à 14."),
+                Node("Brèche", "Balayage enlève 4 points de Défense au lieu de 2."),
             ]),
             ["deni"] = ("Déni", [
                 Node("Arc-bouté", "Débloque une Garde qui accorde 6 points de garde."),
@@ -58,7 +59,7 @@ internal static class DeveloperEnemyTalentTraining
 
     private static EnemyTalentDto FinalTalent(string branch) => new("Sursaut mécanique", branch switch
     {
-        "effroi" => "Onde magique sur tous les adversaires qui réduit aussi leur Vitesse.",
+        "effroi" => "Onde magique sur le rang ciblé et les rangs ennemis voisins ; réduit leur Vitesse.",
         "rupture" => "Frappe physique renforcée qui atteint tout le rang visé.",
         _ => "Donne 18 points de garde et 4 points de Défense au Mannequin.",
     }, "Final");
@@ -83,25 +84,30 @@ internal static class DeveloperEnemyTalentTraining
         // Protective ultimates should be tried before the ordinary guard by the existing AI.
         if (build.Final && build.Branch == "deni")
             skills.Add(Guard("spring", "Sursaut mécanique", 18, 4, cooldown: 3, ultimate: true));
-        skills.Add(Strike("strike", Innate.Name, rupture >= 4 ? 14 : rupture >= 1 ? 10 : 7, "Neutral",
-            shape: rupture >= 2 ? TacticalAreaShape.Cross : TacticalAreaShape.Single,
-            statuses: rupture >= 3 ? [Stat("crack", "Défense fendue", rupture >= 5 ? -4 : -2, CombatStat.Defense)] : []));
+        skills.Add(Strike("strike", Innate.Name, rupture >= 1 ? 10 : 7, "Neutral"));
+        if (rupture >= 2)
+            skills.Add(Strike("sweep", "Balayage", rupture >= 4 ? 14 : 11, "Rupture",
+                shape: TacticalAreaShape.Cross,
+                statuses: rupture >= 3 ? [Stat("crack", "Défense fendue", rupture >= 5 ? -4 : -2, CombatStat.Defense)] : [],
+                preferCoverage: true));
         if (build.Branch == "effroi")
         {
             var effects = new List<SkillStatusEffectSpec> { Stat("fear", "Attaque réduite", build.Rank >= 3 ? -4 : -2, CombatStat.AttackPower) };
             if (build.Rank >= 2) effects.Add(Stat("hesitation", "Hésitation", -2, CombatStat.Speed));
             skills.Add(Strike("creak", "Grincement", build.Rank >= 4 ? 12 : 9, "Effroi", magic: true,
-                shape: build.Rank >= 5 ? TacticalAreaShape.Cross : TacticalAreaShape.Single, statuses: effects));
+                shape: build.Rank >= 5 ? TacticalAreaShape.Cross : TacticalAreaShape.Single, statuses: effects,
+                preferUnmarked: build.Rank >= 2, preferCoverage: build.Rank >= 5));
         }
         if (build.Branch == "deni")
             skills.Add(Guard("brace", "Arc-bouté", build.Rank >= 2 ? 10 : 6,
                 build.Rank >= 4 ? 4 : build.Rank >= 3 ? 2 : 0, cooldown: build.Rank >= 5 ? 1 : 2));
         if (build.Final && build.Branch == "effroi")
             skills.Add(Strike("spring", "Sursaut mécanique", 17, "Effroi", magic: true,
-                shape: TacticalAreaShape.Map, statuses: [Stat("hesitation", "Hésitation", -3, CombatStat.Speed)], ultimate: true));
+                shape: TacticalAreaShape.Diamond, statuses: [Stat("hesitation", "Hésitation", -3, CombatStat.Speed)], ultimate: true,
+                preferCoverage: true, preferUnmarked: true));
         if (build.Final && build.Branch == "rupture")
             skills.Add(Strike("spring", "Sursaut mécanique", 21, "Rupture",
-                shape: TacticalAreaShape.Cross, ultimate: true));
+                shape: TacticalAreaShape.Cross, ultimate: true, preferCoverage: true));
         return Combatant.CreateEnemy(SourcePrefix + build.Scenario, "Mannequin d’essai", "Guard",
             maxVitality: 180, skills: skills, attackPower: 5, defense: 2, speed: 16,
             magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: "Common");
@@ -118,9 +124,14 @@ internal static class DeveloperEnemyTalentTraining
 
     private static CombatantSkill Strike(string key, string name, int power, string register, bool magic = false,
         TacticalAreaShape shape = TacticalAreaShape.Single, IReadOnlyCollection<SkillStatusEffectSpec>? statuses = null,
-        bool ultimate = false) =>
-        CombatantSkill.Create(SkillPrefix + key, name, "Damage", "SingleEnemy", "Damage", 0, 0, power,
-            tags: magic ? ["ranged", "visual:staff"] : ["melee", "visual:fist"], statusEffects: statuses,
+        bool ultimate = false, bool preferCoverage = false, bool preferUnmarked = false)
+    {
+        var tags = new List<string>(magic ? ["ranged", "visual:staff"] : ["melee", "visual:fist"]);
+        if (preferCoverage) tags.Add(TacticalEnemyTurnDriver.PreferCoverage);
+        if (preferUnmarked) tags.Add(TacticalEnemyTurnDriver.PreferUnmarkedTargets);
+        return CombatantSkill.Create(SkillPrefix + key, name, "Damage", "SingleEnemy", "Damage", 0, 0, power,
+            tags: tags, statusEffects: statuses,
             category: magic ? "Magic" : "Physical", tacticalRange: magic ? 4 : 1, tacticalAreaShape: shape,
             cooldown: ultimate ? 3 : 0, isUltimate: ultimate, emotionalRegister: register);
+    }
 }

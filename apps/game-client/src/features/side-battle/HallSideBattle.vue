@@ -660,6 +660,7 @@ onBeforeUnmount(() => {
           </span>
           <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
           <span class="fighter-meta">
+            <span v-if="fighter.level != null" class="fighter-level" :aria-label="`Niveau ${fighter.level}`">Niv. {{ fighter.level }}</span>
             <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
             <span v-if="frameRegister(fighter)" class="fighter-register"
               :title="`Registre d’attaque : ${frameRegister(fighter)?.displayName}`">
@@ -915,6 +916,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
+.fighter-level { color:#ffe2a6; background:#493b25; border:1px solid #cfa15c75; border-radius:4px;
+  padding:1px 4px; font:750 9px/1.1 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
 .fighter-register { color:#f6ead7; font-size:9px; font-weight:700; overflow-wrap:anywhere }
 .fighter-register > span { color:color-mix(in srgb,var(--fighter-register,#acf3d0),#fff1cf 25%) }
 .rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
@@ -929,7 +932,9 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
 .fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
 .fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
-.fighter.unreachable .fighter-register { color:#c7ccd0 }
+.fighter.unreachable .fighter-level { color:#ffe2a6; background:#493b25; border:1px solid #cfa15c75; border-radius:4px;
+  padding:1px 4px; font:750 9px/1.1 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
+.fighter-register { color:#c7ccd0 }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
 .fighter-life { display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .fighter meter { flex:1; min-width:32px; width:0; height:9px; accent-color:var(--cyan) }

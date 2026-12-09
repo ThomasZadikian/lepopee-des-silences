@@ -29,6 +29,7 @@ const rarityLabels = new Map([
 
 const combatant = computed(() => props.enemy.combatant);
 const talents = computed(() => combatant.value.enemyTalents);
+const level = computed(() => props.enemy.level ?? talents.value?.level);
 const rarityCode = computed(() => {
   // The Catalogue field is optional on historical combat snapshots. No default
   // is inferred from the name, tier, boss identity or the encounter's risk.
@@ -166,7 +167,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
         <span aria-hidden="true">×</span>
       </button>
       <div class="dossier-meta">
-        <span v-if="talents" class="dossier-tag">Niveau {{ talents.level }}</span>
+        <span v-if="level != null" class="dossier-tag">Niveau {{ level }}</span>
         <span v-if="rarityLabel" class="dossier-tag" :data-rarity="rarityCode">{{ rarityLabel }}</span>
         <span v-if="rankLabels[enemy.rank]" class="dossier-tag">Rang {{ rankLabels[enemy.rank] }}</span>
         <span v-if="shownSlot !== undefined" class="dossier-tag">Position {{ shownSlot }}</span>

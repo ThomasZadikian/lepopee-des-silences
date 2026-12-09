@@ -258,6 +258,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
       return {
         id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey),
         rarity: entity.rarity,
+        level: unit.level,
         rank: unit.rank,
         isRearProtected: unit.isRearProtected,
         counterGuardPrimed: guard?.active && guard.porteurId === entity.id || undefined,

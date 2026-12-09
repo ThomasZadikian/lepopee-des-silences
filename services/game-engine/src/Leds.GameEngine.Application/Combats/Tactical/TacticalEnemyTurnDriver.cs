@@ -50,8 +50,9 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     /// <summary>Seuil de PV pour déclencher un soin (50%).</summary>
     private const double HealThreshold = 0.5;
 
-    /// <summary>Seuil de garde pour déclencher un buff (30% de la garde max).</summary>
-    private const double GuardThreshold = 0.3;
+    // Optional authored skill preferences; target legality and resources still belong to BuildPlan.
+    internal const string PreferUnmarkedTargets = "ai:prefer-unmarked";
+    internal const string PreferCoverage = "ai:prefer-coverage";
 
     private readonly ICombatSkillEffectResolver _effectResolver;
     private readonly IClock _clock;
@@ -232,12 +233,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                             combat.ForgottenSkillKey,
                             StringComparison.OrdinalIgnoreCase))
             .Where(s => SideBattleTargeting.IsHostile(s.TargetingType))
-            .Select(s => SideBattleTargeting.LegalCenters(combat, actor, s)
-                    .OrderBy(target => target.Id == prey.Id ? 0 : 1)
-                    .ThenBy(target => target.CurrentVitality)
-                    .ThenBy(target => target.Id.Value)
-                    .Select(target => BuildPlan(combat, actor, s, target))
-                    .FirstOrDefault(plan => plan is not null))
+            .Select(skill => ChooseOffensiveCenter(combat, actor, prey, skill))
             .Where(p => p is not null)
             .Cast<EnemySkillPlan>()
             .ToList();
@@ -255,6 +251,37 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
             .FirstOrDefault();
     }
+
+    private static EnemySkillPlan? ChooseOffensiveCenter(TacticalCombat combat, Combatant actor, Combatant prey,
+        CombatantSkill skill)
+    {
+        var preferCoverage = skill.Tags.Contains(PreferCoverage, StringComparer.Ordinal);
+        var preferUnmarked = skill.Tags.Contains(PreferUnmarkedTargets, StringComparer.Ordinal);
+        var effectKeys = preferUnmarked
+            ? skill.StatusEffects.Where(effect => !effect.AppliesToActor).Select(effect => effect.Key).ToArray() : [];
+
+        var centers = SideBattleTargeting.LegalCenters(combat, actor, skill);
+        if (!preferCoverage && effectKeys.Length == 0)
+            return centers.OrderBy(target => target.Id == prey.Id ? 0 : 1)
+                .ThenBy(target => target.CurrentVitality)
+                .ThenBy(target => target.Id.Value)
+                .Select(target => BuildPlan(combat, actor, skill, target))
+                .FirstOrDefault(plan => plan is not null);
+
+        return centers.Select(target => (Target: target, Plan: BuildPlan(combat, actor, skill, target)))
+            .Where(candidate => candidate.Plan is not null)
+            .OrderByDescending(candidate => preferCoverage ? candidate.Plan!.Targets.Count : 0)
+            .ThenByDescending(candidate => effectKeys.Length == 0 ? 0 : candidate.Plan!.Targets.Count(target =>
+                effectKeys.Any(key => !target.StatusEffects.Any(active =>
+                    active.Key == key && !active.IsExpired(combat.StatusClockFor(target.Id.Value))))))
+            .ThenBy(candidate => candidate.Target.Id == prey.Id ? 0 : 1)
+            .ThenBy(candidate => candidate.Target.CurrentVitality)
+            .ThenBy(candidate => candidate.Target.Id.Value)
+            .Select(candidate => candidate.Plan)
+            .FirstOrDefault();
+    }
+
+    private static bool IsGuard(CombatantSkill skill) => skill.SkillType == "Guard" || skill.EffectType == "Guard";
 
     private static double SkillPriority(
         TacticalCombat combat,
@@ -300,7 +327,9 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             ? actor.Id.Value
             : intendedTarget.Id.Value;
         var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, center);
-        return targets.Count == 0 ? null : new EnemySkillPlan(skill, center, targets);
+        if (targets.Count == 0 || (IsGuard(skill) && targets.All(target => target.Guard > 0)))
+            return null;
+        return new EnemySkillPlan(skill, center, targets);
     }
 
     private static bool MayChooseLethalSacrifice(
@@ -350,12 +379,12 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return healingPlan;
 
         var exposed = allies
-            .Where(e => e.Guard <= e.MaxVitality * GuardThreshold)
+            .Where(e => e.Guard == 0)
             .OrderBy(e => e.Guard)
             .ThenBy(e => e.Id.Value)
             .ToList();
         var guardPlan = utilitySkills
-            .Where(s => s.SkillType == "Guard" || s.EffectType == "Guard")
+            .Where(IsGuard)
             .SelectMany(s => exposed.Select(target => BuildPlan(combat, actor, s, target)))
             .FirstOrDefault(p => p is not null);
         if (guardPlan is not null)

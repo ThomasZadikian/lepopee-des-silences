@@ -63,6 +63,20 @@ beforeEach(() => {
 });
 
 describe('combat de profil dans une traversée', () => {
+  it('shows known levels on hero and enemy frames, separately from rank', async () => {
+    const {view, battle} = liveSetup();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
+      ...fighter, level: fighter.id === ally ? 3 : fighter.id === front ? 7 : undefined,
+    })) };
+    await flushPromises();
+
+    expect(view.get(`[data-fighter-id="${ally}"] .fighter-level`).text()).toBe('Niv. 3');
+    expect(view.get(`[data-fighter-id="${front}"] .fighter-level`).attributes('aria-label')).toBe('Niveau 7');
+    expect(view.find(`[data-fighter-id="${back}"] .fighter-level`).exists()).toBe(false);
+    expect(view.get(`[data-fighter-id="${front}"] .rank-tag`).exists()).toBe(true);
+    view.unmount();
+  });
+
   it('keeps the previous action visible and makes the full journal collapsible even at the verdict', async () => {
     const {view, journal, terminal} = liveSetup();
     journal.value = [

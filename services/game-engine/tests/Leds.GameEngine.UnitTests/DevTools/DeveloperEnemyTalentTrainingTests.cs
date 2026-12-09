@@ -5,6 +5,7 @@ using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -18,7 +19,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
     [Theory]
     [InlineData("dummy-1", 1, null, 0, "skill.training.dummy.strike")]
     [InlineData("dummy-effroi-2", 2, "Effroi", 1, "skill.training.dummy.creak")]
-    [InlineData("dummy-rupture-4", 4, "Rupture", 3, "skill.training.dummy.strike")]
+    [InlineData("dummy-rupture-4", 4, "Rupture", 3, "skill.training.dummy.sweep")]
     [InlineData("dummy-deni-6", 6, "Déni", 5, "skill.training.dummy.brace")]
     [InlineData("dummy-effroi-7", 7, "Effroi", 5, "skill.training.dummy.spring")]
     [InlineData("dummy-rupture-7", 7, "Rupture", 5, "skill.training.dummy.spring")]
@@ -37,6 +38,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
         dto.EnemyTalents.Talents.Should().HaveCount(1 + rank + (level == 7 ? 1 : 0));
         dummy.Skills.Should().Contain(skill => skill.Key == "skill.training.dummy.strike");
         dummy.Skills.Any(skill => skill.IsUltimate).Should().Be(level == 7);
+        if (level == 7) dummy.Skills.Should().HaveCount(3);
 
         combat.AdvanceToNextCombatant();
         var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
@@ -44,7 +46,85 @@ public sealed class DeveloperEnemyTalentTrainingTests
         result.Events.Should().Contain(evt => evt.SkillKey == expectedAction);
         if (branch == "Déni") dummy.Guard.Should().BeGreaterThan(0);
         if (scenario == "dummy-rupture-4")
-            dummy.Skills.Single().TacticalAreaShape.Should().Be(TacticalAreaShape.Cross);
+            dummy.Skills.Single(skill => skill.Key == expectedAction).TacticalAreaShape.Should().Be(TacticalAreaShape.Cross);
+    }
+
+    [Fact]
+    public void GuardedDummyAttacksInsteadOfRecastingGuard()
+    {
+        var combat = Open("dummy-deni-7").RequireActiveTacticalCombat();
+        var dummy = combat.Enemies.Single();
+        dummy.GainGuard(1);
+        combat.AdvanceToNextCombatant();
+
+        var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        result.Events.Should().Contain(evt => evt.SkillKey == "skill.training.dummy.strike");
+        result.Events.Should().NotContain(evt => evt.SkillKey == "skill.training.dummy.brace"
+            || evt.SkillKey == "skill.training.dummy.spring");
+        dummy.Guard.Should().Be(1);
+    }
+
+    [Fact]
+    public void EffroiPrefersAnUnmarkedTargetOverTheUsualWeakerTarget()
+    {
+        var combat = Open("dummy-effroi-3").RequireActiveTacticalCombat();
+        var dummy = combat.Enemies.Single();
+        var marked = combat.Allies.Single(ally => ally.DisplayName == "Mina");
+        var fresh = combat.Allies.Single(ally => ally != marked);
+        var creak = dummy.Skills.Single(skill => skill.Key == "skill.training.dummy.creak");
+        foreach (var spec in creak.StatusEffects)
+            marked.ApplyStatusEffect(CombatStatusEffect.Create(spec.Key, spec.DisplayName, spec.Kind,
+                combat.StatusClockFor(marked.Id.Value), spec.DurationTicks, spec.Magnitude, stat: spec.Stat));
+        TacticalEnemyAi.ChooseTarget(combat, dummy.Id.Value).Should().Be(marked);
+
+        combat.AdvanceToNextCombatant();
+        var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        result.Events.Should().Contain(evt => evt.SkillKey == creak.Key && evt.TargetId == fresh.Id.Value);
+    }
+
+    [Fact]
+    public void RuptureSweepsTheLargerRankInsteadOfTheUsualWeakerTarget()
+    {
+        var fixture = Open("dummy-rupture-4").RequireActiveTacticalCombat();
+        var dummy = fixture.Enemies.Single();
+        var porteur = fixture.Allies.Single(ally => ally.DisplayName == "Porteur");
+        var vulnerable = fixture.Allies.Single(ally => ally.DisplayName == "Mina");
+        var other = Combatant.Create(CombatantId.New(), "character.elise", "Élise", CombatantSide.Player,
+            "Support", 100, 100, 0, 0, 0, 0, [], attackPower: 5, speed: 5);
+        var combat = TacticalCombat.Create(CombatId.New(), fixture.RunId, fixture.RoomId, fixture.NodeId,
+            [(porteur, new(SideBattleRank.Front, 0)), (other, new(SideBattleRank.Front, 1)),
+                (vulnerable, new(SideBattleRank.Middle, 2))],
+            [(dummy, new(SideBattleRank.Front, 0))], DateTime.UnixEpoch, riskTier: RiskTier.Tendu,
+            emotionalAffinityMatrix: fixture.EmotionalAffinityMatrix);
+        TacticalEnemyAi.ChooseTarget(combat, dummy.Id.Value).Should().Be(vulnerable);
+        combat.AdvanceToNextCombatant();
+
+        var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        var sweep = result.Events.Single(evt => evt.SkillKey == "skill.training.dummy.sweep");
+        sweep.TargetId.Should().NotBe(vulnerable.Id.Value);
+        sweep.Impacts.Should().NotContain(impact => impact.CombatantId == vulnerable.Id.Value);
+    }
+
+    [Theory]
+    [InlineData("talent-elan", 3)]
+    [InlineData("talent-rafale", 6)]
+    [InlineData("talent-frenesie-rafale", 7)]
+    [InlineData("dummy-rupture-7", 1)]
+    public void CombatFramesExposeTheAuthoritativeTalentLevel(string scenario, int heroLevel)
+    {
+        var combat = Open(scenario).RequireActiveTacticalCombat();
+        var dto = TacticalCombatRuntimeDto.FromDomain(combat);
+        dto.Allies.Single(ally => ally.Combatant.SourceDefinitionKey == "character.player.self").Level.Should().Be(heroLevel);
+        dto.Allies.Where(ally => ally.Combatant.SourceDefinitionKey != "character.player.self")
+            .Should().OnlyContain(ally => ally.Level == 1);
+        if (scenario == "dummy-rupture-7") dto.Enemies.Single().Level.Should().Be(7);
+        else dto.Enemies.Should().OnlyContain(enemy => enemy.Level == null);
     }
 
     [Theory]

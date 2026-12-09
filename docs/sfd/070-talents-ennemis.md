@@ -10,15 +10,15 @@ On choisit son niveau (1 à 7) et, à partir du niveau 2, l’une de ses trois b
 - **Niveaux 2 à 6** : un talent supplémentaire par niveau, dans la seule branche choisie.
 - **Niveau 7** : les cinq talents de cette branche et Sursaut mécanique, un talent final qui change d’effet selon la branche.
 
-Hors sélection d’une cible, cliquer sur le Mannequin ouvre son dossier : rareté, niveau, nom de la branche, progression et liste des effets déverrouillés. Le dossier reprend le montage appliqué par le moteur ; il n’infère rien à partir du nom ni de la rareté. La configuration et les techniques sont conservées si l’on reprend le combat. Les ennemis sans arbre déclaré n’affichent pas de niveau estimé.
+Le niveau apparaît sur le cadre de combat, à côté du rang. Hors sélection d’une cible, cliquer sur le Mannequin ouvre son dossier : rareté, niveau, nom de la branche, progression et liste des effets déverrouillés. Le dossier reprend le montage appliqué par le moteur ; il n’infère rien à partir du nom ni de la rareté. La configuration et les techniques sont conservées si l’on reprend le combat. Les ennemis sans arbre déclaré n’affichent pas de niveau estimé.
 
 | Branche | Progression mise à l’essai | Sursaut mécanique |
 | --- | --- | --- |
-| Effroi | Grincement gagne des malus d’Attaque et de Vitesse, puis de la puissance et un ciblage de rang. | Onde magique visant tous les adversaires et réduisant leur Vitesse. |
-| Rupture | Frappe de bois devient plus puissante, touche un rang et réduit la Défense. | Frappe physique renforcée sur un rang. |
+| Effroi | Grincement gagne des malus d’Attaque et de Vitesse, puis de la puissance et un ciblage de rang. Dès Hésitation, il préfère à couverture égale des cibles qui ne portent pas encore tous ces malus. | Onde magique sur le rang ciblé et ses rangs adjacents, qui réduit la Vitesse ennemie. |
+| Rupture | Frappe de bois gagne en puissance. Balayage est une technique distincte qui vise le rang le plus peuplé et réduit la Défense après Fêlure. | Frappe physique renforcée sur un rang. |
 | Déni | Arc-bouté accorde une garde plus élevée et un bonus de Défense ; sa recharge diminue. | Donne 18 points de garde et 4 points de Défense. |
 
-L’IA choisit parmi les techniques réellement disponibles. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
+Au niveau 7, les trois branches disposent de trois sorts : Frappe de bois, la technique de branche et Sursaut mécanique. L’IA choisit parmi les techniques réellement disponibles, sans reposer une garde qui ne toucherait que des alliés encore protégés. Les anciens combats du Mannequin doivent être relancés pour tester ce montage. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
 
 ## Suite prévue, non implémentée
 

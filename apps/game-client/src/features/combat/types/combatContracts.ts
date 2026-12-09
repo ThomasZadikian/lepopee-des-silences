@@ -195,6 +195,8 @@ export type CombatLogEntryDto = {
 
 export type TacticalCombatantRuntimeDto = {
   combatant: CombatantRuntimeDto;
+  /** Talent progression, independent of formation rank and rarity. */
+  level?: number | null;
   rank: SideCombatRank;
   slot: number;
   hasActed: boolean;

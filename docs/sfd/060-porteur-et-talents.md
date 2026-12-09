@@ -68,7 +68,7 @@ Les statuts et leurs durées sont visibles dans les cadres ; Garde collective ut
 
 ## Cinquième ligne et talent final
 
-Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun, accessible après les cinq talents de **n’importe laquelle des trois branches**, sans mélange entre elles. Une configuration complète contient Contre-garde, les cinq talents d’une seule branche et Frénésie. Dans l’atelier, choisir le cinquième talent sélectionne ses quatre prérequis ; cliquer ensuite sur Frénésie l’ajoute à cette seule branche. Choisir un autre talent remplace la configuration d’essai. La méthode de déblocage permanent n’est pas encore définie.
+Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun, accessible après les cinq talents de **n’importe laquelle des trois branches**, sans mélange entre elles. Une configuration complète contient Contre-garde, les cinq talents d’une seule branche et Frénésie. Dans l’atelier, choisir le cinquième talent sélectionne ses quatre prérequis ; cliquer ensuite sur Frénésie l’ajoute à cette seule branche. Choisir un autre talent remplace la configuration d’essai. La méthode de déblocage permanent n’est pas encore définie. Le cadre de combat indique le niveau effectif : 1 avec l’inné seul, +1 par talent de la branche et niveau 7 avec Frénésie.
 
 | Nœud | Effet |
 | --- | --- |

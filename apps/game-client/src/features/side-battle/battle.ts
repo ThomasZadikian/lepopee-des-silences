@@ -17,6 +17,7 @@ type Side = 'ally' | 'enemy';
 export type Fighter = {
   id: string; name: string; side: Side; figure: string;
   hp: number; maxHp: number;
+  level?: number | null;
   rarity?: string | null;
   rank: CombatRank;
   isRearProtected?: boolean;

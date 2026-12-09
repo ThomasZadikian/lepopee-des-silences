@@ -1,3 +1,4 @@
+using System.Numerics;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
@@ -13,7 +14,8 @@ public sealed record TacticalCombatantRuntimeDto(
     IReadOnlyDictionary<string, int> SkillCooldowns,
     string Rank,
     int Slot,
-    bool IsRearProtected = false);
+    bool IsRearProtected = false,
+    int? Level = null);
 
 public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
 
@@ -117,6 +119,26 @@ public sealed record TacticalCombatRuntimeDto(
             targets, unavailable, active);
     }
 
+    private static readonly CounterGuardTalents[] PorteurBranches =
+    [
+        CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike
+            | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap,
+        CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+            | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.Flurry,
+        CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection
+            | CounterGuardTalents.SteadfastGuard | CounterGuardTalents.LastBastion,
+    ];
+
+    private static int? TalentLevel(TacticalCombat combat, Combatant combatant, CombatantRuntimeDto runtime)
+    {
+        if (combatant.Side != CombatantSide.Player) return runtime.EnemyTalents?.Level;
+        if (combat.CounterGuardPorteur != combatant) return 1;
+
+        var upgrades = combat.CounterGuardUpgrades;
+        var rank = PorteurBranches.Max(branch => BitOperations.PopCount((uint)(upgrades & branch)));
+        return rank == 5 && upgrades.HasFlag(CounterGuardTalents.Frenzy) ? 7 : rank + 1;
+    }
+
     private static TacticalCombatantRuntimeDto Project(
         TacticalCombat combat, Domain.Combats.Combatant combatant)
     {
@@ -140,7 +162,8 @@ public sealed record TacticalCombatRuntimeDto(
             SkillCooldowns: combat.CooldownsOf(combatant.Id.Value),
             Rank: SideBattleRanks.WireName(position.Rank),
             Slot: position.Slot,
-            IsRearProtected: combat.IsRearProtected(combatant));
+            IsRearProtected: combat.IsRearProtected(combatant),
+            Level: TalentLevel(combat, combatant, runtime));
     }
 
     private static CombatantSkillRuntimeDto ProjectSkill(
