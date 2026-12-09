@@ -4,6 +4,8 @@ import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 import type {
   ConfirmPermanentItemSelectionResponse,
   DeveloperTrainingScenario,
+  DeveloperTrainingSelection,
+  DeveloperTrainingSetup,
   GetOpenRunResponse,
   GetPermanentItemCandidatesResponse,
   ResolveCurrentEventResponse,
@@ -41,10 +43,14 @@ export const runApi = {
     );
   },
 
-  resetDeveloperSandbox(characterId: string, accessToken: string, scenario?: DeveloperTrainingScenario) {
-    return gameEngineApi.postWithHeaders<StartRunResponse, { characterId: string; scenario?: DeveloperTrainingScenario }>(
+  resetDeveloperSandbox(characterId: string, accessToken: string, selection?: DeveloperTrainingSelection) {
+    const setup = typeof selection === 'object' ? selection : undefined;
+    const scenario = typeof selection === 'string' ? selection : undefined;
+    return gameEngineApi.postWithHeaders<StartRunResponse, {
+      characterId: string; scenario?: DeveloperTrainingScenario; setup?: DeveloperTrainingSetup;
+    }>(
       '/api/dev/v2/sandboxes/reset',
-      { characterId, ...(scenario && { scenario }) },
+      { characterId, ...(scenario && { scenario }), ...(setup && { setup }) },
       { Authorization: `Bearer ${accessToken}` },
     );
   },

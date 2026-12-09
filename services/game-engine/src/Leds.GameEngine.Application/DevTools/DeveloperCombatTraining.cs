@@ -13,6 +13,8 @@ namespace Leds.GameEngine.Application.DevTools;
 public static class DeveloperCombatTraining
 {
     private const int TrainingMana = 8;
+    private const int ConfiguredTrainingMana = 85;
+    public const string ConfigurationScenario = "configuration";
     private const string SeedPrefix = "developer-combat-training-v1:";
     private static readonly string[] Scenarios = ["melee", "ranged", "magic", "area",
         "talent-interposition", "talent-designation", "talent-repli",
@@ -41,15 +43,61 @@ public static class DeveloperCombatTraining
         || scenario == DeveloperBossTraining.Scenario
         || DeveloperEnemyTalentTraining.Parse(scenario) is not null;
 
+    public static string? ValidationError(DeveloperTrainingSetup setup)
+    {
+        if (setup.Enemies is not { Count: >= 1 and <= 3 } enemies)
+            return "Choisis entre un et trois ennemis.";
+        if (setup.HeroTalent is { } talent &&
+            (!talent.StartsWith("talent-", StringComparison.Ordinal) || !Scenarios.Contains(talent, StringComparer.Ordinal)))
+            return "Les talents du Porteur sélectionnés sont inconnus.";
+
+        var bossFound = false;
+        foreach (var enemy in enemies)
+        {
+            if (enemy is null || enemy.Level is < 1 or > 7 ||
+                enemy.Rarity is not ("Common" or "Uncommon" or "Rare" or "Epic" or "Legendary"))
+                return "Chaque ennemi doit avoir un niveau de 1 à 7 et une rareté valide.";
+
+            if (enemy.Kind == "boss")
+            {
+                if (bossFound) return "Un seul boss est autorisé.";
+                if (enemy.Branch is not null) return "Le Grand mannequin a sa propre branche.";
+                bossFound = true;
+            }
+            else if (enemy.Kind != "dummy" || (enemy.Level == 1 && enemy.Branch is not null)
+                || (enemy.Level > 1 && (enemy.Branch is null || !DeveloperEnemyTalentTraining.IsBranch(enemy.Branch))))
+                return "Choisis une branche valide pour chaque mannequin de niveau 2 ou plus.";
+        }
+        return null;
+    }
+
+    private static Combatant CreateConfiguredEnemy(DeveloperTrainingEnemy enemy, int index, int total)
+    {
+        if (enemy.Kind == "boss")
+            return DeveloperBossTraining.CreateBoss(new(5, Math.Min(enemy.Level - 1, 5), enemy.Level == 7),
+                enemy.Rarity);
+
+        var build = new DeveloperEnemyTalentTraining.Build(
+            enemy.Level == 1 ? "dummy-1" : $"dummy-{enemy.Branch}-{enemy.Level}", enemy.Branch, enemy.Level, enemy.Rarity);
+        return DeveloperEnemyTalentTraining.Create(build, total == 1 ? "Mannequin d’essai" : $"Mannequin d’essai {index + 1}");
+    }
+
     public static bool IsPorteur(PlayerRunSnapshotCharacter character) =>
         character.DefinitionKey is "character.player.self" or "player.self";
 
     public static Run Create(Guid playerId, string accountName, PlayerRunSnapshotCharacter selected, string scenario,
-        DateTimeOffset now, CombatTalentProgression? bossTalents = null)
+        DateTimeOffset now, CombatTalentProgression? bossTalents = null, DeveloperTrainingSetup? setup = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
-        if (!AcceptsScenario(scenario))
-            throw new ArgumentOutOfRangeException(nameof(scenario));
+        if (setup is null)
+        {
+            if (!AcceptsScenario(scenario)) throw new ArgumentOutOfRangeException(nameof(scenario));
+        }
+        else
+        {
+            if (scenario != ConfigurationScenario) throw new ArgumentOutOfRangeException(nameof(scenario));
+            if (ValidationError(setup) is { } error) throw new ArgumentException(error, nameof(setup));
+        }
         if (!IsPorteur(selected))
             throw new ArgumentException("Only a playable Porteur can enter the combat training.", nameof(selected));
 
@@ -61,28 +109,30 @@ public static class DeveloperCombatTraining
         // The reaction presets deliberately let one use of Garde absorb the
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
         var frenzyScenario = scenario is "talent-frenesie-bond" or "talent-frenesie-rafale" or "talent-frenesie-rempart";
-        var bossScenario = scenario == DeveloperBossTraining.Scenario;
+        var bossScenario = scenario == DeveloperBossTraining.Scenario || setup?.Enemies?.Any(enemy => enemy?.Kind == "boss") == true;
+        var reinforced = setup?.ReinforcedParty ?? bossScenario;
+        var mana = setup is null ? TrainingMana : ConfiguredTrainingMana;
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
         var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
-        var basicSkills = CreateBasicSkills(bossScenario ? 28 : frenzyScenario
+        var basicSkills = CreateBasicSkills(reinforced ? 28 : frenzyScenario
             || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8,
-            calibration: dummy is not null || bossScenario, bossScenario: bossScenario);
+            calibration: setup is not null || dummy is not null || bossScenario, bossScenario: bossScenario);
         // Keep a player opening for the training menus even against the fastest
         // level-seven Mannequin. Its own initiative and effective speed still scale.
         var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
-            bossScenario ? 220 : 100, bossScenario ? 220 : 100, bossScenario ? 32 : 12, bossScenario ? 19 : 6, porteurSpeed, basicSkills);
-        var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", bossScenario ? 185 : 85, bossScenario ? 185 : 52,
-            bossScenario ? 26 : 8, bossScenario ? 15 : 3, 5, basicSkills);
-        var rearAlly = bossScenario || frenzyScenario || scenario is "talent-garde-solidaire" or "talent-dernier-rempart"
-            ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", bossScenario ? 170 : 85, bossScenario ? 170 : 85,
-                bossScenario ? 24 : 8, bossScenario ? 14 : 3, 6, basicSkills) : null;
+            reinforced ? 220 : 100, reinforced ? 220 : 100, reinforced ? 32 : 12, reinforced ? 19 : 6, porteurSpeed, basicSkills, mana);
+        var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", reinforced ? 185 : 85, reinforced ? 185 : setup is not null ? 85 : 52,
+            reinforced ? 26 : 8, reinforced ? 15 : 3, 5, basicSkills, mana);
+        var rearAlly = setup is not null || bossScenario || frenzyScenario || scenario is "talent-garde-solidaire" or "talent-dernier-rempart"
+            ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", reinforced ? 170 : 85, reinforced ? 170 : 85,
+                reinforced ? 24 : 8, reinforced ? 14 : 3, 6, basicSkills, mana) : null;
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
             room, now, maxHp: porteurSnapshot.StatBlock.MaxVitality, currentHp: porteurSnapshot.CurrentVitality,
             attack: porteurSnapshot.StatBlock.AttackPower, defense: porteurSnapshot.StatBlock.Defense, speed: porteurSpeed,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
-            mana: TrainingMana, maxMana: TrainingMana,
+            mana: mana, maxMana: mana,
             emotionalAffinityMatrix: TrainingAffinities, mode: RunMode.DeveloperCombatTraining);
         run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(playerId, accountName,
             rearAlly is null ? [porteurSnapshot, companionSnapshot] : [porteurSnapshot, companionSnapshot, rearAlly], now));
@@ -90,7 +140,7 @@ public static class DeveloperCombatTraining
 
         var porteur = CreateAlly(porteurSnapshot, basicSkills, "Protagonist");
         var companion = CreateAlly(companionSnapshot, basicSkills, "Support");
-        var talents = scenario switch
+        var talents = (setup?.HeroTalent ?? scenario) switch
         {
             "talent-interposition" => CounterGuardTalents.Interposition,
             "talent-designation" => CounterGuardTalents.Designation,
@@ -112,12 +162,15 @@ public static class DeveloperCombatTraining
             "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
-        var enemyParty = bossScenario
+        var enemyParty = setup?.Enemies is { } configured
+            ? configured.Select((enemy, index) => CreateConfiguredEnemy(enemy!, index, configured.Count)).ToArray()
+            : bossScenario
             ? [DeveloperBossTraining.CreateBoss(bossTalents), DeveloperBossTraining.CreateCompanion("I"), DeveloperBossTraining.CreateCompanion("II")]
             : dummy is null ? CreateEnemies(scenario, frenzyScenario) : [DeveloperEnemyTalentTraining.Create(dummy)];
         var enemies = enemyParty
             .Select((enemy, index) => (enemy, new SideBattlePosition(
-                (bossScenario && index == 0) || leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
+                (setup is null && bossScenario && index == 0)
+                || (setup is not null && TacticalCombat.HasTrainingBossTalent(enemy, 1)) || leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
                 index))).ToArray();
         var allies = new List<(Combatant, SideBattlePosition)>
         {
@@ -209,17 +262,17 @@ public static class DeveloperCombatTraining
             tacticalRange: ranged || magic ? 4 : 1, tacticalAreaShape: shape, emotionalRegister: "Neutral");
 
     private static RunCharacterSnapshot CreateSnapshot(Guid id, string key, string name, int maximum, int current,
-        int attack, int defense, int speed, IReadOnlyCollection<CombatantSkill> skills)
+        int attack, int defense, int speed, IReadOnlyCollection<CombatantSkill> skills, int mana)
     {
         var snapshot = RunCharacterSnapshot.Create(id, key, name,
-            RunCharacterStatSnapshot.Create(maximum, attack, defense, 0, speed, 0, 0, TrainingMana, 0),
+            RunCharacterStatSnapshot.Create(maximum, attack, defense, 0, speed, 0, 0, mana, 0),
             skills.Select(skill => RunCharacterSkillSnapshot.Create(skill.Key, skill.DisplayName, skill.SkillType,
                 skill.TargetingType, skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower, skill.Category,
                 basePowerIsPercentOfMaxVitality: skill.BasePowerIsPercentOfMaxVitality,
                 tacticalRange: skill.TacticalRange, tacticalAreaShape: skill.TacticalAreaShape.ToString(),
                 cooldown: skill.Cooldown, emotionalRegister: skill.EmotionalRegister, temporarySlot: "DeveloperSandbox")).ToArray(),
             emotionalRegisterCode: "Neutral");
-        snapshot.UpdateCurrentResources(current, TrainingMana);
+        snapshot.UpdateCurrentResources(current, mana);
         return snapshot;
     }
 

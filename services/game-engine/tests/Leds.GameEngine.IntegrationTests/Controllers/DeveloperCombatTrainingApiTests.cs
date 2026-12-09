@@ -75,6 +75,47 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
     }
 
     [Fact]
+    public async Task ConfiguredFightValidatesEverySlotBeforeReplacingTheActiveFight()
+    {
+        factory.ResetDatabase();
+        using var app = BuildApp();
+        using var developer = Client(app, "Developer");
+        var characterId = GameEngineApiFactory.TestPlayerId;
+        using var response = await developer.PostAsJsonAsync(Reset, new
+        {
+            characterId,
+            setup = new
+            {
+                heroTalent = "talent-rafale",
+                enemies = new[]
+                {
+                    new { kind = "dummy", level = 4, rarity = "Rare", branch = (string?)"deni" },
+                    new { kind = "boss", level = 7, rarity = "Epic", branch = (string?)null }
+                }
+            }
+        });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("run").GetProperty("id").GetGuid();
+        var tactical = await Json(developer, $"/api/v2/runs/{id:D}/tactical-combat");
+        var enemies = tactical.GetProperty("enemies");
+        Assert.Equal(2, enemies.GetArrayLength());
+        Assert.Contains(enemies.EnumerateArray(), enemy => enemy.GetProperty("level").GetInt32() == 4
+            && enemy.GetProperty("combatant").GetProperty("rarity").GetString() == "Rare");
+        Assert.Contains(enemies.EnumerateArray(), enemy => enemy.GetProperty("level").GetInt32() == 7
+            && enemy.GetProperty("combatant").GetProperty("rarity").GetString() == "Epic");
+
+        using var invalid = await developer.PostAsJsonAsync(Reset, new
+        {
+            characterId,
+            setup = new { enemies = new[] { new { kind = "boss", level = 8, rarity = "Epic" } } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var current = await Json(developer, $"/api/dev/v2/sandboxes/current?characterId={characterId:D}");
+        Assert.Equal(id, current.GetProperty("run").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task TrainingOptOutKeepsBlankCatalogFullySuspended()
     {
         using var app = BuildApp(enabled: false);

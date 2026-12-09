@@ -40,6 +40,17 @@ describe('runApi', () => {
     );
   });
 
+  it('posts the configured party in the same authenticated request as the character', async () => {
+    const setup = { heroTalent: 'talent-rafale', reinforcedParty: true,
+      enemies: [{ kind: 'boss', level: 7, rarity: 'Legendary' }] } as const;
+    await runApi.resetDeveloperSandbox('character-2', 'access-token',
+      { ...setup, enemies: [...setup.enemies] });
+    expect(gameEngineApi.postWithHeaders).toHaveBeenCalledWith(
+      '/api/dev/v2/sandboxes/reset', { characterId: 'character-2', setup },
+      { Authorization: 'Bearer access-token' },
+    );
+  });
+
   it('finds the current developer sandbox with the access token', async () => {
     vi.mocked(gameEngineApi.getWithHeaders).mockResolvedValueOnce({ run: null });
 

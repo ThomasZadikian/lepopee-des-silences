@@ -1,4 +1,4 @@
-import { isDeveloperRunMode, type DeveloperTrainingScenario } from '../types/runTypes';
+import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { rewardApi } from '../../rewards/api/rewardApi';
@@ -471,16 +471,15 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function resetDeveloperSandbox(scenario?: DeveloperTrainingScenario) {
+  async function resetDeveloperSandbox(selection?: DeveloperTrainingSelection) {
     await execute(async () => {
-      currentRun.value = null;
       const characterId = getSelectedCharacterId();
       const accessToken = getAccessToken();
       if (!characterId || !accessToken)
         throw new Error('Une session et un personnage sont requis pour rejoindre l’Île des développeurs.');
 
-      const response = scenario
-        ? await runApi.resetDeveloperSandbox(characterId, accessToken, scenario)
+      const response = selection
+        ? await runApi.resetDeveloperSandbox(characterId, accessToken, selection)
         : await runApi.resetDeveloperSandbox(characterId, accessToken);
       const run = unwrapRunResponse(response);
       await activateStartedRun(run, true, response.combatOpeningEvents);

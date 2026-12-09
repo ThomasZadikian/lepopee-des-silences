@@ -64,8 +64,16 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
 
         if (trainingAccess.Enabled)
         {
-            var scenario = request.Scenario ?? "melee";
-            if (!DeveloperCombatTraining.AcceptsScenario(scenario))
+            var setup = request.Setup;
+            var scenario = setup is null ? request.Scenario ?? "melee" : DeveloperCombatTraining.ConfigurationScenario;
+            if (setup is not null)
+            {
+                if (request.Scenario is not null)
+                    return Results.BadRequest(new { message = "Choisis une configuration ou un scénario, pas les deux." });
+                if (DeveloperCombatTraining.ValidationError(setup) is { } error)
+                    return Results.BadRequest(new { message = error });
+            }
+            else if (!DeveloperCombatTraining.AcceptsScenario(scenario))
                 return Results.BadRequest(new { message = "Scénario d’atelier inconnu." });
 
             // Resolve ownership and build the replacement before changing the old training.
@@ -76,7 +84,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             if (character is null || !DeveloperCombatTraining.IsPorteur(character))
                 return Results.NotFound(new { message = "Porteur introuvable pour ce compte." });
 
-            var run = DeveloperCombatTraining.Create(playerId, snapshot.DisplayName, character, scenario, clock.UtcNow);
+            var run = DeveloperCombatTraining.Create(playerId, snapshot.DisplayName, character, scenario, clock.UtcNow, setup: setup);
             var previousTraining = await repository.GetOpenByPlayerIdAsync(playerId,
                 RunMode.DeveloperCombatTraining, cancellationToken);
             if (previousTraining is not null)
@@ -88,6 +96,9 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             var opening = DeveloperCombatTraining.Opening(run.RequireActiveTacticalCombat());
             return Results.Ok(new StartRunResponse(RunDto.FromDomain(run), opening is null ? null : [opening]));
         }
+
+        if (request.Setup is not null)
+            return Results.BadRequest(new { message = "Le combat d’essai configurable est fermé." });
 
         var existing = await repository.GetOpenByPlayerIdAsync(playerId, RunMode.DeveloperSandbox, cancellationToken);
         if (existing is not null)
@@ -108,5 +119,5 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
     }
 }
 
-public sealed record DeveloperSandboxRequest(Guid CharacterId, string? Scenario = null);
+public sealed record DeveloperSandboxRequest(Guid CharacterId, string? Scenario = null, DeveloperTrainingSetup? Setup = null);
 public sealed record DeveloperSandboxResponse(RunDto? Run);

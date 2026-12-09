@@ -89,6 +89,7 @@ const selected = computed(() => completedBranch.value ?? rows.flat().find(talent
 const title = computed(() => capstoneTrial.value && completedBranch.value
   ? `${completedBranch.value.name} + Frénésie`
   : selected.value?.name ?? 'Contre-garde seule');
+defineExpose({ title });
 
 function toggleFrenzy() {
   const branch = completedBranch.value;

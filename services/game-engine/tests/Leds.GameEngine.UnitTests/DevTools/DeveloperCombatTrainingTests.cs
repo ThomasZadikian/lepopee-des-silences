@@ -21,6 +21,49 @@ public sealed class DeveloperCombatTrainingTests
     private static readonly Guid PlayerId = Guid.Parse("a4da7550-5134-4bd1-a605-5a0b7bc72036");
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
 
+    [Fact]
+    public void ConfiguredEncounterResolvesEachBuildAndKeepsItAfterReload()
+    {
+        var setup = new DeveloperTrainingSetup([
+            new("dummy", 4, "Rare", "deni"),
+            new("boss", 7, "Epic"),
+            new("dummy", 1, "Legendary")
+        ], HeroTalent: "talent-rafale");
+        var selected = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
+            new PlayerRunSnapshotCharacterStats(100, 12, 6, 0, 10, 0, 0, 8, 0), []);
+        var run = DeveloperCombatTraining.Create(PlayerId, "Test", selected, DeveloperCombatTraining.ConfigurationScenario, Now, setup: setup);
+        var battle = run.RequireActiveTacticalCombat();
+        battle.CounterGuardUpgrades.Should().HaveFlag(CounterGuardTalents.Flurry);
+        battle.CounterGuardUpgrades.Should().NotHaveFlag(CounterGuardTalents.Frenzy);
+        battle.Protagonist!.MaxVitality.Should().Be(150);
+        battle.Allies.Should().HaveCount(3);
+        battle.Enemies.Select(enemy => enemy.Rarity).Should().Equal("Rare", "Epic", "Legendary");
+        battle.Enemies.Select(enemy => enemy.MaxVitality).Should().Equal(101, 500, 101);
+        battle.RankOf(battle.TrainingBoss!).Should().Be(SideBattleRank.Back);
+
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
+        var dto = TacticalCombatRuntimeDto.FromDomain(reloaded);
+        dto.Enemies.Select(enemy => (enemy.Level, enemy.Combatant.Rarity))
+            .Should().BeEquivalentTo([(4, "Rare"), (7, "Epic"), (1, "Legendary")]);
+        dto.Enemies.Single(enemy => enemy.Level == 4).Combatant.EnemyTalents!.BranchName.Should().Be("Déni");
+        reloaded.CounterGuardUpgrades.Should().Be(battle.CounterGuardUpgrades);
+    }
+
+    [Fact]
+    public void RejectsUnrecognizedOrInconsistentEncounterRecipes()
+    {
+        DeveloperCombatTraining.ValidationError(new([])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([null])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("boss", 7, "Epic"), new("boss", 4, "Rare")]))
+            .Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("dummy", 9, "Epic", "deni")])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("dummy", 1, "Unknown")])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("dummy", 4, "Epic", "inconnue")])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("boss", 1, "Epic", "deni")])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(new([new("dummy", 1, "Common")], "talent-free-level"))
+            .Should().NotBeNull();
+    }
+
     [Theory]
     [InlineData("melee", 3, true, true, "visual:sword")]
     [InlineData("ranged", 1, true, false, "visual:bow")]

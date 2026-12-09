@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import CarnetSpread from '../shared/components/CarnetSpread.vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import PorteurTalentTree from '../features/porteur-talents/PorteurTalentTree.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
-import type { DeveloperTrainingScenario, DummyBranch, DummyLevel } from '../features/runs/types/runTypes';
+import type { DeveloperTrainingEnemy, DeveloperTrainingSetup, DummyBranch, DummyLevel, TrainingRarity } from '../features/runs/types/runTypes';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router = useRouter();
@@ -19,33 +19,40 @@ const availability = ref<TraversalAvailability | null>(null);
 const trainingMode = computed(() => availability.value?.enabled === false
   && availability.value.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
-const scenario = ref<Extract<DeveloperTrainingScenario, 'melee' | 'ranged' | 'magic' | 'area' | 'grand-mannequin' | 'dummy-epic-deni-7'> | 'dummy'>('melee');
-const dummyLevels = [1, 2, 3, 4, 5, 6, 7] as const;
-const dummyLevel = ref<DummyLevel>(1);
-const dummyBranch = ref<DummyBranch>('effroi');
-const combatScenario = computed<DeveloperTrainingScenario>(() => scenario.value !== 'dummy'
-  ? scenario.value
-  : dummyLevel.value === 1 ? 'dummy-1' : `dummy-${dummyBranch.value}-${dummyLevel.value}`);
-
-type IslandPage = 'combat' | 'talents';
-const page = ref<IslandPage>('combat');
-const heading = ref<HTMLHeadingElement | null>(null);
-const islandPage = ref<HTMLElement | null>(null);
-const selectedTalents = ref<Extract<DeveloperTrainingScenario, `talent-${string}`> | null>(null);
+const selectedTalents = ref<DeveloperTrainingSetup['heroTalent']>(null);
+const talentTree = ref<InstanceType<typeof PorteurTalentTree> | null>(null);
 const launching = ref(false);
-
-const showingTalents = computed(() => trainingMode.value && page.value === 'talents');
+const editingLocked = computed(() => launching.value || confirmingReset.value);
+const reinforcedParty = ref(false);
+const enemyCount = ref(1);
+const dummyLevels: DummyLevel[] = [1, 2, 3, 4, 5, 6, 7];
+const rarities: Array<{ value: TrainingRarity; label: string }> = [
+  { value: 'Common', label: 'Commun' }, { value: 'Uncommon', label: 'Non commun' },
+  { value: 'Rare', label: 'Rare' }, { value: 'Epic', label: 'Épique' },
+  { value: 'Legendary', label: 'Légendaire' },
+];
+const branches: Array<{ value: DummyBranch; label: string }> = [
+  { value: 'effroi', label: 'Effroi' }, { value: 'rupture', label: 'Rupture' }, { value: 'deni', label: 'Déni' },
+];
+const opponents = ref(Array.from({ length: 3 }, (): DeveloperTrainingEnemy & { branch: DummyBranch } =>
+  ({ kind: 'dummy', level: 1, rarity: 'Common', branch: 'effroi' })));
+const activeOpponents = computed(() => opponents.value.slice(0, enemyCount.value));
+const setup = computed<DeveloperTrainingSetup>(() => ({
+  heroTalent: selectedTalents.value,
+  reinforcedParty: reinforcedParty.value,
+  enemies: activeOpponents.value.map(({ kind, level, rarity, branch }) => ({
+    kind, level, rarity, ...(kind === 'dummy' && level > 1 ? { branch } : {}),
+  })),
+}));
 const resetLabel = computed(() => launching.value ? 'Préparation…' : runStore.currentRun
   ? (confirmingReset.value ? 'Confirmer la réinitialisation' : trainingMode.value ? 'Remplacer le combat de test' : 'Réinitialiser')
-  : showingTalents.value ? 'Tester cette configuration' : trainingMode.value ? 'Démarrer un combat de test' : 'Créer l’environnement');
+  : trainingMode.value ? 'Lancer le combat' : 'Créer l’environnement');
 
-async function changePage(next: IslandPage) {
-  if (launching.value || (next === 'talents' && !trainingMode.value) || page.value === next) return;
-  confirmingReset.value = false;
-  page.value = next;
-  await nextTick();
-  if (islandPage.value) islandPage.value.scrollTop = 0;
-  heading.value?.focus({ preventScroll: true });
+function setEnemyCount(count: number) {
+  // Start newly added slots as dummies; a hidden boss must not reappear beside another boss.
+  if (count < enemyCount.value)
+    for (const opponent of opponents.value.slice(count)) opponent.kind = 'dummy';
+  enemyCount.value = count;
 }
 
 onMounted(async () => {
@@ -74,92 +81,98 @@ async function resetSandbox() {
 
   launching.value = true;
   try {
-    if (trainingMode.value) await runStore.resetDeveloperSandbox(showingTalents.value ? selectedTalents.value ?? 'melee' : combatScenario.value);
+    if (trainingMode.value) await runStore.resetDeveloperSandbox(setup.value);
     else await runStore.resetDeveloperSandbox();
-    await openSandbox();
+    if (!error.value) await openSandbox();
   } finally { launching.value = false; }
 }
 </script>
 
 <template>
-  <main ref="islandPage" class="developer-island-entry carnet-page">
+  <main class="developer-island-entry carnet-page">
     <LivingWalls veins motes />
     <SessionMenu />
     <CarnetSpread class="developer-island-carnet" kicker="Carnet du Pèlerin" title="Atelier de l’Île"
-      description="Hors canon" :page-key="page">
+      description="Hors canon">
       <template #index>
-        <nav class="carnet-index__links" aria-label="Pages de l’Île des développeurs">
-          <template v-if="trainingMode && !isChecking">
-            <button type="button" class="island-link" :aria-current="page === 'combat' ? 'page' : undefined"
-              :disabled="launching" data-island-page="combat" @click="changePage('combat')">Combat d’essai</button>
-            <button type="button" class="island-link" :aria-current="page === 'talents' ? 'page' : undefined"
-              :disabled="launching" data-island-page="talents" @click="changePage('talents')">Talents du Porteur</button>
-          </template>
+        <nav class="carnet-index__links" aria-label="Île des développeurs">
           <RouterLink class="es-btn" :to="{ name: 'threshold' }">Au seuil du Palais</RouterLink>
         </nav>
       </template>
-      <section :class="{ 'developer-island-entry__panel': !showingTalents }">
-        <header v-if="showingTalents" class="talent-page-heading">
-          <span class="talent-page-kicker">Fiche de classe · 01</span>
-          <h1 ref="heading" tabindex="-1" class="carnet-heading">Talents du Porteur</h1>
-          <p>Choisis une seule branche. Ses cinq talents ouvrent l’accès à Frénésie.</p>
-        </header>
-        <template v-else>
-          <span class="developer-island-entry__kicker">Zone hors canon</span>
-          <h1 ref="heading" tabindex="-1">Île des développeurs</h1>
-          <p v-if="trainingMode">Combat isolé, sans équipement ni objet. Ce test n’accorde ni butin ni progression au compte.</p>
+      <section :class="{ 'developer-island-entry__panel': !trainingMode }">
+        <header class="workshop-heading">
+          <span class="developer-island-entry__kicker">Île des développeurs</span>
+          <h1>{{ trainingMode ? 'Configurer un combat d’essai' : 'Île des développeurs' }}</h1>
+          <p v-if="trainingMode">Combat isolé, sans équipement, butin ni progression du compte.</p>
           <p v-else>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
-        </template>
-
+        </header>
         <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
         <p v-else-if="availability && !developerAccess" role="status">{{ availability.message }}</p>
-        <p v-else-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
-        <template v-if="!isChecking && developerAccess && !error">
-          <PorteurTalentTree v-if="showingTalents" v-model="selectedTalents" :disabled="launching || confirmingReset" />
-          <template v-else>
-            <p v-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
-            <p v-else>Aucune traversée d’essai active pour ce compte.</p>
-            <label v-if="trainingMode" class="developer-island-entry__scenario">
-              <span>Scénario à tester</span>
-              <select v-model="scenario" :disabled="launching || confirmingReset">
-                <option value="melee">Mêlée · épée, griffe et poing</option>
-                <option value="ranged">Distance · flèche</option>
-                <option value="magic">Magie · projection</option>
-                <option value="area">Zone · balayage</option>
-                <option value="dummy">Mannequin · arbre de talents</option>
-                <option value="dummy-epic-deni-7">Mannequin · Épique niveau 7 (Déni)</option>
-                <option value="grand-mannequin">Boss · Grand mannequin d’entraînement</option>
-              </select>
-            </label>
-            <template v-if="trainingMode && scenario === 'dummy'">
-              <label class="developer-island-entry__scenario">
-                <span>Niveau du Mannequin</span>
-                <select v-model="dummyLevel" data-dummy-level :disabled="launching || confirmingReset">
-                  <option v-for="level in dummyLevels" :key="level" :value="level">{{ level }}</option>
-                </select>
+        <p v-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
+
+        <template v-if="!isChecking && developerAccess">
+          <form v-if="trainingMode" id="workshop-fight" class="workshop-form" @submit.prevent="resetSandbox">
+            <section class="workshop-section" aria-labelledby="workshop-hero">
+              <h2 id="workshop-hero">1. Le Porteur</h2>
+              <details class="workshop-talents">
+                <summary>Talents · {{ talentTree?.title ?? 'Contre-garde seule' }}</summary>
+                <PorteurTalentTree ref="talentTree" v-model="selectedTalents" :disabled="editingLocked" />
+              </details>
+              <label class="workshop-party">
+                <input v-model="reinforcedParty" type="checkbox" :disabled="editingLocked" />
+                Équipe renforcée <span>(Porteur : 220 PV de base au lieu de 100)</span>
               </label>
-              <label v-if="dummyLevel > 1" class="developer-island-entry__scenario">
-                <span>Branche du Mannequin</span>
-                <select v-model="dummyBranch" data-dummy-branch :disabled="launching || confirmingReset">
-                  <option value="effroi">Effroi</option>
-                  <option value="rupture">Rupture</option>
-                  <option value="deni">Déni</option>
-                </select>
-              </label>
-              <p v-if="dummyLevel === 1">Talent inné seul, aucune branche active.</p>
-              <p v-else-if="dummyLevel === 7">Talent inné, cinq talents de la branche et talent final.</p>
-              <p v-else>Talent inné + {{ dummyLevel - 1 }}/5 talents de la branche choisie.</p>
-            </template>
-          </template>
-          <footer :class="showingTalents ? 'talent-page-footer' : 'developer-island-entry__actions'">
-            <p v-if="showingTalents" class="talent-page-note">
-              {{ confirmingReset ? 'Seul le combat d’essai en cours sera remplacé.' : 'Essai en mêlée, sans déblocage sur le compte.' }}
-            </p>
+            </section>
+
+            <section class="workshop-section" aria-labelledby="workshop-enemies">
+              <div class="workshop-section-heading">
+                <h2 id="workshop-enemies">2. Les ennemis</h2>
+                <label>Nombre
+                  <select data-enemy-count :value="enemyCount" :disabled="editingLocked"
+                    @change="setEnemyCount(Number(($event.target as HTMLSelectElement).value))">
+                    <option v-for="count in 3" :key="count" :value="count">{{ count }}</option>
+                  </select>
+                </label>
+              </div>
+              <fieldset v-for="(enemy, index) in activeOpponents" :key="index" class="workshop-opponent"
+                data-enemy-slot :disabled="editingLocked">
+                <legend>Ennemi {{ index + 1 }}</legend>
+                <label>Type
+                  <select v-model="enemy.kind" data-enemy-kind>
+                    <option value="dummy">Mannequin</option>
+                    <option value="boss" :disabled="activeOpponents.some((unit, i) => i !== index && unit.kind === 'boss')">Grand mannequin (boss)</option>
+                  </select>
+                </label>
+                <label>Niveau
+                  <select v-model="enemy.level" data-enemy-level>
+                    <option v-for="level in dummyLevels" :key="level" :value="level">{{ level }}</option>
+                  </select>
+                </label>
+                <label>Rareté
+                  <select v-model="enemy.rarity" data-enemy-rarity>
+                    <option v-for="rarity in rarities" :key="rarity.value" :value="rarity.value">{{ rarity.label }}</option>
+                  </select>
+                </label>
+                <label v-if="enemy.kind === 'dummy' && enemy.level > 1">Branche
+                  <select v-model="enemy.branch" data-enemy-branch>
+                    <option v-for="branch in branches" :key="branch.value" :value="branch.value">{{ branch.label }}</option>
+                  </select>
+                </label>
+                <p v-else-if="enemy.kind === 'boss'" class="workshop-hint">Branche du boss</p>
+              </fieldset>
+              <p class="workshop-hint">Un boss maximum. Niveau 1 : inné seul. Niveau 7 : branche complète et talent final.</p>
+            </section>
+          </form>
+          <p v-else-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
+          <p v-else>Aucune traversée d’essai active pour ce compte.</p>
+          <footer class="developer-island-entry__actions">
+            <p v-if="confirmingReset && trainingMode" class="workshop-hint">Seul le combat d’essai en cours sera remplacé.</p>
             <div class="island-actions">
-              <button v-if="runStore.currentRun" :disabled="launching || confirmingReset"
+              <button v-if="runStore.currentRun" :disabled="editingLocked"
                 data-testid="resume-sandbox" type="button" @click="openSandbox">Reprendre</button>
-              <button data-testid="reset-sandbox" type="button" class="island-primary"
-                :disabled="launching" @click="resetSandbox">{{ resetLabel }}</button>
+              <button data-testid="reset-sandbox" class="island-primary" :disabled="launching"
+                :type="trainingMode ? 'submit' : 'button'" :form="trainingMode ? 'workshop-fight' : undefined"
+                @click.prevent="resetSandbox">{{ resetLabel }}</button>
               <button v-if="confirmingReset" :disabled="launching" type="button"
                 @click="confirmingReset = false">Annuler</button>
             </div>
@@ -204,41 +217,28 @@ async function resetSandbox() {
 .developer-island-entry h1 { margin: 12px 0 18px; }
 .developer-island-entry__error { color: #ff9b91; }
 
-.developer-island-entry__scenario {
-  display: grid;
-  gap: 7px;
-  max-width: 22rem;
-  margin: 20px auto 0;
-  text-align: left;
-}
-.developer-island-entry__scenario select {
-  min-height: 42px;
-  padding: 8px;
-  font: inherit;
-  color: inherit;
-  background: #102324;
-  border: 1px solid rgba(117, 220, 204, .4);
-}
-.developer-island-entry__scenario select:focus-visible {
-  outline: 2px solid #75dccc;
-  outline-offset: 3px;
-}
-
-.developer-island-entry .developer-island-carnet { width: min(1060px, calc(100% - 4.5rem)); margin-block: 3.75rem 1.5rem;
-  grid-template-columns: minmax(13rem, 23%) minmax(0, 1fr); align-self: center; position: relative; z-index: 1; }
-.island-link { padding: .58rem .7rem; border: 1px solid #d0af6c60; border-radius: 5px;
-  background: #162a22; color: #f7e6bf; font: 650 .86rem system-ui; cursor: pointer; text-align: start; }
-.island-link[aria-current] { color: #fff0ca; border-color: #e0bc79; background: #e1be8636; box-shadow: inset 3px 0 #e0bc79; }
-.island-link:hover:not(:disabled) { border-color: #e0bc79; }
-.talent-page-heading { margin: 0 0 14px; }
-.talent-page-kicker { color: var(--gold); font: 750 .68rem/1 system-ui; letter-spacing: .15em; text-transform: uppercase; }
-.talent-page-heading h1 { margin: .21em 0 .14em; }
-.talent-page-heading ~ .developer-island-entry__error { color: var(--danger); }
-.talent-page-heading p { margin: 0; color: var(--ink-3); font-size: .9rem; }
-.talent-page-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 12px; }
-.talent-page-note { font-size: .79rem; color: var(--ink-3); margin: 0; }
+.developer-island-entry .developer-island-carnet { width: min(1120px, calc(100% - 4.5rem)); margin-block: 3.75rem 1.5rem;
+  grid-template-columns: minmax(12rem, 21%) minmax(0, 1fr); align-self: center; position: relative; z-index: 1; }
+.workshop-heading p, .workshop-hint { color: var(--ink-3); font-size: .84rem; }
+.workshop-heading .developer-island-entry__kicker { color: var(--gold); }
+.workshop-section { border-top: 1px solid var(--line); padding-block: .8rem; }
+.workshop-section h2 { font-size: 1.08rem; margin: 0 0 .45rem; }
+.workshop-talents { border: 1px solid var(--line); border-radius: 6px; padding: .5rem .65rem; }
+.workshop-talents summary { cursor: pointer; font-weight: 650; }
+.workshop-party { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .6rem; font-size: .82rem; }
+.workshop-party span { color: var(--ink-3); }
+.workshop-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; }
+.workshop-opponent { display: grid; grid-template-columns: minmax(8rem, 1.6fr) repeat(3, minmax(4.5rem, 1fr)); gap: .55rem;
+  border: 1px solid var(--line); border-radius: 6px; padding: .45rem .65rem .65rem; margin: .4rem 0 0; min-width: 0; }
+.workshop-opponent legend { font-size: .78rem; font-weight: 750; padding-inline: .35rem; }
+.workshop-opponent label { display: grid; gap: .25rem; font-size: .79rem; min-width: 0; }
+.workshop-form select { min-height: 34px; max-width: 100%; padding: .35rem; font: inherit; color: #302f25;
+  background: #f9edcf; border: 1px solid var(--line); border-radius: 4px; }
+.workshop-form :is(select, summary):focus-visible { outline: 2px solid #a68c54; outline-offset: 2px; }
+.workshop-opponent p { align-self: end; margin: 0 0 .4rem; }
+.workshop-hint { margin: .6rem 0 0; }
 .island-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.developer-island-entry__actions { display: flex; justify-content: center; margin-top: 22px; }
+.developer-island-entry__actions { display: flex; justify-content: flex-end; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 14px; }
 .island-actions button { padding: 9px 13px; font: 650 .82rem system-ui; border: 1px solid var(--line); border-radius: 6px;
   background: #f9edcf; color: #302f25; cursor: pointer; }
 .island-actions .island-primary { background: #294536; color: #fff4dc; border-color: #294536; }
@@ -247,5 +247,6 @@ async function resetSandbox() {
 @media (max-width: 760px) {
   .developer-island-entry .developer-island-carnet { width: calc(100% - 2rem); grid-template-columns: 1fr; }
   .developer-island-entry__panel { padding: 22px; }
+  .workshop-opponent { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

@@ -58,6 +58,8 @@ internal static class DeveloperEnemyTalentTraining
 
     private static EnemyTalentDto Node(string name, string detail) => new(name, detail, "Branch");
 
+    internal static bool IsBranch(string branch) => Branches.ContainsKey(branch);
+
     public static Build? Parse(string scenario)
     {
         if (scenario == "dummy-epic-deni-7") return new Build(scenario, "deni", 7, "Epic");

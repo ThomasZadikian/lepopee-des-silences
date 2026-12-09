@@ -35,11 +35,16 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 ### Combat d’essai sans catalogue
 
 Si la campagne est suspendue, le développement local permet au propriétaire
-Developer ou Administrator d’ouvrir un combat d’essai depuis l’Île. La liste
-propose **Mêlée**, **Distance**, **Magie** et **Zone**. Le Porteur, un allié et les
-adversaires de test sont disponibles immédiatement, sans équipement ni objet.
-Ce mode ne remplace ni une sauvegarde normale ni l’ancien environnement de
-l’Île ; ni le butin ni la progression du compte ne sont modifiés.
+Developer ou Administrator d’ouvrir le configurateur d’essai depuis l’Île.
+Le même écran regroupe les talents du Porteur et un à trois adversaires, avec
+leur type, niveau et rareté. Au niveau 2 ou plus, un mannequin ordinaire reçoit
+une branche choisie ; un seul Grand mannequin (boss) est autorisé et conserve
+sa propre branche. Mina et Élise complètent l’équipe, sans équipement ni objet.
+L’option **Équipe renforcée** sélectionne le banc à 220 PV de base pour le Porteur
+au lieu de 100, avant les talents ; elle ne dépend pas du choix d’ennemis.
+Le serveur valide l’ensemble avant de remplacer un combat d’essai. Ce mode ne
+remplace ni la sauvegarde normale ni la sandbox de l’Île ; il ne modifie ni le
+butin ni la progression du compte.
 
 ## Vérification fonctionnelle
 

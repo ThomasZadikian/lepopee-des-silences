@@ -16,7 +16,7 @@ internal static class DeveloperBossTraining
     private static readonly CombatantSkill Rotation = Attack(TacticalCombat.TrainingBossRotation, "Rotation mortelle",
         21, mana: 20, cooldown: 4, shape: TacticalAreaShape.Cross, visual: "claw");
 
-    internal static Combatant CreateBoss(CombatTalentProgression? authored = null)
+    internal static Combatant CreateBoss(CombatTalentProgression? authored = null, string rarity = "Epic")
     {
         var progression = authored ?? new(5, 5, true);
         var skills = new List<CombatantSkill> { Attack("skill.training.boss.strike", "Frappe de bois massive", 20) };
@@ -26,7 +26,7 @@ internal static class DeveloperBossTraining
             TacticalCombat.TrainingBossSourceFor(progression), "Grand mannequin d’entraînement", "Bruiser", maxVitality: 250,
             skills: skills, startingGuard: 10, attackPower: 25, defense: 25, magicAttack: 35, magicDefense: 35,
             speed: 10, focus: 5, mana: 150, movement: 5, naturalEmotionalType: EmotionalType.Effroi,
-            sourceDefinitionKey: TacticalCombat.TrainingBossDefinition, rarity: "Epic", talents: progression);
+            sourceDefinitionKey: TacticalCombat.TrainingBossDefinition, rarity: rarity, talents: progression);
     }
 
     internal static Combatant CreateCompanion(string suffix) =>

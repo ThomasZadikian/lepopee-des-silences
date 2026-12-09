@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 
 import DeveloperIslandPage from './DeveloperIslandPage.vue';
 import { useEmotionalRegisterCatalog } from '../features/emotional-registers/store';
@@ -17,13 +18,13 @@ const stubs = {
     template: '<a :data-route="to.name"><slot /></a>',
   },
 };
-const runStore = {
+const runStore = reactive({
   findDeveloperSandbox: vi.fn(),
   resetDeveloperSandbox: vi.fn(),
   currentRun: { id: 'sandbox-1' } as { id: string } | null,
   runActionError: null as string | null,
   error: null as string | null,
-};
+});
 
 vi.mock('vue-router', () => ({ useRouter: () => router }));
 vi.mock('../features/runs/stores/runStore', () => ({ useRunStore: () => runStore }));
@@ -48,51 +49,7 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
   });
 
-  it('starts a catalog-free combat test while ordinary traversals remain suspended', async () => {
-    getAvailability.mockResolvedValue({
-      enabled: false, developerTrainingEnabled: true, message: 'Traversées suspendues.',
-    });
-    runStore.currentRun = null;
-    runStore.resetDeveloperSandbox.mockImplementationOnce(async () => {
-      runStore.currentRun = { id: 'formation-1' };
-    });
-    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
-    await flushPromises();
-
-    expect(runStore.findDeveloperSandbox).toHaveBeenCalledOnce();
-    expect(wrapper.text()).toContain('sans équipement');
-    expect(wrapper.get('[data-testid="reset-sandbox"]').text()).toBe('Démarrer un combat de test');
-    await wrapper.get('select').setValue('ranged');
-    await wrapper.get('[data-testid="reset-sandbox"]').trigger('click');
-    await flushPromises();
-
-    expect(runStore.resetDeveloperSandbox).toHaveBeenCalledWith('ranged');
-    expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
-  });
-
-  it('starts the Mannequin with one chosen branch and level, or only the innate at level one', async () => {
-    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
-    runStore.currentRun = null;
-    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
-    await flushPromises();
-
-    await wrapper.get('select').setValue('dummy');
-    expect(wrapper.find('[data-dummy-branch]').exists()).toBe(false);
-    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    await flushPromises();
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-1');
-    await wrapper.get('[data-dummy-level]').setValue('7');
-    await wrapper.get('[data-dummy-branch]').setValue('deni');
-    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    await flushPromises();
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-deni-7');
-    await wrapper.get('select').setValue('dummy-epic-deni-7');
-    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    await flushPromises();
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-epic-deni-7');
-  });
-
-  it('launches the authored boss encounter from the combat page without a level selector', async () => {
+  it('launches one custom fight with selected talents and independently tuned opponents', async () => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;
     runStore.resetDeveloperSandbox.mockImplementationOnce(async () => {
@@ -101,46 +58,46 @@ describe('DeveloperIslandPage', () => {
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
 
-    await wrapper.get('select').setValue('grand-mannequin');
-    expect(wrapper.find('[data-dummy-level]').exists()).toBe(false);
-    await wrapper.get('[data-testid="reset-sandbox"]').trigger('click');
-    await flushPromises();
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('grand-mannequin');
-    expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
-  });
-
-  it('keeps combat and talent presets on separate pages of the Carnet', async () => {
-    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
-    runStore.currentRun = null;
-    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
-    await flushPromises();
-
-    expect(wrapper.find('[data-talent-node]').exists()).toBe(false);
-    await wrapper.get('[data-island-page=talents]').trigger('click');
-    expect(wrapper.get('h1').text()).toBe('Talents du Porteur');
-    expect(wrapper.find('select').exists()).toBe(false);
-    expect(wrapper.findAll('[data-talent-node]')).toHaveLength(16);
-    expect(wrapper.findAll('[aria-label="Talents de la ligne 2"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
-      .toEqual(['talent-elan', 'talent-riposte-differee', 'talent-protection-arriere']);
-    expect(wrapper.findAll('[aria-label="Talents de la ligne 3"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
-      .toEqual(['talent-bond', 'talent-double-riposte', 'talent-partage']);
-    expect(wrapper.findAll('[aria-label="Talents de la ligne 4"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
-      .toEqual(['talent-hyper-attentif', 'talent-garde-collective', 'talent-garde-solidaire']);
-    expect(wrapper.findAll('[aria-label="Talents de la ligne 5"] [data-talent-node]').map(button => button.attributes('data-talent-node')))
-      .toEqual(['talent-bond-rang', 'talent-rafale', 'talent-dernier-rempart']);
-    expect(wrapper.get('[aria-label="Talent final commun"] [data-talent-node]').attributes('data-talent-node'))
-      .toBe('talent-frenesie');
+    expect(wrapper.find('[data-island-page]').exists()).toBe(false);
     await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
-    expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+    await wrapper.get('[data-enemy-count]').setValue('2');
+    const slots = wrapper.findAll('[data-enemy-slot]');
+    expect(slots).toHaveLength(2);
+    await slots[0]!.get('[data-enemy-level]').setValue('4');
+    await slots[0]!.get('[data-enemy-rarity]').setValue('Rare');
+    await slots[0]!.get('[data-enemy-branch]').setValue('deni');
+    await slots[1]!.get('[data-enemy-kind]').setValue('boss');
+    await slots[1]!.get('[data-enemy-level]').setValue('7');
+    await slots[1]!.get('[data-enemy-rarity]').setValue('Epic');
+    expect(slots[0]!.get('[data-enemy-kind] option[value=boss]').attributes('disabled')).toBeDefined();
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('talent-designation');
+    await flushPromises();
 
-    await wrapper.get('[data-island-page=combat]').trigger('click');
-    await wrapper.get('select').setValue('ranged');
-    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('ranged');
-    await wrapper.get('[data-island-page=talents]').trigger('click');
-    expect(wrapper.get('[data-talent-node=talent-designation]').attributes('aria-pressed')).toBe('true');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith({
+      heroTalent: 'talent-designation', reinforcedParty: false,
+      enemies: [
+        { kind: 'dummy', level: 4, rarity: 'Rare', branch: 'deni' },
+        { kind: 'boss', level: 7, rarity: 'Epic' },
+      ],
+    });
+    expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
+  });
+
+  it('keeps the active fight and the configured form available if replacement is refused', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.resetDeveloperSandbox.mockImplementationOnce(async () => { runStore.error = 'Configuration refusée.'; });
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    await wrapper.get('[data-enemy-count]').setValue('2');
+    const reset = wrapper.get('[data-testid=reset-sandbox]');
+    await reset.trigger('click');
+    expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
+    await reset.trigger('click');
+    await flushPromises();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(wrapper.get('[role=alert]').text()).toBe('Configuration refusée.');
+    expect(wrapper.findAll('[data-enemy-slot]')).toHaveLength(2);
   });
 
   it('labels the three branches with their existing Catalog registers without selecting talents', async () => {
@@ -157,7 +114,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
 
     const branchLabels = wrapper.findAll('.talent-branch-register .type-badge__label');
     expect(branchLabels.map(badge => badge.text())).toEqual(['Effroi', 'Rupture', 'Déni']);
@@ -170,8 +126,8 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { attachTo: document.body, global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
 
+    wrapper.get<HTMLDetailsElement>('.workshop-talents').element.open = true;
     const help = wrapper.get('[data-talent-help=talent-elan]');
     const description = wrapper.get(`[id="${help.attributes('aria-controls')}"]`);
     expect(description.isVisible()).toBe(false);
@@ -203,7 +159,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
     const second = wrapper.get(`[data-talent-node=${scenario}]`);
     const first = wrapper.get(`[data-talent-node=${prerequisite}]`);
     await second.trigger('click');
@@ -211,7 +166,7 @@ describe('DeveloperIslandPage', () => {
     expect(first.attributes('aria-pressed')).toBe('true');
     expect(wrapper.get('[data-talent-preset=none]').attributes('aria-pressed')).toBe('false');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: scenario }));
   });
 
   it.each([
@@ -223,7 +178,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
     const third = wrapper.get(`[data-talent-node=${scenario}]`);
     await wrapper.get(`[data-talent-help=${scenario}]`).trigger('click');
     expect(third.attributes('aria-pressed')).toBe('false');
@@ -231,7 +185,7 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(button => button.attributes('data-talent-node')))
       .toEqual([first, previous, scenario]);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: scenario }));
   });
 
   it.each([
@@ -243,7 +197,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
     const button = wrapper.get(`[data-talent-node=${scenario}]`);
     const help = wrapper.get(`[data-talent-help=${scenario}]`);
     await help.trigger('click');
@@ -254,7 +207,7 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(node => node.attributes('data-talent-node')))
       .toEqual([...prerequisites, scenario]);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: scenario }));
   });
 
   it.each([
@@ -266,7 +219,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
     const button = wrapper.get('[data-talent-node=' + scenario + ']');
     const help = wrapper.get('[data-talent-help=' + scenario + ']');
     await help.trigger('click');
@@ -278,7 +230,7 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.findAll('[data-talent-node][aria-pressed=true]').map(node => node.attributes('data-talent-node')))
       .toEqual([...prerequisites, scenario]);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: scenario }));
   });
 
   it.each([
@@ -290,7 +242,6 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = null;
     const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
     await flushPromises();
-    await wrapper.get('[data-island-page=talents]').trigger('click');
     const frenzy = wrapper.get<HTMLButtonElement>('[data-talent-node=talent-frenesie]');
     const selectedNodes = () => wrapper.findAll('[data-talent-node][aria-pressed=true]')
       .map(node => node.attributes('data-talent-node'));
@@ -306,11 +257,10 @@ describe('DeveloperIslandPage', () => {
     await frenzy.trigger('click');
     expect(selectedNodes()).toEqual([...prerequisites, branch, 'talent-frenesie']);
     expect(wrapper.findAll('.capstone-links .lit')).toHaveLength(1);
-    await wrapper.get('[data-island-page=combat]').trigger('click');
-    await wrapper.get('[data-island-page=talents]').trigger('click');
+    wrapper.get<HTMLDetailsElement>('.workshop-talents').element.open = false;
     expect(selectedNodes()).toEqual([...prerequisites, branch, 'talent-frenesie']);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
-    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(scenario);
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: scenario }));
 
     await wrapper.get('[data-talent-node=talent-designation]').trigger('click');
     expect(selectedNodes()).toEqual(['talent-designation']);

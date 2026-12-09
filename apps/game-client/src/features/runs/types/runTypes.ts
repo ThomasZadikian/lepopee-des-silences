@@ -10,6 +10,20 @@ export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area' | 
   | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart'
   | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart' | DummyTalentScenario;
 
+export type TrainingRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+export interface DeveloperTrainingEnemy {
+  kind: 'dummy' | 'boss';
+  level: DummyLevel;
+  rarity: TrainingRarity;
+  branch?: DummyBranch;
+}
+export interface DeveloperTrainingSetup {
+  heroTalent: Extract<DeveloperTrainingScenario, `talent-${string}`> | null;
+  reinforcedParty: boolean;
+  enemies: DeveloperTrainingEnemy[];
+}
+export type DeveloperTrainingSelection = DeveloperTrainingScenario | DeveloperTrainingSetup;
+
 export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';
 }
