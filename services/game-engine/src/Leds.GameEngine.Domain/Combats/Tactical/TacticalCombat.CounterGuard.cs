@@ -222,11 +222,21 @@ public sealed partial class TacticalCombat
         return porteur;
     }
 
+    public const string CounterGuardSweepTag = "counterguard:split-sweep";
+
+    /// <summary>The authored mannequin sweep can lose one hit without losing the rest of its area.</summary>
+    public static bool CanCounterGuardSplitSweep(CombatantSkill skill) =>
+        skill.TacticalAreaShape == TacticalAreaShape.Cross && IsCounterGuardMelee(skill)
+        && skill.Tags.Contains(CounterGuardSweepTag, StringComparer.OrdinalIgnoreCase);
+
+    public static bool CanCounterGuardInterceptStrike(CombatantSkill skill, int targetCount) =>
+        IsCounterGuardInterceptable(skill) && (targetCount == 1 || CanCounterGuardSplitSweep(skill));
+
     /// <summary>Area eligibility is authored, not inferred from the number of survivors on a rank.</summary>
     public static bool IsCounterGuardInterceptable(CombatantSkill skill) =>
         string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
         && string.Equals(skill.TargetingType, "SingleEnemy", StringComparison.Ordinal)
-        && skill.TacticalAreaShape == TacticalAreaShape.Single;
+        && (skill.TacticalAreaShape == TacticalAreaShape.Single || CanCounterGuardSplitSweep(skill));
 
     /// <summary>Use the authored attack mode or range, never the combatants' actual ranks.</summary>
     public static bool IsCounterGuardMelee(CombatantSkill skill) =>

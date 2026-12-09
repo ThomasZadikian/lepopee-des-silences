@@ -102,7 +102,7 @@ internal static class DeveloperEnemyTalentTraining
             skills.Add(Strike("sweep", "Balayage", rupture >= 4 ? ReinforcedSweepPower : SweepPower, "Rupture",
                 shape: TacticalAreaShape.Cross,
                 statuses: rupture >= 3 ? [Stat("crack", "Défense fendue", rupture >= 5 ? -4 : -2, CombatStat.Defense)] : [],
-                preferCoverage: true));
+                preferCoverage: true, counterGuardSweep: true));
         if (build.Branch == "effroi")
         {
             var effects = new List<SkillStatusEffectSpec> { Stat("fear", "Attaque réduite", build.Rank >= 3 ? -4 : -2, CombatStat.AttackPower) };
@@ -137,9 +137,10 @@ internal static class DeveloperEnemyTalentTraining
 
     private static CombatantSkill Strike(string key, string name, int power, string register, bool magic = false,
         TacticalAreaShape shape = TacticalAreaShape.Single, IReadOnlyCollection<SkillStatusEffectSpec>? statuses = null,
-        bool ultimate = false, bool preferCoverage = false, bool preferUnmarked = false)
+        bool ultimate = false, bool preferCoverage = false, bool preferUnmarked = false, bool counterGuardSweep = false)
     {
         var tags = new List<string>(magic ? ["ranged", "visual:staff"] : ["melee", "visual:fist"]);
+        if (counterGuardSweep) tags.Add(TacticalCombat.CounterGuardSweepTag);
         if (preferCoverage) tags.Add(TacticalEnemyTurnDriver.PreferCoverage);
         if (preferUnmarked) tags.Add(TacticalEnemyTurnDriver.PreferUnmarkedTargets);
         return CombatantSkill.Create(SkillPrefix + key, name, "Damage", "SingleEnemy", "Damage", 0, 0, power,

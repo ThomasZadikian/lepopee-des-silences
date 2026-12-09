@@ -70,7 +70,7 @@ const capstone = {
   path: 'M12 2c1 5 6 7 6 12 0 4-2 7-6 7s-7-2-7-6c0-3 2-5 4-7 0 3 1 4 2 4 3-2 3-6 1-10Z',
   detail: porteurAdvancedSkillDetails[frenzySkillKey],
 } as const;
-const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
+const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Balayage du mannequin fait exception : un seul allié est protégé, le reste du rang reste touché. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
 const rows = [firstRow, secondRow, thirdRow, fourthRow, fifthRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();

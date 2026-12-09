@@ -53,9 +53,6 @@ public sealed class GetCurrentTacticalCombatQueryHandler
             if (keys.Contains(Battle.TrainingReferenceHeal))
                 descriptions.Add(Battle.TrainingReferenceHeal,
                     "Rend 20 % des PV max à un allié. Indisponible à la prochaine activation du lanceur.");
-            if (keys.Contains(Battle.TrainingOpeningStrike))
-                descriptions.Add(Battle.TrainingOpeningStrike,
-                    "Frappe le Grand mannequin uniquement à l’avant, quand son talent Faiblesse est déverrouillé. Contribue aux dégâts cumulés de l’ouverture.");
             return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = descriptions };
         }
 

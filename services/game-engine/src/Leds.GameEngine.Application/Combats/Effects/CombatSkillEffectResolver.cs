@@ -62,8 +62,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         var logEntries = new List<CombatLogEntryDto>();
         var possibleRiposte = combat is TacticalCombat guarded && ResolveEffectType(skill) == "Damage"
-            && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy && targets.Count == 1
-                && TacticalCombat.IsCounterGuardInterceptable(skill) && TacticalCombat.IsCounterGuardMelee(skill))
+            && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy
+                && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count) && TacticalCombat.IsCounterGuardMelee(skill))
                 || guarded.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
             ? guarded : null;
         var observed = possibleRiposte is null ? null : possibleRiposte.Allies.Concat(possibleRiposte.Enemies).ToArray();
@@ -713,7 +713,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     actor, skill, [target, protector]));
                 target = protector;
             }
-            else if (allowCounterGuard && targets.Count == 1 && combat is TacticalCombat counterGuard
+            else if (allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
+                && combat is TacticalCombat counterGuard
                 && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } reaction)
             {
                 var porteur = reaction.Protector;

@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.UnitTests.Common.Factories;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -45,6 +47,8 @@ public sealed partial class SideBattleTests
         snapshot.Enemies.Should().OnlyContain(unit => !unit.IsRearProtected);
 
         porteur.GainGuard(4);
+        var units = fight.Allies.Concat(fight.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(units, includeStateEffects: true, combat: fight);
         var result = resolver.Resolve(fight, enemy, attack, [mina]);
         static int Portion(int value, decimal fraction) => (int)Math.Round(value * fraction, MidpointRounding.AwayFromZero);
         (500 - mina.CurrentVitality).Should().Be(Portion(normal, split ? .75m : .9m));
@@ -53,6 +57,9 @@ public sealed partial class SideBattleTests
             porteur.Guard.Should().Be(0);
             (porteur.MaxVitality - porteur.CurrentVitality).Should().Be(Portion(normal, .15m) - 4);
             result.LogEntries.Should().Contain(entry => entry.Type == "SharedProtection");
+            TacticalImpactRecorder.Diff(before, units, result.LogEntries, fight)
+                .Single(impact => impact.CombatantId == porteur.Id.Value)
+                .SharedProtectionFor.Should().Equal(mina.Id.Value);
             result.AllyRedirects.Should().BeNull("both damage recipients are still recorded separately");
         }
         else
@@ -91,7 +98,10 @@ public sealed partial class SideBattleTests
             events.Select(evt => evt.SkillKey).Should()
                 .Equal(TacticalCombat.CounterGuardRiposteKey, "skill.porteur.counter-guard.second-riposte");
             events.Should().OnlyContain(evt => evt.Visual == "riposte" && evt.TargetId == enemy.Id.Value);
-            events[1].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(3);
+            var normalSecondHit = TestDirectDamage.Neutral(fight, porteur, enemy,
+                "skill.porteur.counter-guard.second-riposte", 10);
+            events[1].Impacts.Should().ContainSingle().Which.VitalityDelta
+                .Should().Be(TestDirectDamage.Scale(normalSecondHit, .25));
         }
     }
 }

@@ -71,7 +71,7 @@ const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
 const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
 const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
 const delayedRiposteDescription = 'Après l’interception, dès l’action suivante et jusqu’à la fin du round suivant, le Porteur riposte à 50 % au premier ennemi vivant dont les dégâts directs ou périodiques retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé.';
-const counterGuardDescription = 'Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour, quel que soit son rang. Riposte seulement au corps à corps si tu restes debout.';
+const counterGuardDescription = 'Intercepte un coup physique monocible jusqu’à ton prochain tour. Balayage du mannequin : intercepte le coup destiné à un seul allié, sans protéger le reste du rang. Riposte seulement au corps à corps si tu restes debout.';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -131,7 +131,7 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
     .find(skill => skill.key.toLowerCase() === key.toLowerCase());
   // Prefer pre-action rules/costs, falling back to the final snapshot if the skill was copied during the batch.
   const skill = (batch.before && findSkill(batch.before)) || findSkill(batch.after);
-  return skill ? describeSkill(skill, authored, skill.effectiveManaCost ?? skill.manaCost) : authored;
+  return authored ?? (skill ? describeSkill(skill, undefined, skill.effectiveManaCost ?? skill.manaCost) : undefined);
 }
 
 function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatantRuntimeDto, skill: CombatantSkillRuntimeDto): LiveCommand {
@@ -201,7 +201,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     const targetIds = guard.designationTargets ?? [];
     const description = [
       targeted
-        ? 'Protège uniquement l’allié choisi contre le premier coup physique monocible avant ton prochain tour. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte. Riposte seulement au corps à corps si tu restes debout.'
+        ? 'Protège uniquement l’allié choisi contre un coup physique monocible jusqu’à ton prochain tour, y compris sa part du Balayage du mannequin. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte. Riposte seulement au corps à corps si tu restes debout.'
         : counterGuardDescription,
       actor.combatant.statusEffects?.some(effect => effect.key === frenzyEffectKey)
         && 'En frénésie : le coup intercepté est entièrement annulé et la riposte immédiate inflige le double de ses dégâts habituels.',
@@ -392,7 +392,7 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
     if (unit.side !== 'ally') return unit;
     const interception = redirected.get(unit.id);
     let { counterGuardPrimed, guardDesignatedBy, delayedRiposteRound, guardianProtectedBy } = unit;
-    if (counterGuardConsumed || !porteur?.hp) {
+    if (counterGuardConsumed || event.counterGuardExpired || !porteur?.hp) {
       counterGuardPrimed = undefined;
       guardDesignatedBy = undefined;
     }
@@ -596,6 +596,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : isRiposte && interposed?.protectorId === actor.id ? interposed : undefined;
         interposed = undefined;
         const impacts = describeImpacts(event);
+        if (event.counterGuardExpired)
+          record(journalEvent({ ...event, impacts: [] }, previous.fighters, ''));
         // Full-health regeneration and expiry still update the badge, but are
         // not an attack beat or a separate zero-impact line in the journal.
         if (event.kind === 'Tick' && !impacts.length) {
@@ -676,7 +678,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(leadMs);
           if (cancelled) return;
         }
-        record(journalEvent(event, previous.fighters, label, targetId, eventSkillDescription(event, batch)));
+        record(journalEvent(event, previous.fighters, label, event.targetId ?? targetId, eventSkillDescription(event, batch)));
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;
           return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');

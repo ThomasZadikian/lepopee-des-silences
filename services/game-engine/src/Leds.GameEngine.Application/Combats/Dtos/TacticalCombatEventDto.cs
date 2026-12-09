@@ -50,7 +50,9 @@ public sealed record TacticalImpactDto(
     int? MaxVitalityAfter = null,
     /// <summary>A temporary capacity grant or clamp changes HP, but is not a heal or attack.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool VitalityCapacityOnly = false);
+    bool VitalityCapacityOnly = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<Guid>? SharedProtectionFor = null);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 
@@ -86,7 +88,9 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     Guid? SpawnedId = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool Automatic = false)
+    bool Automatic = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool CounterGuardExpired = false)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

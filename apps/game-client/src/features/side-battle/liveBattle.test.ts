@@ -472,6 +472,25 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value).toBeNull();
   });
 
+  it('reports an unused Contre-garde expiring on handoff without animating an attack', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.counterGuard = { porteurId: 'ally1', active: true, available: false };
+    const after = state();
+    after.counterGuard = { porteurId: 'ally1', active: false, available: true };
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [event({
+      kind: 'Tick', actorId: 'ally1', skillKey: null, skillName: null, counterGuardExpired: true, impacts: [],
+    })]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('pass');
+    expect(ui.journal.value.map(entry => entry.action)).toEqual([
+      'Passe son tour', 'Contre-garde expire sans intercepter',
+    ]);
+    expect(ui.battle.value.fighters[0]!.counterGuardPrimed).toBeFalsy();
+    expect(ui.impactFeedback.value).toBeNull();
+  });
+
   it('replays the announced server attack and only then exposes defeat', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
@@ -766,7 +785,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(pass).toHaveBeenCalledOnce();
     expect(store.combat?.skillDescriptions).toEqual(before.skillDescriptions);
     expect(ui.journal.value.at(-1)).toMatchObject({
-      action: 'Griffe', description: expect.stringMatching(/Une attaque.*Catalogue\.\nInflige des dégâts/),
+      action: 'Griffe', description: 'Une attaque de griffe issue du Catalogue.',
     });
   });
 

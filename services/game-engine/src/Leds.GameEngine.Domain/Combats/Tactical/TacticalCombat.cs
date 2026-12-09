@@ -28,7 +28,7 @@ public sealed partial class TacticalCombat : ICombatContext
         Guid? DelayedRiposteEnemyId = null,
         int? MaxVitalityBefore = null,
         int? MaxVitalityAfter = null,
-        int VitalityCapacityDelta = 0);
+        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -385,7 +385,8 @@ public sealed partial class TacticalCombat : ICombatContext
 
         if (ActiveInterception?.ProtectedId == combatantId)
             ActiveInterception = null;
-        if (CounterGuardProtectorId == combatantId)
+        var counterGuardExpired = CounterGuardProtectorId == combatantId;
+        if (counterGuardExpired)
             ClearCounterGuard();
 
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
@@ -431,11 +432,12 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
-            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged)
+            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
-                    nonVitalityChanged ? nonVitalityBefore : null, delayedRiposteEnemyId));
+                    nonVitalityChanged ? nonVitalityBefore : null, delayedRiposteEnemyId,
+                    CounterGuardExpired: counterGuardExpired));
         }
 
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);

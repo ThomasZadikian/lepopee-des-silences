@@ -18,6 +18,57 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed partial class SideBattleTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheMannequinSweepInterceptsOnlyTheDesignatedAllyAndRipostesOnce(bool multiTarget)
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 500, speed: 40);
+        var mina = Ally("ally", "Mina", "Support", 500, speed: 5);
+        var elise = Ally("other", "Élise", "Support", 500, speed: 4);
+        var account = Guid.NewGuid();
+        var scenario = Leds.GameEngine.Application.DevTools.DeveloperCombatTraining.Create(account, "Compte",
+            new Leds.GameEngine.Application.Players.Ports.PlayerRunSnapshotCharacter(
+                Guid.NewGuid(), "character.player.self", "Porteur",
+                new Leds.GameEngine.Application.Players.Ports.PlayerRunSnapshotCharacterStats(100, 12, 6, 0, 10, 0, 0, 85, 0), []),
+            "dummy-rupture-3", DateTimeOffset.UnixEpoch);
+        var enemy = scenario.RequireActiveTacticalCombat().Enemies.Single();
+        var sweep = enemy.Skills.Single(skill => skill.DisplayName == "Balayage");
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var battle = Make([(porteur, SideBattleRank.Front), (mina, SideBattleRank.Middle), (elise, SideBattleRank.Middle)],
+            [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation);
+        battle.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        battle.AdvanceToNextCombatant();
+        var porteurBefore = porteur.CurrentVitality; // Garde désignée gives +10 % to base stats.
+        var result = new CombatSkillEffectResolver().Resolve(battle, enemy, sweep, multiTarget ? [elise, mina] : [mina]);
+
+        mina.CurrentVitality.Should().Be(500);
+        porteur.CurrentVitality.Should().BeLessThan(porteurBefore);
+        (elise.CurrentVitality < 500).Should().Be(multiTarget);
+        result.AllyRedirects.Should().ContainSingle()
+            .Which.ProtectedId.Should().Be(mina.Id.Value);
+        result.FollowUpEvents.Should().ContainSingle(e => e.SkillKey == TacticalCombat.CounterGuardRiposteKey);
+        battle.CounterGuardProtectorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void UnspentCounterGuardExpiresAtTheStartOfThePorteursNextActivation()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, speed: 10);
+        var battle = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle)], [(enemy, SideBattleRank.Front)]);
+        battle.ArmCounterGuard(porteur.Id.Value);
+        while (battle.ActiveCombatantId != porteur.Id.Value || battle.RoundNumber == 1) battle.AdvanceToNextCombatant();
+
+        battle.CounterGuardProtectorId.Should().BeNull();
+        var evt = TacticalImpactRecorder.BuildTickEvents(battle).Should().ContainSingle().Subject;
+        evt.ActorId.Should().Be(porteur.Id.Value);
+        evt.CounterGuardExpired.Should().BeTrue();
+        evt.Impacts.Should().BeEmpty();
+    }
+
     [Fact]
     public void FirstRowTalentsPersistAndMoveRealRanksOnlyWhenDesignatedAllyIsIntercepted()
     {
@@ -86,7 +137,7 @@ public sealed partial class SideBattleTests
         focused.Incoming.Should().Be((int)Math.Round(normal.Incoming * .95m, MidpointRounding.AwayFromZero));
         focused.Counter.Should().Be((int)Math.Round(normal.Counter * 1.05m, MidpointRounding.AwayFromZero));
         focused.Incoming.Should().BeLessThan(normal.Incoming);
-        focused.Counter.Should().BeGreaterThan(normal.Counter);
+        focused.Counter.Should().BeGreaterThanOrEqualTo(normal.Counter, "le bonus de 5 % peut s’arrondir au même PV");
     }
 
     [Theory]

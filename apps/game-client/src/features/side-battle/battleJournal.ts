@@ -29,19 +29,27 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
   const name = (id: string) => journalFighterName(fighters, id);
   const target = targetId ? name(targetId) : undefined;
   const actor = name(event.actorId) ?? event.actorName;
-  const redirectText = (redirect: NonNullable<TacticalCombatEventDto['allyRedirects']>[number]) =>
-    redirect.isDamageCancelled
-      ? 'Frénésie : le coup destiné à ' + (name(redirect.protectedId) ?? 'l’allié') + ' est annulé'
-      : redirect.kind === 'CounterGuard'
-      ? `${name(redirect.protectorId) ?? 'Le Porteur'} intercepte le coup destiné à ${name(redirect.protectedId) ?? 'l’allié'}`
-      : `La Gardienne détourne le coup initialement destiné à ${name(redirect.protectedId) ?? 'l’allié'}`;
+  if (event.counterGuardExpired && !event.impacts.length)
+    return { actor, side: 'ally', action: 'Contre-garde expire sans intercepter', results: [] };
+
+  const redirectText = (redirect: NonNullable<TacticalCombatEventDto['allyRedirects']>[number]) => {
+    const protectedName = name(redirect.protectedId) ?? 'l’allié';
+    if (redirect.isDamageCancelled) return `Frénésie : le coup destiné à ${protectedName} est annulé`;
+    if (redirect.kind === 'CounterGuard')
+      return `${name(redirect.protectorId) ?? 'Le Porteur'} intercepte le coup destiné à ${protectedName}`;
+    if (redirect.kind === 'BossShield') return `Bouclier forcé : encaisse le coup à la place de ${protectedName}`;
+    return `La Gardienne détourne le coup initialement destiné à ${protectedName}`;
+  };
   return {
     actor: periodic ? 'Effet périodique' : actor,
     side: periodic ? 'neutral' : fighters.find(unit => unit.id === event.actorId)?.side ?? 'neutral',
     action: periodic ? '' : label,
     ...(event.kind === 'Skill' && description && { description }),
     target: !periodic && targetId !== event.actorId ? target : undefined,
-    results: event.kind === 'Ally' && event.allyProtectorId
+    results: event.skillKey === 'skill.porteur.counter-guard' && event.impacts.length === 0
+      ? [{ target: target && target !== actor ? target : actor,
+          effects: [{ text: 'Contre-garde préparée jusqu’au prochain tour du Porteur', tone: 'note' }] }]
+      : event.kind === 'Ally' && event.allyProtectorId
       ? [{ target: name(event.allyProtectorId) ?? 'Allié', effects: [{ text: 'Couvre la cible jusqu’à son prochain tour', tone: 'note' }] }]
       : [...event.impacts.map(impact => {
       const effects: JournalEffect[] = [];
@@ -49,6 +57,8 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       for (const redirect of event.allyRedirects ?? [])
         if (redirect.protectorId === impact.combatantId)
           add(redirectText(redirect));
+      for (const protectedId of impact.sharedProtectionFor ?? [])
+        add(`Partage des dégâts : encaisse une part du coup destiné à ${name(protectedId) ?? 'l’allié'}`);
       if (!impact.vitalityCapacityOnly && impact.vitalityDelta > 0) add(`−${impact.vitalityDelta} PV`, 'damage');
       if (!impact.vitalityCapacityOnly && impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
       if (impact.guardAbsorbed) add(`${impact.guardAbsorbed} absorbés par la garde`, 'guard');

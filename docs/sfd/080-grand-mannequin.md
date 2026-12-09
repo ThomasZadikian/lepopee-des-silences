@@ -16,7 +16,7 @@ Les valeurs ci-dessous sont les **bases**, avant bonus. L’arbre complet ajoute
 
 La Frappe de bois massive garde sa puissance **20**. Cocher **Équipe renforcée** pour comparer avec le profil à 220 PV et 19 de Défense, distinct du Porteur de départ (100 PV, 6 de Défense). Sans garde, critique ni autre effet et avec la Terreur : **49–67 PV** contre le profil renforcé et **62–84 PV** contre le profil de départ.
 
-Dans l’atelier uniquement : Coup de poing de puissance **14** ; Soin d’exercice à **20 % des PV max de la cible**, avec une activation complète de recharge. La **Frappe d’ouverture** coûte 20 mana, se recharge en trois activations complètes, et ne peut viser que le Grand mannequin à l’avant si son talent Faiblesse est actif dans l’arbre. Elle permet à l’équipe d’essai de concentrer ses dégâts pendant l’ouverture sans changer les techniques du jeu normal.
+Dans l’atelier uniquement : Coup de poing de puissance **14** ; Soin d’exercice à **20 % des PV max de la cible**, avec une activation complète de recharge.
 
 ## Arbre et combat
 

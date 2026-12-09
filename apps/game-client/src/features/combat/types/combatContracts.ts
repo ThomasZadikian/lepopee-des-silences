@@ -287,6 +287,7 @@ export type TacticalImpactDto = {
   guardAbsorbed?: number;
   guardGranted?: number;
   periodicEffect?: { name: string; sourceIds: string[] } | null;
+  sharedProtectionFor?: string[] | null;
   appliedEffects?: { key: string; name: string; kind: string }[] | null;
   /** Snapshot at the impact. An empty array explicitly removes all periodic badges. */
   periodicEffectsAfter?: CombatantStatusEffectDto[] | null;
@@ -323,6 +324,7 @@ export type TacticalCombatEventDto = {
   /** Enemy cooldowns when the choice was made, keyed by displayed option name. */
   spawnedId?: string | null;
   automatic?: boolean;
+  counterGuardExpired?: boolean;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
   /** The protected ally whose follow-up mark was consumed by this reaction. */

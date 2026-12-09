@@ -68,9 +68,9 @@ watch(expanded, open => {
           <ul v-if="entry.results.length" class="journal-results">
             <li v-for="(result, i) in entry.results" :key="i">
               <span v-if="result.cause" class="journal-cause">{{ result.cause }} · </span>
-              <span class="journal-target">{{ result.target }} :</span>
+              <span class="journal-target">{{ result.target }} : </span>
               <span v-for="(effect, j) in result.effects" :key="j" class="journal-effect" :data-tone="effect.tone">
-                {{ effect.text }}
+                <template v-if="j > 0"> · </template>{{ effect.text }}
               </span>
             </li>
           </ul>
@@ -121,7 +121,7 @@ watch(expanded, open => {
 .journal-tooltip p { margin:3px 0 0; white-space:pre-line }
 .sr-only {
   position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
-  clip-path:inset(50%); white-space:nowrap; border:0;
+  clip-path:inset(50%); white-space:nowrap; border:0; user-select:none;
 }
 .journal-event[data-side=ally] strong { color:#b2f3e7 }
 .journal-event[data-side=enemy] strong { color:#ffc3b5 }

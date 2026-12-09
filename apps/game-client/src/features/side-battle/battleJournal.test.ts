@@ -83,3 +83,27 @@ it('does not misrepresent temporary HP capacity changes as healing or damage', (
   }] }, fighters, 'Dernier rempart', 'center');
   expect(entry.results[0]?.effects).toEqual([{ text: 'Effet : Dernier rempart', tone: 'note' }]);
 });
+
+it('labels the blow that was shared while keeping the original target in the heading', () => {
+  const entry = journalEvent({ ...sample, impacts: [
+    { combatantId: 'center', vitalityDelta: 1, defeated: true, missed: false },
+    { combatantId: 'zone', vitalityDelta: 6, defeated: false, missed: false, sharedProtectionFor: ['center'] },
+  ] }, fighters, 'Frappe de bois', 'center');
+  expect(entry.target).toBe('Veilleur 1');
+  expect(entry.results[1]?.effects).toEqual([
+    { text: 'Partage des dégâts : encaisse une part du coup destiné à Veilleur 1', tone: 'note' },
+    { text: '−6 PV', tone: 'damage' },
+  ]);
+});
+
+it('does not attribute the boss shield to the Gardienne', () => {
+  const entry = journalEvent({ ...sample, allyRedirects: [{ protectedId: 'center', protectorId: 'zone', kind: 'BossShield' }] },
+    fighters, 'Griffe', 'center');
+  expect(entry.results[0]?.effects[0]?.text).toBe('Bouclier forcé : encaisse le coup à la place de Veilleur 1');
+});
+
+it('dedicates a journal line to Contre-garde expiring unused', () => {
+  const entry = journalEvent({ ...sample, kind: 'Tick', actorId: 'center', counterGuardExpired: true, impacts: [] },
+    fighters, '');
+  expect(entry).toMatchObject({ actor: 'Veilleur 1', action: 'Contre-garde expire sans intercepter', results: [] });
+});

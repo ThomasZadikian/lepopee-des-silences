@@ -845,13 +845,13 @@ onBeforeUnmount(() => {
           </span>
           <span v-if="live.activeCounterGuard?.value === fighter.id && fighter.hp" class="ally-ward"
             :title="live.activeCounterGuardTarget?.value
-              ? 'Le Porteur interceptera le premier coup physique monocible contre l’allié désigné.'
-              : 'Le Porteur interceptera le premier coup physique monocible qui touchera un autre allié.'">
+              ? 'Le Porteur protège l’allié désigné d’un coup physique admissible jusqu’à son prochain tour.'
+              : 'Le Porteur interceptera un coup physique admissible destiné à un autre allié.'">
             ◈ Contre-garde prête
           </span>
           <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.guardDesignatedBy"
             class="designated-protection-label" label="Garde désignée" :edge="tooltipSide(fighter.id)"
-            detail="Le Porteur intercepte le prochain coup physique monocible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
+            detail="Le Porteur intercepte le prochain coup physique admissible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
           <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
             class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
             detail="Ne bloque pas les dégâts. Dès l’action suivante et jusqu’à la fin du round suivant l’interception, le Porteur riposte à 50 % des dégâts normaux au premier ennemi vivant dont les dégâts retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé." />

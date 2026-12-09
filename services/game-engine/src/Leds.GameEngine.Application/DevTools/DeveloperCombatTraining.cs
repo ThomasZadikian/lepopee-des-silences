@@ -117,7 +117,7 @@ public static class DeveloperCombatTraining
         var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
         var basicSkills = CreateBasicSkills(reinforced ? 28 : frenzyScenario
             || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8,
-            calibration: setup is not null || dummy is not null || bossScenario, bossScenario: bossScenario);
+            calibration: setup is not null || dummy is not null || bossScenario);
         // Keep a player opening for the training menus even against the fastest
         // level-seven Mannequin. Its own initiative and effective speed still scale.
         var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
@@ -191,7 +191,7 @@ public static class DeveloperCombatTraining
 
     public static TacticalCombatEventDto? Opening(TacticalCombat combat) => DeveloperBossTraining.Opening(combat);
 
-    private static CombatantSkill[] CreateBasicSkills(int guardPower, bool calibration, bool bossScenario)
+    private static CombatantSkill[] CreateBasicSkills(int guardPower, bool calibration)
     {
         var skills = new List<CombatantSkill>
         {
@@ -203,10 +203,6 @@ public static class DeveloperCombatTraining
             skills.Add(CombatantSkill.Create(TacticalCombat.TrainingReferenceHeal, "Soin d’exercice",
                 "Heal", "SingleAlly", "Heal", 0, 0, basePower: 20, basePowerIsPercentOfMaxVitality: true,
                 cooldown: 1, category: "Magic", tags: ["visual:magic"], emotionalRegister: "Neutral"));
-        if (bossScenario)
-            skills.Add(CombatantSkill.Create(TacticalCombat.TrainingOpeningStrike, "Frappe d’ouverture",
-                "Damage", "SingleEnemy", "Damage", 20, 0, basePower: 78, tacticalRange: 4,
-                cooldown: 3, category: "Physical", tags: ["ranged", "visual:hammer"], emotionalRegister: "Neutral"));
         return skills.ToArray();
     }
 

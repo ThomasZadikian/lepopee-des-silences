@@ -178,29 +178,24 @@ public sealed class DeveloperBossTrainingTests
         before.TryWeakenTrainingBoss(boss, 35).Should().BeNull();
     }
 
-    [Fact]
-    public void CalibratedBossPartyCanBreakTheOpeningWithUpToThreeActualAttacks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BossTrainingStartsAndReloadsWithOnlyTheStandardExerciseSkills(bool configured)
     {
-        var battle = Open().RequireActiveTacticalCombat();
-        var boss = battle.TrainingBoss!;
-        var skills = battle.Allies.Select(ally => (Ally: ally,
-            Skill: ally.Skills.Single(skill => skill.Key == "skill.training.calibration.opening"))).ToArray();
-        foreach (var (ally, skill) in skills)
-            SideBattleTargeting.LegalCenters(battle, ally, skill).Should().BeEmpty();
+        var setup = configured
+            ? new DeveloperTrainingSetup([new("boss", 7, "Epic")])
+            : null;
+        var run = Open(setup: setup);
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
 
-        battle.AdvanceTrainingBoss();
-        battle.AdvanceTrainingBoss();
-        boss.ApplyDamage(boss.Guard);
-        var resolver = new CombatSkillEffectResolver();
-        foreach (var (ally, skill) in skills)
+        foreach (var active in new[] { run, reloaded })
         {
-            if (boss.IsStunned) break;
-            ally.ApplyEquipmentCombatModifiers(100, 0, 0); // Keep the result independent of misses.
-            SideBattleTargeting.LegalCenters(battle, ally, skill).Should().Equal(boss);
-            resolver.Resolve(battle, ally, skill, [boss]);
+            var combat = TacticalCombatRuntimeDto.FromDomain(active.RequireActiveTacticalCombat());
+            foreach (var ally in combat.Allies)
+                ally.Combatant.Skills.Select(skill => skill.Key).Should().BeEquivalentTo(
+                    new[] { "skill.basic.strike", "skill.basic.guard", TacticalCombat.TrainingReferenceHeal });
         }
-        boss.IsStunned.Should().BeTrue();
-        battle.RankOf(boss).Should().Be(SideBattleRank.Back);
     }
 
     [Fact]
@@ -252,8 +247,10 @@ public sealed class DeveloperBossTrainingTests
             .TalentStatBonusPercent.Should().Be(bonus);
     }
 
-    private static Run Open(CombatTalentProgression? bossTalents = null) => DeveloperCombatTraining.Create(Guid.NewGuid(), "Compte", new PlayerRunSnapshotCharacter(
-        Guid.NewGuid(), "character.player.self", "Porteur",
-        new PlayerRunSnapshotCharacterStats(200, 99, 99, 0, 99, 99, 99, 0, 0), []),
-        "grand-mannequin", DateTimeOffset.UnixEpoch, bossTalents);
+    private static Run Open(CombatTalentProgression? bossTalents = null, DeveloperTrainingSetup? setup = null) =>
+        DeveloperCombatTraining.Create(Guid.NewGuid(), "Compte", new PlayerRunSnapshotCharacter(
+            Guid.NewGuid(), "character.player.self", "Porteur",
+            new PlayerRunSnapshotCharacterStats(200, 99, 99, 0, 99, 99, 99, 0, 0), []),
+            setup is null ? "grand-mannequin" : DeveloperCombatTraining.ConfigurationScenario,
+            DateTimeOffset.UnixEpoch, bossTalents, setup);
 }

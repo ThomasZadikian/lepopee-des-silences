@@ -71,7 +71,13 @@ public static class TacticalImpactRecorder
             : logEntries
                 .Where(e => EffectivenessLogTypes.ContainsKey(e.Type))
                 .SelectMany(e => e.TargetIds.Select(id => (id, effectiveness: EffectivenessLogTypes[e.Type])))
-                .ToDictionary(x => x.id, x => x.effectiveness);
+                .GroupBy(x => x.id)
+                .ToDictionary(group => group.Key, group => group.First().effectiveness);
+
+        // A damage share is not a redirect: the original target still gets hit.
+        var sharesByProtector = logEntries?.Where(entry => entry.Type == "SharedProtection" && entry.TargetIds.Count == 2)
+            .GroupBy(entry => entry.TargetIds.Last())
+            .ToDictionary(group => group.Key, group => group.Select(entry => entry.TargetIds.First()).Distinct().ToArray());
 
         var impacts = new List<TacticalImpactDto>();
 
@@ -126,7 +132,8 @@ public static class TacticalImpactRecorder
                 NonVitalityEffectsBefore: nonVitalityChanged ? ProjectNonVitality(snapshot.NonVitality, combat!) : null,
                 MaxVitalityBefore: maxChanged ? snapshot.MaxVitality : null,
                 MaxVitalityAfter: maxChanged ? target.MaxVitality : null,
-                VitalityCapacityOnly: maxChanged && !newlyDefeated));
+                VitalityCapacityOnly: maxChanged && !newlyDefeated,
+                SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId)));
         }
 
         return impacts;
@@ -204,8 +211,9 @@ public static class TacticalImpactRecorder
                 }
             }
 
-            if (impacts.Length > 0)
-                events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts));
+            if (impacts.Length > 0 || activation.CounterGuardExpired)
+                events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts)
+                    with { CounterGuardExpired = activation.CounterGuardExpired });
             if (combat.TakeActivationDelayedRiposte(activation) is { } enemyId
                 && combat.Enemies.FirstOrDefault(enemy => enemy.Id.Value == enemyId) is { } attacker
                 && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker, activation.CombatantId) is { } riposte)
