@@ -52,6 +52,8 @@ type Announcement = {
   skillKey?: string | null;
   targetId?: string;
   options: string[];
+  availableOptions?: string[];
+  optionCooldowns?: TacticalCombatEventDto['optionCooldowns'];
   cursor?: number;
 };
 
@@ -274,6 +276,10 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
           .map(skill => [skill.key, skill.emotionalRegister])),
         spellRegistersByName: Object.fromEntries(entity.skills
           .map(skill => [skill.displayName, skill.key === 'skill.basic.strike' ? entity.effectiveAttackRegister : skill.emotionalRegister])),
+        enemyTalentSkillNames: entity.enemyTalents
+          ? [...entity.skills].sort((a, b) => Number(a.isUltimate) - Number(b.isUltimate))
+            .map(skill => skill.displayName)
+          : undefined,
         periodicEffects: periodicEffects(entity.statusEffects),
         otherEffects: otherEffects(entity.statusEffects),
       };
@@ -600,16 +606,18 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick';
-        const options = event.kind === 'Skill'
-          ? [...[...new Set((event.options ?? []).filter(option => option && option !== label))].slice(0, 2), label]
+        const alternatives = event.kind === 'Skill'
+          ? [...new Set((event.options ?? []).filter(option => option && option !== label))]
           : [];
+        const options = event.kind === 'Skill' ? [...alternatives.slice(0, 2), label] : [];
+        const availableOptions = event.kind === 'Skill' ? [...alternatives, label] : undefined;
         const selectedIndex = options.length ? options.length - 1 : undefined;
         if (enemyActing) {
           replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
           const category = event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
           const cue = (phase: EnemyPhase, cursor?: number, announcedTarget?: string) => {
-            enemyPreview.value = { actorId: actor.id, label, phase, category, options, cursor,
-              targetId: announcedTarget, skillKey: event.skillKey };
+            enemyPreview.value = { actorId: actor.id, label, phase, category, options, availableOptions, cursor,
+              targetId: announcedTarget, skillKey: event.skillKey, optionCooldowns: event.optionCooldowns };
           };
 
           if (options.length) {

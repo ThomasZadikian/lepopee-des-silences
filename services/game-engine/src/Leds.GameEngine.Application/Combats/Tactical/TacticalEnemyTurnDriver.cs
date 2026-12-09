@@ -136,6 +136,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             }
             return log;
         }
+        var optionCooldowns = ProjectOptionCooldowns(combat, actor);
         // Guard and durable effects (including caster buffs or reflected damage) must
         // travel with this cast, not surface together when its whole turn queue settles.
         var observed = combat.Allies.Concat(combat.Enemies).ToArray();
@@ -176,7 +177,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects,
-            visual: TacticalActionVisual.ForSkill(action.Skill)));
+            visual: TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns });
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(
@@ -190,6 +191,19 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         log.AddRange(resolution.LogEntries);
 
         return log;
+    }
+
+    private static IReadOnlyDictionary<string, EnemySkillCooldownDto>? ProjectOptionCooldowns(
+        TacticalCombat combat, Combatant actor)
+    {
+        if (combat.CooldownsOf(actor.Id.Value).Count == 0) return null;
+        var active = actor.Skills.GroupBy(skill => skill.DisplayName, StringComparer.Ordinal)
+            .Select(group => (Name: group.Key, Cooldown: group.Select(skill =>
+                new EnemySkillCooldownDto(combat.RemainingCooldown(actor.Id.Value, skill.Key), skill.Cooldown))
+                .OrderBy(cooldown => cooldown.Remaining).First()))
+            .Where(option => option.Cooldown.Remaining > 0)
+            .ToDictionary(option => option.Name, option => option.Cooldown, StringComparer.Ordinal);
+        return active.Count == 0 ? null : active;
     }
 
     /// <summary>
@@ -238,13 +252,12 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             .Cast<EnemySkillPlan>()
             .ToList();
 
-        var utility = ChooseBestUtilityPlan(combat, actor, offensivePlans.Count > 0);
-        options = [.. offensivePlans
+        var utilityPlans = RankUtilityPlans(combat, actor, offensivePlans.Count > 0);
+        options = [.. offensivePlans.Concat(utilityPlans)
             .Select(plan => plan.Skill.DisplayName)
-            .Concat(utility is null ? [] : [utility.Skill.DisplayName])
             .Distinct(StringComparer.Ordinal)];
-        if (utility is not null)
-            return utility;
+        if (utilityPlans.Count > 0)
+            return utilityPlans[0];
 
         return offensivePlans
             .OrderByDescending(p => SkillPriority(combat, actor, p.Skill))
@@ -348,9 +361,9 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     }
 
     /// <summary>
-    /// Choisit la meilleure compétence utilitaire en fonction du contexte (O-009).
+    /// Énumère les options utilitaires pertinentes, dans le même ordre de priorité (O-009).
     /// </summary>
-    private EnemySkillPlan? ChooseBestUtilityPlan(
+    private IReadOnlyList<EnemySkillPlan> RankUtilityPlans(
         TacticalCombat combat,
         Combatant actor,
         bool hasOffensiveSkills)
@@ -371,35 +384,28 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             .OrderBy(e => e.CurrentVitality / (double)e.MaxVitality)
             .ThenBy(e => e.Id.Value)
             .ToList();
-        var healingPlan = utilitySkills
-            .Where(s => s.SkillType == "Heal" || s.EffectType == "Heal")
-            .SelectMany(s => wounded.Select(target => BuildPlan(combat, actor, s, target)))
-            .FirstOrDefault(p => p is not null);
-        if (healingPlan is not null)
-            return healingPlan;
+        var exposed = allies.Where(e => e.Guard == 0).OrderBy(e => e.Id.Value).ToList();
 
-        var exposed = allies
-            .Where(e => e.Guard == 0)
-            .OrderBy(e => e.Guard)
-            .ThenBy(e => e.Id.Value)
-            .ToList();
-        var guardPlan = utilitySkills
-            .Where(IsGuard)
-            .SelectMany(s => exposed.Select(target => BuildPlan(combat, actor, s, target)))
-            .FirstOrDefault(p => p is not null);
-        if (guardPlan is not null)
-            return guardPlan;
+        IEnumerable<EnemySkillPlan> PlansFor(IEnumerable<CombatantSkill> skills, IReadOnlyList<Combatant> candidates) =>
+            skills.Select(skill => candidates.Select(target => BuildPlan(combat, actor, skill, target))
+                    .FirstOrDefault(plan => plan is not null))
+                .OfType<EnemySkillPlan>();
+
+        var preferred = PlansFor(utilitySkills.Where(s => s.SkillType == "Heal" || s.EffectType == "Heal"), wounded)
+            .Concat(PlansFor(utilitySkills.Where(IsGuard), exposed))
+            .ToArray();
+        if (preferred.Length > 0)
+            return preferred;
 
         if (hasOffensiveSkills || combat.RankOf(actor) != SideBattleRank.Front)
-            return null;
+            return [];
 
         return utilitySkills
             .Select(s => BuildPlan(combat, actor, s, actor))
-            .Where(p => p is not null)
-            .Cast<EnemySkillPlan>()
+            .OfType<EnemySkillPlan>()
             .OrderByDescending(p => p.Skill.BasePower)
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
-            .FirstOrDefault();
+            .ToArray();
     }
 
     private static bool CanUseSkillUnderLaws(

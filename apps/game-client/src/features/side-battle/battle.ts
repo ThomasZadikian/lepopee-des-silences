@@ -30,6 +30,8 @@ export type Fighter = {
   attackRegister?: EmotionalRegisterCode;
   spellRegisters?: Readonly<Record<string, EmotionalRegisterCode>>;
   spellRegistersByName?: Readonly<Record<string, EmotionalRegisterCode>>;
+  /** Learned techniques of a unit with a declared enemy talent build. */
+  enemyTalentSkillNames?: readonly string[];
   periodicEffects?: readonly CombatantStatusEffectDto[];
   otherEffects?: readonly CombatantStatusEffectDto[];
 };

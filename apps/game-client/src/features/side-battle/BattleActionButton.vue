@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import type { LiveCommand } from './liveBattle';
 
@@ -7,22 +8,13 @@ const props = defineProps<{ command: LiveCommand; busy: boolean; selected: boole
 const registers = useEmotionalRegisterCatalog();
 const register = computed(() => registers.definitionOf(props.command.register));
 const emit = defineEmits<{ choose: [command: LiveCommand] }>();
-const recharge = computed(() => {
-  const cooldown = props.command.cooldown;
-  if (!cooldown || cooldown.remaining <= 0) return null;
-  const { remaining, total } = cooldown;
-  return {
-    remaining,
-    label: `Recharge : ${remaining} ${remaining === 1 ? 'tour restant' : 'tours restants'}`,
-    track: `${100 * remaining / Math.max(remaining, total)}%`,
-  };
-});
+const recharging = computed(() => (props.command.cooldown?.remaining ?? 0) > 0);
 </script>
 
 <template>
-  <div class="command-row" :data-cooling-down="recharge ? 'true' : undefined"
+  <div class="command-row" :data-cooling-down="recharging ? 'true' : undefined"
     :title="command.unavailableReason ?? command.description">
-    <button type="button" :disabled="command.disabled || busy || !!recharge"
+    <button type="button" :disabled="command.disabled || busy || recharging"
       :aria-expanded="command.needsTarget || command.key === 'move' ? selected : undefined"
       :data-action-key="command.key" :data-spell-register="register?.code"
       :style="{ '--spell-tint': register?.color }" @click="emit('choose', command)">
@@ -34,11 +26,7 @@ const recharge = computed(() => {
         <span v-if="register" class="command-register"><span aria-hidden="true">{{ register.glyph }}</span> {{ register.displayName }}</span>
         <span v-if="command.spellKind" class="command-register">{{ command.spellKind }}</span>
       </span>
-      <span v-if="recharge" class="recharge" :style="{ '--cooldown-track': recharge.track }"
-        :title="recharge.label">
-        <b aria-hidden="true">{{ recharge.remaining }}</b>
-        <span class="visually-hidden">{{ recharge.label }}</span>
-      </span>
+      <BattleSkillCooldown v-if="recharging && command.cooldown" :cooldown="command.cooldown" />
     </button>
   </div>
 </template>
@@ -57,8 +45,4 @@ const recharge = computed(() => {
 
 .command-row button:disabled { cursor:default; opacity:.72 }
 .command-row[data-cooling-down] button:disabled { background:#182d3e; border-color:#849ba580; opacity:1; color:#d5e0e5 }
-.recharge { flex:none; position:relative; isolation:isolate; display:grid; place-items:center; width:24px; height:24px; border-radius:50%;
-  background:conic-gradient(#efcb89 var(--cooldown-track),#91a6b63d 0); color:#ffe4a8; font:850 12px/1 system-ui;
-  font-variant-numeric:tabular-nums }
-.recharge::before { content:""; position:absolute; inset:2px; z-index:-1; border-radius:50%; background:#152538 }
 </style>

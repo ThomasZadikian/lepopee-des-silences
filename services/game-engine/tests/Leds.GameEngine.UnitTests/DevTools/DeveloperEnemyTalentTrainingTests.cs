@@ -50,6 +50,41 @@ public sealed class DeveloperEnemyTalentTrainingTests
     }
 
     [Fact]
+    public void UnprotectedDummyShowsBothGuardsWhileStillChoosingItsFinalTalent()
+    {
+        var combat = Open("dummy-deni-7").RequireActiveTacticalCombat();
+        combat.AdvanceToNextCombatant();
+        var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        var action = result.Events.Single(evt => evt.SkillKey == "skill.training.dummy.spring");
+        action.Options.Should().BeEquivalentTo(["Frappe de bois", "Arc-bouté", "Sursaut mécanique"]);
+    }
+
+    [Fact]
+    public void EnemyMenuCooldownIsMeasuredBeforeEachActionAndTicksOnTheEnemyTurn()
+    {
+        var combat = Open("dummy-deni-7").RequireActiveTacticalCombat();
+        var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), []);
+        var dummy = combat.Enemies.Single();
+        combat.AdvanceToNextCombatant();
+        var opening = driver.PlayWhileEnemyHasInitiative(combat).Events
+            .Single(evt => evt.SkillKey == "skill.training.dummy.spring");
+        opening.OptionCooldowns.Should().BeNull();
+        combat.RemainingCooldown(dummy.Id.Value, "skill.training.dummy.spring").Should().Be(3);
+
+        for (var expected = 2; expected >= 1; expected--)
+        {
+            for (var i = 0; i < combat.Allies.Count; i++) combat.AdvanceToNextCombatant();
+            var attack = driver.PlayWhileEnemyHasInitiative(combat).Events
+                .Single(evt => evt.SkillKey == "skill.training.dummy.strike");
+            attack.OptionCooldowns!["Sursaut mécanique"].Remaining.Should().Be(expected);
+            attack.OptionCooldowns!["Sursaut mécanique"].Total.Should().Be(3);
+            attack.OptionCooldowns.Should().NotContainKey("Arc-bouté");
+        }
+    }
+
+    [Fact]
     public void GuardedDummyAttacksInsteadOfRecastingGuard()
     {
         var combat = Open("dummy-deni-7").RequireActiveTacticalCombat();
@@ -60,7 +95,8 @@ public sealed class DeveloperEnemyTalentTrainingTests
         var result = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), [])
             .PlayWhileEnemyHasInitiative(combat);
 
-        result.Events.Should().Contain(evt => evt.SkillKey == "skill.training.dummy.strike");
+        result.Events.Single(evt => evt.SkillKey == "skill.training.dummy.strike")
+            .Options.Should().Equal("Frappe de bois");
         result.Events.Should().NotContain(evt => evt.SkillKey == "skill.training.dummy.brace"
             || evt.SkillKey == "skill.training.dummy.spring");
         dummy.Guard.Should().Be(1);

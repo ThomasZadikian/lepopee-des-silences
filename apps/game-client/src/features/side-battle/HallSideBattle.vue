@@ -9,6 +9,7 @@ import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
 import BattleActionButton from './BattleActionButton.vue';
+import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
@@ -100,6 +101,18 @@ const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
 const registers = useEmotionalRegisterCatalog();
 const chosenRegister = computed(() => registers.definitionOf(selectedLive.value?.register));
+const enemyMenuRows = computed(() => {
+  const cue = announcement.value;
+  if (!cue?.options.length) return [];
+  const roster = battle.value.fighters.find(fighter => fighter.id === cue.actorId)?.enemyTalentSkillNames;
+  const labels = [...new Set([...(roster ?? []), ...cue.options, ...Object.keys(cue.optionCooldowns ?? {})])];
+  const available = new Set(cue.availableOptions ?? cue.options);
+  const selected = cue.cursor === undefined ? undefined : cue.options[cue.cursor];
+  return labels.map(label => ({
+    label, unavailable: !available.has(label), highlighted: label === selected,
+    cooldown: available.has(label) ? undefined : cue.optionCooldowns?.[label],
+  }));
+});
 function enemyOptionRegister(option: string) {
   return registers.definitionOf(actor.value?.spellRegistersByName?.[option]);
 }
@@ -772,15 +785,20 @@ onBeforeUnmount(() => {
           <p class="enemy-category" :class="{ 'category-active': announcement.phase === 'menu' }">
             <span aria-hidden="true">›</span> {{ announcement.category }}
           </p>
-          <ul v-if="announcement.options.length && announcement.phase !== 'menu'" class="enemy-options" :aria-label="`Options : ${actor.name}`">
-            <li v-for="(option, index) in announcement.options" :key="option"
-              :class="{ scanning: announcement.phase === 'browse' && announcement.cursor === index,
-                locked: announcement.phase !== 'browse' && announcement.cursor === index }"
-              :aria-current="announcement.cursor === index ? 'true' : undefined"
-              :data-spell-register="enemyOptionRegister(option)?.code" :style="{ '--spell-tint': enemyOptionRegister(option)?.color }"
-              :title="enemyOptionRegister(option)?.displayName">
-              <span v-if="enemyOptionRegister(option)" aria-hidden="true">{{ enemyOptionRegister(option)?.glyph }}</span>
-              <span v-if="announcement.cursor === index" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option }}
+          <ul v-if="enemyMenuRows.length && announcement.phase !== 'menu'" class="enemy-options" :aria-label="`Options : ${actor.name}`">
+            <li v-for="option in enemyMenuRows" :key="option.label"
+              :class="{ scanning: announcement.phase === 'browse' && option.highlighted,
+                locked: announcement.phase !== 'browse' && option.highlighted, 'enemy-option-unavailable': option.unavailable }"
+              :aria-current="option.highlighted ? 'true' : undefined"
+              :aria-disabled="option.unavailable ? 'true' : undefined"
+              :data-spell-register="enemyOptionRegister(option.label)?.code" :style="{ '--spell-tint': enemyOptionRegister(option.label)?.color }"
+              :title="enemyOptionRegister(option.label)?.displayName">
+              <span class="enemy-option-text">
+                <span v-if="enemyOptionRegister(option.label)" aria-hidden="true">{{ enemyOptionRegister(option.label)?.glyph }}</span>
+                <span v-if="option.highlighted" aria-hidden="true">{{ announcement.phase === 'browse' ? '›' : '✓' }}</span>{{ option.label }}
+                <small v-if="option.unavailable && !option.cooldown">Indisponible ce tour</small>
+              </span>
+              <BattleSkillCooldown v-if="option.cooldown" :cooldown="option.cooldown" />
             </li>
           </ul>
           <div class="enemy-choice" aria-live="polite">
@@ -1093,7 +1111,11 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .enemy-category.category-active { color:#291a21; background:#ffd39e; border-radius:4px }
 .enemy-live-menu .enemy-options { margin-left:6px }
 .enemy-options li { border:1px solid #89778165; color:#ebd1c9; font-size:12px; box-sizing:border-box }
-.enemy-options li>span { margin-right:6px; opacity:.8 }
+.enemy-options .enemy-option-unavailable { color:#b0a5ae; border-color:#89778145 }
+.enemy-option-unavailable small { display:block; font-size:9px; color:#b0a5ae }
+.enemy-options li { display:flex; align-items:center; justify-content:space-between; gap:4px }
+.enemy-option-text { min-width:0; overflow-wrap:anywhere }
+.enemy-option-text > span { margin-right:6px; opacity:.8 }
 .enemy-options .scanning { border-color:#f7a495; background:#623747; color:#fff4dd }
 .enemy-options .locked { border-color:#ffd785; background:#6d4348; color:#fff0c2; font-weight:800 }
 .enemy-choice { margin:7px 2px 0; color:#ffe4b2; font-size:11px; min-height:2em }

@@ -18,7 +18,7 @@ Le niveau apparaît sur le cadre de combat, à côté du rang. Hors sélection d
 | Rupture | Frappe de bois gagne en puissance. Balayage est une technique distincte qui vise le rang le plus peuplé et réduit la Défense après Fêlure. | Frappe physique renforcée sur un rang. |
 | Déni | Arc-bouté accorde une garde plus élevée et un bonus de Défense ; sa recharge diminue. | Donne 18 points de garde et 4 points de Défense. |
 
-Au niveau 7, les trois branches disposent de trois sorts : Frappe de bois, la technique de branche et Sursaut mécanique. L’IA choisit parmi les techniques réellement disponibles, sans reposer une garde qui ne toucherait que des alliés encore protégés. Les anciens combats du Mannequin doivent être relancés pour tester ce montage. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
+Au niveau 7, les trois branches disposent de trois sorts : Frappe de bois, la technique de branche et Sursaut mécanique. Le menu de sélection du Mannequin présente toutes ses techniques apprises et grise celles qui ne sont pas disponibles ce tour. Les sorts en recharge portent leur nombre de tours restants au moment du choix. L’IA choisit parmi les techniques réellement disponibles, sans reposer une garde qui ne toucherait que des alliés encore protégés. Les anciens combats du Mannequin doivent être relancés pour tester ce montage. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
 
 ## Suite prévue, non implémentée
 

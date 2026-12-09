@@ -56,6 +56,8 @@ public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> 
 
 public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
 
+public sealed record EnemySkillCooldownDto(int Remaining, int Total);
+
 /// <summary>An authoritative action or periodic effect, replayed by the client in order.</summary>
 public sealed record TacticalCombatEventDto(
     string Kind,
@@ -77,7 +79,10 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Visual = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Guid? DelayedRiposteProtectedId = null)
+    Guid? DelayedRiposteProtectedId = null,
+    // Snapshot while the enemy is choosing, not after its chosen action starts a new cooldown.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, EnemySkillCooldownDto>? OptionCooldowns = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

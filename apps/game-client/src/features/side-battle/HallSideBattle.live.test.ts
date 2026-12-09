@@ -351,6 +351,33 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('shows every learned Mannequin skill but only highlights playable options', async () => {
+    const {view, battle, enemyPreview} = liveSetup();
+    battle.value = { ...battle.value, cursor: 1, fighters: battle.value.fighters.map(fighter => fighter.id === front
+      ? { ...fighter, enemyTalentSkillNames: ['Frappe de bois', 'Arc-bouté', 'Sursaut mécanique'] }
+      : fighter) };
+    enemyPreview.value = { actorId: front, label: 'Sursaut mécanique', category: 'Compétences',
+      options: ['Frappe de bois', 'Sursaut mécanique'], phase: 'locked', cursor: 1 };
+    await flushPromises();
+
+    const rows = () => view.findAll('.enemy-options li');
+    expect(rows()).toHaveLength(3);
+    expect(rows()[1]!.text()).toContain('Arc-bouté');
+    expect(rows()[1]!.attributes('aria-disabled')).toBe('true');
+    expect(view.get('.enemy-options .locked').text()).toContain('Sursaut mécanique');
+
+    enemyPreview.value = { ...enemyPreview.value, phase: 'browse', options: ['Frappe de bois'], cursor: 0,
+      optionCooldowns: { 'Sursaut mécanique': { remaining: 2, total: 3 } } };
+    await flushPromises();
+    expect(rows()).toHaveLength(3);
+    expect(view.findAll('.enemy-options [aria-disabled=true]')).toHaveLength(2);
+    expect(view.get('.enemy-options .scanning').text()).toContain('Frappe de bois');
+    expect(rows()[1]!.text()).toContain('Indisponible ce tour');
+    expect(rows()[2]!.get('.recharge').attributes('title')).toBe('Recharge : 2 tours restants');
+    expect(rows()[2]!.text()).not.toContain('Indisponible ce tour');
+    view.unmount();
+  });
+
   it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
     const {view, battle, enemyPreview, terminal} = liveSetup();
     battle.value = { ...battle.value, cursor: 1 };

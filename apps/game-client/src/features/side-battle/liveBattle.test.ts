@@ -72,6 +72,22 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the Mannequin’s full learned repertoire on the frame before any enemy choice', () => {
+    const snapshot = state();
+    const dummy = snapshot.enemies[0]!.combatant;
+    dummy.enemyTalents = { level: 7, branchName: 'Déni', branchRank: 5, branchSize: 5, talents: [] };
+    dummy.skills = [
+      { ...attack, key: 'dummy.spring', displayName: 'Sursaut mécanique', isUltimate: true },
+      { ...attack, key: 'dummy.strike', displayName: 'Frappe de bois' },
+      { ...attack, key: 'dummy.brace', displayName: 'Arc-bouté' },
+    ];
+    snapshot.enemies[1]!.combatant.skills = [surge];
+    const frame = openingSnapshot({ before: snapshot, after: snapshot, events: [] });
+    expect(frame.fighters.find(fighter => fighter.id === 'e1')?.enemyTalentSkillNames)
+      .toEqual(['Frappe de bois', 'Arc-bouté', 'Sursaut mécanique']);
+    expect(frame.fighters.find(fighter => fighter.id === 'e2')?.enemyTalentSkillNames).toBeUndefined();
+  });
+
   it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {
     const snapshot = state();
     snapshot.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };
@@ -770,7 +786,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.enemyPreview.value?.phase).toBe('menu');
     await vi.advanceTimersByTimeAsync(600);
     expect(ui.enemyPreview.value).toMatchObject({
-      options: ['Rugissement', 'Morsure', 'Griffe'], cursor: 0, phase: 'browse',
+      options: ['Rugissement', 'Morsure', 'Griffe'], availableOptions: ['Rugissement', 'Morsure', 'Griffe'], cursor: 0, phase: 'browse',
     });
     expect(ui.enemyPreview.value?.targetId).toBeUndefined();
     await vi.advanceTimersByTimeAsync(650);

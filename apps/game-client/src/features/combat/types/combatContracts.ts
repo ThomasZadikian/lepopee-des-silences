@@ -314,6 +314,8 @@ export type TacticalCombatEventDto = {
   rank?: SideCombatRank | null;
   targetId?: string | null;
   options?: string[] | null;
+  /** Enemy cooldowns when the choice was made, keyed by displayed option name. */
+  optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
   /** The protected ally whose follow-up mark was consumed by this reaction. */
   delayedRiposteProtectedId?: string | null;
