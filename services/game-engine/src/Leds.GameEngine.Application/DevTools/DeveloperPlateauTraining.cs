@@ -31,9 +31,9 @@ public static class DeveloperPlateauTraining
     };
 
     private static readonly EnemyTalentEntry Innate = new("Service rapide",
-        "Jet physique à distance, 16 de puissance, 8 mana, sans recharge. Vise un héros adverse de n’importe quel rang.", "Innate");
+        "Frappe physique à distance sur un héros de n’importe quel rang. Puissance : 16. 8 mana. Sans recharge.", "Innate");
     private static readonly EnemyTalentEntry Final = new("Grand service",
-        "Jet à distance de puissance 22. Ricoche à 55 % sur le héros vivant aux PV les plus bas d’un rang adjacent. 18 mana ; recharge de 4 tours.", "Final");
+        "Frappe physique à distance, puissance 22. Ricochet à 55 % des dégâts sur un héros d’un rang adjacent, en priorité celui aux PV les plus bas. 18 mana. Recharge : 4 tours.", "Final");
 
     private static readonly IReadOnlyDictionary<string, (string Name, EnemyTalentEntry[] Ranks)> Branches =
         new Dictionary<string, (string, EnemyTalentEntry[])>(StringComparer.Ordinal)
@@ -46,7 +46,7 @@ public static class DeveloperPlateauTraining
                 Node("Angle de service", "Après un déplacement, son prochain Service gagne 20 % de dégâts sur une cible au Milieu ou à l’Arrière. Ne se cumule pas.")
             ]),
             ["casse"] = (TacticalCombat.PlateauBreakerBranch, [
-                Node("Bord ferré", "Service retire jusqu’à 5 points de garde avant l’impact sur une touche réussie."),
+                Node("Bord ferré", "Si Service rapide touche, retire jusqu’à 5 garde avant d’appliquer les dégâts."),
                 Node("Garde fendue", "Service applique Exposé s’il brise la garde : +10 % de dégâts physiques subis jusqu’à la fin de la prochaine activation de la cible."),
                 Node("Faille exploitée", "Service inflige 15 % de dégâts en plus à une cible déjà Exposée."),
                 Node("Revers de plateau", "Frappe de mêlée de puissance 20. Retire jusqu’à 6 points de garde ; Exposé si elle est brisée. 12 mana ; recharge de 2 tours."),
@@ -54,8 +54,8 @@ public static class DeveloperPlateauTraining
             ]),
             ["interrompu"] = (TacticalCombat.PlateauDelayBranch, [
                 Node("Retard de service", "Service réussi réduit la vitesse de 10 % pendant 2 activations de la cible."),
-                Node("Soin contrarié", "Retard réduit aussi de 15 % ses soins prodigués, pas ses soins reçus."),
-                Node("Économie de geste", "Toucher une cible déjà sous Retard avec Service rend 4 mana par lancer. Retard est rafraîchi, sans cumul."),
+                Node("Soin contrarié", "Retard réduit aussi de 15 % les soins prodigués par la cible."),
+                Node("Économie de geste", "Si Service rapide touche une cible déjà sous Retard, le Porteur de Plateau récupère 4 mana. Retard se renouvelle sans cumul."),
                 Node("Plateau renversé", "Jet de puissance 12 sur un rang adverse. Les cibles touchées reçoivent Retard. 12 mana ; recharge de 3 tours."),
                 Node("Retard collectif", "Si Plateau renversé touche deux cibles ou plus, il réduit leur vitesse de 15 % au lieu de 10 %.")
             ])

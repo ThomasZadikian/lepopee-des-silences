@@ -134,7 +134,7 @@ describe('DeveloperIslandPage', () => {
     await help.trigger('click');
     expect(help.attributes('aria-expanded')).toBe('true');
     expect(description.isVisible()).toBe(true);
-    expect(description.text()).toContain('il gagne 10 % de sa vitesse de base et subit 5 % de dégâts en moins');
+    expect(description.text()).toContain('+10 % de vitesse de base et −5 % de dégâts subis');
     expect(wrapper.get('[data-talent-node=talent-elan]').attributes('aria-pressed')).toBe('false');
     expect(wrapper.get('[data-talent-preset=none]').attributes('aria-pressed')).toBe('true');
     expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
@@ -189,9 +189,9 @@ describe('DeveloperIslandPage', () => {
   });
 
   it.each([
-    ['talent-hyper-attentif', ['talent-interposition', 'talent-elan', 'talent-bond'], 'gagne 10 points d’évasion'],
-    ['talent-garde-collective', ['talent-designation', 'talent-riposte-differee', 'talent-double-riposte'], 'pendant ses deux prochaines activations'],
-    ['talent-garde-solidaire', ['talent-repli', 'talent-protection-arriere', 'talent-partage'], '25 % de dégâts en moins sur les coups suivants'],
+    ['talent-hyper-attentif', ['talent-interposition', 'talent-elan', 'talent-bond'], '+10 points d’évasion'],
+    ['talent-garde-collective', ['talent-designation', 'talent-riposte-differee', 'talent-double-riposte'], 'pendant leurs 2 prochaines activations'],
+    ['talent-garde-solidaire', ['talent-repli', 'talent-protection-arriere', 'talent-partage'], '−25 % de dégâts subis pour ses 2 prochaines activations'],
   ] as const)('starts rank four talent %s with only its own branch and accurate help', async (scenario, prerequisites, rule) => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;
@@ -211,9 +211,9 @@ describe('DeveloperIslandPage', () => {
   });
 
   it.each([
-    ['talent-bond-rang', ['talent-interposition', 'talent-elan', 'talent-bond', 'talent-hyper-attentif'], 'tous les ennemis vivants de ce rang'],
+    ['talent-bond-rang', ['talent-interposition', 'talent-elan', 'talent-bond', 'talent-hyper-attentif'], 'chaque ennemi vivant de ce rang'],
     ['talent-rafale', ['talent-designation', 'talent-riposte-differee', 'talent-double-riposte', 'talent-garde-collective'], '75 % des dégâts maximaux hors critique'],
-    ['talent-dernier-rempart', ['talent-repli', 'talent-protection-arriere', 'talent-partage', 'talent-garde-solidaire'], 'Dure cinq tours du Porteur'],
+    ['talent-dernier-rempart', ['talent-repli', 'talent-protection-arriere', 'talent-partage', 'talent-garde-solidaire'], 'Pendant 5 tours du Porteur'],
   ] as const)('starts rank five talent %s with only its own branch and accurate help', async (scenario, prerequisites, rule) => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;

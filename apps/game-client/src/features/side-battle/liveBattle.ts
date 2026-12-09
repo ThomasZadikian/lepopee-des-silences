@@ -16,7 +16,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionDuration, motionContactMs } from './poses';
 import { entranceHighlight, presentationDuration } from './battleEntrance';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
@@ -75,8 +75,6 @@ const counterGuardKey = 'skill.porteur.counter-guard';
 const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
 const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
 const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
-const delayedRiposteDescription = 'Après l’interception, dès l’action suivante et jusqu’à la fin du round suivant, le Porteur riposte à 50 % au premier ennemi vivant dont les dégâts directs ou périodiques retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé.';
-const counterGuardDescription = 'Intercepte un coup physique monocible jusqu’à ton prochain tour. Balayage du mannequin : intercepte le coup destiné à un seul allié, sans protéger le reste du rang. Riposte seulement au corps à corps si tu restes debout.';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>

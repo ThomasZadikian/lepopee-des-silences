@@ -7,7 +7,7 @@ public static class HallWatcherProfile
     public static CampaignEnemyProfile Create() => new()
     {
         EnemyKey = TacticalCombat.WatcherKey, MaxVitality = 90, InitialRank = SideBattleRank.Front,
-        Innate = new("Regard protecteur", "Partage 25 % des dégâts de l’allié ciblé pendant 3 tours. Rafraîchit la durée des marques et DoT du Veilleur à chaque réapplication.",
+        Innate = new("Regard protecteur", "Le Veilleur encaisse 25 % des dégâts qui auraient retiré des PV à l’allié ciblé, pendant 3 tours. Réappliquer ses marques et brûlures renouvelle leur durée. 15 mana. Recharge : 1 tour.",
             [TacticalCombat.WatcherWard, TacticalCombat.WatcherAttack]),
         Bands = [new(0, 5, 1, 7)],
         Branches =
@@ -16,7 +16,7 @@ public static class HallWatcherProfile
             [
                 new("Regard bienveillant", "Regard protecteur soigne également 5 % des PV maximum de l’allié ciblé."),
                 new("Colère de la Vigie", "Quand un allié non protégé subit des dégâts, le Veilleur gagne +2 % de dégâts infligés, cumulable jusqu’à la fin du combat."),
-                new("Veille obscure", "Si le Veilleur subit des dégâts en protégeant un allié, il éteint les bougies du Hall et réduit la précision des deux camps de 10 %."),
+                new("Veille obscure", "Si le Veilleur subit des dégâts pendant qu’il protège un allié, les bougies s’éteignent : −10 points de précision pour les deux camps."),
                 new("Veille éternelle", "Subit +50 % de dégâts pendant 2 tours. S’il meurt sous cet effet, ses alliés subissent 15 % de dégâts en moins jusqu’à la fin du combat.",
                     [TacticalCombat.WatcherVigil], [TacticalCombat.WatcherAttack]),
                 new("Dernière vigie", "Pendant Veille éternelle, Regard protecteur transfère 50 % des dégâts au lieu de 25 %. Le malus s’applique à la part du Veilleur."),
@@ -31,9 +31,9 @@ public static class HallWatcherProfile
             ], Final()),
             new("Clairvoyance",
             [
-                new("Bouclier réflecteur", "Regard protecteur place un bouclier consommé au premier coup reçu ; il renvoie 5 % des dégâts encaissés."),
+                new("Bouclier réflecteur", "Regard protecteur pose un bouclier de 3 tours. Au premier coup direct qui retire des PV ou de la garde, il renvoie 5 % des dégâts encaissés, puis disparaît."),
                 new("Reflet réparateur", "Consommer le bouclier soigne tous les alliés vivants pour 1 % de leurs PV maximum."),
-                new("Regard clairvoyant", "Révèle un ennemi : dégâts subis +4 %, vitesse −10 % pendant 3 tours.",
+                new("Regard clairvoyant", "Sur un ennemi pendant 3 tours : +4 % de dégâts subis et −10 % de vitesse.",
                     [TacticalCombat.WatcherSight], [TacticalCombat.WatcherAttack]),
                 new("À la lumière", "Regard clairvoyant attire immédiatement la cible au premier rang."),
                 new("Reflet accusateur", "Le bouclier renvoie 15 % au lieu de 5 % si l’attaquant est sous Regard clairvoyant."),
@@ -42,6 +42,6 @@ public static class HallWatcherProfile
     };
 
     private static CampaignEnemyTalent Final() => new("Lanterne du Veilleur",
-        "Une flamme bleue inflige des dégâts magiques de Déni et brûle pendant 5 tours à hauteur de 10 % des dégâts de l’impact par tour.",
+        "Inflige des dégâts magiques de Déni. Si la cible survit et perd des PV, elle brûle pendant 5 tours : 10 % des PV retirés à l’impact par tour (minimum 1). 20 mana. Recharge : 4 tours.",
         [TacticalCombat.WatcherLantern]);
 }

@@ -12,11 +12,14 @@ export const unleashedEffectKey = 'talent.porteur.dechaine';
 export const lastBastionEffectKey = 'talent.porteur.dernier-rempart';
 export const frenzyEffectKey = 'talent.porteur.frenesie';
 
+export const counterGuardDescription = 'Dépense une action. Jusqu’au prochain tour du Porteur, il encaisse à la place d’un autre allié le premier coup physique direct monocible. Il riposte si le coup est au corps à corps et qu’il survit. Balayage du mannequin : seul l’allié intercepté est protégé.';
+export const delayedRiposteDescription = 'Ne bloque pas les dégâts. Après l’interception, de l’action suivante à la fin du round suivant, la première perte de PV ou absorption par la garde de l’allié protégé déclenche une riposte à 50 % des dégâts normaux contre l’ennemi vivant responsable (dégâts directs, périodiques ou renvoyés). Étourdissement, silence ou immobilisation empêchent la riposte.';
+
 export const porteurAdvancedSkillDetails: Readonly<Record<string, string>> = {
-  [rankWideBondSkillKey]: 'Technique distincte de l’attaque de base : depuis n’importe quel rang allié, choisis un ennemi vivant sur n’importe quel rang. Bond touche tous les ennemis vivants de ce rang à 75 % des dégâts normaux par cible. Le Porteur reprend sa place et devient Exposé et Hyper attentif.',
-  [rafaleSkillKey]: 'Frappe jusqu’à trois fois rapidement le même ennemi au corps à corps. Chaque coup utilise 75 % des dégâts maximaux hors critique, puis applique la touche, le critique, les affinités et la garde. Le Porteur gagne une application de Déchaîné par utilisation : +2 % de dégâts infligés et +2 % de vitesse de base par application, jusqu’à cinq applications. Toute application renouvelle la durée de deux tours. Recharge : 1 tour.',
-  [lastBastionSkillKey]: 'Le Porteur gagne +25 % de PV maximum et augmente ses PV actuels du même montant à la première application. Il gagne aussi +25 % à ses défenses physique et magique de base et subit 20 % de dégâts en moins. Dure cinq tours du Porteur. Relancer le sort renouvelle la durée sans octroyer de PV supplémentaires.',
-  [frenzySkillKey]: 'Pendant deux tours du Porteur, il inflige 25 % de dégâts en plus et subit 12,5 % de dégâts en plus. Pendant Frénésie, Contre-garde annule entièrement le coup intercepté et sa riposte immédiate inflige le double de ses dégâts habituels. Les conditions d’interception et de riposte sont inchangées. Recharge : 5 tours.',
+  [rankWideBondSkillKey]: 'Cible un rang adverse depuis n’importe quel rang. Inflige à chaque ennemi vivant de ce rang 75 % des dégâts normaux. Le Porteur reprend son rang : jusqu’à la fin de sa prochaine activation, il subit +10 % de dégâts physiques et gagne +10 points d’évasion.',
+  [rafaleSkillKey]: 'Frappe jusqu’à trois fois la même cible au corps à corps. Chaque frappe part de 75 % des dégâts maximaux hors critique. À chaque utilisation, Déchaîné donne +2 % de dégâts infligés et +2 % de vitesse de base, jusqu’à 5 cumuls. Renouvelle la durée de 2 tours. Recharge : 1 tour.',
+  [lastBastionSkillKey]: 'Pendant 5 tours du Porteur : +25 % de PV max, +25 % aux défenses physique et magique de base, −20 % de dégâts subis. À la première application, les PV actuels augmentent du même montant que les PV max. Relancer prolonge l’effet sans ajouter de PV actuels.',
+  [frenzySkillKey]: 'Pendant 2 tours du Porteur : +25 % de dégâts infligés et +12,5 % de dégâts subis. Contre-garde annule entièrement le coup intercepté et double les dégâts de sa riposte immédiate. Recharge : 5 tours.',
 };
 
 const endOfActivationStatusKeys = new Set([

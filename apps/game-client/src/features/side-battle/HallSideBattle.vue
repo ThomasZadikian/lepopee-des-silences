@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId,
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
-import { collectiveGuardEffectKey, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, delayedRiposteDescription, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -909,7 +909,7 @@ onBeforeUnmount(() => {
             detail="Le Porteur intercepte le prochain coup physique admissible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
           <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
             class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
-            detail="Ne bloque pas les dégâts. Dès l’action suivante et jusqu’à la fin du round suivant l’interception, le Porteur riposte à 50 % des dégâts normaux au premier ennemi vivant dont les dégâts retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé." />
+            :detail="delayedRiposteDescription" />
           <BattleConditionStrip v-if="fighter.hp && frameConditions[fighter.id]?.length"
             :effects="frameConditions[fighter.id]!" :side="tooltipSide(fighter.id)" />
           </template>

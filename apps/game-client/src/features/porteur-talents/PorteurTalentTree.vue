@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue';
 import EmotionalTypeBadge from '../combat/components/EmotionalTypeBadge.vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
-import { frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
+import { counterGuardDescription, delayedRiposteDescription, frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}`>;
 const model = defineModel<TalentPreset | null>({ required: true });
@@ -11,47 +11,47 @@ defineProps<{ disabled: boolean }>();
 const firstRow = [
   { id: 'talent-interposition', name: 'Interposition', tone: 'amber', register: 'effroi', hint: 'Rejoindre le rang',
     path: 'M6 17 12 7l6 10M12 7v14M8 11l4-4 4 4',
-    detail: 'Lorsqu’il intercepte une attaque avec Contre-garde, le Porteur se place sur le rang qu’occupait l’allié protégé avant l’attaque.' },
+    detail: 'À l’interception, le Porteur prend le rang initial de l’allié protégé.' },
   { id: 'talent-designation', name: 'Garde désignée', tone: 'mint', register: 'rupture', hint: 'Protéger l’allié choisi',
     path: 'M12 3 19 6v5c0 5-7 9-7 9s-7-4-7-9V6l7-3ZM12 8v7m-3-3.5h6',
-    detail: 'Choisis un autre allié vivant en lançant Contre-garde. Seules les attaques contre lui peuvent être interceptées. Le Porteur subit 5 % de dégâts en moins sur le coup intercepté et sa riposte inflige 5 % de dégâts en plus.' },
+    detail: 'Contre-garde ne protège que l’allié vivant choisi. Le Porteur subit −5 % de dégâts sur le coup intercepté et inflige +5 % sur sa riposte.' },
   { id: 'talent-repli', name: 'Repli couvert', tone: 'violet', register: 'deni', hint: 'Faire reculer l’allié',
     path: 'M6 5l6 5 6-5M6 10l6 5 6-5M6 15l6 5 6-5',
-    detail: 'Après le coup intercepté par Contre-garde, l’allié protégé recule d’un rang sans dépenser son action. S’il est déjà au rang Arrière, il y reste.' },
+    detail: 'Après l’interception, l’allié protégé recule d’un rang sans dépenser d’action, sauf s’il est déjà à l’Arrière.' },
 ] as const;
 
 const secondRow = [
   { id: 'talent-elan', name: 'Déplacement défensif', tone: 'amber', hint: '+10 % vitesse · −5 % dégâts subis',
     prerequisite: 'talent-interposition', path: 'm2 14 6-7m0 7 6-7m-1 0h8v8m0-8-9 10',
-    detail: 'Quand le Porteur change de rang, avec ou sans Contre-garde, il gagne 10 % de sa vitesse de base et subit 5 % de dégâts en moins jusqu’à la fin de son prochain tour. Un nouveau changement de rang renouvelle la durée sans cumuler les bonus.' },
+    detail: 'Après tout changement de rang : +10 % de vitesse de base et −5 % de dégâts subis jusqu’à la fin du prochain tour du Porteur. La durée se renouvelle sans cumul.' },
   { id: 'talent-riposte-differee', name: 'Riposte différée', tone: 'mint', hint: 'Riposte à 50 % dès le prochain tour',
     prerequisite: 'talent-designation', path: 'M5 10a7 7 0 1 1 1 7M5 5v5h5m2-3v5l3 2',
-    detail: 'Dès la prochaine action après l’interception, et jusqu’à la fin du round suivant, la première perte de PV ou absorption de dégâts par la garde de cet allié déclenche une riposte à 50 % des dégâts normaux. Les dégâts directs et périodiques d’un ennemi vivant comptent, même si la garde absorbe tout. Une esquive ou une immunité qui annule tous les dégâts ne déclenche rien. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé.' },
+    detail: delayedRiposteDescription },
   { id: 'talent-protection-arriere', name: 'Protection arrière', tone: 'violet', hint: '−10 % dégâts subis derrière le Porteur',
     prerequisite: 'talent-repli', path: 'M12 3l7 3v5c0 5-7 9-7 9s-7-4-7-9V6l7-3Zm-3 8h6m-5 3h4',
-    detail: 'Tant que le Porteur est vivant, tous les alliés vivants placés sur un rang strictement derrière lui subissent 10 % de dégâts en moins. Les alliés sur son rang ou devant lui ne sont pas protégés.' },
+    detail: 'Les alliés vivants situés derrière le Porteur subissent −10 % de dégâts tant qu’il est vivant.' },
 ] as const;
 const thirdRow = [
   { id: 'talent-bond', name: 'Bond', tone: 'amber', hint: 'Attaque hors de portée à 75 %',
     prerequisite: 'talent-elan', path: 'M3 19C7 8 12 4 20 9m-5-3 5 3-3 5M3 19h6',
-    detail: 'Lorsqu’il est au Milieu ou à l’Arrière, le Porteur peut utiliser son attaque de base de mêlée contre un ennemi hors de sa portée normale. Il bondit jusqu’à lui, lui inflige 75 % des dégâts normaux, puis reprend son rang. Après le bond, Exposé augmente de 10 % les dégâts physiques directs et périodiques qu’il subit jusqu’à la fin de son prochain tour.' },
+    detail: 'Depuis le Milieu ou l’Arrière, l’attaque de base peut toucher un ennemi hors de portée à 75 % des dégâts normaux. Le Porteur reprend son rang et subit +10 % de dégâts physiques directs et périodiques jusqu’à la fin de son prochain tour.' },
   { id: 'talent-double-riposte', name: 'Double riposte', tone: 'mint', hint: 'Un coup de plus à 25 %',
     prerequisite: 'talent-riposte-differee', path: 'M4 13l7-7m-2 0h2v3M10 19l9-9m-3 0h3v3',
-    detail: 'Après une riposte de Contre-garde, immédiate ou différée, le Porteur frappe une deuxième fois le même ennemi. Ce coup inflige 25 % des dégâts d’une riposte normale. Il ne se déclenche pas si l’ennemi est déjà K.O. et ne peut pas produire une autre riposte.' },
+    detail: 'Après une riposte immédiate ou différée, frappe la même cible à 25 % des dégâts d’une riposte normale si elle est encore en vie. Ce coup ne déclenche pas d’autre riposte.' },
   { id: 'talent-partage', name: 'Partage des dégâts', tone: 'violet', hint: '75 % allié · 15 % Porteur · 10 % annulés',
     prerequisite: 'talent-protection-arriere', path: 'M12 3v6m0 0-7 6m7-6 7 6M5 15v5m14-5v5M3 18l2 2 2-2m10 0 2 2 2-2',
-    detail: 'Lorsqu’un allié sous Protection arrière subit des dégâts physiques directs, il en reçoit 75 %, le Porteur en reçoit 15 % et les 10 % restants sont annulés. Cette répartition remplace la réduction habituelle de Protection arrière pour ce coup. Les autres dégâts conservent la réduction de 10 %.' },
+    detail: 'Dégâts physiques directs sur un allié sous Protection arrière : 75 % pour l’allié, 15 % pour le Porteur, 10 % annulés. Cette répartition remplace la réduction habituelle pour ce coup.' },
 ] as const;
 const fourthRow = [
   { id: 'talent-hyper-attentif', name: 'Hyper attentif', tone: 'amber', hint: '+10 points d’évasion après Bond',
     prerequisite: 'talent-bond', path: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z',
-    detail: 'Après Bond, le Porteur gagne 10 points d’évasion jusqu’à la fin de sa prochaine activation. Ce bonus dure aussi longtemps qu’Exposé, sans annuler ses 10 % de dégâts physiques subis en plus.' },
+    detail: 'Tant qu’il est Exposé après Bond, le Porteur gagne +10 points d’évasion. Le malus d’Exposé reste actif.' },
   { id: 'talent-garde-collective', name: 'Garde collective', tone: 'mint', hint: 'Protection arrière pour tout le groupe',
     prerequisite: 'talent-double-riposte', path: 'M12 3 17 6v5c0 3-5 5-5 5s-5-2-5-5V6l5-3ZM2 9v5c0 2 2 4 5 5m15-10v5c0 2-2 4-5 5m-8-8 2 2 4-4',
-    detail: 'Quand Riposte différée se déclenche, tous les membres vivants du groupe, Porteur compris, bénéficient de Protection arrière quel que soit leur rang. Chaque bénéficiaire subit 10 % de dégâts en moins pendant ses deux prochaines activations. La réduction ne se cumule pas avec celle de Protection arrière liée au rang.' },
+    detail: 'Quand Riposte différée se déclenche, tous les alliés vivants, Porteur compris, subissent −10 % de dégâts pendant leurs 2 prochaines activations. Pas de cumul avec Protection arrière liée au rang.' },
   { id: 'talent-garde-solidaire', name: 'Garde solidaire', tone: 'violet', hint: '−25 % de dégâts au Porteur',
     prerequisite: 'talent-partage', path: 'M12 3 20 7v5c0 4-8 9-8 9s-8-5-8-9V7l8-4ZM8 10h8m-4-4v12m-5-3 5 3 5-3',
-    detail: 'Si le Porteur reçoit des dégâts alors qu’au moins deux autres alliés sont sous Protection arrière, il subit 25 % de dégâts en moins sur les coups suivants, pendant ses deux prochaines activations. Les dégâts absorbés par sa garde peuvent déclencher ce bonus. Le coup qui le déclenche n’est pas réduit par ce bonus. Un nouveau déclenchement renouvelle la durée sans cumuler la réduction.' },
+    detail: 'Si au moins 2 autres alliés ont Protection arrière, un coup encaissé ou absorbé par la garde du Porteur lui donne −25 % de dégâts subis pour ses 2 prochaines activations. Le coup déclencheur n’est pas réduit. La durée se renouvelle sans cumul.' },
 ] as const;
 const fifthRow = [
   { id: 'talent-bond-rang', name: 'Bond de rang', tone: 'amber', hint: 'Technique de zone · Tous les rangs',
@@ -70,7 +70,7 @@ const capstone = {
   path: 'M12 2c1 5 6 7 6 12 0 4-2 7-6 7s-7-2-7-6c0-3 2-5 4-7 0 3 1 4 2 4 3-2 3-6 1-10Z',
   detail: porteurAdvancedSkillDetails[frenzySkillKey],
 } as const;
-const innateDetail = 'Dépense une action pour intercepter, jusqu’au prochain tour du Porteur, le premier coup physique direct et monocible qui touche un autre allié. Le Balayage du mannequin fait exception : un seul allié est protégé, le reste du rang reste touché. Le Porteur encaisse à sa place et riposte si le coup est au corps à corps et qu’il reste debout.';
+const innateDetail = counterGuardDescription;
 const rows = [firstRow, secondRow, thirdRow, fourthRow, fifthRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
@@ -149,7 +149,7 @@ async function toggleDetail(id: DetailId) {
         </div>
         <span class="root-title">Contre-garde</span>
         <span class="root-kind">Protection réactive · Sort inné</span>
-        <p v-show="openDetail === 'root'" :id="detailId('root')" class="node-detail root-detail">{{ innateDetail }} Ce talent inné est gratuit et n’ajoute pas de bonus de caractéristiques.</p>
+        <p v-show="openDetail === 'root'" :id="detailId('root')" class="node-detail root-detail">{{ innateDetail }}</p>
       </div>
       <div v-for="(row, index) in rows" :key="index" class="constellation" :class="{ 'constellation-next': index > 0 }"
         role="group" :aria-label="`Talents de la ligne ${index + 1}`">
@@ -169,7 +169,7 @@ async function toggleDetail(id: DetailId) {
           <button type="button" class="node-help" :aria-label="`Description : ${talent.name}`"
             :aria-controls="detailId(talent.id)" :aria-expanded="openDetail === talent.id" :data-talent-help="talent.id"
             @click="toggleDetail(talent.id)">?</button>
-          <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }} Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
+          <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }} +10 % aux caractéristiques de base.</p>
         </div>
       </div>
       <div class="capstone" role="group" aria-label="Talent final commun">
@@ -188,7 +188,7 @@ async function toggleDetail(id: DetailId) {
           <button type="button" class="node-help" :aria-label="'Description : ' + capstone.name"
             :aria-controls="detailId(capstone.id)" :aria-expanded="openDetail === capstone.id" :data-talent-help="capstone.id"
             @click="toggleDetail(capstone.id)">?</button>
-          <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }} Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
+          <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }} +10 % aux caractéristiques de base.</p>
         </div>
       </div>
     </div>

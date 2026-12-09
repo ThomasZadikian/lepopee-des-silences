@@ -36,11 +36,11 @@ internal static class DeveloperBossTraining
     private static readonly EnemyTalentDto[] TalentNodes =
     [
             new("Aura menaçante", "+10 % aux attributs de combat des autres mannequins tant que le boss est debout.", "Innate"),
-            new("Montée en force", "Après une attaque : avance d’un rang, +2 % aux Attaques et −2 % aux Défenses. Cumulable.", "Branch"),
+            new("Montée en force", "Après une attaque hors du rang Avant, avance d’un rang. +2 % aux attaques et −2 % aux défenses physiques et magiques de base par avancée. Cumulable.", "Branch"),
             new("Balayage de bois", "Depuis l’avant, frappe le rang de sa cible et revient à l’arrière. Annule les cumuls de Montée en force.", "Branch"),
             new("Secousse du retour", "Après le recul du Balayage, chaque unité debout des deux camps perd 2 % de ses PV maximum, garde ignorée.", "Branch"),
-            new("Bouclier forcé", "À l’arrière, saisit un mannequin pour encaisser le coup à sa place. Celui-ci subit 150 % des dégâts du coup.", "Branch"),
-            new("Faiblesse", "À chaque passage à l’avant, cumule les dégâts réellement retirés à ses PV. Dès 15 % de ses PV max, il est repoussé à l’arrière. Il subit +15 % de dégâts et passe ses deux tours suivants. Ses alliés infligent +5 % de dégâts.", "Branch"),
+            new("Bouclier forcé", "À l’Arrière, redirige une attaque directe vers un autre mannequin vivant s’il y en a un. Celui-ci subit 150 % des dégâts du coup.", "Branch"),
+            new("Faiblesse", "À l’Avant, dès que les pertes de PV cumulées atteignent 15 % des PV max, recule à l’Arrière. Pendant 2 tours, le boss ne peut pas agir et subit +15 % de dégâts. Ses alliés gagnent +5 % de dégâts infligés.", "Branch"),
             new("Terreur", "L’aura augmente de 4 % les dégâts subis par tous les héros.", "Final"),
     ];
 

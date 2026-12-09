@@ -22,28 +22,28 @@ internal static class DeveloperEnemyTalentTraining
     private const int ReinforcedCreakPower = CreakPower + 3;
     private const int EffroiFinalPower = ReferenceStrikePower + 10;
     private const int RuptureFinalPower = ReferenceStrikePower + 14;
-    private static readonly EnemyTalentDto Innate = new("Frappe de bois", $"Attaque physique innée du Mannequin, de puissance {ReferenceStrikePower}.", "Innate");
+    private static readonly EnemyTalentDto Innate = new("Frappe de bois", $"Frappe physique monocible au corps à corps. Puissance : {ReferenceStrikePower}.", "Innate");
     private static readonly IReadOnlyDictionary<string, (string Name, EnemyTalentDto[] Talents)> Branches =
         new Dictionary<string, (string, EnemyTalentDto[])>(StringComparer.Ordinal)
         {
             ["effroi"] = ("Effroi", [
-                Node("Grincement", "Débloque une attaque magique qui enlève 2 points d’Attaque."),
-                Node("Hésitation", "Grincement enlève également 2 points de Vitesse. Le Mannequin préfère une cible qui ne subit pas déjà tous ses malus."),
+                Node("Grincement", "Grincement inflige des dégâts magiques et réduit l’Attaque de la cible de 2 points pendant 2 tours."),
+                Node("Hésitation", "Grincement réduit aussi la Vitesse de 2 points pendant 2 tours. Le Mannequin privilégie une cible qui n’a pas déjà tous ses malus."),
                 Node("Crispation", "Grincement enlève 4 points d’Attaque au lieu de 2."),
                 Node("Résonance", $"La puissance de base de Grincement passe de {CreakPower} à {ReinforcedCreakPower}."),
                 Node("Écho de rang", "Grincement atteint tout le rang ciblé."),
             ]),
             ["rupture"] = ("Rupture", [
                 Node("Traverse solide", $"La puissance de base de Frappe de bois passe de {ReferenceStrikePower} à {ReinforcedStrikePower}."),
-                Node("Balayage", "Débloque Balayage : frappe un rang et préfère le rang le plus peuplé."),
-                Node("Fêlure", "Balayage enlève 2 points de Défense."),
+                Node("Balayage", "Balayage inflige des dégâts physiques sur le rang ciblé. Le Mannequin privilégie le rang le plus peuplé."),
+                Node("Fêlure", "Balayage réduit la Défense des cibles touchées de 2 points pendant 2 tours."),
                 Node("Élan du ressort", $"La puissance de base de Balayage passe de {SweepPower} à {ReinforcedSweepPower}."),
                 Node("Brèche", "Balayage enlève 4 points de Défense au lieu de 2."),
             ]),
             ["deni"] = ("Déni", [
-                Node("Arc-bouté", "Débloque une Garde qui accorde 6 points de garde."),
+                Node("Arc-bouté", "Arc-bouté confère 6 garde au Mannequin. Recharge : 2 tours."),
                 Node("Contrefort", "Arc-bouté accorde 10 points de garde au lieu de 6."),
-                Node("Renfort", "Arc-bouté ajoute 2 points de Défense."),
+                Node("Renfort", "Arc-bouté donne aussi +2 points de Défense pendant 2 tours."),
                 Node("Planches doublées", "Arc-bouté ajoute 4 points de Défense au lieu de 2."),
                 Node("Ressort court", "La recharge d’Arc-bouté passe de 2 tours à 1."),
             ]),
@@ -72,9 +72,9 @@ internal static class DeveloperEnemyTalentTraining
 
     private static EnemyTalentDto FinalTalent(string branch) => new("Sursaut mécanique", branch switch
     {
-        "effroi" => "Onde magique sur le rang ciblé et les rangs ennemis voisins ; réduit leur Vitesse.",
-        "rupture" => "Frappe physique renforcée qui atteint tout le rang visé.",
-        _ => "Donne 18 points de garde et 4 points de Défense au Mannequin.",
+        "effroi" => "Inflige des dégâts magiques sur le rang ciblé et les rangs adjacents. −3 points de Vitesse pendant 2 tours. Recharge : 3 tours.",
+        "rupture" => "Inflige des dégâts physiques à tout le rang ciblé. Puissance : 30. Recharge : 3 tours.",
+        _ => "Confère 18 garde et +4 points de Défense pendant 2 tours. Recharge : 3 tours.",
     }, "Final");
 
     public static EnemyTalentTreeDto? Describe(Combatant enemy)
