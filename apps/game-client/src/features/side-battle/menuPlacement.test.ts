@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeActionMenu, placeActionMenuBranch } from './menuPlacement';
+import { placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn } from './menuPlacement';
 
 const actor = { left: 320, right: 370, top: 355, bottom: 420 };
 const area = { left: 12, right: 980, top: 110, bottom: 670 };
@@ -9,6 +9,17 @@ describe('ancrage du menu de combat', () => {
   it('places the menu against the active fighter and opens toward its opponent', () => {
     expect(placeActionMenu(actor, area, size, [], false)).toMatchObject({ left: 380, top: 345, align: 'right' });
     expect(placeActionMenu(actor, area, size, [], true)).toMatchObject({ left: 120, top: 345, align: 'left' });
+  });
+
+  it('keeps the active menu off the initiative column when there is room beside it', () => {
+    const allyAtBack = { left: 230, right: 285, top: 245, bottom: 335 };
+    const initiativeEdge = 95;
+    expect(placeActionMenu(allyAtBack, area, size, [], true).left).toBeLessThan(initiativeEdge);
+    const safeArea = reserveInitiativeColumn(area, initiativeEdge, size.width);
+    const placement = placeActionMenu(allyAtBack, safeArea, size, [], true);
+    expect(placement.left).toBeGreaterThan(initiativeEdge);
+    expect(placement.left + size.width).toBeLessThanOrEqual(area.right);
+    expect(reserveInitiativeColumn({ ...area, right: 290 }, initiativeEdge, size.width).left).toBe(area.left);
   });
 
   it('tries the other side when a nearby fighter would be covered', () => {

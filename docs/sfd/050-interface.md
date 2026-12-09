@@ -18,7 +18,7 @@
 
 ## Repères dans l’arène
 
-- L’initiative est une colonne fine à gauche du décor, derrière le reste de l’interface. Les portraits sont cadrés dans les silhouettes procédurales, avec le nom au-dessus et un contour doré pour l’unité active. Les unités absentes de l’initiative du moteur n’occupent pas de place dans la colonne.
+- L’initiative est une colonne fine à gauche du décor, derrière le reste de l’interface. Les portraits sont cadrés dans les silhouettes procédurales, avec le nom au-dessus et un contour doré pour l’unité active. Les unités absentes de l’initiative du moteur n’occupent pas de place dans la colonne. Sur une fenêtre assez large, le menu d’action garde la colonne libre, y compris au tour d’un allié à l’arrière.
 - Le journal de combat est en bas à droite. À côté du nom de la carte, **Menu** est fermé à l’ouverture et contient **Session**, **DevTools** (si autorisé) et **Animations**. Les commandes propres à la salle restent séparées.
 - Si le niveau est renseigné, son badge déborde du coin supérieur droit du cadre. Un boss de rareté épique porte le badge **Épique** au coin supérieur gauche ; son explication est accessible au survol ou au focus.
 

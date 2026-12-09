@@ -130,6 +130,22 @@ describe('formation du combat de profil', () => {
     expect(fighterPosition(after, after[3]!).z).toBe(fighterPosition(lineup, far).z);
   });
 
+  it('keeps low-level boss escorts away from the bottom of the arena without scaling down their models', () => {
+    const boss = { ...watcher, figure: 'grand-mannequin', isBoss: true, slot: 0 };
+    const closeEscort = { ...fighters[5]!, figure: 'training-dummy', level: 1, slot: 1 };
+    const farEscort = { ...closeEscort, id: 'far', slot: 2 };
+    const lineup = [...fighters.filter(f => f.side === 'ally'), boss, closeEscort, farEscort];
+    const position = fighterPosition(lineup, closeEscort);
+    expect(position.z).toBeLessThan(5.2);
+    expect(position.scale).toBe(fighterPosition([closeEscort], closeEscort).scale);
+    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const points = projectFormation(lineup, aspect);
+      expect(points[closeEscort.id]!.feet).toBeLessThan(84);
+      expect(points[farEscort.id]!.feet).toBeLessThan(points[boss.id]!.feet);
+      expect(points[boss.id]!.feet).toBeLessThan(points[closeEscort.id]!.feet);
+    }
+  });
+
   it('fits a full level-seven formation and aligns its hit areas and depth lanes with Three.js', () => {
     const lineup = fighters.map(fighter => ({
       ...fighter, rank: 'back' as const,

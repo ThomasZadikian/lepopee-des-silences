@@ -3,6 +3,13 @@ export type Rect = { left: number; top: number; right: number; bottom: number };
 const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
   * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+/** On desktop the action deck should never hide the active initiative list. */
+export function reserveInitiativeColumn(area: Rect, railRight: number, panelWidth: number): Rect {
+  const reservedLeft = railRight + 10;
+  return reservedLeft > area.left && reservedLeft + panelWidth <= area.right
+    ? { ...area, left: reservedLeft } : area;
+}
+
 export function placeActionMenu(
   actor: Rect, area: Rect, size: { width: number; height: number },
   obstacles: Rect[], preferLeft: boolean,

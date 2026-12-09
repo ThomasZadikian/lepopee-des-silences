@@ -17,7 +17,7 @@ import { asSvgPath, profileDesigns } from './figureProfiles';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { motionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
-import { placeActionMenu, placeActionMenuBranch, type Rect } from './menuPlacement';
+import { placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
@@ -264,11 +264,13 @@ function positionMenu() {
   if (!root || !panel || !active || !point || !panel.offsetWidth) return;
   const viewport = root.getBoundingClientRect();
   const header = root.querySelector('.top')?.getBoundingClientRect();
-  const bounds = {
+  const rail = root.querySelector('.initiative-rail')?.getBoundingClientRect();
+  const bounds = reserveInitiativeColumn({
     left: 12, right: viewport.width - 12,
     top: (header?.bottom ?? viewport.top + 96) - viewport.top + 10,
     bottom: viewport.height - 12,
-  };
+  }, rail ? rail.right - viewport.left : 0, Math.max(panel.offsetWidth,
+    submenuBar.value?.offsetWidth ?? 0, targetBar.value?.offsetWidth ?? 0));
   function sprite(anchor: NonNullable<typeof point>): Rect {
     const x = anchor.x * viewport.width / 100;
     const half = Math.max(20, (anchor.width ?? 6) * viewport.width / 200);
@@ -947,7 +949,7 @@ onBeforeUnmount(() => {
   .verdict-enter-from { opacity:1; transform:none; }
 }
 .stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0;
-  background:linear-gradient(180deg,#071d30b0 0,transparent 23% 70%,#09243ba0 87%,#071c2a 100%) }
+  background:linear-gradient(180deg,#071d30b0 0,transparent 23% 80%,#09243b60 93%,#071c2ab0 100%) }
 .canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }
 .canvas :deep(canvas) { width:100%; height:100%; display:block }
 /* The rail is behind the fighter cards, targets, menus and journal. */
@@ -1178,7 +1180,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .turn-buttons button,.targets button,.enemy-options li { min-height:28px; text-align:left; padding:4px 7px; border-radius:3px 7px 3px 3px }
 .action-description { margin:6px 0 2px; color:#d5eeea; font-size:11px }
 .skill-restriction { color:var(--gold); max-width:32ch; text-wrap:pretty }
-.live-options { max-height:clamp(110px,22vh,210px); overflow:auto; padding:2px }
+.live-options { max-height:clamp(144px,36vh,255px); overflow:auto; padding:2px }
 .live-targets { max-height:clamp(105px,25vh,220px); overflow:auto; padding-inline:2px }
 .target-glance {
   position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%);

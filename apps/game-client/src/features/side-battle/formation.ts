@@ -12,7 +12,7 @@ function cameraGeometry(height: number, distanceZ: number) {
 export const battleCamera = cameraGeometry(16, 25);
 const wideBattleCamera = cameraGeometry(19.5, 27);
 const normalEnemyDepth = 3.6;
-const wideEnemyDepth = 7.3;
+const maxEnemyDepth = 7.3;
 const isBoss = (fighter: Fighter) => fighter.side === 'enemy' && fighter.isBoss === true;
 
 function enemyLevelScale(fighter: Fighter) {
@@ -28,6 +28,18 @@ function hasWideEnemyFormation(fighters: readonly Fighter[]) {
   const enemySlots = new Set(fighters.filter(fighter => fighter.side === 'enemy')
     .map((fighter, index) => fighter.slot ?? index));
   return enemySlots.size >= 3 && hasEnlargedEnemy(fighters);
+}
+
+function enemyFormationDepth(fighters: readonly Fighter[]) {
+  if (!hasWideEnemyFormation(fighters)) return normalEnemyDepth;
+  // Large silhouettes sharing a lane need more room, but small escorts around
+  // a boss don't need to stand at the extreme foreground and background.
+  const tallest = fighters.reduce((height, fighter) => {
+    if (fighter.side !== 'enemy') return height;
+    const figure = battleFigureMetrics(fighter.figure, fighter.side);
+    return Math.max(height, figure.scale * figure.head * enemyLevelScale(fighter));
+  }, 0);
+  return Math.min(maxEnemyDepth, 4.25 + 2.15 * Math.max(0, tallest - 2.42));
 }
 
 export function battleCameraFor(fighters: readonly Fighter[]) {
@@ -53,7 +65,7 @@ export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) 
     }
   }
   const x = rankX(fighter.side, fighter.rank);
-  const enemyDepth = fighter.side === 'enemy' && hasWideEnemyFormation(fighters) ? wideEnemyDepth : normalEnemyDepth;
+  const enemyDepth = fighter.side === 'enemy' ? enemyFormationDepth(fighters) : normalEnemyDepth;
   const z = fighter.side === 'enemy' ? (index === 0 ? -enemyDepth : index === 1 ? enemyDepth : 0) : 4.65 - index * 3.1;
   const { scale, head, width } = battleFigureMetrics(fighter.figure, fighter.side);
   return { x, z, scale: scale * enemyLevelScale(fighter), head, width };
@@ -95,11 +107,11 @@ function projection(aspect: number, fighters: readonly Fighter[]) {
 
 export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = []) {
   const project = projection(aspect, fighters);
-  const wide = hasWideEnemyFormation(fighters);
+  const enemyDepth = enemyFormationDepth(fighters);
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
     // Keep the lane endpoint next to the deepest foreground silhouette.
-    const spacing = wide && side === 'enemy' ? wideEnemyDepth : normalEnemyDepth;
+    const spacing = side === 'enemy' ? enemyDepth : normalEnemyDepth;
     return { side, rank, near: project(x, .05, Math.max(5.85, spacing + .75)), far: project(x, .05, -Math.max(5.3, spacing + .65)) };
   }));
 }
