@@ -1,3 +1,4 @@
+using Leds.GameEngine.UnitTests.Common.Factories;
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
@@ -122,8 +123,10 @@ public sealed partial class SideBattleTests
         reaction.ActorId.Should().Be(porteur.Id.Value);
         reaction.TargetId.Should().Be(mage.Id.Value);
         reaction.Visual.Should().Be("riposte");
-        reaction.Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(6,
-            "a 12-damage ordinary riposte against zero defense becomes half");
+        var baseline = TestDirectDamage.Neutral(combat,
+            combat.Allies.Single(ally => ally.Id == porteur.Id), mage, reaction.SkillKey!, 10);
+        reaction.Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(TestDirectDamage.Scale(baseline, .5),
+            "the delayed hit is half of a normal hit using the same stat curve and roll");
         resolver.Resolve(combat, mage, magic, [mina]).FollowUpEvents.Should().BeNull("the window is spent");
     }
 
@@ -153,7 +156,8 @@ public sealed partial class SideBattleTests
         tick.GuardAbsorbed.Should().Be(guardAbsorbs ? 20 : 0);
         events[1].SkillName.Should().Be("Riposte différée");
         events[1].TargetId.Should().Be(mage.Id.Value);
-        events[1].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(6);
+        var baseline = TestDirectDamage.Neutral(combat, porteur, mage, events[1].SkillKey!, 10);
+        events[1].Impacts.Should().ContainSingle().Which.VitalityDelta.Should().Be(TestDirectDamage.Scale(baseline, .5));
     }
 
     private static (TacticalCombat Combat, Combatant Porteur, Combatant Mina, Combatant Archer, Combatant Mage,

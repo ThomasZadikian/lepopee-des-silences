@@ -69,7 +69,7 @@ public sealed partial class SideBattleTests
 
         var normalRiposte = ModifierImpact(normal.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
         var focusedRiposte = ModifierImpact(focused.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
-        ModifierTotal(normalRiposte).Should().BeGreaterThan(50);
+        ModifierTotal(normalRiposte).Should().BeGreaterThan(20);
         ModifierTotal(focusedRiposte).Should().Be(ScaleModifierForTest(ModifierTotal(normalRiposte), 1.05m));
         ModifierTotal(focusedRiposte).Should().BeGreaterThan(ModifierTotal(normalRiposte));
 

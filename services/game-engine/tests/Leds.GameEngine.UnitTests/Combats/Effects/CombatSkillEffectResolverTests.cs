@@ -25,10 +25,7 @@ public sealed class CombatSkillEffectResolverTests
         var result = _resolver.Resolve(combat, ally, skill, [enemy]);
 
         result.LogEntries.Should().NotBeEmpty();
-        // TacticalDamageFormula.CalculateBaseDamage: a defenseless target (default
-        // Defense=0) ignores the attack/defense ratio entirely and forces the upper
-        // 115% variation instead — round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(68);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -40,7 +37,7 @@ public sealed class CombatSkillEffectResolverTests
         var result = _resolver.Resolve(combat, ally, skill, [enemy]);
 
         result.LogEntries.Should().NotBeEmpty();
-        enemy.CurrentVitality.Should().Be(68);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -53,16 +50,14 @@ public sealed class CombatSkillEffectResolverTests
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
         enemy.Guard.Should().Be(0);
-        // base = round(12 * 1.15) = 14 (defenseless target, forced 115% variation);
-        // 5 absorbed by guard, 9 spills into vitality.
-        enemy.CurrentVitality.Should().Be(71);
+        enemy.CurrentVitality.Should().Be(80 - (TestDirectDamage.Neutral(combat, ally, enemy, skill) - 5));
     }
 
     [Fact]
     public void Resolve_ShouldMarkTargetDefeated_WhenDamageReducesVitalityToZero()
     {
         var (combat, ally, enemy) = CreateCombat();
-        var skill = CreateSkill("skill.basic.strike", "Damage", 80);
+        var skill = CreateSkill("skill.basic.strike", "Damage", 100);
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
@@ -83,10 +78,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // The target's Defense is still 0 here, so TacticalDamageFormula ignores the
-        // attack/defense ratio (and thus the actor's AttackPower) entirely and forces
-        // the upper 115% variation: round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(80 - 12);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -103,10 +95,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // ratio = attack(0) / defense(20) = 0 — the actor's AttackPower defaults to 0
-        // here, so TacticalDamageFormula's ratio zeroes the base damage entirely
-        // regardless of the random variation roll.
-        enemy.CurrentVitality.Should().Be(80);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -125,10 +114,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // A high physical AttackPower must NOT boost a Magic-category skill: only
-        // MagicAttack (0) is read here. The target's MagicDefense is also 0, so
-        // TacticalDamageFormula ignores the ratio and forces round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(80 - 12);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -147,9 +133,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // Target's MagicDefense is still 0, so TacticalDamageFormula ignores the
-        // ratio (and thus the actor's MagicAttack) and forces round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(80 - 12);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -168,9 +152,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // ratio = magicAttack(0) / magicDefense(20) = 0 — the actor's MagicAttack
-        // defaults to 0, so the ratio zeroes the base damage entirely.
-        enemy.CurrentVitality.Should().Be(80);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -190,10 +172,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // Physical-category skill: MagicAttack/MagicDefense are irrelevant here — the
-        // actor's (Physical) AttackPower and target's Defense are both 0, so
-        // TacticalDamageFormula forces round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(68);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -688,10 +667,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, enemy, skill, [ally]);
 
-        // ally.EffectiveDefense is 0, so TacticalDamageFormula forces
-        // round(20 * 1.15) = 23; neutral type match for player.self (no weak/resist to
-        // Mémoire) leaves it at 23, then -15% equipment reduction => round(23*0.85) = 20.
-        ally.CurrentVitality.Should().Be(80);
+        ally.CurrentVitality.Should().Be(100 - (int)Math.Round(TestDirectDamage.Neutral(combat, enemy, ally, skill) * .85));
     }
 
     [Fact]
@@ -862,10 +838,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // enemy's Defense/MagicDefense are 0, so TacticalDamageFormula forces
-        // round(10 * 1.15) = 12; Magic bonus +50% is then applied on top of that
-        // base: round(12 * 1.5) = 18.
-        enemy.CurrentVitality.Should().Be(200 - 18);
+        enemy.CurrentVitality.Should().Be(200 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemy, skill), 1.5));
     }
 
     [Fact]
@@ -886,9 +859,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense/magicDefense both 0); Magic reduction
-        // -20% applied on top: round(12 * 0.80) = round(9.6) = 10.
-        enemy.CurrentVitality.Should().Be(200 - 10);
+        enemy.CurrentVitality.Should().Be(200 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemy, skill), .8));
     }
 
     [Fact]
@@ -906,9 +877,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // Physical skill: the actor's Magic damage bonus must not apply — base stays
-        // at round(10 * 1.15) = 12 (defense is 0).
-        enemy.CurrentVitality.Should().Be(200 - 12);
+        enemy.CurrentVitality.Should().Be(200 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     // ---------------------------------------------------------------------------
@@ -932,9 +901,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); Physical bonus +8% applied on
-        // top: round(12 * 1.08) = round(12.96) = 13.
-        enemy.CurrentVitality.Should().Be(200 - 13);
+        enemy.CurrentVitality.Should().Be(200 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemy, skill), 1.08));
     }
 
     [Fact]
@@ -954,9 +921,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // Magic-category skill: the actor's Physical damage bonus must not apply —
-        // base stays at round(10 * 1.15) = 12 (defense is 0).
-        enemy.CurrentVitality.Should().Be(200 - 12);
+        enemy.CurrentVitality.Should().Be(200 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -997,9 +962,7 @@ public sealed class CombatSkillEffectResolverTests
         var result = _resolver.Resolve(combat, ally, skill, [enemy]);
 
         result.LogEntries.Should().Contain(entry => entry.Type == "CriticalHit");
-        // base = round(10 * 1.15) = 12 (defense is 0); TacticalCritMultiplier is 1.6x
-        // (not the ATB 1.5x) — round(12 * 1.6) = 19.2 -> 19.
-        enemy.CurrentVitality.Should().Be(80 - 19);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemy, skill), 1.6));
     }
 
     [Fact]
@@ -1052,9 +1015,7 @@ public sealed class CombatSkillEffectResolverTests
             _resolver.Resolve(combat, ally, skill, [enemy]);
         }
 
-        // Each hit's base = round(10 * 1.15) = 12 (defense is 0): 12 normal hits of 12
-        // + the 13th hit doubled to 24 = 168 total.
-        enemy.CurrentVitality.Should().Be(1000 - 168);
+        enemy.CurrentVitality.Should().Be(1000 - TestDirectDamage.Neutral(combat, ally, enemy, skill) * (CombatRules.HitCounterTrigger + 1));
     }
 
     [Fact]
@@ -1068,9 +1029,7 @@ public sealed class CombatSkillEffectResolverTests
             _resolver.Resolve(combat, ally, skill, [enemy]);
         }
 
-        // Each hit's base = round(10 * 1.15) = 12 (defense is 0): 13 normal hits of
-        // 12 = 156 total, none doubled.
-        enemy.CurrentVitality.Should().Be(1000 - 156);
+        enemy.CurrentVitality.Should().Be(1000 - TestDirectDamage.Neutral(combat, ally, enemy, skill) * CombatRules.HitCounterTrigger);
     }
 
     [Fact]
@@ -1103,9 +1062,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(20 * 1.15) = 23 (defense is 0); Curée amplifies the final
-        // outcome by +15%: round(23 * 1.15) = round(26.45) = 26.
-        enemy.CurrentVitality.Should().Be(40 - 26);
+        enemy.CurrentVitality.Should().Be(40 - (int)Math.Round(TestDirectDamage.Neutral(combat, ally, enemy, skill) * 1.15));
     }
 
     [Fact]
@@ -1116,9 +1073,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); above the threshold, no
-        // amplification applies.
-        enemy.CurrentVitality.Should().Be(100 - 12);
+        enemy.CurrentVitality.Should().Be(100 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     [Fact]
@@ -1130,8 +1085,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); law disabled, no amplification.
-        enemy.CurrentVitality.Should().Be(20 - 12);
+        enemy.CurrentVitality.Should().Be(20 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     // ---------------------------------------------------------------------------
@@ -1334,9 +1288,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); mono-target +20% applied on
-        // top: round(12 * 1.2) = 14.4 -> 14.
-        enemy.CurrentVitality.Should().Be(80 - 14);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemy, skill), 1.2));
     }
 
     [Fact]
@@ -1348,10 +1300,8 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemyA, enemyB]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); area-of-effect -20% applied on
-        // top: round(12 * 0.8) = round(9.6) = 10.
-        enemyA.CurrentVitality.Should().Be(80 - 10);
-        enemyB.CurrentVitality.Should().Be(80 - 10);
+        enemyA.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemyA, skill), .8));
+        enemyB.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, ally, enemyB, skill), .8));
     }
 
     [Fact]
@@ -1363,8 +1313,7 @@ public sealed class CombatSkillEffectResolverTests
 
         _resolver.Resolve(combat, ally, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0); law disabled, no change.
-        enemy.CurrentVitality.Should().Be(80 - 12);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, ally, enemy, skill));
     }
 
     private static (TacticalCombat Combat, Combatant Ally, Combatant Enemy) CreateDuelCombat(

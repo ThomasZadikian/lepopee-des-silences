@@ -8,6 +8,7 @@ using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common.Factories;
 using Leds.SharedBuildingBlocks.Time;
 using Moq;
 
@@ -38,6 +39,28 @@ public sealed class DeveloperBossTrainingTests
             .And.OnlyContain(enemy => combat.RankOf(enemy) == SideBattleRank.Front
                 && enemy.StatusEffects.Any(effect => effect.DisplayName == "Aura menaçante"));
         combat.Allies.Should().OnlyContain(ally => ally.StatusEffects.Any(effect => effect.DisplayName == "Terreur"));
+    }
+
+    [Fact]
+    public void MassiveStrikeUsesScaledAttackDefenseTerrorAndGuardInOrder()
+    {
+        var battle = Open().RequireActiveTacticalCombat();
+        var boss = battle.TrainingBoss!;
+        var hero = battle.Protagonist!;
+        battle.MoveTrainingBoss(SideBattleRank.Middle);
+        boss.ApplyEquipmentCombatModifiers(100, 0, 0); // isolated test: don't miss
+        var strike = boss.Skills.Single(skill => skill.DisplayName == "Frappe de bois massive");
+        SideBattleTargeting.LegalCenters(battle, boss, strike).Should().Contain(hero);
+
+        hero.GainGuard(11);
+        var baseDamage = TestDirectDamage.Neutral(battle, boss, hero, strike);
+        baseDamage.Should().BeInRange(47, 64);
+        var result = new CombatSkillEffectResolver().Resolve(battle, boss, strike, [hero]);
+        var rolledDamage = result.LogEntries.Any(entry => entry.Type == "CriticalHit")
+            ? TestDirectDamage.Scale(baseDamage, 1.6) : baseDamage;
+        var impact = result.PrimaryImpacts!.Single(hit => hit.CombatantId == hero.Id.Value);
+        impact.VitalityDelta.Should().Be(TestDirectDamage.Scale(rolledDamage, 1.04) - 11);
+        impact.GuardAbsorbed.Should().Be(11);
     }
 
     [Fact]

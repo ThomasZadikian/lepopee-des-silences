@@ -57,6 +57,13 @@ La rareté de l’ennemi est indépendante de son niveau. Les bonus sont **addit
 | Légendaire | +55 % |
 
 Exemple : un boss épique avec six points de talent commence à 200 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
+## Courbe des dégâts directs
+
+- Une compétence offensive utilise la puissance de la technique et les **statistiques effectives** : Attaque contre Défense pour une frappe physique, Attaque magique contre Défense magique pour un sort. Les bonus de rareté, de talents et d’équipement jouent à travers ces statistiques, sans être appliqués une deuxième fois au sort.
+- À force et défense égales, y compris à 0/0, le jet moyen vaut la puissance de la technique. Quand l’attaque domine, l’avantage monte progressivement vers ×5 ; si la défense domine, on applique l’inverse. Pour deux valeurs non négatives, l’avantage avant inversion vaut `1 + 4 × |Attaque − Défense| ÷ (max(Attaque, Défense) + 20)`. Une Défense à zéro ne court-circuite pas l’Attaque et n’impose plus le jet maximal.
+- La variation normale reste de **85 à 115 %**. Affinités, critiques, protections et absorption par la garde gardent leur rôle. La prévision utilise le milieu de la même courbe et ne tire ni critique ni esquive. Les dégâts périodiques gardent leur propre ratio par application ; un effet défini en pourcentage de PV, comme la Secousse, ne passe pas par la courbe des coups directs.
+- Repère : **Frappe de bois massive** (puissance 20), Attaque 50 contre Défense 19 : **55** de base au jet moyen, puis **57** avec Terreur hors garde, critique et autres effets. Contre Défense 30 : **43** de base. Pour une puissance 20 contre Défense magique 0, passer de 35 à 70 en Attaque magique fait passer le jet moyen de **71 à 82** de base.
+
 ## Vérification fonctionnelle
 
 - En traversée normale, comparer plusieurs salles et plusieurs rencontres : résidents propres à la salle, entre un et trois adversaires ordinaires, boss non confondus avec un tirage ordinaire.

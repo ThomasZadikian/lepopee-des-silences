@@ -600,14 +600,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             durationTicks += CombatTime.TicksPerTurn;
         }
 
-        // Flat-magnitude DoTs (poison/burn/ink...) are attack rolls like any other
-        // damage: they scale with the caster's Attack/Defense (or MagicAttack/
-        // MagicDefense for Magic-category skills) via the SAME symmetric ratio and
-        // magic bonus/reduction multipliers instant Damage skills use — see
-        // StatModifierDamageMultiplier/MagicCategoryDamageMultiplier. Percent-of-max
-        // DoTs (e.g. "Une destinée cruelle", a self-inflicted curse proportional to
-        // the caster's own max HP) are excluded: they aren't an attack against a
-        // defender, so an attack/defense ratio has no meaning there.
+        // A flat periodic effect keeps its own stat scaling: it applies over
+        // multiple ticks, so the direct-hit curve is not reapplied each turn.
+        // Percent-of-max effects are already expressed in the target's HP.
         var statMultiplier = spec.Kind == StatusEffectKind.DamageOverTime && !spec.MagnitudeIsPercentOfMax
             ? StatModifierDamageMultiplier(skill, caster, recipient)
                 * MagicCategoryDamageMultiplier(skill, caster, recipient)
