@@ -101,7 +101,7 @@ public sealed class CampaignEnemyTalentTests
             Branches = [new("Reach", [
                 new("Reach", "Variant", [variant], [strike]), new("Second", "Second"), new("Third", "Third"),
                 new("Fourth", "Fourth"), new("Fifth", "Fifth", ["skill.fixture.extra"])], new("Final", "Final", ["skill.fixture.final"]))],
-            Bands = [new(2, 5, 2, 2, ["Epic"])],
+            Bands = [new(2, 5, 2, 2)],
         };
         var training = resident with { Key = "developer.enemy.training-dummy", BoundRoomKeys = [] };
         var otherRoom = resident with { Key = "enemy.other.fixture", BoundRoomKeys = ["room.other"] };
@@ -120,13 +120,14 @@ public sealed class CampaignEnemyTalentTests
             0, 3, "Elite", 3, PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
                 IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())], RoomKey: hall, InfiniteWayEncounterSeed: "campaign");
         var draft = await generator.GenerateAsync(context);
-        var replay = await generator.GenerateAsync(context);
+        var replay = await generator.GenerateAsync(context with { EncounterType = "Rare" });
+        draft.EncounterType.Should().Be("Combat");
         draft.Enemies.Count.Should().BeInRange(1, 3);
         draft.Enemies.Should().OnlyContain(enemy => enemy.EnemyKey == resident.Key && enemy.AttackPower == 12);
         foreach (var enemy in draft.Enemies)
         {
             enemy.CampaignBuild!.Talents.Progression.Level.Should().Be(2);
-            enemy.Rarity.Should().Be("Epic");
+            enemy.Rarity.Should().BeOneOf("Common", "Uncommon", "Rare", "Epic", "Legendary");
             enemy.Skills.Should().ContainSingle().Which.Key.Should().Be(variant);
         }
         replay.Should().BeEquivalentTo(draft);

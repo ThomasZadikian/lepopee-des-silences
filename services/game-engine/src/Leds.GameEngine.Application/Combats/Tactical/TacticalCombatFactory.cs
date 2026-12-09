@@ -40,7 +40,9 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
 
         var selectedNode = room.GetNode(nodeId);
         // A node's authored risk drives enemy decisions; headcount never substitutes for risk.
-        var riskTier = selectedNode.EventType switch
+        var eventType = run.Mode == RunMode.Normal
+            ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType;
+        var riskTier = eventType switch
         {
             NodeEventType.RoomBoss or NodeEventType.FinalBoss => RiskTier.Fatal,
             NodeEventType.Elite => RiskTier.Dangereux,
@@ -66,7 +68,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.PostDeathBasicAttackOnlyEnabled,
             roster.TapisPropreEnabled,
             roster.ThirdCupHealCorruptionEnabled,
-            selectedNode.EventType == NodeEventType.Combat,
+            eventType == NodeEventType.Combat,
             riskTier,
             equipment,
             roster.FalaiseWindEnabled,

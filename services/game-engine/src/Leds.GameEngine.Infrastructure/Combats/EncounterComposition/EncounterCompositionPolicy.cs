@@ -64,9 +64,9 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException($"Unknown encounter type: {context.EncounterType}.");
         }
 
-        var budget = CalculateBudget(context);
         if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
-            return ComposeInfiniteWay(context, roll, budget);
+            return ComposeInfiniteWay(context, roll, CalculateBudget(context with { EncounterType = "Combat" }));
+        var budget = CalculateBudget(context);
 
         var eligible = FilterEligibleEnemies(context);
 
@@ -154,30 +154,14 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             .Select(candidate => candidate.Enemy)
             .ToArray();
 
-        CatalogEnemyDefinition? preferred = context.EncounterType switch
-        {
-            "Elite" => candidates
-                .OrderByDescending(enemy => enemy.Tags.Contains("elite", StringComparer.OrdinalIgnoreCase)
-                    || string.Equals(enemy.Archetype, "Elite", StringComparison.OrdinalIgnoreCase))
-                .ThenByDescending(enemy => enemy.BaseDifficulty)
-                .First(),
-            "Rare" => candidates.FirstOrDefault(enemy =>
-                string.Equals(enemy.Rarity, "Rare", StringComparison.OrdinalIgnoreCase)),
-            _ => null,
-        };
-        var order = preferred is null ? candidates : candidates
-            .OrderByDescending(enemy => enemy == preferred)
-            .ThenByDescending(enemy => context.EncounterType == "Elite" && enemy.BaseDifficulty < preferred.BaseDifficulty)
-            .ToArray();
-
         // Prefer distinct creatures. Rooms with one or two defined residents can
         // still roll three opponents, reusing local definitions as separate instances.
-        var selected = Enumerable.Range(0, count).Select(i => order[i % order.Length]).ToArray();
+        var selected = Enumerable.Range(0, count).Select(i => candidates[i % candidates.Length]).ToArray();
         const string uniqueEscort = "unique-escort";
         bool RequiresEscort(CatalogEnemyDefinition enemy) => enemy.Tags.Contains(uniqueEscort, StringComparer.OrdinalIgnoreCase);
         if (selected.Any(RequiresEscort))
         {
-            var regularEscorts = order.Concat(residents)
+            var regularEscorts = candidates.Concat(residents.OrderBy(enemy => enemy.Key, StringComparer.Ordinal))
                 .Where(e => !RequiresEscort(e)).DistinctBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToArray();
             if (regularEscorts.Length == 0)
                 throw new DomainException("An escorted enemy needs at least one other compatible resident in this room.");
@@ -191,7 +175,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
                 selected = [unique, ..Enumerable.Range(0, count - 1).Select(i => escortOrder[i % escortOrder.Length])];
             }
         }
-        return new EncounterCompositionResult(budget, selected.Length, selected, preferred?.Key);
+        return new EncounterCompositionResult(budget, selected.Length, selected, null);
     }
 
     private static int CalculateBudget(EncounterCompositionContext context)

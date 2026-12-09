@@ -25,8 +25,7 @@ public sealed class CampaignEnemyProfiles
                 || profile.Branches.Select(b => b.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != profile.Branches.Length
                 || profile.Bands.Any(b => b.MinRisk < 0 || b.MinRisk > b.MaxRisk
                     || b.MinLevel < 1 || b.MinLevel > b.MaxLevel
-                    || b.MaxLevel > (profile.Branches.Length == 0 ? 1 : 7)
-                    || (b.Rarities ?? []).Any(r => r is not ("Common" or "Uncommon" or "Rare" or "Epic" or "Legendary"))))
+                    || b.MaxLevel > (profile.Branches.Length == 0 ? 1 : 7)))
                 throw Invalid(profile.EnemyKey, "invalid identity, statistics, tree or risk band");
 
             var bands = profile.Bands.OrderBy(b => b.MinRisk).ToArray();
@@ -77,10 +76,7 @@ public sealed class CampaignEnemyProfiles
             if (final) entries.Add(Entry(branch.Final, "Final"));
         }
 
-        var rarity = band?.Rarities is { Length: > 0 } rarities
-            ? rarities[(int)(BinaryPrimitives.ReadUInt32LittleEndian(roll.AsSpan(8)) % (uint)rarities.Length)]
-            : null;
-        return new CampaignEnemyBuild(profile.MaxVitality, profile.StartingGuard, skills, rarity,
+        return new CampaignEnemyBuild(profile.MaxVitality, profile.StartingGuard, skills,
             new EnemyTalentLoadout(profile.Branches.Length == 0 ? 0 : 5, rank, final, branch?.Name, profile.InitialRank, entries));
     }
 
@@ -128,5 +124,5 @@ public sealed class CampaignEnemyProfile
 
 public sealed record CampaignEnemyTalent(string Name, string Detail, string[]? Grant = null, string[]? Remove = null);
 public sealed record CampaignEnemyBranch(string Name, CampaignEnemyTalent[] Ranks, CampaignEnemyTalent Final);
-public sealed record CampaignEnemyRiskBand(int MinRisk, int MaxRisk, int MinLevel, int MaxLevel, string[]? Rarities = null);
-public sealed record CampaignEnemyBuild(int MaxVitality, int StartingGuard, string[] SkillKeys, string? Rarity, EnemyTalentLoadout Talents);
+public sealed record CampaignEnemyRiskBand(int MinRisk, int MaxRisk, int MinLevel, int MaxLevel);
+public sealed record CampaignEnemyBuild(int MaxVitality, int StartingGuard, string[] SkillKeys, EnemyTalentLoadout Talents);

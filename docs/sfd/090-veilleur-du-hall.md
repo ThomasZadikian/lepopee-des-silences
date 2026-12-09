@@ -13,10 +13,9 @@ le profil ne suffit pas à ouvrir un Hall normal.
 maximum min(7, niveau du héros + 1). Les héros de campagne restent au niveau 1 tant
 qu’ils n’ont pas de source de talents persistante ; les rangs supérieurs sont
 vérifiables avec des données de test, pas en important la progression de l’atelier.
-Le tirage de rareté du Veilleur est stable pour une instance de salle, indépendant
-du niveau : Commun 40 %, Non commun 25 %, Rare 16 %, Épique 10 %, Légendaire 9 %.
-Rareté et talents s’additionnent sur les caractéristiques de base selon SFD-070.
-Cette recette ne remplace pas le tirage des anciens résidents non migrés.
+La rareté suit le tirage commun par salle (SFD-070). Le Veilleur peut faire
+partie d’un groupe où un autre adversaire reçoit la rareté la plus élevée.
+Rareté et talents s’additionnent sur les caractéristiques de base.
 
 ## Inné
 

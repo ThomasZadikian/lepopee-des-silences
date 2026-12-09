@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; illuminate: [nodeId: string] }>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
-  Combat: ['Combat', '✷', 'veilleur'], Elite: ['Élite', '✷', 'veilleur'], Rare: ['Rencontre rare', '✹', 'veilleur'],
+  Combat: ['Combat', '✷', 'veilleur'],
   RoomBoss: ['Gardien', '✷', 'veilleur'], FinalBoss: ['Gardien final', '✷', 'veilleur'],
   Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '◔', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
@@ -64,19 +64,19 @@ const flatMotes = hallMoteSeeds(23);
 const start: Plotted = { id: 'start', x: 50, y: 90, asset: 'hall-entree', name: 'Entrée', glyph: '◇' };
 
 function display(node: NodeDto) {
-  const [name, glyph, asset] = labels[node.type] ?? ['Événement', '◇', 'registre'];
-  if (node.type === 'Exit') return [node.exitDestinationDisplayName ?? 'Poursuivre', glyph, asset];
+  const type = node.type === 'Elite' || node.type === 'Rare' ? 'Combat' : node.type;
+  const [name, glyph, asset] = labels[type] ?? ['Événement', '◇', 'registre'];
+  if (type === 'Exit') return [node.exitDestinationDisplayName ?? 'Poursuivre', glyph, asset];
   if (isIsland.value) {
-    if (node.type === 'Npc') return [node.row === 0 ? 'La Gardienne du Phare' : name, glyph, 'island-keeper'];
-    if (node.type === 'Merchant') return [name, glyph, 'island-stall'];
-    if (node.type === 'Combat') return [name, glyph, 'training-dummy'];
-    if (node.type === 'Elite' || node.type === 'RoomBoss') return [name, glyph, 'training-warden'];
-    if (node.type === 'Rare') return [name, glyph, 'training-dummy'];
+    if (type === 'Npc') return [node.row === 0 ? 'La Gardienne du Phare' : name, glyph, 'island-keeper'];
+    if (type === 'Merchant') return [name, glyph, 'island-stall'];
+    if (type === 'Combat') return [name, glyph, 'training-dummy'];
+    if (type === 'RoomBoss') return [name, glyph, 'training-warden'];
   }
-  if (isHall.value && node.type === 'Merchant') return [name, glyph, 'marchand'];
-  if (isHall.value && node.type === 'RoomBoss') return [name, glyph, 'viper'];
-  if (isHall.value && node.type === 'Combat' && node.row === 0) return [name, glyph, 'sentinelle'];
-  if (node.type === 'Npc' && node.row === 0 && isHall.value)
+  if (isHall.value && type === 'Merchant') return [name, glyph, 'marchand'];
+  if (isHall.value && type === 'RoomBoss') return [name, glyph, 'viper'];
+  if (isHall.value && type === 'Combat' && node.row === 0) return [name, glyph, 'sentinelle'];
+  if (type === 'Npc' && node.row === 0 && isHall.value)
     return ['Majordome', glyph, asset];
   return [name, glyph, asset];
 }

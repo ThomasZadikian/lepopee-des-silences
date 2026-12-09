@@ -48,6 +48,11 @@ L’inné est gratuit : un personnage n’ayant que l’inné est niveau 1, sans
 
 La rareté de l’ennemi est indépendante de son niveau. Les bonus sont **additifs sur la base**, pas multipliés entre eux, et ne changent ni les coûts, ni les recharges, ni les règles des sorts.
 
+En traversée normale, il n’y a qu’un nœud **Combat** hors boss. La rareté est
+affichée sur chaque ennemi et indépendante du danger de la rencontre. Le tirage
+de salle donne 9 % de chance d’avoir un Légendaire, jamais 9 % par ennemi.
+Les anciens libellés de rencontre Rare/Élite ne créent plus ni groupe ni prime distincte.
+
 | Rareté de l’ennemi | Bonus |
 | --- | ---: |
 | Commun | +0 % |

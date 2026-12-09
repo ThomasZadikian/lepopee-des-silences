@@ -33,7 +33,7 @@ public static class InfiniteWayRoomGraph
         (NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat),
         (NodeEventType.Memory, NodeEventType.Npc, NodeEventType.Item),
     ];
-    private static readonly NodeEventType[] TrainingLast = [NodeEventType.Memory, NodeEventType.Elite, NodeEventType.Rest];
+    private static readonly NodeEventType[] TrainingLast = [NodeEventType.Memory, NodeEventType.Combat, NodeEventType.Rest];
 
     private static readonly NodeEventType[] HallMiddle = [NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Item, NodeEventType.Combat];
     private static readonly NodeEventType[] HallLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
@@ -49,6 +49,7 @@ public static class InfiniteWayRoomGraph
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
+            eventType = CampaignCombatEvent.Normalize(eventType);
             var risk = eventType == NodeEventType.RoomBoss ? 85
                 : eventType == NodeEventType.Combat && depth == 0 ? 14
                 : stream.Next(profile.RiskMin, profile.RiskMax);
@@ -118,7 +119,7 @@ public static class InfiniteWayRoomGraph
                 Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id]),
                 Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id]),
                 Event(NodeEventType.Npc, 3, 7, [last[1].Id]),
-                Event(training ? NodeEventType.Rare : NodeEventType.Combat, 3, 9, [last[2].Id])
+                Event(NodeEventType.Combat, 3, 9, [last[2].Id])
             };
             var landing = new List<MapNode>
             {

@@ -106,8 +106,7 @@ public sealed class DeterministicRunGeneratorTests
         island.AvailableNodes.OrderBy(node => node.Lane).Select(node => node.EventType)
             .Should().Equal(NodeEventType.Combat, NodeEventType.Npc, NodeEventType.Item,
                 NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Memory);
-        island.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Elite);
-        island.Nodes.Should().ContainSingle(node => node.EventType == NodeEventType.Rare);
+        island.Nodes.Should().NotContain(node => node.EventType == NodeEventType.Elite || node.EventType == NodeEventType.Rare);
         var exit = island.Nodes.Single(node => node.EventType == NodeEventType.Exit);
         exit.ExitDestinationRoomKey.Should().Be(entry);
 

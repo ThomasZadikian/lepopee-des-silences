@@ -259,7 +259,7 @@ public sealed class EncounterCompositionPolicyTests
     [Theory]
     [InlineData("Elite")]
     [InlineData("Rare")]
-    public void InfiniteWay_PreservesThePreferredEnemyForSpecialNonBossNodes(string encounterType)
+    public void InfiniteWay_TreatsOldSpecialNamesAsOrdinaryCombat(string encounterType)
     {
         const string room = "room.hall";
         var featured = TaggedEliteEnemy with { BoundRoomKeys = [room], Rarity = "Rare" };
@@ -267,8 +267,8 @@ public sealed class EncounterCompositionPolicyTests
             roomKey: room) with { InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty) };
 
         var result = Policy.Compose(context);
-        result.PreferredEnemyKey.Should().Be(featured.Key);
-        result.SelectedEnemies.First().Key.Should().Be(featured.Key);
+        result.PreferredEnemyKey.Should().BeNull();
+        result.Should().BeEquivalentTo(Policy.Compose(context with { EncounterType = "Combat" }));
         result.EnemyCount.Should().BeInRange(1, 3);
     }
 

@@ -5,7 +5,6 @@ using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Combats.Tactical;
-using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 
@@ -63,6 +62,8 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         var infiniteWayRoll = context.InfiniteWayEncounterSeed is { } seed
             ? new InfiniteWayEncounterRoll(seed, context.RunId, context.NodeId)
             : null;
+        var encounterType = infiniteWayRoll is not null && context.EncounterType is "Rare" or "Elite"
+            ? "Combat" : context.EncounterType;
         var availableEnemies = infiniteWayRoll is not null
             ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
             : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
@@ -72,7 +73,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             RoomType: context.RoomType,
             RoomIndex: context.RoomIndex,
             RiskLevel: context.RiskLevel,
-            EncounterType: context.EncounterType,
+            EncounterType: encounterType,
             AvailableEnemies: availableEnemies,
             NodeDepth: context.NodeDepth,
             ActivePalaceLaws: context.ActivePalaceLaws,
@@ -84,6 +85,8 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         var compositionResult = _compositionPolicy.Compose(compositionContext);
 
         var selected = compositionResult.SelectedEnemies;
+        var roomRarities = infiniteWayRoll is null ? null
+            : CampaignRoomRarity.Assign(infiniteWayRoll.Seed, context.RunId, context.RoomId, selected.Count);
 
         var skillKeys = selected
             .SelectMany(e => e.SkillKeys)
@@ -113,9 +116,8 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             .Select((e, index) =>
             {
                 // Only the Elite/Rare "preferred" pick gets a stat bonus — never its escort.
-                var preferredBonus = e.Key == compositionResult.PreferredEnemyKey
-                    && (infiniteWayRoll is null || index == 0)
-                    ? context.EncounterType switch
+                var preferredBonus = infiniteWayRoll is null && e.Key == compositionResult.PreferredEnemyKey
+                    ? encounterType switch
                     {
                         "Elite" => EliteStatMultiplier,
                         "Rare" => RareStatMultiplier,
@@ -129,9 +131,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                         && !e.Tags.Contains("unique-escort", StringComparer.OrdinalIgnoreCase))
                     ? null : _campaignProfiles?.Select(
                     e.Key, e.SkillKeys, context.RiskLevel, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
-                    e.Key == TacticalCombat.WatcherKey ? context.HeroLevel : null);
-                var roomRarity = build is not null && e.Key == TacticalCombat.WatcherKey && infiniteWayRoll is not null
-                    ? HallWatcherRoomRarity(infiniteWayRoll.Seed, context.RunId, context.RoomId) : null;
+                    context.HeroLevel);
                 var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;
                 var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
 
@@ -153,7 +153,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MagicDefense: ScaleStat(e.MagicDefense, statMultiplier),
                     Mana: e.Mana,
                     Movement: e.Movement,
-                    Rarity: roomRarity ?? build?.Rarity ?? e.Rarity,
+                    Rarity: roomRarities?[index] ?? e.Rarity,
                     EmotionalRegister: EmotionalTypeCode.NormalizeRequired(
                         e.Registre,
                         $"Enemy '{e.Key}' Registre"),
@@ -193,7 +193,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         var allies = context.PartyAllies.ToArray();
 
         var riskProfile = _riskProfileResolver.Resolve(
-            Enum.Parse<Leds.GameEngine.Domain.Nodes.NodeEventType>(context.EncounterType),
+            Enum.Parse<Leds.GameEngine.Domain.Nodes.NodeEventType>(encounterType),
             context.RiskLevel);
 
         var draft = new CombatEncounterDraft(
@@ -203,7 +203,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             RoomType: context.RoomType,
             RoomIndex: context.RoomIndex,
             RiskLevel: context.RiskLevel,
-            EncounterType: context.EncounterType,
+            EncounterType: encounterType,
             Enemies: enemies,
             Allies: allies,
             DifficultyMultiplier: riskProfile.DifficultyMultiplier,
@@ -212,16 +212,6 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         CombatEncounterDraftValidator.Validate(draft);
         return draft;
     }
-
-    private static string HallWatcherRoomRarity(string seed, Guid runId, Guid roomId) =>
-        DeterministicSampler.NextUnitInterval(seed, runId, roomId, 8100) switch
-        {
-            < .09m => "Legendary",
-            < .19m => "Epic",
-            < .35m => "Rare",
-            < .60m => "Uncommon",
-            _ => "Common",
-        };
 
     private static int ScaleStat(int baseValue, double multiplier) =>
         Math.Abs(multiplier - 1.0) < 1e-12 ? baseValue : (int)Math.Ceiling(baseValue * multiplier);

@@ -383,6 +383,9 @@ public sealed class ResolveCurrentEventCommandHandler
             _ => "Combat"
         };
 
+        if (run.Mode == RunMode.Normal && encounterType is "Elite" or "Rare")
+            encounterType = nameof(NodeEventType.Combat);
+
         // CombatRiskTier is generated directly on combat-flavored nodes (MapRoomGenerator) —
         // no more rescale from the raw 0-100 RiskLevel needed at resolve time.
         var generatedRiskTier = selectedNode.CombatRiskTier
@@ -436,7 +439,7 @@ public sealed class ResolveCurrentEventCommandHandler
             PartyAllies: BuildPartyAllies(run),
             RoomKey: room.CatalogBinding?.Key,
             InfiniteWayEncounterSeed: run.Mode == RunMode.Normal
-                && encounterType is "Combat" or "Elite" or "Rare" ? run.Seed : null);
+                && encounterType == nameof(NodeEventType.Combat) ? run.Seed : null);
 
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
         return draft with { Enemies = draft.Enemies.Take(TacticalCombatFactory.MaxSideBattleEnemies).ToArray() };
@@ -707,7 +710,8 @@ public sealed class ResolveCurrentEventCommandHandler
             RoomDepth: room.Depth,
             NodeDepth: selectedNode.Row,
             EventOrder: 1,
-            EventType: selectedNode.EventType,
+            EventType: run.Mode == RunMode.Normal
+                ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType,
             RiskLevel: selectedNode.RiskLevel,
             RewardProfile: selectedNode.RewardProfile,
             ActivePalaceLawKeys: run.ActivePalaceLaws
