@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue';
-import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, lastBastionEffectKey, solidarityGuardEffectKey, unleashedEffectKey } from './porteurTalentEffects';
-import { ticksToTurns } from '../combat/constants/combatTime';
+import { computed, ref, useId } from 'vue';
+import BattleEffectCountdown from './BattleEffectCountdown.vue';
+import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, isEndOfActivationStatus, lastBastionEffectKey, remainingEffectTurns, unleashedEffectKey } from './porteurTalentEffects';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
 
-defineProps<{
+const props = defineProps<{
   effects: readonly CombatantStatusEffectDto[];
   side: 'left' | 'center' | 'right';
 }>();
@@ -94,16 +94,15 @@ function cadence(effect: CombatantStatusEffectDto) {
     return `tous les ${effect.tickIntervalTurns} tours`;
   return 'par application';
 }
-function timeLeft(effect: CombatantStatusEffectDto) {
-  if (effect.key === 'talent.porteur.bond.expose' || effect.key === hyperAttentiveEffectKey)
-    return 'Jusqu’à la fin de sa prochaine activation';
-  if ([solidarityGuardEffectKey, lastBastionEffectKey, frenzyEffectKey, unleashedEffectKey].includes(effect.key))
-    return gardeDuration(effect.ticksRemaining);
-  if (effect.isPermanent) return 'Jusqu’à la fin du combat';
-  if (effect.ticksRemaining == null) return null;
-  const turns = ticksToTurns(effect.ticksRemaining);
-  return turns <= 1 ? 'Dernier tour' : `${turns} tours restants`;
-}
+const rows = computed(() => props.effects.map(effect => {
+  const endOfActivation = isEndOfActivationStatus(effect.key);
+  const turns = effect.isPermanent ? undefined : remainingEffectTurns(effect.ticksRemaining, endOfActivation);
+  const duration = effect.isPermanent ? 'Jusqu’à la fin du combat'
+    : turns === undefined ? undefined
+    : endOfActivation ? gardeDuration(effect.ticksRemaining)
+    : turns === 1 ? 'Dernier tour' : `${turns} tours restants`;
+  return { effect, turns, duration };
+}));
 
 function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]) {
   if (source.actionName && source.casterName) return `${source.actionName} · par ${source.casterName}`;
@@ -116,19 +115,19 @@ function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]
 <template>
   <div v-if="effects.length" class="battle-conditions" :data-edge="side" aria-label="Effets actifs"
     @pointerleave="pointer = undefined">
-    <span v-for="(effect, i) in effects" :key="effect.key + ':' + i" class="condition"
+    <span v-for="({ effect, turns, duration }, i) in rows" :key="effect.key + ':' + i" class="condition"
       :data-kind="effect.kind" :data-tone="condition(effect).tone" @pointerenter="reveal(i, 'pointer')">
       <button type="button" class="condition-badge"
-        :aria-label="`${effect.displayName} · ${condition(effect).label}`"
+        :aria-label="[effect.displayName, condition(effect).label, duration?.replace(/\.$/, '')].filter(Boolean).join(' · ')"
         :aria-describedby="visible(i) ? `${tooltipPrefix}-${i}` : undefined"
         @focus="reveal(i, 'focus')" @blur="focus = undefined" @keydown.esc="dismiss($event, i)">
-        <span aria-hidden="true">{{ condition(effect).glyph }}</span>
-        {{ amount(effect) }}
+        <span class="condition-value"><span aria-hidden="true">{{ condition(effect).glyph }}</span> {{ amount(effect) }}</span>
+        <BattleEffectCountdown v-if="turns !== undefined" :turns="turns" />
       </button>
       <span v-if="visible(i)" :id="`${tooltipPrefix}-${i}`" class="condition-tooltip" role="tooltip">
         <b>{{ effect.displayName }}{{ effect.stacks > 1 ? ` ×${effect.stacks}` : '' }}</b>
         <span>{{ details(effect) }}</span>
-        <span v-if="!isPeriodic(effect) && timeLeft(effect)">{{ timeLeft(effect) }}</span>
+        <span v-if="duration">{{ duration }}</span>
         <span v-if="effect.nextTickInTurns != null">
           {{ effect.nextTickInTurns <= 1 ? 'À la prochaine activation de la cible' : `Dans ${effect.nextTickInTurns} activations de la cible` }}
         </span>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
+import BattleEffectCountdown from './BattleEffectCountdown.vue';
 
-defineProps<{ label: string; detail: string; edge: 'left' | 'center' | 'right' }>();
+defineProps<{ label: string; detail: string; edge: 'left' | 'center' | 'right'; turns?: number }>();
 const tooltipId = useId();
 const hovered = ref(false);
 const focused = ref(false);
@@ -19,9 +20,12 @@ function dismiss(event: KeyboardEvent) {
 <template>
   <span class="protection-badge" :data-edge="edge"
     @pointerenter="hovered = true; dismissed = false" @pointerleave="hovered = false">
-    <button type="button" class="protection-button" :aria-describedby="visible ? tooltipId : undefined"
+    <button type="button" class="protection-button"
+      :aria-label="turns === undefined ? undefined : `${label} · ${turns === 1 ? 'Dernier tour' : turns + ' tours restants'}`"
+      :aria-describedby="visible ? tooltipId : undefined"
       @focus="focused = true; dismissed = false" @blur="focused = false" @keydown.esc="dismiss">
       <span aria-hidden="true">◇</span> {{ label }}
+      <BattleEffectCountdown v-if="turns !== undefined" :turns="turns" />
     </button>
     <span v-if="visible" :id="tooltipId" class="protection-tooltip" role="tooltip">{{ detail }}</span>
   </span>

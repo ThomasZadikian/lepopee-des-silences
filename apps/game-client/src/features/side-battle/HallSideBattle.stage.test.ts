@@ -198,6 +198,17 @@ describe('ciblage et inspection directement dans la scène', () => {
     await frame.get('.rear-protection-label button').trigger('focus');
     expect(frame.get('[role=tooltip]').text()).toContain('Garde collective : −10 % de dégâts subis');
     expect(frame.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    expect(frame.get('.rear-protection-label .condition-countdown').text()).toBe('2 t');
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'pilgrim'
+      ? { ...fighter, otherEffects: fighter.otherEffects?.map(effect => ({ ...effect, ticksRemaining: 2501 })) }
+      : fighter) };
+    await flushPromises();
+    expect(frame.get('.rear-protection-label .condition-countdown').text()).toBe('1 t');
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'pilgrim'
+      ? { ...fighter, otherEffects: [] } : fighter) };
+    await flushPromises();
+    expect(frame.get('.rear-protection-label').text()).toContain('Protection arrière');
+    expect(frame.find('.rear-protection-label .condition-countdown').exists()).toBe(false);
     view.unmount();
   });
 

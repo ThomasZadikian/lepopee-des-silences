@@ -19,8 +19,33 @@ describe('active periodic effects on combat frames', () => {
   it('distinguishes signed DoT and HoT amounts without relying on color', () => {
     const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [poison, regeneration] } });
     expect(view.get('.battle-conditions').attributes('data-edge')).toBe('left');
-    expect(view.findAll('button').map(button => button.text())).toEqual(['◆ −5', '✚ +5']);
+    expect(view.findAll('button').map(button => button.get('.condition-value').text())).toEqual(['◆ −5', '✚ +5']);
     expect(view.find('[role=tooltip]').exists()).toBe(false);
+  });
+
+  it('shows the remaining duration separately from damage, modifiers and stacks', async () => {
+    const frenzy: CombatantStatusEffectDto = {
+      ...poison, key: 'talent.porteur.frenesie', displayName: 'En frénésie', kind: 'StatModifier',
+      stat: 'None', magnitude: 25, stacks: 1, ticksRemaining: 5001,
+    };
+    const silence: CombatantStatusEffectDto = {
+      ...frenzy, key: 'silence', displayName: 'Silence', kind: 'Silence', ticksRemaining: 7500,
+    };
+    const indefinite = { ...silence, key: 'unknown', ticksRemaining: null };
+    const permanent = { ...silence, key: 'permanent', isPermanent: true };
+    const view = mount(BattleConditionStrip, { props: {
+      side: 'left', effects: [frenzy, silence, poison, indefinite, permanent],
+    } });
+    const countdowns = () => view.findAll('.condition-countdown').map(badge => badge.text());
+    expect(countdowns()).toEqual(['2 t', '3 t', '1 t']);
+    expect(view.get('.condition-badge').attributes('aria-label')).toContain('2 activations restantes');
+    expect(view.get('.condition-badge').text()).toContain('+25 %');
+    await view.setProps({ effects: [{ ...frenzy, ticksRemaining: 2501 }, silence] });
+    expect(countdowns()).toEqual(['1 t', '3 t']);
+    await view.setProps({ effects: [{ ...frenzy, ticksRemaining: 1 }, silence] });
+    expect(countdowns()).toEqual(['1 t', '3 t']);
+    await view.setProps({ effects: [silence] });
+    expect(countdowns()).toEqual(['3 t']);
   });
 
   it('shows all known stacked origins and exact cadence on hover', async () => {
@@ -78,7 +103,7 @@ describe('active periodic effects on combat frames', () => {
       stat: 'IncomingDamageReductionPercent', magnitude: 25, ticksRemaining: 5001,
     };
     const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [boost, solidarity] } });
-    expect(view.findAll('button').map(button => button.text())).toEqual(['↑ +10 pts', '↑ −25 %']);
+    expect(view.findAll('button').map(button => button.get('.condition-value').text())).toEqual(['↑ +10 pts', '↑ −25 %']);
     await view.findAll('button')[0]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('Évasion : +10 pts');
     expect(view.get('[role=tooltip]').text()).toContain('Jusqu’à la fin de sa prochaine activation');
@@ -100,7 +125,7 @@ describe('active periodic effects on combat frames', () => {
       stat: 'IncomingDamageReductionPercent', magnitude: 20, stacks: 1, ticksRemaining: 12501,
     };
     const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [buff, frenzy, rempart] } });
-    expect(view.findAll('button').map(button => button.text())).toEqual(['↑ +6 %', '↑ +25 %', '↑ −20 %']);
+    expect(view.findAll('button').map(button => button.get('.condition-value').text())).toEqual(['↑ +6 %', '↑ +25 %', '↑ −20 %']);
     await view.findAll('button')[0]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('Dégâts infligés et vitesse de base : +6 % chacun (2 % par application)');
     await view.findAll('button')[1]!.trigger('focus');

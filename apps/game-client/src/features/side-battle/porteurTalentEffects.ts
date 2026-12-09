@@ -19,8 +19,23 @@ export const porteurAdvancedSkillDetails: Readonly<Record<string, string>> = {
   [frenzySkillKey]: 'Pendant deux tours du Porteur, il inflige 25 % de dégâts en plus et subit 12,5 % de dégâts en plus. Pendant Frénésie, Contre-garde annule entièrement le coup intercepté et sa riposte immédiate inflige le double de ses dégâts habituels. Les conditions d’interception et de riposte sont inchangées. Recharge : 5 tours.',
 };
 
+const endOfActivationStatusKeys = new Set([
+  collectiveGuardEffectKey, solidarityGuardEffectKey, hyperAttentiveEffectKey, frenzyEffectKey,
+  lastBastionEffectKey, unleashedEffectKey, 'talent.porteur.formation-elan', 'talent.porteur.bond.expose',
+]);
+
+export function isEndOfActivationStatus(key: string): boolean {
+  return endOfActivationStatusKeys.has(key);
+}
+
+export function remainingEffectTurns(ticksRemaining: number | null, endsAfterActivation = false): number | undefined {
+  if (ticksRemaining == null || ticksRemaining <= 0) return undefined;
+  // The domain adds a tick to keep these effects alive through the final activation's action.
+  return Math.max(1, ticksToTurns(ticksRemaining - (endsAfterActivation ? 1 : 0)));
+}
+
 export function gardeDuration(ticksRemaining: number | null): string {
-  if (ticksRemaining === null) return '';
-  const count = ticksToTurns(Math.max(0, ticksRemaining - 1));
-  return count <= 1 ? 'Jusqu’à la fin de sa prochaine activation.' : `${count} activations restantes.`;
+  const count = remainingEffectTurns(ticksRemaining, true);
+  if (count === undefined) return '';
+  return count === 1 ? 'Jusqu’à la fin de sa prochaine activation.' : `${count} activations restantes.`;
 }

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
-import { collectiveGuardEffectKey, gardeDuration, rankWideBondSkillKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -106,11 +106,14 @@ function enemyOptionRegister(option: string) {
 const frameConditions = computed(() => Object.fromEntries(battle.value.fighters.map(fighter => [
   fighter.id, [...(fighter.periodicEffects ?? []), ...(fighter.otherEffects ?? []).filter(effect => effect.key !== collectiveGuardEffectKey)],
 ])));
-const collectiveGuardTips = computed(() => Object.fromEntries(battle.value.fighters.flatMap(fighter => {
+const collectiveGuard = computed(() => Object.fromEntries(battle.value.fighters.flatMap(fighter => {
   const effect = fighter.otherEffects?.find(effect => effect.key === collectiveGuardEffectKey);
   if (!effect) return [];
-  return [[fighter.id, ['Garde collective : −10 % de dégâts subis, quel que soit le rang.',
-    gardeDuration(effect.ticksRemaining), 'Ne se cumule pas avec la réduction de Protection arrière liée au rang.'].filter(Boolean).join(' ')]];
+  return [[fighter.id, {
+    turns: effect.isPermanent ? undefined : remainingEffectTurns(effect.ticksRemaining, true),
+    detail: ['Garde collective : −10 % de dégâts subis, quel que soit le rang.',
+      gardeDuration(effect.ticksRemaining), 'Ne se cumule pas avec la réduction de Protection arrière liée au rang.'].filter(Boolean).join(' '),
+  }] as const];
 })));
 
 function frameRegister(fighter: Fighter) {
@@ -669,9 +672,9 @@ onBeforeUnmount(() => {
           <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
-          <ProtectionBadge v-if="hasRearProtectionAura(fighter) && collectiveGuardTips[fighter.id]"
+          <ProtectionBadge v-if="hasRearProtectionAura(fighter) && collectiveGuard[fighter.id]"
             class="rear-protection-label" label="Protection arrière" :edge="tooltipSide(fighter.id)"
-            :detail="collectiveGuardTips[fighter.id]!" />
+            :detail="collectiveGuard[fighter.id]!.detail" :turns="collectiveGuard[fighter.id]!.turns" />
           <span v-else-if="hasRearProtectionAura(fighter)" class="ally-ward rear-protection-label">
             <span aria-hidden="true">◇</span> Protection arrière
           </span>

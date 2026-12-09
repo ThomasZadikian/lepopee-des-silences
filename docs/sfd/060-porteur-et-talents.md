@@ -2,6 +2,8 @@
 
 **Périmètre :** le Porteur uniquement. La classe est liée au personnage, et n'est pas choisie au départ. Les arbres des autres héros et la distribution de leurs rôles ne sont pas définis ici. La suspension publique des traversées depuis la reconstruction du Catalogue reste en place.
 
+**Porteur v0.1 :** les mécaniques ci-dessous sont validées. Les registres émotionnels des trois branches restent à définir ; aucune affinité nouvelle n’est appliquée.
+
 ## Contre-garde
 
 Sort signature inné du Porteur, de type **Protection réactive**, sans registre offensif propre. La riposte qui peut en résulter reste une attaque physique. Elle ne demande pas d'objet, n'occupe pas un emplacement de sort à apprendre, et ne restaure aucune donnée de l'ancien seed. Elle dépense l'action du tour. Elle attend un seul coup admissible jusqu'à la prochaine activation du Porteur.
