@@ -44,13 +44,14 @@ public sealed class CampaignEnemyProfiles
     }
 
     public CampaignEnemyBuild? Select(string key, IReadOnlyCollection<string> catalogSkills,
-        int risk, string seed, Guid runId, Guid nodeId, int slot)
+        int risk, string seed, Guid runId, Guid nodeId, int slot, int? heroLevel = null)
     {
         if (!_profiles.TryGetValue(key, out var profile)) return null;
 
         var band = profile.Bands.SingleOrDefault(b => risk >= b.MinRisk && risk <= b.MaxRisk);
         var min = band?.MinLevel ?? 1;
-        var max = band?.MaxLevel ?? 1;
+        var max = Math.Min(band?.MaxLevel ?? 1, heroLevel.HasValue ? Math.Clamp(heroLevel.Value, 1, 6) + 1 : 7);
+        min = Math.Min(min, max);
         Span<byte> rollInput = stackalloc byte[68];
         runId.TryWriteBytes(rollInput);
         nodeId.TryWriteBytes(rollInput[16..]);

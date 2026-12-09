@@ -24,7 +24,8 @@ public sealed record NonVitalityStatusSnapshot(
             effect.IsPermanent, effect.StackOrigins.ToArray());
 
     public static IReadOnlyList<NonVitalityStatusSnapshot> Capture(Combatant holder, int statusClock) =>
-        [.. holder.StatusEffects.Where(effect => !PeriodicStatusSnapshot.IsVitalityOverTime(effect))
+        [.. holder.StatusEffects.Where(effect => !PeriodicStatusSnapshot.IsVitalityOverTime(effect)
+                && !Tactical.TacticalCombat.IsPrivateWatcherMarker(effect.Key))
             .Select(effect => FromEffect(effect, holder, statusClock))];
 
     public static bool StateChanged(

@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry,
-  DoubleSide, ExtrudeGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Shape, TorusGeometry, type Material, type Object3D,
+  DoubleSide, ExtrudeGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PointLight, Shape, TorusGeometry, type Material, type Object3D,
 } from 'three';
 import { reliefRig, type Joint } from './poses';
 import { profileDesigns } from './figureProfiles';
@@ -74,6 +74,12 @@ export function makeConstellationArt() {
         joint(g, name as Joint, x, y, g.children.filter(mesh => parts.includes(mesh.name)));
       }
       applyCelLighting(g);
+      if (id === 'veilleur-lanterne') {
+        const blue = new PointLight('#55bfff', 3.4, 2.4, 2);
+        blue.position.set(-1.48, .16, 1.03);
+        blue.name = 'lueur locale de la lanterne';
+        g.add(blue);
+      }
       return g;
     }
     {

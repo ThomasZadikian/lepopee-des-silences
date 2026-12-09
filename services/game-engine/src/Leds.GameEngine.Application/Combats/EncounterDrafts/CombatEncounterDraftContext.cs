@@ -18,4 +18,5 @@ public sealed record CombatEncounterDraftContext(
     string? RoomClimate = null,
     IReadOnlyCollection<CombatEncounterDraftAlly>? PartyAllies = null,
     string? RoomKey = null,
-    string? InfiniteWayEncounterSeed = null);
+    string? InfiniteWayEncounterSeed = null,
+    int HeroLevel = 1);

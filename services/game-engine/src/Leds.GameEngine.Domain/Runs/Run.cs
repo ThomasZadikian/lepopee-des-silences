@@ -1359,6 +1359,7 @@ public sealed class Run
 
         ActiveCombatId = combat.Id;
         _activeTacticalCombat = combat;
+        combat.BindHallSconces(CurrentRoom);
     }
 
     /// <summary>
@@ -3093,6 +3094,7 @@ public sealed class Run
         }
 
         run._activeTacticalCombat = activeTacticalCombat;
+        activeTacticalCombat?.BindHallSconces(run.CurrentRoom);
 
         if (runItems is not null)
         {

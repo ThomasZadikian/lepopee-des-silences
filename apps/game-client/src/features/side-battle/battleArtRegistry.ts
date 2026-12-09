@@ -52,6 +52,7 @@ const metrics: Record<string, Metrics> = {
   'elise-canon': { scale: .51, head: 2.23, width: 1.70 },
   john: { scale: .51, head: 1.98, width: 2.10 },
   'veilleur-tapis': { scale: .74, head: 3.24, width: 4.15 },
+  'veilleur-lanterne': { scale: .74, head: 3.24, width: 4.15 },
   'porteur-plateau': { scale: .61, head: 2.53, width: 2.57 },
   'sentinelle-seuil': { scale: .7, head: 2.64, width: 2.66 },
   'oeil-du-visionnaire': { scale: .58, head: 2.10, width: 2.64 },

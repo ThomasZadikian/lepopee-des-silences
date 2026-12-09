@@ -220,6 +220,8 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (TacticalCombat.IsHallWatcher(actor))
+            return ChooseWatcherAction(combat, actor, prey, out options);
         if (TacticalCombat.IsTrainingBoss(actor))
         {
             var rank = combat.RankOf(actor);
@@ -285,6 +287,68 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             .OrderByDescending(p => SkillPriority(combat, actor, p.Skill))
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
             .FirstOrDefault();
+    }
+
+    private static EnemySkillPlan? ChooseWatcherAction(TacticalCombat combat, Combatant actor, Combatant prey,
+        out IReadOnlyList<string> options)
+    {
+        var enlightened = TacticalCombat.WatcherTalent(actor, "Clairvoyance", 1);
+        var inquisitor = TacticalCombat.WatcherTalent(actor, "Inquisition", 1);
+        var locked = TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherFocus)?.FirstStackSourceId;
+        if (inquisitor && locked is null)
+        {
+            locked = prey.Id.Value;
+            combat.ApplyWatcherStatus(actor, prey, TacticalCombat.WatcherFocus, "Cible de l’Inquisition", 1);
+        }
+        var opponents = combat.Allies.Where(unit => !unit.IsDefeated)
+            .OrderByDescending(unit => enlightened ? TacticalCombat.WatcherThreat(unit) : 0)
+            .ThenByDescending(unit => enlightened ? Math.Max(unit.EffectiveAttackPower, unit.EffectiveMagicAttack) : 0)
+            .ThenByDescending(unit => inquisitor && unit.Id.Value == locked)
+            .ThenByDescending(unit => unit.Id == prey.Id)
+            .ThenBy(unit => unit.CurrentVitality)
+            .ThenBy(unit => combat.PositionOf(unit.Id.Value).Slot).ToArray();
+        var companions = combat.Enemies.Where(unit => unit != actor && !unit.IsDefeated)
+            .OrderBy(unit => unit.CurrentVitality / (decimal)unit.MaxVitality).ToArray();
+
+        var skills = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill)
+            && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var plans = new List<EnemySkillPlan>();
+        var midSentence = opponents.FirstOrDefault() is { } primary
+            && TacticalCombat.WatcherStatus(primary, TacticalCombat.WatcherMark) is not null;
+        var priorities = midSentence
+            ? new[] { TacticalCombat.WatcherWard, TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight,
+                TacticalCombat.WatcherInquisition, TacticalCombat.WatcherLantern, TacticalCombat.WatcherAttack }
+            : new[] { TacticalCombat.WatcherWard, TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight,
+                TacticalCombat.WatcherLantern, TacticalCombat.WatcherInquisition, TacticalCombat.WatcherAttack };
+        foreach (var key in priorities)
+        {
+            if (skills.FirstOrDefault(skill => skill.Key == key) is not { } skill || actor.Mana < skill.ManaCost)
+                continue;
+            IEnumerable<Combatant> centers = key switch
+            {
+                TacticalCombat.WatcherWard => companions.Where(unit => combat.WatcherProtector(unit) is null),
+                TacticalCombat.WatcherVigil => companions.Length > 0
+                    && actor.CurrentVitality * 2 <= actor.MaxVitality
+                    && TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherSacrifice) is null ? [actor] : [],
+                TacticalCombat.WatcherSight => opponents.Take(1)
+                    .Where(unit => TacticalCombat.WatcherStatus(unit, TacticalCombat.WatcherMarkedBySight) is null),
+                TacticalCombat.WatcherLantern => opponents.Where(unit =>
+                    TacticalCombat.WatcherStatus(unit, "hall.watcher.blue-fire") is null),
+                _ => opponents,
+            };
+            var plan = centers.Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(p => p is not null);
+            if (plan is not null) plans.Add(plan);
+        }
+        if (plans.Count == 0)
+        {
+            var basic = CombatantSkill.Create("skill.basic.strike", "Frappe du Veilleur", "Damage", "SingleEnemy", "Damage",
+                0, 0, 14, tags: ["visual:fist", "melee"], emotionalRegister: "Deni");
+            if (CanUseSkillUnderLaws(combat, actor, basic)
+                && opponents.Select(unit => BuildPlan(combat, actor, basic, unit)).FirstOrDefault(p => p is not null) is { } fallback)
+                plans.Add(fallback);
+        }
+        options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
+        return plans.FirstOrDefault();
     }
 
     private static EnemySkillPlan? ChooseOffensiveCenter(TacticalCombat combat, Combatant actor, Combatant prey,

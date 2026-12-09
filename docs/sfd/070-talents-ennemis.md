@@ -38,6 +38,6 @@ La [référence de génération](../reference/generation-unites.md) décrit le c
 
 ## Contenu restant à écrire
 
-Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Les trois profils du Hall restent à définir. Aucun mode de déblocage permanent des talents du Porteur n’est introduit ici.
+Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Le [Veilleur](090-veilleur-du-hall.md) est le premier profil défini du Hall ; les deux autres restent à définir. Aucun mode de déblocage permanent des talents du Porteur n’est introduit ici.
 
 Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](../../apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).

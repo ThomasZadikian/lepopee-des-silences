@@ -943,7 +943,8 @@ public sealed class Combatant
     /// Advances all durable effects to <paramref name="currentTick"/>: applies any due
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
-    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m)
+    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
+        Func<CombatStatusEffect, int, int>? moveDamage = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -960,6 +961,7 @@ public sealed class Combatant
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
                         var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier);
+                        if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
                         var before = CurrentVitality;
                         var guardBefore = Guard;
                         if (reduced > 0)

@@ -243,6 +243,7 @@ public sealed partial class TacticalCombat : ICombatContext
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
         CleanTrainingBossEffects(defeated);
+        OnWatcherDefeated(defeated);
         defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
         defeated.RemoveStatusEffect(SteadfastGuardKey);
         defeated.RemoveStatusEffect(FlurryEffectKey);
@@ -410,7 +411,38 @@ public sealed partial class TacticalCombat : ICombatContext
         var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
         var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
         var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
-        var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant));
+        var watcherPeriodicTransfers = new List<ActivationTicks>();
+        var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant)
+            * WatcherIncomingMultiplier(combatant), WatcherProtector(combatant) is not null ? SharePeriodicDamage : null);
+
+        int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
+        {
+            if (WatcherProtector(combatant) is not { } watcher) return incoming;
+            var transferred = WatcherSharedAmount(watcher, Math.Min(combatant.CurrentVitality, Math.Max(0, incoming - combatant.Guard)));
+            if (transferred <= 0) return incoming;
+            var hpBefore = watcher.CurrentVitality;
+            var guardBefore = watcher.Guard;
+            var dealt = (int)Math.Round(transferred * WatcherIncomingMultiplier(watcher), MidpointRounding.AwayFromZero);
+            if (dealt > 0) watcher.ApplyDamage(dealt);
+            WatcherObserveAllyDamage(watcher);
+            watcherPeriodicTransfers.Add(new ActivationTicks(watcher.Id.Value, watcher.DisplayName,
+                [new(WatcherProtected, "Regard protecteur", StatusEffectKind.DamageOverTime, dealt, false,
+                    effect.StackSourceIds, hpBefore - watcher.CurrentVitality, watcher.IsDefeated, guardBefore - watcher.Guard)]));
+            if (watcher.IsDefeated)
+            {
+                RegisterCombatantDefeated();
+                OnCombatantDefeated(watcher.Id.Value);
+            }
+            return incoming - transferred;
+        }
+        foreach (var tick in statusTicks.Where(tick => tick.Kind == StatusEffectKind.DamageOverTime
+            && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
+        {
+            WatcherObserveAllyDamage(combatant);
+            if (tick.StackSourceIds.OfType<Guid>().FirstOrDefault() is var caster && caster != Guid.Empty
+                && AllCombatants.FirstOrDefault(c => c.Id.Value == caster) is { } source)
+                RecordWatcherThreat(source, tick.AppliedAmount ?? 0);
+        }
         if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
             ApplySteadfastGuard(combatant);
@@ -438,6 +470,7 @@ public sealed partial class TacticalCombat : ICombatContext
                     nonVitalityChanged ? nonVitalityAfter : null,
                     nonVitalityChanged ? nonVitalityBefore : null, delayedRiposteEnemyId,
                     CounterGuardExpired: counterGuardExpired));
+            _activationStatusTicks.AddRange(watcherPeriodicTransfers);
         }
 
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);

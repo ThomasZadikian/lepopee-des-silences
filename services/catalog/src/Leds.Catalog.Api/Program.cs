@@ -39,6 +39,9 @@ using (var scope = app.Services.CreateScope())
         await externalSeeder.ApplyAsync();
     }
 
+    if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
+        await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
+
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
     if (runsEnabled)
         await integrityValidator.ValidateAsync();

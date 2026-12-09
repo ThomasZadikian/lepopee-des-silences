@@ -22,8 +22,11 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
-builder.Services.AddSingleton(new CampaignEnemyProfiles(
-    builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? []));
+var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
+if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey,
+        Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.WatcherKey, StringComparison.OrdinalIgnoreCase)))
+    enemyProfiles = [.. enemyProfiles, HallWatcherProfile.Create()];
+builder.Services.AddSingleton(new CampaignEnemyProfiles(enemyProfiles));
 builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
 {
     var environment = provider.GetRequiredService<IWebHostEnvironment>();

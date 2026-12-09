@@ -12,7 +12,7 @@ public static class SideBattleTargeting
         var hostile = IsHostile(skill.TargetingType);
         return combat.Allies.Concat(combat.Enemies)
             .Where(other => !other.IsDefeated && ((actor.Side != other.Side) == hostile))
-            .Where(other => CanReach(combat, actor, skill, other))
+            .Where(other => (skill.Key != TacticalCombat.WatcherWard || other != actor) && CanReach(combat, actor, skill, other))
             .OrderBy(other => combat.PositionOf(other.Id.Value).Slot);
     }
 
@@ -53,6 +53,8 @@ public static class SideBattleTargeting
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
+            || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
+                && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value)
             || !string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
             || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
             || IsLeapingStrike(combat, actor, skill, target);

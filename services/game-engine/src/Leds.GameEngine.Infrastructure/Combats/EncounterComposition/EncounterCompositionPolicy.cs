@@ -173,6 +173,24 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         // Prefer distinct creatures. Rooms with one or two defined residents can
         // still roll three opponents, reusing local definitions as separate instances.
         var selected = Enumerable.Range(0, count).Select(i => order[i % order.Length]).ToArray();
+        const string uniqueEscort = "unique-escort";
+        bool RequiresEscort(CatalogEnemyDefinition enemy) => enemy.Tags.Contains(uniqueEscort, StringComparer.OrdinalIgnoreCase);
+        if (selected.Any(RequiresEscort))
+        {
+            var regularEscorts = order.Concat(residents)
+                .Where(e => !RequiresEscort(e)).DistinctBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (regularEscorts.Length == 0)
+                throw new DomainException("An escorted enemy needs at least one other compatible resident in this room.");
+            if (count == 1)
+                selected = [regularEscorts[0]];
+            else
+            {
+                var unique = selected.First(RequiresEscort);
+                var escortOrder = selected.Where(e => !RequiresEscort(e)).Concat(regularEscorts)
+                    .DistinctBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+                selected = [unique, ..Enumerable.Range(0, count - 1).Select(i => escortOrder[i % escortOrder.Length])];
+            }
+        }
         return new EncounterCompositionResult(budget, selected.Length, selected, preferred?.Key);
     }
 

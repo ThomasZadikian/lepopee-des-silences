@@ -42,7 +42,7 @@ public sealed partial class TacticalCombat
 
     private static bool UsesFullOwnerTurnCooldown(string skillKey) =>
         skillKey is TrainingBossRotation or TrainingReferenceHeal ||
-        skillKey is FlurrySkillKey or FrenzySkillKey;
+        skillKey is FlurrySkillKey or FrenzySkillKey or WatcherInquisition or WatcherWard or WatcherLantern or WatcherSight or WatcherVigil;
 
     private void AdvanceFullOwnerTurnCooldowns(Guid combatantId)
     {

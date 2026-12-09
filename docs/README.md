@@ -20,6 +20,7 @@
 | [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, et cinq rangs et un talent final jouables dans l’atelier. |
 | [070 · Talents ennemis](sfd/070-talents-ennemis.md) | Niveaux, branches et talent final du Mannequin d’essai. |
 | [080 · Grand mannequin](sfd/080-grand-mannequin.md) | Boss d’essai, aura, phases, renfort et Rotation mortelle. |
+| [090 · Le Veilleur](sfd/090-veilleur-du-hall.md) | Profil du Veilleur, branches, escorte et activation Catalog. |
 
 ## Références techniques et de design
 

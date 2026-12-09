@@ -95,6 +95,15 @@ public sealed class CatalogIntegrityValidator
         if (requirePublishedContent && enemies.Length == 0)
             errors.Add("Catalog must publish at least one active enemy.");
 
+        if (requirePublishedContent && enemies.Any(enemy => enemy.Key == "canon.enemy.veilleur-tapis"
+                && enemy.Version == "hall-watcher-1.0.0")
+            && !enemies.Any(enemy => enemy.Key != "canon.enemy.veilleur-tapis" && !enemy.IsBoss
+                && Deserialize<string>(errors, $"Enemy '{enemy.Key}' BoundRoomKeysJson", enemy.BoundRoomKeysJson)
+                    .Contains("room.halldentree", StringComparer.OrdinalIgnoreCase)
+                && !Deserialize<string>(errors, $"Enemy '{enemy.Key}' TagsJson", enemy.TagsJson)
+                    .Any(tag => tag is "boss" or "training-dummy" or "unique-escort")))
+            errors.Add("The Hall Watcher requires at least one other active Hall enemy to serve as escort.");
+
         foreach (var enemy in enemies)
         {
             Capture(errors, $"Enemy '{enemy.Key}'", () => EnemyArchetypeCatalog.Parse(enemy.Archetype));

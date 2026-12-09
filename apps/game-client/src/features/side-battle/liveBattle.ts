@@ -259,7 +259,9 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
     units.map((unit): Fighter => {
       const entity = unit.combatant;
-      const figure = battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
+      const baseFigure = battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
+      const figure = baseFigure === 'veilleur-tapis' && entity.skills.some(skill => skill.key === 'skill.hall.watcher.lantern')
+        ? 'veilleur-lanterne' : baseFigure;
       return {
         id: entity.id, name: entity.displayName, side, figure,
         isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),
@@ -773,7 +775,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const activeCounterGuard = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.counterGuardPrimed)?.id ?? null);
   const activeCounterGuardTarget = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.guardDesignatedBy)?.id ?? null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
+  const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, hallSconcesExtinguished, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

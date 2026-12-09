@@ -61,6 +61,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             : TacticalImpactRecorder.Capture(bossFighters, includeStateEffects: true, combat: bossBattle);
 
         var logEntries = new List<CombatLogEntryDto>();
+        var watcherEvents = new List<TacticalCombatEventDto>();
         var possibleRiposte = combat is TacticalCombat guarded && ResolveEffectType(skill) == "Damage"
             && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy
                 && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count) && TacticalCombat.IsCounterGuardMelee(skill))
@@ -92,6 +93,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         switch (ResolveEffectType(skill))
         {
+            case "WatcherWard" or "WatcherVigil" or "WatcherSight" when combat is TacticalCombat watcherBattle:
+                ResolveWatcherUtility(watcherBattle, actor, skill, targets, logEntries, watcherEvents);
+                break;
             case "Damage":
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
                     allyRedirects, allowCounterGuard: true, out riposte, delayedReactions: delayed);
@@ -175,7 +179,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         }
 
         IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
-        List<TacticalCombatEventDto> followUp = [];
+        List<TacticalCombatEventDto> followUp = watcherEvents;
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
         {
             if (riposte is { Protector: { CanPerformRiposte: true } porteur } && !actor.IsDefeated)
@@ -680,16 +684,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             CriticalHitCalibration.CritChanceFromFocus(actor.EffectiveFocus) + actor.EffectiveCriticalChanceBonusPercent / 100.0);
         var staggers = IsStaggerSkill(skill);
         var hitTargetIds = new HashSet<Guid>();
+        var actorStartedAlive = !actor.IsDefeated;
 
         foreach (var intendedTarget in targets)
         {
-            if (intendedTarget.IsDefeated) continue;
+            if (intendedTarget.IsDefeated || (actorStartedAlive && actor.IsDefeated)) continue;
             var target = intendedTarget;
             var bossRedirect = false;
             var focused = false;
             var damageCancelled = false;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
-                actor.HitChanceBonusPercent - target.EffectiveEvasion);
+                actor.HitChanceBonusPercent - target.EffectiveEvasion
+                - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0));
             var hitRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
 
             if (hitRoll >= hitChance)
@@ -803,7 +809,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
                 * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
                 * (1m + actor.TrainingBossEffectMagnitude(TacticalCombat.TrainingBossRally) / 100m)
-                * (bossRedirect ? 1.5m : 1m);
+                * (bossRedirect ? 1.5m : 1m)
+                * TacticalCombat.WatcherIncomingMultiplier(target)
+                * (1m + (TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherFury)?.Magnitude ?? 0) / 100m)
+                * (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
+                   && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value
+                    ? 1.05m : 1m);
             var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
@@ -881,6 +892,28 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 steadfastTriggered |= canBrace && beforeShare > sharingProtector.CurrentVitality + sharingProtector.Guard;
             }
 
+            if (battle?.WatcherProtector(target) is { } watcher)
+            {
+                var transfer = battle.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality,
+                    Math.Max(0, outcome.FinalAmount - target.Guard)));
+                if (transfer > 0)
+                {
+                    var redirected = ScaleDamage(transfer, TacticalCombat.WatcherIncomingMultiplier(watcher));
+                    var previousHp = watcher.CurrentVitality;
+                    var previousGuard = watcher.Guard;
+                    watcher.ApplyDamage(redirected);
+                    WatcherObserveDamage(battle, actor, watcher, skill, previousHp - watcher.CurrentVitality,
+                        previousGuard - watcher.Guard, logEntries);
+                    logEntries.Add(CreateLog("WatcherProtection", $"Regard protecteur : le Veilleur reçoit {redirected} dégâts destinés à {target.DisplayName}.",
+                        watcher, skill, [target, watcher]));
+                    if (watcher.IsDefeated)
+                    {
+                        battle.RegisterCombatantDefeated();
+                        battle.OnCombatantDefeated(watcher.Id.Value);
+                    }
+                    outcome = outcome with { FinalAmount = outcome.FinalAmount - transfer };
+                }
+            }
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             target.ApplyDamage(outcome.FinalAmount);
 
@@ -890,6 +923,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
             steadfastTriggered |= targetCanBrace && (vitalityDamage > 0 || absorbed > 0);
             CollectDelayedReaction(target, actor, vitalityDamage, absorbed);
+            if (battle is not null)
+            {
+                WatcherObserveDamage(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
+                ApplyWatcherAttack(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
+                WatcherReflect(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
+            }
 
             target.RecordLastAttacker(actor.Id.Value);
             target.RecordDamageTaken(outcome.FinalAmount);
@@ -1163,13 +1202,16 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
         var amount = ScaleDamage(outcome.FinalAmount, (sharing ? 1m : combat.CounterGuardDamageMultiplier(target))
             * LeapingStrikeDamageMultiplier(combat, actor, skill, target)
-            * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor));
+            * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
+            * TacticalCombat.WatcherIncomingMultiplier(target));
         if (sharing)
             amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)
             && !combat.HasConsumedEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger))
             amount = 0;
 
+        if (combat.WatcherProtector(target) is { } watcher)
+            amount -= combat.WatcherSharedAmount(watcher, Math.Min(target.CurrentVitality, Math.Max(0, amount - target.Guard)));
         var absorbed = Math.Min(target.Guard, amount);
         return new(target.Id.Value, "Damage", Math.Min(target.CurrentVitality, amount - absorbed),
             outcome.Effectiveness == DamageEffectiveness.Neutral ? null : outcome.Effectiveness.ToString(), absorbed,
@@ -1266,7 +1308,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
     private static double FireDamageMultiplier(CombatantSkill skill, Combatant actor)
     {
-        var isFire = skill.Tags.Any(tag =>
+        var isFire = skill.Key == TacticalCombat.WatcherLantern || skill.Tags.Any(tag =>
                 string.Equals(tag, "fire", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(tag, "feu", StringComparison.OrdinalIgnoreCase))
             || skill.Key.Contains("flamme", StringComparison.OrdinalIgnoreCase)

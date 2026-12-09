@@ -75,7 +75,7 @@ public static class TacticalImpactRecorder
                 .ToDictionary(group => group.Key, group => group.First().effectiveness);
 
         // A damage share is not a redirect: the original target still gets hit.
-        var sharesByProtector = logEntries?.Where(entry => entry.Type == "SharedProtection" && entry.TargetIds.Count == 2)
+        var sharesByProtector = logEntries?.Where(entry => (entry.Type is "SharedProtection" or "WatcherProtection") && entry.TargetIds.Count == 2)
             .GroupBy(entry => entry.TargetIds.Last())
             .ToDictionary(group => group.Key, group => group.Select(entry => entry.TargetIds.First()).Distinct().ToArray());
 

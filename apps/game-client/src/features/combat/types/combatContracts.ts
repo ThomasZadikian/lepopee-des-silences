@@ -254,6 +254,7 @@ export type TacticalCombatRuntimeDto = {
   usableBattleItems: CombatUsableItemDto[];
   allySupport?: AllySupportDto | null;
   counterGuard?: CounterGuardDto | null;
+  hallSconcesExtinguished?: boolean | null;
   usedOnceSkillKeys: string[];
   /** Optional Catalog text on encounter entry or resume, keyed by skill. */
   skillDescriptions?: Record<string, string> | null;

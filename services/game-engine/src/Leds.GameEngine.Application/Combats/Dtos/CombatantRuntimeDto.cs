@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
@@ -96,6 +97,7 @@ public sealed record CombatantRuntimeDto(
             Evasion: combatant.EffectiveEvasion,
             CriticalChanceBonusPercent: combatant.EffectiveCriticalChanceBonusPercent,
             StatusEffects: combatant.StatusEffects
+                .Where(e => !TacticalCombat.IsPrivateWatcherMarker(e.Key))
                 .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
                 .Select(e => periodic.GetValueOrDefault(e.Key) ?? CombatantStatusEffectDto.FromNonVitalitySnapshot(
                     NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick), resolveCaster))

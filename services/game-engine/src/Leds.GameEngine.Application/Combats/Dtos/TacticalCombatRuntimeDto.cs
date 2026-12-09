@@ -54,7 +54,8 @@ public sealed record TacticalCombatRuntimeDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     AllySupportDto? AllySupport = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    CounterGuardDto? CounterGuard = null)
+    CounterGuardDto? CounterGuard = null,
+    bool? HallSconcesExtinguished = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -77,7 +78,8 @@ public sealed record TacticalCombatRuntimeDto(
             CanFlee: combat.CanFlee,
             RiskTier: combat.RiskTier.ToString(),
             AllySupport: ProjectAllySupport(combat),
-            CounterGuard: ProjectCounterGuard(combat));
+            CounterGuard: ProjectCounterGuard(combat),
+            HallSconcesExtinguished: combat.HallSconcesExtinguished);
     }
 
     private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)

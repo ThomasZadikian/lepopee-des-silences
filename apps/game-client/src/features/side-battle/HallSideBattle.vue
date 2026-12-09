@@ -32,7 +32,6 @@ const props = defineProps<{ motion: boolean; runId: string; roomName?: string; r
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
-const sconcesExtinguished = computed(() => !!props.room?.hallSconcesExtinguished);
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
@@ -90,6 +89,7 @@ if (typeof window !== 'undefined') {
   } catch { /* local storage can be disabled */ }
 }
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
+const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const entering = computed(() => live.entranceStartedAt.value !== null);
 const verdict = computed(() => {
