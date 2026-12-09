@@ -88,6 +88,18 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(frame.fighters.find(fighter => fighter.id === 'e2')?.enemyTalentSkillNames).toBeUndefined();
   });
 
+  it('introduces the reinforcement only at the summon beat and rewinds later quake damage', () => {
+    const after = state();
+    after.enemies.push(unit('reinforcement', 'Enemy', 'front', 2, 8));
+    const summon = event({ targetId: 'reinforcement', spawnedId: 'reinforcement', automatic: true });
+    const quake = event({ visual: 'quake', impacts: [{ combatantId: 'reinforcement', vitalityDelta: 2, defeated: false }] });
+    const before = openingSnapshot({ before: null, after, events: [summon, quake] });
+    expect(before.fighters.some(fighter => fighter.id === 'reinforcement')).toBe(false);
+    const summoned = settleEvent(before, summon, after, [quake]);
+    expect(summoned.fighters.find(fighter => fighter.id === 'reinforcement')).toMatchObject({ hp: 10, rank: 'front' });
+    expect(settleEvent(summoned, quake, after).fighters.find(fighter => fighter.id === 'reinforcement')?.hp).toBe(8);
+  });
+
   it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {
     const snapshot = state();
     snapshot.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };

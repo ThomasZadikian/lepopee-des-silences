@@ -85,7 +85,8 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
                 await repository.UpdateAsync(previousTraining, cancellationToken);
             }
             await repository.AddAsync(run, cancellationToken);
-            return Results.Ok(new StartRunResponse(RunDto.FromDomain(run)));
+            var opening = DeveloperCombatTraining.Opening(run.RequireActiveTacticalCombat());
+            return Results.Ok(new StartRunResponse(RunDto.FromDomain(run), opening is null ? null : [opening]));
         }
 
         var existing = await repository.GetOpenByPlayerIdAsync(playerId, RunMode.DeveloperSandbox, cancellationToken);

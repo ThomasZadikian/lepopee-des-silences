@@ -172,21 +172,25 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const shiftZ = before ? (before.z - pos.z) * settle : 0;
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening) : undefined;
+      const retired = fighter.side === 'enemy' && !fighter.hp && fighters.some(other =>
+        other.side === 'enemy' && other.slot === fighter.slot && other.hp > 0);
+      rig.root.visible = rig.shadow.visible = !retired;
       rig.root.scale.setScalar(pos.scale);
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
         .26 * fall + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ);
+      rig.root.rotation.y = (fighter.side === 'ally' ? -.06 : .04) + (isAttacking ? offsets.rotation : 0);
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
       const isInterposed = fighter.id === interpose?.id;
-      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.riposteChain)
+      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.riposteChain)
         && (progress < 1 || active?.action.riposteChain === 'opening');
       if (isInterposed || followsActor) {
         displaced ??= {};
-        displaced[fighter.id] = { x: (isInterposed ? interpose.x : 0) + step + hit,
-          z: (isInterposed ? interpose.z : 0) + depth, lift };
+        displaced[fighter.id] = { x: (isInterposed ? interpose.x : 0) + step + hit + shiftX,
+          z: (isInterposed ? interpose.z : 0) + depth + shiftZ, lift };
       }
       for (const joint of joints) {
         const part = rig.joints[joint];

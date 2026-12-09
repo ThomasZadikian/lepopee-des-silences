@@ -119,6 +119,8 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   const key = event.skillKey;
   if (key === counterGuardKey) return counterGuardDescription;
   if (porteurAdvancedSkillDetails[key]) return porteurAdvancedSkillDetails[key];
+  if (event.skillKey === 'skill.training.boss.rotation') return 'Trois coups sur le rang du milieu, à 25 % des dégâts chacun. Ralentit le rang avant : −15 % de Vitesse pendant un tour. Coût : 20 mana. Recharge : 4 tours.';
+  if (event.skillKey === 'skill.training.boss.tremor') return 'Toutes les unités perdent 2 % de leurs PV maximum. Ignore la garde.';
   if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de sa prochaine activation.';
   if (key === secondRiposteKey) return 'Après une riposte, le Porteur frappe une seconde fois la même cible à 25 % des dégâts normaux si elle est encore en vie.';
   if (key === delayedRiposteKey) return delayedRiposteDescription;
@@ -329,6 +331,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     }
   }
   for (const redirect of event.allyRedirects ?? []) {
+    if (redirect.kind === 'BossShield') feedbackFor(redirect.protectedId).statuses.set('boss-shield', 'Bouclier forcé');
     if (redirect.isDamageCancelled) feedbackFor(redirect.protectorId).statuses.set('counter-guard-cancelled', 'Coup annulé');
     for (const change of redirect.rankChanges ?? []) {
       feedbackFor(change.combatantId).statuses.set('counter-guard-rank',
@@ -420,8 +423,13 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
 export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
   if (batch.before) return projectCombat(batch.before);
   const end = projectCombat(batch.after);
-  const fighters = batch.events.reduceRight((lineup, event) =>
-    lineup.map(unit => {
+  const fighters = rewindFighters(end.fighters, batch.events)
+    .filter(unit => !batch.events.some(event => event.spawnedId === unit.id));
+  return { ...end, fighters: withReplayedRearProtection(fighters, batch.after), round: 1 };
+}
+
+function rewindFighters(lineup: Fighter[], events: readonly TacticalCombatEventDto[]): Fighter[] {
+  return events.reduceRight((lineup, event) => lineup.map(unit => {
       const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
       const reversed = matching.reduceRight(({ hp, maxHp }, impact) => {
         const previousMax = impact.maxVitalityBefore ?? maxHp;
@@ -438,12 +446,14 @@ export function openingSnapshot(batch: SidePlaybackBatch): Snapshot {
         : periodicEffects(oldConditions);
       return { ...unit, ...reversed, rank: oldRank ?? unit.rank, guard, periodicEffects: conditions,
         otherEffects: oldOthers ?? unit.otherEffects?.filter(effect => !newEffectKeys.has(effect.key)) };
-    }), end.fighters);
-  return { ...end, fighters: withReplayedRearProtection(fighters, batch.after), round: 1 };
+    }), lineup);
 }
 
-export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto): Snapshot {
-  const fighters = snapshot.fighters.map(unit => {
+export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto,
+  following: readonly TacticalCombatEventDto[] = []): Snapshot {
+  const summoned = event.spawnedId && !snapshot.fighters.some(unit => unit.id === event.spawnedId)
+    ? projectCombat(state).fighters.filter(unit => unit.id === event.spawnedId) : [];
+  const fighters = [...snapshot.fighters, ...rewindFighters(summoned, following)].map(unit => {
     const matching = event.impacts.filter(impact => impact.combatantId === unit.id);
     const { hp, maxHp } = matching.reduce((current, impact) => {
       const currentMax = impact.maxVitalityAfter ?? current.maxHp;
@@ -566,6 +576,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
         const nextEvent = batch.events[index + 1];
+        const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
+        const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
         const rapid = event.skillKey === rafaleSkillKey;
         const rapidFollows = rapid && nextEvent?.skillKey === rafaleSkillKey && nextEvent.actorId === actor.id
@@ -590,7 +602,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const target = targetId ?? actor.id;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
@@ -603,9 +615,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText,
           ...(motion && { motion }), ...(interpose && { interpose }),
+          ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
-        const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick';
+        const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick' && !event.automatic;
         const alternatives = event.kind === 'Skill'
           ? [...new Set((event.options ?? []).filter(option => option && option !== label))]
           : [];
@@ -661,7 +674,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }).join(' · ');
         if (summary) played.message = `${actionText} · ${summary}`;
         last.value = played;
-        replay.value = settleEvent(replay.value, event, batch.after);
+        replay.value = settleEvent(replay.value, event, batch.after,
+          event.spawnedId ? batch.events.slice(index + 1) : []);
+        if (event.kind === 'Move' && event.visual === 'back-jump') poseCue.value = played;
 
         if (impacts.length) {
           impactFeedback.value = { id: ++impactId, actorId: actor.id, label, targets: impacts };
@@ -670,10 +685,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
         const incomingCounter = nextEvent?.skillKey === counterGuardRiposteKey && nextEvent.actorId === interpose?.protectorId;
-        const keepAttackPose = Boolean(incomingCounter || chained);
+        const keepAttackPose = Boolean(incomingCounter || chained || spinFollows);
         const reactionFollows = keepAttackPose || rapidFollows || nextEvent?.skillKey === delayedRiposteKey;
-        const dwellMs = rapidFollows ? animatedMotion ? motionDuration(motion) - leadMs : rapidFeedbackMs
+        const dwellMs = rapidFollows || spinFollows ? animatedMotion ? motionDuration(motion) - leadMs : rapidFeedbackMs
           : chained && animatedMotion ? motionDuration(motion) - leadMs
+          : event.visual === 'back-jump' && animatedMotion ? motionDuration(motion)
           : event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
         if (dwellMs) {

@@ -41,6 +41,7 @@ public sealed partial class TacticalCombat
             ? 1m + effect.Magnitude * effect.Stacks / 100m : 1m;
 
     private static bool UsesFullOwnerTurnCooldown(string skillKey) =>
+        skillKey == TrainingBossRotation ||
         skillKey is FlurrySkillKey or FrenzySkillKey;
 
     private void AdvanceFullOwnerTurnCooldowns(Guid combatantId)

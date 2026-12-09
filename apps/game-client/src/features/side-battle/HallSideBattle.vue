@@ -205,6 +205,7 @@ function spriteMotion(fighter: Fighter) {
   if (!cue || !pose || fighter.id !== cue.actor || !fighter.hp) return {};
   const direction = fighter.side === 'ally' ? 1 : -1;
   return {
+    '--pose-spin': `${pose.rotation}rad`,
     '--pose-tilt': `${-direction * pose.lean}rad`, '--pose-gesture': `${direction * pose.swing * .65}rad`,
     '--pose-hand': `${direction * pose.hand}px`, '--pose-front': `${direction * pose.front}rad`,
     '--pose-rear': `${direction * pose.rear}rad`, '--pose-cloth': `${-direction * pose.swing * .12}rad`,
@@ -565,6 +566,14 @@ onBeforeUnmount(() => {
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
+      <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
+        :key="`aura-${fighter.id}`" class="boss-aura" aria-hidden="true"
+        :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`,
+          width: `${(points[fighter.id]?.width ?? 8) * 1.65}%`,
+          height: `${(points[fighter.id]?.feet ?? 0) - (points[fighter.id]?.y ?? 0) + 6}%` }" />
+      <span v-if="livePose?.motion === 'quake'" :key="`quake-${poseSerial}`" class="boss-quake"
+        :style="{ left: `${points[livePose.actor]?.groundX ?? 50}%`, top: `${points[livePose.actor]?.feet ?? 65}%` }"
+        aria-hidden="true" />
       <svg v-if="!hasScene && sharedHall" class="palace-fallback hall-side-fallback"
         viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <path d="M0 0H1200V310H0Z" fill="#204b5a" />
@@ -603,12 +612,16 @@ onBeforeUnmount(() => {
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters" :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
+        <svg v-for="fighter in battle.fighters.filter(unit => unit.side !== 'enemy' || unit.hp ||
+          !battle.fighters.some(other => other.side === 'enemy' && other.slot === unit.slot && other.hp))"
+          :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
             'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
             'pose-foreground': svgForeground.includes(fighter.id),
             'pose-active': livePose?.actor === fighter.id && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: entering && fighter.hp }]"
+          :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
+          :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
           :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
           :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%`,
@@ -1015,6 +1028,19 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
 .silhouette.enemy.target-hover { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
 .silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
+.boss-aura { position:absolute; z-index:1; pointer-events:none; transform:translate(-50%,-6%);
+  border-radius:46%; background:radial-gradient(ellipse at 50% 54%, transparent 26%, #bf72ff30 47%, #af65ff27 56%, transparent 73%);
+  box-shadow:inset 0 0 14px -9px #bd75fd; }
+.silhouette[data-boss] { filter:drop-shadow(0 0 6px #b871edab) }
+.silhouette[data-boss].unreachable { filter:grayscale(1) drop-shadow(0 0 3px #a987c98c) }
+.silhouette[data-spinning] { rotate:y var(--pose-spin,0rad); }
+.boss-quake { position:absolute; z-index:3; pointer-events:none; width:42%; height:24%; border-radius:50%;
+  border:2px solid #d5a5f58a; box-shadow:0 0 22px #b474e492,inset 0 0 15px #e2b9f847;
+  transform:translate(-50%,-50%); opacity:.42; }
+.side-battle:not(.still) .boss-quake { animation:boss-quake .92s cubic-bezier(.15,.55,.3,1) both }
+.side-battle:not(.still) .stage:has(.boss-quake) :is(.canvas,.palace-fallback,.silhouette) { animation:boss-shiver .38s .10s both }
+@keyframes boss-quake { from { transform:translate(-50%,-50%) scale(.12); opacity:.85 } to { transform:translate(-50%,-50%) scale(1.7); opacity:0 } }
+@keyframes boss-shiver { 0%,100% { translate:0 0 } 18%,60% { translate:-3px 2px } 38%,78% { translate:3px -2px } }
 .silhouette[data-protection-aura] { filter:var(--green-ward) }
 .silhouette.unreachable[data-protection-aura] { filter:grayscale(1) var(--green-ward) }
 .silhouette.ally.target-hover[data-protection-aura] {

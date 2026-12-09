@@ -14,6 +14,7 @@ const wideBattleCamera = cameraGeometry(19.5, 27);
 const normalEnemyDepth = 3.6;
 const wideEnemyDepth = 6.35;
 const rareScale = 1.5;
+const isBoss = (fighter: Fighter) => fighter.figure === 'grand-mannequin';
 const isRareEnemy = (fighter: Fighter) =>
   fighter.side === 'enemy' && fighter.rarity?.trim().toLowerCase() === 'rare';
 
@@ -25,7 +26,7 @@ function hasWideEnemyFormation(fighters: readonly Fighter[]) {
   for (const fighter of fighters) {
     if (fighter.side !== 'enemy') continue;
     enemies++;
-    hasRare ||= isRareEnemy(fighter);
+    hasRare ||= isRareEnemy(fighter) || isBoss(fighter);
   }
   return enemies >= 3 && hasRare;
 }
@@ -51,7 +52,7 @@ export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) 
 
 function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {
   const baseline = Math.max(5.65, 12.45 / aspect);
-  if (!fighters.some(isRareEnemy)) return baseline;
+  if (!fighters.some(fighter => isRareEnemy(fighter) || isBoss(fighter))) return baseline;
 
   // Fit the outer edges of every enlarged silhouette at the furthest rank it
   // may occupy. This keeps the camera stable when a unit moves or falls K.O.
@@ -119,7 +120,7 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
   const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain);
   const dx = target.x - actor.x, dz = target.z - actor.z;
   const distance = Math.max(1, Math.hypot(dx, dz));
-  const reach = motion === 'leap' ? Math.max(0, 1 - 1.15 / distance) : Math.min(.38, 1.9 / distance);
+  const reach = motion === 'leap' || motion?.startsWith('spin') ? Math.max(0, 1 - 1.15 / distance) : Math.min(.38, 1.9 / distance);
   return { x: dx * reach * pose.drive, z: dz * reach * pose.drive,
     tilt: -Math.sign(dx) * pose.lean, recoil: Math.sign(dx) * pose.contact * .24,
     ...pose };
@@ -154,7 +155,10 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
     pose = combatMotion(cue,
       { x: original.x + (a?.x ?? 0), z: original.z + (a?.z ?? 0) },
       { x: destination.x + (b?.x ?? 0), z: destination.z + (b?.z ?? 0) }, progress);
-    offsets[attacker.id] = { x: pose.x + (a?.x ?? 0), z: pose.z + (a?.z ?? 0), lift: pose.lift };
+    const previous = cue.motion === 'back-jump' && cue.previousRank
+      ? fighterPosition(fighters, { ...attacker, rank: cue.previousRank }) : undefined;
+    const jump = previous ? (previous.x - original.x) * (1 - progress * progress * (3 - 2 * progress)) : 0;
+    offsets[attacker.id] = { x: jump + pose.x + (a?.x ?? 0), z: pose.z + (a?.z ?? 0), lift: pose.lift };
     if (attacker.id !== target.id)
       offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
   }

@@ -3,7 +3,9 @@ import type { BattleAction, BattlePose, CombatMotion } from './battle';
 export const actionDuration = 640;
 const leapDuration = 1440;
 export function motionDuration(motion?: CombatMotion) {
-  return motion === 'leap' ? leapDuration : motion === 'flurry' ? 350 : actionDuration;
+  return motion === 'leap' ? leapDuration : motion === 'spin' ? 1050
+    : motion === 'quake' ? 920 : motion === 'back-jump' ? 820
+    : motion === 'flurry' ? 350 : motion === 'spin-hit' || motion === 'spin-last' ? 420 : actionDuration;
 }
 export function motionContactMs(motion?: CombatMotion) {
   return Math.round(motionDuration(motion) * .54);
@@ -211,11 +213,17 @@ const profiles: Record<CombatMotion, Profile> = {
   riposte:    { thrust: 1.19, sweep: .78, hand: .28, lift: .19, tilt: .26, contact: 1.06, timing: snap },
   leap:       { thrust: 1, sweep: 1.12, hand: .23, lift: 0, tilt: .21, contact: 1.12, timing: leapSwing },
   magic:      { thrust: .04, sweep: .88, hand: .17, lift: .12, tilt: .06, contact: .54, timing: draw },
+  spin:       { thrust: 1, sweep: 1.08, hand: .23, lift: .17, tilt: .21, contact: 1, timing: leapSwing },
+  'spin-hit': { thrust: 1, sweep: 1.21, hand: .20, lift: .08, tilt: .19, contact: .96, timing: snap },
+  'spin-last':{ thrust: 1, sweep: 1.38, hand: .20, lift: .13, tilt: .21, contact: 1.14, timing: heavy },
+  quake:      { thrust: 0, sweep: .88, hand: 0, lift: .5, tilt: .18, contact: 0, timing: heavy },
+  'back-jump':{ thrust: 0, sweep: 0, hand: 0, lift: 0, tilt: 0, contact: 0 },
+  summon:     { thrust: 0, sweep: .74, hand: .15, lift: .10, tilt: .09, contact: 0, timing: draw },
   generic:    { thrust: 1, sweep: 1, hand: .08, lift: .06, tilt: .16, contact: 1 },
 };
 
 export function motionForCue(cue: BattlePose | null | undefined): CombatMotion | undefined {
-  if (!cue || cue.action === 'pass' || cue.action === 'move') return undefined;
+  if (!cue || cue.action === 'pass' || (cue.action === 'move' && cue.motion !== 'back-jump')) return undefined;
   if (cue.motion && Object.hasOwn(profiles, cue.motion)) return cue.motion;
   return cue.action === 'cover' && cue.actor === cue.target ? 'guard'
     : cue.action === 'interrupt' ? 'magic' : 'generic';
@@ -225,7 +233,11 @@ export function actionPose(kind: BattleAction, progress: number, motion?: Combat
   const hits = kind === 'strike' || kind === 'enemy';
   const usesGesture = hits || kind === 'cover' || kind === 'interrupt';
   const profile = motion && Object.hasOwn(profiles, motion) ? profiles[motion] : profiles.generic;
-  const travel = motion === 'leap' ? leapStep : chain === 'opening' ? riposteOpenStep
+  const travel = motion === 'leap' ? leapStep
+    : motion === 'spin' ? [[0, 0], [.2, .07], [.52, 1], [1, 1]] as const
+    : motion === 'spin-hit' ? [[0, 1], [1, 1]] as const
+    : motion === 'spin-last' ? [[0, 1], [.64, 1], [1, 0]] as const
+    : chain === 'opening' ? riposteOpenStep
     : chain === 'closing' ? riposteCloseStep : step;
   const timing = chain === 'opening' ? riposteOpenSwing : chain === 'closing' ? riposteCloseSwing : profile.timing ?? gesture;
   const drive = hits ? sample(travel, progress) * profile.thrust : 0;
@@ -233,7 +245,10 @@ export function actionPose(kind: BattleAction, progress: number, motion?: Combat
   const weight = Math.abs(swing);
   return { drive, swing, contact: hits ? sample(contact, progress) * profile.contact : 0,
     hand: usesGesture ? Math.max(0, sample(timing, progress)) * profile.hand : 0,
-    lift: motion === 'leap' && hits ? sample(leapLift, progress) : usesGesture ? weight * profile.lift : 0,
+    lift: motion === 'back-jump' ? .9 * Math.sin(Math.PI * progress)
+      : (motion === 'leap' || motion === 'spin') && hits ? sample(leapLift, progress)
+      : usesGesture ? weight * profile.lift : 0,
+    rotation: motion?.startsWith('spin') ? progress * Math.PI * 2 : 0,
     lean: usesGesture ? swing * profile.tilt : 0,
     front: hits ? profile.thrust * sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
     rear: hits ? profile.thrust * sample([[0, 0], [.21, .075], [.51, .21], [.72, -.14], [1, 0]], progress) : 0 };

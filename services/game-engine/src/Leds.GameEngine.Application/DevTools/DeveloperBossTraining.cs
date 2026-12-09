@@ -1,0 +1,52 @@
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
+
+namespace Leds.GameEngine.Application.DevTools;
+
+internal static class DeveloperBossTraining
+{
+    internal const string Scenario = "grand-mannequin";
+    internal const string SummonKey = "skill.training.boss.reinforcement";
+    internal const string EntranceKey = "skill.training.boss.entrance";
+    internal const string TremorKey = "skill.training.boss.tremor";
+    internal static readonly CombatantSkill Sweep = Attack("skill.training.boss.sweep", "Balayage de bois", 21,
+        shape: TacticalAreaShape.Cross);
+    private static readonly CombatantSkill Rotation = Attack(TacticalCombat.TrainingBossRotation, "Rotation mortelle",
+        21, mana: 20, cooldown: 4, shape: TacticalAreaShape.Cross, visual: "claw");
+
+    internal static Combatant CreateBoss() => Combatant.CreateEnemy(
+        TacticalCombat.TrainingBossSource, "Grand mannequin d’entraînement", "Bruiser", maxVitality: 250,
+        skills: [Attack("skill.training.boss.strike", "Frappe de bois massive", 20), Sweep, Rotation],
+        startingGuard: 10, attackPower: 25, defense: 25, magicAttack: 35, magicDefense: 35,
+        speed: 10, focus: 5, mana: 150, movement: 5, naturalEmotionalType: EmotionalType.Effroi,
+        sourceDefinitionKey: TacticalCombat.TrainingBossDefinition, rarity: "Epic");
+
+    internal static Combatant CreateCompanion(string suffix) =>
+        DeveloperEnemyTalentTraining.Create(new DeveloperEnemyTalentTraining.Build("dummy-1", null, 1),
+            "Mannequin d’entraînement " + suffix, maxVitality: 55);
+
+    internal static EnemyTalentTreeDto? Describe(Combatant enemy) => TacticalCombat.IsTrainingBoss(enemy)
+        ? new(null, "Aura menaçante", 5, 5,
+        [
+            new("Aura menaçante", "+10 % aux attributs de combat des autres mannequins tant que le boss est debout.", "Innate"),
+            new("Montée en force", "Après une attaque : avance d’un rang, +2 % aux Attaques et −2 % aux Défenses. Cumulable.", "Branch"),
+            new("Balayage de bois", "Depuis l’avant, frappe le rang de sa cible et revient à l’arrière. Annule les cumuls de Montée en force.", "Branch"),
+            new("Secousse du retour", "Après le recul du Balayage, chaque unité debout des deux camps perd 2 % de ses PV maximum, garde ignorée.", "Branch"),
+            new("Bouclier forcé", "À l’arrière, saisit un mannequin pour encaisser le coup à sa place. Celui-ci subit 150 % des dégâts du coup.", "Branch"),
+            new("Faiblesse", "À l’avant, un coup lui retirant plus de 25 % de ses PV max le repousse à l’arrière. Il subit +15 % de dégâts et passe ses deux tours suivants. Ses alliés infligent +5 % de dégâts.", "Branch"),
+            new("Terreur", "L’aura augmente de 4 % les dégâts subis par tous les héros.", "Final"),
+        ]) : null;
+
+    internal static TacticalCombatEventDto? Opening(TacticalCombat combat) => combat.TrainingBoss is { } boss
+        ? TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, EntranceKey, "Entrée du Grand mannequin",
+            boss.Id.Value, [], visual: "quake") with { Automatic = true }
+        : null;
+
+    private static CombatantSkill Attack(string key, string name, int power, int mana = 0, int cooldown = 0,
+        TacticalAreaShape shape = TacticalAreaShape.Single, string visual = "hammer") =>
+        CombatantSkill.Create(key, name, "Damage", "SingleEnemy", "Damage", mana, 0,
+            basePower: power, cooldown: cooldown, category: "Physical", tacticalAreaShape: shape,
+            tags: ["melee", $"visual:{visual}"], emotionalRegister: "Effroi");
+}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
+import { TICKS_PER_TURN } from '../combat/constants/combatTime';
 import BattleEffectCountdown from './BattleEffectCountdown.vue';
 import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, isEndOfActivationStatus, lastBastionEffectKey, remainingEffectTurns, unleashedEffectKey } from './porteurTalentEffects';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
@@ -65,6 +66,8 @@ function isPeriodic(effect: CombatantStatusEffectDto) {
   return effect.kind === 'DamageOverTime' || effect.kind === 'HealOverTime' || effect.kind === 'GuardOverTime';
 }
 function amount(effect: CombatantStatusEffectDto) {
+  if (['training.boss.aura', 'training.boss.terror', 'training.boss.weakness', 'training.boss.rally'].includes(effect.key))
+    return signed(effect.magnitude) + ' %';
   if (effect.key === unleashedEffectKey) return signed(effect.magnitude * effect.stacks) + ' %';
   if (effect.key === frenzyEffectKey) return '+25 %';
   if (effect.stat === 'IncomingDamageReductionPercent') return `${signed(-effect.magnitude)} %`;
@@ -76,6 +79,10 @@ function amount(effect: CombatantStatusEffectDto) {
   return signed(effect.kind === 'DamageOverTime' ? -size : size);
 }
 function details(effect: CombatantStatusEffectDto) {
+  if (effect.key === 'training.boss.aura') return '+10 % aux attributs de combat tant que le Grand mannequin est debout.';
+  if (effect.key === 'training.boss.terror') return '+4 % de dégâts subis tant que le Grand mannequin est debout.';
+  if (effect.key === 'training.boss.weakness') return '+15 % de dégâts subis. L’unité passe ses deux prochaines activations.';
+  if (effect.key === 'training.boss.rally') return '+5 % de dégâts infligés tant que le Grand mannequin est debout.';
   if (effect.key === unleashedEffectKey) {
     const total = effect.magnitude * effect.stacks;
     return 'Dégâts infligés et vitesse de base : ' + signed(total) + ' % chacun (' + effect.magnitude + ' % par application).';
@@ -96,7 +103,10 @@ function cadence(effect: CombatantStatusEffectDto) {
 }
 const rows = computed(() => props.effects.map(effect => {
   const endOfActivation = isEndOfActivationStatus(effect.key);
-  const turns = effect.isPermanent ? undefined : remainingEffectTurns(effect.ticksRemaining, endOfActivation);
+  const expiresBeforeAction = effect.key === 'training.boss.weakness' || effect.key === 'training.boss.rotation.slow';
+  const ticks = expiresBeforeAction && effect.ticksRemaining != null
+    ? Math.max(1, effect.ticksRemaining - TICKS_PER_TURN) : effect.ticksRemaining;
+  const turns = effect.isPermanent ? undefined : remainingEffectTurns(ticks, endOfActivation);
   const duration = effect.isPermanent ? 'Jusqu’à la fin du combat'
     : turns === undefined ? undefined
     : endOfActivation ? gardeDuration(effect.ticksRemaining)

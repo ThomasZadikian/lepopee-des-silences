@@ -973,10 +973,21 @@ public sealed class Combatant
             .Where(e => e.Kind == StatusEffectKind.StatModifier && e.Stat == stat && e.IsMagnitudePercentOfBaseStat)
             .Sum(e => e.Magnitude * e.Stacks);
 
+    public int TrainingBossEffectMagnitude(string key) =>
+        _statusEffects.FirstOrDefault(effect => effect.Key == key)?.Magnitude ?? 0;
+
+    private int TrainingBossAuraPercent(CombatStat stat) => stat is CombatStat.AttackPower or CombatStat.Defense
+        or CombatStat.Speed or CombatStat.Movement or CombatStat.Focus or CombatStat.MagicAttack or CombatStat.MagicDefense
+        ? TrainingBossEffectMagnitude(Tactical.TacticalCombat.TrainingBossAura) : 0;
+
     private int EffectiveStat(CombatStat stat, int baseValue)
-        => baseValue
-            + StatModifierFlatSum(stat)
-            + (int)Math.Round(baseValue * StatModifierPercentSum(stat) / 100.0);
+    {
+        var bossAura = TrainingBossAuraPercent(stat);
+        var percent = StatModifierPercentSum(stat) + bossAura;
+        var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)
+            ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven;
+        return baseValue + StatModifierFlatSum(stat) + (int)Math.Round(baseValue * percent / 100.0, rounding);
+    }
 
     // Effective stats = base snapshot + active StatModifier effects (flat and/or
     // percent-of-base; debuffs are negative).

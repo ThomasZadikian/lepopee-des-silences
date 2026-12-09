@@ -82,7 +82,11 @@ public sealed record TacticalCombatEventDto(
     Guid? DelayedRiposteProtectedId = null,
     // Snapshot while the enemy is choosing, not after its chosen action starts a new cooldown.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyDictionary<string, EnemySkillCooldownDto>? OptionCooldowns = null)
+    IReadOnlyDictionary<string, EnemySkillCooldownDto>? OptionCooldowns = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? SpawnedId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Automatic = false)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

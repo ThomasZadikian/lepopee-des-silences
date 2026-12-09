@@ -88,6 +88,23 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('dummy-deni-7');
   });
 
+  it('launches the authored boss encounter from the combat page without a level selector', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    runStore.resetDeveloperSandbox.mockImplementationOnce(async () => {
+      runStore.currentRun = { id: 'formation-1' };
+    });
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+
+    await wrapper.get('select').setValue('grand-mannequin');
+    expect(wrapper.find('[data-dummy-level]').exists()).toBe(false);
+    await wrapper.get('[data-testid="reset-sandbox"]').trigger('click');
+    await flushPromises();
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith('grand-mannequin');
+    expect(router.replace).toHaveBeenCalledWith('/run/formation-1');
+  });
+
   it('keeps combat and talent presets on separate pages of the Carnet', async () => {
     getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
     runStore.currentRun = null;

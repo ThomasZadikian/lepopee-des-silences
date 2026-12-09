@@ -4,6 +4,7 @@ using Leds.GameEngine.Application.Combats.EnemyTurns.Ai;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -49,6 +50,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         if (combat is TacticalCombat flurry && flurry.IsPorteurFlurry(actor, skill) && targets.Count == 1)
             return ResolvePorteurFlurry(flurry, actor, skill, targets.First());
+
+        var bossBattle = combat as TacticalCombat;
+        var boss = bossBattle?.TrainingBoss;
+        if (boss is not null && actor == boss && skill.Key == TacticalCombat.TrainingBossRotation)
+            return ResolveTrainingBossRotation(bossBattle!, boss, skill, targets);
+        var bossStartingRank = boss is null ? (SideBattleRank?)null : bossBattle!.RankOf(boss);
+        var bossFighters = boss is null ? null : Observed(bossBattle!);
+        var beforeBossCast = bossFighters is null ? null
+            : TacticalImpactRecorder.Capture(bossFighters, includeStateEffects: true, combat: bossBattle);
 
         var logEntries = new List<CombatLogEntryDto>();
         var possibleRiposte = combat is TacticalCombat guarded && ResolveEffectType(skill) == "Damage"
@@ -149,7 +159,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var redirectedTargets = allyRedirects.Count == 0 ? targets
             : targets.Select(target => allyRedirects.FirstOrDefault(redirect => redirect.ProtectedId == target.Id.Value)
                 is { } redirect && combat is TacticalCombat tactical
-                ? tactical.Allies.First(ally => ally.Id.Value == redirect.ProtectorId) : target)
+                ? tactical.Allies.Concat(tactical.Enemies).First(unit => unit.Id.Value == redirect.ProtectorId) : target)
                 .DistinctBy(target => target.Id).ToArray();
         ApplySkillStatus(combat, actor, skill, redirectedTargets, logEntries, attackLanded, hitTargetIds);
 
@@ -188,6 +198,22 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     logEntries.AddRange(reaction.Log);
                 }
             }
+        }
+
+        if (bossBattle is not null && boss is not null && bossFighters is not null && beforeBossCast is not null)
+        {
+            primaryImpacts ??= TacticalImpactRecorder.Diff(beforeBossCast, bossFighters, logEntries, bossBattle);
+            if (!boss.IsDefeated && bossStartingRank != bossBattle.RankOf(boss))
+                followUp.Add(TacticalCombatEventDto.Move(boss.Id.Value, boss.DisplayName,
+                    bossBattle.RankOf(boss), bossStartingRank) with { Visual = "back-jump", Automatic = true });
+            if (actor == boss && !boss.IsDefeated && ResolveEffectType(skill) == "Damage")
+            {
+                if (skill.Key == DeveloperBossTraining.Sweep.Key)
+                    AppendTrainingBossRebound(bossBattle, boss, followUp, logEntries);
+                else
+                    AppendTrainingBossMotion(bossBattle, boss, bossBattle.AdvanceTrainingBoss, followUp);
+            }
+            ResolveTrainingBossPhases(bossBattle, followUp, logEntries);
         }
 
         return new CombatSkillEffectResolution(logEntries, allyRedirects.Count > 0 ? allyRedirects : null,
@@ -662,7 +688,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         foreach (var intendedTarget in targets)
         {
+            if (intendedTarget.IsDefeated) continue;
             var target = intendedTarget;
+            var bossRedirect = false;
             var focused = false;
             var damageCancelled = false;
             var hitChance = HitChanceCalibration.HitChanceFromBonus(
@@ -708,6 +736,16 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 target = porteur;
                 damageCancelled = reaction.DamageCancelled;
                 if (TacticalCombat.IsCounterGuardMelee(skill)) riposte = reaction;
+            }
+
+            if (combat is TacticalCombat bossShield && actor.Side == CombatantSide.Player
+                && bossShield.TrainingBossShieldFor(target) is { } shield)
+            {
+                bossRedirect = true;
+                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, shield.Id.Value, "BossShield"));
+                logEntries.Add(CreateLog("BossShield", $"{target.DisplayName} saisit {shield.DisplayName} pour encaisser le coup.",
+                    target, skill, [target, shield]));
+                target = shield;
             }
 
             if (!damageCancelled)
@@ -767,7 +805,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
-                * TacticalCombat.FlurryOutgoingDamageMultiplier(actor);
+                * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
+                * (1m + actor.TrainingBossEffectMagnitude(TacticalCombat.TrainingBossRally) / 100m)
+                * (bossRedirect ? 1.5m : 1m);
             var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
@@ -850,6 +890,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
+            if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
+                logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
             steadfastTriggered |= targetCanBrace && (vitalityDamage > 0 || absorbed > 0);
             CollectDelayedReaction(target, actor, vitalityDamage, absorbed);
 
@@ -1105,6 +1147,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var healing = combat.HealingBlocked ? 0 : CombatHealingMath.ForSkill(actor, skill, target);
             return new(target.Id.Value, "Heal", Math.Clamp(healing, 0, target.MaxVitality - target.CurrentVitality));
         }
+
+        if (actor.Side == CombatantSide.Player && combat.TrainingBossShieldFor(target) is { } shield)
+            return new(target.Id.Value, "Damage", 0, RedirectedToName: shield.DisplayName);
 
         if (combat.IsPorteurFlurry(actor, skill))
             return PreviewPorteurFlurry(combat, actor, skill, target);

@@ -72,7 +72,8 @@ public sealed partial class TacticalCombat
                 && defender.StatusEffects.FirstOrDefault(effect => effect.Key == SteadfastGuardKey) is { } shield)
                 multiplier *= 1m - shield.Magnitude / 100m;
         }
-        return multiplier;
+        return multiplier * (1m + (defender.TrainingBossEffectMagnitude(TrainingBossTerror)
+            + defender.TrainingBossEffectMagnitude(TrainingBossWeakness)) / 100m);
     }
 
     public bool IsRearProtected(Combatant defender) =>

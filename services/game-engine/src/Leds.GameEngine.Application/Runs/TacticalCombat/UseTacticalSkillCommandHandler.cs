@@ -154,19 +154,25 @@ public sealed class UseTacticalSkillCommandHandler
         }
         else
         {
-            var impacts = TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
-            var chargeImpacts = impacts.Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
-            TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
+            var impacts = resolution.PrimaryImpacts ?? TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
+            var chargeTargets = resolution.AllyRedirects is { Count: > 0 } redirects
+                ? targets.Concat(observed.Where(unit => redirects.Any(redirect => redirect.ProtectorId == unit.Id.Value)))
+                    .DistinctBy(unit => unit.Id).ToArray()
+                : targets;
+            var chargeImpacts = impacts.Where(impact => chargeTargets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
+            TacticalChargeRules.AwardUsefulAction(actor, chargeTargets, chargeImpacts);
             events.Add(TacticalCombatEventDto.Skill(
                 actorId,
                 actor.DisplayName,
                 skill.Key,
                 skill.DisplayName,
                 target.Value,
-                impacts,
+                impacts, allyRedirects: resolution.AllyRedirects,
                 visual: leapingStrike ? TacticalActionVisual.Leap
                     : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
         }
+
+        if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
 
         // The Mirror does not copy techniques conferred by the Porteur's class talents.
         if (!Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)

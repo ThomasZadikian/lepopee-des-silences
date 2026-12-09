@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -83,7 +84,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 throw new InvalidOperationException(
                     "Tactical enemy turns did not settle; aborting to avoid an endless loop.");
 
-            log.AddRange(PlayOneTurn(combat, events));
+            if (combat.TrainingBoss is not null && _effectResolver is CombatSkillEffectResolver bossEffects)
+                bossEffects.ResolveTrainingBossPhases(combat, events, log);
+            if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))
+                log.AddRange(PlayOneTurn(combat, events));
 
             combat.FailIfAllAlliesDefeated();
             combat.CompleteIfAllEnemiesDefeated();
@@ -177,7 +181,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects,
-            visual: TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns });
+            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns });
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(
@@ -216,6 +220,24 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (TacticalCombat.IsTrainingBoss(actor))
+        {
+            var rank = combat.RankOf(actor);
+            var priorities = combat.Allies.Where(unit => !unit.IsDefeated)
+                .OrderBy(unit => unit.CurrentVitality + unit.Guard)
+                .ThenBy(unit => unit.EffectiveDefense)
+                .ThenBy(unit => combat.PositionOf(unit.Id.Value).Slot).ToArray();
+            var plans = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill))
+                .Where(skill => skill.Key == DeveloperBossTraining.Sweep.Key ? rank == SideBattleRank.Front
+                    : rank != SideBattleRank.Front)
+                .Select(skill => priorities
+                    .Where(unit => skill.Key != TacticalCombat.TrainingBossRotation || combat.RankOf(unit) == SideBattleRank.Middle)
+                    .Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(plan => plan is not null))
+                .OfType<EnemySkillPlan>().ToArray();
+            options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
+            return plans.FirstOrDefault(plan => plan.Skill.Key == TacticalCombat.TrainingBossRotation)
+                ?? plans.FirstOrDefault();
+        }
         var scripted = _bossBehaviors.FirstOrDefault(behavior =>
                 string.Equals(behavior.BossKey, actor.SourceKey, StringComparison.OrdinalIgnoreCase))
             ?.DecideAction(new BossDecisionContext(combat, actor));
@@ -331,6 +353,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (skill.ChargeCost > actor.Charge)
             return null;
 
+        if (skill.Key == TacticalCombat.TrainingBossRotation && actor.Mana < skill.ManaCost) return null;
         var missingMana = Math.Max(0, skill.ManaCost - actor.Mana);
         var lethalSacrifice = missingMana * 2 >= actor.CurrentVitality && missingMana > 0;
         if (lethalSacrifice && !MayChooseLethalSacrifice(combat, actor))

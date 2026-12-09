@@ -57,6 +57,20 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('marks a living Grand mannequin with the boss aura, not a regular enemy', async () => {
+    const { view, battle } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'watcher' ? { ...fighter, figure: 'grand-mannequin', rarity: 'Epic' } : fighter) };
+    await flushPromises();
+    expect(view.findAll('[data-boss="true"]')).toHaveLength(1);
+    expect(view.findAll('.boss-aura')).toHaveLength(1);
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'watcher' ? { ...fighter, hp: 0 } : fighter) };
+    await flushPromises();
+    expect(view.find('.boss-aura').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('distinguishes inspection from target clicks and exposes only legal zones', async () => {
     const {view} = sceneFixture();
     await view.get('[data-inspect-enemy=watcher]').trigger('click');

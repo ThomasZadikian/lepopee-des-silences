@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -37,6 +38,7 @@ public static class DeveloperCombatTraining
     public static bool IsTraining(Run run) => run.Mode == RunMode.DeveloperCombatTraining;
 
     public static bool AcceptsScenario(string scenario) => Scenarios.Contains(scenario, StringComparer.Ordinal)
+        || scenario == DeveloperBossTraining.Scenario
         || DeveloperEnemyTalentTraining.Parse(scenario) is not null;
 
     public static bool IsPorteur(PlayerRunSnapshotCharacter character) =>
@@ -59,19 +61,22 @@ public static class DeveloperCombatTraining
         // The reaction presets deliberately let one use of Garde absorb the
         // instructor's whole hit so the zero-vitality-loss case is reproducible.
         var frenzyScenario = scenario is "talent-frenesie-bond" or "talent-frenesie-rafale" or "talent-frenesie-rempart";
-        var basicSkills = CreateBasicSkills(frenzyScenario
+        var bossScenario = scenario == DeveloperBossTraining.Scenario;
+        var basicSkills = CreateBasicSkills(bossScenario ? 28 : frenzyScenario
             || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
         var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
-            100, 100, 12, 6, porteurSpeed, basicSkills);
-        var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", 85, 52,
-            8, 3, 5, basicSkills);
-        var rearAlly = frenzyScenario || scenario is "talent-garde-solidaire" or "talent-dernier-rempart"
-            ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", 85, 85, 8, 3, 6, basicSkills) : null;
+            bossScenario ? 220 : 100, bossScenario ? 220 : 100, bossScenario ? 32 : 12, bossScenario ? 19 : 6, porteurSpeed, basicSkills);
+        var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", bossScenario ? 185 : 85, bossScenario ? 185 : 52,
+            bossScenario ? 26 : 8, bossScenario ? 15 : 3, 5, basicSkills);
+        var rearAlly = bossScenario || frenzyScenario || scenario is "talent-garde-solidaire" or "talent-dernier-rempart"
+            ? CreateSnapshot(Guid.NewGuid(), "character.elise", "Élise", bossScenario ? 170 : 85, bossScenario ? 170 : 85,
+                bossScenario ? 24 : 8, bossScenario ? 14 : 3, 6, basicSkills) : null;
         var run = Run.StartNew(playerId, SeedPrefix + scenario, Room.InfiniteWayLayout, "training-no-markov",
-            room, now, maxHp: 100, currentHp: 100, attack: 12, defense: 6, speed: porteurSpeed,
+            room, now, maxHp: porteurSnapshot.StatBlock.MaxVitality, currentHp: porteurSnapshot.CurrentVitality,
+            attack: porteurSnapshot.StatBlock.AttackPower, defense: porteurSnapshot.StatBlock.Defense, speed: porteurSpeed,
             playerSkills: porteurSnapshot.Skills.Select(skill => skill.ToRuntimeSkill()).ToArray(),
             mana: TrainingMana, maxMana: TrainingMana,
             emotionalAffinityMatrix: TrainingAffinities, mode: RunMode.DeveloperCombatTraining);
@@ -104,10 +109,12 @@ public static class DeveloperCombatTraining
             _ => CounterGuardTalents.None,
         };
         var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
-        var enemyParty = dummy is null ? CreateEnemies(scenario, frenzyScenario) : [DeveloperEnemyTalentTraining.Create(dummy)];
+        var enemyParty = bossScenario
+            ? [DeveloperBossTraining.CreateBoss(), DeveloperBossTraining.CreateCompanion("I"), DeveloperBossTraining.CreateCompanion("II")]
+            : dummy is null ? CreateEnemies(scenario, frenzyScenario) : [DeveloperEnemyTalentTraining.Create(dummy)];
         var enemies = enemyParty
             .Select((enemy, index) => (enemy, new SideBattlePosition(
-                leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
+                (bossScenario && index == 0) || leapScenario || (scenario == "talent-bond-rang" && index < 2) ? SideBattleRank.Back : SideBattleRank.Front,
                 index))).ToArray();
         var allies = new List<(Combatant, SideBattlePosition)>
         {
@@ -120,10 +127,13 @@ public static class DeveloperCombatTraining
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
             allies, enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu,
             emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
+        if (bossScenario) combat.InitializeTrainingBossAura();
         run.StartTacticalCombat(combat);
 
         return run;
     }
+
+    public static TacticalCombatEventDto? Opening(TacticalCombat combat) => DeveloperBossTraining.Opening(combat);
 
     private static CombatantSkill[] CreateBasicSkills(int guardPower) =>
     [

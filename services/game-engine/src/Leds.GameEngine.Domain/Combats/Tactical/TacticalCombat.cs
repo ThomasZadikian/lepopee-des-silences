@@ -242,6 +242,7 @@ public sealed partial class TacticalCombat : ICombatContext
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
+        CleanTrainingBossEffects(defeated);
         defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
         defeated.RemoveStatusEffect(SteadfastGuardKey);
         defeated.RemoveStatusEffect(FlurryEffectKey);

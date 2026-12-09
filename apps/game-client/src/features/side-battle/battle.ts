@@ -10,6 +10,7 @@ export type BattlePose = {
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
+  previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';
   interpose?: { protectorId: string; protectedId: string; protectedRank?: CombatRank };
 };

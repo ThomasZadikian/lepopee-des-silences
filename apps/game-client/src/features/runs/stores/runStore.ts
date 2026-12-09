@@ -11,6 +11,7 @@ import {
 
 import { runApi } from '../api/runApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
+import type { TacticalCombatEventDto } from '../../combat/types/combatContracts';
 import { combatApi } from '../../combat/api/combatApi';
 import { getAccessToken, getAuthenticatedAccountId } from '../../account/authSession';
 import { getSelectedCharacterId } from '../../account/selectedCharacter';
@@ -406,7 +407,7 @@ export const useRunStore = defineStore('run', () => {
   // Run lifecycle
   // -------------------------------------------------------------------------
 
-  async function activateStartedRun(run: RunDto, animateOpening = false) {
+  async function activateStartedRun(run: RunDto, animateOpening = false, openingEvents: TacticalCombatEventDto[] = []) {
     // Training can arrive with an already-active fight. Fetch it before exposing
     // the run so navigation cannot get stuck in the combat preparation screen.
     const openedCombat = run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null;
@@ -421,7 +422,7 @@ export const useRunStore = defineStore('run', () => {
     const tactical = useTacticalCombatStore();
     if (openedCombat) {
       tactical.setCombat(openedCombat);
-      if (animateOpening) tactical.playOpening([], openedCombat);
+      if (animateOpening) tactical.playOpening(openingEvents, openedCombat);
     } else tactical.clearCombat();
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
@@ -482,7 +483,7 @@ export const useRunStore = defineStore('run', () => {
         ? await runApi.resetDeveloperSandbox(characterId, accessToken, scenario)
         : await runApi.resetDeveloperSandbox(characterId, accessToken);
       const run = unwrapRunResponse(response);
-      await activateStartedRun(run, true);
+      await activateStartedRun(run, true, response.combatOpeningEvents);
     });
   }
 

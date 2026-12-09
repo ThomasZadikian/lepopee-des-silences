@@ -77,7 +77,7 @@ internal static class DeveloperEnemyTalentTraining
         return new(build.Level, branch.Name, build.Rank, MaxRank, talents);
     }
 
-    public static Combatant Create(Build build)
+    public static Combatant Create(Build build, string displayName = "Mannequin d’essai", int maxVitality = 180)
     {
         var rupture = build.Branch == "rupture" ? build.Rank : 0;
         var skills = new List<CombatantSkill>();
@@ -108,8 +108,8 @@ internal static class DeveloperEnemyTalentTraining
         if (build.Final && build.Branch == "rupture")
             skills.Add(Strike("spring", "Sursaut mécanique", 21, "Rupture",
                 shape: TacticalAreaShape.Cross, ultimate: true, preferCoverage: true));
-        return Combatant.CreateEnemy(SourcePrefix + build.Scenario, "Mannequin d’essai", "Guard",
-            maxVitality: 180, skills: skills, attackPower: 5, defense: 2, speed: 16,
+        return Combatant.CreateEnemy(SourcePrefix + build.Scenario, displayName, "Guard",
+            maxVitality: maxVitality, skills: skills, attackPower: 5, defense: 2, speed: 16,
             magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: "Common");
     }
 

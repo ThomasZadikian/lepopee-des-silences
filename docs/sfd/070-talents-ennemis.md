@@ -22,6 +22,6 @@ Au niveau 7, les trois branches disposent de trois sorts : Frappe de bois, la te
 
 ## Suite prévue, non implémentée
 
-Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Les boss auront des arbres et des règles de progression propres. Les arbres du Hall et le tirage des niveaux en traversée ne sont pas livrés par cet atelier.
+Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Les arbres du Hall et le tirage des niveaux en traversée ne sont pas livrés par cet atelier.
 
 Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](../../apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).

@@ -52,6 +52,7 @@ public static class SideBattleTargeting
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
+            || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
             || !string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
             || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
             || IsLeapingStrike(combat, actor, skill, target);

@@ -66,7 +66,7 @@ public sealed record CombatantRuntimeDto(
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
             Rarity: combatant.Rarity,
-            EnemyTalents: DeveloperEnemyTalentTraining.Describe(combatant),
+            EnemyTalents: DeveloperBossTraining.Describe(combatant) ?? DeveloperEnemyTalentTraining.Describe(combatant),
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
             Guard: combatant.Guard,
@@ -163,7 +163,7 @@ public sealed record CombatantAffinityModifierDto(
     int Priority,
     int? RemainingActivations);
 
-public sealed record EnemyTalentTreeDto(int Level, string? BranchName, int BranchRank, int BranchSize,
+public sealed record EnemyTalentTreeDto(int? Level, string? BranchName, int BranchRank, int BranchSize,
     IReadOnlyList<EnemyTalentDto> Talents);
 
 public sealed record EnemyTalentDto(string Name, string Detail, string Kind);

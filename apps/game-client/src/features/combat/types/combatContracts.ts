@@ -26,6 +26,7 @@ export type TacticalAreaShape = 'Single' | 'Cross' | 'Diamond' | 'Map';
 export type TacticalTargetPreviewDto = {
   targetId: string;
   isLeapingStrike?: boolean;
+  redirectedToName?: string | null;
   kind: 'Damage' | 'Heal';
   amount: number;
   effectiveness?: 'Weak' | 'Resistant' | 'Immune' | null;
@@ -59,7 +60,7 @@ export type CombatantSkillRuntimeDto = {
 };
 
 export type EnemyTalentTreeDto = {
-  level: number;
+  level: number | null;
   branchName: string | null;
   branchRank: number;
   branchSize: number;
@@ -303,7 +304,7 @@ export type TacticalImpactDto = {
  */
 /** Presentation only; the engine's declared attack profile never changes the damage rules. */
 export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
-  | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic';
+  | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic' | 'spin' | 'spin-hit' | 'spin-last' | 'quake' | 'back-jump' | 'summon';
 
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
@@ -315,11 +316,13 @@ export type TacticalCombatEventDto = {
   targetId?: string | null;
   options?: string[] | null;
   /** Enemy cooldowns when the choice was made, keyed by displayed option name. */
+  spawnedId?: string | null;
+  automatic?: boolean;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
   /** The protected ally whose follow-up mark was consumed by this reaction. */
   delayedRiposteProtectedId?: string | null;
-  allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | null;
+  allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | 'BossShield' | null;
     delayedRiposteTriggerRound?: number | null;
     isDamageCancelled?: boolean;
     rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null }[] | null;
