@@ -73,7 +73,7 @@ public sealed partial class CombatSkillEffectResolver
         events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, skill.Key, skill.DisplayName,
             targets.Length > 0 ? targets[0].Id.Value : actor.Id.Value,
             TacticalImpactRecorder.Diff(before, observed, actionLog, battle), allyRedirects: redirects.Count > 0 ? redirects : null)
-            with { Automatic = true });
+            with { Automatic = true, GroundRanks = seal.Ranks.Select(SideBattleRanks.WireName).ToArray() });
         log.AddRange(actionLog);
     }
 

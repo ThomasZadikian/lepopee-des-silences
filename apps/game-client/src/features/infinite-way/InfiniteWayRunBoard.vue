@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { NodeDto, RoomDto, ThresholdLanternDto } from '../runs/types/runTypes';
+import type { NodeDto, RoomDto } from '../runs/types/runTypes';
 import type { createHallBoard } from './hallBoard';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
@@ -8,8 +8,8 @@ import { isDeveloperIslandRoom } from './islandDecor';
 import IslandScenerySvg from './IslandScenerySvg.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; thresholdLantern?: ThresholdLanternDto | null; lanternError?: string | null }>(), { showMenuControls: true });
-const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; illuminate: [nodeId: string] }>();
+const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean }>(), { showMenuControls: true });
+const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
   Combat: ['Combat', '✷', 'veilleur'],
@@ -25,17 +25,6 @@ const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey)
 const usesPerspective = computed(() => isHall.value || isIsland.value);
 const previewId = computed(() => isIsland.value ? 'island-route-preview' : 'hall-route-preview');
 const hovered = ref<string | null>(null);
-const lanternAiming = ref(false);
-const lanternAttempted = ref(false);
-const lanternEligible = computed(() => new Set(props.thresholdLantern?.eligibleBranchNodeIds ?? []));
-const lanternRevealedIds = computed(() => new Set(props.thresholdLantern?.revealedNodeIds ?? []));
-const hasLanternResult = computed(() => (props.thresholdLantern?.revealedNodeIds.length ?? 0) > 0);
-const combatTiers: Record<string, string> = {
-  Calme: 'Calme', Tendu: 'Tendu', Dangereux: 'Dangereux', Perilleux: 'Périlleux', Fatal: 'Fatal',
-};
-function riskLabel(node: NodeDto) {
-  return node.combatRiskTier ? `Risque : ${combatTiers[node.combatRiskTier] ?? 'non classé'}` : 'Pas de risque de combat classé';
-}
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
@@ -101,9 +90,6 @@ const plotted = computed(() => {
     }))];
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
-const lanternBranch = computed(() => plotted.value.find(point => point.id === props.thresholdLantern?.revealedBranchNodeId));
-const lanternForecast = computed(() => plotted.value.flatMap(point =>
-  point.node && lanternRevealedIds.value.has(point.id) ? [{ point, risk: riskLabel(point.node) }] : []));
 const flatLanding = computed(() => {
   const anchors = doors.value.map(door => door.x);
   const a = Math.min(50, ...anchors) - 5, b = Math.max(50, ...anchors) + 5;
@@ -161,7 +147,6 @@ function pathClass(from: Plotted, to: Plotted) {
     lit: from.id === current.value && reachable.value.has(to.id),
     previewed: (from.id === current.value && to.id === chosen) || from.id === chosen,
     spark: motion.value && to.id === current.value,
-    'lantern-lit': from.id === props.thresholdLantern?.revealedBranchNodeId && lanternRevealedIds.value.has(to.id),
   };
 }
 
@@ -220,15 +205,6 @@ function transitionEnded(event: TransitionEvent) {
 }
 function choose(node?: NodeDto) {
   if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
-  if (lanternAiming.value) {
-    if (lanternEligible.value.has(node.id)) {
-      lanternAiming.value = false;
-      lanternAttempted.value = true;
-      emit('illuminate', node.id);
-    }
-    return;
-  }
-  lanternAttempted.value = false;
   if (!usesPerspective.value || !motion.value) { enterNode(node); return; }
   advance.value = { id: node.id, roomId: props.room.id, committed: false };
   // Fallback for hidden tabs or environments that don't deliver transitionend.
@@ -240,13 +216,10 @@ watch(motion, value => {
   if (!value && advance.value) commitAdvance();
 });
 watch(() => props.room.id, () => {
-  lanternAiming.value = false;
-  lanternAttempted.value = false;
   clearAdvance();
   resetPreview();
   void replaceScene();
 });
-watch(() => props.busy, busy => { if (busy) lanternAiming.value = false; });
 watch([current, () => props.busy], ([now, busy], [, wasBusy]) => {
   const selected = advance.value;
   if (selected?.committed && (now === selected.id || (wasBusy && !busy))) clearAdvance();
@@ -279,7 +252,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way" @keydown.esc="lanternAiming = false">
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
     <header>
       <div>
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
@@ -292,12 +265,6 @@ onBeforeUnmount(() => {
         <span v-if="vitality !== undefined">{{ vitality }} PV</span>
         <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
         <slot name="room-decor" />
-        <button v-if="thresholdLantern?.chargesRemaining" type="button" class="lantern-button"
-          :aria-pressed="lanternAiming" :disabled="busy || !!advance || lanternEligible.size === 0"
-          @click="lanternAiming = !lanternAiming; lanternAttempted = false">
-          {{ lanternAiming ? 'Annuler la Lanterne' : '✧ Lanterne du seuil · 1 charge' }}
-        </button>
-        <span v-else-if="thresholdLantern" class="lantern-spent">Lanterne utilisée</span>
         <button v-for="item in room.groundItems" :key="item.id" type="button" :disabled="busy"
           @click="emit('compareLoot', item.id)">Comparer : {{ item.displayName }}</button>
         <button v-if="showMenuControls !== false" type="button" :aria-pressed="motion" @click="toggleMotion">Animations : {{ motion ? 'oui' : 'non' }}</button>
@@ -343,17 +310,15 @@ onBeforeUnmount(() => {
         </svg>
         <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
-            foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door,
-            'lantern-target': lanternAiming && lanternEligible.has(point.id) }"
+            foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
           :style="{ left: `${point.x}%`, top: `${point.y}%` }">
           <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
-            :aria-disabled="advance || (lanternAiming && !lanternEligible.has(point.id)) ? true : undefined"
-            :aria-label="lanternAiming ? `Éclairer : ${point.name}` : undefined"
+            :aria-disabled="advance ? true : undefined"
             :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
             @click="choose(point.node)">
-            <span aria-hidden="true">{{ point.glyph }}</span>{{ point.name }}<small v-if="point.node?.combatRiskTier">{{ point.node.combatRiskTier }}</small>
+            <span aria-hidden="true">{{ point.glyph }}</span>{{ point.name }}
           </button>
           <span v-else-if="!usesPerspective || passed.has(point.id) || previewIds.has(point.id)" class="locked">
             <span aria-hidden="true">{{ point.glyph }}</span> {{ point.name }}
@@ -361,12 +326,6 @@ onBeforeUnmount(() => {
           <span v-else class="waypoint" aria-hidden="true"></span>
         </div>
       </div>
-    </div>
-    <p v-if="lanternAiming" class="lantern-note" role="status">Choisis un embranchement à éclairer. L’action n’y fait pas avancer.</p>
-    <p v-else-if="lanternAttempted && lanternError" class="lantern-note" role="alert">{{ lanternError }}</p>
-    <div v-if="hasLanternResult" class="lantern-note lantern-result" role="status">
-      <strong>Éclairé : {{ lanternBranch?.name ?? 'embranchement' }}</strong>
-      <span v-for="{ point, risk } in lanternForecast" :key="point.id">{{ point.name }} · {{ risk }}</span>
     </div>
     <div v-if="usesPerspective" :id="previewId" class="route-preview" aria-live="polite">
       <template v-if="previewPoint">
@@ -392,20 +351,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.lantern-button[aria-pressed="true"], .lantern-target button { outline: 2px solid #f2d394; outline-offset: 2px; }
-.paths path.lantern-lit { stroke: #f2d394; stroke-width: 2.25; opacity: 1; }
-.lantern-spent { color: #e8c984; font-size: .79rem; }
-.lantern-note {
-  margin: 0;
-  padding: .32rem .55rem;
-  color: #fcdda0;
-  border: 1px solid #bca47370;
-  border-radius: .35rem;
-  background: #172a21;
-  font-size: .8rem;
-}
-.lantern-result { display: flex; align-items: center; flex-wrap: wrap; column-gap: .85rem; row-gap: .15rem; }
-
 .run-way{--gold:#ffda99;--aqua:#c6ffeb;height:100%;min-height:0;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:7px;padding:8px clamp(14px,3vw,42px) 57px;color:#f5eef9;background:radial-gradient(ellipse at 38% 30%,#3f2a4d,#15101d 81%);font:14px/1.35 system-ui}
 header{display:flex;align-items:end;justify-content:space-between;gap:10px;padding-bottom:7px;border-bottom:1px solid #6e537b}header p{font-size:10px;color:var(--gold);letter-spacing:.18em;text-transform:uppercase;margin:0;font-weight:650}h1{font:clamp(22px,3.8vw,42px)/1.07 Georgia,serif;margin:3px 0 0}
 .system-notice{display:block;color:#ecd1b9;font-size:12px;margin-top:3px}

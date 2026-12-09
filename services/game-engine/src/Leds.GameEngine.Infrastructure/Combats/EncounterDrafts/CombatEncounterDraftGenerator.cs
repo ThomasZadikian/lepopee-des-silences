@@ -64,15 +64,20 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             : null;
         var encounterType = infiniteWayRoll is not null && context.EncounterType is "Rare" or "Elite"
             ? "Combat" : context.EncounterType;
+        var encounterRisk = infiniteWayRoll is not null ? (int)RiskTier.Unrated : context.RiskLevel;
+        // Unrated boss encounters still use the authored boss pool. The legacy catalogue
+        // endpoint filters that pool with a category-specific lookup value, not node risk.
+        var selectionLevel = encounterRisk == (int)RiskTier.Unrated && infiniteWayRoll is null
+            ? (int)RiskTier.Fatal : encounterRisk;
         var availableEnemies = infiniteWayRoll is not null
             ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
             : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
-                context.RoomType, context.RiskLevel, cancellationToken);
+                context.RoomType, selectionLevel, cancellationToken);
 
         var compositionContext = new EncounterCompositionContext(
             RoomType: context.RoomType,
             RoomIndex: context.RoomIndex,
-            RiskLevel: context.RiskLevel,
+            RiskLevel: selectionLevel,
             EncounterType: encounterType,
             AvailableEnemies: availableEnemies,
             NodeDepth: context.NodeDepth,
@@ -135,7 +140,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     _ => true,
                 };
                 var build = infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
-                    e.Key, e.SkillKeys, context.RiskLevel, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
+                    e.Key, e.SkillKeys, encounterRisk, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
                     context.HeroLevel);
                 var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;
                 var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
@@ -199,7 +204,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
 
         var riskProfile = _riskProfileResolver.Resolve(
             Enum.Parse<Leds.GameEngine.Domain.Nodes.NodeEventType>(encounterType),
-            context.RiskLevel);
+            encounterRisk);
 
         var draft = new CombatEncounterDraft(
             RunId: context.RunId,
@@ -207,7 +212,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             NodeId: context.NodeId,
             RoomType: context.RoomType,
             RoomIndex: context.RoomIndex,
-            RiskLevel: context.RiskLevel,
+            RiskLevel: encounterRisk,
             EncounterType: encounterType,
             Enemies: enemies,
             Allies: allies,

@@ -108,7 +108,7 @@ export const devToolsApi = {
     return post<DevToolsRunResponse>(token, `/api/dev/v2/runs/${runId}/curses/clear`);
   },
 
-  startCombatScenario(token: string, runId: string, riskTier: DevToolsCombatRiskTier) {
+  startCombatScenario(token: string, runId: string, riskTier: DevToolsCombatRiskTier = 'Tendu') {
     return post<DevToolsCombatScenarioResponse>(
       token,
       `/api/dev/v2/runs/${runId}/combat-scenarios/start`,

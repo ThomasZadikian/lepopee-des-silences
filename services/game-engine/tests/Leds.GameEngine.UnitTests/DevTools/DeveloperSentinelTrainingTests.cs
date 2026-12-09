@@ -41,7 +41,13 @@ public sealed class DeveloperSentinelTrainingTests
         StartSentinelTurn(fight);
         var driver = Driver();
 
-        driver.PlayWhileEnemyHasInitiative(fight).Events.Should().ContainSingle(entry => entry.SkillKey == TacticalCombat.SentinelSealKey);
+        var prepared = driver.PlayWhileEnemyHasInitiative(fight).Events.Should()
+            .ContainSingle(entry => entry.SkillKey == TacticalCombat.SentinelSealKey).Subject;
+        prepared.SentinelSeal.Should().NotBeNull();
+        prepared.SentinelSeal!.CasterId.Should().Be(sentinel.Id.Value);
+        prepared.SentinelSeal.Ranks.Should().Equal("front");
+        prepared.SentinelSeal.SafeRank.Should().Be("middle");
+        prepared.GroundRanks.Should().BeNull("preparation never displays an impact");
         fight.Allies.Should().OnlyContain(hero => hero.CurrentVitality == hero.MaxVitality);
 
         var saved = TacticalCombatPersistenceMapper.ToEntity(fight, fight.RunId.Value);
@@ -63,6 +69,8 @@ public sealed class DeveloperSentinelTrainingTests
         var release = driver.PlayWhileEnemyHasInitiative(resumed);
         var impact = release.Events.Should()
             .ContainSingle(entry => entry.SkillKey == TacticalCombat.SentinelSealImpactKey && entry.Automatic).Subject;
+        impact.GroundRanks.Should().Equal(new[] { "front" }, "the impact still cracks the floor when every hero moves away");
+        impact.SentinelSeal.Should().BeNull("the release does not create a new pending seal");
         impact.Impacts.Should().NotContain(target => target.VitalityDelta > 0 || target.GuardAbsorbed > 0);
         release.LogEntries.Should().ContainSingle(entry => entry.Type == "SentinelSealEvaded");
         resumed.ActiveSentinelSeals.Should().BeEmpty();
@@ -83,6 +91,28 @@ public sealed class DeveloperSentinelTrainingTests
         release.Ranks.Should().Equal(SideBattleRank.Front, SideBattleRank.Middle);
         release.IsGate.Should().BeTrue();
         release.Weakened.Should().BeFalse("la Dernière Porte ne cumule pas les passifs du Sceau");
+    }
+
+    [Fact]
+    public void GatePlaybackReportsBothExactRanksForPreparationAndRelease()
+    {
+        var sentinel = DeveloperSentinelTraining.Create(7, "verdict", "Common");
+        var fight = Fight(sentinel);
+        StartSentinelTurn(fight);
+        var driver = Driver();
+
+        var preparation = driver.PlayWhileEnemyHasInitiative(fight).Events.Should()
+            .ContainSingle(entry => entry.SkillKey == TacticalCombat.SentinelGateKey).Subject;
+        preparation.SentinelSeal.Should().NotBeNull();
+        preparation.SentinelSeal!.CasterId.Should().Be(sentinel.Id.Value);
+        preparation.SentinelSeal.Ranks.Should().Equal("front", "middle");
+        preparation.SentinelSeal.SafeRank.Should().Be("back");
+
+        StartSentinelTurn(fight);
+        var impact = driver.PlayWhileEnemyHasInitiative(fight).Events.Should()
+            .ContainSingle(entry => entry.SkillKey == TacticalCombat.SentinelGateImpactKey && entry.Automatic).Subject;
+        impact.GroundRanks.Should().Equal("front", "middle");
+        impact.SentinelSeal.Should().BeNull();
     }
 
     [Fact]

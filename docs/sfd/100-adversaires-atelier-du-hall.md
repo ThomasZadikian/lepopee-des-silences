@@ -30,8 +30,11 @@ rang adjacent. Avec deux cibles, le coup ne relève pas de Contre-garde monocibl
 105 PV, attaque/défense physiques 13/15, magiques 9/10, vitesse 7, garde 6,
 mana 65 et focus 2. **Sceau du Seuil** (12 mana, recharge 1) marque un rang
 et frappe ceux qui s’y trouvent au début de sa prochaine activation
-(magique Effroi, puissance 12). Sa chute annule le sceau. Une ligne cuivrée
-annonce le danger ; quitter le rang ou mettre la Sentinelle K.-O. évite l’onde.
+(magique Effroi, puissance 12). Sa chute annule le sceau. Un motif cuivré
+vibre légèrement sur le sol du rang marqué. Au moment exact de l’onde, une
+fissure parcourt ce rang, même s’il est vide. Dans les deux modes de rendu,
+couper les animations conserve des marques et fissures fixes. Quitter le rang
+ou mettre la Sentinelle K.-O. évite l’onde.
 
 | Branche | Talents 1 à 5 |
 |---|---|

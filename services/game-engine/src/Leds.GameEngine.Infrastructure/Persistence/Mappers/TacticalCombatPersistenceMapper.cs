@@ -160,7 +160,8 @@ public static class TacticalCombatPersistenceMapper
 
     public static TacticalCombat ToDomain(
         CombatEntity entity,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool ignoreRiskTier = false)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
@@ -224,9 +225,10 @@ public static class TacticalCombatPersistenceMapper
             storedKeys.Where(key => !key.StartsWith(SupportPrefix, StringComparison.Ordinal)),
             ParseSkillCooldowns(entity.TacticalSkillCooldownsCsv),
             entity.TacticalEscapeX.HasValue && entity.TacticalEscapeY.HasValue,
-            string.IsNullOrWhiteSpace(entity.TacticalRiskTier)
-                ? RiskTier.Calme
-                : Enum.Parse<RiskTier>(entity.TacticalRiskTier),
+            ignoreRiskTier ? RiskTier.Unrated
+                : string.IsNullOrWhiteSpace(entity.TacticalRiskTier)
+                    ? RiskTier.Calme
+                    : Enum.Parse<RiskTier>(entity.TacticalRiskTier),
             ParseEquippedItems(entity.TacticalEquippedItemsCsv),
             ParseActivationCounts(entity.TacticalActivationCountsCsv),
             ParseBooleanMap(entity.TacticalLastMagicCsv),

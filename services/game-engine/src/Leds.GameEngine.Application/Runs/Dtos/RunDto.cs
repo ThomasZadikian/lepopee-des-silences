@@ -59,8 +59,7 @@ public sealed record RunDto(
     string? StoryDifficulty = null,
     int? DifficultyLevel = null,
     StoryRunOverlayDto? Story = null,
-    string Mode = "Normal",
-    ThresholdLanternDto? ThresholdLantern = null)
+    string Mode = "Normal")
 {
     public static RunDto FromDomain(
         Run run,
@@ -117,32 +116,7 @@ public sealed record RunDto(
             StoryDifficulty: run.StoryDifficulty?.ToString(),
             DifficultyLevel: run.DifficultyLevel?.Value,
             Story: run.StoryOverlay is null ? null : StoryRunOverlayDto.FromDomain(run.StoryOverlay),
-            Mode: run.Mode.ToString(),
-            ThresholdLantern: ThresholdLanternDto.FromDomain(run));
-    }
-}
-
-public sealed record ThresholdLanternDto(
-    int ChargesRemaining,
-    IReadOnlyCollection<Guid> EligibleBranchNodeIds,
-    Guid? RevealedBranchNodeId,
-    IReadOnlyCollection<Guid> RevealedNodeIds)
-{
-    internal static ThresholdLanternDto? FromDomain(Run run)
-    {
-        if (run.Status == RunStatus.Resolved || !run.HasThresholdLantern)
-            return null;
-
-        var branch = run.ThresholdLanternRevealedBranch();
-        return new ThresholdLanternDto(
-            run.HasThresholdLanternCharge ? 1 : 0,
-            run.ThresholdLanternEligibleBranches(),
-            branch,
-            branch.HasValue
-                ? run.CurrentRoom.Nodes.Where(node =>
-                    node.ParentNodeIds.Any(parent => parent.Value == branch.Value))
-                    .Select(node => node.Id.Value).ToArray()
-                : []);
+            Mode: run.Mode.ToString());
     }
 }
 

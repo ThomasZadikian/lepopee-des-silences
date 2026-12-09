@@ -90,7 +90,13 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool Automatic = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool CounterGuardExpired = false)
+    bool CounterGuardExpired = false,
+    // Source of truth for the floor telegraph, not a reconstruction from the chosen target.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    SentinelSealDto? SentinelSeal = null,
+    // A ground impact can occur even when the entire rank is empty or takes no damage.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? GroundRanks = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

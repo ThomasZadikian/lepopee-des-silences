@@ -12,7 +12,9 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
+import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
+import { entranceHighlight } from './battleEntrance';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
@@ -91,7 +93,19 @@ if (typeof window !== 'undefined') {
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
-const entering = computed(() => live.entranceStartedAt.value !== null);
+const entering = computed(() => live.presenting?.value === true || live.entranceStartedAt.value !== null);
+const entranceEnemies = computed(() => entering.value
+  ? battle.value.fighters.filter(unit => unit.side === 'enemy' && unit.hp > 0) : []);
+const featuredEntrance = computed(() => entranceHighlight(entranceEnemies.value));
+const featuredEntranceEnemy = computed(() => entranceEnemies.value.find(unit => unit.id === featuredEntrance.value?.id));
+function skipEntrance() {
+  const skipFocused = document.activeElement?.hasAttribute('data-skip-entrance');
+  live.skipPresentation?.();
+  if (skipFocused) void nextTick(() => {
+    if (actor.value?.side === 'ally' && !live.busy.value) focusAction();
+    else dialog.value?.focus();
+  });
+}
 const verdict = computed(() => {
   if (live.busy.value) return null;
   if (live.terminal.value === 'Completed') return 'victory';
@@ -176,11 +190,16 @@ function tooltipSide(id: string) {
 const sceneFighters = computed(() => battle.value.fighters.filter(unit => !isRetiredEnemy(battle.value.fighters, unit)));
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
+const sentinelFracture = computed(() => live.sentinelFracture?.value ?? null);
 const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
 const safeRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.safeRank ? [seal.safeRank] : [])));
+const markedSealLanes = computed(() => lanes.value.filter(lane => lane.side === 'ally' && markedRanks.value.has(lane.rank)));
+const fractureLanes = computed(() =>
+  lanes.value.filter(lane => lane.side === 'ally' && sentinelFracture.value?.ranks.includes(lane.rank)));
 const sealAnnouncement = computed(() => {
   const ranks = [...markedRanks.value].map(rank => rankLabels[rank]).join(', ');
-  return ranks ? `Sceau de la Sentinelle : ${ranks}.` : '';
+  const safe = [...safeRanks.value].filter(rank => !markedRanks.value.has(rank)).map(rank => rankLabels[rank]).join(', ');
+  return ranks ? `Sceau de la Sentinelle : ${ranks}.${safe ? ` Rang sûr : ${safe}.` : ''}` : '';
 });
 const poseSerial = ref(0);
 const svgCounterGuard = createInterposeTracker();
@@ -573,6 +592,7 @@ function finish() {
   emit('finished', terminal);
 }
 function cancel() {
+  if (entering.value) { skipEntrance(); return; }
   if (inspectionId.value) { closeInspection(); return; }
   if (live.busy.value) return;
   if (liveKey.value) {
@@ -588,6 +608,10 @@ function keyboard(event: KeyboardEvent) {
   if (event.key === 'Escape' && inspectionId.value) {
     event.preventDefault();
     closeInspection();
+    return;
+  }
+  if (entering.value) {
+    if (event.key === 'Escape') { event.preventDefault(); skipEntrance(); }
     return;
   }
   const id = event.target instanceof HTMLButtonElement ? event.target.dataset.stageTarget : undefined;
@@ -726,6 +750,10 @@ onBeforeUnmount(() => {
           :class="{ 'lane-sealed': lane.side === 'ally' && markedRanks.has(lane.rank), 'lane-safe': lane.side === 'ally' && safeRanks.has(lane.rank) && !markedRanks.has(lane.rank) }"
           :x1="lane.far.x" :y1="lane.far.y" :x2="lane.near.x" :y2="lane.near.y"
           vector-effect="non-scaling-stroke" />
+        <SentinelGroundEffect v-for="lane in markedSealLanes" :key="`pending:${lane.rank}`"
+          :lane="lane" :data-seal-rank="lane.rank" phase="pending" :motion="motionEnabled" />
+        <SentinelGroundEffect v-for="lane in fractureLanes" :key="`${sentinelFracture?.id}:${lane.rank}`"
+          :lane="lane" :data-seal-rank="lane.rank" phase="fracture" :motion="motionEnabled" />
       </svg>
       <span v-if="sealAnnouncement" class="seal-announcement" aria-live="polite">{{ sealAnnouncement }}</span>
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
@@ -737,7 +765,7 @@ onBeforeUnmount(() => {
             'pose-foreground': svgForeground.includes(fighter.id),
             'pose-active': livePose?.actor === fighter.id && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
-            arriving: entering && fighter.hp }]"
+            arriving: live.entranceStartedAt.value !== null && fighter.hp }]"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
@@ -761,6 +789,24 @@ onBeforeUnmount(() => {
           </template>
         </svg>
       </template>
+      <Transition name="entrance-veil" :css="motionEnabled">
+        <div v-if="entering" class="encounter-veil" :data-featured="featuredEntrance?.rarity" aria-hidden="true">
+          <span v-for="enemy in entranceEnemies" :key="enemy.id" class="entrance-halo"
+            :data-featured="enemy.id === featuredEntrance?.id ? featuredEntrance?.rarity : undefined"
+            :style="{ left: `${points[enemy.id]?.groundX ?? 68}%`, top: `${points[enemy.id]?.feet ?? 63}%` }" />
+        </div>
+      </Transition>
+      <template v-if="entering">
+        <div v-for="enemy in entranceEnemies" :key="`entrance-${enemy.id}`" :data-entrance-enemy="enemy.id"
+          :data-featured="enemy.id === featuredEntrance?.id ? featuredEntrance?.rarity : undefined"
+          class="fighter entrance-enemy" :ref="element => registerFrame(enemy.id, element)" :style="frameStyle(enemy)">
+          <strong>{{ journalFighterName(battle.fighters, enemy.id) }}</strong>
+          <span class="entrance-enemy-meta">
+            <template v-if="enemy.level != null">Niv. {{ enemy.level }} · </template>{{ rankLabels[enemy.rank] }}
+            <template v-if="danger(enemy)"> · {{ danger(enemy)?.label }}</template>
+          </span>
+        </div>
+      </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled" />
@@ -773,7 +819,7 @@ onBeforeUnmount(() => {
         <path class="trajectory-shadow" :d="threatPath" vector-effect="non-scaling-stroke" />
         <path class="trajectory-light" :d="threatPath" marker-end="url(#constellation-arrow)" vector-effect="non-scaling-stroke" />
       </svg>
-      <svg v-if="frameLeaders.length" class="frame-leaders" :viewBox="`0 0 ${arenaSize.width} ${arenaSize.height}`" aria-hidden="true">
+      <svg v-if="!entering && frameLeaders.length" class="frame-leaders" :viewBox="`0 0 ${arenaSize.width} ${arenaSize.height}`" aria-hidden="true">
         <line v-for="lead in frameLeaders" :key="lead.id" :x1="lead.x" :y1="lead.y" :x2="lead.to.x" :y2="lead.to.y" />
       </svg>
       <template v-for="fighter in sceneFighters" :key="fighter.id">
@@ -905,6 +951,14 @@ onBeforeUnmount(() => {
       <strong>{{ live.summonCue.value }}</strong>
     </div>
 
+    <div v-if="entering" class="encounter-intro" :data-featured="featuredEntrance?.rarity">
+      <div class="encounter-title" role="status" aria-live="polite">
+        <span>{{ featuredEntranceEnemy ? 'Présence remarquée' : 'Rencontre' }}</span>
+        <strong>{{ featuredEntranceEnemy ? danger(featuredEntranceEnemy)?.label : (sharedHall ? 'Le Hall retient son souffle' : (roomName || 'Mise en place du combat')) }}</strong>
+      </div>
+      <button type="button" class="skip-entrance" data-skip-entrance @click="skipEntrance">Passer l’intro</button>
+    </div>
+
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
     <header class="top">
@@ -1025,7 +1079,6 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <div class="hud">
-      <p v-if="entering" class="entrance-status" role="status">Mise en place du combat…</p>
       <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
         <strong class="result" role="status">{{ live.koHandoff?.value
           ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
@@ -1099,7 +1152,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .decor-controls { margin-inline-start:auto; align-self:flex-start; pointer-events:auto }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
-.rank-lanes line.lane-sealed { stroke:#ff9d59; stroke-width:5; stroke-dasharray:none; opacity:1; filter:drop-shadow(0 0 5px #ca562c) }
+.rank-lanes line.lane-sealed { stroke:#de8557; stroke-width:2.5; stroke-dasharray:2 4; opacity:.58 }
 .rank-lanes line.lane-safe { stroke:#8bffd9; stroke-width:3; stroke-dasharray:6 4; opacity:.9 }
 .seal-announcement { position:absolute; top:8%; left:50%; transform:translateX(-50%); z-index:12; pointer-events:none; padding:.3rem .6rem; color:#ffe5cb; background:#28201eee; border:1px solid #e48f63; border-radius:.4rem }
 
@@ -1189,9 +1242,46 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 @keyframes formation-steps {
   0%,100% { rotate:0deg; } 22% { rotate:-8deg; } 45% { rotate:11deg; } 68% { rotate:-9deg; } 84% { rotate:5deg; }
 }
-.entrance-status {
-  width:max-content; max-width:100%; margin:0 0 6px; padding:6px 12px; color:#ffe7aa;
-  background:#09293be8; border:1px solid #6bd8c979; border-radius:7px;
+.encounter-veil {
+  position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden;
+  background:radial-gradient(ellipse at 68% 57%, #02090f12 0 20%, #07101f72 55%, #070c18dd 100%);
+}
+.entrance-veil-leave-active { transition:opacity 220ms ease-out }
+.entrance-veil-leave-to { opacity:0 }
+.entrance-halo {
+  --halo:#f6cb8052; position:absolute; width:clamp(115px,16vw,245px); height:clamp(110px,22vh,220px);
+  transform:translate(-50%,-87%);
+  background:radial-gradient(ellipse at 50% 88%,var(--halo),transparent 71%);
+}
+.encounter-intro[data-featured='epic'],.entrance-enemy[data-featured='epic'] { --intro-accent:#e0bbff }
+.encounter-intro[data-featured='legendary'],.entrance-enemy[data-featured='legendary'] { --intro-accent:#ffc47b }
+.entrance-halo[data-featured='epic'] { --halo:#b67dff9c }
+.entrance-halo[data-featured='legendary'] { --halo:#ffb65c9c }
+.side-battle:not(.still) .entrance-halo { animation:entrance-light 1.15s ease-out both }
+.side-battle:not(.still) .entrance-halo[data-featured] { animation:entrance-light 1.42s ease-in-out both }
+@keyframes entrance-light {
+  0% { opacity:.28 } 32% { opacity:.82 } 44% { opacity:.64 } 74%,100% { opacity:1 }
+}
+.entrance-enemy {
+  z-index:4; width:max-content; max-width:clamp(115px,15vw,220px); text-wrap:balance;
+  padding:6px 11px; border:1px solid var(--intro-accent,#b8cca2); border-radius:4px;
+  background:linear-gradient(155deg,#211f2cf5,#101622ed); box-shadow:0 6px 18px #080810c4;
+}
+.entrance-enemy strong { display:block; font-size:clamp(13px,1.3vw,17px) }
+.entrance-enemy-meta { display:block; color:var(--intro-accent,#dfd2b8); font-size:11px }
+.encounter-intro {
+  position:absolute; inset:0; z-index:8; pointer-events:none; color:var(--intro-accent,#fadcaa);
+}
+.encounter-title {
+  position:absolute; top:clamp(75px,16vh,155px); left:50%; transform:translateX(-50%);
+  display:grid; justify-items:center; gap:4px; width:max-content; max-width:88vw; text-align:center;
+  text-shadow:0 2px 6px #000,0 1px 14px #000;
+}
+.encounter-title span { font:700 10px/1.2 system-ui; text-transform:uppercase; letter-spacing:.33em }
+.encounter-title strong { font:600 clamp(21px,3.8vw,42px)/1.08 Georgia,serif }
+.skip-entrance {
+  position:absolute; bottom:max(22px,6vh); left:50%; transform:translateX(-50%); pointer-events:auto;
+  color:#ffeacd; background:#141927; border:1px solid #ae9171; border-radius:4px; padding:6px 14px;
 }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }

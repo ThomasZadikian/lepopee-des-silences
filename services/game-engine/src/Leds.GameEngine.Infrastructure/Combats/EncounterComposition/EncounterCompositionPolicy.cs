@@ -53,6 +53,9 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException("No compatible enemy definitions were found for encounter composition.");
         }
 
+        if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
+            return ComposeInfiniteWay(context, roll);
+
         if (context.RiskLevel < 1 || context.RiskLevel > 5)
         {
             throw new DomainException($"Invalid risk level: {context.RiskLevel}. Risk level must be between 1 and 5.");
@@ -64,8 +67,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException($"Unknown encounter type: {context.EncounterType}.");
         }
 
-        if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
-            return ComposeInfiniteWay(context, roll, CalculateBudget(context with { EncounterType = "Combat" }));
         var budget = CalculateBudget(context);
 
         var eligible = FilterEligibleEnemies(context);
@@ -101,7 +102,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
     }
 
     private static EncounterCompositionResult ComposeInfiniteWay(
-        EncounterCompositionContext context, InfiniteWayEncounterRoll roll, int budget)
+        EncounterCompositionContext context, InfiniteWayEncounterRoll roll)
     {
         var regular = context.AvailableEnemies
             .Where(enemy => !string.Equals(enemy.Archetype, "Boss", StringComparison.OrdinalIgnoreCase)
@@ -138,14 +139,8 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         if (residents.Length == 0)
             throw new DomainException("No compatible enemy definitions were found for encounter composition.");
 
-        // Risk still controls scaling. If no authored resident covers this tier, use
-        // the nearest resident tier rather than importing another room's creatures.
-        int RiskDistance(CatalogEnemyDefinition enemy) => Math.Max(
-            0, Math.Max(enemy.MinRiskLevel - context.RiskLevel, context.RiskLevel - enemy.MaxRiskLevel));
-        var nearest = residents.Min(RiskDistance);
-        var pool = residents.Where(enemy => RiskDistance(enemy) == nearest)
-            .OrderBy(enemy => enemy.Key, StringComparer.Ordinal)
-            .ToArray();
+        // Room bindings, not the old risk bands, define the campaign's bestiary.
+        var pool = residents.OrderBy(enemy => enemy.Key, StringComparer.Ordinal).ToArray();
 
         const int stream = 3000;
         decimal Sample(int offset) =>
@@ -182,7 +177,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
                 selected = [unique, ..Enumerable.Range(0, count - 1).Select(i => escortOrder[i % escortOrder.Length])];
             }
         }
-        return new EncounterCompositionResult(budget, selected.Length, selected, null);
+        return new EncounterCompositionResult(0, selected.Length, selected, null);
     }
 
     private static bool IsPublishedHallResident(CatalogEnemyDefinition enemy) => enemy.Key switch

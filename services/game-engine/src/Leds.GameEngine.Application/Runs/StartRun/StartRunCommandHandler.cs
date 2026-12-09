@@ -362,9 +362,6 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             run.RehydrateNpcRelationship(relationship);
         }
 
-        if (request.BringThresholdLantern)
-            run.PrepareThresholdLantern();
-
         await _runRepository.AddAsync(run, cancellationToken);
 
         return new StartRunResponse(RunDto.FromDomain(run));

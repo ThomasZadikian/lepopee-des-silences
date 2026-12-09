@@ -270,7 +270,7 @@ export type TacticalCombatRuntimeDto = {
   /** Une retraite est possible dans cette rencontre (le rang d’arrière reste requis). */
   canFlee: boolean;
   /** Palier figé à l'ouverture ; il ne baisse pas avec les morts. */
-  riskTier: 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
+  riskTier: 'Unrated' | 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
 };
 
 /** Ce qu'un combattant a encaissé, à l'endroit où il l'a encaissé. */
@@ -335,6 +335,10 @@ export type TacticalCombatEventDto = {
   spawnedId?: string | null;
   automatic?: boolean;
   counterGuardExpired?: boolean;
+  /** Exact caster and advertised ranks after a seal-preparation action. */
+  sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
+  /** Actual ground impact, including empty ranks with no damage entries. */
+  groundRanks?: SideCombatRank[] | null;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
   /** The protected ally whose follow-up mark was consumed by this reaction. */

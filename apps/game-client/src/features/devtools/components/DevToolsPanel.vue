@@ -14,7 +14,7 @@ import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 import { devToolsApi } from '../api/devToolsApi';
 import { useDevTools } from '../composables/useDevTools';
-import type { DevToolsCombatRiskTier, DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
+import type { DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
 import DevToolsTokenGate from './DevToolsTokenGate.vue';
 import DevToolsMicroMenu from './DevToolsMicroMenu.vue';
 
@@ -175,10 +175,10 @@ function clearCurses() {
   void execute((token) => devToolsApi.clearCurses(token, props.runId), 'Curses effacees.');
 }
 
-function startCombatScenario(riskTier: DevToolsCombatRiskTier) {
+function startCombatScenario() {
   void execute(
-    (token) => devToolsApi.startCombatScenario(token, props.runId, riskTier),
-    `Combat ${riskTier.toLocaleLowerCase('fr-FR')} lancé.`,
+    (token) => devToolsApi.startCombatScenario(token, props.runId),
+    'Combat lancé.',
   );
 }
 

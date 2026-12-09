@@ -62,6 +62,4 @@ butin ni la progression du compte.
 
 ## Préparer une nouvelle traversée au Portail
 
-L’écran **Au seuil du Palais** distingue **Reprendre la traversée** d’un nouveau départ. Avant de cliquer sur **Nouvelle traversée**, le joueur peut cocher **Emporter la Lanterne du seuil**. Sans sélection, le départ reste inchangé. Le Portail n’ajoute pas de marche ni de menu obligatoire et ne modifie ni la tenue ni les sorts permanents. La reprise conserve l’état déjà enregistré et ignore la préparation affichée pour un *futur* départ. L’Île des développeurs ne reçoit pas cette préparation.
-
-Le moteur enregistre, pour le joueur connecté qui démarre avec la Lanterne, une charge propre à la traversée. Cette charge ne revient pas au compte à la fin de la partie. Le contrat de départ est `POST /api/v2/runs` avec `bringThresholdLantern: true` et la session propriétaire. Voir [l’usage de la Lanterne](020-exploration-et-evenements.md#lanterne-du-seuil).
+L’écran **Au seuil du Palais** distingue **Reprendre la traversée** d’un nouveau départ. Il n’offre plus de préparation de Lanterne du seuil depuis le retrait des paliers de danger. La reprise conserve l’état déjà enregistré et ne modifie ni les compétences ni la tenue.

@@ -287,7 +287,7 @@ public sealed class RewardOfferFactory
     {
         // BALANCE KNOB — riskLevel is now the 1-5 combat risk tier (was 0-100); rescaled to
         // roughly preserve the old 10-30 heal range across the 5 discrete tiers.
-        var baseHeal = (riskLevel - 1) * 5 + 10;
+        var baseHeal = (Math.Max(1, riskLevel) - 1) * 5 + 10;
         var healAmount = _rewardPowerScaler.ScaleAmount(baseHeal, multiplier);
 
         return new List<RewardChoice>
@@ -315,7 +315,7 @@ public sealed class RewardOfferFactory
     private List<RewardChoice> CreateRareRewardChoices(int riskLevel, double multiplier)
     {
         // BALANCE KNOB — rescaled from a 0-100 input to the 1-5 tier (old range ~15-40).
-        var baseHeal = (riskLevel - 1) * 6 + 15;
+        var baseHeal = (Math.Max(1, riskLevel) - 1) * 6 + 15;
         var healAmount = _rewardPowerScaler.ScaleAmount(baseHeal, multiplier);
 
         return new List<RewardChoice>
@@ -343,7 +343,7 @@ public sealed class RewardOfferFactory
     private List<RewardChoice> CreateEliteRewardChoices(int riskLevel, double multiplier)
     {
         // BALANCE KNOB — rescaled from a 0-100 input to the 1-5 tier (old range ~20-53).
-        var baseHeal = (riskLevel - 1) * 8 + 20;
+        var baseHeal = (Math.Max(1, riskLevel) - 1) * 8 + 20;
         var healAmount = _rewardPowerScaler.ScaleAmount(baseHeal, multiplier);
 
         return new List<RewardChoice>
@@ -371,7 +371,7 @@ public sealed class RewardOfferFactory
     private List<RewardChoice> CreateBossRewardChoices(int riskLevel, double multiplier)
     {
         // BALANCE KNOB — rescaled from a 0-100 input to the 1-5 tier (old range ~30-80).
-        var baseHeal = (riskLevel - 1) * 12 + 30;
+        var baseHeal = (Math.Max(1, riskLevel) - 1) * 12 + 30;
         var healAmount = _rewardPowerScaler.ScaleAmount(baseHeal, multiplier);
 
         return new List<RewardChoice>

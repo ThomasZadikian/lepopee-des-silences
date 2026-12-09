@@ -39,10 +39,10 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 ?? ally.EquipmentBehaviorCodes.Select(code => $"behavior:{code}").ToArray()));
 
         var selectedNode = room.GetNode(nodeId);
-        // A node's authored risk drives enemy decisions; headcount never substitutes for risk.
+        // Normal traversals do not derive an AI setting from their node.
         var eventType = run.Mode == RunMode.Normal
             ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType;
-        var riskTier = eventType switch
+        var riskTier = run.Mode == RunMode.Normal ? RiskTier.Unrated : eventType switch
         {
             NodeEventType.RoomBoss or NodeEventType.FinalBoss => RiskTier.Fatal,
             NodeEventType.Elite => RiskTier.Dangereux,

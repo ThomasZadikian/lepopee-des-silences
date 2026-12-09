@@ -43,7 +43,8 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 - Le moteur compose des groupes de 1 à 3 résidents distincts ; le Veilleur n’est
   jamais seul. Les anciennes fiches du Hall restent stockées, mais ne participent
   plus au tirage lorsque le bestiaire reconstruit est présent. Rareté et talents
-  suivent les règles de la campagne, pas les réglages de l’atelier.
+  suivent les règles de la campagne, pas les réglages de l’atelier. Les nœuds
+  n’ont plus de classe de danger ni de bonus liés à cette classe.
 - Cinq combats, puis **Retour au Hall** : une nouvelle instance donne +2 % des
   caractéristiques de base aux nouveaux ennemis, sans cumul supplémentaire
   lors d’une reprise. **Attaque** fonctionne sans équipement ni sort attribué.

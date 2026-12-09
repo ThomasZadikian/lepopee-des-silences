@@ -30,20 +30,13 @@ export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';
 }
 
-/** The 5 named combat danger tiers (see backend RiskTier). Only meaningful for
- * combat-flavored nodes (Combat/Elite/Rare/RoomBoss/FinalBoss) — null otherwise. */
-export type CombatRiskTier = 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
-
 export type NodeDto = {
   id: string;
   type: string;
   row: number;
   lane: number;
-  /** Raw 0-100 generation roll. Still drives Item/Merchant reward generosity —
-   * unrelated to combat danger, which is now carried separately by combatRiskTier. */
+  /** Legacy raw generation value used by non-combat event rewards. */
   riskLevel: number;
-  /** Combat danger tier (Calme..Fatal). Null for non-combat node types. */
-  combatRiskTier?: CombatRiskTier | null;
   rewardProfile: string;
   parentNodeIds: string[];
   state: string;
@@ -131,13 +124,6 @@ export type RoomDto = {
   hallSconcesExtinguished?: boolean;
 };
 
-export type ThresholdLanternDto = {
-  chargesRemaining: number;
-  eligibleBranchNodeIds: string[];
-  revealedBranchNodeId?: string | null;
-  revealedNodeIds: string[];
-};
-
 export type RunDto = {
   id: string;
   playerId: string;
@@ -148,7 +134,6 @@ export type RunDto = {
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
   mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperCombatTraining';
-  thresholdLantern?: ThresholdLanternDto | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
   difficultyLevel?: number | null;

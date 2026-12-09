@@ -204,18 +204,23 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     [Fact]
-    public void InfiniteWay_PrefersNearestRiskResidentEvenWithoutItsLegacyScaffold()
+    public void InfiniteWay_UsesBothBoundResidentsRegardlessOfLegacyRiskRanges()
     {
         const string room = "room.laboratoire";
-        var resident = GuardEnemy with { BoundRoomKeys = [room], MinRiskLevel = 3, MaxRiskLevel = 4 };
-        var farther = SupportEnemy with { BoundRoomKeys = [room], MinRiskLevel = 5, MaxRiskLevel = 5 };
-        var context = CreateContext(1, enemies: [resident, farther, FragileEnemy], roomKey: room) with
-        {
-            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
-        };
+        var first = GuardEnemy with { BoundRoomKeys = [room], MinRiskLevel = 3, MaxRiskLevel = 4 };
+        var second = SupportEnemy with { BoundRoomKeys = [room], MinRiskLevel = 5, MaxRiskLevel = 5 };
+        var context = CreateContext(1, enemies: [first, second, FragileEnemy], roomKey: room);
+        var selected = new HashSet<string>();
 
-        var result = Policy.Compose(context);
-        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key == resident.Key);
+        for (var index = 0; index < 24; index++)
+        {
+            var low = context with { InfiniteWayRoll = new InfiniteWayEncounterRoll($"seed-{index}", Guid.Empty, Guid.Empty) };
+            var result = Policy.Compose(low);
+            Policy.Compose(low with { RiskLevel = 5 }).SelectedEnemies.Should().Equal(result.SelectedEnemies);
+            selected.UnionWith(result.SelectedEnemies.Select(enemy => enemy.Key));
+        }
+
+        selected.Should().BeEquivalentTo([first.Key, second.Key]);
     }
 
     [Fact]

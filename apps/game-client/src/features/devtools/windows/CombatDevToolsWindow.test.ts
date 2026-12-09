@@ -33,15 +33,15 @@ describe('CombatDevToolsWindow', () => {
     expect(wrapper.text()).toContain('Aucun combat actif');
   });
 
-  it('starts a standard combat scenario at the selected risk tier', async () => {
+  it('starts a standard combat scenario without a difficulty selector', async () => {
     const wrapper = mount(CombatDevToolsWindow, {
       props: { disabled: false, isLoading: false, combat: null },
     });
 
-    await wrapper.get('[data-testid="combat-risk-tier"]').setValue('Fatal');
+    expect(wrapper.find('[data-testid="combat-risk-tier"]').exists()).toBe(false);
     await wrapper.get('[data-testid="start-combat-scenario"]').trigger('click');
 
-    expect(wrapper.emitted('startScenario')).toEqual([['Fatal']]);
+    expect(wrapper.emitted('startScenario')).toEqual([[]]);
   });
 
   it('emits combat mutations for the selected combatant', async () => {

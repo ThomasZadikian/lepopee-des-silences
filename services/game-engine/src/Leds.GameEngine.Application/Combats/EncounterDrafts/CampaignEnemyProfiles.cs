@@ -47,9 +47,11 @@ public sealed class CampaignEnemyProfiles
     {
         if (!_profiles.TryGetValue(key, out var profile)) return null;
 
-        var band = profile.Bands.SingleOrDefault(b => risk >= b.MinRisk && risk <= b.MaxRisk);
+        var unrated = risk == (int)RiskTier.Unrated;
+        var band = unrated ? null : profile.Bands.SingleOrDefault(b => risk >= b.MinRisk && risk <= b.MaxRisk);
         var min = band?.MinLevel ?? 1;
-        var max = Math.Min(band?.MaxLevel ?? 1, heroLevel.HasValue ? Math.Clamp(heroLevel.Value, 1, 6) + 1 : 7);
+        var profileMax = unrated && profile.Branches.Length > 0 ? 7 : band?.MaxLevel ?? 1;
+        var max = Math.Min(profileMax, heroLevel.HasValue ? Math.Clamp(heroLevel.Value, 1, 6) + 1 : 7);
         min = Math.Min(min, max);
         Span<byte> rollInput = stackalloc byte[68];
         runId.TryWriteBytes(rollInput);

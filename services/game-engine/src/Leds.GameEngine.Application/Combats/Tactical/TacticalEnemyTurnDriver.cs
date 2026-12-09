@@ -175,6 +175,12 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, chargeTargets, chargeImpacts);
 
         combat.MarkActiveCombatantActed(action.Skill);
+        var seal = action.Skill.Key is TacticalCombat.SentinelSealKey or TacticalCombat.SentinelGateKey
+            ? combat.ActiveSentinelSeals.SingleOrDefault(pending => pending.CasterId == actorId)
+            : null;
+        var sealCue = seal is null ? null : new SentinelSealDto(seal.CasterId,
+            seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
+            seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null);
 
         events.Add(TacticalCombatEventDto.Skill(
             actorId,
@@ -185,7 +191,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects,
-            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns });
+            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns, SentinelSeal = sealCue });
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(
@@ -413,7 +419,8 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             RiskTier.Calme => rare ? 0.6 : 1.0,
             RiskTier.Tendu => rare ? 0.9 : 1.0,
             RiskTier.Dangereux or RiskTier.Perilleux => rare ? 1.25 : 1.0,
-            _ => rare ? 1.6 : 1.0
+            RiskTier.Fatal => rare ? 1.6 : 1.0,
+            _ => 1.0
         };
         var familyAggression = actor.Archetype.ToLowerInvariant() switch
         {

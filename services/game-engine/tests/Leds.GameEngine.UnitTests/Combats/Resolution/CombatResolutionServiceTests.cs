@@ -11,6 +11,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -84,19 +85,38 @@ public sealed class CombatResolutionServiceTests
         return (run, combat);
     }
 
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldAwardCombatEclats_WhenCombatCompletes()
+    [Theory]
+    [InlineData(RiskTier.Calme)]
+    [InlineData(RiskTier.Perilleux)]
+    [InlineData(RiskTier.Fatal)]
+    public async Task CampaignVictoryIgnoresPersistedDangerTier(RiskTier oldTier)
     {
-        // Test fixtures never set an explicit CombatRiskTier, so the node falls back to
-        // RiskTier.Tendu (see CombatResolutionService.CreateRewardOfferAsync), which grants
-        // 1 Éclat (see CombatRiskProfileResolver.EclatsBaseAmountByTier).
-        var (run, combat) = CreateCompletedCombat(NodeEventType.Combat);
+        var (run, combat) = CreateCompletedCombatWithRiskTier(oldTier);
         var gateway = new Mock<IPlayerProfileGateway>();
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
+        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object,
+            Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
 
-        await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
+        var offer = await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 
-        gateway.Verify(g => g.AwardCurrencyAsync(run.PlayerId, 1, It.IsAny<CancellationToken>()), Times.Once);
+        offer!.CombatScaling!.DifficultyMultiplier.Should().Be(1.0);
+        offer.CombatScaling.LootMultiplier.Should().Be(1.0);
+        offer.CombatScaling.ReputationMultiplier.Should().Be(1.0);
+        offer.Choices.First().Description.Should().Contain("10 PV");
+        gateway.Verify(g => g.AwardCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void ReopeningClassicRunIgnoresPersistedTacticalDanger()
+    {
+        var (run, _) = CreateReadyCombatWithRiskTier(RiskTier.Fatal);
+        var stored = RunPersistenceMapper.ToEntity(run);
+        stored.ActiveCombat!.TacticalRiskTier = nameof(RiskTier.Fatal);
+
+        var reloaded = RunPersistenceMapper.ToDomain(stored);
+
+        reloaded.RequireActiveTacticalCombat().RiskTier.Should().Be(RiskTier.Unrated);
+        stored.ActiveCombat.TacticalRiskTier.Should().Be(nameof(RiskTier.Fatal));
     }
 
     [Fact]
@@ -141,25 +161,9 @@ public sealed class CombatResolutionServiceTests
             Times.Never);
     }
 
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldStillReturnRewardOffer_WhenEclatsGatewayThrows()
-    {
-        var (run, combat) = CreateCompletedCombat(NodeEventType.Combat);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        gateway.Setup(g => g.AwardCurrencyAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Player Service unreachable"));
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
-
-        var offer = await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
-
-        offer.Should().NotBeNull();
-    }
-
     /// <summary>
     /// Builds a ready-to-resolve combat whose triggering node has an explicit
-    /// <see cref="RiskTier"/> — the default test fixtures leave CombatRiskTier null
-    /// (falls back to Tendu in CombatResolutionService), so "Éclats de Him'Lit" tests
-    /// need a node built with a real tier instead.
+    /// <see cref="RiskTier"/>, as legacy campaign snapshots may still contain.
     /// </summary>
     private static (Run Run, TacticalCombat Combat) CreateReadyCombatWithRiskTier(RiskTier riskTier, int enemyCount = 1)
     {
@@ -168,7 +172,7 @@ public sealed class CombatResolutionServiceTests
 
         var run = Run.StartNew(
             playerId: Guid.NewGuid(),
-            seed: "seed-unit-test-him-lit",
+            seed: "seed-legacy-danger",
             generatorVersion: "gen-test",
             markovMatrixVersion: "markov-test",
             initialRoom: roomWithTargetNode.Room,
@@ -197,56 +201,6 @@ public sealed class CombatResolutionServiceTests
         }
         combat.CompleteIfAllEnemiesDefeated();
         return (run, combat);
-    }
-
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldAwardTwoHimLitShardsPerEnemy_WhenCombatIsFatalTier()
-    {
-        var (run, combat) = CreateCompletedCombatWithRiskTier(RiskTier.Fatal, enemyCount: 3);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
-
-        await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
-
-        gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, 6, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldAwardOneHimLitShardPerEnemy_WhenCombatIsPerilleuxTier()
-    {
-        var (run, combat) = CreateCompletedCombatWithRiskTier(RiskTier.Perilleux, enemyCount: 2);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
-
-        await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
-
-        gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, 2, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldNotAwardHimLitShards_WhenCombatIsBelowPerilleuxTier()
-    {
-        var (run, combat) = CreateCompletedCombatWithRiskTier(RiskTier.Dangereux);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
-
-        await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
-
-        gateway.Verify(g => g.AwardHimLitCurrencyAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task ApplyOutcomeAsync_ShouldStillReturnRewardOffer_WhenHimLitGatewayThrows()
-    {
-        var (run, combat) = CreateCompletedCombatWithRiskTier(RiskTier.Fatal);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        gateway.Setup(g => g.AwardHimLitCurrencyAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("Player Service unreachable"));
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object, Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
-
-        var offer = await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
-
-        offer.Should().NotBeNull();
     }
 
     [Fact]

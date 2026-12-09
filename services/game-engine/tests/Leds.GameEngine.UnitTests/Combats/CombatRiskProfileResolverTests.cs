@@ -117,13 +117,26 @@ public sealed class CombatRiskProfileResolverTests
     // -----------------------------------------------------------------------
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(-1)]
     [InlineData(6)]
     public void Resolve_ShouldThrow_WhenRiskLevelIsOutOfRange(int riskLevel)
     {
         var sut = CreateSut();
         var act = () => sut.Resolve(NodeEventType.Combat, riskLevel);
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Theory]
+    [InlineData(NodeEventType.Combat)]
+    [InlineData(NodeEventType.RoomBoss)]
+    public void UnratedCampaignHasNoRiskBasedModifiersOrCurrencies(NodeEventType eventType)
+    {
+        var profile = CreateSut().Resolve(eventType, (int)RiskTier.Unrated);
+        profile.RiskTier.Should().Be(RiskTier.Unrated);
+        profile.DifficultyMultiplier.Should().Be(1);
+        profile.LootMultiplier.Should().Be(1);
+        profile.ReputationMultiplier.Should().Be(1);
+        profile.EclatsBaseAmount.Should().Be(0);
     }
 
     // -----------------------------------------------------------------------

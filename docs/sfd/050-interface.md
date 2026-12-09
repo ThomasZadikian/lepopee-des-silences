@@ -54,4 +54,4 @@ Le carnet comporte un onglet par chapitre et un index de pages. Dans les navigat
 
 ## Préparation et lecture de la carte
 
-Le Portail, intégré à l’écran **Au seuil du Palais**, offre une seule préparation facultative, la Lanterne du seuil, à côté des accès **Reprendre** et **Nouvelle traversée**. En exploration, le contrôle passe de « Lanterne du seuil · 1 charge » à « Annuler la Lanterne » pendant la visée, puis « Lanterne utilisée ». Le panneau d’aperçu nomme la branche et le risque des suites indépendamment de la couleur du chemin ou des animations. Le Carnet et ses menus d’équipe restent inchangés.
+L’écran **Au seuil du Palais** propose **Reprendre** et **Nouvelle traversée**. En exploration, le survol ou le focus montre toujours le chemin et ses suites immédiates, sans ancien panneau de risque ni mode de ciblage de Lanterne. Le Carnet et ses menus d’équipe restent inchangés.

@@ -66,10 +66,13 @@ public sealed class CombatRiskProfileResolver : ICombatRiskProfileResolver
                 nameof(eventType));
         }
 
+        if (riskLevel == (int)RiskTier.Unrated)
+            return new CombatRiskProfile(ToCombatTier(eventType), RiskTier.Unrated, 1, 1, 1, 0);
+
         if (riskLevel < 1 || riskLevel > 5)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(riskLevel), riskLevel, "Risk level must be between 1 and 5.");
+                nameof(riskLevel), riskLevel, "Risk level must be 0 (unrated) or between 1 and 5 for a developer scenario.");
         }
 
         var tier = (RiskTier)riskLevel;

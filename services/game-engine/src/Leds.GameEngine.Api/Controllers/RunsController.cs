@@ -20,7 +20,6 @@ using Leds.GameEngine.Application.Runs.PourRunItemLiquid;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Application.Runs.RemovePalaceLaw;
 using Leds.GameEngine.Application.Runs.UseCaliceInfini;
-using Leds.GameEngine.Application.Runs.UseThresholdLantern;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.ResumeRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
@@ -57,20 +56,10 @@ public sealed class RunsController : ControllerBase
         [FromBody] StartRunRequest request,
         CancellationToken cancellationToken)
     {
-        if (request.BringThresholdLantern)
-        {
-            var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (!Guid.TryParse(subject, out var playerId))
-                return Unauthorized();
-            if (playerId != request.PlayerId)
-                return Forbid();
-        }
-
         var command = new StartRunCommand(
             request.PlayerId,
             request.DifficultyLevel,
-            request.CharacterId,
-            BringThresholdLantern: request.BringThresholdLantern);
+            request.CharacterId);
 
         var response = await _sender.Send(command, cancellationToken);
 
@@ -287,24 +276,6 @@ public sealed class RunsController : ControllerBase
 
         return Ok(await _sender.Send(new ChangeRunEquipmentCommand(
             runId, characterId, position, request.ItemId, playerId), cancellationToken));
-    }
-
-    [Authorize]
-    [HttpPost("{runId:guid}/threshold-lantern")]
-    [ProducesResponseType(typeof(UseThresholdLanternResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<UseThresholdLanternResponse>> UseThresholdLantern(
-        Guid runId,
-        [FromBody] UseThresholdLanternRequest request,
-        CancellationToken cancellationToken)
-    {
-        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(subject, out var playerId))
-            return Unauthorized();
-
-        return Ok(await _sender.Send(new UseThresholdLanternCommand(runId, request.NodeId, playerId),
-            cancellationToken));
     }
 
     [HttpPost("{runId:guid}/inventory/{itemId:guid}/read-grimoire")]
@@ -637,10 +608,8 @@ public sealed class RunsController : ControllerBase
 public sealed record StartRunRequest(
     [property: JsonRequired] Guid PlayerId,
     int? DifficultyLevel = null,
-    Guid? CharacterId = null,
-    bool BringThresholdLantern = false);
+    Guid? CharacterId = null);
 
-public sealed record UseThresholdLanternRequest([property: JsonRequired] Guid NodeId);
 
 public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
 

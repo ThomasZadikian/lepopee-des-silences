@@ -432,8 +432,9 @@ public static class RunPersistenceMapper
         }
 
         var emotionalAffinityMatrix = DeserializeEmotionalAffinityMatrix(entity);
+        var mode = Enum.TryParse<RunMode>(entity.Mode, out var runMode) ? runMode : RunMode.Normal;
         var activeTacticalCombat = entity.ActiveCombat is not null
-            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix)
+            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix, ignoreRiskTier: mode == RunMode.Normal)
             : null;
 
         var playerState = entity.PlayerState is not null
@@ -558,7 +559,7 @@ public static class RunPersistenceMapper
             caliceInfiniLastUsedRoomIndex: entity.CaliceInfiniLastUsedRoomIndex,
             magicAttack: entity.MagicAttack,
             magicDefense: entity.MagicDefense,
-            mode: Enum.TryParse<RunMode>(entity.Mode, out var runMode) ? runMode : RunMode.Normal);
+            mode: mode);
 
         RehydrateNpcEncounters(run, entity);
         run.RestoreProgressionMode(

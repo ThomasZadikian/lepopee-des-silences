@@ -19,9 +19,7 @@ public interface ICombatRiskProfileResolver
     /// Throws <see cref="ArgumentException"/> for non-combat types.
     /// </param>
     /// <param name="riskLevel">
-    /// The node's combat risk tier, as the 1-5 ordinal of <see cref="RiskTier"/>
-    /// (Calme=1 .. Fatal=5). Kept as a plain int to match
-    /// <c>EncounterCompositionContext.RiskLevel</c>, which already carries this same value.
+    /// Use 0 for an unrated campaign encounter. Developer scenario tiers are 1–5.
     /// </param>
     CombatRiskProfile Resolve(NodeEventType eventType, int riskLevel);
 

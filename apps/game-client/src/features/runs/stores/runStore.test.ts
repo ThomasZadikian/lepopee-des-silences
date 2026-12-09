@@ -13,7 +13,6 @@ import { clearSelectedCharacter, selectCharacter } from '../../account/selectedC
 vi.mock('../api/runApi', () => ({
   runApi: {
     startRun: vi.fn(),
-    useThresholdLantern: vi.fn(),
     getDeveloperSandbox: vi.fn(),
     resetDeveloperSandbox: vi.fn(),
     getRun: vi.fn(),
@@ -63,28 +62,6 @@ describe('useRunStore computed properties', () => {
     clearSelectedCharacter();
     try { localStorage.clear(); } catch {}
     vi.mocked(combatApi.getCurrentTacticalCombat).mockResolvedValue(null as any);
-  });
-
-  it('updates only the current run lantern after a confirmed use', async () => {
-    const store = useRunStore();
-    const available = { chargesRemaining: 1, eligibleBranchNodeIds: ['branch'], revealedNodeIds: [] };
-    const spent = { chargesRemaining: 0, eligibleBranchNodeIds: [], revealedBranchNodeId: 'branch', revealedNodeIds: ['next'] };
-    store.currentRun = {
-      id: 'run', status: 'Active', currentRoom: { id: 'room' }, thresholdLantern: available,
-      palaceIndicators: [{ key: 'world', label: 'Palais' }],
-    } as RunDto;
-    vi.mocked(runApi.useThresholdLantern).mockResolvedValue({
-      run: { id: 'run', currentRoom: { id: 'room' }, thresholdLantern: spent },
-    } as Awaited<ReturnType<typeof runApi.useThresholdLantern>>);
-
-    await store.useThresholdLantern('invalid');
-    expect(runApi.useThresholdLantern).not.toHaveBeenCalled();
-    await store.useThresholdLantern('branch');
-    expect(runApi.useThresholdLantern).toHaveBeenCalledWith('run', 'branch');
-    expect(store.currentRun?.thresholdLantern).toEqual(spent);
-    expect(store.currentRun?.palaceIndicators).toMatchObject([{ key: 'world' }]);
-    await store.useThresholdLantern('branch');
-    expect(runApi.useThresholdLantern).toHaveBeenCalledTimes(1);
   });
 
   it('discovers an active backend run when localStorage no longer contains its id', async () => {

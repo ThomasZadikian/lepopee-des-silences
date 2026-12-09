@@ -6,7 +6,7 @@
 
 ## Choisir un chemin
 
-- Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, risque/profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
+- Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
 - Version de test du Hall : les voies se séparent puis se rejoignent sur cinq rangées de **6, 5, 3, 4 et 4** nœuds, tous des **Combats**. Le chemin ouvre cinq rencontres et se termine sur une seule porte, **Retour au Hall**. PNJ, Objet, Marchand, Repos, Souvenir et boss du Hall ne sont pas inclus dans ce parcours temporaire.
 - Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat.
 - La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
@@ -53,8 +53,10 @@ La terrasse de l’Île est une salle hors canon réservée au parcours d’essa
 - [Terrasse de l’Île partagée](../../apps/game-client/src/features/infinite-way/islandInterior.ts), [rendu de l’Île sans WebGL](../../apps/game-client/src/features/infinite-way/IslandScenerySvg.vue).
 - [Tests du plateau](../../apps/game-client/src/features/infinite-way/hallBoard.test.ts), [tests des appliques](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Runs/HallSconces/SetHallSconcesTests.cs).
 
-## Lanterne du seuil
+## Lisibilité des embranchements
 
-Si la Lanterne a été emportée au Portail, le bouton **Lanterne du seuil · 1 charge** arme un mode de ciblage au clavier ou à la souris. Un embranchement accessible s’éclaire sans que le groupe avance. Le résultat identifie ses suites directes et leurs niveaux de risque de combat déjà calculés par le moteur ; pas de difficulté inventée pour les nœuds non classés. Ni le graphe ni les nœuds accessibles ne changent. **Annuler**, ou Échap depuis le plateau, ne dépense aucune charge.
-
-Le moteur n’accepte l’action que pour la traversée appartenant au joueur connecté, en exploration libre, sur un nœud accessible non terminal ayant une suite. La dépense et la branche éclairée sont sauvegardées ; la lecture reste visible dans la même pièce après un rechargement. Il s’agit d’une aide à la lecture de la carte, pas d’une révélation de la composition ennemie. La charge ne se renouvelle pas au changement de pièce. Quitter la salle ne détruit pas une charge inutilisée, ne rembourse pas une charge dépensée et ne retire pas l’aperçu dans la même pièce. Le survol normal garde son aperçu de chemin, y compris sans Lanterne.
+Un nœud ordinaire indique **Combat**, sans classe de danger. Ce classement
+n’intervient plus dans la composition, la puissance des ennemis, leur IA,
+les récompenses ni les monnaies de combat. Le survol conserve l’aperçu du
+chemin et des suites immédiates ; la Lanterne du seuil et son ancien aperçu
+de difficulté ne sont plus proposés.

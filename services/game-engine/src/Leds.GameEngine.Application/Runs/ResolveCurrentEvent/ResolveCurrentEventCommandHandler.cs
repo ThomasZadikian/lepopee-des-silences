@@ -386,12 +386,12 @@ public sealed class ResolveCurrentEventCommandHandler
         if (run.Mode == RunMode.Normal && encounterType is "Elite" or "Rare")
             encounterType = nameof(NodeEventType.Combat);
 
-        // CombatRiskTier is generated directly on combat-flavored nodes (MapRoomGenerator) —
-        // no more rescale from the raw 0-100 RiskLevel needed at resolve time.
+        // Persisted or debug node tiers have no effect on a normal traversal.
+        var campaign = run.Mode == RunMode.Normal;
         var generatedRiskTier = selectedNode.CombatRiskTier
             ?? Leds.GameEngine.Domain.Combats.RiskTier.Tendu;
 
-        var enemyCount = encounterType switch
+        var enemyCount = campaign ? 1 : encounterType switch
         {
             "Elite" => 1,
             "Rare" => 1,
@@ -406,14 +406,7 @@ public sealed class ResolveCurrentEventCommandHandler
                 _ => 5
             }
         };
-        // Standard "Combat" nodes: use the player's chosen/generated tier DIRECTLY —
-        // it's already the exact 1-5 RiskTier the catalog/DifficultyMultiplier expect
-        // (see the comment above generatedRiskTier). Previously this re-derived the
-        // level from enemyCount, whose Dangereux/Perilleux buckets both map to 4
-        // enemies — collapsing the two tiers together and silently downgrading a
-        // player's "Périlleux" pick to Dangereux's (lower) stat/loot/reputation/eclats
-        // multipliers.
-        var catalogRiskLevel = encounterType switch
+        var catalogRiskLevel = campaign ? (int)Leds.GameEngine.Domain.Combats.RiskTier.Unrated : encounterType switch
         {
             "Elite" => (int)Leds.GameEngine.Domain.Combats.RiskTier.Dangereux,
             "RoomBoss" or "FinalBoss" => (int)Leds.GameEngine.Domain.Combats.RiskTier.Fatal,
@@ -713,7 +706,8 @@ public sealed class ResolveCurrentEventCommandHandler
             EventOrder: 1,
             EventType: run.Mode == RunMode.Normal
                 ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType,
-            RiskLevel: selectedNode.RiskLevel,
+            RiskLevel: run.Mode == RunMode.Normal && MapNode.IsCombatFlavored(selectedNode.EventType)
+                ? 0 : selectedNode.RiskLevel,
             RewardProfile: selectedNode.RewardProfile,
             ActivePalaceLawKeys: run.ActivePalaceLaws
                 .Where(law => !law.IsConsumed)

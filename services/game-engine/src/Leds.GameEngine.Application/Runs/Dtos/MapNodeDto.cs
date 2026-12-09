@@ -8,7 +8,6 @@ public sealed record MapNodeDto(
     int Row,
     int Lane,
     int RiskLevel,
-    string? CombatRiskTier,
     string RewardProfile,
     IReadOnlyCollection<Guid> ParentNodeIds,
     string State,
@@ -26,8 +25,7 @@ public sealed record MapNodeDto(
             node.EventType.ToString(),
             node.Row,
             node.Lane,
-            node.RiskLevel,
-            node.CombatRiskTier?.ToString(),
+            MapNode.IsCombatFlavored(node.EventType) ? 0 : node.RiskLevel,
             node.RewardProfile,
             node.ParentNodeIds
                 .Select(parentId => parentId.Value)

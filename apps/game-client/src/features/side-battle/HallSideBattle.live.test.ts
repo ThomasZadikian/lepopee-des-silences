@@ -8,7 +8,7 @@ import type { Battle } from './battle';
 import type { JournalEntry } from './battleJournal';
 import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 
-const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn() }));
+const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
 vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
 
@@ -38,18 +38,19 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
     command({ key: 'skill:skill.basic.strike', label: 'Attaque — Lame' }),
   ]);
   const entranceStartedAt = ref<number | null>(null);
+  const presenting = ref(false);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, skipPresentation: bindings.skip, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, entranceStartedAt, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
+  return { view, battle, commands, busy, entranceStartedAt, presenting, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -269,7 +270,8 @@ describe('combat de profil dans une traversée', () => {
     entranceStartedAt.value = 12;
     await flushPromises();
     expect(view.get('dialog').attributes('data-entering')).toBe('true');
-    expect(view.get('[role=status]').text()).toContain('Mise en place');
+    expect(view.get('.encounter-title').text()).toContain('Hall réel');
+    expect(view.findAll('[data-entrance-enemy]')).toHaveLength(2);
     expect(view.find('.turn-menu').exists()).toBe(false);
     expect(view.findAll('.silhouette.arriving')).toHaveLength(3);
     await view.get('dialog').trigger('keydown', { key: '4' });
@@ -279,6 +281,25 @@ describe('combat de profil dans une traversée', () => {
     await flushPromises();
     expect(view.get('.turn-menu').exists()).toBe(true);
     expect(view.find('.silhouette.arriving').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('announces the legendary enemy without replacing the other cards or using motion', async () => {
+    const {view, battle, presenting} = liveSetup();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
+      ...fighter, level: 2, rarity: fighter.id === front ? 'Legendary' : 'Common',
+    })) };
+    presenting.value = true;
+    await flushPromises();
+
+    expect(view.get('.encounter-intro').attributes('data-featured')).toBe('legendary');
+    expect(view.get(`[data-entrance-enemy="${front}"]`).text()).toContain('Légendaire');
+    expect(view.get(`[data-entrance-enemy="${back}"]`).text()).toContain('Niv. 2');
+    expect(view.findAll('.silhouette.arriving')).toHaveLength(0);
+    expect(view.find('.turn-menu').exists()).toBe(false);
+    await view.get('[data-skip-entrance]').trigger('click');
+    expect(bindings.skip).toHaveBeenCalledOnce();
+    expect(bindings.apply).not.toHaveBeenCalled();
     view.unmount();
   });
 

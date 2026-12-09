@@ -121,15 +121,18 @@ public sealed class CampaignEnemyTalentTests
             0, 3, "Elite", 3, PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
                 IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())], RoomKey: hall, InfiniteWayEncounterSeed: "campaign");
         var draft = await generator.GenerateAsync(context);
-        var replay = await generator.GenerateAsync(context with { EncounterType = "Rare" });
+        var replay = await generator.GenerateAsync(context with { EncounterType = "Rare", RiskLevel = 5 });
         draft.EncounterType.Should().Be("Combat");
+        draft.RiskLevel.Should().Be(0);
+        draft.DifficultyMultiplier.Should().Be(1);
         draft.Enemies.Count.Should().BeInRange(1, 3);
         draft.Enemies.Should().OnlyContain(enemy => enemy.EnemyKey == resident.Key && enemy.AttackPower == 12);
         foreach (var enemy in draft.Enemies)
         {
-            enemy.CampaignBuild!.Talents.Progression.Level.Should().Be(2);
+            enemy.CampaignBuild!.Talents.Progression.Level.Should().BeInRange(1, 2);
             enemy.Rarity.Should().BeOneOf("Common", "Uncommon", "Rare", "Epic", "Legendary");
-            enemy.Skills.Should().ContainSingle().Which.Key.Should().Be(variant);
+            enemy.Skills.Should().ContainSingle().Which.Key.Should()
+                .Be(enemy.CampaignBuild.Talents.Progression.Level == 1 ? strike : variant);
         }
         replay.Should().BeEquivalentTo(draft);
     }

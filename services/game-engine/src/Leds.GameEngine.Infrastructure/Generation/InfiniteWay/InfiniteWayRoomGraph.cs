@@ -52,12 +52,13 @@ public static class InfiniteWayRoomGraph
             // The first campaign slice is deliberately combat-only. Keep the authored
             // graph (including its convergences) independent of the content placed on it.
             eventType = isHall ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
-            var risk = eventType == NodeEventType.RoomBoss ? 85
+            var risk = !training && MapNode.IsCombatFlavored(eventType) ? 0
+                : eventType == NodeEventType.RoomBoss ? 85
                 : eventType == NodeEventType.Combat && depth == 0 ? 14
                 : stream.Next(profile.RiskMin, profile.RiskMax);
             return MapNode.Create(eventType, risk, NodeGenerationHeuristics.PickRewardProfile(eventType, profile, stream),
                 row, x, parents, isBoss: eventType == NodeEventType.RoomBoss,
-                combatRiskTier: NodeGenerationHeuristics.DeriveCombatRiskTier(eventType, risk));
+                combatRiskTier: training ? NodeGenerationHeuristics.DeriveCombatRiskTier(eventType, risk) : null);
         }
 
         NodeEventType Pick(NodeEventType fallback) =>

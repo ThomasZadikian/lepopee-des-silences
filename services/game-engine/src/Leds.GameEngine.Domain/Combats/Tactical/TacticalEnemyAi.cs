@@ -68,7 +68,8 @@ public static class TacticalEnemyAi
             RiskTier.Calme => 0.8,
             RiskTier.Tendu => 1.0,
             RiskTier.Dangereux or RiskTier.Perilleux => 1.2,
-            _ => 1.4
+            RiskTier.Fatal => 1.4,
+            _ => 1.0
         };
         return (woundedness * WoundWeight * aggression)
                + (RoleAppetiteFor(target.Archetype) * aggression)

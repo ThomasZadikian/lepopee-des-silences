@@ -86,6 +86,11 @@ public sealed class InfiniteWayRunGraphTests
             }
         }
 
+        Assert.All(room.Nodes.Where(node => node.EventType == NodeEventType.Combat), node =>
+        {
+            Assert.Null(node.CombatRiskTier);
+            Assert.Equal(0, node.RiskLevel);
+        });
         Assert.All(rows[^1], exit => Assert.Equal(NodeEventType.Exit, exit.EventType));
         Assert.Equal(Room.HallCatalogKey, Assert.Single(rows[^1]).ExitDestinationRoomKey);
         Assert.Null(room.BossProfile);

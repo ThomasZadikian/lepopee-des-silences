@@ -49,28 +49,12 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('illuminates only a valid branch without entering the node and keeps the actual forecast', async () => {
-    const combat: NodeDto = { ...node('combat', 'Combat', 1, ['m']), combatRiskTier: 'Perilleux' };
-    const rest = node('rest', 'Rest', 0, []);
-    const view = mount(InfiniteWayRunBoard, { props: {
-      room: room([memory, rest], [memory, rest, combat]), busy: false,
-      thresholdLantern: { chargesRemaining: 1, eligibleBranchNodeIds: ['m'], revealedNodeIds: [] },
-    } });
-    await view.get('.lantern-button').trigger('click');
-    expect(view.get('.lantern-button').attributes('aria-pressed')).toBe('true');
-    const invalid = view.get('[aria-label="Éclairer : Repos"]');
-    expect(invalid.attributes('aria-disabled')).toBe('true');
-    await invalid.trigger('click');
-    expect(view.emitted('illuminate')).toBeUndefined();
-    await view.get('[aria-label="Éclairer : Mémoire"]').trigger('click');
-    expect(view.emitted('illuminate')).toEqual([['m']]);
-    expect(view.emitted('enter')).toBeUndefined();
-    await view.setProps({
-      thresholdLantern: { chargesRemaining: 0, eligibleBranchNodeIds: [], revealedBranchNodeId: 'm', revealedNodeIds: ['combat'] },
-    });
-    expect(view.get('.lantern-result').text()).toContain('Combat · Risque : Périlleux');
-    expect(view.findAll('.lantern-lit')).toHaveLength(1);
+  it('does not expose the risk annotation of a previously generated combat', () => {
+    const combat = { ...node('old-combat', 'Combat', 0, []), combatRiskTier: 'Perilleux' };
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([combat], [combat]), busy: false } });
+    expect(view.get('.reachable button').text()).toBe('✷Combat');
     expect(view.find('.lantern-button').exists()).toBe(false);
+    expect(view.text()).not.toContain('Perilleux');
     view.unmount();
   });
 

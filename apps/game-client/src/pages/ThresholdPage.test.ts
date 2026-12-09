@@ -82,16 +82,14 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
   });
 
-  it('takes the optional preparation only when starting a new traversal', async () => {
+  it('starts without offering obsolete difficulty forecasts outside the Hall too', async () => {
     const view = mount(ThresholdPage);
     await flushPromises();
-    await view.get('.portal-preparation input').setValue(true);
-    await flushPromises();
+
+    expect(view.find('.portal-preparation').exists()).toBe(false);
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
-
-    expect(runStore.startRun).toHaveBeenCalledWith(true);
-    expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
+    expect(runStore.startRun).toHaveBeenCalledWith();
     view.unmount();
   });
 
@@ -139,8 +137,6 @@ describe('ThresholdPage tactical-only flow', () => {
     });
     const wrapper = mount(ThresholdPage, { attachTo: document.body });
 
-    await flushPromises();
-    await wrapper.get('.portal-preparation input').setValue(true);
     await flushPromises();
     await wrapper.findAll('.threshold-link')[0].trigger('click');
     await flushPromises();

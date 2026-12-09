@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import { makeBattleFixture } from './battle.fixture';
 import type { LiveCommand } from './liveBattle';
-import type { TacticalCombatantRuntimeDto } from '../combat/types/combatContracts';
+import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
 
 const mock = vi.hoisted(() => ({ live: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: mock.live }));
@@ -32,11 +32,13 @@ const enemy = (id: string, name: string) => ({
 function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
+  const sentinelSeals = ref<TacticalCombatRuntimeDto['sentinelSeals']>([]);
+  const sentinelFracture = ref<{ id: number; ranks: SideCombatRank[] } | null>(null);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]),
     apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
-    koHandoff, skipKnockedOut: mock.skip,
+    koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
   const view = mount(HallSideBattle, {
     props: { runId: 'active', motion: false }, attachTo: document.body,
@@ -46,7 +48,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff };
+  return { view, battle, koHandoff, sentinelSeals, sentinelFracture };
 }
 
 beforeEach(() => {
@@ -58,6 +60,32 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('keeps the marked and fractured floor ranks separate and limits marks to the allied side', async () => {
+    const { view, sentinelSeals, sentinelFracture } = sceneFixture();
+    sentinelSeals.value = [{ casterId: 'watcher', ranks: ['front'], safeRank: 'middle' }];
+    await flushPromises();
+
+    const pending = view.findAll('.rank-lanes [data-phase="pending"]');
+    expect(pending.map(mark => mark.attributes('data-seal-rank'))).toEqual(['front']);
+    expect(view.get('.seal-announcement').text()).toBe('Sceau de la Sentinelle : Avant. Rang sûr : Milieu.');
+    expect(view.find('.rank-lanes [data-phase="fracture"]').exists()).toBe(false);
+
+    // One cast can crack an empty rank while another caster's seal is still waiting.
+    sentinelFracture.value = { id: 1, ranks: ['middle', 'back'] };
+    await flushPromises();
+
+    const fractures = view.findAll('.rank-lanes [data-phase="fracture"]');
+    expect(fractures.map(mark => mark.attributes('data-seal-rank'))).toEqual(['middle', 'back']);
+    expect(fractures.every(mark => mark.attributes('data-motion') === 'false')).toBe(true);
+    expect(view.find('[data-phase="pending"][data-seal-rank="front"]').exists()).toBe(true);
+
+    sentinelFracture.value = null;
+    await flushPromises();
+    expect(view.find('.rank-lanes [data-phase="fracture"]').exists()).toBe(false);
+    expect(view.find('[data-phase="pending"][data-seal-rank="front"]').exists()).toBe(true);
+    view.unmount();
+  });
+
   it('places procedural initiative portraits, the journal and the folded utility menu in separate regions', async () => {
     const { view, battle } = sceneFixture();
     const rail = view.get('[aria-label="Ordre des tours"]');

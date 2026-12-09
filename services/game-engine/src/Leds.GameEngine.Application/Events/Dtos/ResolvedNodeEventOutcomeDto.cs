@@ -25,7 +25,7 @@ public sealed record ResolvedNodeEventOutcomeDto(
             new[] { node.EventType.ToString() },
             node.EventType.ToString(),
             result.ResolutionKind.ToString(),
-            node.RiskLevel,
+            MapNode.IsCombatFlavored(node.EventType) ? 0 : node.RiskLevel,
             node.RewardProfile,
             result.Title,
             result.Description,
