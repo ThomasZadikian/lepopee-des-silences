@@ -1,0 +1,152 @@
+using FluentAssertions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Combats.EncounterComposition;
+using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
+using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
+using Moq;
+using Leds.GameEngine.Application.Combats;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common.Factories;
+
+namespace Leds.GameEngine.UnitTests.Combats.EncounterDrafts;
+
+public sealed class CampaignEnemyTalentTests
+{
+    [Theory]
+    [InlineData(1, 81, "skill.fixture.strike", 1)]
+    [InlineData(3, 94, "skill.fixture.upgrade", 2)]
+    [InlineData(7, 120, "skill.fixture.upgrade", 3)]
+    public void NormalEncounterUsesSelectedTierAndPersistsTheActualBuild(
+        int level, int expectedHp, string firstSkill, int skillCount)
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var room = run.CurrentRoom;
+        var node = room.Nodes.First(n => n.EventType == NodeEventType.Combat);
+        var profile = new CampaignEnemyProfile
+        {
+            EnemyKey = "enemy.fixture", MaxVitality = 65, StartingGuard = 8, InitialRank = SideBattleRank.Back,
+            Innate = new("Strike", "Base strike", ["skill.fixture.strike"]),
+            Branches = [new("Reach", [
+                new("Reach", "Adds a technique", ["skill.fixture.reach"]),
+                new("Edge", "Replaces the base technique", ["skill.fixture.upgrade"], ["skill.fixture.strike"]),
+                new("Third", "A passive"), new("Fourth", "A passive"), new("Fifth", "A passive"),
+            ], new("Final", "Adds ultimate", ["skill.fixture.final"]))],
+            Bands = [new(0, 5, level, level)],
+        };
+        var all = new[] { Skill("strike", 16), Skill("upgrade", 20), Skill("reach", 9),
+            Skill("final", 25) with { SkillType = "Guard", TargetingType = "Self", EffectType = "Guard" } };
+        var build = new CampaignEnemyProfiles([profile]).Select(
+            "enemy.fixture", all.Select(s => s.Key).ToArray(), 3, "campaign-seed", run.Id.Value, node.Id.Value, 0)!;
+        var enemy = new CombatEncounterDraftEnemy(
+            "enemy.fixture", "Fixture", "", "Guard", 4, 1, 5, [],
+            build.SkillKeys, all.Where(s => build.SkillKeys.Contains(s.Key)).ToArray(), "Neutral",
+            AttackPower: 12, Defense: 8, Mana: 20, Rarity: "Rare", CampaignBuild: build);
+        var draft = new CombatEncounterDraft(run.Id.Value, room.Id.Value, node.Id.Value, room.RoomType.ToString(), 0, 3,
+            "Elite", [enemy], [new("player.self", "Porteur", "Protagonist", [], "Neutral",
+                IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())], DifficultyMultiplier: 1.8);
+        var combatId = CombatId.New();
+        var effect = new SkillStatusEffectSpec("fixture.wards", "Ward", StatusEffectKind.StatModifier, 4,
+            2 * CombatTime.TicksPerTurn, Stat: CombatStat.Defense);
+        var roster = new CombatFactory().BuildRoster(combatId, draft, skillEffects:
+            new Dictionary<string, IReadOnlyList<SkillStatusEffectSpec>> { ["skill.fixture.final"] = [effect] });
+        var combat = new TacticalCombatFactory().CreateFromRoster(combatId, roster, room, node.Id, run, DateTime.UtcNow);
+        var fighter = combat.Enemies.Single();
+        fighter.MaxVitality.Should().Be(expectedHp);
+        fighter.SourceKey.Should().Be("enemy.fixture");
+        fighter.Skills.Should().HaveCount(skillCount);
+        fighter.Skills.Should().Contain(s => s.Key == firstSkill && s.BasePower == (level == 1 ? 16 : 20));
+        combat.RankOf(fighter).Should().Be(SideBattleRank.Back);
+        combat.CounterGuardPorteur.Should().NotBeNull();
+
+        fighter.ApplyVitalityDamage(7);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(combat, run.Id.Value), run.EmotionalAffinityMatrix);
+        var reloaded = restored.Enemies.Single();
+        reloaded.CurrentVitality.Should().Be(expectedHp - 7);
+        reloaded.MaxVitality.Should().Be(expectedHp);
+        var tree = CombatantRuntimeDto.FromDomain(reloaded, restored.CurrentTick, restored.EmotionalAffinityMatrix).EnemyTalents!;
+        tree.Level.Should().Be(level);
+        tree.BranchName.Should().Be(level == 1 ? null : "Reach");
+        tree.TalentPoints.Should().Be(level - 1);
+        tree.Talents.Should().HaveCount(level);
+        if (level == 7)
+        {
+            var final = reloaded.Skills.Single(skill => skill.Key == "skill.fixture.final");
+            var before = TacticalImpactRecorder.Capture([reloaded], includeStateEffects: true, combat: restored);
+            var result = new CombatSkillEffectResolver().Resolve(restored, reloaded, final, [reloaded]);
+            result.LogEntries.Should().Contain(entry => entry.Type == "StatusApplied" && entry.TargetIds.Contains(reloaded.Id.Value));
+            TacticalImpactRecorder.Diff(before, [reloaded], result.LogEntries, restored).Should().ContainSingle();
+            reloaded.StatusEffects.Should().ContainSingle(status => status.Key == "fixture.wards");
+        }
+    }
+
+    [Fact]
+    public async Task CampaignGeneratorSelectsRoomResidentsAndNeverAddsTrainingContent()
+    {
+        const string hall = "room.halldentree", strike = "skill.fixture.strike", variant = "skill.fixture.variant";
+        var resident = new CatalogEnemyDefinition("enemy.hall.fixture", "Fixture", "", "Guard", ["Any"],
+            1, 0, 5, [], [strike, variant, "skill.fixture.extra", "skill.fixture.final"], 1, AttackPower: 12, Speed: 11, Registre: "Neutral", BoundRoomKeys: [hall]);
+        var profile = new CampaignEnemyProfile
+        {
+            EnemyKey = resident.Key, MaxVitality = 65, Innate = new("Strike", "First", [strike]),
+            Branches = [new("Reach", [
+                new("Reach", "Variant", [variant], [strike]), new("Second", "Second"), new("Third", "Third"),
+                new("Fourth", "Fourth"), new("Fifth", "Fifth", ["skill.fixture.extra"])], new("Final", "Final", ["skill.fixture.final"]))],
+            Bands = [new(2, 5, 2, 2, ["Epic"])],
+        };
+        var training = resident with { Key = "developer.enemy.training-dummy", BoundRoomKeys = [] };
+        var otherRoom = resident with { Key = "enemy.other.fixture", BoundRoomKeys = ["room.other"] };
+        var gateway = new Mock<ICatalogContentGateway>();
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([training, otherRoom, resident]);
+        gateway.Setup(g => g.ListSkillDefinitionsByKeysAsync(
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new(strike, "Strike", "", "Damage", "SingleEnemy", "Damage", 0, 0, 16, [], "Neutral"),
+                new(variant, "Variant", "", "Damage", "SingleEnemy", "Damage", 0, 0, 20, [], "Neutral"),
+                new("skill.fixture.extra", "Extra", "", "Damage", "SingleEnemy", "Damage", 0, 0, 20, [], "Neutral"),
+                new("skill.fixture.final", "Final", "", "Damage", "SingleEnemy", "Damage", 0, 0, 25, [], "Neutral")]);
+        var generator = new CombatEncounterDraftGenerator(gateway.Object, new EncounterCompositionPolicy(),
+            new CombatRiskProfileResolver(), new CampaignEnemyProfiles([profile]));
+        var context = new CombatEncounterDraftContext(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Threshold",
+            0, 3, "Elite", 3, PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
+                IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())], RoomKey: hall, InfiniteWayEncounterSeed: "campaign");
+        var draft = await generator.GenerateAsync(context);
+        var replay = await generator.GenerateAsync(context);
+        draft.Enemies.Count.Should().BeInRange(1, 3);
+        draft.Enemies.Should().OnlyContain(enemy => enemy.EnemyKey == resident.Key && enemy.AttackPower == 12);
+        foreach (var enemy in draft.Enemies)
+        {
+            enemy.CampaignBuild!.Talents.Progression.Level.Should().Be(2);
+            enemy.Rarity.Should().Be("Epic");
+            enemy.Skills.Should().ContainSingle().Which.Key.Should().Be(variant);
+        }
+        replay.Should().BeEquivalentTo(draft);
+    }
+
+    [Fact]
+    public void MissingCatalogVariantIsRejectedEvenWhenItWouldBeLocked()
+    {
+        var profile = new CampaignEnemyProfile
+        {
+            EnemyKey = "enemy.fixture", MaxVitality = 65, Innate = new("Strike", "First", ["skill.fixture.strike"]),
+            Branches = [new("Reach", [
+                new("Reach", "Variant", ["skill.fixture.missing"]), new("Second", "Second"), new("Third", "Third"),
+                new("Fourth", "Fourth"), new("Fifth", "Fifth")], new("Final", "Final", ["skill.fixture.final"]))],
+        };
+        var profiles = new CampaignEnemyProfiles([profile]);
+        var resolve = () => profiles.Select("enemy.fixture", ["skill.fixture.strike", "skill.fixture.final"], 0, "seed", Guid.Empty, Guid.Empty, 0);
+        resolve.Should().Throw<InvalidOperationException>().WithMessage("*skill.fixture.missing*");
+    }
+
+    private static CombatEncounterDraftSkill Skill(string suffix, int power) =>
+        new($"skill.fixture.{suffix}", suffix, "", "Damage", "SingleEnemy", "Damage", 0, 0, power, [], "Neutral");
+}

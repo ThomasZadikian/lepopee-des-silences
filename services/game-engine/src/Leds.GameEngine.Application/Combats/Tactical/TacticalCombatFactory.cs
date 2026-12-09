@@ -27,7 +27,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
         var allyPositions = allies.Select((ally, index) => new SideBattlePosition(
             index == 0 ? SideBattleRank.Front : InitialRank(ally, SideBattleRank.Middle), index)).ToArray();
         var enemyPositions = enemies.Select((enemy, index) => new SideBattlePosition(
-            InitialRank(enemy, SideBattleRank.Front), index)).ToArray();
+            enemy.EnemyTalents?.InitialRank ?? InitialRank(enemy, SideBattleRank.Front), index)).ToArray();
         var equipment = allies.ToDictionary(
             ally => ally.Id.Value,
             ally => (IReadOnlyCollection<string>)(run.PlayerSnapshot?.Characters

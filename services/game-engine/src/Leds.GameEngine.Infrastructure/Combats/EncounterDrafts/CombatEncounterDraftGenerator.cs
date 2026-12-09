@@ -38,15 +38,18 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IEncounterCompositionPolicy _compositionPolicy;
     private readonly ICombatRiskProfileResolver _riskProfileResolver;
+    private readonly CampaignEnemyProfiles? _campaignProfiles;
 
     public CombatEncounterDraftGenerator(
         ICatalogContentGateway catalogContentGateway,
         IEncounterCompositionPolicy compositionPolicy,
-        ICombatRiskProfileResolver riskProfileResolver)
+        ICombatRiskProfileResolver riskProfileResolver,
+        CampaignEnemyProfiles? campaignProfiles = null)
     {
         _catalogContentGateway = catalogContentGateway;
         _compositionPolicy = compositionPolicy;
         _riskProfileResolver = riskProfileResolver;
+        _campaignProfiles = campaignProfiles;
     }
 
     public async Task<CombatEncounterDraft> GenerateAsync(
@@ -118,7 +121,10 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     }
                     : 1.0;
 
-                var statMultiplier = preferredBonus * groupSizeMultiplier;
+                var build = infiniteWayRoll is null ? null : _campaignProfiles?.Select(
+                    e.Key, e.SkillKeys, context.RiskLevel, infiniteWayRoll.Seed, context.RunId, context.NodeId, index);
+                var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;
+                var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
 
                 return new CombatEncounterDraftEnemy(
                     EnemyKey: e.Key,
@@ -129,7 +135,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MinRiskLevel: e.MinRiskLevel,
                     MaxRiskLevel: e.MaxRiskLevel,
                     Tags: e.Tags,
-                    SkillKeys: e.SkillKeys,
+                    SkillKeys: activeSkillKeys,
                     AttackPower: ScaleStat(e.AttackPower, statMultiplier),
                     Defense: ScaleStat(e.Defense, statMultiplier),
                     Speed: e.Speed,
@@ -138,11 +144,12 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MagicDefense: ScaleStat(e.MagicDefense, statMultiplier),
                     Mana: e.Mana,
                     Movement: e.Movement,
-                    Rarity: e.Rarity,
+                    Rarity: build?.Rarity ?? e.Rarity,
                     EmotionalRegister: EmotionalTypeCode.NormalizeRequired(
                         e.Registre,
                         $"Enemy '{e.Key}' Registre"),
-                    Skills: e.SkillKeys
+                    CampaignBuild: build,
+                    Skills: activeSkillKeys
                         .Select(sk => skillLookup.GetValueOrDefault(sk))
                         .Where(s => s is not null)
                         .Select(s => new CombatEncounterDraftSkill(

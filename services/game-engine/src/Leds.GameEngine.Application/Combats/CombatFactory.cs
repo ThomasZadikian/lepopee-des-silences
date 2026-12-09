@@ -422,34 +422,38 @@ public sealed class CombatFactory : ICombatFactory
         var enemies = draft.Enemies
             .SelectMany(enemy =>
             {
-                var baseVitality = (int)Math.Ceiling(
-                    (EnemyVitalityBase + enemy.BaseDifficulty * VitalityPerDifficulty) * bossVitalityMultiplier); var representativePower = enemy.Skills.Count > 0
+                var build = enemy.CampaignBuild;
+                var difficulty = build is null ? draft.DifficultyMultiplier : 1.0;
+                var baseVitality = build?.MaxVitality ?? (int)Math.Ceiling(
+                    (EnemyVitalityBase + enemy.BaseDifficulty * VitalityPerDifficulty) * bossVitalityMultiplier);
+                var representativePower = enemy.Skills.Count > 0
                     ? enemy.Skills.Max(s => s.BasePower)
                     : 0;
 
-                var scaled = _enemyStatScaler.Scale(baseVitality, representativePower, draft.DifficultyMultiplier);
+                var scaled = _enemyStatScaler.Scale(baseVitality, representativePower, difficulty);
                 var enemyPowerMultiplier = (activeClimate switch
                 {
                     RoomClimate.Grey => 0.90,
                     RoomClimate.Heatwave => 1.10,
                     _ => 1.0
-                }) * bossPowerMultiplier;
-                var enemyStartingGuard = (palaceRoomState == PalaceRoomState.Silent ? 8 : 0) + bossGuardBonus;
+                }) * (build is null ? bossPowerMultiplier : 1.0);
+                var enemyStartingGuard = (palaceRoomState == PalaceRoomState.Silent ? 8 : 0)
+                    + (build?.StartingGuard ?? bossGuardBonus);
 
                 // Attack/Defense/Focus/Speed all keep pace with run depth and active
                 // Palace Laws the same way Vitality/Power do, via the same difficulty
                 // multiplier, so enemy stats genuinely scale as a percentage increase.
-                var scaledAttackPower = _enemyStatScaler.ScaleValue(enemy.AttackPower, draft.DifficultyMultiplier);
-                var scaledDefense = _enemyStatScaler.ScaleValue(enemy.Defense, draft.DifficultyMultiplier);
-                var scaledFocus = _enemyStatScaler.ScaleValue(enemy.Focus, draft.DifficultyMultiplier);
-                var scaledSpeed = _enemyStatScaler.ScaleValue(enemy.Speed, draft.DifficultyMultiplier);
-                var scaledMagicAttack = _enemyStatScaler.ScaleValue(enemy.MagicAttack, draft.DifficultyMultiplier);
-                var scaledMagicDefense = _enemyStatScaler.ScaleValue(enemy.MagicDefense, draft.DifficultyMultiplier);
+                var scaledAttackPower = _enemyStatScaler.ScaleValue(enemy.AttackPower, difficulty);
+                var scaledDefense = _enemyStatScaler.ScaleValue(enemy.Defense, difficulty);
+                var scaledFocus = _enemyStatScaler.ScaleValue(enemy.Focus, difficulty);
+                var scaledSpeed = _enemyStatScaler.ScaleValue(enemy.Speed, difficulty);
+                var scaledMagicAttack = _enemyStatScaler.ScaleValue(enemy.MagicAttack, difficulty);
+                var scaledMagicDefense = _enemyStatScaler.ScaleValue(enemy.MagicDefense, difficulty);
 
                 var skills = enemy.Skills
                     .Select(s =>
                     {
-                        var scaledSkill = _enemyStatScaler.Scale(baseVitality, s.BasePower, draft.DifficultyMultiplier);
+                        var scaledSkill = _enemyStatScaler.Scale(baseVitality, s.BasePower, difficulty);
                         var power = ScaleEnemySkillPower(
                             s.EffectType,
                             scaledSkill.Power,
@@ -500,12 +504,12 @@ public sealed class CombatFactory : ICombatFactory
                         naturalEmotionalType: EmotionalTypeCode.ParseRequired(
                             enemy.EmotionalRegister,
                             $"Enemy '{enemy.EnemyKey}' natural emotional register"),
-                        // Base Mana = 85% of (scaled) Vitality — enemies "cast freely" (see
-                        // CombatSkillEffectResolver.ConsumeResources), so this is purely
-                        // informational, but stays consistent with the player-side rule
-                        // and scales automatically with depth/difficulty instead of
-                        // relying on ~40 hand-authored catalog values.
-                        mana: (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero))
+                        // Legacy encounters derive Mana from Vitality. Campaign profiles
+                        // instead use Catalog Mana before rarity and talents are applied.
+                        mana: build is null
+                            ? (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero)
+                            : enemy.Mana,
+                        talentLoadout: build?.Talents)
                 };
             })
             .ToArray();

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
@@ -26,6 +27,7 @@ public static class TacticalCombatPersistenceMapper
 
     private const string CounterGuardFocusPrefix = SupportPrefix + "counter-guard-focus:";
     private const string CounterGuardTalentsPrefix = SupportPrefix + "counter-guard-talents:";
+    private const string EnemyTalentPrefix = SupportPrefix + "enemy-talents-v1:";
     private const string CounterGuardDelayedPrefix = SupportPrefix + "counter-guard-delayed:";
 
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
@@ -40,6 +42,8 @@ public static class TacticalCombatPersistenceMapper
             yield return $"{CounterGuardFocusPrefix}{protectedId:N}";
         if (combat.CounterGuardUpgrades != CounterGuardTalents.None)
             yield return $"{CounterGuardTalentsPrefix}{(int)combat.CounterGuardUpgrades}";
+        foreach (var enemy in combat.Enemies.Where(enemy => enemy.EnemyTalents is not null))
+            yield return $"{EnemyTalentPrefix}{enemy.Id.Value:N}:{Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(enemy.EnemyTalents))}";
         foreach (var window in combat.CounterGuardDelayedWindows)
             yield return string.Create(CultureInfo.InvariantCulture,
                 $"{CounterGuardDelayedPrefix}{window.ProtectedId:N}:{window.TriggerRound}:{window.FirstEligibleTick}");
@@ -179,6 +183,16 @@ public static class TacticalCombatPersistenceMapper
             .ToList();
 
         var storedKeys = ParseStringList(entity.TacticalUsedOnceSkillKeysCsv);
+        var loadedEnemies = enemies.ToDictionary(enemy => enemy.Id.Value);
+        foreach (var marker in storedKeys.Where(k => k.StartsWith(EnemyTalentPrefix, StringComparison.Ordinal)))
+        {
+            var fields = marker[EnemyTalentPrefix.Length..].Split(':', 2);
+            if (fields.Length != 2 || !Guid.TryParseExact(fields[0], "N", out var id)
+                || !loadedEnemies.TryGetValue(id, out var enemy))
+                throw new InvalidOperationException("Invalid enemy talent combat snapshot.");
+            enemy.RestoreEnemyTalents(JsonSerializer.Deserialize<EnemyTalentLoadout>(Convert.FromBase64String(fields[1]))
+                ?? throw new InvalidOperationException("Missing enemy talent combat snapshot."));
+        }
         return TacticalCombat.Rehydrate(
             new CombatId(entity.Id),
             new RunId(entity.RunId),

@@ -1,6 +1,7 @@
 using Leds.GameEngine.Api.Middleware;
 using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DependencyInjection;
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Infrastructure.DependencyInjection;
 using Leds.GameEngine.Infrastructure.Persistence;
@@ -21,6 +22,8 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
+builder.Services.AddSingleton(new CampaignEnemyProfiles(
+    builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? []));
 builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
 {
     var environment = provider.GetRequiredService<IWebHostEnvironment>();

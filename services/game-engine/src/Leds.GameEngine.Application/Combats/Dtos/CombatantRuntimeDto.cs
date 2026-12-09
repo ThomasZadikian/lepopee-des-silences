@@ -68,7 +68,10 @@ public sealed record CombatantRuntimeDto(
             Archetype: combatant.Archetype,
             Rarity: combatant.Rarity,
             RarityStatBonusPercent: combatant.RarityStatBonusPercent,
-            EnemyTalents: DeveloperBossTraining.Describe(combatant) ?? DeveloperEnemyTalentTraining.Describe(combatant),
+            EnemyTalents: combatant.EnemyTalents is { } tree
+                ? EnemyTalentTreeDto.FromProgression(tree.Progression, tree.BranchName,
+                    tree.Entries.Select(node => new EnemyTalentDto(node.Name, node.Detail, node.Kind)).ToArray())
+                : DeveloperBossTraining.Describe(combatant) ?? DeveloperEnemyTalentTraining.Describe(combatant),
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
             Guard: combatant.Guard,

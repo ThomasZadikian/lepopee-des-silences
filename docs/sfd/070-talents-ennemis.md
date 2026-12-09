@@ -1,4 +1,4 @@
-# SFD-070 · Talents ennemis : atelier du Mannequin
+# SFD-070 · Talents ennemis : traversées et atelier du Mannequin
 
 **Périmètre livré :** **Île des développeurs → Configurer un combat d’essai → Mannequin**, lorsque l’atelier de combat de développement est disponible. Cet atelier ne publie pas les arbres du Hall et ne rouvre pas les traversées normales. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
 
@@ -28,8 +28,16 @@ Le niveau apparaît sur le cadre de combat, dans le coin supérieur droit. Hors 
 
 Au niveau 7, les trois branches disposent de trois sorts : Frappe de bois, la technique de branche et Sursaut mécanique. Le menu de sélection du Mannequin présente toutes ses techniques apprises et grise celles qui ne sont pas disponibles ce tour. Les sorts en recharge portent leur nombre de tours restants au moment du choix. L’IA choisit parmi les techniques réellement disponibles, sans reposer une garde qui ne toucherait que des alliés encore protégés. Les anciens combats du Mannequin doivent être relancés pour tester ce montage. Le test ne crée ni objet, ni butin, ni progression permanente. Les registres offensifs d’essai n’introduisent pas de nouvelles faiblesses dans la matrice neutre de l’atelier.
 
-## Suite prévue, non implémentée
+## Traversées normales
 
-Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Les arbres du Hall et le tirage des niveaux en traversée ne sont pas livrés par cet atelier.
+Le parcours Infinite Way sait instancier un profil de talents propre à une définition ennemie active du Catalogue. Un profil de campagne indique les PV et la garde de base, le rang initial, l’inné, les branches de cinq talents, leur final et des plages de niveaux par tranche de risque. Une instance reçoit l’inné et au plus une branche, choisie de façon reproductible à partir de la graine, de la traversée, du nœud et de sa place dans le groupe. Niveau 1 hors tranche configurée. Les talents peuvent ajouter ou remplacer une technique du Catalogue. Les sorts actifs, leur ordre, leur recharge et leurs effets restent ceux résolus par le moteur ; le dossier affiche le montage sauvegardé, pas un nouveau tirage.
+
+Si la tranche propose des raretés, celle de l’instance est tirée séparément de la branche et du niveau. Pour un profil reconstruit, les statistiques partent de la fiche et reçoivent **en une seule application** le bonus de rareté et **+10 % par point après l’inné**. Le risque choisit la plage de niveaux, il ne multiplie pas à nouveau les stats ni la puissance des sorts. Les anciens coefficients Élite/Rare et de taille de groupe ne s’appliquent pas à ces profils. Les modificateurs explicites de la salle demeurent. Un ennemi sans profil conserve l’ancien fonctionnement. Aucun bonus par pièce visitée n’est ajouté ici.
+
+La [référence de génération](../reference/generation-unites.md) décrit le contrat de configuration. Le raccordement n’injecte aucun mannequin, ne publie aucun profil du Hall et ne rouvre pas les traversées.
+
+## Contenu restant à écrire
+
+Un arbre distinct par définition d’ennemi, avec un moteur commun pour les branches et niveaux. La rareté ne doit pas limiter le talent final. Le [Grand mannequin d’entraînement](080-grand-mannequin.md) est le premier boss d’essai avec un arbre propre : une seule branche, cinq talents, un inné et un final. Les autres boss restent à traiter. Les trois profils du Hall restent à définir. Aucun mode de déblocage permanent des talents du Porteur n’est introduit ici.
 
 Sources : [montage Mannequin](../../services/game-engine/src/Leds.GameEngine.Application/DevTools/DeveloperEnemyTalentTraining.cs), [tests moteur](../../services/game-engine/tests/Leds.GameEngine.UnitTests/DevTools/DeveloperEnemyTalentTrainingTests.cs), [dossier ennemi](../../apps/game-client/src/features/side-battle/EnemyBattleDossier.vue).

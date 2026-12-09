@@ -20,4 +20,5 @@ public sealed record CombatEncounterDraftEnemy(
     int MagicDefense = 0,
     int Mana = 0,
     int Movement = 4,
-    string? Rarity = null);
+    string? Rarity = null,
+    CampaignEnemyBuild? CampaignBuild = null);

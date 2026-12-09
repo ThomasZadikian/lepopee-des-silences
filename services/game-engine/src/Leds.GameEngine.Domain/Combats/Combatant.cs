@@ -66,6 +66,16 @@ public sealed class Combatant
     public string Archetype { get; }
     /// <summary>Catalog rarity at encounter generation, independent of encounter tier.</summary>
     public string? Rarity { get; }
+    public EnemyTalentLoadout? EnemyTalents { get; private set; }
+
+    /// <summary>Restores presentation and rules metadata only; persisted stats are already scaled.</summary>
+    public void RestoreEnemyTalents(EnemyTalentLoadout loadout)
+    {
+        if (Side != CombatantSide.Enemy || EnemyTalents is not null)
+            throw new InvalidOperationException("Enemy talents can only be set once on an enemy.");
+        _ = loadout.Progression;
+        EnemyTalents = loadout;
+    }
     public int RarityStatBonusPercent => Rarity?.ToLowerInvariant() switch
     {
         "uncommon" => 15,
@@ -457,7 +467,8 @@ public sealed class Combatant
         Guid? characterInstanceId = null,
         string? sourceDefinitionKey = null,
         string? rarity = null,
-        CombatTalentProgression talents = default)
+        CombatTalentProgression talents = default,
+        EnemyTalentLoadout? talentLoadout = null)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -500,7 +511,9 @@ public sealed class Combatant
             characterInstanceId: characterInstanceId,
             sourceDefinitionKey: sourceDefinitionKey,
             rarity: rarity);
-        enemy.ApplyStartingStatBonus(talents.StatBonusPercent + enemy.RarityStatBonusPercent);
+        if (talentLoadout is not null)
+            enemy.RestoreEnemyTalents(talentLoadout);
+        enemy.ApplyStartingStatBonus((talentLoadout?.Progression ?? talents).StatBonusPercent + enemy.RarityStatBonusPercent);
         return enemy;
     }
 
