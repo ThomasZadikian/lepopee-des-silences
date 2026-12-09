@@ -71,3 +71,8 @@ const metrics: Record<string, Metrics> = {
 export function battleFigureMetrics(figure: string, side: BattleSide): Metrics {
   return Object.hasOwn(metrics, figure) ? metrics[figure]! : metrics[side === 'ally' ? 'porteur' : 'unknown-enemy']!;
 }
+
+/** The combat archetype covers catalogue bosses; named content can also use its own archetype. */
+export function battleFigureIsBoss(figure: string, archetype: string): boolean {
+  return archetype.trim().toLowerCase() === 'boss' || figure === 'grand-mannequin' || figure === 'imperatrice-vipere';
+}

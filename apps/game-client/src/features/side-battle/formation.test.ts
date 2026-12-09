@@ -101,22 +101,39 @@ describe('formation du combat de profil', () => {
     expect(closestEnemy - closestAlly).toBeGreaterThan(17);
   });
 
-  it('scales only an enemy explicitly marked Rare by Catalog', () => {
-    const standard = { ...watcher, rarity: 'Common', slot: 1 };
-    const rare = { ...standard, rarity: 'Rare' };
-    const unknown = { ...standard, rarity: null };
-    const rareAlly = { ...pilgrim, rarity: 'Rare' };
-    expect(fighterPosition([rare], rare).scale).toBeCloseTo(1.5 * fighterPosition([standard], standard).scale);
-    expect(fighterPosition([unknown], unknown).scale).toBe(fighterPosition([standard], standard).scale);
-    expect(fighterPosition([rareAlly], rareAlly).scale).toBe(fighterPosition([pilgrim], pilgrim).scale);
-    const [normalFov, rareFov] = [[standard], [rare]].map(lineup => fieldOfView(16 / 9, lineup));
-    expect(rareFov).toBeGreaterThan(normalFov!);
+  it('adds ten percentage points of base size per enemy level, independent of rarity or rank', () => {
+    const standard = { ...watcher, level: 1, slot: 1 };
+    const baseline = fighterPosition([standard], standard).scale;
+    for (const [level, multiplier] of [[1, 1], [2, 1.1], [3, 1.2], [7, 1.6]] as const) {
+      const enemy = { ...standard, rank: 'front' as const, level, rarity: 'Rare' };
+      expect(fighterPosition([enemy], enemy).scale).toBeCloseTo(multiplier * baseline);
+    }
+    const withoutLevel = { ...standard, level: null, rarity: 'Rare' };
+    const highLevelAlly = { ...pilgrim, level: 7 };
+    expect(fighterPosition([withoutLevel], withoutLevel).scale).toBe(baseline);
+    expect(fighterPosition([highLevelAlly], highLevelAlly).scale).toBe(fighterPosition([pilgrim], pilgrim).scale);
   });
 
-  it('fits a full rare formation and aligns its hit areas and depth lanes with Three.js', () => {
+  it('centres the boss between both escorts without affecting ranks or moving them on KO and slot reuse', () => {
+    const boss = { ...watcher, isBoss: true, slot: 0 };
+    const near = { ...fighters[5]!, slot: 1 };
+    const far = { ...fighters[6]!, slot: 2 };
+    const lineup = [near, far, boss]; // Deliberately not ordered by visual slot.
+    const expected = fighterPosition(lineup, boss);
+    expect(expected.z).toBe(0);
+    expect(expected.x).toBe(fighterPosition(lineup, { ...boss, isBoss: false }).x);
+    expect(fighterPosition(lineup, near).z).toBeGreaterThan(0);
+    expect(fighterPosition(lineup, far).z).toBeLessThan(0);
+    expect(fighterPosition([boss], boss).z).toBe(0);
+    const after = [{ ...far, hp: 0 }, near, boss, { ...far, id: 'replacement' }];
+    expect(fighterPosition(after, boss)).toEqual(expected);
+    expect(fighterPosition(after, after[3]!).z).toBe(fighterPosition(lineup, far).z);
+  });
+
+  it('fits a full level-seven formation and aligns its hit areas and depth lanes with Three.js', () => {
     const lineup = fighters.map(fighter => ({
       ...fighter, rank: 'back' as const,
-      ...(fighter.side === 'enemy' ? { rarity: 'Rare', figure: 'veilleur-tapis' } : {}),
+      ...(fighter.side === 'enemy' ? { level: 7, figure: 'veilleur-tapis' } : {}),
     }));
     expect(battleCameraFor(lineup).height).toBeGreaterThan(battleCamera.height);
     for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {

@@ -27,6 +27,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
+  const units = new Scene();
   const foreground = new Scene();
   const lifted = new Set<string>();
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
@@ -35,7 +36,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
   if (island) {
     scene.background = new Color(islandPalette.sky);
-    scene.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
+    scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
   }
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
@@ -65,6 +66,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   rim.position.set(3, 5, -4);
   scene.add(key, rim);
   const foregroundAmbient = ambient.clone();
+  const unitsAmbient = ambient.clone();
+  units.add(unitsAmbient, key.clone(), rim.clone());
   foreground.add(foregroundAmbient, key.clone(), rim.clone());
 
   function render() {
@@ -76,6 +79,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         lights.update(performance.now(), idle);
         renderer.render(lights.scene, camera);
       }
+      // Discard only the decor's depth: all units stay above its geometry.
+      renderer.clearDepth();
+      renderer.render(units, camera);
       if (lifted.size) {
         // Keep the room's color, but let the moving figures win against its
         // depth and the idle figures. Participants still occlude one another naturally.
@@ -88,7 +94,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function setSconcesExtinguished(extinguished: boolean) {
     if (!hall || candlesLit === !extinguished) return;
     candlesLit = !extinguished;
-    ambient.intensity = foregroundAmbient.intensity = candlesLit ? 1.25 : .78;
+    ambient.intensity = unitsAmbient.intensity = foregroundAmbient.intensity = candlesLit ? 1.25 : .78;
     hall.setCandlesLit(candlesLit);
     render();
   }
@@ -128,7 +134,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     for (const id of lifted) {
       if (front.has(id)) continue;
       const rig = figures.get(id);
-      if (rig) scene.add(rig.root);
+      if (rig) units.add(rig.root);
       lifted.delete(id);
     }
     for (const id of front) {
@@ -239,7 +245,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
       shadow.scale.set(1.02 * scale, .64 * scale, 1);
-      scene.add(root, shadow);
+      scene.add(shadow);
+      units.add(root);
       const pivots: Rig['joints'] = {};
       for (const joint of joints) {
         const node = root.getObjectByName('pose-' + joint);

@@ -394,6 +394,7 @@
 .side-battle .battle-journal.carnet-paper { background: var(--carnet-parchment); color: var(--ink); border: 1px solid var(--carnet-edge); }
 .battle-journal.carnet-paper :is(.journal-toggle,.journal-empty,.journal-count,.journal-chevron,.journal-target,.journal-cause,.journal-effect,.journal-event strong) { color: var(--ink-2); }
 .battle-journal.carnet-paper .journal-toggle { background: #264537; color: #fff0ca; }
+.battle-journal.carnet-paper .journal-toggle .journal-title { color: #fff0ca; }
 .battle-journal.carnet-paper .journal-toggle :is(.journal-count,.journal-chevron) { color: #e7d2a4; }
 .battle-journal.carnet-paper .journal-event[data-side=ally] strong, .battle-journal.carnet-paper .journal-effect[data-tone=heal] { color: #245541; }
 .battle-journal.carnet-paper .journal-event[data-side=enemy] strong, .battle-journal.carnet-paper .journal-effect[data-tone=damage] { color: #87392c; }

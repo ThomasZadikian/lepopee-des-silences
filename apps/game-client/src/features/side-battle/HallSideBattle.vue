@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
@@ -8,6 +8,7 @@ import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
+import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
@@ -34,6 +35,23 @@ const sconcesExtinguished = computed(() => !!props.room?.hallSconcesExtinguished
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
+const controlMenu = ref<HTMLElement>();
+const controlToggle = ref<HTMLButtonElement>();
+const controlsOpen = ref(false);
+const controlsId = useId();
+const rarityHover = ref<string>();
+const rarityFocus = ref<string>();
+const rarityDismissed = ref<string>();
+const showRarityHelp = (id: string) => rarityDismissed.value !== id && (rarityHover.value === id || rarityFocus.value === id);
+const isEpicBoss = (fighter: Fighter) => fighter.isBoss && fighter.rarity?.trim().toLowerCase() === 'epic';
+function closeControls(restoreFocus = false) {
+  controlsOpen.value = false;
+  if (restoreFocus) controlToggle.value?.focus();
+}
+function dismissOutsideControls(event: PointerEvent) {
+  if (controlsOpen.value && event.target instanceof Node && !controlMenu.value?.contains(event.target))
+    closeControls();
+}
 const actionBar = ref<HTMLElement>();
 const submenuBar = ref<HTMLElement>();
 const targetBar = ref<HTMLElement>();
@@ -246,11 +264,10 @@ function positionMenu() {
   if (!root || !panel || !active || !point || !panel.offsetWidth) return;
   const viewport = root.getBoundingClientRect();
   const header = root.querySelector('.top')?.getBoundingClientRect();
-  const footer = root.querySelector('footer')?.getBoundingClientRect();
   const bounds = {
     left: 12, right: viewport.width - 12,
     top: (header?.bottom ?? viewport.top + 96) - viewport.top + 10,
-    bottom: (footer?.top ?? viewport.bottom - 20) - viewport.top - 7,
+    bottom: viewport.height - 12,
   };
   function sprite(anchor: NonNullable<typeof point>): Rect {
     const x = anchor.x * viewport.width / 100;
@@ -418,7 +435,7 @@ const threatPath = computed(() => {
 });
 const order = computed(() => [
   ...battle.value.fighters.slice(battle.value.cursor), ...battle.value.fighters.slice(0, battle.value.cursor),
-].filter(f => f.hp > 0));
+].filter(f => f.hp > 0 && f.inInitiative !== false));
 let scene: ReturnType<typeof createSideBattleScene> | undefined;
 let alive = true;
 
@@ -479,7 +496,7 @@ function cancel() {
   }
 }
 function keyboard(event: KeyboardEvent) {
-  if (event.target instanceof HTMLSelectElement) return;
+  if (event.target instanceof HTMLSelectElement || (event.target instanceof Node && controlMenu.value?.contains(event.target))) return;
   if (event.key === 'Escape' && inspectionId.value) {
     event.preventDefault();
     closeInspection();
@@ -562,7 +579,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
-    aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard">
+    aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
@@ -685,8 +702,25 @@ onBeforeUnmount(() => {
             {{ targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id) }}
           </span>
           <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
+          <template v-if="isEpicBoss(fighter)">
+            <button type="button" class="fighter-corner fighter-rarity"
+              :aria-describedby="`${controlsId}-rarity-${fighter.id}`"
+              @pointerenter="rarityDismissed = undefined; rarityHover = fighter.id"
+              @pointerleave="rarityHover = undefined"
+              @focus="rarityDismissed = undefined; rarityFocus = fighter.id" @blur="rarityFocus = undefined"
+              @keydown.esc.prevent.stop="rarityDismissed = fighter.id">
+              Épique
+            </button>
+            <span :id="`${controlsId}-rarity-${fighter.id}`" class="rarity-description"
+              :class="{ 'rarity-tooltip': showRarityHelp(fighter.id) }"
+              :role="showRarityHelp(fighter.id) ? 'tooltip' : undefined">
+              <b>Dangerosité : Épique.</b> Les ennemis épiques sont rares et souvent plus puissants que les autres.
+            </span>
+          </template>
+          <span v-if="fighter.level != null" class="fighter-corner fighter-level" :aria-label="`Niveau ${fighter.level}`">
+            Niv. {{ fighter.level }}
+          </span>
           <span class="fighter-meta">
-            <span v-if="fighter.level != null" class="fighter-level" :aria-label="`Niveau ${fighter.level}`">Niv. {{ fighter.level }}</span>
             <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
             <span v-if="frameRegister(fighter)" class="fighter-register"
               :title="`Registre d’attaque : ${frameRegister(fighter)?.displayName}`">
@@ -756,18 +790,25 @@ onBeforeUnmount(() => {
       <EnemyBattleDossier :enemy="inspectedEnemy" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
     </aside>
 
+    <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
+
     <header class="top">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
-      <div v-if="!verdict && !entering" class="order" aria-label="Ordre des tours">
-        <strong>Round {{ battle.round }}</strong>
-        <span v-for="fighter in order" :key="fighter.id" :class="[fighter.id, { active: actor?.id === fighter.id }]"
-          :aria-current="actor?.id === fighter.id ? 'step' : undefined"><b aria-hidden="true">{{ fighter.side === 'ally' ? '✦' : '❖' }}</b>{{ fighter.name }}</span>
+      <div v-if="!verdict" ref="controlMenu" class="battle-menu" @keydown.esc.stop.prevent="closeControls(true)">
+        <button ref="controlToggle" class="battle-menu-toggle" type="button" :aria-controls="controlsId"
+          :aria-expanded="controlsOpen" @click="controlsOpen = !controlsOpen">
+          Menu <span aria-hidden="true">{{ controlsOpen ? '▴' : '▾' }}</span>
+        </button>
+        <div :id="controlsId" :hidden="!controlsOpen" class="battle-menu-body">
+          <div v-if="controlsOpen" class="top-controls">
+            <slot name="session" />
+            <slot name="developer-tools" />
+            <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
+          </div>
+        </div>
       </div>
-      <div v-if="!verdict" class="top-controls">
-        <slot name="session" />
-        <slot name="developer-tools" />
+      <div v-if="!verdict && $slots['room-decor']" class="decor-controls">
         <slot name="room-decor" :busy="live.busy.value || entering" />
-        <button type="button" :aria-pressed="motionEnabled" @click="toggleMotion">Animations : {{ motionEnabled ? 'oui' : 'non' }}</button>
       </div>
     </header>
 
@@ -879,7 +920,6 @@ onBeforeUnmount(() => {
       <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
       <BattleJournal :entries="live.journal.value" />
     </div>
-    <footer v-if="!verdict">Combat de profil · Avant / Milieu / Arrière</footer>
     <Transition name="verdict" :css="motionEnabled">
       <BattleVerdict v-if="verdict" :result="verdict" @continue="finish" />
     </Transition>
@@ -906,32 +946,40 @@ onBeforeUnmount(() => {
   .side-battle:not(.still) :is(.stage,.title), .verdict-enter-active { transition:none; }
   .verdict-enter-from { opacity:1; transform:none; }
 }
-.stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1;
+.stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0;
   background:linear-gradient(180deg,#071d30b0 0,transparent 23% 70%,#09243ba0 87%,#071c2a 100%) }
 .canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }
 .canvas :deep(canvas) { width:100%; height:100%; display:block }
-.top,.hud,footer { position:absolute; z-index:3; left:clamp(16px,4vw,70px); right:clamp(16px,4vw,70px) }
-.top { top:clamp(16px,4vh,46px); display:grid; grid-template-columns:minmax(210px,1fr) minmax(0,510px) minmax(115px,1fr); align-items:start; gap:16px }
+/* The rail is behind the fighter cards, targets, menus and journal. */
+.top,.hud { position:absolute; z-index:3 }
+.top {
+  top:clamp(16px,4vh,46px); left:clamp(12px,2vw,32px); right:clamp(12px,2vw,32px);
+  display:flex; align-items:flex-end; gap:clamp(8px,2vw,24px); pointer-events:none;
+}
+.top:has(.battle-menu-toggle[aria-expanded=true]) { z-index:10 }
 .title p { margin:0 0 5px; font-size:11px; color:var(--gold); font-weight:800; letter-spacing:.19em }
 .title h2 { margin:0; font:700 clamp(22px,2.7vw,37px)/1.04 system-ui; letter-spacing:-.05em; text-shadow:0 2px 6px var(--ink) }
-.order { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; max-width:100%; justify-self:center; color:#fff9e9;
-  padding:6px 9px; border:1px solid #6bd8c979; border-radius:9px; background:#09293be8 }
-.order strong { margin-right:4px; color:var(--gold) }
-.order span { padding:3px 6px; white-space:nowrap; font-size:12px; border:1px solid #c1e6e34d; border-radius:6px }
-.order span.active { background:var(--cyan); color:var(--ink); border-color:var(--cyan); font-weight:850 }
-.order b { margin-right:4px; color:var(--gold) }
-.order .active b { color:#16645f }
 button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; background:#0b3145; color:#fff7e7;
   font:750 13px/1.2 system-ui; cursor:pointer }
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
-.top-controls { grid-column:3; grid-row:1; justify-self:end; display:flex; flex-wrap:wrap; justify-content:end; gap:5px }
+.battle-menu { position:relative; pointer-events:auto }
+.battle-menu-toggle { white-space:nowrap; background:#0b3145ee }
+.battle-menu-toggle span { margin-left:5px; color:var(--gold) }
+.battle-menu-body { position:absolute; inset:calc(100% + 6px) auto auto 0 }
+.top-controls {
+  min-width:155px; display:grid; justify-items:stretch; gap:5px; padding:7px;
+  background:#0b293df5; border:1px solid #6faeaa9c; border-radius:8px; box-shadow:0 6px 24px #051524b0;
+}
+.top-controls :deep(.session-menu--inline) { justify-items:start }
+.top-controls :deep(.session-menu--inline .session-menu__panel) { inset-inline:calc(100% + 10px) auto; inset-block-start:0 }
+.decor-controls { margin-inline-start:auto; align-self:flex-start; pointer-events:auto }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
 .rank-lanes,.lane-label { --rank-tint:#b5eee7 }
 .rank-lanes [data-rank="front"],.lane-label[data-rank="front"] { --rank-tint:#ffe19b }
 .rank-lanes [data-rank="back"],.lane-label[data-rank="back"] { --rank-tint:#e1c0ff }
-.lane-label { position:absolute; transform:translateX(-50%); margin-top:5px; pointer-events:none;
+.lane-label { position:absolute; z-index:2; transform:translateX(-50%); margin-top:5px; pointer-events:none;
   padding:2px 6px; border-radius:4px; background:#09293be8; color:var(--rank-tint);
   font-size:clamp(8px,1vw,11px); font-weight:800; letter-spacing:.06em; text-transform:uppercase }
 .trajectory { z-index:2; pointer-events:none; overflow:visible }
@@ -944,11 +992,32 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   border:1px solid color-mix(in srgb,var(--fighter-register,#acf3d0),#ba9b69 20%); box-shadow:0 3px 10px #071b2f80;
   background:linear-gradient(180deg,color-mix(in srgb,var(--fighter-register,#acf3d0) 17%,#0b2637),#09263be8 78%);
   border-radius:7px; padding:6px 10px; font-size:12px; line-height:1.2 }
+.fighter:has(.fighter-corner) { padding-top:10px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
-.fighter-level { color:#ffe2a6; background:#493b25; border:1px solid #cfa15c75; border-radius:4px;
-  padding:1px 4px; font:750 9px/1.1 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
+.fighter-corner {
+  position:absolute; top:-8px; padding:2px 6px; border:1px solid; border-radius:4px;
+  font:750 10px/1.1 system-ui; white-space:nowrap;
+}
+.fighter-level {
+  right:-5px; color:#ffe2a6; background:#493b25; border-color:#cfa15c;
+  font-variant-numeric:tabular-nums;
+}
+.fighter-rarity {
+  left:-5px; color:#f5dcff; background:#4a265e; border-color:#c498e7; pointer-events:auto; cursor:help;
+}
+.fighter-rarity:is(:hover,:focus-visible) { background:#623681; border-color:#f5dcff }
+.rarity-description {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.rarity-tooltip {
+  z-index:1; right:100%; top:-9px; margin-right:12px; width:190px; height:auto;
+  padding:7px 9px; border:1px solid #ba8cdb; border-radius:6px; background:#281d3a; color:#faf0ff;
+  box-shadow:0 6px 20px #070d1d99; text-align:left; font-size:11px; line-height:1.42;
+  overflow:visible; clip-path:none; white-space:normal;
+}
+.rarity-tooltip b { display:block; margin-bottom:3px; color:#ebc8ff }
 .fighter-register { color:#f6ead7; font-size:9px; font-weight:700; overflow-wrap:anywhere }
 .fighter-register > span { color:color-mix(in srgb,var(--fighter-register,#acf3d0),#fff1cf 25%) }
 .rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
@@ -963,9 +1032,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
 .fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
 .fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
-.fighter.unreachable .fighter-level { color:#ffe2a6; background:#493b25; border:1px solid #cfa15c75; border-radius:4px;
-  padding:1px 4px; font:750 9px/1.1 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap }
-.fighter-register { color:#c7ccd0 }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
 .fighter-life { display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .fighter meter { flex:1; min-width:32px; width:0; height:9px; accent-color:var(--cyan) }
@@ -1070,7 +1136,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .live-impact :is(.miss,.immune) { color:#e4dcff }
 .side-battle:not(.still) .live-impact { animation:live-impact-rise 760ms ease-out both }
 @keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
-.hud { bottom:clamp(28px,5.2vh,52px); right:auto; width:min(440px,calc(100% - 32px),39vw) }
+.hud { bottom:14px; right:clamp(10px,1.4vw,25px); width:min(360px,calc(100% - 32px),36vw) }
 .hud:has(.journal-tooltip) { z-index:6 }
 .side-battle[data-result] .hud { z-index:7 }
 .hud .actions { margin-bottom:6px }
@@ -1160,11 +1226,10 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 @keyframes turn-pulse { 50% { opacity:.36; scale:.9 } }
 @keyframes turn-reveal { from { opacity:0; translate:-5px 4px } }
 @media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets,.side-battle .live-impact { animation:none } }
-footer { bottom:15px; color:#bedacf; font-size:11px }
 .still .trajectory-light { animation:none }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
-@media(max-width:1050px) { .top { grid-template-columns:1fr auto; gap:8px }.top-controls { grid-column:2 }.order { grid-row:2; grid-column:1/-1; justify-self:start }.commands { max-width:100% } }
-@media(max-height:630px) { .hud { bottom:28px }.top { top:10px } }
+@media(max-width:1050px) { .commands { max-width:100% } }
+@media(max-height:630px) { .top { top:10px } }
 .ally-ward { font-size: .73rem; color: #bce6cf; }
 .rear-protection-label, .guardian-protection-label { color: #a7f6bd; }
 .ally-apparition { z-index: 8; position: absolute; transform: translate(-50%, -68%);

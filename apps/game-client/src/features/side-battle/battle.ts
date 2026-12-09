@@ -20,6 +20,8 @@ export type Fighter = {
   hp: number; maxHp: number;
   level?: number | null;
   rarity?: string | null;
+  isBoss?: boolean;
+  inInitiative?: boolean;
   rank: CombatRank;
   isRearProtected?: boolean;
   counterGuardPrimed?: boolean;

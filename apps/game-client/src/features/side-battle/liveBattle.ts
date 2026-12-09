@@ -12,7 +12,7 @@ import type {
   TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
-import { battleFigureFor } from './battleArtRegistry';
+import { battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
@@ -259,8 +259,11 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
     units.map((unit): Fighter => {
       const entity = unit.combatant;
+      const figure = battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
       return {
-        id: entity.id, name: entity.displayName, side, figure: battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey),
+        id: entity.id, name: entity.displayName, side, figure,
+        isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),
+        inInitiative: order.has(entity.id),
         rarity: entity.rarity,
         level: unit.level,
         rank: unit.rank,

@@ -14,7 +14,13 @@
 | Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
 | Combat | Interface compacte : menu auprès de l’unité active, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
 | Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
-| Île des développeurs | Parcours de test distinct du jeu normal. Le bouton **DevTools** se place près de **Session**, sur la carte et en combat, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
+| Île des développeurs | Parcours de test distinct du jeu normal. Le bouton **DevTools** reste près de **Session** sur la carte. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
+
+## Repères dans l’arène
+
+- L’initiative est une colonne fine à gauche du décor, derrière le reste de l’interface. Les portraits sont cadrés dans les silhouettes procédurales, avec le nom au-dessus et un contour doré pour l’unité active. Les unités absentes de l’initiative du moteur n’occupent pas de place dans la colonne.
+- Le journal de combat est en bas à droite. À côté du nom de la carte, **Menu** est fermé à l’ouverture et contient **Session**, **DevTools** (si autorisé) et **Animations**. Les commandes propres à la salle restent séparées.
+- Si le niveau est renseigné, son badge déborde du coin supérieur droit du cadre. Un boss de rareté épique porte le badge **Épique** au coin supérieur gauche ; son explication est accessible au survol ou au focus.
 
 ## Ouvrir le carnet
 

@@ -40,6 +40,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   });
   const view = mount(HallSideBattle, {
     props: { runId: 'active', motion: false }, attachTo: document.body,
+    slots: { session: '<button>Session</button>', 'developer-tools': '<button>DevTools</button>' },
     global: { stubs: { EnemyBattleDossier: {
       props: ['enemy'],
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
@@ -57,6 +58,52 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('places procedural initiative portraits, the journal and the folded utility menu in separate regions', async () => {
+    const { view, battle } = sceneFixture();
+    const rail = view.get('[aria-label="Ordre des tours"]');
+    expect(rail.findAll('li')).toHaveLength(7);
+    expect(rail.get('[aria-current="step"] svg path').exists()).toBe(true);
+    expect(rail.get('[aria-current="step"]').text()).toContain('Le Pèlerin');
+    battle.value = { ...battle.value, cursor: 1, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'pilgrim' ? { ...fighter, hp: 0 } : fighter) };
+    await flushPromises();
+    expect(rail.findAll('li')).toHaveLength(6);
+    expect(rail.get('[aria-current="step"]').text()).toContain('La Sentinelle');
+    expect(view.get('.hud .battle-journal').exists()).toBe(true);
+    expect(view.text()).not.toContain('Combat de profil');
+    const toggle = view.get('.top button[aria-controls]');
+    expect(toggle.text()).toContain('Menu');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(view.find('.top-controls button').exists()).toBe(false);
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(view.get('.top-controls').text()).toContain('Session');
+    expect(view.get('.top-controls').text()).toContain('DevTools');
+    expect(view.get('.top-controls button[aria-pressed]').text()).toContain('Animations : non');
+    await view.get('.top-controls').trigger('keydown', { key: 'Escape' });
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    view.unmount();
+  });
+
+  it('shows the boss rarity in a focusable corner badge and keeps level separate', async () => {
+    const { view, battle } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
+      ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7 } : { ...fighter, rarity: 'Epic' }) };
+    await flushPromises();
+    const card = view.get('[data-fighter-id="watcher"]');
+    const badge = card.get('button.fighter-rarity');
+    expect(badge.text()).toBe('Épique');
+    await badge.trigger('focus');
+    expect(card.get('[role="tooltip"]').text()).toContain('Dangerosité : Épique.');
+    expect(card.get('[role="tooltip"]').text()).toContain('souvent plus puissants');
+    await badge.trigger('keydown', { key: 'Escape' });
+    expect(card.find('[role="tooltip"]').exists()).toBe(false);
+    expect(card.get('.fighter-level').text()).toBe('Niv. 7');
+    expect(card.find('.fighter-meta .fighter-level').exists()).toBe(false);
+    expect(view.findAll('.fighter-rarity')).toHaveLength(1);
+    view.unmount();
+  });
+
   it('marks a living Grand mannequin with the boss aura, not a regular enemy', async () => {
     const { view, battle } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>

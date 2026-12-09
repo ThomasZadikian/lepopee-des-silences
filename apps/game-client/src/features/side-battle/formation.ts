@@ -12,23 +12,22 @@ function cameraGeometry(height: number, distanceZ: number) {
 export const battleCamera = cameraGeometry(16, 25);
 const wideBattleCamera = cameraGeometry(19.5, 27);
 const normalEnemyDepth = 3.6;
-const wideEnemyDepth = 6.35;
-const rareScale = 1.5;
-const isBoss = (fighter: Fighter) => fighter.figure === 'grand-mannequin';
-const isRareEnemy = (fighter: Fighter) =>
-  fighter.side === 'enemy' && fighter.rarity?.trim().toLowerCase() === 'rare';
+const wideEnemyDepth = 7.3;
+const isBoss = (fighter: Fighter) => fighter.side === 'enemy' && fighter.isBoss === true;
+
+function enemyLevelScale(fighter: Fighter) {
+  const level = fighter.level ?? 1;
+  return fighter.side === 'enemy' && Number.isFinite(level) ? 1 + .1 * Math.max(0, level - 1) : 1;
+}
+
+function hasEnlargedEnemy(fighters: readonly Fighter[]) {
+  return fighters.some(fighter => isBoss(fighter) || enemyLevelScale(fighter) > 1);
+}
 
 function hasWideEnemyFormation(fighters: readonly Fighter[]) {
-  // Three enlarged silhouettes on one rank need more separation in screen
-  // space. Keep the floor lanes unchanged and widen along their depth only.
-  let enemies = 0;
-  let hasRare = false;
-  for (const fighter of fighters) {
-    if (fighter.side !== 'enemy') continue;
-    enemies++;
-    hasRare ||= isRareEnemy(fighter) || isBoss(fighter);
-  }
-  return enemies >= 3 && hasRare;
+  const enemySlots = new Set(fighters.filter(fighter => fighter.side === 'enemy')
+    .map((fighter, index) => fighter.slot ?? index));
+  return enemySlots.size >= 3 && hasEnlargedEnemy(fighters);
 }
 
 export function battleCameraFor(fighters: readonly Fighter[]) {
@@ -41,18 +40,28 @@ type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
 
 export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) {
-  const index = fighter.slot ?? fighters.filter(other => other.side === fighter.side).findIndex(other => other.id === fighter.id);
-  // A rank is a real lane on the floor; moving changes lanes, not a relative offset from home.
+  const team = fighters.filter(other => other.side === fighter.side);
+  let index = fighter.slot ?? team.findIndex(other => other.id === fighter.id);
+  if (fighter.side === 'enemy') {
+    // Reserve the central depth slot for the boss, leaving the tactical rank untouched.
+    // Swap slot numbers (not units) so K.O. and reinforcement reuse keep their positions.
+    const bossIndex = team.findIndex(isBoss);
+    if (bossIndex !== -1) {
+      const bossSlot = team[bossIndex]!.slot ?? bossIndex;
+      if (index === bossSlot) index = 2;
+      else if (index === 2) index = bossSlot;
+    }
+  }
   const x = rankX(fighter.side, fighter.rank);
   const enemyDepth = fighter.side === 'enemy' && hasWideEnemyFormation(fighters) ? wideEnemyDepth : normalEnemyDepth;
   const z = fighter.side === 'enemy' ? (index === 0 ? -enemyDepth : index === 1 ? enemyDepth : 0) : 4.65 - index * 3.1;
   const { scale, head, width } = battleFigureMetrics(fighter.figure, fighter.side);
-  return { x, z, scale: scale * (isRareEnemy(fighter) ? rareScale : 1), head, width };
+  return { x, z, scale: scale * enemyLevelScale(fighter), head, width };
 }
 
 function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {
   const baseline = Math.max(5.65, 12.45 / aspect);
-  if (!fighters.some(fighter => isRareEnemy(fighter) || isBoss(fighter))) return baseline;
+  if (!hasEnlargedEnemy(fighters)) return baseline;
 
   // Fit the outer edges of every enlarged silhouette at the furthest rank it
   // may occupy. This keeps the camera stable when a unit moves or falls K.O.
