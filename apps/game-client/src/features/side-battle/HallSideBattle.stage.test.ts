@@ -88,7 +88,8 @@ describe('ciblage et inspection directement dans la scène', () => {
   it('shows the boss rarity in a focusable corner badge and keeps level separate', async () => {
     const { view, battle } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
-      ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7 } : { ...fighter, rarity: 'Epic' }) };
+      ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7, rarityStatBonusPercent: 40 }
+      : fighter.id === 'clay' ? { ...fighter, rarity: 'Rare' } : fighter) };
     await flushPromises();
     const card = view.get('[data-fighter-id="watcher"]');
     const badge = card.get('button.fighter-rarity');
@@ -96,11 +97,13 @@ describe('ciblage et inspection directement dans la scène', () => {
     await badge.trigger('focus');
     expect(card.get('[role="tooltip"]').text()).toContain('Dangerosité : Épique.');
     expect(card.get('[role="tooltip"]').text()).toContain('souvent plus puissants');
+    expect(card.get('[role="tooltip"]').text()).toContain('+40 %');
     await badge.trigger('keydown', { key: 'Escape' });
     expect(card.find('[role="tooltip"]').exists()).toBe(false);
     expect(card.get('.fighter-level').text()).toBe('Niv. 7');
     expect(card.find('.fighter-meta .fighter-level').exists()).toBe(false);
-    expect(view.findAll('.fighter-rarity')).toHaveLength(1);
+    expect(view.findAll('.fighter-rarity')).toHaveLength(2);
+    expect(view.get('[data-fighter-id="clay"] .fighter-rarity').text()).toBe('Rare');
     view.unmount();
   });
 
@@ -115,6 +118,27 @@ describe('ciblage et inspection directement dans la scène', () => {
       fighter.id === 'watcher' ? { ...fighter, hp: 0 } : fighter) };
     await flushPromises();
     expect(view.find('.boss-aura').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('retires the marker, dossier trigger and model when a new enemy occupies the K.O. slot', async () => {
+    const { view, battle } = sceneFixture();
+    const roster = battle.value.fighters.map(fighter => fighter.id === 'watcher'
+      ? { ...fighter, hp: 0, slot: 0 } : fighter.side === 'enemy' ? { ...fighter, slot: fighter.id === 'clay' ? 1 : 2 } : fighter);
+    battle.value = { ...battle.value, fighters: roster };
+    await flushPromises();
+    expect(view.get('[data-fighter-id="watcher"]').text()).toContain('K.O.');
+    const reserve = { ...roster.find(unit => unit.id === 'watcher')!, id: 'reserve', name: 'Renfort', hp: 10 };
+    battle.value = { ...battle.value, fighters: [...roster, reserve] };
+    await flushPromises();
+    expect(view.find('[data-fighter-id="watcher"]').exists()).toBe(false);
+    expect(view.find('[data-inspect-enemy="watcher"]').exists()).toBe(false);
+    expect(view.find('.silhouette.watcher').exists()).toBe(false);
+    expect(view.get('[data-fighter-id="reserve"]').text()).toContain('Renfort');
+    battle.value = { ...battle.value, fighters: [...roster, { ...reserve, hp: 0 }] };
+    await flushPromises();
+    expect(view.find('[data-fighter-id="watcher"]').exists()).toBe(false);
+    expect(view.get('[data-fighter-id="reserve"]').text()).toContain('K.O.');
     view.unmount();
   });
 

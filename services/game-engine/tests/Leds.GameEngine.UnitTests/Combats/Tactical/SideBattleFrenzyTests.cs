@@ -30,9 +30,9 @@ public sealed partial class SideBattleTests
 
         empowered.AllyRedirects.Should().ContainSingle()
             .Which.IsDamageCancelled.Should().BeTrue();
-        porteur.CurrentVitality.Should().Be(500);
+        porteur.CurrentVitality.Should().Be(porteur.MaxVitality);
         mina.CurrentVitality.Should().Be(500);
-        normalPorteur.CurrentVitality.Should().BeLessThan(500);
+        normalPorteur.CurrentVitality.Should().BeLessThan(normalPorteur.MaxVitality);
         empowered.PrimaryImpacts?.Should().NotContain(impact => impact.VitalityDelta > 0);
         if (!melee)
         {

@@ -51,13 +51,13 @@ public sealed partial class SideBattleTests
         if (split)
         {
             porteur.Guard.Should().Be(0);
-            (500 - porteur.CurrentVitality).Should().Be(Portion(normal, .15m) - 4);
+            (porteur.MaxVitality - porteur.CurrentVitality).Should().Be(Portion(normal, .15m) - 4);
             result.LogEntries.Should().Contain(entry => entry.Type == "SharedProtection");
             result.AllyRedirects.Should().BeNull("both damage recipients are still recorded separately");
         }
         else
         {
-            porteur.CurrentVitality.Should().Be(500);
+            porteur.CurrentVitality.Should().Be(porteur.MaxVitality);
             porteur.Guard.Should().Be(4);
         }
         porteur.ApplyVitalityDamage(porteur.CurrentVitality);

@@ -4,6 +4,8 @@
 
 **Porteur v0.1 :** les mécaniques ci-dessous sont validées. L’arbre affiche les registres existants du Catalogue : **Effroi** à gauche (menacer par le placement et le Bond), **Rupture** au centre (enchaîner les ripostes et Rafale), **Déni** à droite (partager les dégâts et tenir avec Dernier rempart). Ces registres identifient les branches sans modifier les affinités des frappes. Contre-garde conserve son registre neutre ; Frénésie est commune, sans registre de branche.
 
+Chaque point effectivement déverrouillé après l’inné gratuit ajoute **+10 % aux caractéristiques de base** en combat. Le point final compte aussi : une branche de cinq talents plus Frénésie donne +60 %. L’aide **?** indique le bonus, séparément de l’effet propre du talent.
+
 ## Contre-garde
 
 Sort signature inné du Porteur, de type **Protection réactive**, sans registre offensif propre. La riposte qui peut en résulter reste une attaque physique. Elle ne demande pas d'objet, n'occupe pas un emplacement de sort à apprendre, et ne restaure aucune donnée de l'ancien seed. Elle dépense l'action du tour. Elle attend un seul coup admissible jusqu'à la prochaine activation du Porteur.

@@ -45,7 +45,7 @@ public static class DeveloperCombatTraining
         character.DefinitionKey is "character.player.self" or "player.self";
 
     public static Run Create(Guid playerId, string accountName, PlayerRunSnapshotCharacter selected, string scenario,
-        DateTimeOffset now)
+        DateTimeOffset now, CombatTalentProgression? bossTalents = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
         if (!AcceptsScenario(scenario))
@@ -66,7 +66,10 @@ public static class DeveloperCombatTraining
             || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8);
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
-        var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : 24;
+        var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
+        // Keep a player opening for the training menus even against the fastest
+        // level-seven Mannequin. Its own initiative and effective speed still scale.
+        var porteurSpeed = scenario is "talent-rafale" or "talent-frenesie-rafale" ? 50 : dummy is not null ? 30 : 24;
         var porteurSnapshot = CreateSnapshot(selected.CharacterId, selected.DefinitionKey, selected.DisplayName,
             bossScenario ? 220 : 100, bossScenario ? 220 : 100, bossScenario ? 32 : 12, bossScenario ? 19 : 6, porteurSpeed, basicSkills);
         var companionSnapshot = CreateSnapshot(Guid.NewGuid(), "character.mina", "Mina", bossScenario ? 185 : 85, bossScenario ? 185 : 52,
@@ -108,9 +111,8 @@ public static class DeveloperCombatTraining
             "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
-        var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
         var enemyParty = bossScenario
-            ? [DeveloperBossTraining.CreateBoss(), DeveloperBossTraining.CreateCompanion("I"), DeveloperBossTraining.CreateCompanion("II")]
+            ? [DeveloperBossTraining.CreateBoss(bossTalents), DeveloperBossTraining.CreateCompanion("I"), DeveloperBossTraining.CreateCompanion("II")]
             : dummy is null ? CreateEnemies(scenario, frenzyScenario) : [DeveloperEnemyTalentTraining.Create(dummy)];
         var enemies = enemyParty
             .Select((enemy, index) => (enemy, new SideBattlePosition(

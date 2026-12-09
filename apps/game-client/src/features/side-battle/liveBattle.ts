@@ -265,6 +265,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),
         inInitiative: order.has(entity.id),
         rarity: entity.rarity,
+        rarityStatBonusPercent: entity.rarityStatBonusPercent,
         level: unit.level,
         rank: unit.rank,
         isRearProtected: unit.isRearProtected,
@@ -488,6 +489,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   let stopEntrance: (() => void) | undefined;
   watch(motionEnabled, enabled => { if (!enabled) stopEntrance?.(); });
   const enemyPreview = shallowRef<Announcement | null>(null);
+  const summonCue = shallowRef<string | null>(null);
   const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
@@ -524,7 +526,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
-    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = null;
+    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
@@ -621,6 +623,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
+        if (event.spawnedId) {
+          const summoner = actor.figure === 'grand-mannequin' ? 'Le mannequin' : actor.name;
+          summonCue.value = `${summoner} invoque un allié`;
+        }
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick' && !event.automatic;
         const alternatives = event.kind === 'Skill'
           ? [...new Set((event.options ?? []).filter(option => option && option !== label))]
@@ -693,7 +699,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const dwellMs = rapidFollows || spinFollows ? animatedMotion ? motionDuration(motion) - leadMs : rapidFeedbackMs
           : chained && animatedMotion ? motionDuration(motion) - leadMs
           : event.visual === 'back-jump' && animatedMotion ? motionDuration(motion)
-          : event.kind === 'Ally' ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
+          : event.kind === 'Ally' || event.spawnedId ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
         if (dwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
@@ -702,7 +708,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(dwellMs);
           if (cancelled) return;
         }
-        enemyPreview.value = impactFeedback.value = supportCue.value = null;
+        enemyPreview.value = impactFeedback.value = supportCue.value = summonCue.value = null;
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
@@ -767,5 +773,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, entranceStartedAt, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, supportCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

@@ -49,6 +49,45 @@ public sealed class DeveloperEnemyTalentTrainingTests
             dummy.Skills.Single(skill => skill.Key == expectedAction).TacticalAreaShape.Should().Be(TacticalAreaShape.Cross);
     }
 
+    [Theory]
+    [InlineData("dummy-1", 180, 5, 2, 16, 8)]
+    [InlineData("dummy-effroi-2", 198, 6, 2, 18, 9)]
+    [InlineData("dummy-effroi-7", 288, 8, 3, 26, 13)]
+    public void TalentPointsRaiseFreshCombatStatsAndDoNotApplyTwiceOnReload(
+        string scenario, int vitality, int attack, int defense, int speed, int mana)
+    {
+        var run = Open(scenario);
+        var combat = run.RequireActiveTacticalCombat();
+        var dummy = combat.Enemies.Single();
+        (dummy.MaxVitality, dummy.CurrentVitality, dummy.EffectiveAttackPower, dummy.EffectiveDefense,
+            dummy.EffectiveSpeed, dummy.MaxMana, dummy.Mana, dummy.EffectiveFocus, dummy.EffectiveMagicDefense)
+            .Should().Be((vitality, vitality, attack, defense, speed, mana, mana, 0, 0));
+        dummy.ApplyVitalityDamage(17);
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
+        var restored = reloaded.Enemies.Single();
+        (restored.MaxVitality, restored.CurrentVitality, restored.EffectiveAttackPower, restored.MaxMana)
+            .Should().Be((vitality, vitality - 17, attack, mana));
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("Common", 0)]
+    [InlineData("Uncommon", 15)]
+    [InlineData("Rare", 25)]
+    [InlineData("Epic", 40)]
+    [InlineData(" Legendary ", 55)]
+    [InlineData("MiniBoss", 0)]
+    public void EnemyRarityUsesAnIndependentAdditivePercentageOfBase(string? rarity, int bonus)
+    {
+        var enemy = Combatant.CreateEnemy("enemy", "Ennemi", "Guard", 100, startingGuard: 20,
+            attackPower: 20, defense: 20, speed: 20, focus: 20, magicAttack: 20, mana: 100,
+            rarity: rarity, talents: new CombatTalentProgression(5, 3));
+        enemy.RarityStatBonusPercent.Should().Be(bonus);
+        (enemy.MaxVitality, enemy.CurrentVitality, enemy.Mana).Should().Be((130 + bonus, 130 + bonus, 130 + bonus));
+        enemy.Guard.Should().Be(26 + bonus / 5);
+        enemy.EffectiveMagicDefense.Should().Be(0);
+    }
+
     [Fact]
     public void UnprotectedDummyShowsBothGuardsWhileStillChoosingItsFinalTalent()
     {
@@ -176,7 +215,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
     [InlineData("effroi")]
     [InlineData("rupture")]
     [InlineData("deni")]
-    public void UnlocksOneBranchStepAtATimeWithoutChangingRarityOrVitality(string branch)
+    public void UnlocksOneBranchStepAtATimeAndScalesVitalityWithoutChangingRarity(string branch)
     {
         for (var level = 2; level <= 7; level++)
         {
@@ -184,7 +223,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
             var dto = CombatantRuntimeDto.FromDomain(combat.Enemies.Single(), 0, combat.EmotionalAffinityMatrix);
 
             dto.Rarity.Should().Be("Common");
-            dto.MaxVitality.Should().Be(180);
+            dto.MaxVitality.Should().Be(180 + 18 * (level - 1));
             dto.EnemyTalents!.Talents.Count(talent => talent.Kind == "Innate").Should().Be(1);
             dto.EnemyTalents.Talents.Count(talent => talent.Kind == "Branch").Should().Be(Math.Min(level - 1, 5));
             dto.EnemyTalents.Talents.Count(talent => talent.Kind == "Final").Should().Be(level == 7 ? 1 : 0);

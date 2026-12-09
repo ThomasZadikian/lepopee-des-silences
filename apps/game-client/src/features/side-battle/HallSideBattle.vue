@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
-import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
+import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import ProtectionBadge from './ProtectionBadge.vue';
 import { collectiveGuardEffectKey, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
@@ -14,6 +14,7 @@ import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import { journalFighterName } from './battleJournal';
 import { asSvgPath, profileDesigns } from './figureProfiles';
+import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { motionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
@@ -43,7 +44,17 @@ const rarityHover = ref<string>();
 const rarityFocus = ref<string>();
 const rarityDismissed = ref<string>();
 const showRarityHelp = (id: string) => rarityDismissed.value !== id && (rarityHover.value === id || rarityFocus.value === id);
-const isEpicBoss = (fighter: Fighter) => fighter.isBoss && fighter.rarity?.trim().toLowerCase() === 'epic';
+const rarityDetails = {
+  uncommon: { label: 'Non commun', description: 'Les ennemis non communs sont moins fréquents que les ennemis communs.' },
+  rare: { label: 'Rare', description: 'Les ennemis rares sont peu fréquents et souvent plus puissants que les autres.' },
+  epic: { label: 'Épique', description: 'Les ennemis épiques sont rares et souvent plus puissants que les autres.' },
+  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont les plus rares et souvent les plus puissants.' },
+} as const;
+function danger(fighter: Fighter) {
+  const code = fighter.rarity?.trim().toLowerCase();
+  return fighter.side === 'enemy' && code && Object.hasOwn(rarityDetails, code)
+    ? { code, ...rarityDetails[code as keyof typeof rarityDetails] } : undefined;
+}
 function closeControls(restoreFocus = false) {
   controlsOpen.value = false;
   if (restoreFocus) controlToggle.value?.focus();
@@ -161,6 +172,7 @@ function tooltipSide(id: string) {
   return x < 22 ? 'left' : x > 78 ? 'right' : 'center';
 }
 
+const sceneFighters = computed(() => battle.value.fighters.filter(unit => !isRetiredEnemy(battle.value.fighters, unit)));
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
 const poseSerial = ref(0);
@@ -253,6 +265,78 @@ watch(() => actor.value?.id, () => {
   actionPage.value = 'general';
   liveKey.value = hovered.value = null;
 });
+const frameNodes = new Map<string, HTMLElement>();
+const frameSizes = shallowRef<Record<string, { width: number; height: number }>>({});
+const arenaSize = shallowRef({ width: 0, height: 0 });
+let frameResize: ResizeObserver | undefined;
+function measureFrameSizes() {
+  const previous = frameSizes.value;
+  const next = Object.fromEntries([...frameNodes].map(([id, el]) => [id, {
+    width: el.offsetWidth || 120, height: el.offsetHeight || 76,
+  }]));
+  if (Object.keys(next).length !== Object.keys(previous).length ||
+      Object.entries(next).some(([id, size]) => size.width !== previous[id]?.width || size.height !== previous[id]?.height)) {
+    frameSizes.value = next;
+  }
+}
+function registerFrame(id: string, element: unknown) {
+  const previous = frameNodes.get(id);
+  const el = element instanceof HTMLElement ? element : undefined;
+  if (previous === el) return;
+  if (previous) frameResize?.unobserve(previous);
+  if (el) {
+    frameNodes.set(id, el);
+    frameResize?.observe(el);
+  } else frameNodes.delete(id);
+  void nextTick(measureFrameSizes);
+}
+const framePositions = computed(() => {
+  const { width, height } = arenaSize.value;
+  const root = dialog.value;
+  if (!width || !height || !root) return {};
+  const rootBox = root.getBoundingClientRect();
+  const header = root.querySelector('.top')?.getBoundingClientRect();
+  const rail = root.querySelector('.initiative-rail')?.getBoundingClientRect();
+  const hud = root.querySelector('.hud')?.getBoundingClientRect();
+  const toRect = (rect: DOMRect) => ({
+    left: rect.left - rootBox.left, right: rect.right - rootBox.left,
+    top: rect.top - rootBox.top, bottom: rect.bottom - rootBox.top,
+  });
+  const primary = actor.value?.id;
+  const units = [...sceneFighters.value].sort((a, b) =>
+    Number(b.id === primary) - Number(a.id === primary) || Number(b.hp > 0) - Number(a.hp > 0));
+  const obstacles = units.flatMap(unit => {
+    const point = fallback.value[unit.id];
+    if (!point || !unit.hp) return [];
+    const x = point.x * width / 100, half = (point.width ?? 6) * width / 320;
+    return [{ left: x - half, right: x + half, top: point.y * height / 100 + 5, bottom: point.feet * height / 100 }];
+  });
+  if (hud?.width) obstacles.push(toRect(hud));
+  return placeFighterFrames(units.flatMap(unit => {
+    const point = fallback.value[unit.id];
+    if (!point) return [];
+    const size = frameSizes.value[unit.id] ?? { width: 120, height: 76 };
+    return [{ id: unit.id, x: point.x * width / 100, y: point.y * height / 100 - 3,
+      width: size.width + 10, height: size.height + (unit.level != null || danger(unit) ? 8 : 0) }];
+  }), { left: rail ? Math.max(12, rail.right - rootBox.left + 8) : 12, right: width - 12,
+    top: header ? Math.max(12, header.bottom - rootBox.top + 8) : 12, bottom: height - 14 },
+    obstacles);
+});
+function frameStyle(fighter: Fighter) {
+  const anchor = framePositions.value[fighter.id];
+  const point = points.value[fighter.id];
+  return { left: anchor ? `${anchor.x}px` : `${point?.x}%`, top: anchor ? `${anchor.y}px` : `${point?.y}%`,
+    '--fighter-register': frameRegister(fighter)?.color };
+}
+const frameLeaders = computed(() => {
+  const { width, height } = arenaSize.value;
+  return sceneFighters.value.flatMap(fighter => {
+    const point = fallback.value[fighter.id], to = framePositions.value[fighter.id];
+    if (!point || !to || !fighter.hp) return [];
+    const x = point.x * width / 100, y = point.y * height / 100;
+    return Math.hypot(x - to.x, y - to.y) > 13 ? [{ id: fighter.id, x, y, to }] : [];
+  });
+});
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
 const menuPositions = shallowRef<ReturnType<typeof placeActionMenu>[]>([]);
 let menuObserver: ResizeObserver | undefined;
@@ -289,7 +373,7 @@ function positionMenu() {
       top: vertical ? Math.min(box.top, label.top - viewport.top) : box.top,
     };
   }
-  const obstacles = battle.value.fighters.flatMap(f => {
+  const obstacles = sceneFighters.value.flatMap(f => {
     const anchor = points.value[f.id];
     if ((!f.hp && !targetIds.value.has(f.id)) || f.id === active.id || !anchor) return [];
     return [includeLabel(sprite(anchor), f.id, true)];
@@ -325,7 +409,7 @@ function menuStyle(depth: number) {
     ...(pos && { left: `${pos.left}px`, top: `${pos.top}px`, '--link-y': `${pos.linkY}px` }),
   };
 }
-watch([points, liveKey, actionPage, actor], positionMenu, { flush: 'post' });
+watch([points, framePositions, liveKey, actionPage, actor], positionMenu, { flush: 'post' });
 watch([actionBar, submenuBar, targetBar], panels => {
   menuObserver?.disconnect();
   positionMenu();
@@ -549,9 +633,20 @@ onMounted(async () => {
   dialog.value?.showModal();
   const host = stage.value;
   const hud = dialog.value?.querySelector('.hud');
+  if (host?.clientWidth && host.clientHeight) {
+    arenaSize.value = { width: host.clientWidth, height: host.clientHeight };
+    aspect.value = host.clientWidth / host.clientHeight;
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    frameResize = new ResizeObserver(measureFrameSizes);
+    for (const el of frameNodes.values()) frameResize.observe(el);
+  }
   if (host && typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(() => {
-      if (host.clientHeight) aspect.value = host.clientWidth / host.clientHeight;
+      if (host.clientHeight && host.clientWidth) {
+        aspect.value = host.clientWidth / host.clientHeight;
+        arenaSize.value = { width: host.clientWidth, height: host.clientHeight };
+      }
       positionMenu();
     });
     observer.observe(host);
@@ -574,6 +669,7 @@ onBeforeUnmount(() => {
   alive = false;
   stopSvgFrames();
   observer?.disconnect();
+  frameResize?.disconnect();
   menuObserver?.disconnect();
   releaseScene();
 });
@@ -631,8 +727,7 @@ onBeforeUnmount(() => {
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
-        <svg v-for="fighter in battle.fighters.filter(unit => unit.side !== 'enemy' || unit.hp ||
-          !battle.fighters.some(other => other.side === 'enemy' && other.slot === unit.slot && other.hp))"
+        <svg v-for="fighter in sceneFighters"
           :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
             'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
             'pose-foreground': svgForeground.includes(fighter.id),
@@ -674,7 +769,10 @@ onBeforeUnmount(() => {
         <path class="trajectory-shadow" :d="threatPath" vector-effect="non-scaling-stroke" />
         <path class="trajectory-light" :d="threatPath" marker-end="url(#constellation-arrow)" vector-effect="non-scaling-stroke" />
       </svg>
-      <template v-for="fighter in battle.fighters" :key="fighter.id">
+      <svg v-if="frameLeaders.length" class="frame-leaders" :viewBox="`0 0 ${arenaSize.width} ${arenaSize.height}`" aria-hidden="true">
+        <line v-for="lead in frameLeaders" :key="lead.id" :x1="lead.x" :y1="lead.y" :x2="lead.to.x" :y2="lead.to.y" />
+      </svg>
+      <template v-for="fighter in sceneFighters" :key="fighter.id">
         <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id)].filter(Boolean).join(' · ')"
@@ -696,28 +794,33 @@ onBeforeUnmount(() => {
         <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
-        <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :class="[fighter.id, { current: actor?.id === fighter.id,
+        <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
-          :style="{ left: `${points[fighter.id]?.x}%`, top: `${points[fighter.id]?.y}%`, '--fighter-register': frameRegister(fighter)?.color }">
+          :style="frameStyle(fighter)">
           <span v-if="(hovered === fighter.id || bondRankTargets.has(fighter.id)) && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
             {{ targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id) }}
           </span>
           <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
-          <template v-if="isEpicBoss(fighter)">
-            <button type="button" class="fighter-corner fighter-rarity"
+          <span v-if="!fighter.hp && fighter.side === 'enemy'" class="fallen-chip">K.O.</span>
+          <template v-else>
+          <template v-for="rarity in [danger(fighter)]" :key="rarity?.code">
+            <template v-if="rarity">
+            <button type="button" class="fighter-corner fighter-rarity" :data-rarity="rarity.code"
               :aria-describedby="`${controlsId}-rarity-${fighter.id}`"
               @pointerenter="rarityDismissed = undefined; rarityHover = fighter.id"
               @pointerleave="rarityHover = undefined"
               @focus="rarityDismissed = undefined; rarityFocus = fighter.id" @blur="rarityFocus = undefined"
               @keydown.esc.prevent.stop="rarityDismissed = fighter.id">
-              Épique
+              {{ rarity.label }}
             </button>
             <span :id="`${controlsId}-rarity-${fighter.id}`" class="rarity-description"
               :class="{ 'rarity-tooltip': showRarityHelp(fighter.id) }"
               :role="showRarityHelp(fighter.id) ? 'tooltip' : undefined">
-              <b>Dangerosité : Épique.</b> Les ennemis épiques sont rares et souvent plus puissants que les autres.
+              <b>Dangerosité : {{ rarity.label }}.</b> {{ rarity.description }}
+              <span v-if="fighter.rarityStatBonusPercent"> +{{ fighter.rarityStatBonusPercent }} % aux caractéristiques de base.</span>
             </span>
+            </template>
           </template>
           <span v-if="fighter.level != null" class="fighter-corner fighter-level" :aria-label="`Niveau ${fighter.level}`">
             Niv. {{ fighter.level }}
@@ -759,6 +862,7 @@ onBeforeUnmount(() => {
             detail="Ne bloque pas les dégâts. Dès l’action suivante et jusqu’à la fin du round suivant l’interception, le Porteur riposte à 50 % des dégâts normaux au premier ennemi vivant dont les dégâts retirent des PV à cet allié ou sont absorbés par sa garde. Le Porteur ne riposte pas s’il est étourdi, réduit au silence ou immobilisé." />
           <BattleConditionStrip v-if="fighter.hp && frameConditions[fighter.id]?.length"
             :effects="frameConditions[fighter.id]!" :side="tooltipSide(fighter.id)" />
+          </template>
         </div>
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
@@ -785,12 +889,17 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <aside v-if="inspectedEnemy && canInspect" ref="inspection" class="battle-inspection"
+    <aside v-if="inspectedEnemy && canInspect && sceneFighters.some(unit => unit.id === inspectionId)" ref="inspection" class="battle-inspection"
       :data-side="inspectionPosition?.side" :style="inspectionPosition && {
         '--inspect-x': inspectionPosition['--inspect-x'], '--inspect-size': inspectionPosition['--inspect-size'],
       }">
       <EnemyBattleDossier :enemy="inspectedEnemy" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
     </aside>
+
+    <div v-if="live.summonCue?.value" class="summon-dialog carnet-paper" role="status">
+      <span class="summon-kicker" aria-hidden="true">Renfort</span>
+      <strong>{{ live.summonCue.value }}</strong>
+    </div>
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
@@ -948,6 +1057,14 @@ onBeforeUnmount(() => {
   .side-battle:not(.still) :is(.stage,.title), .verdict-enter-active { transition:none; }
   .verdict-enter-from { opacity:1; transform:none; }
 }
+.summon-dialog {
+  position:absolute; z-index:11; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;
+  display:grid; gap:4px; justify-items:center; box-sizing:border-box; max-width:calc(100% - 36px);
+  padding:12px 25px; border:1px solid #d5b674; border-radius:5px 12px 5px 12px;
+  background:linear-gradient(145deg,#2c213c,#181b31); color:#ffedc9; box-shadow:0 6px 26px #0e1229b0;
+  text-align:center; font:700 clamp(15px,1.8vw,22px)/1.2 Georgia,serif;
+}
+.summon-kicker { color:#e4bd8c; font:800 9px/1.2 system-ui; text-transform:uppercase; letter-spacing:.19em }
 .stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0;
   background:linear-gradient(180deg,#071d30b0 0,transparent 23% 80%,#09243b60 93%,#071c2ab0 100%) }
 .canvas,.palace-fallback,.trajectory { position:absolute; inset:0; width:100%; height:100% }
@@ -995,6 +1112,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   background:linear-gradient(180deg,color-mix(in srgb,var(--fighter-register,#acf3d0) 17%,#0b2637),#09263be8 78%);
   border-radius:7px; padding:6px 10px; font-size:12px; line-height:1.2 }
 .fighter:has(.fighter-corner) { padding-top:10px }
+.fighter:has(.fighter-rarity) { min-width:118px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
@@ -1009,6 +1127,9 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter-rarity {
   left:-5px; color:#f5dcff; background:#4a265e; border-color:#c498e7; pointer-events:auto; cursor:help;
 }
+.fighter-rarity[data-rarity='uncommon'] { background:#37404c; color:#f4f5f7; border-color:#cdd8dd }
+.fighter-rarity[data-rarity='rare'] { background:#173951; color:#d5ecff; border-color:#81bae9 }
+.fighter-rarity[data-rarity='legendary'] { background:#5a371e; color:#fff0c8; border-color:#ffb36b }
 .fighter-rarity:is(:hover,:focus-visible) { background:#623681; border-color:#f5dcff }
 .rarity-description {
   position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
@@ -1034,6 +1155,10 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
 .fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
 .fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
+.frame-leaders { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none }
+.frame-leaders line { stroke:#cfe6dd; stroke-width:1; stroke-dasharray:3 3; opacity:.72 }
+.fallen-chip { font-size:10px; font-weight:800; letter-spacing:.08em }
+.fighter.gone:has(.fallen-chip) { font-size:10px; padding:4px 7px; opacity:.8 }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
 .fighter-life { display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .fighter meter { flex:1; min-width:32px; width:0; height:9px; accent-color:var(--cyan) }

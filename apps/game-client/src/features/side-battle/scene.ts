@@ -9,7 +9,7 @@ import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
-import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
+import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { motionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
@@ -178,8 +178,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const shiftZ = before ? (before.z - pos.z) * settle : 0;
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening) : undefined;
-      const retired = fighter.side === 'enemy' && !fighter.hp && fighters.some(other =>
-        other.side === 'enemy' && other.slot === fighter.slot && other.hp > 0);
+      const retired = isRetiredEnemy(fighters, fighter);
       rig.root.visible = rig.shadow.visible = !retired;
       rig.root.scale.setScalar(pos.scale);
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';

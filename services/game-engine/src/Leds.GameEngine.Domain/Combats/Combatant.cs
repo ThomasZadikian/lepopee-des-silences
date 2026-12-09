@@ -66,8 +66,16 @@ public sealed class Combatant
     public string Archetype { get; }
     /// <summary>Catalog rarity at encounter generation, independent of encounter tier.</summary>
     public string? Rarity { get; }
+    public int RarityStatBonusPercent => Rarity?.ToLowerInvariant() switch
+    {
+        "uncommon" => 15,
+        "rare" => 25,
+        "epic" => 40,
+        "legendary" => 55,
+        _ => 0,
+    };
     public EmotionalType NaturalEmotionalType { get; }
-    public int BaseMaxVitality { get; }
+    public int BaseMaxVitality { get; private set; }
     public int MaxVitality => BaseMaxVitality + (HasLastBastion ? LastBastionBonus(BaseMaxVitality) : 0);
     public int CurrentVitality { get; private set; }
     public int Guard { get; private set; }
@@ -79,7 +87,7 @@ public sealed class Combatant
     public int BaseGuard { get; private set; }
 
     public int Mana { get; private set; }
-    public int MaxMana { get; }
+    public int MaxMana { get; private set; }
     public decimal Charge { get; private set; }
     public CombatantStatus Status => IsDefeated ? CombatantStatus.Defeated : CombatantStatus.Active;
 
@@ -357,13 +365,30 @@ public sealed class Combatant
     /// Immutable stat values frozen at combat creation.
     /// Canonical source for base/max/starting values.
     /// </summary>
-    public CombatantBaseStatSnapshot BaseStatSnapshot { get; }
+    public CombatantBaseStatSnapshot BaseStatSnapshot { get; private set; }
 
     /// <summary>
     /// Mutable runtime state during combat.
     /// Canonical source for current vitality, guard, mana, charge.
     /// </summary>
     public CombatantRuntimeState RuntimeState { get; }
+
+    // Called at creation, not during restore. The resulting base snapshot and
+    // resources already include the bonus and are persisted in existing fields.
+    internal void ApplyStartingStatBonus(int percent)
+    {
+        if (percent == 0) return;
+        ArgumentOutOfRangeException.ThrowIfNegative(percent);
+        BaseStatSnapshot = BaseStatSnapshot.WithStartingStatBonus(percent);
+        RuntimeState.ApplyStartingStatBonus(percent);
+        BaseMaxVitality = BaseStatSnapshot.MaxVitality;
+        BaseGuard = BaseStatSnapshot.StartingGuard;
+        CurrentVitality = RuntimeState.CurrentVitality;
+        Guard = RuntimeState.CurrentGuard;
+        Mana = RuntimeState.CurrentMana;
+        MaxMana = RuntimeState.MaxMana;
+        Charge = RuntimeState.CurrentCharge;
+    }
 
     public static Combatant CreateAlly(
         string sourceKey,
@@ -431,7 +456,8 @@ public sealed class Combatant
         EmotionalType naturalEmotionalType = EmotionalType.Neutral,
         Guid? characterInstanceId = null,
         string? sourceDefinitionKey = null,
-        string? rarity = null)
+        string? rarity = null,
+        CombatTalentProgression talents = default)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -454,7 +480,7 @@ public sealed class Combatant
             currentMana: mana,
             maxMana: mana);
 
-        return new Combatant(
+        var enemy = new Combatant(
             id,
             sourceKey,
             displayName,
@@ -474,6 +500,8 @@ public sealed class Combatant
             characterInstanceId: characterInstanceId,
             sourceDefinitionKey: sourceDefinitionKey,
             rarity: rarity);
+        enemy.ApplyStartingStatBonus(talents.StatBonusPercent + enemy.RarityStatBonusPercent);
+        return enemy;
     }
 
     public static Combatant Create(

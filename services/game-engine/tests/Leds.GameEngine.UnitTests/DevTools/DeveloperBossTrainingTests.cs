@@ -23,11 +23,16 @@ public sealed class DeveloperBossTrainingTests
         var boss = combat.Enemies.Single(enemy => enemy.Rarity == "Epic");
         var dto = CombatantRuntimeDto.FromDomain(boss, 0, combat.EmotionalAffinityMatrix);
         (boss.MaxVitality, boss.Guard, boss.Mana, boss.EffectiveFocus, boss.EffectiveSpeed)
-            .Should().Be((250, 10, 150, 5, 10));
+            .Should().Be((500, 20, 300, 10, 20));
         (boss.EffectiveAttackPower, boss.EffectiveDefense, boss.EffectiveMagicAttack, boss.EffectiveMagicDefense)
-            .Should().Be((25, 25, 35, 35));
+            .Should().Be((50, 50, 70, 70));
         dto.NaturalEmotionalRegister.Should().Be("effroi");
+        dto.RarityStatBonusPercent.Should().Be(40);
         dto.EnemyTalents!.Talents.Should().HaveCount(7);
+        (dto.EnemyTalents.Level, dto.EnemyTalents.TalentPoints, dto.EnemyTalents.TalentStatBonusPercent)
+            .Should().Be((7, 6, 60));
+        var onStage = TacticalCombatRuntimeDto.FromDomain(combat).Enemies.Single(unit => unit.Combatant.Id == boss.Id.Value);
+        (onStage.Level, onStage.TalentPoints, onStage.TalentStatBonusPercent).Should().Be((7, 6, 60));
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
         combat.Enemies.Where(enemy => enemy != boss).Should().HaveCount(2)
             .And.OnlyContain(enemy => combat.RankOf(enemy) == SideBattleRank.Front
@@ -41,7 +46,7 @@ public sealed class DeveloperBossTrainingTests
         var run = Open();
         var combat = run.RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
-        boss.ApplyVitalityDamage(125);
+        boss.ApplyVitalityDamage(boss.MaxVitality / 2);
         var resolver = new CombatSkillEffectResolver();
         var skill = combat.Protagonist!.Skills.Single(skill => skill.Key == "skill.basic.guard");
         var waiting = resolver.Resolve(combat, combat.Protagonist, skill, [combat.Protagonist]);
@@ -70,7 +75,7 @@ public sealed class DeveloperBossTrainingTests
     {
         var combat = Open().RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
-        boss.ApplyVitalityDamage(188);
+        boss.ApplyVitalityDamage(boss.MaxVitality - boss.MaxVitality / 4);
         var resolver = new CombatSkillEffectResolver();
         var skill = combat.Protagonist!.Skills.Single(skill => skill.Key == "skill.basic.guard");
         var result = resolver.Resolve(combat, combat.Protagonist!, skill, [combat.Protagonist!]);
@@ -78,11 +83,11 @@ public sealed class DeveloperBossTrainingTests
             .Should().Equal("middle", "front", "back");
         var tremor = result.FollowUpEvents!.Single(evt => evt.Visual == "quake");
         tremor.Impacts.Should().HaveCount(6);
-        tremor.Impacts.Single(hit => hit.CombatantId == boss.Id.Value).VitalityDelta.Should().Be(5);
+        tremor.Impacts.Single(hit => hit.CombatantId == boss.Id.Value).VitalityDelta.Should().Be(boss.MaxVitality / 50);
         tremor.Impacts.Should().OnlyContain(hit => hit.GuardAbsorbed == 0 && hit.VitalityDelta > 0);
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
-        boss.EffectiveAttackPower.Should().Be(25);
-        boss.EffectiveDefense.Should().Be(25);
+        boss.EffectiveAttackPower.Should().Be(50);
+        boss.EffectiveDefense.Should().Be(50);
         resolver.Resolve(combat, combat.Protagonist!, skill, [combat.Protagonist!]).FollowUpEvents.Should().BeNull();
     }
 
@@ -98,7 +103,7 @@ public sealed class DeveloperBossTrainingTests
         spin.Select(evt => evt.Visual).Should().Equal("spin", "spin-hit", "spin-last");
         var mina = combat.Allies.Single(ally => ally.DisplayName == "Mina");
         spin.Should().OnlyContain(evt => evt.Impacts.All(hit => hit.CombatantId == mina.Id.Value));
-        boss.Mana.Should().Be(130);
+        boss.Mana.Should().Be(280);
         combat.RankOf(boss).Should().Be(SideBattleRank.Middle);
         combat.RemainingCooldown(boss.Id.Value, TacticalCombat.TrainingBossRotation).Should().Be(4);
         combat.Allies.Where(ally => combat.RankOf(ally) != SideBattleRank.Front)
@@ -116,8 +121,8 @@ public sealed class DeveloperBossTrainingTests
         shield.Should().NotBeNull().And.NotBe(boss);
         combat.MoveTrainingBoss(SideBattleRank.Front);
         combat.TrainingBossShieldFor(boss).Should().BeNull();
-        combat.TryWeakenTrainingBoss(boss, 62).Should().BeNull();
-        combat.TryWeakenTrainingBoss(boss, 63).Should().NotBeNull();
+        combat.TryWeakenTrainingBoss(boss, boss.MaxVitality / 4).Should().BeNull();
+        combat.TryWeakenTrainingBoss(boss, boss.MaxVitality / 4 + 1).Should().NotBeNull();
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
         boss.IsStunned.Should().BeTrue();
         combat.CounterGuardDamageMultiplier(boss).Should().Be(1.15m);
@@ -151,12 +156,38 @@ public sealed class DeveloperBossTrainingTests
         (redirect.ProtectedId, redirect.ProtectorId, redirect.Kind).Should().Be((boss.Id.Value, shield.Id.Value, "BossShield"));
         var actual = result.PrimaryImpacts!.Single(hit => hit.CombatantId == shield.Id.Value);
         actual.VitalityDelta.Should().BeGreaterThan(0);
-        boss.CurrentVitality.Should().Be(250);
-        boss.Guard.Should().Be(10);
+        boss.CurrentVitality.Should().Be(500);
+        boss.Guard.Should().Be(20);
     }
 
-    private static Run Open() => DeveloperCombatTraining.Create(Guid.NewGuid(), "Compte", new PlayerRunSnapshotCharacter(
+    [Theory]
+    [InlineData(0, false, 1, 0, 350)]
+    [InlineData(3, false, 4, 30, 425)]
+    [InlineData(3, true, 5, 40, 450)]
+    public void ShorterBossTreesUseTheSameLevelsAndOnlyTheirUnlockedTalents(
+        int rank, bool final, int level, int bonus, int vitality)
+    {
+        var run = Open(new CombatTalentProgression(3, rank, final));
+        var combat = run.RequireActiveTacticalCombat();
+        var boss = combat.TrainingBoss!;
+        var enemy = TacticalCombatRuntimeDto.FromDomain(combat).Enemies.Single(unit => unit.Combatant.Id == boss.Id.Value);
+        (enemy.Level, enemy.TalentStatBonusPercent, boss.MaxVitality).Should().Be((level, bonus, vitality));
+        enemy.Combatant.EnemyTalents!.Talents.Should().HaveCount(level);
+        enemy.Combatant.EnemyTalents.BranchSize.Should().Be(3);
+        enemy.Combatant.EnemyTalents.Talents.Should().NotContain(talent => talent.Name == "Bouclier forcé" || talent.Name == "Faiblesse");
+        combat.TrainingBossShieldFor(boss).Should().BeNull();
+        combat.Protagonist!.StatusEffects.Any(effect => effect.Key == TacticalCombat.TrainingBossTerror).Should().Be(final);
+        combat.MoveTrainingBoss(SideBattleRank.Front);
+        combat.TryWeakenTrainingBoss(boss, boss.MaxVitality / 2).Should().BeNull();
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
+        var restoredBoss = restored.TrainingBoss!;
+        restoredBoss.MaxVitality.Should().Be(vitality);
+        TacticalCombatRuntimeDto.FromDomain(restored).Enemies.Single(unit => unit.Combatant.Id == restoredBoss.Id.Value)
+            .TalentStatBonusPercent.Should().Be(bonus);
+    }
+
+    private static Run Open(CombatTalentProgression? bossTalents = null) => DeveloperCombatTraining.Create(Guid.NewGuid(), "Compte", new PlayerRunSnapshotCharacter(
         Guid.NewGuid(), "character.player.self", "Porteur",
         new PlayerRunSnapshotCharacterStats(200, 99, 99, 0, 99, 99, 99, 0, 0), []),
-        "grand-mannequin", DateTimeOffset.UnixEpoch);
+        "grand-mannequin", DateTimeOffset.UnixEpoch, bossTalents);
 }

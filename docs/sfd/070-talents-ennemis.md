@@ -1,16 +1,16 @@
 # SFD-070 · Talents ennemis : atelier du Mannequin
 
-**Périmètre livré :** **Île des développeurs → Combat d’essai → Mannequin · arbre de talents**, lorsque l’atelier de combat de développement est disponible. Les traversées normales, le Catalogue, les autres tests et les boss ne changent pas. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
+**Périmètre livré :** **Île des développeurs → Combat d’essai → Mannequin · arbre de talents**, lorsque l’atelier de combat de développement est disponible. Cet atelier ne publie pas les arbres du Hall et ne rouvre pas les traversées normales. Les valeurs et noms ci-dessous servent à éprouver le système, pas à équilibrer le Hall.
 
 ## Configurer et lire un adversaire
 
-On choisit son niveau (1 à 7) et, à partir du niveau 2, l’une de ses trois branches. Le moteur valide la combinaison avant de remplacer le combat de test existant. L’ennemi reste **Commun** ; ses PV de base ne montent pas avec le niveau. Deux adversaires de même définition peuvent avoir des configurations distinctes. Les combats existants ne sont pas modifiés tant qu’on ne les remplace pas.
+On choisit son niveau (1 à 7) et, à partir du niveau 2, l’une de ses trois branches. Le moteur valide la combinaison avant de remplacer le combat de test existant. L’ennemi reste **Commun** ; sa base ne change pas, mais chaque point après l’inné gratuit ajoute **+10 % à ses caractéristiques de départ**, PV compris. Ce bonus s’ajoute à celui de la rareté lorsqu’elle n’est pas commune. Deux adversaires de même définition peuvent avoir des configurations distinctes. Les combats existants ne sont pas modifiés tant qu’on ne les remplace pas.
 
 - **Niveau 1** : Frappe de bois, l’attaque physique innée, sans branche.
 - **Niveaux 2 à 6** : un talent supplémentaire par niveau, dans la seule branche choisie.
 - **Niveau 7** : les cinq talents de cette branche et Sursaut mécanique, un talent final qui change d’effet selon la branche.
 
-Le niveau apparaît sur le cadre de combat, à côté du rang. Hors sélection d’une cible, cliquer sur le Mannequin ouvre son dossier : rareté, niveau, nom de la branche, progression et liste des effets déverrouillés. Le dossier reprend le montage appliqué par le moteur ; il n’infère rien à partir du nom ni de la rareté. La configuration et les techniques sont conservées si l’on reprend le combat. Les ennemis sans arbre déclaré n’affichent pas de niveau estimé.
+Le niveau apparaît sur le cadre de combat, dans le coin supérieur droit. Hors sélection d’une cible, cliquer sur le Mannequin ouvre son dossier : rareté, niveau, nom de la branche, progression et liste des effets déverrouillés. Le dossier reprend le montage appliqué par le moteur ; il n’infère rien à partir du nom ni de la rareté. La configuration et les techniques sont conservées si l’on reprend le combat. Les ennemis sans arbre déclaré n’affichent pas de niveau estimé.
 
 | Branche | Progression mise à l’essai | Sursaut mécanique |
 | --- | --- | --- |

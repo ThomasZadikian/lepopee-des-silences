@@ -41,6 +41,22 @@ Un joueur peut changer le rang de son unité active : le déplacement consomme s
 - Le boss identifié est visuellement centré dans la profondeur de son groupe, avec les deux accompagnateurs de part et d’autre dans une formation complète. Son rang tactique reste celui du moteur. L’écart visuel entre les rangées de figurines augmente seulement quand leur taille le demande, sans changer l’échelle des modèles. La présence d’un K.O. ou le remplacement dans la même place ne recentre pas toute la troupe.
 - Le décor WebGL est dessiné avant les combattants : un objet du décor ne masque pas une figurine ; les silhouettes gardent entre elles leur profondeur et les participants à l’action peuvent toujours passer au premier plan. Le décor SVG reste derrière les silhouettes.
 
+
+### Talents et rareté : bonus de départ
+
+L’inné est gratuit : un personnage n’ayant que l’inné est niveau 1, sans bonus. Chaque talent effectivement déverrouillé ajoute **+10 % aux caractéristiques de base**, y compris le final. Cinq talents puis le final donnent six points, le niveau 7 et +60 %. Un arbre de trois talents peut s’arrêter à niveau 4, ou niveau 5 avec son final. C’est la même règle pour les héros, les ennemis et les boss ; un ennemi sans progression déclarée n’a pas de niveau affiché.
+
+La rareté de l’ennemi est indépendante de son niveau. Les bonus sont **additifs sur la base**, pas multipliés entre eux, et ne changent ni les coûts, ni les recharges, ni les règles des sorts.
+
+| Rareté de l’ennemi | Bonus |
+| --- | ---: |
+| Commun | +0 % |
+| Non commun | +15 % |
+| Rare | +25 % |
+| Épique | +40 % |
+| Légendaire | +55 % |
+
+Exemple : un boss épique avec six points de talent commence à 200 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
 ## Vérification fonctionnelle
 
 - En traversée normale, comparer plusieurs salles et plusieurs rencontres : résidents propres à la salle, entre un et trois adversaires ordinaires, boss non confondus avec un tirage ordinaire.

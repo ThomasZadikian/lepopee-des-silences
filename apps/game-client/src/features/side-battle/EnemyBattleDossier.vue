@@ -21,7 +21,7 @@ const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 
 const rarityLabels = new Map([
   ['common', 'Commun'],
-  ['uncommon', 'Peu commun'],
+  ['uncommon', 'Non commun'],
   ['rare', 'Rare'],
   ['epic', 'Épique'],
   ['legendary', 'Légendaire'],
@@ -30,6 +30,8 @@ const rarityLabels = new Map([
 const combatant = computed(() => props.enemy.combatant);
 const talents = computed(() => combatant.value.enemyTalents);
 const level = computed(() => props.enemy.level ?? talents.value?.level);
+const talentBonus = computed(() => props.enemy.talentStatBonusPercent ?? talents.value?.talentStatBonusPercent);
+const rarityBonus = computed(() => combatant.value.rarityStatBonusPercent);
 const rarityCode = computed(() => {
   // The Catalogue field is optional on historical combat snapshots. No default
   // is inferred from the name, tier, boss identity or the encounter's risk.
@@ -183,16 +185,20 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
         </div>
       </dl>
 
+      <p v-if="rarityBonus" class="dossier-register">Rareté : <strong>+{{ rarityBonus }} % aux caractéristiques de base</strong></p>
+
       <section v-if="talents" class="dossier-section dossier-talents">
         <h3>Talents actifs</h3>
         <p v-if="talents.branchName">Branche : <strong>{{ talents.branchName }}</strong> · {{ talents.branchRank }}/{{ talents.branchSize }} talents</p>
         <p v-else>Aucune branche active</p>
+        <p v-if="talentBonus !== undefined">Talents : <strong>+{{ talentBonus }} % aux caractéristiques de base</strong></p>
         <ul class="dossier-abilities">
           <li v-for="talent in talents.talents" :key="talent.name">
             <b>{{ talent.name }}</b>
             <span v-if="talent.kind === 'Innate'" class="dossier-ultimate">Inné</span>
             <span v-if="talent.kind === 'Final'" class="dossier-ultimate">Final</span>
             <p>{{ talent.detail }}</p>
+            <p v-if="talent.kind !== 'Innate'">Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
           </li>
         </ul>
       </section>

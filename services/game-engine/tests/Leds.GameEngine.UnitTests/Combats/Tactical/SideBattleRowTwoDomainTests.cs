@@ -18,23 +18,23 @@ public sealed partial class SideBattleTests
             [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Interposition | CounterGuardTalents.Elan);
 
         combat.MoveActiveCombatantToRank(SideBattleRank.Middle);
-        porteur.EffectiveSpeed.Should().Be(22);
+        porteur.EffectiveSpeed.Should().Be(26);
         combat.CounterGuardDamageMultiplier(porteur).Should().Be(.95m);
         combat.CounterGuardDamageMultiplier(ally).Should().Be(1m);
 
         var restored = TacticalCombatPersistenceMapper.ToDomain(
             TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value), combat.EmotionalAffinityMatrix);
         var restoredPorteur = restored.CounterGuardPorteur!;
-        restoredPorteur.EffectiveSpeed.Should().Be(22);
+        restoredPorteur.EffectiveSpeed.Should().Be(26);
         restored.CounterGuardDamageMultiplier(restoredPorteur).Should().Be(.95m);
         restored.AdvanceToNextCombatant();
         restored.AdvanceToNextCombatant();
         restored.AdvanceToNextCombatant();
         restored.ActiveCombatantId.Should().Be(restoredPorteur.Id.Value);
-        restoredPorteur.EffectiveSpeed.Should().Be(22);
+        restoredPorteur.EffectiveSpeed.Should().Be(26);
         restored.CounterGuardDamageMultiplier(restoredPorteur).Should().Be(.95m);
         restored.AdvanceToNextCombatant();
-        restoredPorteur.EffectiveSpeed.Should().Be(20);
+        restoredPorteur.EffectiveSpeed.Should().Be(24);
         restored.CounterGuardDamageMultiplier(restoredPorteur).Should().Be(1m);
     }
 
@@ -51,13 +51,13 @@ public sealed partial class SideBattleTests
         combat.AdvanceToNextCombatant();
         combat.TryInterceptCounterGuardHit(enemy, ally, Skill("test.weapon", "Physical")).Should().NotBeNull();
         combat.RankOf(porteur).Should().Be(SideBattleRank.Middle);
-        porteur.EffectiveSpeed.Should().Be(22);
+        porteur.EffectiveSpeed.Should().Be(26);
         combat.CounterGuardDamageMultiplier(porteur).Should().Be(.95m);
         combat.AdvanceToNextCombatant();
         combat.AdvanceToNextCombatant();
         combat.MoveActiveCombatantToRank(SideBattleRank.Front);
         combat.AdvanceToNextCombatant();
-        porteur.EffectiveSpeed.Should().Be(22);
+        porteur.EffectiveSpeed.Should().Be(26);
         porteur.StatusEffects.Should().ContainSingle(effect =>
             effect.Key == TacticalCombat.CounterGuardElanEffectKey && effect.Stacks == 1);
     }

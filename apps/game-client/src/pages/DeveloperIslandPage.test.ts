@@ -179,6 +179,7 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.get('[data-talent-preset=none]').attributes('aria-pressed')).toBe('true');
     expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
 
+    expect(wrapper.get('[id="' + help.attributes('aria-controls') + '"]').text()).toContain('+10 % aux caractéristiques de base');
     const nextHelp = wrapper.get('[data-talent-help=talent-designation]');
     const nextDescription = wrapper.get(`[id="${nextHelp.attributes('aria-controls')}"]`);
     await nextHelp.trigger('click');

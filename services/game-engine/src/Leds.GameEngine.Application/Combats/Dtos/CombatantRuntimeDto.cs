@@ -37,7 +37,8 @@ public sealed record CombatantRuntimeDto(
     int Evasion = 0,
     int CriticalChanceBonusPercent = 0,
     string? Rarity = null,
-    EnemyTalentTreeDto? EnemyTalents = null)
+    EnemyTalentTreeDto? EnemyTalents = null,
+    int RarityStatBonusPercent = 0)
 {
     // Stateless pure provider; safe to share. Resolves the emotional type and
     // affinities (honours an item-driven AttackTypeOverride on the combatant).
@@ -66,6 +67,7 @@ public sealed record CombatantRuntimeDto(
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
             Rarity: combatant.Rarity,
+            RarityStatBonusPercent: combatant.RarityStatBonusPercent,
             EnemyTalents: DeveloperBossTraining.Describe(combatant) ?? DeveloperEnemyTalentTraining.Describe(combatant),
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
@@ -164,6 +166,11 @@ public sealed record CombatantAffinityModifierDto(
     int? RemainingActivations);
 
 public sealed record EnemyTalentTreeDto(int? Level, string? BranchName, int BranchRank, int BranchSize,
-    IReadOnlyList<EnemyTalentDto> Talents);
+    IReadOnlyList<EnemyTalentDto> Talents, int TalentPoints = 0, int TalentStatBonusPercent = 0)
+{
+    internal static EnemyTalentTreeDto FromProgression(CombatTalentProgression progression, string? branchName,
+        IReadOnlyList<EnemyTalentDto> talents) => new(progression.Level, branchName, progression.BranchRank,
+        progression.BranchSize, talents, progression.Points, progression.StatBonusPercent);
+}
 
 public sealed record EnemyTalentDto(string Name, string Detail, string Kind);

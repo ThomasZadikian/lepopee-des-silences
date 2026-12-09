@@ -20,7 +20,10 @@
 
 - L’initiative est une colonne fine à gauche du décor, derrière le reste de l’interface. Les portraits sont cadrés dans les silhouettes procédurales, avec le nom au-dessus et un contour doré pour l’unité active. Les unités absentes de l’initiative du moteur n’occupent pas de place dans la colonne. Sur une fenêtre assez large, le menu d’action garde la colonne libre, y compris au tour d’un allié à l’arrière.
 - Le journal de combat est en bas à droite. À côté du nom de la carte, **Menu** est fermé à l’ouverture et contient **Session**, **DevTools** (si autorisé) et **Animations**. Les commandes propres à la salle restent séparées.
-- Si le niveau est renseigné, son badge déborde du coin supérieur droit du cadre. Un boss de rareté épique porte le badge **Épique** au coin supérieur gauche ; son explication est accessible au survol ou au focus.
+- Si le niveau est renseigné, son badge déborde du coin supérieur droit du cadre. Les ennemis non communs, rares, épiques ou légendaires portent le badge de rareté au coin supérieur gauche ; son explication et le bonus appliqué sont accessibles au survol ou au focus.
+
+- Les cadres mesurés évitent de se couvrir lorsque l’espace le permet, sans déplacer ni la figurine ni sa cible. Une ligne fine relie à son unité un cadre vivant déplacé. Un ennemi K.O. garde seulement un repère compact tant que sa place n’est pas reprise. Après remplacement, sa figurine et son cadre ne reviennent pas.
+- Un renfort annoncé par le moteur affiche au centre un cartouche temporaire, sans bloquer la scène. Pour ce boss : **Le mannequin invoque un allié**. Le cartouche se ferme à la fin de l’invocation, y compris sans animations.
 
 ## Ouvrir le carnet
 

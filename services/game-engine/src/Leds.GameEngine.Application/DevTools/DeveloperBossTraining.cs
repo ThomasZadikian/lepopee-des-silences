@@ -16,20 +16,25 @@ internal static class DeveloperBossTraining
     private static readonly CombatantSkill Rotation = Attack(TacticalCombat.TrainingBossRotation, "Rotation mortelle",
         21, mana: 20, cooldown: 4, shape: TacticalAreaShape.Cross, visual: "claw");
 
-    internal static Combatant CreateBoss() => Combatant.CreateEnemy(
-        TacticalCombat.TrainingBossSource, "Grand mannequin d’entraînement", "Bruiser", maxVitality: 250,
-        skills: [Attack("skill.training.boss.strike", "Frappe de bois massive", 20), Sweep, Rotation],
-        startingGuard: 10, attackPower: 25, defense: 25, magicAttack: 35, magicDefense: 35,
-        speed: 10, focus: 5, mana: 150, movement: 5, naturalEmotionalType: EmotionalType.Effroi,
-        sourceDefinitionKey: TacticalCombat.TrainingBossDefinition, rarity: "Epic");
+    internal static Combatant CreateBoss(CombatTalentProgression? authored = null)
+    {
+        var progression = authored ?? new(5, 5, true);
+        var skills = new List<CombatantSkill> { Attack("skill.training.boss.strike", "Frappe de bois massive", 20) };
+        if (progression.BranchRank >= 2) skills.Add(Sweep);
+        skills.Add(Rotation);
+        return Combatant.CreateEnemy(
+            TacticalCombat.TrainingBossSourceFor(progression), "Grand mannequin d’entraînement", "Bruiser", maxVitality: 250,
+            skills: skills, startingGuard: 10, attackPower: 25, defense: 25, magicAttack: 35, magicDefense: 35,
+            speed: 10, focus: 5, mana: 150, movement: 5, naturalEmotionalType: EmotionalType.Effroi,
+            sourceDefinitionKey: TacticalCombat.TrainingBossDefinition, rarity: "Epic", talents: progression);
+    }
 
     internal static Combatant CreateCompanion(string suffix) =>
         DeveloperEnemyTalentTraining.Create(new DeveloperEnemyTalentTraining.Build("dummy-1", null, 1),
             "Mannequin d’entraînement " + suffix, maxVitality: 55);
 
-    internal static EnemyTalentTreeDto? Describe(Combatant enemy) => TacticalCombat.IsTrainingBoss(enemy)
-        ? new(null, "Aura menaçante", 5, 5,
-        [
+    private static readonly EnemyTalentDto[] TalentNodes =
+    [
             new("Aura menaçante", "+10 % aux attributs de combat des autres mannequins tant que le boss est debout.", "Innate"),
             new("Montée en force", "Après une attaque : avance d’un rang, +2 % aux Attaques et −2 % aux Défenses. Cumulable.", "Branch"),
             new("Balayage de bois", "Depuis l’avant, frappe le rang de sa cible et revient à l’arrière. Annule les cumuls de Montée en force.", "Branch"),
@@ -37,7 +42,15 @@ internal static class DeveloperBossTraining
             new("Bouclier forcé", "À l’arrière, saisit un mannequin pour encaisser le coup à sa place. Celui-ci subit 150 % des dégâts du coup.", "Branch"),
             new("Faiblesse", "À l’avant, un coup lui retirant plus de 25 % de ses PV max le repousse à l’arrière. Il subit +15 % de dégâts et passe ses deux tours suivants. Ses alliés infligent +5 % de dégâts.", "Branch"),
             new("Terreur", "L’aura augmente de 4 % les dégâts subis par tous les héros.", "Final"),
-        ]) : null;
+    ];
+
+    internal static EnemyTalentTreeDto? Describe(Combatant enemy)
+    {
+        if (TacticalCombat.TrainingBossProgressionOf(enemy) is not { } progression) return null;
+        var talents = TalentNodes.Take(1 + progression.BranchRank).ToList();
+        if (progression.FinalUnlocked) talents.Add(TalentNodes[^1]);
+        return EnemyTalentTreeDto.FromProgression(progression, "Aura menaçante", talents);
+    }
 
     internal static TacticalCombatEventDto? Opening(TacticalCombat combat) => combat.TrainingBoss is { } boss
         ? TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, EntranceKey, "Entrée du Grand mannequin",

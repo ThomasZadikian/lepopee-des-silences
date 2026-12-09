@@ -64,6 +64,8 @@ export type EnemyTalentTreeDto = {
   branchName: string | null;
   branchRank: number;
   branchSize: number;
+  talentPoints?: number;
+  talentStatBonusPercent?: number;
   talents: { name: string; detail: string; kind: 'Innate' | 'Branch' | 'Final' }[];
 };
 
@@ -77,6 +79,7 @@ export type CombatantRuntimeDto = {
   archetype: string;
   /** Rarity of the actual Catalog enemy, not the risk or encounter tier. */
   rarity?: string | null;
+  rarityStatBonusPercent?: number;
   maxVitality: number;
   currentVitality: number;
   guard: number;
@@ -198,6 +201,8 @@ export type TacticalCombatantRuntimeDto = {
   combatant: CombatantRuntimeDto;
   /** Talent progression, independent of formation rank and rarity. */
   level?: number | null;
+  talentPoints?: number;
+  talentStatBonusPercent?: number;
   rank: SideCombatRank;
   slot: number;
   hasActed: boolean;

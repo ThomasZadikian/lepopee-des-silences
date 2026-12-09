@@ -90,7 +90,7 @@ public sealed partial class SideBattleTests
         var holder = reloaded.CounterGuardPorteur!;
         reloaded.AdvanceToNextCombatant();
         reloaded.AdvanceToNextCombatant();
-        holder.CurrentVitality.Should().Be(58); // 22 physical + 20 other
+        holder.CurrentVitality.Should().Be(holder.MaxVitality - 42); // 22 physical + 20 other
     }
 
     [Fact]

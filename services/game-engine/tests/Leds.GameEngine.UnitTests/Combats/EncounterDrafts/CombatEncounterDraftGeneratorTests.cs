@@ -190,14 +190,19 @@ public sealed class CombatEncounterDraftGeneratorTests
         var enemy = roster.Enemies.Single();
         var ordinary = factory.BuildRoster(CombatId.New(),
             draft with { Enemies = [draft.Enemies.Single() with { Rarity = null }] }).Enemies.Single();
-        enemy.MaxVitality.Should().Be(ordinary.MaxVitality);
-        enemy.EffectiveAttackPower.Should().Be(ordinary.EffectiveAttackPower);
-        enemy.EffectiveSpeed.Should().Be(ordinary.EffectiveSpeed);
+        var expectedPercent = rarity == "Rare" ? 25 : 0;
+        int Boosted(int value) => (int)Math.Round(value * (1m + expectedPercent / 100m), MidpointRounding.AwayFromZero);
+        enemy.MaxVitality.Should().Be(Boosted(ordinary.MaxVitality));
+        enemy.EffectiveAttackPower.Should().Be(Boosted(ordinary.EffectiveAttackPower));
+        enemy.EffectiveSpeed.Should().Be(Boosted(ordinary.EffectiveSpeed));
 
         var stored = CombatPersistenceMapper.ToEntity(enemy, Guid.NewGuid());
         stored.Rarity.Should().Be(rarity);
         var reloaded = CombatPersistenceMapper.ToDomain(stored);
-        CombatantRuntimeDto.FromDomain(reloaded, 0, TestEmotionalAffinityMatrix.Create()).Rarity.Should().Be(rarity);
+        var dto = CombatantRuntimeDto.FromDomain(reloaded, 0, TestEmotionalAffinityMatrix.Create());
+        dto.Rarity.Should().Be(rarity);
+        dto.RarityStatBonusPercent.Should().Be(expectedPercent);
+        dto.MaxVitality.Should().Be(enemy.MaxVitality);
     }
 
     [Fact]

@@ -100,6 +100,26 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(settleEvent(summoned, quake, after).fighters.find(fighter => fighter.id === 'reinforcement')?.hp).toBe(8);
   });
 
+  it('keeps the summon announcement visible through the spawn, even with motion disabled', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.enemies[0]!.combatant.sourceDefinitionKey = 'developer.enemy.grand-mannequin';
+    before.enemies[1] = unit('e2', 'Enemy', 'front', 1, 0);
+    const after = { ...before, enemies: [...before.enemies, unit('reinforcement', 'Enemy', 'front', 1)] };
+    store.setCombat(before);
+    const live = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    store.playOpening([event({ targetId: 'reinforcement', spawnedId: 'reinforcement', automatic: true })], after);
+    await nextTick();
+    expect(live.summonCue.value).toBe('Le mannequin invoque un allié');
+    expect(live.battle.value.fighters.some(f => f.id === 'reinforcement')).toBe(false);
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(live.battle.value.fighters.some(f => f.id === 'reinforcement')).toBe(true);
+    expect(live.summonCue.value).toBe('Le mannequin invoque un allié');
+    await vi.runAllTimersAsync();
+    expect(live.summonCue.value).toBeNull();
+  });
+
   it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {
     const snapshot = state();
     snapshot.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };

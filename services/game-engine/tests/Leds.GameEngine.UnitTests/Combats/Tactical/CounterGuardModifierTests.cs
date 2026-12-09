@@ -57,8 +57,8 @@ public sealed partial class SideBattleTests
         var focused = await Replay(true);
         var normalHit = ModifierImpact(normal.Response.Events, strike.Key, porteur.Id.Value);
         var focusedHit = ModifierImpact(focused.Response.Events, strike.Key, porteur.Id.Value);
-        normalHit.GuardAbsorbed.Should().Be(27);
-        focusedHit.GuardAbsorbed.Should().Be(27);
+        normalHit.GuardAbsorbed.Should().Be(porteur.Guard);
+        focusedHit.GuardAbsorbed.Should().Be(porteur.Guard);
         ModifierTotal(normalHit).Should().BeGreaterThan(50);
         ModifierTotal(focusedHit).Should().Be(ScaleModifierForTest(ModifierTotal(normalHit), .95m));
         focusedHit.VitalityDelta.Should().BeLessThan(normalHit.VitalityDelta);

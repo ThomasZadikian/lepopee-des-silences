@@ -874,6 +874,12 @@ public sealed partial class TacticalCombat : ICombatContext
             CounterGuardUpgrades = counterGuardTalents,
         };
         combat.GrantPorteurCombatTalentSkills();
+        if (combat.PorteurTalentProgression.StatBonusPercent > 0
+            && combat.CounterGuardPorteur is { } porteur)
+        {
+            porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
+            combat.RebuildInitiativeOrder();
+        }
         combat.BeginActiveActivation();
         return combat;
     }

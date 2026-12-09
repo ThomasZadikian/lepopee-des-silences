@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Microsoft.Extensions.Logging.Abstractions;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Tactical;
@@ -9,6 +10,7 @@ using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.SharedBuildingBlocks.Time;
 using Moq;
 
@@ -82,6 +84,30 @@ public sealed class DeveloperCombatTrainingTests
         combat.CounterGuardPorteur!.Skills.Select(skill => skill.Key).Should().BeEquivalentTo(
             ["skill.basic.strike", "skill.basic.guard", technique, TacticalCombat.FrenzySkillKey]);
         combat.CounterGuardUnavailableReason(combat.CounterGuardPorteur.Id.Value).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("melee", 1, 100, 12, 6, 8)]
+    [InlineData("talent-interposition", 2, 110, 13, 7, 9)]
+    [InlineData("talent-frenesie-rafale", 7, 160, 19, 10, 13)]
+    public void OnlyTheHeroWithUnlockedTalentsReceivesTheAdditiveCombatStatBonus(
+        string scenario, int level, int vitality, int attack, int defense, int mana)
+    {
+        var run = DeveloperCombatTraining.Create(PlayerId, "Compte d’essai", OwnedPorteur(), scenario, Now);
+        var combat = run.RequireActiveTacticalCombat();
+        var porteur = combat.CounterGuardPorteur!;
+        var units = TacticalCombatRuntimeDto.FromDomain(combat).Allies;
+        var active = units.Single(unit => unit.Combatant.Id == porteur.Id.Value);
+        (active.Level, active.TalentPoints, active.TalentStatBonusPercent).Should().Be((level, level - 1, (level - 1) * 10));
+        units.Where(unit => unit != active).Should().OnlyContain(unit => unit.Level == 1 && unit.TalentStatBonusPercent == 0);
+        (porteur.MaxVitality, porteur.CurrentVitality, porteur.EffectiveAttackPower, porteur.EffectiveDefense, porteur.MaxMana)
+            .Should().Be((vitality, vitality, attack, defense, mana));
+        porteur.ApplyVitalityDamage(19);
+        porteur.SpendMana(3);
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat()
+            .CounterGuardPorteur!;
+        (reloaded.MaxVitality, reloaded.CurrentVitality, reloaded.EffectiveAttackPower, reloaded.MaxMana, reloaded.Mana)
+            .Should().Be((vitality, vitality - 19, attack, mana, mana - 3));
     }
 
     [Theory]

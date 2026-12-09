@@ -1,3 +1,4 @@
+using System.Numerics;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Common;
 
@@ -159,6 +160,26 @@ public sealed partial class TacticalCombat
         && !ally.IsDefeated && RankOf(ally) < SideBattleRank.Back
             ? ChangeFormationRank(ally, RankOf(ally) + 1)
             : null;
+
+    private static readonly CounterGuardTalents[] PorteurBranches =
+    [
+        CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike
+            | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap,
+        CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+            | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.Flurry,
+        CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection
+            | CounterGuardTalents.SteadfastGuard | CounterGuardTalents.LastBastion,
+    ];
+
+    public CombatTalentProgression PorteurTalentProgression
+    {
+        get
+        {
+            const int size = 5;
+            var rank = PorteurBranches.Max(branch => BitOperations.PopCount((uint)(CounterGuardUpgrades & branch)));
+            return new(size, rank, rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy));
+        }
+    }
 
     /// <summary>The playable Porteur, not just any ally with a guard role or similar name.</summary>
     public Combatant? CounterGuardPorteur => Protagonist is { } protagonist &&

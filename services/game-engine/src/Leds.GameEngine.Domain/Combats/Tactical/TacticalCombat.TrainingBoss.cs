@@ -5,7 +5,9 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 public sealed partial class TacticalCombat
 {
     public const string TrainingBossDefinition = "developer.enemy.grand-mannequin";
-    public const string TrainingBossSource = TrainingBossDefinition + ".v1";
+    private const string TrainingBossLegacySource = TrainingBossDefinition + ".v1";
+    private const string TrainingBossSourcePrefix = TrainingBossDefinition + ".v2.";
+    private const int TrainingBossMaxBranchSize = 5;
     public const string TrainingBossRotation = "skill.training.boss.rotation";
     public const string TrainingBossAura = "training.boss.aura";
     public const string TrainingBossTerror = "training.boss.terror";
@@ -21,16 +23,42 @@ public sealed partial class TacticalCombat
     private const int EnemyLimit = 3;
 
     public Combatant? TrainingBoss => _enemies.FirstOrDefault(IsTrainingBoss);
-    public static bool IsTrainingBoss(Combatant unit) => unit.SourceKey == TrainingBossSource
-        && unit.Side == CombatantSide.Enemy;
+    public static bool IsTrainingBoss(Combatant unit) => TrainingBossProgressionOf(unit).HasValue;
+
+    public static string TrainingBossSourceFor(CombatTalentProgression progression)
+    {
+        if (progression.BranchSize > TrainingBossMaxBranchSize) throw new ArgumentOutOfRangeException(nameof(progression));
+        return FormattableString.Invariant(
+            $"{TrainingBossSourcePrefix}{progression.BranchSize}.{progression.BranchRank}.{(progression.FinalUnlocked ? 1 : 0)}");
+    }
+
+    public static CombatTalentProgression? TrainingBossProgressionOf(Combatant unit)
+    {
+        if (unit.Side != CombatantSide.Enemy || unit.SourceDefinitionKey != TrainingBossDefinition) return null;
+        if (unit.SourceKey == TrainingBossLegacySource) return new(TrainingBossMaxBranchSize, TrainingBossMaxBranchSize, true);
+        if (!unit.SourceKey.StartsWith(TrainingBossSourcePrefix, StringComparison.Ordinal)) return null;
+        var parts = unit.SourceKey.AsSpan(TrainingBossSourcePrefix.Length);
+        // The authored branch has at most five entries, with a binary flag for
+        // its final talent. The encoded actual build survives scenario reloads.
+        if (parts.Length != 5 || parts[1] != '.' || parts[3] != '.' || parts[4] is not ('0' or '1')) return null;
+        var size = parts[0] - '0';
+        var rank = parts[2] - '0';
+        var final = parts[4] == '1';
+        return size is >= 0 and <= TrainingBossMaxBranchSize && rank >= 0 && rank <= size
+            && (!final || (size > 0 && rank == size)) ? new(size, rank, final) : null;
+    }
+
+    public static bool HasTrainingBossTalent(Combatant unit, int rank) =>
+        (TrainingBossProgressionOf(unit)?.BranchRank ?? 0) >= rank;
 
     public void InitializeTrainingBossAura()
     {
         if (TrainingBoss is not { IsDefeated: false } boss) return;
         foreach (var ally in _enemies.Where(ally => ally != boss))
             ApplyTrainingBossEffect(boss, ally, TrainingBossAura, "Aura menaçante", 10);
-        foreach (var hero in _allies)
-            ApplyTrainingBossEffect(boss, hero, TrainingBossTerror, "Terreur", 4);
+        if (TrainingBossProgressionOf(boss) is { FinalUnlocked: true })
+            foreach (var hero in _allies)
+                ApplyTrainingBossEffect(boss, hero, TrainingBossTerror, "Terreur", 4);
         RebuildInitiativeOrder();
     }
 
@@ -47,7 +75,7 @@ public sealed partial class TacticalCombat
 
     public CounterGuardRankChange? AdvanceTrainingBoss()
     {
-        if (TrainingBoss is not { IsDefeated: false } boss || RankOf(boss) == SideBattleRank.Front)
+        if (TrainingBoss is not { IsDefeated: false } boss || !HasTrainingBossTalent(boss, 1) || RankOf(boss) == SideBattleRank.Front)
             return null;
         var amount = (boss.StatusEffects.FirstOrDefault(effect => effect.Key == AdvanceAttack)?.Magnitude ?? 0) + 2;
         ApplyTrainingBossEffect(boss, boss, AdvanceAttack, "Montée : attaque physique", amount, CombatStat.AttackPower, true);
@@ -67,7 +95,7 @@ public sealed partial class TacticalCombat
 
     public CounterGuardRankChange? TryWeakenTrainingBoss(Combatant target, int vitalityDamage)
     {
-        if (!IsTrainingBoss(target) || target.IsDefeated || RankOf(target) != SideBattleRank.Front
+        if (!HasTrainingBossTalent(target, 5) || target.IsDefeated || RankOf(target) != SideBattleRank.Front
             || vitalityDamage * 4 <= target.MaxVitality) return null;
         // Status ticks run at activation start. Expire at the third start, after two skipped turns.
         ApplyTrainingBossEffect(target, target, TrainingBossWeakness, "Faiblesse", 15,
@@ -78,7 +106,7 @@ public sealed partial class TacticalCombat
     }
 
     public Combatant? TrainingBossShieldFor(Combatant target) =>
-        IsTrainingBoss(target) && !target.IsDefeated && RankOf(target) == SideBattleRank.Back
+        HasTrainingBossTalent(target, 4) && !target.IsDefeated && RankOf(target) == SideBattleRank.Back
             ? _enemies.Where(ally => ally != target && !ally.IsDefeated)
                 .OrderBy(ally => RankOf(ally)).ThenBy(ally => PositionOf(ally.Id.Value).Slot).FirstOrDefault()
             : null;

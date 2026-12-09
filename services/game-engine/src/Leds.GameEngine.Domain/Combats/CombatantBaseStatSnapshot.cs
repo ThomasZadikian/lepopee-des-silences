@@ -122,6 +122,14 @@ public sealed class CombatantBaseStatSnapshot
             movement);
     }
 
+    internal CombatantBaseStatSnapshot WithStartingStatBonus(int percent)
+    {
+        int Scale(int value) => CombatTalentProgression.Scale(value, percent);
+        return new CombatantBaseStatSnapshot(Id, Scale(MaxVitality), Scale(AttackPower), Scale(Defense),
+            Scale(StartingGuard), Scale(Speed), Scale(Initiative), Scale(Focus), Scale(Mana),
+            Math.Min(5, Scale(Charge)), CreatedAtUtc, Scale(MagicAttack), Scale(MagicDefense), Scale(Movement));
+    }
+
     public static CombatantBaseStatSnapshot Rehydrate(
         Guid id,
         int maxVitality,

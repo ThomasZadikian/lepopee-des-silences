@@ -44,6 +44,7 @@ internal static class DeveloperEnemyTalentTraining
     {
         public int Rank => Math.Clamp(Level - 1, 0, MaxRank);
         public bool Final => Level == 7;
+        public CombatTalentProgression Progression => new(MaxRank, Rank, Final);
     }
 
     private static EnemyTalentDto Node(string name, string detail) => new(name, detail, "Branch");
@@ -69,12 +70,12 @@ internal static class DeveloperEnemyTalentTraining
         if (enemy.Side != CombatantSide.Enemy || enemy.SourceDefinitionKey != DefinitionKey
             || !enemy.SourceKey.StartsWith(SourcePrefix, StringComparison.Ordinal)
             || Parse(enemy.SourceKey[SourcePrefix.Length..]) is not { } build) return null;
-        if (build.Branch is not { } code) return new(build.Level, null, 0, MaxRank, [Innate]);
+        if (build.Branch is not { } code) return EnemyTalentTreeDto.FromProgression(build.Progression, null, [Innate]);
         var branch = Branches[code];
         var talents = new List<EnemyTalentDto> { Innate };
         talents.AddRange(branch.Talents.Take(build.Rank));
         if (build.Final) talents.Add(FinalTalent(code));
-        return new(build.Level, branch.Name, build.Rank, MaxRank, talents);
+        return EnemyTalentTreeDto.FromProgression(build.Progression, branch.Name, talents);
     }
 
     public static Combatant Create(Build build, string displayName = "Mannequin d’essai", int maxVitality = 180)
@@ -110,7 +111,7 @@ internal static class DeveloperEnemyTalentTraining
                 shape: TacticalAreaShape.Cross, ultimate: true, preferCoverage: true));
         return Combatant.CreateEnemy(SourcePrefix + build.Scenario, displayName, "Guard",
             maxVitality: maxVitality, skills: skills, attackPower: 5, defense: 2, speed: 16,
-            magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: "Common");
+            magicAttack: 5, mana: 8, sourceDefinitionKey: DefinitionKey, rarity: "Common", talents: build.Progression);
     }
 
     private static SkillStatusEffectSpec Stat(string key, string name, int magnitude, CombatStat stat, bool self = false) =>

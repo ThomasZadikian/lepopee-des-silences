@@ -49,7 +49,7 @@ public sealed partial class SideBattleTests
         response.Combat.Allies.Single().SkillCooldowns[flurry.Key].Should().Be(1);
         fight.RemainingCooldown(porteur.Id.Value, flurry.Key).Should().Be(1);
         enemy.CurrentVitality.Should().Be(215);
-        porteur.EffectiveSpeed.Should().Be(102);
+        porteur.EffectiveSpeed.Should().Be(112);
     }
 
     [Fact]
@@ -87,24 +87,24 @@ public sealed partial class SideBattleTests
         restored.AdvanceToNextCombatant();
         restored.ActiveCombatantId.Should().Be(holder.Id.Value);
         restored.RemainingCooldown(holder.Id.Value, flurry.Key).Should().Be(1);
-        holder.EffectiveSpeed.Should().Be(102);
+        holder.EffectiveSpeed.Should().Be(112);
         TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1.02m);
 
         restored.AdvanceToNextCombatant();
         restored.AdvanceToNextCombatant();
         restored.RemainingCooldown(holder.Id.Value, flurry.Key).Should().Be(0);
-        holder.EffectiveSpeed.Should().Be(102, "its second future activation has not ended yet");
+        holder.EffectiveSpeed.Should().Be(112, "its second future activation has not ended yet");
         restored.ApplyFlurryMomentum(holder);
         restored.ApplyFlurryMomentum(holder);
         holder.StatusEffects.Should().ContainSingle(effect => effect.Key == TacticalCombat.FlurryEffectKey && effect.Stacks == 3);
-        holder.EffectiveSpeed.Should().Be(106);
+        holder.EffectiveSpeed.Should().Be(117);
         TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1.06m);
         var clock = restored.StatusClockFor(holder.Id.Value);
         while (restored.StatusClockFor(holder.Id.Value) < clock + 2 * CombatTime.TicksPerTurn)
             restored.AdvanceToNextCombatant();
-        holder.EffectiveSpeed.Should().Be(106);
+        holder.EffectiveSpeed.Should().Be(117);
         restored.AdvanceToNextCombatant();
-        holder.EffectiveSpeed.Should().Be(100);
+        holder.EffectiveSpeed.Should().Be(110);
         TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1m);
     }
 

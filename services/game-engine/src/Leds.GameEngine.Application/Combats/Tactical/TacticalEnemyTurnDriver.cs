@@ -229,7 +229,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 .ThenBy(unit => combat.PositionOf(unit.Id.Value).Slot).ToArray();
             var plans = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill))
                 .Where(skill => skill.Key == DeveloperBossTraining.Sweep.Key ? rank == SideBattleRank.Front
-                    : rank != SideBattleRank.Front)
+                    : rank != SideBattleRank.Front || !TacticalCombat.HasTrainingBossTalent(actor, 2))
                 .Select(skill => priorities
                     .Where(unit => skill.Key != TacticalCombat.TrainingBossRotation || combat.RankOf(unit) == SideBattleRank.Middle)
                     .Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(plan => plan is not null))

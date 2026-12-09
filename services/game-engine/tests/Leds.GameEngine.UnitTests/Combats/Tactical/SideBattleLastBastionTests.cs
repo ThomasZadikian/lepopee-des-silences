@@ -32,13 +32,13 @@ public sealed partial class SideBattleTests
         cast.Visual.Should().Be("guard");
         var impact = cast.Impacts.Should().ContainSingle().Which;
         impact.CombatantId.Should().Be(porteur.Id.Value);
-        impact.MaxVitalityBefore.Should().Be(100);
-        impact.MaxVitalityAfter.Should().Be(125);
-        impact.VitalityDelta.Should().Be(-25);
+        impact.MaxVitalityBefore.Should().Be(110);
+        impact.MaxVitalityAfter.Should().Be(138);
+        impact.VitalityDelta.Should().Be(-28);
         impact.VitalityCapacityOnly.Should().BeTrue();
-        porteur.CurrentVitality.Should().Be(115);
-        porteur.EffectiveDefense.Should().Be(25);
-        porteur.EffectiveMagicDefense.Should().Be(20);
+        porteur.CurrentVitality.Should().Be(128);
+        porteur.EffectiveDefense.Should().Be(28);
+        porteur.EffectiveMagicDefense.Should().Be(23);
         porteur.Charge.Should().Be(0);
         combat.CounterGuardDamageMultiplier(porteur).Should().Be(.80m);
         var status = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().Combatant.StatusEffects
@@ -55,19 +55,19 @@ public sealed partial class SideBattleTests
         combat.AdvanceToNextCombatant();
         combat.AdvanceToNextCombatant();
         combat.ApplyLastBastion(porteur);
-        porteur.CurrentVitality.Should().Be(121, "renewal changes the expiry, not the current health");
+        porteur.CurrentVitality.Should().Be(134, "renewal changes the expiry, not the current health");
         porteur.StatusEffects.Should().ContainSingle(effect => effect.Key == Combatant.LastBastionStatusKey);
         var initialClock = combat.StatusClockFor(porteur.Id.Value);
 
         var serialized = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
         var restored = TacticalCombatPersistenceMapper.ToDomain(serialized, combat.EmotionalAffinityMatrix);
         var restoredPorteur = restored.CounterGuardPorteur!;
-        restoredPorteur.BaseMaxVitality.Should().Be(100);
-        restoredPorteur.MaxVitality.Should().Be(125);
-        restoredPorteur.CurrentVitality.Should().Be(121);
-        restoredPorteur.RuntimeState.CurrentVitality.Should().Be(121);
-        restoredPorteur.EffectiveDefense.Should().Be(25);
-        restoredPorteur.EffectiveMagicDefense.Should().Be(20);
+        restoredPorteur.BaseMaxVitality.Should().Be(110);
+        restoredPorteur.MaxVitality.Should().Be(138);
+        restoredPorteur.CurrentVitality.Should().Be(134);
+        restoredPorteur.RuntimeState.CurrentVitality.Should().Be(134);
+        restoredPorteur.EffectiveDefense.Should().Be(28);
+        restoredPorteur.EffectiveMagicDefense.Should().Be(23);
         while (restored.StatusClockFor(porteur.Id.Value) < initialClock + 5 * CombatTime.TicksPerTurn)
             restored.AdvanceToNextCombatant();
 
@@ -77,15 +77,15 @@ public sealed partial class SideBattleTests
 
         restored.ActiveCombatantId.Should().Be(enemy.Id.Value);
         restoredPorteur.HasLastBastion.Should().BeFalse();
-        restoredPorteur.CurrentVitality.Should().Be(100);
-        restoredPorteur.RuntimeState.CurrentVitality.Should().Be(100);
-        restoredPorteur.EffectiveDefense.Should().Be(20);
-        restoredPorteur.EffectiveMagicDefense.Should().Be(16);
+        restoredPorteur.CurrentVitality.Should().Be(110);
+        restoredPorteur.RuntimeState.CurrentVitality.Should().Be(110);
+        restoredPorteur.EffectiveDefense.Should().Be(22);
+        restoredPorteur.EffectiveMagicDefense.Should().Be(18);
         restored.CounterGuardDamageMultiplier(restoredPorteur).Should().Be(1m);
         var impact = TacticalImpactRecorder.BuildTickEvents(restored).Single().Impacts.Single();
-        impact.MaxVitalityBefore.Should().Be(125);
-        impact.MaxVitalityAfter.Should().Be(100);
-        impact.VitalityDelta.Should().Be(21);
+        impact.MaxVitalityBefore.Should().Be(138);
+        impact.MaxVitalityAfter.Should().Be(110);
+        impact.VitalityDelta.Should().Be(24);
         impact.VitalityCapacityOnly.Should().BeTrue();
     }
 
@@ -100,11 +100,11 @@ public sealed partial class SideBattleTests
             tickInterval: CombatTime.TicksPerTurn, sourceCombatantId: enemy.Id.Value));
         combat.AdvanceToNextCombatant();
         combat.AdvanceToNextCombatant();
-        porteur.CurrentVitality.Should().Be(101, "the periodic impact receives 20% reduction");
+        porteur.CurrentVitality.Should().Be(114, "the periodic impact receives 20% reduction");
         porteur.ApplyVitalityDamage(porteur.CurrentVitality);
         combat.OnCombatantDefeated(porteur.Id.Value);
         porteur.HasLastBastion.Should().BeFalse();
-        porteur.MaxVitality.Should().Be(100);
+        porteur.MaxVitality.Should().Be(110);
     }
 
     private static (Combatant Porteur, Combatant Enemy, TacticalCombat Combat, Run Run) LastBastionFight()

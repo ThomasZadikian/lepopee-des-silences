@@ -63,6 +63,7 @@ public sealed partial class CombatSkillEffectResolver
         List<TacticalCombatEventDto> events, List<CombatLogEntryDto> log)
     {
         AppendTrainingBossMotion(battle, boss, battle.ReboundTrainingBoss, events, "back-jump");
+        if (!TacticalCombat.HasTrainingBossTalent(boss, 3)) return;
         var fighters = Observed(battle);
         var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: battle);
         foreach (var unit in fighters.Where(unit => !unit.IsDefeated))
@@ -87,19 +88,28 @@ public sealed partial class CombatSkillEffectResolver
         if (origin != SideBattleRank.Back)
             AppendTrainingBossMotion(battle, boss, () => battle.MoveTrainingBoss(SideBattleRank.Back), events, "back-jump");
         while (battle.RankOf(boss) > SideBattleRank.Front)
-            AppendTrainingBossMotion(battle, boss, battle.AdvanceTrainingBoss, events);
-        var prey = TacticalEnemyAi.ChooseTarget(battle, boss.Id.Value);
-        if (prey is null) return;
-        var victims = SideBattleTargeting.ResolveTargets(battle, boss, DeveloperBossTraining.Sweep, prey.Id.Value);
-        var fighters = Observed(battle);
-        var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: battle);
-        var sweepLog = new List<CombatLogEntryDto>();
-        ResolveDamage(battle, boss, DeveloperBossTraining.Sweep, victims, sweepLog, [], allowCounterGuard: false, out _);
-        events.Add(TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, DeveloperBossTraining.Sweep.Key,
-            "Balayage de bois · Dernière marche", prey.Id.Value,
-            TacticalImpactRecorder.Diff(before, fighters, sweepLog, battle), visual: "hammer") with { Automatic = true });
-        log.AddRange(sweepLog);
-        if (!boss.IsDefeated) AppendTrainingBossRebound(battle, boss, events, log);
+        {
+            var next = battle.RankOf(boss) - 1;
+            AppendTrainingBossMotion(battle, boss, TacticalCombat.HasTrainingBossTalent(boss, 1)
+                ? battle.AdvanceTrainingBoss : () => battle.MoveTrainingBoss(next), events);
+        }
+        if (TacticalCombat.HasTrainingBossTalent(boss, 2))
+        {
+            var prey = TacticalEnemyAi.ChooseTarget(battle, boss.Id.Value);
+            if (prey is null) return;
+            var victims = SideBattleTargeting.ResolveTargets(battle, boss, DeveloperBossTraining.Sweep, prey.Id.Value);
+            var fighters = Observed(battle);
+            var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: battle);
+            var sweepLog = new List<CombatLogEntryDto>();
+            ResolveDamage(battle, boss, DeveloperBossTraining.Sweep, victims, sweepLog, [], allowCounterGuard: false, out _);
+            events.Add(TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, DeveloperBossTraining.Sweep.Key,
+                "Balayage de bois · Dernière marche", prey.Id.Value,
+                TacticalImpactRecorder.Diff(before, fighters, sweepLog, battle), visual: "hammer") with { Automatic = true });
+            log.AddRange(sweepLog);
+            if (!boss.IsDefeated) AppendTrainingBossRebound(battle, boss, events, log);
+        }
+        else
+            AppendTrainingBossMotion(battle, boss, () => battle.MoveTrainingBoss(SideBattleRank.Back), events, "back-jump");
         if (!boss.IsDefeated && battle.HasLivingAllies) TrySummon();
 
         void TrySummon()

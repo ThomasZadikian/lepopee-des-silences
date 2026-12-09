@@ -83,6 +83,9 @@ describe('EnemyBattleDossier', () => {
   it('describes the exact level, branch and unlocked talents supplied by the engine', async () => {
     const dto = enemy();
     const innate = { name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique innée.' } as const;
+    dto.combatant.rarity = 'Rare';
+    dto.combatant.rarityStatBonusPercent = 25;
+    dto.talentStatBonusPercent = 10;
     dto.combatant.enemyTalents = { level: 2, branchName: 'Déni', branchRank: 1, branchSize: 5,
       talents: [innate, { name: 'Arc-bouté', kind: 'Branch', detail: 'Donne 6 points de garde.' }] };
     const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
@@ -90,6 +93,10 @@ describe('EnemyBattleDossier', () => {
     expect(view.get('.dossier-talents').text()).toContain('Branche : Déni');
     expect(view.get('.dossier-talents').text()).toContain('1/5 talents');
     expect(view.get('.dossier-talents').text()).toContain('Donne 6 points de garde.');
+    expect(view.get('.dossier-talents').text()).toContain('Talents : +10 % aux caractéristiques de base');
+    expect(view.get('.dossier-talents li:nth-child(2)').text()).toContain('Ce point de talent ajoute +10 %');
+    expect(view.get('.dossier-talents li:first-child').text()).not.toContain('+10 %');
+    expect(view.text()).toContain('Rareté : +25 %');
     expect(view.get('.dossier-talents').text()).not.toContain('Sursaut mécanique');
 
     await view.setProps({ enemy: { ...dto, combatant: { ...dto.combatant,
@@ -125,7 +132,7 @@ describe('EnemyBattleDossier', () => {
     expect(view.text()).toContain('Aucune technique renseignée.');
 
     await view.setProps({ enemy: { ...dto, combatant: { ...dto.combatant, rarity: 'Uncommon' } } as TacticalCombatantRuntimeDto, rarity: null });
-    expect(view.get('[data-rarity="uncommon"]').text()).toBe('Peu commun');
+    expect(view.get('[data-rarity="uncommon"]').text()).toBe('Non commun');
   });
 
   it('contains click and keyboard interactions without dispatching a battle action', async () => {

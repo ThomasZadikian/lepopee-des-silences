@@ -148,7 +148,7 @@ async function toggleDetail(id: DetailId) {
         </div>
         <span class="root-title">Contre-garde</span>
         <span class="root-kind">Protection réactive · Sort inné</span>
-        <p v-show="openDetail === 'root'" :id="detailId('root')" class="node-detail root-detail">{{ innateDetail }}</p>
+        <p v-show="openDetail === 'root'" :id="detailId('root')" class="node-detail root-detail">{{ innateDetail }} Ce talent inné est gratuit et n’ajoute pas de bonus de caractéristiques.</p>
       </div>
       <div v-for="(row, index) in rows" :key="index" class="constellation" :class="{ 'constellation-next': index > 0 }"
         role="group" :aria-label="`Talents de la ligne ${index + 1}`">
@@ -168,7 +168,7 @@ async function toggleDetail(id: DetailId) {
           <button type="button" class="node-help" :aria-label="`Description : ${talent.name}`"
             :aria-controls="detailId(talent.id)" :aria-expanded="openDetail === talent.id" :data-talent-help="talent.id"
             @click="toggleDetail(talent.id)">?</button>
-          <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }}</p>
+          <p v-show="openDetail === talent.id" :id="detailId(talent.id)" class="node-detail">{{ talent.detail }} Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
         </div>
       </div>
       <div class="capstone" role="group" aria-label="Talent final commun">
@@ -187,7 +187,7 @@ async function toggleDetail(id: DetailId) {
           <button type="button" class="node-help" :aria-label="'Description : ' + capstone.name"
             :aria-controls="detailId(capstone.id)" :aria-expanded="openDetail === capstone.id" :data-talent-help="capstone.id"
             @click="toggleDetail(capstone.id)">?</button>
-          <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }}</p>
+          <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }} Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
         </div>
       </div>
     </div>
