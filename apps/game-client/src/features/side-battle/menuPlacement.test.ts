@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn } from './menuPlacement';
+import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn } from './menuPlacement';
 
 const actor = { left: 320, right: 370, top: 355, bottom: 420 };
 const area = { left: 12, right: 980, top: 110, bottom: 670 };
@@ -20,6 +20,24 @@ describe('ancrage du menu de combat', () => {
     expect(placement.left).toBeGreaterThan(initiativeEdge);
     expect(placement.left + size.width).toBeLessThanOrEqual(area.right);
     expect(reserveInitiativeColumn({ ...area, right: 290 }, initiativeEdge, size.width).left).toBe(area.left);
+  });
+
+  it('keeps Élise’s actions near her frame instead of below Mina when both are on the left', () => {
+    const screen = { left: 95, top: 90, right: 1882, bottom: 872 };
+    const combatant = { left: 246, top: 371, right: 338, bottom: 455 };
+    const status = { left: 239, top: 265, right: 350, bottom: 368 };
+    const mina = { left: 422, top: 418, right: 524, bottom: 571 };
+    const porteur = { left: 610, top: 539, right: 747, bottom: 741 };
+    const journal = { left: 1520, top: 710, right: 1878, bottom: 870 };
+    const menuSize = { width: 206, height: 276 };
+    const anchor = actionMenuAnchor(combatant, status);
+    const previousPosition = placeActionMenu({ ...anchor, top: combatant.top }, screen, menuSize, [mina, porteur, journal], false);
+    expect(previousPosition.top).toBeGreaterThan(mina.bottom);
+    const position = placeActionMenu(anchor, screen, menuSize, [mina, porteur, journal], false, status);
+    expect(position.top).toBeLessThanOrEqual(status.bottom);
+    expect(position.top + menuSize.height).toBeGreaterThan(status.top);
+    expect(position.left).toBeGreaterThanOrEqual(screen.left);
+    expect(position.left).toBeLessThan(mina.right + 16);
   });
 
   it('tries the other side when a nearby fighter would be covered', () => {

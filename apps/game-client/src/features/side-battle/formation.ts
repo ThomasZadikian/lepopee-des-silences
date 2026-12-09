@@ -30,16 +30,35 @@ function hasWideEnemyFormation(fighters: readonly Fighter[]) {
   return enemySlots.size >= 3 && hasEnlargedEnemy(fighters);
 }
 
-function enemyFormationDepth(fighters: readonly Fighter[]) {
-  if (!hasWideEnemyFormation(fighters)) return normalEnemyDepth;
-  // Large silhouettes sharing a lane need more room, but small escorts around
-  // a boss don't need to stand at the extreme foreground and background.
-  const tallest = fighters.reduce((height, fighter) => {
-    if (fighter.side !== 'enemy') return height;
+function enemyVisualSlot(slot: number, bossSlot: number) {
+  // Reserve the central depth slot for the boss without changing the rank or
+  // reassigning slots on KO/reinforcement.
+  if (bossSlot < 0) return slot;
+  return slot === bossSlot ? 2 : slot === 2 ? bossSlot : slot;
+}
+
+function bossFormationSlot(enemies: readonly Fighter[]) {
+  const bossIndex = enemies.findIndex(isBoss);
+  return enemies[bossIndex]?.slot ?? bossIndex;
+}
+
+function enemyFormationDepths(fighters: readonly Fighter[]) {
+  if (!hasWideEnemyFormation(fighters)) return { near: normalEnemyDepth, far: normalEnemyDepth };
+  const enemies = fighters.filter(fighter => fighter.side === 'enemy');
+  const bossSlot = bossFormationSlot(enemies);
+  let foregroundHeight = 0, middleHeight = 0;
+  for (const [index, fighter] of enemies.entries()) {
+    const slot = enemyVisualSlot(fighter.slot ?? index, bossSlot);
+    if (slot !== 1 && slot !== 2) continue;
     const figure = battleFigureMetrics(fighter.figure, fighter.side);
-    return Math.max(height, figure.scale * figure.head * enemyLevelScale(fighter));
-  }, 0);
-  return Math.min(maxEnemyDepth, 4.25 + 2.15 * Math.max(0, tallest - 2.42));
+    const height = figure.scale * figure.head * enemyLevelScale(fighter);
+    if (slot === 1) foregroundHeight = Math.max(foregroundHeight, height);
+    else middleHeight = Math.max(middleHeight, height);
+  }
+  const gap = (height: number) => Math.min(maxEnemyDepth, 4.25 + 2.15 * Math.max(0, height - 2.42));
+  // Each pair needs room for the member in front of it. A tall central boss
+  // pushes its rear escort back, not the small foreground escort down-screen.
+  return { near: gap(foregroundHeight), far: gap(middleHeight) };
 }
 
 export function battleCameraFor(fighters: readonly Fighter[]) {
@@ -53,20 +72,14 @@ const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.
 
 export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) {
   const team = fighters.filter(other => other.side === fighter.side);
-  let index = fighter.slot ?? team.findIndex(other => other.id === fighter.id);
-  if (fighter.side === 'enemy') {
-    // Reserve the central depth slot for the boss, leaving the tactical rank untouched.
-    // Swap slot numbers (not units) so K.O. and reinforcement reuse keep their positions.
-    const bossIndex = team.findIndex(isBoss);
-    if (bossIndex !== -1) {
-      const bossSlot = team[bossIndex]!.slot ?? bossIndex;
-      if (index === bossSlot) index = 2;
-      else if (index === 2) index = bossSlot;
-    }
-  }
+  const index = fighter.slot ?? team.findIndex(other => other.id === fighter.id);
   const x = rankX(fighter.side, fighter.rank);
-  const enemyDepth = fighter.side === 'enemy' ? enemyFormationDepth(fighters) : normalEnemyDepth;
-  const z = fighter.side === 'enemy' ? (index === 0 ? -enemyDepth : index === 1 ? enemyDepth : 0) : 4.65 - index * 3.1;
+  let z = 4.65 - index * 3.1;
+  if (fighter.side === 'enemy') {
+    const slot = enemyVisualSlot(index, bossFormationSlot(team));
+    const { near, far } = enemyFormationDepths(fighters);
+    z = slot === 0 ? -far : slot === 1 ? near : 0;
+  }
   const { scale, head, width } = battleFigureMetrics(fighter.figure, fighter.side);
   return { x, z, scale: scale * enemyLevelScale(fighter), head, width };
 }
@@ -107,12 +120,12 @@ function projection(aspect: number, fighters: readonly Fighter[]) {
 
 export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = []) {
   const project = projection(aspect, fighters);
-  const enemyDepth = enemyFormationDepth(fighters);
+  const depth = enemyFormationDepths(fighters);
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
-    // Keep the lane endpoint next to the deepest foreground silhouette.
-    const spacing = side === 'enemy' ? enemyDepth : normalEnemyDepth;
-    return { side, rank, near: project(x, .05, Math.max(5.85, spacing + .75)), far: project(x, .05, -Math.max(5.3, spacing + .65)) };
+    // Keep both ends next to their actual foreground/background slots.
+    const spacing = side === 'enemy' ? depth : { near: normalEnemyDepth, far: normalEnemyDepth };
+    return { side, rank, near: project(x, .05, Math.max(5.85, spacing.near + .75)), far: project(x, .05, -Math.max(5.3, spacing.far + .65)) };
   }));
 }
 

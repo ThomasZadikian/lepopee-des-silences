@@ -18,7 +18,7 @@ import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { motionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
-import { placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
+import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
@@ -360,31 +360,26 @@ function positionMenu() {
     const half = Math.max(20, (anchor.width ?? 6) * viewport.width / 200);
     return { left: x - half, right: x + half, top: anchor.y * viewport.height / 100, bottom: anchor.feet * viewport.height / 100 };
   }
-  function labelFor(id: string) {
-    return root?.querySelector(`.fighter[data-fighter-id="${id}"]`)?.getBoundingClientRect();
-  }
-  function includeLabel(box: Rect, id: string, vertical: boolean) {
-    const label = labelFor(id);
-    if (!label) return box;
-    return {
-      ...box,
-      left: Math.min(box.left, label.left - viewport.left),
-      right: Math.max(box.right, label.right - viewport.left),
-      top: vertical ? Math.min(box.top, label.top - viewport.top) : box.top,
-    };
+  function statusBox(id: string) {
+    const label = root?.querySelector(`.fighter[data-fighter-id="${id}"]`)?.getBoundingClientRect();
+    return label?.width ? {
+      left: label.left - viewport.left, right: label.right - viewport.left,
+      top: label.top - viewport.top, bottom: label.bottom - viewport.top,
+    } : undefined;
   }
   const obstacles = sceneFighters.value.flatMap(f => {
     const anchor = points.value[f.id];
     if ((!f.hp && !targetIds.value.has(f.id)) || f.id === active.id || !anchor) return [];
-    return [includeLabel(sprite(anchor), f.id, true)];
+    return [actionMenuAnchor(sprite(anchor), statusBox(f.id))];
   });
   for (const hud of root.querySelectorAll('.hud')) {
     const rect = hud.getBoundingClientRect();
     obstacles.push({ left: rect.left - viewport.left, right: rect.right - viewport.left, top: rect.top - viewport.top, bottom: rect.bottom - viewport.top });
   }
-  const actorBox = includeLabel(sprite(point), active.id, false);
+  const activeStatus = statusBox(active.id);
+  const actorBox = actionMenuAnchor(sprite(point), activeStatus);
   const rootPosition = placeActionMenu(actorBox, bounds,
-    { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy');
+    { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy', activeStatus);
   const positions = [rootPosition];
   function panelRect(position: ReturnType<typeof placeActionMenu>, element: HTMLElement): Rect {
     return { left: position.left, top: position.top, right: position.left + element.offsetWidth,
@@ -1278,6 +1273,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   color:#fff6e3; background:var(--surface); padding:7px; border:1px solid #639fa3;
   border-top:2px solid var(--frame); border-radius:2px 10px 5px 5px; box-shadow:0 10px 28px #071522a6;
 }
+.turn-menu[data-menu-level="general"] { --menu-width:clamp(150px,12.5vw,204px) }
 .turn-menu::before {
   content:""; position:absolute; height:1px; width:9px; left:-9px; top:var(--link-y,24px);
   background:var(--frame); box-shadow:0 0 7px var(--frame); opacity:.8; pointer-events:none;

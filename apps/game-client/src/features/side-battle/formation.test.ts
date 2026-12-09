@@ -131,7 +131,7 @@ describe('formation du combat de profil', () => {
   });
 
   it('keeps low-level boss escorts away from the bottom of the arena without scaling down their models', () => {
-    const boss = { ...watcher, figure: 'grand-mannequin', isBoss: true, slot: 0 };
+    const boss = { ...watcher, figure: 'grand-mannequin', isBoss: true, level: 7, slot: 0, rank: 'front' as const };
     const closeEscort = { ...fighters[5]!, figure: 'training-dummy', level: 1, slot: 1 };
     const farEscort = { ...closeEscort, id: 'far', slot: 2 };
     const lineup = [...fighters.filter(f => f.side === 'ally'), boss, closeEscort, farEscort];
