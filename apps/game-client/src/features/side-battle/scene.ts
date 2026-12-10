@@ -6,8 +6,7 @@ import { createSharedHallStage } from './sharedHallStage';
 import { createIslandBattleStage } from '../infinite-way/islandInterior';
 import { ISLAND_PALETTE as islandPalette } from '../infinite-way/islandDecor';
 import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
-import { createHallHd2dCombatPass } from '../infinite-way/hallHd2d';
-import { HALL_HD2D_PIXEL_RATIO } from '../infinite-way/hallRenderLook';
+import { createHallHd2dCombatPass, createHallHd2dFigurePass } from '../infinite-way/hallHd2d';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
@@ -27,9 +26,8 @@ type Rig = {
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
   room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; hd2d?: boolean }) {
   const hd2d = !!room?.hd2d && !room.island;
-  const renderer = new WebGLRenderer({ antialias: !hd2d, alpha: true });
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
-  if (hd2d) canvas.style.imageRendering = 'pixelated';
   const scene = new Scene();
   const units = new Scene();
   const foreground = new Scene();
@@ -37,8 +35,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
-  const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
+  const hall = room && !island ? createSharedHallStage(room.doors, hd2d) : undefined;
   const hallLook = hd2d && hall ? createHallHd2dCombatPass() : undefined;
+  const figurePass = hallLook ? createHallHd2dFigurePass() : undefined;
+  if (hallLook) scene.background = new Color('#172935');
   if (island) {
     scene.background = new Color(islandPalette.sky);
     scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
@@ -88,20 +88,26 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() {
     if (disposed) return;
-    if (hallLook) hallLook.render(renderer, drawBackdrop);
+    if (hallLook) hallLook.render(renderer, drawBackdrop, candlesLit);
     else drawBackdrop();
+    if (figurePass) {
+      figurePass.render(renderer, drawFigures);
+      return;
+    }
     renderer.autoClear = false;
     try {
       // Discard only the decor's depth: all units stay above its geometry.
       renderer.clearDepth();
-      renderer.render(units, camera);
-      if (lifted.size) {
-        // Keep the room's color, but let the moving figures win against its
-        // depth and the idle figures. Participants still occlude one another naturally.
-        renderer.clearDepth();
-        renderer.render(foreground, camera);
-      }
+      drawFigures();
     } finally { renderer.autoClear = true; }
+  }
+  function drawFigures() {
+    renderer.render(units, camera);
+    if (lifted.size) {
+      // Keep the color, but let moving figures win against the idle figures.
+      renderer.clearDepth();
+      renderer.render(foreground, camera);
+    }
   }
 
   function setSconcesExtinguished(extinguished: boolean) {
@@ -126,9 +132,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (!width || !height || disposed) return;
     camera.aspect = width / height;
     configureCamera();
-    renderer.setPixelRatio(hd2d ? HALL_HD2D_PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
     hallLook?.resize(renderer, camera);
+    figurePass?.resize(width, height);
     rearProtection.resize(width, height);
     project();
     render();
@@ -320,6 +327,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     lights?.dispose();
     hall?.dispose();
     hallLook?.dispose();
+    figurePass?.dispose();
     island?.dispose();
     art.dispose();
     shadowGeometry.dispose();

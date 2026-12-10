@@ -1,10 +1,11 @@
 import {
   BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide,
   Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3, type Material,
+  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
+import { finishHallHd2dMaterial, type HallSurface } from './hallHd2dMaterials';
 import { HALL_VANISHING_POINT } from './hallPerspective';
 import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
 export type { HallDoorAnchor } from './hallDecor';
@@ -33,7 +34,7 @@ export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnc
 type XYZ = [number, number, number];
 type Part = 'box' | 'rod' | 'cone' | 'bowl' | 'orb' | 'ring';
 
-export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) {
+export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], hd2d = false) {
   const hall = new Group();
   hall.name = 'Hall · salon du seuil';
   const geometry: Record<Part, BufferGeometry> = {
@@ -46,7 +47,8 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   };
   const supplemental: BufferGeometry[] = [];
   const instances: InstancedMesh[] = [];
-  const palette = new Map<string, Material>();
+  const palette = new Map<string, MeshStandardMaterial>();
+  const roomFromWorld = new Matrix4();
   function paint(color: string, light = 0) {
     const key = color + ':' + light;
     if (!palette.has(key)) palette.set(key, new MeshStandardMaterial({
@@ -341,8 +343,18 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   frameHallInterior(layoutCamera, HALL_DECOR_ASPECT, 1);
   placeDoors(layoutCamera);
   applyCelLighting(hall);
+  if (hd2d) {
+    for (const [swatch, material] of palette) {
+      const color = swatch.split(':')[0]!;
+      const surface: HallSurface = tiling.includes(color) ? 'stone'
+        : [wine, warm, carpetDark, '#c78385'].includes(color) ? 'cloth'
+        : 'architecture';
+      finishHallHd2dMaterial(material, surface, roomFromWorld);
+    }
+  }
   return {
     group: hall, candlePins, wallCandlePins,
+    updateHd2dRoomSpace() { if (hd2d) roomFromWorld.copy(hall.matrixWorld).invert(); },
     setCandlesLit(lit: boolean) { for (const light of candleLights) light.visible = lit; },
     cutAwayNearSide() { for (const part of cutaway) part.visible = false; },
     dispose() {

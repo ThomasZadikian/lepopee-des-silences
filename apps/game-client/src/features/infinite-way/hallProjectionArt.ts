@@ -31,7 +31,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], h
   const background = new Scene();
   background.background = new Color('#143447');
   background.fog = new Fog(hd2d ? '#244653' : '#326670', 23, 46);
-  const hall = createHallInterior(doors);
+  const hall = createHallInterior(doors, hd2d);
   const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
   const ambient = new AmbientLight(hd2d ? '#bdd9ee' : '#d5e9ec', hd2d ? .85 : 1.06);
   background.add(hall.group, ambient);
@@ -44,7 +44,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], h
   frameHallInterior(camera, 1, 1);
 
   const depth = new DepthTexture(1, 1, UnsignedIntType);
-  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth });
+  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth, samples: hd2d ? 2 : 0 });
   const canvas = new Scene();
   const clipCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
   clipCamera.position.z = 1;

@@ -47,7 +47,7 @@ const metrics: Record<string, Metrics> = {
   mane: { scale: .49, head: 2.08, width: 1.55 },
   elise: { scale: .49, head: 2.08, width: 1.55 },
   wayfinder: { scale: .49, head: 2.55, width: 1.68 },
-  thomas: { scale: .53, head: 2.39, width: 1.85 },
+  thomas: { scale: .49, head: 2.67, width: 2.06 },
   'mane-canon': { scale: .52, head: 2.10, width: 2.02 },
   mina: { scale: .51, head: 1.60, width: 1.47 },
   'elise-canon': { scale: .51, head: 2.23, width: 1.70 },

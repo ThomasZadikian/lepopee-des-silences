@@ -1,8 +1,7 @@
 # Essai visuel du Hall · HD-2D
 
-Depuis une traversée dans le Hall, ajoute `?rendu=hd2d` à l’adresse de la partie puis recharge la page. Pour revenir au rendu habituel, retire ce paramètre. Le rendu par défaut, le décor des autres pièces et les sauvegardes ne sont pas modifiés.
+Depuis une traversée dans le Hall, ajoute `?rendu=hd2d` à l’adresse de la partie puis recharge la page. Pour revenir au rendu habituel, retire ce paramètre. Le traitement HD-2D ne s’applique pas au mode classique ni aux autres pièces. Les deux rendus utilisent la même nouvelle silhouette de Thomas, sans toucher aux sauvegardes.
 
-- **Exploration** : le décor procédural reçoit une température plus chaude dans les hautes lumières, des ombres bleutées, une diffusion douce et une mise au point liée à la profondeur. Les figurines gardent leurs contours au premier plan.
-- **Combat du Hall** : la même composition colorée et la profondeur s’appliquent au décor avant de dessiner les unités. Le texte, les cibles et les menus restent au premier plan et ne passent pas dans le filtre.
-- **Prototypes, pas sprites définitifs** : les figurines demeurent des modèles générés par code, avec une trame de pixels fixe dans ce rendu. Aucun dessin de référence ou asset tiers n’est embarqué.
-- **Coût et repli** : l’exploration réemploie le tampon de décor existant ; le combat ajoute une composition à résolution réduite (58 % par côté). Le mode SVG reste le repli normal si WebGL est indisponible. Le réglage d’animations réduites reste indépendant.
+- **Décor 3D** : la géométrie commune à l’exploration et au combat reste rendue en définition native. Les veines des dalles, le tissage du tapis et la patine sont calculés dans la pièce, sans fichier de texture. La profondeur atténue les plans éloignés ; les sources chaudes se détachent des ombres froides.
+- **Figurines** : le même modèle procédural et les mêmes animations sont dessinés sur un calque transparent à 47 % de la résolution CSS. L’agrandissement sans lissage et le trait intérieur ne concernent que les combattants ou les miniatures de nœud, pas la pièce ni les menus.
+- **Coût et repli** : l’exploration réemploie le tampon de décor mis en cache et le combat ajoute une composition native. Les tampons sont libérés à la sortie. Cet essai ne vaut pas mesure de performances sur des PC modestes. Le mode SVG reste le repli normal si WebGL est indisponible ; le réglage d’animations réduites reste indépendant.

@@ -127,9 +127,11 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
     gesture: { pivot: [-.34, 1.90], parts: ['mouchoir de brume'] },
   },
   thomas: {
-    front: { pivot: [.20, .84], parts: ['botte avant de Thomas'] },
-    rear: { pivot: [-.25, .85], parts: ['botte arrière de Thomas'] },
-    gesture: { pivot: [.34, 1.55], parts: ['bras marqué', 'marque d’architecte'] },
+    front: { pivot: [.13, 1.0], parts: ['botte avant de Thomas', 'reflet de botte avant'] },
+    rear: { pivot: [-.22, .98], parts: ['botte arrière de Thomas', 'reflet de botte arrière'] },
+    cloth: { pivot: [-.26, 1.29], parts: ['pan sombre du manteau', 'pan pétrole fendu', 'ourlet de laiton'] },
+    gesture: { pivot: [.33, 1.65], parts: ['manche de l’Architecte', 'manchette claire', 'brassard bleu nuit', 'marque d’architecte',
+      'main sur le folio', 'folio carré de Thomas', 'tranche ivoire du folio', 'diagonale de laiton du folio', 'coins laiton du folio', 'fermoir du folio'] },
   },
   'mane-canon': {
     front: { pivot: [.22, .76], parts: ['botte avant de Mané'] },

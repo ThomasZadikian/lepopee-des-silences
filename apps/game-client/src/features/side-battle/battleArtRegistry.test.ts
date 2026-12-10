@@ -74,6 +74,21 @@ describe('habillages procéduraux des combats du Hall', () => {
     } finally { art.dispose(); }
   });
 
+  it('keeps Architecte 01 recognisable without enlarging Thomas in battle', () => {
+    const id = battleFigureFor('character.thomas', 'ally');
+    const { layers } = profileDesigns[id]!;
+    const names = layers.map(layer => layer.name);
+    expect(names).toEqual(expect.arrayContaining([
+      'mèche d’argent de l’Architecte', 'manteau bleu pétrole', 'col et diagonale ivoire',
+      'pan pétrole fendu', 'folio carré de Thomas', 'coins laiton du folio',
+    ]));
+    expect(layers.find(layer => layer.name === 'marque d’architecte')?.glow).toBe(true);
+    expect(reliefRig[id]?.gesture?.parts).toContain('folio carré de Thomas');
+    expect(reliefRig[id]?.cloth?.parts).toContain('pan pétrole fendu');
+    const { scale, head } = battleFigureMetrics(id, 'ally');
+    expect(scale * head).toBeCloseTo(1.3, 1);
+  });
+
   it('builds the distinctive visual landmarks of the new Hall residents', () => {
     const hall = {
       majordome: ['haut-de-forme', 'monocle', 'veston de cérémonie', 'bâton de service'],
