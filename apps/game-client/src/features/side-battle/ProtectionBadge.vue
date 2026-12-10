@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import BattleEffectCountdown from './BattleEffectCountdown.vue';
+import { useBattleStatusTooltipOwner } from './battleStatusTooltipOwner';
 
 defineProps<{ label: string; detail: string; edge: 'left' | 'center' | 'right'; turns?: number }>();
 const tooltipId = useId();
+const { ownsTooltip, claimTooltip } = useBattleStatusTooltipOwner(tooltipId);
 const hovered = ref(false);
 const focused = ref(false);
 const dismissed = ref(false);
-const visible = computed(() => (hovered.value || focused.value) && !dismissed.value);
+const visible = computed(() => ownsTooltip.value && (hovered.value || focused.value) && !dismissed.value);
+watch(ownsTooltip, owns => {
+  if (!owns) hovered.value = focused.value = dismissed.value = false;
+});
+function show(from: 'pointer' | 'focus') {
+  claimTooltip();
+  (from === 'pointer' ? hovered : focused).value = true;
+  dismissed.value = false;
+}
 
 function dismiss(event: KeyboardEvent) {
   if (!visible.value) return;
@@ -19,11 +29,11 @@ function dismiss(event: KeyboardEvent) {
 
 <template>
   <span class="protection-badge" :data-edge="edge"
-    @pointerenter="hovered = true; dismissed = false" @pointerleave="hovered = false">
+    @pointerenter="show('pointer')" @pointerleave="hovered = false">
     <button type="button" class="protection-button"
       :aria-label="turns === undefined ? undefined : `${label} · ${turns === 1 ? 'Dernier tour' : turns + ' tours restants'}`"
       :aria-describedby="visible ? tooltipId : undefined"
-      @focus="focused = true; dismissed = false" @blur="focused = false" @keydown.esc="dismiss">
+      @focus="show('focus')" @blur="focused = false" @keydown.esc="dismiss">
       <span aria-hidden="true">◇</span> {{ label }}
       <BattleEffectCountdown v-if="turns !== undefined" :turns="turns" />
     </button>

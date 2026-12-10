@@ -149,6 +149,10 @@ export type CombatantStatusEffectDto = {
   tickIntervalTurns?: number | null;
   nextTickInTurns?: number | null;
   sources?: { actionName: string | null; casterName: string | null }[] | null;
+  /** Actual total modifier for this effect, including its current stacks. */
+  modifiers?: { label: string; value: number; unit: 'Percent' | 'PercentagePoints' | 'Flat' }[] | null;
+  detail?: string | null;
+  polarity?: 'Buff' | 'Debuff' | 'Mixed' | null;
   /** Ticks remaining from the combat's current tick — null when permanent. */
   ticksRemaining: number | null;
   isPermanent: boolean;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
+import { battleStatusTooltipOwner } from './battleStatusTooltipOwner';
 import ProtectionBadge from './ProtectionBadge.vue';
 import { collectiveGuardEffectKey, delayedRiposteDescription, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
@@ -162,6 +163,7 @@ const enemyMenuRows = computed(() => {
 function enemyOptionRegister(option: string) {
   return registers.definitionOf(actor.value?.spellRegistersByName?.[option]);
 }
+provide(battleStatusTooltipOwner, ref<string>());
 const frameConditions = computed(() => Object.fromEntries(battle.value.fighters.map(fighter => [
   fighter.id, [...(fighter.periodicEffects ?? []), ...(fighter.otherEffects ?? []).filter(effect => effect.key !== collectiveGuardEffectKey)],
 ])));
@@ -919,9 +921,9 @@ onBeforeUnmount(() => {
           <ProtectionBadge v-if="hasRearProtectionAura(fighter) && collectiveGuard[fighter.id]"
             class="rear-protection-label" label="Protection arrière" :edge="tooltipSide(fighter.id)"
             :detail="collectiveGuard[fighter.id]!.detail" :turns="collectiveGuard[fighter.id]!.turns" />
-          <span v-else-if="hasRearProtectionAura(fighter)" class="ally-ward rear-protection-label">
-            <span aria-hidden="true">◇</span> Protection arrière
-          </span>
+          <ProtectionBadge v-else-if="hasRearProtectionAura(fighter)"
+            class="rear-protection-label" label="Protection arrière" :edge="tooltipSide(fighter.id)"
+            detail="Dégâts subis : −10 % tant que l’allié est placé derrière le Porteur. Ne se cumule pas avec Garde collective." />
           <span v-if="fighter.hp && fighter.guardianProtectedBy" class="ally-ward guardian-protection-label"
             :title="`Le prochain coup physique sera redirigé vers ${fighter.guardianProtectedBy.name}.`">
             <span aria-hidden="true">◇</span> Protégé par la Gardienne
@@ -959,10 +961,13 @@ onBeforeUnmount(() => {
         <div v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
           v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
           :data-impact-actor="live.impactFeedback.value.actorId"
+          :data-periodic="live.impactFeedback.value.periodic"
           :style="{ left: `${points[impact.targetId]?.x}%`, top: `${((points[impact.targetId]?.y ?? 0) + (points[impact.targetId]?.feet ?? 0)) / 2}%` }"
           aria-hidden="true">
-          <span class="impact-source">{{ live.impactFeedback.value.label }}</span>
-          <b v-for="label in impact.labels" :key="label.kind + label.text" :class="label.kind">{{ label.text }}</b>
+          <span class="impact-source">{{ live.impactFeedback.value.periodic ? 'Sur la durée' : live.impactFeedback.value.label }}</span>
+          <span class="impact-labels">
+            <b v-for="label in impact.labels" :key="label.kind + label.text" :class="label.kind">{{ label.text }}</b>
+          </span>
         </div>
       </template>
     </div>
@@ -984,7 +989,7 @@ onBeforeUnmount(() => {
         <span>{{ featuredEntranceEnemy ? 'Présence remarquée' : 'Rencontre' }}</span>
         <strong>{{ featuredEntranceEnemy ? danger(featuredEntranceEnemy)?.label : (sharedHall ? 'Le Hall retient son souffle' : (roomName || 'Mise en place du combat')) }}</strong>
       </div>
-      <button type="button" class="skip-entrance" data-skip-entrance @click="skipEntrance">Passer l’intro</button>
+      <button type="button" class="skip-entrance" data-skip-entrance autofocus @click="skipEntrance">Passer l’intro</button>
     </div>
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
@@ -992,7 +997,7 @@ onBeforeUnmount(() => {
     <header class="top">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
       <div v-if="!verdict" ref="controlMenu" class="battle-menu" @keydown.esc.stop.prevent="closeControls(true)">
-        <button ref="controlToggle" class="battle-menu-toggle" type="button" :aria-controls="controlsId"
+        <button ref="controlToggle" class="battle-menu-toggle" type="button" :autofocus="!entering" :aria-controls="controlsId"
           :aria-expanded="controlsOpen" @click="controlsOpen = !controlsOpen">
           Menu <span aria-hidden="true">{{ controlsOpen ? '▴' : '▾' }}</span>
         </button>
@@ -1203,6 +1208,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter:has(.fighter-corner) { padding-top:10px }
 .fighter:has(.fighter-rarity) { min-width:118px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
+/* Status popovers are readable above the action branches; only their contents receive pointer events. */
+.fighter:has(.condition-tooltip, .protection-tooltip) { z-index:7 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
 .fighter-corner {
@@ -1382,6 +1389,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
   font-variant-numeric:tabular-nums; color:#fff1b8; }
 .live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
+.impact-labels { display:contents }
+.live-impact[data-periodic='true'] .impact-labels { display:flex; gap:3px; font-size:clamp(12px,1.35vw,16px) }
 .impact-source { color:#e0fff8; background:#0a1a29ed; border-radius:4px; padding:2px 6px; font-size:10px }
 .live-impact .status { color:#c6fff0 }
 .live-impact .damage { color:#ffd0c8 }

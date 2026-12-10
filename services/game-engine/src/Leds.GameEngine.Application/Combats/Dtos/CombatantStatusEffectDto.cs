@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 
@@ -18,7 +19,13 @@ public sealed record CombatantStatusEffectDto(
     int? SignedPerTickAmount = null,
     int? TickIntervalTurns = null,
     int? NextTickInTurns = null,
-    IReadOnlyList<CombatStatusOriginDto>? Sources = null)
+    IReadOnlyList<CombatStatusOriginDto>? Sources = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatStatusModifierDto>? Modifiers = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Detail = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Polarity = null)
 {
     public static CombatantStatusEffectDto FromPeriodicSnapshot(
         PeriodicStatusSnapshot effect,
@@ -46,6 +53,7 @@ public sealed record CombatantStatusEffectDto(
         var ticksUntilNext = Math.Max(0L, (long)effect.NextTickAtTick - effect.CurrentTick);
         var hasCadence = effect.Kind == StatusEffectKind.GuardOverTime && effect.TickInterval > 0;
         var sources = ProjectOrigins(effect.Origins, resolveCaster);
+        var presentation = CombatStatusPresentation.FromSnapshot(effect);
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),
@@ -56,7 +64,8 @@ public sealed record CombatantStatusEffectDto(
                 ? effect.TickInterval / CombatTime.TicksPerTurn : null,
             NextTickInTurns: hasCadence && effect.NextTickAtTick <= effect.ExpiresAtTick
                 ? (int)((ticksUntilNext + CombatTime.TicksPerTurn - 1) / CombatTime.TicksPerTurn) : null,
-            Sources: sources.Length > 0 ? sources : null);
+            Sources: sources.Length > 0 ? sources : null,
+            Modifiers: presentation.Modifiers, Detail: presentation.Detail, Polarity: presentation.Polarity);
     }
 
     private static CombatStatusOriginDto[] ProjectOrigins(
@@ -71,3 +80,5 @@ public sealed record CombatantStatusEffectDto(
 }
 
 public sealed record CombatStatusOriginDto(string? ActionName, string? CasterName);
+
+public sealed record CombatStatusModifierDto(string Label, decimal Value, string Unit);

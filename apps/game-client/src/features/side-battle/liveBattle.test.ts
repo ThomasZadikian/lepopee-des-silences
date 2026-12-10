@@ -1388,6 +1388,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.advanceTimersByTimeAsync(1400 + 160);
     expect(fighter('e1')).toMatchObject({ hp: 9, guard: 8 });
     expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.impactFeedback.value?.periodic).toBe(true);
     expect(ui.impactFeedback.value?.targets[0]?.labels).toEqual([
       { kind: 'damage', text: '−2 PV' }, { kind: 'heal', text: '+1 PV' },
     ]);

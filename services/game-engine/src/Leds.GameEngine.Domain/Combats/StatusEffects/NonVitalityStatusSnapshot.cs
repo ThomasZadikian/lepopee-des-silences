@@ -1,3 +1,5 @@
+using Leds.GameEngine.Domain.Combats.Typing;
+
 namespace Leds.GameEngine.Domain.Combats.StatusEffects;
 
 /// <summary>Immutable state for buffs and control effects at an exact replay boundary.</summary>
@@ -15,13 +17,15 @@ public sealed record NonVitalityStatusSnapshot(
     int NextTickAtTick,
     int ExpiresAtTick,
     bool IsPermanent,
-    IReadOnlyList<CombatStatusOrigin> Origins)
+    IReadOnlyList<CombatStatusOrigin> Origins,
+    EmotionalType? EmotionalType = null,
+    DamageEffectiveness? AffinityOutcome = null)
 {
     public static NonVitalityStatusSnapshot FromEffect(CombatStatusEffect effect, Combatant holder, int statusClock) =>
         new(effect.Key, effect.DisplayName, effect.Kind, effect.Stat, effect.Magnitude, effect.Stacks,
             effect.IsMagnitudePercentOfBaseStat, effect.PeekPerTickAmount(holder.MaxVitality),
             statusClock, effect.TickInterval, effect.NextTickAtTick, effect.ExpiresAtTick,
-            effect.IsPermanent, effect.StackOrigins.ToArray());
+            effect.IsPermanent, effect.StackOrigins.ToArray(), effect.EmotionalType, effect.AffinityOutcome);
 
     public static IReadOnlyList<NonVitalityStatusSnapshot> Capture(Combatant holder, int statusClock) =>
         [.. holder.StatusEffects.Where(effect => !PeriodicStatusSnapshot.IsVitalityOverTime(effect)

@@ -81,7 +81,7 @@ describe('active periodic effects on combat frames', () => {
     const silence: CombatantStatusEffectDto = {
       ...boost, key: 'silence', displayName: 'Silence', kind: 'Silence', stat: 'None', magnitude: 0,
     };
-    const cost: CombatantStatusEffectDto = { ...boost, key: 'cost', stat: 'SkillCostReductionPercent', magnitude: -10 };
+    const cost: CombatantStatusEffectDto = { ...boost, key: 'cost', stat: 'SkillCostReductionPercent', magnitude: 10 };
     const effects = [boost, silence, cost];
     const view = mount(BattleConditionStrip, { props: { side: 'center', effects } });
     expect(view.findAll('.condition').map(row => row.attributes('data-tone'))).toEqual(['buff', 'debuff', 'buff']);
@@ -134,6 +134,99 @@ describe('active periodic effects on combat frames', () => {
     await view.findAll('button')[2]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('PV maximum et défenses physique et magique de base : +25 %');
     expect(view.get('[role=tooltip]').text()).toContain('5 activations restantes');
+  });
+
+  it('uses the server’s signed values and units for every modified property', async () => {
+    const mixed: CombatantStatusEffectDto = {
+      ...poison, key: 'mixed', displayName: 'Élan dangereux', kind: 'StatModifier', stat: 'None', magnitude: 1,
+      polarity: 'Mixed', sources: [{ actionName: 'Rafale', casterName: 'Le Porteur' }],
+      detail: 'Actif tant que son armure tient.',
+      modifiers: [
+        { label: 'Dégâts infligés', value: 25, unit: 'Percent' },
+        { label: 'Dégâts subis', value: 12.5, unit: 'Percent' },
+        { label: 'Chance de critique', value: -7, unit: 'PercentagePoints' },
+        { label: 'Défense physique', value: -2, unit: 'Flat' },
+      ],
+    };
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [mixed] } });
+    expect(view.get('.condition').attributes('data-tone')).toBe('state');
+    await view.get('button').trigger('focus');
+    const tip = view.get('[role=tooltip]').text();
+    expect(tip).toContain('Dégâts infligés : +25 %');
+    expect(tip).toContain('Dégâts subis : +12,5 %');
+    expect(tip).toContain('Chance de critique : −7 pts');
+    expect(tip).toContain('Défense physique : −2');
+    expect(tip).not.toContain('Défense physique : −2 %');
+    expect(tip).toContain('Actif tant que son armure tient.');
+    expect(tip).toContain('Rafale · par Le Porteur');
+    expect(tip).not.toContain('Modification de statistique');
+  });
+
+  it('keeps eight periodic effects in only two badges with amounts, sources and cadences separated', async () => {
+    const effects = [
+      poison, { ...poison, key: 'burn', displayName: 'Brûlure', signedPerTickAmount: -8,
+        tickIntervalTurns: 3, nextTickInTurns: 3, sources: [{ actionName: 'Lanterne', casterName: 'Le Veilleur' }] },
+      ...Array.from({ length: 3 }, (_, i) => ({ ...poison, key: `poison-${i}`, displayName: `Poison ${i + 2}` })),
+      ...Array.from({ length: 3 }, (_, i) => ({ ...regeneration, key: `regen-${i}`, displayName: `Régénération ${i + 1}` })),
+    ];
+    const view = mount(BattleConditionStrip, { props: { side: 'right', effects } });
+    const buttons = view.findAll('button');
+    expect(buttons.map(button => button.get('.condition-value').text())).toEqual(['◆ ×5', '✚ ×3']);
+    expect(buttons.map(button => button.attributes('aria-label'))).toEqual([
+      'Dégâts continus · 5 effets actifs', 'Soins continus · 3 effets actifs',
+    ]);
+    await view.findAll('.condition')[0]!.trigger('pointerenter');
+    let tip = view.get('[role=tooltip]');
+    expect(tip.findAll('.condition-detail')).toHaveLength(5);
+    expect(tip.text()).toContain('−5 PV par tour');
+    expect(tip.text()).toContain('−8 PV tous les 3 tours');
+    expect(tip.text()).toContain('Dans 3 activations de la cible');
+    expect(tip.text()).toContain('Lanterne · par Le Veilleur');
+    expect(tip.text()).not.toContain('−13 PV');
+    expect(tip.text()).not.toContain('Régénération');
+    await buttons[1]!.trigger('click');
+    await view.get('.battle-conditions').trigger('pointerleave');
+    tip = view.get('[role=tooltip]');
+    expect(tip.findAll('.condition-detail')).toHaveLength(3);
+    expect(tip.text()).toContain('+5 PV tous les 2 tours');
+    expect(tip.text()).not.toContain('Poison');
+    expect(tip.text()).not.toContain('+15 PV');
+    await buttons[1]!.trigger('keydown', { key: 'Escape' });
+    expect(view.find('[role=tooltip]').exists()).toBe(false);
+  });
+
+  it('lets a long grouped tooltip be scrolled with keyboard focus and closes it from an outside tap', async () => {
+    const second = { ...poison, key: 'second', displayName: 'Deuxième poison' };
+    const view = mount(BattleConditionStrip, { attachTo: document.body, props: { side: 'left', effects: [poison, second] } });
+    try {
+      const button = view.get('button');
+      (button.element as HTMLElement).focus();
+      await button.trigger('focus');
+      const tip = view.get('[role=tooltip]');
+      expect(tip.attributes('tabindex')).toBe('0');
+      (tip.element as HTMLElement).focus();
+      await tip.trigger('focusin');
+      expect(view.find('[role=tooltip]').exists()).toBe(true);
+      await button.trigger('click');
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await view.vm.$nextTick();
+      expect(view.find('[role=tooltip]').exists()).toBe(false);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('does not present a raw technical marker as a +1 buff', async () => {
+    const marker: CombatantStatusEffectDto = {
+      ...poison, key: 'watcher.test-marker', displayName: 'Regard marqué', kind: 'StatModifier', stat: 'None',
+      magnitude: 1, stacks: 1, tickIntervalTurns: null, nextTickInTurns: null, sources: [],
+    };
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [marker] } });
+    expect(view.get('.condition').attributes('data-tone')).toBe('state');
+    expect(view.get('.condition-value').text()).toBe('•');
+    await view.get('button').trigger('focus');
+    expect(view.get('[role=tooltip]').text()).toContain('Regard marqué');
+    expect(view.get('[role=tooltip]').text()).not.toContain('+1');
   });
 
 });

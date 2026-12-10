@@ -544,7 +544,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const summonCue = shallowRef<string | null>(null);
   const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
-  const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; targets: ImpactFeedback[] } | null>(null);
+  const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; periodic?: true; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
   const last = shallowRef<Battle['last']>(null);
   const journal = shallowRef<JournalEntry[]>([]);
@@ -782,7 +782,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         if (event.sentinelSeal || seals.length !== marked.length) replayedSeals.value = seals;
 
         if (impacts.length) {
-          impactFeedback.value = { id: ++impactId, actorId: actor.id, label, targets: impacts };
+          impactFeedback.value = {
+            id: ++impactId, actorId: actor.id, label, targets: impacts,
+            ...(event.kind === 'Tick' && { periodic: true }),
+          };
           if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact', targetId };
         }
         // Never fast-forward past an enemy event or a resource change when animations

@@ -486,6 +486,44 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('opens only one status or protection detail across the arena', async () => {
+    const {view, battle} = liveSetup();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
+      ...fighter,
+      ...(fighter.id === ally && { guardDesignatedBy: 'porteur' }),
+      otherEffects: [{
+        key: `modifier:${fighter.id}`, displayName: `Effet de ${fighter.name}`, kind: 'StatModifier', stat: 'Defense',
+        magnitude: -5, stacks: 1, isMagnitudePercentOfBaseStat: true, perTickAmount: 0, ticksRemaining: 3000,
+        isPermanent: false, modifiers: [{ label: 'Défense physique', value: -5, unit: 'Percent' }],
+      }],
+    })) };
+    await flushPromises();
+    const onAlly = view.get(`[data-fighter-id="${ally}"] .condition-badge`);
+    const onEnemy = view.get(`[data-fighter-id="${front}"] .condition`);
+    await onAlly.trigger('focus');
+    await onAlly.trigger('click');
+    expect(view.get('[role=tooltip]').text()).toContain('Effet de Élise');
+    await onEnemy.trigger('pointerenter');
+    expect(view.findAll('[role=tooltip]')).toHaveLength(1);
+    expect(view.get('[role=tooltip]').text()).toContain('Effet de Porteur de Plateau');
+    await view.get('.designated-protection-label button').trigger('focus');
+    expect(view.findAll('[role=tooltip]')).toHaveLength(1);
+    expect(view.get('[role=tooltip]').text()).toContain('−5 % de dégâts sur le coup intercepté');
+    view.unmount();
+  });
+
+  it('puts simultaneous periodic damage and healing next to each other without netting them', async () => {
+    const {view, impactFeedback} = liveSetup();
+    impactFeedback.value = { id: 1, actorId: ally, label: 'Effet en cours', periodic: true,
+      targets: [{ targetId: ally, labels: [{ kind: 'damage', text: '−8 PV' }, { kind: 'heal', text: '+3 PV' }] }],
+    };
+    await flushPromises();
+    const tick = view.get(`[data-impact-target="${ally}"][data-periodic="true"]`);
+    expect(tick.get('.impact-source').text()).toBe('Sur la durée');
+    expect(tick.findAll('.impact-labels b').map(label => label.text())).toEqual(['−8 PV', '+3 PV']);
+    view.unmount();
+  });
+
   it('marks a reduced-motion interception on the Porteur, then gives the counter its own cue', async () => {
     const {view, battle, poseCue, impactFeedback} = liveSetup();
     battle.value = { ...battle.value, fighters: [...battle.value.fighters,
