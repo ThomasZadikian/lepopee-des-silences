@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { reliefRig, type Joint } from './poses';
 import { profileDesigns } from './figureProfiles';
+import { amberPorteurVolumeEnabled } from './porteurStudy';
+import { createPorteurVolume } from './porteurVolume';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
 type Vec = [number, number, number];
@@ -52,7 +54,13 @@ export function makeConstellationArt() {
       pivot.add(mesh);
     }
   }
+  const prototypes: Array<ReturnType<typeof createPorteurVolume>> = [];
   function figure(id: string) {
+    if (import.meta.env.DEV && amberPorteurVolumeEnabled && id === 'porteur') {
+      const trial = createPorteurVolume();
+      prototypes.push(trial);
+      return trial.root;
+    }
     const g = new Group();
     const relief = profileDesigns[id]?.layers;
     if (relief) {
@@ -174,6 +182,7 @@ export function makeConstellationArt() {
     return g;
   }
   return { figure, hall, dispose() {
+    for (const trial of prototypes) trial.dispose();
     for (const mesh of instances) mesh.dispose();
     for (const geometry of [...Object.values(geo), ...shapes]) geometry.dispose();
     for (const material of palette.values()) material.dispose();

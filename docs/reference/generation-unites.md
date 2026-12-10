@@ -73,6 +73,8 @@ L’essai [Ambre](../../apps/game-client/src/features/side-battle/porteurStudy.t
 
 Pour comparer sur le client local : dans PowerShell, définir `$env:VITE_PORTEUR_STUDY = 'ambre'` avant `.\scripts\dev\start-dev.ps1`. Revenir au modèle actuel en retirant cette variable puis en relançant Vite. Le réglage est ignoré dans un build de production. La maquette et les captures ne sont pas des assets du jeu.
 
+La variante locale `$env:VITE_PORTEUR_STUDY = 'ambre-volume'` ajoute un modèle Three.js réellement volumétrique : le visage et l’ouverture de la capuche ont leurs propres formes 3D, comme les bottes, les manches, la lanterne et la cape pliée. Les maillages de même matériau sont regroupés par pivot ; cape, bras à la lanterne et appuis restent séparés. Le buste est rendu une fois dans la Galerie ; le modèle complet est réutilisé côté combat. Sans WebGL, le relief Ambre fournit le repli SVG. Le modèle classique, la version `ambre`, le build de production et les autres héros restent inchangés.
+
 ## 4. Fiche de contrôle pour ajouter une unité
 
 - **Catalog** : clé stable et unique, identité, rôle, registre, stats, sorts actifs, rattachements exacts et butin éventuel. Vérifier que le bootstrap de Catalog valide le tout. Pour un allié, vérifier aussi recrutement/équipement et snapshot au départ d'une run.

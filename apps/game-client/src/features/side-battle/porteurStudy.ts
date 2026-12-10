@@ -165,6 +165,8 @@ export const amberPorteurRig = /* @__PURE__ */ ((): StudyRig => ({
 
 /** Keep the test explicit and unavailable in a production build. */
 export function useAmberPorteur(dev: boolean, selection: unknown): boolean {
-  return dev && selection === 'ambre';
+  return dev && (selection === 'ambre' || selection === 'ambre-volume');
 }
 export const amberPorteurEnabled = import.meta.env.DEV && useAmberPorteur(true, import.meta.env.VITE_PORTEUR_STUDY);
+
+export const amberPorteurVolumeEnabled = import.meta.env.DEV && import.meta.env.VITE_PORTEUR_STUDY === 'ambre-volume';

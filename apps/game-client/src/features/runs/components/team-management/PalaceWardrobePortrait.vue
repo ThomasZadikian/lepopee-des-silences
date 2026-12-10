@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { battleFigureFor } from '../../../side-battle/battleArtRegistry';
 import { asSvgPath, profileDesigns } from '../../../side-battle/figureProfiles';
+import { amberPorteurVolumeEnabled } from '../../../side-battle/porteurStudy';
 
 const props = withDefaults(defineProps<{ definitionKey: string; compact?: boolean; bust?: boolean }>(), { compact: false, bust: false });
 const figure = computed(() => battleFigureFor(props.definitionKey, 'ally'));
@@ -14,19 +15,23 @@ const framing = computed(() => {
   const width = Math.min(box[2], height * 1.28);
   return [-width * .53, box[1], width, height].join(' ');
 });
+const renderInWebGl = computed(() => !props.compact && (!props.bust || (amberPorteurVolumeEnabled && figure.value === 'porteur')));
 const canvas = ref<HTMLCanvasElement>();
 const rendered = ref(false);
 let request = 0;
 
 async function paint() {
   const current = ++request;
-  if (props.compact || props.bust || !canvas.value || typeof WebGL2RenderingContext === 'undefined') return;
+  if (!renderInWebGl.value || !canvas.value || typeof WebGL2RenderingContext === 'undefined') {
+    rendered.value = false;
+    return;
+  }
   const { renderWardrobeFigure } = await import('./wardrobeFigure');
   if (current !== request || !canvas.value) return;
-  rendered.value = renderWardrobeFigure(canvas.value, figure.value);
+  rendered.value = renderWardrobeFigure(canvas.value, figure.value, props.bust);
 }
 onMounted(paint);
-watch(figure, paint);
+watch([figure, renderInWebGl], paint, { flush: 'post' });
 onUnmounted(() => { ++request; });
 </script>
 
@@ -35,7 +40,7 @@ onUnmounted(() => { ++request; });
     <svg v-if="!rendered" :viewBox="framing">
       <path v-for="layer in profile.layers" :key="layer.name" :d="asSvgPath(layer)" :fill="layer.color" />
     </svg>
-    <canvas v-if="!compact && !bust" v-show="rendered" ref="canvas" width="480" height="600" />
+    <canvas v-if="renderInWebGl" v-show="rendered" ref="canvas" width="480" :height="bust ? 360 : 600" />
   </span>
 </template>
 
