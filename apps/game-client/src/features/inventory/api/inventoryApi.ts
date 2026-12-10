@@ -4,10 +4,10 @@ import type { GetRunInventoryResponse, UseGrimoireResponse, UseRunItemResponse }
 import type { RunDto } from '../../runs/types/runTypes';
 
 export const inventoryApi = {
-  changeRunEquipment(runId: string, characterId: string, position: string, itemId: string | null) {
+  changeRunEquipment(runId: string, characterId: string, position: string, itemId: string | null, upgradeFromKey?: string) {
     return gameEngineApi.post<{ run: RunDto }>(
       `/api/v2/runs/${runId}/party/${characterId}/equipment/${position}`,
-      { itemId },
+      { itemId, ...(upgradeFromKey && { upgradeFromKey }) },
     );
   },
 

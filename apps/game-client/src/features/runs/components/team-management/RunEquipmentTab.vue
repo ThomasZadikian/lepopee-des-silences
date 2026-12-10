@@ -30,6 +30,23 @@ const assignments = computed(() => [
     ? store.currentRun.party?.members.find((member) => member.id === props.member.id)
     : props.member)?.equipmentLoadout ?? []),
 ].sort((a, b) => Number(a.isProfileItem) - Number(b.isProfileItem)));
+const shardCount = computed(() => props.items
+  .filter(item => item.definitionKey === 'item.palace-forge-shard')
+  .reduce((sum, item) => sum + item.quantity, 0));
+const tierSuffixes = ['', '.uncommon', '.rare', '.epic', '.legendary'];
+const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+const upgrades = computed(() => new Map(assignments.value.flatMap(entry => {
+  const definition = definitionsByKey.value.get(entry.definitionKey);
+  if (!definition || entry.isProfileItem || entry.origin?.kind !== 'Starter'
+    || !definition.key.startsWith('item.palace-starter.')) return [];
+  const tier = tiers.indexOf(definition.rarity ?? '');
+  if (tier < 0 || tier >= tiers.length - 1) return [];
+  const suffix = tierSuffixes[tier]!;
+  if (suffix && !definition.key.endsWith(suffix)) return [];
+  const family = suffix ? definition.key.slice(0, -suffix.length) : definition.key;
+  const next = definitionsByKey.value.get(family + tierSuffixes[tier + 1]);
+  return next ? [[entry.itemId, next] as const] : [];
+})));
 const options = computed(() => props.items.flatMap((item) => {
   const positions = allowedEquipmentPositions(definitionsByKey.value.get(item.definitionKey)?.allowedSlots);
   return positions.length ? [{ item, positions }] : [];
@@ -52,6 +69,8 @@ async function equip() {
     <div>
       <h3>Tenue de traversée</h3>
       <p>Les objets équipés modifient les caractéristiques et les actions en combat. Ils ne sont pas ajoutés à la collection permanente.</p>
+      <p v-if="upgrades.size || shardCount"><strong>{{ shardCount }} éclat{{ shardCount === 1 ? '' : 's' }} de forge</strong>
+        · 1 éclat améliore une pièce du Palais d’un cran.</p>
     </div>
     <div class="run-equipment__layout">
       <div>
@@ -70,8 +89,16 @@ async function equip() {
               <small v-if="entry.isProfileItem">Équipement du profil</small>
               <small>Provenance : {{ itemOriginLabel(entry.origin) }}</small>
             </div>
-            <button v-if="!entry.isProfileItem" type="button" :disabled="busy || locked"
-              @click="change(runId, member.id, entry.position, null)">Retirer</button>
+            <div class="run-equipment__actions">
+              <template v-if="upgrades.get(entry.itemId)">
+                <small>Palier suivant : {{ itemRarityMeta(upgrades.get(entry.itemId)?.rarity).label }}
+                  · {{ upgrades.get(entry.itemId)?.description }}</small>
+                <button type="button" :disabled="busy || locked || !shardCount"
+                  @click="change(runId, member.id, entry.position, entry.itemId, entry.definitionKey)">Améliorer</button>
+              </template>
+              <button v-if="!entry.isProfileItem" type="button" :disabled="busy || locked"
+                @click="change(runId, member.id, entry.position, null)">Retirer</button>
+            </div>
           </li>
         </ul>
       </div>
@@ -117,6 +144,7 @@ async function equip() {
 .run-equipment__list :is(small, strong) { display: block; }
 .run-equipment__list small { font-size: .875rem; }
 .run-equipment__rarity { background: #222630; border-radius: .2rem; padding: .05rem .3rem; width: fit-content; }
+.run-equipment__actions { display: grid; gap: .3rem; justify-items: end; text-align: right; }
 .run-equipment__form, .run-equipment__form label { display: grid; gap: .45rem; align-content: start; }
 .run-equipment select, .run-equipment button { border-radius: .4rem; border: 1px solid #425647; padding: .45rem .7rem; font: inherit; }
 .run-equipment select { background: #fffaf0; color: #242a24; width: 100%; }

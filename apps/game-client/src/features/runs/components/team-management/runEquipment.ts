@@ -35,12 +35,14 @@ export function useRunEquipmentMutation() {
   const store = useRunStore();
   const busy = ref(false);
   const error = ref('');
-  async function change(runId: string, characterId: string, position: string, itemId: string | null): Promise<boolean> {
+  async function change(runId: string, characterId: string, position: string, itemId: string | null, upgradeFromKey?: string): Promise<boolean> {
     if (busy.value) return false;
     busy.value = true;
     error.value = '';
     try {
-      const { run } = await inventoryApi.changeRunEquipment(runId, characterId, position, itemId);
+      const { run } = await (upgradeFromKey
+        ? inventoryApi.changeRunEquipment(runId, characterId, position, itemId, upgradeFromKey)
+        : inventoryApi.changeRunEquipment(runId, characterId, position, itemId));
       if (store.currentRun?.id === runId) store.currentRun = run;
       return true;
     } catch (issue) {

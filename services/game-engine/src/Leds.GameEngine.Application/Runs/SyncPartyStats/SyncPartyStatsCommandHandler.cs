@@ -82,6 +82,7 @@ public sealed class SyncPartyStatsCommandHandler
 
             if (existingSnapshotCharacter is not null)
             {
+                existingSnapshotCharacter.SetEquipmentEvasion(effectiveStats.Evasion);
                 run.ReplaceCharacterStats(
                     character.CharacterId,
                     maxVitality: effectiveStats.MaxVitality,

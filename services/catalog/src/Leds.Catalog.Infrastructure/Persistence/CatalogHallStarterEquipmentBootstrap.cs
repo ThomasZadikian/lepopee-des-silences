@@ -27,29 +27,59 @@ public static class CatalogHallStarterEquipmentBootstrap
         ("sceptre", "Sceptre du Palais", "MainWeapon", "MagicAttack", 5, "+5 d’attaque magique."),
     ];
 
+    private static readonly string[] Rarities = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+    private static readonly int[] PieceBonuses = [1, 3, 6, 10, 15];
+    private static readonly int[] WeaponBonuses = [5, 10, 15, 20, 30];
+    private const string UpgradeMaterialKey = "item.palace-forge-shard";
+
     public static async Task ApplyAsync(CatalogDbContext context, CancellationToken ct)
     {
-        var existing = await context.ItemDefinitions.Where(item => item.Key.StartsWith(Prefix))
-            .ToDictionaryAsync(item => item.Key, ct);
+        var existing = (await context.ItemDefinitions
+            .Where(item => item.Key.StartsWith(Prefix) || item.Key == UpgradeMaterialKey)
+            .Select(item => item.Key).ToArrayAsync(ct)).ToHashSet(StringComparer.Ordinal);
         var now = DateTime.UtcNow;
         foreach (var piece in Kit)
         {
-            var key = Prefix + piece.Slug;
-            if (existing.ContainsKey(key))
-                continue;
+            for (var tier = 0; tier < Rarities.Length; tier++)
+            {
+                var rarity = Rarities[tier];
+                var key = Prefix + piece.Slug + (tier == 0 ? "" : "." + rarity.ToLowerInvariant());
+                if (existing.Contains(key))
+                    continue;
 
+                var bonus = piece.Slot == "MainWeapon" ? WeaponBonuses[tier]
+                    : piece.Stat == "Evasion" ? tier + 1
+                    : piece.Bonus + PieceBonuses[tier] - 1;
+                var description = piece.Description.Replace($"+{piece.Bonus}", $"+{bonus}", StringComparison.Ordinal);
+                if (piece.Stat == "Evasion" && bonus > 1)
+                    description = description.Replace(" point ", " points ", StringComparison.Ordinal);
+                context.ItemDefinitions.Add(new ItemDefinitionEntity
+                {
+                    Id = Guid.NewGuid(), Key = key, Name = piece.Name, DisplayName = piece.Name,
+                    Description = description,
+                    Version = "hall-starter-1", Status = "Active",
+                    Category = piece.Slot == "MainWeapon" ? "Weapon" : "Equipment",
+                    FlavorTag = "HallStarter", Rarity = rarity, UsageMode = "Equip",
+                    Lifecycle = "RuntimeRunOnly", StackPolicy = "None", MaxStack = 1,
+                    AllowedSlotsJson = JsonSerializer.Serialize(new[] { piece.Slot }),
+                    EquipmentEffectsJson = JsonSerializer.Serialize(new[]
+                    {
+                        new ItemEquipmentEffect(ItemEquipmentEffectKind.StatBonus, piece.Stat, bonus)
+                    }),
+                    CreatedAtUtc = now, UpdatedAtUtc = now
+                });
+            }
+        }
+        if (!existing.Contains(UpgradeMaterialKey))
+        {
             context.ItemDefinitions.Add(new ItemDefinitionEntity
             {
-                Id = Guid.NewGuid(), Key = key, Name = piece.Name, DisplayName = piece.Name,
-                Description = piece.Description, Version = "hall-starter-1", Status = "Active",
-                Category = piece.Slot == "MainWeapon" ? "Weapon" : "Equipment",
-                FlavorTag = "HallStarter", Rarity = "Common", UsageMode = "Equip",
-                Lifecycle = "RuntimeRunOnly", StackPolicy = "None", MaxStack = 1,
-                AllowedSlotsJson = JsonSerializer.Serialize(new[] { piece.Slot }),
-                EquipmentEffectsJson = JsonSerializer.Serialize(new[]
-                {
-                    new ItemEquipmentEffect(ItemEquipmentEffectKind.StatBonus, piece.Stat, piece.Bonus)
-                }),
+                Id = Guid.NewGuid(), Key = UpgradeMaterialKey, Name = "Éclat de forge du Palais",
+                DisplayName = "Éclat de forge du Palais",
+                Description = "Améliore d’un cran une pièce du Palais équipée. À utiliser dans Tenue de traversée, entre deux combats.",
+                Version = "hall-starter-1", Status = "Active", Category = "Consumable",
+                FlavorTag = "HallUpgrade", Rarity = "Common", UsageMode = "NotUsable",
+                Lifecycle = "RuntimeRunOnly", StackPolicy = "Additive", MaxStack = 20,
                 CreatedAtUtc = now, UpdatedAtUtc = now
             });
         }

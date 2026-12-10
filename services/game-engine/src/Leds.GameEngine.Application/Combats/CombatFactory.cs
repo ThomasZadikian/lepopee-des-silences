@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
@@ -704,10 +705,7 @@ public sealed class CombatFactory : ICombatFactory
         RoomClimate? climate,
         IReadOnlyCollection<CatalogItemEquipmentEffect> effects)
     {
-        var flat = effects.Where(effect => effect.Condition is null
-                && string.Equals(effect.Kind, "StatBonus", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(effect.StatKind, "Evasion", StringComparison.OrdinalIgnoreCase))
-            .Sum(effect => effect.Amount ?? 0);
+        var flat = PlayerStatMerger.FlatEquipmentEvasion(effects);
         var evasion = AdjustConditionalScalarStat(flat, "Evasion", roomTheme, climate, effects, minimum: 0);
         if (evasion > 0)
             wearer.ApplyStatusEffect(CombatStatusEffect.Create(

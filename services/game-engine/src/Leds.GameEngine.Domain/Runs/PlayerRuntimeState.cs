@@ -121,6 +121,8 @@ public sealed class PlayerRuntimeState
         Guard += amount;
     }
 
+    public void ClearGuard() => Guard = 0;
+
     public void SpendMana(int amount)
     {
         if (amount < 0)

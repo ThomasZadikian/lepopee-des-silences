@@ -290,7 +290,7 @@ public sealed class RunsController : ControllerBase
             return Unauthorized();
 
         return Ok(await _sender.Send(new ChangeRunEquipmentCommand(
-            runId, characterId, position, request.ItemId, playerId), cancellationToken));
+            runId, characterId, position, request.ItemId, playerId, request.UpgradeFromKey), cancellationToken));
     }
 
     [HttpPost("{runId:guid}/inventory/{itemId:guid}/read-grimoire")]
@@ -656,7 +656,7 @@ public sealed record ConfirmPermanentItemSelectionRequest(
 
 public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid LiquidItemId);
 
-public sealed record ChangeRunEquipmentRequest(Guid? ItemId);
+public sealed record ChangeRunEquipmentRequest(Guid? ItemId, string? UpgradeFromKey = null);
 public sealed record ChangeRunTalentsRequest(IReadOnlyCollection<string>? TalentKeys);
 
 public sealed record CallAllySupportRequest(Guid ActorId, Guid TargetCombatantId);

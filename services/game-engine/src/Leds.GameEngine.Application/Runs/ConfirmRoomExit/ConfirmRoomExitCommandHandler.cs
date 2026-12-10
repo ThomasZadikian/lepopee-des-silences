@@ -5,6 +5,7 @@ using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
@@ -117,6 +118,17 @@ public sealed class ConfirmRoomExitCommandHandler
         if (!HasResolvedCombatNode(leftRoom))
         {
             run.OnRoomEnteredWithoutCombat();
+        }
+        else if (run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
+            && leftRoom.CatalogBinding is { Key: "room.halldentree" } hall
+            && run.RunItems.Where(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
+                .Sum(item => item.Quantity) < RunItem.CanonicalConsumableStackLimit)
+        {
+            var shard = await _catalogContentGateway.GetItemDefinitionByKeyAsync(
+                PalaceEquipmentUpgrade.MaterialKey, cancellationToken);
+            if (shard.IsSuccess)
+                run.AddRunItem(CatalogRunItemMapper.Create(shard.Value, 1),
+                    new RunItemOrigin(RunItemOriginKind.Exploration, hall.DisplayName));
         }
 
         await _runRepository.UpdateAsync(run, cancellationToken);

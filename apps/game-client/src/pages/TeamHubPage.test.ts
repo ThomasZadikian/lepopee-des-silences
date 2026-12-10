@@ -277,6 +277,35 @@ describe('TeamHubPage', () => {
     }
   });
 
+  it('shows the combat totals, including equipment and talents, for the Porteur and another member', async () => {
+    usePlayerStore().profile = baseProfile();
+    useRunStore().currentRun = {
+      id: 'run-stats', status: 'Active', party: { members: [
+        { id: 'char-1', displayName: 'Le Porteur', combatLevel: 7,
+          projectedVitality: 136, projectedMana: 96, combatStats: [
+            { stat: 'MaxVitality', base: 100, equipment: 10, talents: 66, total: 176 },
+            { stat: 'AttackPower', base: 12, equipment: 45, talents: 34, total: 91 },
+          ] },
+        { id: 'mina', displayName: 'Mina', combatLevel: 2, combatStats: [
+          { stat: 'MagicDefense', base: 4, equipment: 6, talents: 1, total: 11 },
+        ] },
+      ] },
+    } as RunDto;
+    const wrapper = mount(TeamHubPage, { props: { initialTab: 'statistiques' } });
+    await flushPromises();
+
+    const attack = wrapper.get('[data-stat="AttackPower"]');
+    expect(attack.text()).toContain('91');
+    expect(attack.text()).toContain('+45');
+    expect(attack.text()).toContain('+34');
+    expect(wrapper.text()).toContain('Niveau 7');
+    expect(wrapper.text()).toContain('136 PV');
+
+    await wrapper.get('select.grimoire-target').setValue('mina');
+    expect(wrapper.get('[data-stat="MagicDefense"]').text()).toContain('11');
+    expect(wrapper.find('[data-stat="AttackPower"]').exists()).toBe(false);
+  });
+
   it('switches to the Statistiques tab and shows the radar chart', async () => {
     usePlayerStore().profile = baseProfile();
     const wrapper = mount(TeamHubPage);

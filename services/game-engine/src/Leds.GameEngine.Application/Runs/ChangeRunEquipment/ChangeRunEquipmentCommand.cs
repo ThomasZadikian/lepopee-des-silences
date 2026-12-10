@@ -10,7 +10,7 @@ using MediatR;
 
 namespace Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 
-public sealed record ChangeRunEquipmentCommand(Guid RunId, Guid CharacterId, string Position, Guid? ItemId, Guid PlayerId)
+public sealed record ChangeRunEquipmentCommand(Guid RunId, Guid CharacterId, string Position, Guid? ItemId, Guid PlayerId, string? UpgradeFromKey = null)
     : IRequest<ChangeRunEquipmentResponse>;
 
 public sealed record ChangeRunEquipmentResponse(RunDto Run);
@@ -44,11 +44,25 @@ public sealed class ChangeRunEquipmentCommandHandler(
             ?? throw new ConflictException("Emplacement d’équipement inconnu.");
         var previous = member.EquipmentLoadout.FirstOrDefault(entry => Matches(entry.Position, position));
 
-        if (command.ItemId is { } sameItem && sameItem == previous?.RunItemId)
+        var isUpgrade = command.UpgradeFromKey is not null;
+        if (!isUpgrade && command.ItemId is { } sameItem && sameItem == previous?.RunItemId)
             return new(RunDto.FromDomain(run));
 
         var next = member.EquipmentLoadout.Where(entry => !Matches(entry.Position, position)).ToList();
-        if (command.ItemId is { } requestedItem)
+        RunItem? itemToUpgrade = null;
+        if (isUpgrade)
+        {
+            if (previous is null || previous.SourceOwnedItemInstanceId.HasValue || previous.RunItemId != command.ItemId
+                || !Matches(previous.ItemDefinitionKey, command.UpgradeFromKey))
+                throw new ConflictException("Cette pièce a changé. Vérifie sa rareté avant de réessayer.");
+            itemToUpgrade = run.OwnedRunItems.SingleOrDefault(item => item.Id.Value == previous.RunItemId)
+                ?? throw new ConflictException("Cette pièce n’appartient pas à la traversée.");
+            var nextKey = PalaceEquipmentUpgrade.NextKey(itemToUpgrade);
+            if (!run.RunItems.Any(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey && item.Quantity > 0))
+                throw new ConflictException("Il te manque un éclat de forge du Palais.");
+            next.Add(previous with { ItemDefinitionKey = nextKey });
+        }
+        else if (command.ItemId is { } requestedItem)
         {
             var item = run.RunItems.FirstOrDefault(item => item.Id.Value == requestedItem)
                 ?? throw new ConflictException("Cet objet n’est pas disponible dans la besace.");
@@ -80,12 +94,16 @@ public sealed class ChangeRunEquipmentCommandHandler(
             .ToDictionary(item => item.Key, StringComparer.OrdinalIgnoreCase);
         var currentDefinitions = currentKeys.Select(key => resolved[key]);
         var definitions = nextKeys.Select(key => resolved[key]).ToArray();
+        RunItem? upgradedItem = null;
         if (command.ItemId is { } equippedId)
         {
             var equipped = next.Single(item => item.RunItemId == equippedId);
             var definition = definitions.First(item => Matches(item.Key, equipped.ItemDefinitionKey));
             if (!(definition.AllowedSlots ?? []).Any(slot => Accepts(position, slot)))
                 throw new ConflictException("Cet objet n’est pas compatible avec cet emplacement.");
+
+            if (itemToUpgrade is not null)
+                upgradedItem = PalaceEquipmentUpgrade.CreateUpgrade(itemToUpgrade, definition);
 
             if (definition.ProficiencyTags is { Count: > 0 } tags)
             {
@@ -140,7 +158,11 @@ public sealed class ChangeRunEquipmentCommandHandler(
         var finalSkills = retained.Where(skill => !Matches(skill.SkillDefinitionKey, "skill.basic.strike"))
             .Concat(rebuilt).ToArray();
 
+        if (upgradedItem is not null)
+            run.UpgradeOwnedEquipment(upgradedItem, PalaceEquipmentUpgrade.MaterialKey);
+
         member.SetEquipmentBaseline(baseline);
+        member.SetEquipmentEvasion(effective.Evasion);
         run.ReplaceCharacterStats(member.CharacterId, effective.MaxVitality, effective.AttackPower,
             effective.Defense, effective.StartingGuard, effective.Speed, raw.Initiative, effective.Focus, effective.Mana,
             raw.Charge, effective.MagicAttack, effective.MagicDefense, effective.Movement,

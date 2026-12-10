@@ -229,10 +229,22 @@ public sealed class CatalogIntegrityValidatorTests
         residents.Should().OnlyContain(enemy => enemy.BoundRoomKeysJson == "[\"room.halldentree\"]");
         (await context.SkillDefinitions.CountAsync()).Should().Be(16);
         var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
-        items.Should().HaveCount(13).And.OnlyContain(item => item.Status == "Active"
-            && item.Lifecycle == "RuntimeRunOnly" && item.MaxStack == 1 && item.Rarity == "Common"
-            && item.UsageMode == "Equip" && item.FlavorTag == "HallStarter");
-        items.Where(item => item.Category == "Weapon").Should().HaveCount(4)
+        items.Should().HaveCount(66);
+        items.Where(item => item.FlavorTag == "HallStarter").Should().HaveCount(65)
+            .And.OnlyContain(item => item.Status == "Active" && item.Lifecycle == "RuntimeRunOnly"
+                && item.MaxStack == 1 && item.UsageMode == "Equip");
+        var shard = items.Single(item => item.Key == "item.palace-forge-shard");
+        shard.IsUsableOutsideCombat.Should().BeFalse();
+        shard.MaxStack.Should().Be(20);
+        items.Single(item => item.Key == "item.palace-starter.casque.uncommon")
+            .Description.Should().Be("+3 de défense physique.");
+        items.Single(item => item.Key == "item.palace-starter.jambiere.legendary")
+            .Description.Should().Be("+5 points d’esquive.");
+        items.Single(item => item.Key == "item.palace-starter.epee.legendary")
+            .Description.Should().Be("+30 d’attaque physique.");
+        items.Single(item => item.Key == "item.palace-starter.bague.legendary")
+            .Description.Should().Be("+24 de vitalité maximale.");
+        items.Where(item => item.Category == "Weapon").Should().HaveCount(20)
             .And.OnlyContain(item => item.AllowedSlotsJson == "[\"MainWeapon\"]");
         items.Single(item => item.Key == "item.palace-starter.jambiere").EquipmentEffectsJson.Should().Contain("Evasion");
         items.Single(item => item.Key == "item.palace-starter.pied").EquipmentEffectsJson.Should().Contain("StartingGuard");

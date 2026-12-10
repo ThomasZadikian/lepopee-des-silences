@@ -220,13 +220,12 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
             return new NarrativeFragmentDto(npc.DisplayName, "Rien ne se produit.");
         }
 
-        // Historical STATPOINT content is retained for catalog traceability but cannot be
-        // claimed until SFD-090 defines its non-base-stat replacement.
+        // Ignore retired stat-point rewards from unpublished historical content.
         if (string.Equals(offering.Kind, "StatPoint", StringComparison.OrdinalIgnoreCase))
         {
             return new NarrativeFragmentDto(
                 npc.DisplayName,
-                "Cette offrande attend encore sa règle de progression canonique.");
+                "Cette offrande de points de statistiques a été retirée.");
         }
 
         if (offering.IsMajor)

@@ -244,7 +244,19 @@ export type RunTalentTreeDto = {
   capstone?: RunTalentNodeDto | null;
 };
 
+export type RunCombatStat = {
+  stat: string;
+  base: number | null;
+  equipment: number | null;
+  talents: number;
+  total: number;
+};
+
 export type RunPartyMemberDto = {
+  combatLevel?: number;
+  combatStats?: RunCombatStat[] | null;
+  projectedVitality?: number | null;
+  projectedMana?: number | null;
   equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean; origin?: RunItemOrigin | null }[];
   id: string;
   definitionKey: string;

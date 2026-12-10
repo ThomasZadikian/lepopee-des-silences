@@ -325,7 +325,7 @@ public static class RunPersistenceMapper
             SnapshotOrder = order,
             EquippedItemKeysCsv = string.Join(';', snapshot.EquippedItemKeys),
             EquipmentLoadoutJson = JsonSerializer.Serialize(
-                new CharacterLoadoutState(snapshot.EquipmentLoadout, snapshot.EquipmentBaseline, snapshot.TalentKeys)),
+                new CharacterLoadoutState(snapshot.EquipmentLoadout, snapshot.EquipmentBaseline, snapshot.TalentKeys, snapshot.EquipmentEvasion)),
             StatBlock = snapshot.StatBlock is not null
                 ? ToStatSnapshotEntity(snapshot.StatBlock, entityId)
                 : null,
@@ -767,7 +767,7 @@ public static class RunPersistenceMapper
     // The existing per-character loadout JSON stores both gear and the run talent selection.
     private sealed record CharacterLoadoutState(
         IReadOnlyCollection<RunEquipmentAssignment> Assignments, RunEquipmentBaseline? Baseline,
-        IReadOnlyCollection<string>? TalentKeys = null);
+        IReadOnlyCollection<string>? TalentKeys = null, int EquipmentEvasion = 0);
 
     private static CharacterLoadoutState ReadCharacterLoadoutState(string? json)
     {
@@ -812,6 +812,7 @@ public static class RunPersistenceMapper
         if (equipment.Baseline is not null)
             snapshot.SetEquipmentBaseline(equipment.Baseline);
         snapshot.ReplaceTalentKeys(equipment.TalentKeys ?? []);
+        snapshot.SetEquipmentEvasion(equipment.EquipmentEvasion);
         return snapshot;
     }
 

@@ -48,4 +48,4 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 - Cinq combats, puis **Retour au Hall** : une nouvelle instance donne +2 % des
   caractéristiques de base aux nouveaux ennemis, sans cumul supplémentaire
   lors d’une reprise. **Attaque** fonctionne sans équipement ni sort attribué.
-  Aucun PNJ rencontré sur le graphe ni nouveau butin. Les [treize définitions du kit de départ](../sfd/040-progression-et-equipement.md) sont publiées séparément et leurs exemplaires sont équipés à l’ouverture d’une nouvelle traversée normale du Hall.
+  Aucun PNJ rencontré sur le graphe. Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est équipé en commun à l’ouverture d’une nouvelle traversée normale ; ses paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.

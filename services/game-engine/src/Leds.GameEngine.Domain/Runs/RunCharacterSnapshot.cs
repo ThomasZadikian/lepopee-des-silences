@@ -46,6 +46,9 @@ public sealed class RunCharacterSnapshot
     public IReadOnlyCollection<string> EquippedItemKeys { get; private set; }
     public IReadOnlyCollection<RunEquipmentAssignment> EquipmentLoadout { get; private set; }
     public RunEquipmentBaseline? EquipmentBaseline { get; private set; }
+    public int EquipmentEvasion { get; private set; }
+
+    public void SetEquipmentEvasion(int evasion) => EquipmentEvasion = Math.Max(0, evasion);
     public IReadOnlyCollection<string> TalentKeys { get; private set; } = [];
 
     public void ReplaceTalentKeys(IReadOnlyCollection<string> keys)

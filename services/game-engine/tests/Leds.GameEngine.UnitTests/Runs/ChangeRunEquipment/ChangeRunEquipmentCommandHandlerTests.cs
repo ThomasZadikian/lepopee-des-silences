@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Common;
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
@@ -17,6 +18,50 @@ namespace Leds.GameEngine.UnitTests.Runs.ChangeRunEquipment;
 
 public sealed class ChangeRunEquipmentCommandHandlerTests
 {
+    [Fact]
+    public async Task PalaceUpgradeSpendsOneShardInPlaceRecalculatesAndRejectsStaleOrMaxTier()
+    {
+        const string key = "item.palace-starter.casque";
+        const string materialKey = "item.palace-forge-shard";
+        var fixture = new Fixture();
+        var origin = new RunItemOrigin(RunItemOriginKind.Starter, "Hall du Palais");
+        var helm = fixture.Give(key, "Head", [new("StatBonus", "Defense", 1, null, null)], origin: origin);
+        await fixture.Apply(fixture.Hero, "Head", helm.Id.Value);
+        fixture.Run.Defense.Should().Be(7);
+
+        var missing = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, key);
+        await missing.Should().ThrowAsync<ConflictException>().WithMessage("*manque un éclat*");
+        var shard = RunItem.Create(materialKey, "Éclat", "", RunItemType.Consumable, RunItemRarity.Common,
+            5, RunItemEffectType.None, 0, isUsableOutsideCombat: false);
+        fixture.Run.AddRunItem(shard);
+        Action attemptUse = () => fixture.Run.UseItem(shard.Id);
+        attemptUse.Should().Throw<DomainException>();
+        var nextTiers = new[] { ("uncommon", "Uncommon", 3), ("rare", "Rare", 6),
+            ("epic", "Epic", 10), ("legendary", "Legendary", 15) };
+        var current = key;
+        foreach (var (suffix, rarity, bonus) in nextTiers)
+        {
+            var next = key + "." + suffix;
+            fixture.SetDefinition(fixture.Define(next, "Head", [new("StatBonus", "Defense", bonus, null, null)])
+                with { FlavorTag = "HallStarter", Rarity = rarity });
+            await fixture.Apply(fixture.Hero, "Head", helm.Id.Value, current);
+            fixture.Run.Defense.Should().Be(6 + bonus);
+            fixture.Hero.EquipmentLoadout.Should().ContainSingle(entry => entry.ItemDefinitionKey == next
+                && entry.RunItemId == helm.Id.Value && entry.Origin == origin);
+            var stale = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, current);
+            await stale.Should().ThrowAsync<ConflictException>().WithMessage("*a changé*");
+            current = next;
+        }
+        var capped = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, current);
+        await capped.Should().ThrowAsync<ConflictException>().WithMessage("*légendaire*");
+
+        shard.Quantity.Should().Be(1);
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(fixture.Run));
+        reloaded.RunItems.Should().ContainSingle(item => item.Id == shard.Id && item.Quantity == 1);
+        reloaded.OwnedRunItems.Should().ContainSingle(item => item.Id == helm.Id
+            && item.Rarity == RunItemRarity.Legendary && item.Origin == origin);
+    }
+
     [Fact]
     public async Task StartingGuardBootsTransferThroughTheBagWithoutDuplicatingTheBonusOrOrigin()
     {
@@ -157,8 +202,8 @@ public sealed class ChangeRunEquipmentCommandHandlerTests
                 Mock.Of<IPlayerProfileGateway>(), Catalog.Object);
         }
 
-        public Task<ChangeRunEquipmentResponse> Apply(RunCharacterSnapshot member, string slot, Guid? item) =>
-            Handler.Handle(new(Run.Id.Value, member.CharacterId, slot, item, Run.PlayerId), default);
+        public Task<ChangeRunEquipmentResponse> Apply(RunCharacterSnapshot member, string slot, Guid? item, string? upgradeFrom = null) =>
+            Handler.Handle(new(Run.Id.Value, member.CharacterId, slot, item, Run.PlayerId, upgradeFrom), default);
 
         public CatalogItemDefinitionSnapshot Define(string key, string slot,
             IReadOnlyCollection<CatalogItemEquipmentEffect>? effects = null) =>
@@ -173,7 +218,7 @@ public sealed class ChangeRunEquipmentCommandHandlerTests
             string category = "Equipment", int? basicPower = null, RunItemOrigin? origin = null)
         {
             SetDefinition(Define(key, slot, effects) with { Category = category, BasicAttackPower = basicPower });
-            var item = RunItem.Create(key, key, key, RunItemType.Equipment, RunItemRarity.Common, 1, RunItemEffectType.None, 0);
+            var item = RunItem.Create(key, key, key, RunItemType.Equipment, RunItemRarity.Common, 1, RunItemEffectType.None, 0, category: category);
             Run.AddRunItem(item, origin);
             return item;
         }

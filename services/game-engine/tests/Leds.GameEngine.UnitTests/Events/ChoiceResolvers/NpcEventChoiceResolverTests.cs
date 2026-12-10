@@ -141,7 +141,7 @@ public sealed class NpcEventChoiceResolverTests
 
         result.Accepted.Should().BeTrue();
         result.NarrativeFragments.Should().ContainSingle(f =>
-            f.Text.Contains("progression canonique"));
+            f.Text.Contains("points de statistiques a été retirée"));
         playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
     }
 

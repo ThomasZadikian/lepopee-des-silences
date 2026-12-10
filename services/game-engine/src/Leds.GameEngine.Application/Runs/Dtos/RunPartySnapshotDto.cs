@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
@@ -19,14 +20,19 @@ public sealed record RunPartySnapshotDto(
             .Select((character, index) =>
             {
                 bool isMain = index == 0;
+                var tree = HeroTalentTrees.For(character.DefinitionKey);
+                var points = tree is null ? 0 : character.TalentKeys.Count;
+                var talentBonus = points * CombatTalentProgression.StatPercentPerPoint;
+                var currentVitality = isMain ? playerState.CurrentVitality : character.CurrentVitality;
+                var currentMana = isMain ? playerState.Mana : character.CurrentMana;
                 return new RunPartyMemberDto(
                     Id: character.CharacterId,
                     DefinitionKey: character.DefinitionKey,
                     DisplayName: character.DisplayName,
                     MaxVitality: character.StatBlock.MaxVitality,
-                    CurrentVitality: isMain ? playerState.CurrentVitality : character.CurrentVitality,
+                    CurrentVitality: currentVitality,
                     Guard: isMain ? playerState.Guard : 0,
-                    Mana: isMain ? playerState.Mana : character.CurrentMana,
+                    Mana: currentMana,
                     Charge: isMain ? playerState.Charge : character.StatBlock.Charge,
                     Movement: character.StatBlock.Movement,
                     IsActive: isMain,
@@ -39,8 +45,12 @@ public sealed record RunPartySnapshotDto(
                     Skills: character.Skills
                         .Select(RunPartyMemberSkillDto.FromDomain)
                         .ToArray(),
-                    TalentTree: HeroTalentTrees.For(character.DefinitionKey),
-                    TalentKeys: character.TalentKeys);
+                    TalentTree: tree,
+                    TalentKeys: character.TalentKeys,
+                    CombatLevel: 1 + points,
+                    CombatStats: RunCombatStatDto.Project(character, talentBonus),
+                    ProjectedVitality: CombatTalentProgression.Scale(currentVitality, talentBonus),
+                    ProjectedMana: CombatTalentProgression.Scale(currentMana, talentBonus));
             })
             .ToArray();
 
@@ -64,7 +74,11 @@ public sealed record RunPartyMemberDto(
     IReadOnlyCollection<string>? EquippedItemKeys = null,
     IReadOnlyCollection<RunPartyEquipmentDto>? EquipmentLoadout = null,
     HeroTalentTree? TalentTree = null,
-    IReadOnlyCollection<string>? TalentKeys = null);
+    IReadOnlyCollection<string>? TalentKeys = null,
+    int CombatLevel = 1,
+    IReadOnlyList<RunCombatStatDto>? CombatStats = null,
+    int? ProjectedVitality = null,
+    int? ProjectedMana = null);
 
 public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem, RunItemOriginDto? Origin = null);
 

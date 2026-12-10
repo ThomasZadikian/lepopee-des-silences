@@ -352,6 +352,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                         Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
                     .ToArray());
 
+            member.SetEquipmentEvasion(effective.Evasion);
             if (hallLoadout is not null)
             {
                 var raw = character.Stats;

@@ -1421,6 +1421,7 @@ public sealed class Run
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
 
         ResolveCurrentEvent();
     }
@@ -1446,6 +1447,7 @@ public sealed class Run
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
 
         ResolveCurrentEvent();
     }
@@ -1467,6 +1469,7 @@ public sealed class Run
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
         ResolveRun(RunOutcome.Defeat, endedAt);
     }
 
@@ -1481,6 +1484,7 @@ public sealed class Run
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
         PendingRewardOfferId = null;
         ResolveCurrentEvent();
     }
@@ -1736,6 +1740,31 @@ public sealed class Run
         }
 
         ApplyItemGrantModifiers(item.EffectType, item.EffectAmount, item.DefinitionKey);
+    }
+
+    /// <summary>Spends a run material and refines the same owned equipment instance.</summary>
+    public void UpgradeOwnedEquipment(RunItem upgraded, string materialKey)
+    {
+        ArgumentNullException.ThrowIfNull(upgraded);
+        if (Status != RunStatus.Active || HasActiveCombat)
+            throw new DomainException("Equipment can only be upgraded between combats.");
+
+        var index = _runItems.FindIndex(item => item.Id == upgraded.Id && !item.IsOnGround);
+        if (index < 0)
+            throw new DomainException("The equipment is not owned by this run.");
+        var previous = _runItems[index];
+        if (previous.Type is not (RunItemType.Equipment or RunItemType.Weapon)
+            || previous.Type != upgraded.Type || (int)upgraded.Rarity != (int)previous.Rarity + 1
+            || previous.Quantity != 1 || upgraded.Quantity != 1 || previous.Origin != upgraded.Origin
+            || upgraded.IsOnGround)
+            throw new DomainException("The upgrade must preserve ownership and advance exactly one rarity.");
+
+        var material = RunItems.FirstOrDefault(item => item.DefinitionKey == materialKey
+            && item.Type == RunItemType.Consumable && item.Quantity > 0)
+            ?? throw new DomainException("No upgrade material is available.");
+        _runItems[index] = upgraded;
+        material.ConsumeOne();
+        if (material.Quantity == 0) _runItems.Remove(material);
     }
 
     /// <summary>
@@ -2808,8 +2837,11 @@ public sealed class Run
         if (item.EffectType == RunItemEffectType.GrantTeamSkillPoints)
         {
             throw new DomainException(
-                "Legacy permanent stat-point effects are disabled pending their canonical progression mapping.");
+                "Permanent stat-point rewards are retired.");
         }
+
+        if (!item.IsUsableOutsideCombat)
+            throw new DomainException("Cet objet ne s’utilise pas comme un consommable hors combat.");
 
         if (item.EffectType == RunItemEffectType.RevivePercent)
             throw new DomainException(

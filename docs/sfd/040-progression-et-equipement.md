@@ -24,6 +24,34 @@ Une nouvelle traversée normale du Hall part avec le Porteur, Mina, Thomas et Ma
 
 Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment pas l’action physique universelle **Attaque** en sort magique. La garde initiale ne constitue pas un point de garde régénéré chaque round. Ni la tenue permanente, ni une traversée déjà créée, ni l’Île des développeurs ne reçoivent automatiquement ce kit. Aucun changement de butin ni d’équipement des ennemis.
 
+## Améliorer le set du Palais
+
+La sortie d’un Hall avec au moins un combat résolu donne un **Éclat de forge du Palais** en traversée normale, tant que la réserve est inférieure à 20. L’Île des développeurs n’en gagne pas par ses sorties. C’est une réserve commune, non permanente.
+
+Dans **Carnet → Équipe → Équipement → Tenue de traversée**, le prochain palier d’une pièce portée indique sa rareté et son futur bonus. **Améliorer** consomme un éclat et avance l’exemplaire d’un seul palier. L’instance, l’emplacement, le porteur et la provenance sont conservés. Une pièce légendaire, une tenue permanente ou une pièce d’une autre famille ne sont pas éligibles ; aucun changement en combat. Le moteur vérifie l’ancien palier avant de consommer l’éclat pour éviter une seconde amélioration en cas de requête répétée.
+
+| Rareté | Pièce standard | Esquive (points) | Arme | Vitalité / mana max |
+| --- | ---: | ---: | ---: | ---: |
+| Commun | +1 | +1 | +5 | +10 |
+| Non commun | +3 | +2 | +10 | +12 |
+| Rare | +6 | +3 | +15 | +15 |
+| Épique | +10 | +4 | +20 | +19 |
+| Légendaire | +15 | +5 | +30 | +24 |
+
+La Bague et le Bijou conservent leurs +10 communs ; chaque palier leur ajoute le même écart par rapport au commun qu’aux pièces standards. Un passage au non commun n’abaisse donc jamais un maximum. Les bonus d’équipement sont appliqués avant le bonus de caractéristiques des talents ; l’esquive reste un score en points, sans multiplicateur de talent. Un maximum augmenté ne soigne pas le porteur.
+
+### Repère d’équilibrage : premier Hall, niveau 7
+
+Calcul de seuils avec **Attaque** seule, sans pouvoirs actifs, affinités, soutien ni bonus de salles. Le Porteur entièrement légendaire dispose de 198 PV, 24 de garde initiale et 91 d’attaque physique (contre 29 en tenue commune). La garde tactique restante est remise à zéro à la fin de la rencontre et n’est pas reversée dans la suivante.
+
+| Adversaire légendaire | PV + garde initiale | Attaque | Coups du Porteur pour le vaincre | Coups pour vaincre le Porteur |
+| --- | ---: | ---: | ---: | ---: |
+| Porteur de Plateau | 161 | 34 | 2 | 7 |
+| Sentinelle du Seuil | 239 | 28 | 3 | 8 |
+| Veilleur (normalement accompagné) | 194 | 26 | 3 | 9 |
+
+Ce n’est pas une simulation de l’IA : l’ordre des tours, les rangs, les techniques et le nombre d’ennemis changent l’issue. Thomas plafonne actuellement au niveau 6. Aucun ajustement du bestiaire n’est appliqué par cette montée en rareté.
+
 ## Propriété des données
 
 | Donnée | Autorité | Présentation |
@@ -33,6 +61,10 @@ Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment p
 | Partie active et objets de traversée | Game Engine : groupe, ressources courantes, objets, effets, offres, instantané du profil utilisé pour le combat. | État de l’équipe, Besace, offres de nœud, récompenses. |
 
 À l’ouverture d’une traversée, le Game Engine construit l’état initial à partir du profil Player. En cours de traversée, les échanges passent par des opérations explicites : les interfaces de profil ne pilotent pas directement une fiche de combattant déjà engagée.
+
+## Statistiques dans le Carnet
+
+En traversée, **Équipe → Statistiques** affiche les caractéristiques qui servent à démarrer le combat pour le membre sélectionné, pas la fiche permanente. La base, la contribution des pièces équipées et celle des talents sont distinguées lorsque la base est connue. Les altérations, lois et autres modificateurs propres au combat peuvent changer ces valeurs. Il n’existe plus d’attribution de points de caractéristiques.
 
 ## Équiper, comparer, utiliser
 

@@ -111,7 +111,9 @@ public sealed class RunDeepBranchCoverageTests
         var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id);
         fixture.Run.StartTacticalCombat(combat);
         Assert.Throws<DomainException>(() => fixture.Run.CompleteActiveCombat(CombatId.New()));
+        fixture.Run.PlayerState.GainGuard(24);
         fixture.Run.CompleteActiveCombat(combat.Id);
+        fixture.Run.PlayerState.Guard.Should().Be(0);
         fixture.Run.HasActiveCombat.Should().BeFalse();
         fixture.TargetNode.State.Should().Be(NodeState.Resolved);
     }
@@ -127,7 +129,9 @@ public sealed class RunDeepBranchCoverageTests
         fixture.Run.StartTacticalCombat(combat);
         Assert.Throws<DomainException>(() => fixture.Run.EscapeActiveCombat());
         SetProperty(combat, nameof(TacticalCombat.Status), CombatStatus.Escaped);
+        fixture.Run.PlayerState.GainGuard(24);
         fixture.Run.EscapeActiveCombat();
+        fixture.Run.PlayerState.Guard.Should().Be(0);
         fixture.Run.HasActiveCombat.Should().BeFalse();
         fixture.TargetNode.State.Should().Be(NodeState.Resolved);
     }

@@ -123,19 +123,32 @@ public static class MinaCombatKit
         StandProud, original.DisplayName, "Heal", "SingleAlly", "Heal", original.ManaCost, 0, 10,
         tags: original.Tags, category: "Magic", basePowerIsPercentOfMaxVitality: true, emotionalRegister: "Folie");
 
+    public readonly record struct StartingPassive(string Key, string Name, CombatStat Stat, int Percent);
+
+    public static IReadOnlyCollection<StartingPassive> StartingPassives(IReadOnlyCollection<string> talentKeys)
+    {
+        if (talentKeys.Contains("mina.the-world.1"))
+            return
+            [
+                new("mina.world.speed", "The World : Vitesse", CombatStat.Speed, 10),
+                new("mina.world.defense", "The World : Défense physique", CombatStat.Defense, 10),
+                new("mina.world.magic-defense", "The World : Défense magique", CombatStat.MagicDefense, 10),
+            ];
+        if (talentKeys.Contains("mina.crazy-diamond.1"))
+            return
+            [
+                new("mina.diamond.attack", "Crazy Diamond : Attaque", CombatStat.AttackPower, 25),
+                new("mina.diamond.speed", "Crazy Diamond : Vitesse", CombatStat.Speed, 15),
+            ];
+        return [];
+    }
+
     public static void ApplyPassives(TacticalCombat battle, Combatant actor)
     {
-        if (Talent(actor, "the-world", 1))
-        {
-            ApplyStatus(battle, actor, actor, "mina.world.speed", "The World : Vitesse", 10, stat: CombatStat.Speed, isStatPercent: true);
-            ApplyStatus(battle, actor, actor, "mina.world.defense", "The World : Défense physique", 10, stat: CombatStat.Defense, isStatPercent: true);
-            ApplyStatus(battle, actor, actor, "mina.world.magic-defense", "The World : Défense magique", 10, stat: CombatStat.MagicDefense, isStatPercent: true);
-        }
-        if (Talent(actor, "crazy-diamond", 1))
-        {
-            ApplyStatus(battle, actor, actor, "mina.diamond.attack", "Crazy Diamond : Attaque", 25, stat: CombatStat.AttackPower, isStatPercent: true);
-            ApplyStatus(battle, actor, actor, "mina.diamond.speed", "Crazy Diamond : Vitesse", 15, stat: CombatStat.Speed, isStatPercent: true);
-        }
+        var talentKeys = actor.PermanentSkills.FirstOrDefault(skill => skill.Key == StandProud)?.Tags ?? [];
+        foreach (var passive in StartingPassives(talentKeys))
+            ApplyStatus(battle, actor, actor, passive.Key, passive.Name, passive.Percent,
+                stat: passive.Stat, isStatPercent: true);
     }
 
     public static void ApplyStatus(TacticalCombat battle, Combatant target, Combatant source, string key, string name,

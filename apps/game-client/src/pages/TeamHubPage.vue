@@ -143,6 +143,8 @@ onMounted(async () => {
         :key="selectedRunMember.id" :member="selectedRunMember" />
       <RunEquipmentTab v-else-if="activeTab === 'equipement' && equipmentMode === 'run' && selectedRunMember && runStore.currentRun"
         :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
+      <RunAllyLoadout v-else-if="activeTab === 'statistiques' && selectedRunMember"
+        :key="selectedRunMember.id" :member="selectedRunMember" section="statistiques" />
       <p v-else-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
       <RunAllyLoadout v-else-if="needsCharacter && selectedRunMember && !selectedCharacter"
         :key="selectedRunMember.id" :member="selectedRunMember"
