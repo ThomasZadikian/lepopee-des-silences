@@ -19,6 +19,18 @@ describe('le Porteur sculpté', () => {
     } finally { study.dispose(); }
   });
 
+  it('fits the reference study in the same combat box without baking the pose into the rig', () => {
+    const study = createPorteurVolume(true);
+    try {
+      const box = new Box3().setFromObject(study.root);
+      expect(box.min.y).toBeGreaterThan(-.035);
+      expect(box.max.y).toBeLessThan(2.27);
+      expect(box.max.y).toBeGreaterThan(2.10);
+      expect(box.max.x - box.min.x).toBeLessThan(1.60);
+      expect(study.root.getObjectByName('pose-gesture')?.position.x).toBeGreaterThan(0);
+    } finally { study.dispose(); }
+  });
+
   it('releases its generated geometry and materials when rebuilt', () => {
     const study = createPorteurVolume();
     const meshes: Mesh[] = [];

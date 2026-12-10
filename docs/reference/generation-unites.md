@@ -75,6 +75,8 @@ Pour comparer sur le client local : dans PowerShell, définir `$env:VITE_PORTEUR
 
 La variante locale `$env:VITE_PORTEUR_STUDY = 'ambre-volume'` ajoute un modèle Three.js réellement volumétrique : le visage et l’ouverture de la capuche ont leurs propres formes 3D, comme les bottes, les manches, la lanterne et la cape pliée. Les maillages de même matériau sont regroupés par pivot ; cape, bras à la lanterne et appuis restent séparés. Le buste est rendu une fois dans la Galerie ; le modèle complet est réutilisé côté combat. Sans WebGL, le relief Ambre fournit le repli SVG. Le modèle classique, la version `ambre`, le build de production et les autres héros restent inchangés.
 
+La variante locale `$env:VITE_PORTEUR_STUDY = 'ambre-reference'` suit le portrait de plein pied fourni : capuche plus petite à visière angulaire, manteau extérieur ocre à deux pans longs, tabard écru fendu, sangles et bottes distinctes, lanterne tenue à droite de l’image dans le Vestiaire. La Galerie et le modèle de combat partagent la géométrie ; seul le cadrage de présentation change. La référence reste hors dépôt. Les versions précédentes et le modèle par défaut ne sont pas remplacés.
+
 ## 4. Fiche de contrôle pour ajouter une unité
 
 - **Catalog** : clé stable et unique, identité, rôle, registre, stats, sorts actifs, rattachements exacts et butin éventuel. Vérifier que le bootstrap de Catalog valide le tout. Pour un allié, vérifier aussi recrutement/équipement et snapshot au départ d'une run.

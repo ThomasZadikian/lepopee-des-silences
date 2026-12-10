@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { reliefRig, type Joint } from './poses';
 import { profileDesigns } from './figureProfiles';
-import { amberPorteurVolumeEnabled } from './porteurStudy';
+import { amberPorteurReferenceEnabled, amberPorteurVolumeEnabled } from './porteurStudy';
 import { createPorteurVolume } from './porteurVolume';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
@@ -57,7 +57,7 @@ export function makeConstellationArt() {
   const prototypes: Array<ReturnType<typeof createPorteurVolume>> = [];
   function figure(id: string) {
     if (import.meta.env.DEV && amberPorteurVolumeEnabled && id === 'porteur') {
-      const trial = createPorteurVolume();
+      const trial = createPorteurVolume(amberPorteurReferenceEnabled);
       prototypes.push(trial);
       return trial.root;
     }

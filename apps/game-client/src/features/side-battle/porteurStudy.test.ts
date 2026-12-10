@@ -9,6 +9,8 @@ describe('étude Ambre du Porteur', () => {
     expect(useAmberPorteur(true, undefined)).toBe(false);
     expect(useAmberPorteur(true, 'AMBRe')).toBe(false);
     expect(useAmberPorteur(true, 'ambre')).toBe(true);
+    expect(useAmberPorteur(true, 'ambre-reference')).toBe(true);
+    expect(useAmberPorteur(false, 'ambre-reference')).toBe(false);
   });
 
   it('fits the existing combat frame and keeps all lantern pieces on the animated hand', () => {
