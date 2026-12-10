@@ -193,7 +193,7 @@ public sealed class CombatFactory : ICombatFactory
                         "MaxVitality", roomTheme, activeClimate, effectiveConditionalEffects,
                         minimum: 1);
                     var currentVitality = Math.Min(playerState?.CurrentVitality ?? maxVitality, maxVitality);
-                    var guard = (playerState?.Guard ?? 0) + guardBonus;
+                    var guard = (playerState?.Guard ?? 0) + ally.StartingGuard + guardBonus;
                     var baseMaxMana = playerState?.MaxMana ?? playerState?.Mana ?? 0;
                     var adjustedMaxMana = AdjustConditionalScalarStat(
                         baseMaxMana, "Mana", roomTheme, activeClimate, effectiveConditionalEffects,
@@ -228,6 +228,7 @@ public sealed class CombatFactory : ICombatFactory
                             $"Ally '{ally.AllyKey}' natural emotional register"),
                         characterInstanceId: ally.CharacterInstanceId);
 
+                    ApplyEquipmentEvasion(protagonist, roomTheme, activeClimate, effectiveConditionalEffects);
                     protagonist.ApplyAttackTypeOverride(attackTypeOverride);
                     protagonist.ApplyTypedDamageReductions(typedDamageReductions);
                     protagonist.ApplyEquipmentCombatModifiers(
@@ -306,6 +307,7 @@ public sealed class CombatFactory : ICombatFactory
                         $"Ally '{ally.AllyKey}' natural emotional register"),
                     characterInstanceId: ally.CharacterInstanceId);
 
+                ApplyEquipmentEvasion(companion, roomTheme, activeClimate, effectiveConditionalEffects);
                 // Companions keep their own emotional type (no item override).
                 companion.ApplyAttackTypeOverride(null);
                 return companion;
@@ -601,7 +603,7 @@ public sealed class CombatFactory : ICombatFactory
     /// "Loi de la File Indienne" (law.file-indienne, Durée: Salle) — "aucun combattant
     /// ne peut agir une seconde fois tant que tous les combattants n'ont pas agi une
     /// fois." Every combatant's Speed is flattened to the roster's average via a flat
-    /// StatModifier, so Initiative becomes the stable tie-break.
+    /// StatModifier, so the name becomes the stable tie-break.
     /// </summary>
     private static void ApplyStrictInitiativeOrder(IEnumerable<Combatant> combatants)
     {
@@ -695,6 +697,24 @@ public sealed class CombatFactory : ICombatFactory
             ["MagicAttack"] = CombatStat.MagicAttack,
             ["MagicDefense"] = CombatStat.MagicDefense,
         };
+
+    private static void ApplyEquipmentEvasion(
+        Combatant wearer,
+        string? roomTheme,
+        RoomClimate? climate,
+        IReadOnlyCollection<CatalogItemEquipmentEffect> effects)
+    {
+        var flat = effects.Where(effect => effect.Condition is null
+                && string.Equals(effect.Kind, "StatBonus", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(effect.StatKind, "Evasion", StringComparison.OrdinalIgnoreCase))
+            .Sum(effect => effect.Amount ?? 0);
+        var evasion = AdjustConditionalScalarStat(flat, "Evasion", roomTheme, climate, effects, minimum: 0);
+        if (evasion > 0)
+            wearer.ApplyStatusEffect(CombatStatusEffect.Create(
+                key: Combatant.EquipmentEvasionKey, displayName: "Esquive de l’équipement",
+                kind: StatusEffectKind.StatModifier, currentTick: 0, durationTicks: 0,
+                magnitude: evasion, stat: CombatStat.Evasion, isPermanent: true));
+    }
 
     private static int AdjustConditionalScalarStat(
         int baseValue,

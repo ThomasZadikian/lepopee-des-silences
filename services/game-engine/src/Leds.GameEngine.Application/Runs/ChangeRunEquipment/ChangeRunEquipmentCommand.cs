@@ -55,7 +55,7 @@ public sealed class ChangeRunEquipmentCommandHandler(
             if (item.Quantity != 1)
                 throw new ConflictException("Seuls les équipements non empilés peuvent être portés.");
 
-            next.Add(new RunEquipmentAssignment(item.Id.Value, null, item.DefinitionKey, position));
+            next.Add(new RunEquipmentAssignment(item.Id.Value, null, item.DefinitionKey, position, item.Origin));
         }
         else
         {
@@ -142,7 +142,7 @@ public sealed class ChangeRunEquipmentCommandHandler(
 
         member.SetEquipmentBaseline(baseline);
         run.ReplaceCharacterStats(member.CharacterId, effective.MaxVitality, effective.AttackPower,
-            effective.Defense, raw.StartingGuard, effective.Speed, raw.Initiative, effective.Focus, effective.Mana,
+            effective.Defense, effective.StartingGuard, effective.Speed, raw.Initiative, effective.Focus, effective.Mana,
             raw.Charge, effective.MagicAttack, effective.MagicDefense, effective.Movement,
             next.Select(item => item.ItemDefinitionKey).ToArray(), next);
         if (finalSkills.Length > 0)

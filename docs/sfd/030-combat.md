@@ -1,6 +1,6 @@
 # SFD-030 · Combat de côté au tour par tour
 
-> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+> **État de la branche :** la boucle du Hall est jouable lorsque son contenu est publié. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
 
@@ -17,12 +17,14 @@ talents gardent leurs règles (par exemple Bond).
 
 ## Ouverture et tour
 
+La **Vitesse effective** fixe l’ordre des tours à chaque round. À égalité, le moteur trie par nom puis identifiant. Le score d’Initiative ne figure plus dans les caractéristiques ou les comparatifs d’équipement. La frise d’ordre des tours est conservée.
+
 1. Un nœud de combat demande au Game Engine de composer la rencontre et de l’ouvrir. Pour une rencontre ordinaire d’Infinite Way, le groupe est tiré de 1 à 3 ennemis ; privilégier les résidents déclarés pour la salle. Le tirage est déterministe pour la graine, l’identifiant de traversée et le nœud ; la taille et le choix des résidents n’utilisent pas de palier de risque. Si le vivier contient moins de profils que d’adversaires tirés, des instances distinctes peuvent partager un même profil. En l’absence de résidents, seuls des ennemis sans attache sont admissibles au repli. Les boss et l’entraînement ont leurs propres règles. Dans le Hall, les profils du Catalogue comprennent notamment le Veilleur du Tapis, le Porteur de Plateau et la Sentinelle du Seuil.
 2. À l’ouverture d’une nouvelle rencontre, un voile assombrit légèrement le décor et les ennemis sont présentés à leur rang : nom, niveau connu et rareté. S’il y a un Épique ou un Légendaire, le plus rare reçoit un halo et un bref temps fort, sans cacher les autres. L’introduction dure environ 1,1 s (1,5 s avec mise en avant) et reste consultable brièvement en version statique sans animations. Le bouton **Passer l’intro** ou Échap passe uniquement cette présentation. Pas d’intro au rechargement d’un combat existant.
    Après la présentation, le client rejoue la première action si l’ennemi a l’initiative : intention, geste, puis dégâts. Avant l’impact il affiche l’état reconstitué d’avant l’action. L’initiative ne change pas. Quand le menu allié s’ouvre, les sous-menus se déplient en décalage. Leurs parents restent visibles mais assombris, sans commandes actives en arrière-plan. Échap remonte d’un cran. Tout choix est validé par le moteur : acteur vivant et actif, action disponible, cible, portée et ressources.
 3. Une unité K.O. ne joue aucune action. Une sauvegarde qui pointe encore sur une ancienne activation invalide d’un allié n’offre que le passage au combattant suivant. Une capacité de résurrection peut toujours sélectionner une unité K.O. lorsque le moteur l’autorise.
 4. En choisissant une action ciblée, les zones interactives légales s’affichent directement dans l’arène ; aucune liste de cibles ne double le plateau. L’ennemi survolé se teinte de rouge, l’allié de vert. Les cibles inaccessibles sont grisées ; les cibles légales affichent au survol ou au focus, si calculé, l’aperçu des dégâts/soins et de l’efficacité (immunité, résistance, faiblesse, garde). Le clavier peut parcourir les zones de l’arène. L’aperçu n’exécute pas la commande et ne lance pas de jet aléatoire.
-5. Hors ciblage, cliquer sur un ennemi ouvre sa fiche dans l’arène, sans déclencher d’action. La fiche décrit les données d’instance disponibles, pas un niveau inventé. La rareté est celle de l’ennemi, pas un classement du nœud. Les cadres indiquent le niveau de talents calculé par le moteur, à part du rang. Un héros sans talents supplémentaires est niveau 1 ; un ennemi sans progression déclarée n’a pas de niveau affiché.
+5. Hors ciblage, cliquer sur un ennemi analysé (ou déjà connu grâce au talent de Thomas) ouvre sa fiche dans l’arène, sans déclencher d’action. La fiche décrit les données d’instance disponibles, pas un niveau inventé. La rareté est celle de l’ennemi, pas un classement du nœud. Les cadres indiquent le niveau de talents calculé par le moteur, à part du rang. Un héros sans talents supplémentaires est niveau 1 ; un ennemi sans progression déclarée n’a pas de niveau affiché.
 6. Si la **Loi du Tapis Propre** est active, la première activation de chaque combattant ne peut pas être une attaque. **Attendre** suffit. Ne pas obliger le joueur à changer de rang pour contourner cette restriction et ne pas la présenter comme une erreur de portée.
 
 ## Rang et portée
@@ -35,7 +37,7 @@ Les deux camps ont chacun les rangs Avant, Milieu et Arrière. Le rang est un é
 | Milieu | Avant · Milieu |
 | Arrière | Avant |
 
-Les soins entre alliés et les actions adverses non physiques ne sont pas filtrés par cette matrice ; leur cible reste définie par les règles du sort. Une zone physique n’autorise pas des cibles hors de portée. Les zones centrées peuvent viser un seul combattant, le même rang, ou le rang et ses voisins selon le sort ; certaines actions de type carte ont un périmètre spécial. La Lame du Porteur de départ rend son attaque de base neutre sans la rendre à distance ; elle n’altère pas les affinités des autres sorts. Un changement de registre explicite reste prioritaire. Affinité et catégorie/portée sont distinctes.
+Les soins entre alliés et les actions adverses non physiques ne sont pas filtrés par cette matrice ; leur cible reste définie par les règles du sort. Une zone physique n’autorise pas des cibles hors de portée. Les zones centrées peuvent viser un seul combattant, le même rang, ou le rang et ses voisins selon le sort ; certaines actions de type carte ont un périmètre spécial. Les armes de départ du Hall modifient les caractéristiques, sans changer la portée de l’action universelle. Affinité et catégorie/portée sont distinctes.
 
 Un joueur peut changer le rang de son unité active : le déplacement consomme son action. Une fuite est proposée seulement si la rencontre l’autorise et que le personnage allié vivant et actif est à l’arrière et n’a pas agi.
 

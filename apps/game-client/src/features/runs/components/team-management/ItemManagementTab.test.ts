@@ -41,7 +41,7 @@ function baseCharacter(overrides: Partial<PlayerCharacterView> = {}): PlayerChar
     skills: [],
     stats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10,focus: 0, mana: 0, charge: 0,
+      speed: 10, focus: 0, mana: 0, charge: 0,
     },
     maxEquippedItems: 3,
     items: [
@@ -79,11 +79,11 @@ function equipmentPlan(overrides: Partial<EquipmentChangePlanView> = {}): Equipm
     blockingReasons: [],
     currentEffectiveStats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0, movement: 4,
+      speed: 10, focus: 0, mana: 0, charge: 0, movement: 4,
     },
     projectedEffectiveStats: {
       maxVitality: 100, attackPower: 12, defense: 9, startingGuard: 0,
-      speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0, movement: 4,
+      speed: 10, focus: 0, mana: 0, charge: 0, movement: 4,
     },
     statDeltas: [{ stat: 'Defense', current: 6, projected: 9, delta: 3 }],
     currentTemporarySkills: [],
@@ -160,7 +160,7 @@ describe('ItemManagementTab', () => {
     const character = baseCharacter({
       baseStats: {
         maxVitality: 90, attackPower: 10, defense: 6, startingGuard: 0,
-        speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0,
+        speed: 10, focus: 0, mana: 0, charge: 0,
       },
     });
     usePlayerStore().profile = baseProfile(character);

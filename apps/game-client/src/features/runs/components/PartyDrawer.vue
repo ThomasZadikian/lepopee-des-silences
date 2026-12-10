@@ -18,6 +18,8 @@ const props = defineProps<{
 defineEmits<{ close: []; openBesace: [] }>();
 
 const runStore = useRunStore();
+const activeModifiers = computed(() => (props.modifiers ?? []).filter(mod =>
+  !['ModifyInitiative', 'InitiativeBonus'].includes(mod.type)));
 const inventoryKinds = computed(() => new Set(props.items?.map((item) => item.definitionKey || item.displayName)).size);
 
 function vitalityPct(m: RunPartyMemberDto): number {
@@ -38,7 +40,7 @@ const modifierTypeLabels: Record<string, string> = {
   ModifyRewardPowerMultiplier: 'Puissance des récompenses', RewardPowerMultiplierBonus: 'Puissance des récompenses',
   RewardPowerMultiplier: 'Puissance des récompenses', ModifyAttackPower: 'Attaque', AttackPowerBonus: 'Attaque',
   ModifyDefense: 'Défense', DefenseBonus: 'Défense', ModifySpeed: 'Vitesse', SpeedBonus: 'Vitesse',
-  ModifyInitiative: 'Initiative', InitiativeBonus: 'Initiative', FocusBonus: 'Focus',
+  FocusBonus: 'Focus',
   ManaBonus: 'Mana', ChargeBonus: 'Charge', DamageAmplificationBelowHpThreshold: 'Dégâts reçus à faible vitalité',
   RoomTraversalHpDrain: 'Vitalité perdue en changeant de salle', DotDurationExtension: 'Tours de dégâts continus en plus',
   AllyHealingBonus: 'Soins reçus par les alliés', LootChanceBonusPercent: 'Chance de butin',
@@ -252,10 +254,10 @@ function temporaryLabel(slot: RunPartyMemberSkillDto['temporarySlot']): string |
       </section>
 
       <!-- ── Modificateurs actifs ── -->
-      <section v-if="modifiers && modifiers.length" class="party-drawer__section">
+      <section v-if="activeModifiers.length" class="party-drawer__section">
         <h3 class="party-drawer__section-title">Modificateurs actifs</h3>
         <ul class="party-drawer__list">
-          <li v-for="mod in modifiers" :key="mod.id" class="party-drawer__mod">
+          <li v-for="mod in activeModifiers" :key="mod.id" class="party-drawer__mod">
             <span class="party-drawer__mod-label">{{ modifierLabel(mod) }}</span>
             <span class="party-drawer__mod-meta">
               {{ durationLabel(mod.duration) }} · {{ sourceLabel(mod.sourceType) }}
@@ -288,7 +290,7 @@ function temporaryLabel(slot: RunPartyMemberSkillDto['temporarySlot']): string |
         </ul>
       </section>
 
-      <p v-if="!allies?.length && !modifiers?.length && !items?.length" class="party-drawer__empty">
+      <p v-if="!allies?.length && !activeModifiers.length && !items?.length" class="party-drawer__empty">
         Aucune donnée d'équipe disponible.
       </p>
     </div>

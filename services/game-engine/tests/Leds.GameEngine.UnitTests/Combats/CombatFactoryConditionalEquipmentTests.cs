@@ -40,6 +40,23 @@ public sealed class CombatFactoryConditionalEquipmentTests
     }
 
     [Fact]
+    public void BuildRoster_ShouldUseStartingGuardAndEquipmentEvasionForTheWearer()
+    {
+        var draft = CreateDraftWithProtagonist();
+        var ally = draft.Allies.Single() with { StartingGuard = 1 };
+        var effects = new Dictionary<Guid, IReadOnlyCollection<CatalogItemEquipmentEffect>>
+        {
+            [ally.CharacterInstanceId!.Value] = [new("StatBonus", "Evasion", 1, null, null)]
+        };
+        var roster = new CombatFactory().BuildRoster(
+            CombatId.New(), draft with { Allies = [ally] }, equipmentEffectsByCharacterId: effects);
+
+        roster.Allies.Single().Guard.Should().Be(1);
+        roster.Allies.Single().EffectiveEvasion.Should().Be(1);
+        roster.Enemies.Single().EffectiveEvasion.Should().Be(0);
+    }
+
+    [Fact]
     public void BuildRoster_ShouldAttachCatalogRuntimeBehaviorWithItsSource()
     {
         var effect = new CatalogItemEquipmentEffect(

@@ -12,7 +12,6 @@ export type PlayerCharacterStatsView = {
   defense: number;
   startingGuard: number;
   speed: number;
-  initiative: number;
   focus: number;
   mana: number;
   charge: number;
@@ -27,7 +26,6 @@ export type PlayerStatKind =
   | 'Defense'
   | 'StartingGuard'
   | 'Speed'
-  | 'Initiative'
   | 'Focus'
   | 'Mana'
   | 'MagicAttack'

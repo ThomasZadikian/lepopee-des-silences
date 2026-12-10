@@ -197,6 +197,7 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
                 MaxVitality = effective.MaxVitality,
                 AttackPower = effective.AttackPower,
                 Defense = effective.Defense,
+                StartingGuard = effective.StartingGuard,
                 Speed = effective.Speed,
                 Focus = effective.Focus,
                 MagicAttack = effective.MagicAttack,

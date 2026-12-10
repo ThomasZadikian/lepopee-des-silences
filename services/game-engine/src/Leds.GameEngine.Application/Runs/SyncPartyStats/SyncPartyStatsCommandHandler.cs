@@ -87,7 +87,7 @@ public sealed class SyncPartyStatsCommandHandler
                     maxVitality: effectiveStats.MaxVitality,
                     attackPower: effectiveStats.AttackPower,
                     defense: effectiveStats.Defense,
-                    startingGuard: character.Stats.StartingGuard,
+                    startingGuard: effectiveStats.StartingGuard,
                     speed: effectiveStats.Speed,
                     initiative: character.Stats.Initiative,
                     focus: effectiveStats.Focus,

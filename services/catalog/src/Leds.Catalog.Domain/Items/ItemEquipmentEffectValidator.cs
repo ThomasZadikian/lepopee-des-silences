@@ -7,7 +7,7 @@ public static class ItemEquipmentEffectValidator
 {
     private static readonly IReadOnlySet<string> StatKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "MaxVitality", "AttackPower", "Defense", "Guard", "Speed", "Focus",
+        "MaxVitality", "AttackPower", "Defense", "Guard", "StartingGuard", "Evasion", "Speed", "Focus",
         "MagicAttack", "MagicDefense", "Mana", "Movement", "RunItemCapacity"
     };
     private static readonly IReadOnlySet<string> RuntimeBehaviorCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

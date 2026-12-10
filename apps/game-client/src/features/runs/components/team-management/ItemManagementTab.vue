@@ -79,7 +79,6 @@ const statisticGroups = computed(() => [
     label: 'Tempo',
     items: [
       { key: 'speed', label: 'Vitesse', glyph: '»', value: props.character.stats.speed },
-      { key: 'initiative', label: 'Initiative', glyph: '⚑', value: props.character.stats.initiative },
     ],
   },
 ]);
@@ -155,8 +154,8 @@ function itemDetails(itemKey: string) {
 function statLabel(stat?: string | null) {
   const labels: Record<string, string> = {
     MaxVitality: 'Vitalité', AttackPower: 'Attaque', MagicAttack: 'Attaque magique',
-    Defense: 'Défense', MagicDefense: 'Défense magique', StartingGuard: 'Garde',
-    Speed: 'Vitesse', Initiative: 'Initiative', Focus: 'Focus', Mana: 'Mana', Movement: 'Déplacement',
+    Defense: 'Défense', MagicDefense: 'Défense magique', StartingGuard: 'Garde initiale', Evasion: 'Esquive',
+    Speed: 'Vitesse', Focus: 'Focus', Mana: 'Mana', Movement: 'Déplacement',
   };
   return stat ? (labels[stat] ?? stat) : 'statistique';
 }

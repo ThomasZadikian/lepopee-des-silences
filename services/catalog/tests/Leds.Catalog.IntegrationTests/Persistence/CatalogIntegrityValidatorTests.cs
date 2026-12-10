@@ -214,7 +214,7 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
-    public async Task CombatHallBootstrapPublishesOnlyItsThreeEnemiesAndIsIdempotent()
+    public async Task CombatHallBootstrapPublishesItsEnemiesAndStarterEquipmentIdempotently()
     {
         await using var context = _fixture.CreateContext().Context;
         await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
@@ -228,8 +228,16 @@ public sealed class CatalogIntegrityValidatorTests
         residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(75, 105, 90);
         residents.Should().OnlyContain(enemy => enemy.BoundRoomKeysJson == "[\"room.halldentree\"]");
         (await context.SkillDefinitions.CountAsync()).Should().Be(16);
-        (await context.ItemDefinitions.CountAsync()).Should().Be(0);
-        (await context.NpcDefinitions.CountAsync()).Should().Be(0);
+        var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
+        items.Should().HaveCount(13).And.OnlyContain(item => item.Status == "Active"
+            && item.Lifecycle == "RuntimeRunOnly" && item.MaxStack == 1 && item.Rarity == "Common"
+            && item.UsageMode == "Equip" && item.FlavorTag == "HallStarter");
+        items.Where(item => item.Category == "Weapon").Should().HaveCount(4)
+            .And.OnlyContain(item => item.AllowedSlotsJson == "[\"MainWeapon\"]");
+        items.Single(item => item.Key == "item.palace-starter.jambiere").EquipmentEffectsJson.Should().Contain("Evasion");
+        items.Single(item => item.Key == "item.palace-starter.pied").EquipmentEffectsJson.Should().Contain("StartingGuard");
+        var starterNpcs = await context.NpcDefinitions.AsNoTracking().Select(npc => npc.Key).ToArrayAsync();
+        starterNpcs.Should().BeEquivalentTo(new[] { "npc.hall-starter-mina", "npc.hall-starter-thomas", "npc.hall-starter-mane" });
     }
 
     [Fact]

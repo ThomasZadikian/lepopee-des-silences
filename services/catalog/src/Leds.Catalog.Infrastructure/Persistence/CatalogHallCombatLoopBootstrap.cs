@@ -50,5 +50,6 @@ public static class CatalogHallCombatLoopBootstrap
         await CatalogHallResidentsBootstrap.ApplyAsync(context, ct);
         await CatalogHallWatcherBootstrap.ApplyAsync(context, ct);
         await CatalogHallStartingPartyBootstrap.ApplyAsync(context, ct);
+        await CatalogHallStarterEquipmentBootstrap.ApplyAsync(context, ct);
     }
 }

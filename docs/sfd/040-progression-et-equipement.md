@@ -1,12 +1,28 @@
 # SFD-040 · Progression, besace et équipement
 
-> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+> **État de la branche :** le Hall et son équipement de départ sont disponibles lorsque la boucle de combat du Hall est publiée. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** équipement permanent, inventaire de traversée, aperçu et synchronisation. Ne pas confondre une définition du Catalogue, un exemplaire possédé et un objet utilisable dans une traversée.
 
 ## Groupe de départ et profil permanent
 
-Une nouvelle traversée normale garde le Porteur sélectionné, puis les compagnons permanents déjà disponibles. Les places libres, jusqu’à quatre membres, sont complétées avec les compagnons du Palais dont le Catalogue fournit un kit (en priorité Mina, Thomas et Mané, sans doublon). Ils sont affectés à cette traversée, pas ajoutés au profil permanent. Ils utilisent leur kit de combat publié et les actions ordinaires d’équipement de traversée. Reprendre n’assemble pas un nouveau groupe, et l’Île des développeurs garde son recrutement de test.
+Une nouvelle traversée normale du Hall part avec le Porteur, Mina, Thomas et Mané. Chacun commence avec neuf pièces communes et son arme. Les **40 exemplaires** appartiennent uniquement à la traversée. Ils sont équipés au départ et ne prennent pas de place dans la Besace tant qu’ils sont portés. Une fois retirée, chaque pièce peut être équipée par un autre membre depuis la Besace, dans un emplacement compatible. Un même exemplaire ne peut pas être porté deux fois. La provenance est « Hall du Palais · Équipement de départ ».
+
+| Pièce | Emplacement | Bonus |
+| --- | --- | --- |
+| Casque du Palais | Tête | +1 défense physique |
+| Cou du Palais | Cou | +1 focus |
+| Cape du Palais | Cape | +1 défense magique |
+| Brassards du Palais | Poignets | +1 attaque physique |
+| Main du Palais | Mains | +1 attaque magique |
+| Jambière du Palais | Jambes | +1 point de pourcentage d’esquive |
+| Pied du Palais | Pieds | +1 garde au début du combat |
+| Bague du Palais | Anneau I au départ | +10 vitalité maximale |
+| Bijou du Palais | Bijou / relique | +10 mana maximal |
+| Épée du Palais (Porteur) / Livre du Palais (Thomas) | Arme principale | +5 attaque physique |
+| Bâton du Palais (Mina) / Sceptre du Palais (Mané) | Arme principale | +5 attaque magique |
+
+Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment pas l’action physique universelle **Attaque** en sort magique. La garde initiale ne constitue pas un point de garde régénéré chaque round. Ni la tenue permanente, ni une traversée déjà créée, ni l’Île des développeurs ne reçoivent automatiquement ce kit. Aucun changement de butin ni d’équipement des ennemis.
 
 ## Propriété des données
 
@@ -22,7 +38,7 @@ Une nouvelle traversée normale garde le Porteur sélectionné, puis les compagn
 
 1. **Équipement permanent.** Au seuil ou via **Tenue permanente**, sélectionner un personnage du profil puis un exemplaire et un emplacement. Le plan Player indique l’objet actuellement porté, les variations de statistiques et les motifs de refus. Le vestiaire permanent et la tenue de traversée ne partagent pas les objets acquis pendant cette partie.
 2. **Équipement de traversée.** Dans le Carnet, choisir **Besace → objet → personnage → emplacement → Équiper**, ou **Équipe → Équipement → Tenue de traversée**. Tous les membres présents, même les compagnons de test, peuvent porter les objets de la Besace compatibles avec l’emplacement. Le Game Engine vérifie la possession de cet exemplaire, les maîtrises et les groupes uniques du Catalogue. Cette action est disponible entre les combats et n’ajoute rien au profil.
-3. **Remplacement et retrait.** L’objet équipé quitte la Besace. S’il remplace un objet de la traversée, l’objet précédent revient dans la Besace. Retirer un objet depuis **Tenue de traversée** le rend à la Besace si une place est libre et restaure l’équipement de départ de cet emplacement, le cas échéant. Les statistiques, le contrat d’attaque de l’arme principale et les sorts des équipements s’appliquent aux combats suivants. Les PV et le mana actuels ne remontent pas ; ils sont plafonnés au nouveau maximum. Après un changement dans la tenue de traversée, la tenue permanente ne l’écrase pas.
+3. **Remplacement et retrait.** L’objet équipé quitte la Besace. S’il remplace un objet de la traversée, l’objet précédent revient dans la Besace. Retirer un objet depuis **Tenue de traversée** le rend à la Besace si une place est libre et restaure la tenue du profil à cet emplacement si un équipement permanent y avait été importé. Le kit du Hall, lui, rejoint simplement la Besace. Les statistiques, le contrat d’attaque de l’arme principale et les sorts des équipements s’appliquent aux combats suivants. Les PV et le mana actuels ne remontent pas ; ils sont plafonnés au nouveau maximum. Après un changement dans la tenue de traversée, la tenue permanente ne l’écrase pas.
 4. **Grimoire** et **Besace** sont distincts : l’un présente les sorts du personnage, l’autre les objets de la traversée. Les usages sont définis par les objets/effets réels et leur contexte (p. ex. utiliser, lire un grimoire ou transvaser lorsque l’action est supportée). On ne peut pas déduire qu’un objet est utilisable ou équipable du seul fait qu’il s’affiche.
 5. Les objets inéligibles à la conservation ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Les coûts sont en monnaies attendues par l’offre, pas déduits d’un libellé de rareté.
 

@@ -17,7 +17,7 @@ export const equipmentPositions = {
   Feet: 'Pieds',
   Ring1: 'Anneau I',
   Ring2: 'Anneau II',
-  Relic: 'Relique',
+  Relic: 'Bijou / relique',
 } as const;
 
 export type EquipmentPosition = keyof typeof equipmentPositions;

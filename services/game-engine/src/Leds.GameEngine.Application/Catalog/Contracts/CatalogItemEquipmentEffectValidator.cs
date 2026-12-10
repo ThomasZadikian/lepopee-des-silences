@@ -16,7 +16,7 @@ public static class CatalogItemEquipmentEffectValidator
     };
     private static readonly IReadOnlySet<string> SupportedStatKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "MaxVitality", "AttackPower", "Defense", "Guard", "Speed", "Focus",
+        "MaxVitality", "AttackPower", "Defense", "Guard", "StartingGuard", "Evasion", "Speed", "Focus",
         "MagicAttack", "MagicDefense", "Mana", "Movement", "RunItemCapacity"
     };
     private static readonly IReadOnlySet<string> SupportedRuntimeBehaviors = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

@@ -117,8 +117,17 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var mainCharacter = partyCharacters.FirstOrDefault()
             ?? throw new InvalidOperationException("Player snapshot has no available characters.");
 
-        var equippedDefinitions = await _skillMerger.ResolveEquippedItemsAsync(
-            mainCharacter.EquippedItems, cancellationToken);
+        IReadOnlyDictionary<Guid, HallStartingEquipment.Loadout> hallLoadouts =
+            new Dictionary<Guid, HallStartingEquipment.Loadout>();
+        if (request.Mode == RunMode.Normal && initialRoom.CatalogBinding is { Key: "room.halldentree" } hall
+            && HallStartingEquipment.IsCanonicalParty(partyCharacters))
+        {
+            hallLoadouts = HallStartingEquipment.Create(partyCharacters,
+                await _catalogContentGateway.ListActiveItemDefinitionsAsync(cancellationToken), hall.DisplayName);
+        }
+
+        var equippedDefinitions = hallLoadouts.GetValueOrDefault(mainCharacter.CharacterId)?.Definitions
+            ?? await _skillMerger.ResolveEquippedItemsAsync(mainCharacter.EquippedItems, cancellationToken);
         var equipmentEffects = equippedDefinitions
             .SelectMany(item => (item.EquipmentEffects ?? [])
                 .Select(effect => effect with { SourceDefinitionKey = item.Key }))
@@ -282,8 +291,11 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     $"Catalog has no combat definition for player character '{character.DefinitionKey}'.");
             }
 
-            var definitions = await _skillMerger.ResolveEquippedItemsAsync(
-                character.EquippedItems, cancellationToken);
+            var hallLoadout = hallLoadouts.GetValueOrDefault(character.CharacterId);
+            var definitions = hallLoadout?.Definitions
+                ?? (character.CharacterId == mainCharacter.CharacterId
+                    ? equippedDefinitions
+                    : await _skillMerger.ResolveEquippedItemsAsync(character.EquippedItems, cancellationToken));
             var effects = definitions.SelectMany(item => item.EquipmentEffects ?? []).ToArray();
             var effective = _statMerger.ComputeEffectiveStats(character.Stats, effects);
             var weapon = definitions.FirstOrDefault(item =>
@@ -295,7 +307,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 maxVitality: effective.MaxVitality,
                 attackPower: effective.AttackPower,
                 defense: effective.Defense,
-                startingGuard: character.Stats.StartingGuard,
+                startingGuard: effective.StartingGuard,
                 speed: effective.Speed,
                 initiative: character.Stats.Initiative,
                 focus: effective.Focus,
@@ -325,7 +337,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     emotionalRegister: s.EmotionalRegister))
                 .ToArray();
 
-            characterSnapshots.Add(RunCharacterSnapshot.Create(
+            var member = RunCharacterSnapshot.Create(
                 characterId: character.CharacterId,
                 definitionKey: character.DefinitionKey,
                 displayName: character.DisplayName,
@@ -334,11 +346,20 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     $"Catalog character '{character.DefinitionKey}' emotional register").ToString(),
                 statBlock: statSnapshot,
                 skills: skillSnapshots,
-                equippedItemKeys: character.EquippedItems,
-                equipmentLoadout: (character.EquipmentLoadout ?? [])
+                equippedItemKeys: definitions.Select(item => item.Key).ToArray(),
+                equipmentLoadout: hallLoadout?.Assignments ?? (character.EquipmentLoadout ?? [])
                     .Select(item => new RunEquipmentAssignment(
                         Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
-                    .ToArray()));
+                    .ToArray());
+
+            if (hallLoadout is not null)
+            {
+                var raw = character.Stats;
+                member.SetEquipmentBaseline(new(raw.MaxVitality, raw.AttackPower, raw.Defense, raw.StartingGuard,
+                    raw.Speed, raw.Initiative, raw.Focus, raw.Mana, raw.Charge, raw.MagicAttack,
+                    raw.MagicDefense, raw.Movement, []));
+            }
+            characterSnapshots.Add(member);
         }
 
         var playerSnapshot = RunPlayerSnapshot.Create(
@@ -348,6 +369,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             createdAtUtc: _clock.UtcNow);
 
         run.AttachPlayerSnapshot(playerSnapshot);
+        foreach (var loadout in hallLoadouts.Values)
+            foreach (var item in loadout.Items)
+                run.AddRunItem(item, loadout.Origin);
 
         var savedScores = await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
         foreach (var score in savedScores)

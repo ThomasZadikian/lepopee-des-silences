@@ -66,6 +66,7 @@ async function equip() {
                 :style="{ color: itemRarityMeta(definitionsByKey.get(entry.definitionKey)?.rarity).color }">
                 {{ itemRarityMeta(definitionsByKey.get(entry.definitionKey)?.rarity).label }}
               </small>
+              <small v-if="definitionsByKey.get(entry.definitionKey)?.description">{{ definitionsByKey.get(entry.definitionKey)?.description }}</small>
               <small v-if="entry.isProfileItem">Équipement du profil</small>
               <small>Provenance : {{ itemOriginLabel(entry.origin) }}</small>
             </div>

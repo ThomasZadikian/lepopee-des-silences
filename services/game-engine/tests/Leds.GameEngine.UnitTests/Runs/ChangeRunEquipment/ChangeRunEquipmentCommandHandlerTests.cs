@@ -18,6 +18,29 @@ namespace Leds.GameEngine.UnitTests.Runs.ChangeRunEquipment;
 public sealed class ChangeRunEquipmentCommandHandlerTests
 {
     [Fact]
+    public async Task StartingGuardBootsTransferThroughTheBagWithoutDuplicatingTheBonusOrOrigin()
+    {
+        var fixture = new Fixture();
+        var origin = new RunItemOrigin(RunItemOriginKind.Starter, "Hall du Palais");
+        var boots = fixture.Give("item.palace-starter.pied", "Feet",
+            [new("StatBonus", "StartingGuard", 1, null, null)], origin: origin);
+
+        await fixture.Apply(fixture.Hero, "Feet", boots.Id.Value);
+        fixture.Hero.StatBlock.StartingGuard.Should().Be(1);
+        fixture.Run.RunItems.Should().BeEmpty();
+
+        await fixture.Apply(fixture.Hero, "Feet", null);
+        fixture.Hero.StatBlock.StartingGuard.Should().Be(0);
+        fixture.Run.RunItems.Should().ContainSingle(item => item.Id == boots.Id && item.Origin == origin);
+
+        await fixture.Apply(fixture.Companion, "Feet", boots.Id.Value);
+        fixture.Companion.StatBlock.StartingGuard.Should().Be(1);
+        fixture.Companion.EquipmentLoadout.Should().ContainSingle(entry => entry.RunItemId == boots.Id.Value
+            && entry.Origin == origin);
+        fixture.Run.OwnedRunItems.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task GearOnRunOnlyCompanionChangesStatsAndSurvivesPersistenceWithoutDuplicatingItem()
     {
         var fixture = new Fixture();
@@ -147,11 +170,11 @@ public sealed class ChangeRunEquipmentCommandHandlerTests
                 .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(item));
 
         public RunItem Give(string key, string slot, IReadOnlyCollection<CatalogItemEquipmentEffect>? effects = null,
-            string category = "Equipment", int? basicPower = null)
+            string category = "Equipment", int? basicPower = null, RunItemOrigin? origin = null)
         {
             SetDefinition(Define(key, slot, effects) with { Category = category, BasicAttackPower = basicPower });
             var item = RunItem.Create(key, key, key, RunItemType.Equipment, RunItemRarity.Common, 1, RunItemEffectType.None, 0);
-            Run.AddRunItem(item);
+            Run.AddRunItem(item, origin);
             return item;
         }
 

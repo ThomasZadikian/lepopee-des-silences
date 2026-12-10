@@ -835,6 +835,7 @@ public sealed class Combatant
 
     // ── Durable status effects (DoT/HoT, buffs/debuffs, control) ──────────────
 
+    public const string EquipmentEvasionKey = "equipment:evasion";
     private readonly List<CombatStatusEffect> _statusEffects = new();
 
     /// <summary>Active durable effects (poison, regen, buffs/debuffs, stun…).</summary>
@@ -844,7 +845,7 @@ public sealed class Combatant
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(predicate);
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && predicate(effect));
         if (effect is null)
             return false;
 

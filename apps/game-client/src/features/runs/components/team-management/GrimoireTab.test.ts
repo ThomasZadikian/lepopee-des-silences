@@ -61,7 +61,7 @@ function baseCharacter(): PlayerCharacterView {
     ],
     stats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10,focus: 0, mana: 0, charge: 0,
+      speed: 10, focus: 0, mana: 0, charge: 0,
     },
   };
 }

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Leds.GameEngine.Application.Players;
 
 public sealed record PlayerProfileView(
@@ -64,7 +66,7 @@ public sealed record PlayerCharacterStatsView(
     int Defense,
     int StartingGuard,
     int Speed,
-    int Initiative,
+    [property: JsonIgnore] int Initiative,
     int Focus,
     int Mana,
     int Charge,
@@ -82,7 +84,7 @@ public sealed record EquipmentItemPlanView(Guid ItemInstanceId, string Definitio
 
 public sealed record EquipmentStatsView(
     int MaxVitality, int AttackPower, int MagicAttack, int Defense, int MagicDefense,
-    int StartingGuard, int Speed, int Initiative, int Focus, int Mana, int Charge, int Movement);
+    int StartingGuard, int Speed, [property: JsonIgnore] int Initiative, int Focus, int Mana, int Charge, int Movement);
 
 public sealed record EquipmentStatDeltaView(string Stat, int Current, int Projected, int Delta);
 
