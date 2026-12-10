@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import type { Fighter } from './battle';
 import { journalFighterName } from './battleJournal';
+import { heroPortrait } from './heroPortraits';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 
 const props = defineProps<{ fighters: Fighter[]; roster: Fighter[]; round: number; activeId?: string }>();
@@ -36,11 +37,13 @@ function portrait(fighter: Fighter) {
   const [x, y, size] = closeUps[figure]!;
   return { viewBox: `${x} ${y} ${size} ${size}`, layers: profileDesigns[figure]?.layers };
 }
+const failed = reactive(new Set<string>());
 const tiles = computed(() => props.fighters.map(fighter => {
   const name = journalFighterName(props.roster, fighter.id) ?? fighter.name;
   const caption = fighter.figure === 'training-dummy' || fighter.figure === 'grand-mannequin'
     ? name.replace(' d’entraînement', '') : name;
-  return { fighter, icon: portrait(fighter), name, caption };
+  const face = fighter.side === 'ally' ? heroPortrait(fighter.figure)?.face : undefined;
+  return { fighter, icon: portrait(fighter), name, caption, face: face && !failed.has(face) ? face : undefined };
 }));
 </script>
 
@@ -48,13 +51,14 @@ const tiles = computed(() => props.fighters.map(fighter => {
   <nav class="initiative-rail" aria-label="Ordre des tours">
     <strong class="initiative-round" :aria-label="`Tour ${round}`">Tour {{ round }}</strong>
     <ol class="initiative-list">
-      <li v-for="{ fighter, icon, name, caption } in tiles" :key="fighter.id" :data-side="fighter.side" :data-unit="fighter.id"
+      <li v-for="{ fighter, icon, name, caption, face } in tiles" :key="fighter.id" :data-side="fighter.side" :data-unit="fighter.id"
         :aria-current="activeId === fighter.id ? 'step' : undefined">
         <span class="initiative-name" :title="name" :aria-label="name">
           {{ caption }}
         </span>
         <span class="initiative-portrait">
-          <svg :viewBox="icon.viewBox" aria-hidden="true">
+          <img v-if="face" :src="face" alt="" decoding="async" @error="failed.add(face)" />
+          <svg v-else :viewBox="icon.viewBox" aria-hidden="true">
             <path v-for="layer in icon.layers" :key="layer.name" :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>
         </span>
@@ -90,6 +94,7 @@ const tiles = computed(() => props.fighters.map(fighter => {
   background:radial-gradient(ellipse at 50% 30%,#47717a,#142a41 74%); opacity:.88;
 }
 .initiative-portrait svg { display:block; width:100%; height:100% }
+.initiative-portrait img { display:block; width:100%; height:100%; object-fit:cover; }
 li[data-side='enemy'] .initiative-portrait { background:radial-gradient(ellipse at 50% 30%,#684655,#262231 74%) }
 li[aria-current='step'] .initiative-portrait { border-color:#ffe19e; box-shadow:0 0 0 1px #ffe19e,0 0 10px #ffe19e65; opacity:1 }
 li[aria-current='step'] .initiative-name { color:#ffe19e }

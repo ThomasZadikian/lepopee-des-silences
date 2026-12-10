@@ -34,11 +34,15 @@ const enemies = new Map([
   ['developer.enemy.rare-training-dummy', 'training-dummy'],
 ]);
 
+export function knownAllyFigure(sourceKey: string | null | undefined) {
+  return allies.get(sourceKey?.trim().toLowerCase() ?? '');
+}
+
 export function battleFigureFor(sourceKey: string | null | undefined, side: BattleSide, sourceDefinitionKey?: string | null): string {
   const key = sourceKey?.trim().toLowerCase() ?? '';
   const definition = sourceDefinitionKey?.trim().toLowerCase() ?? '';
   return side === 'ally'
-    ? allies.get(key) ?? 'porteur'
+    ? knownAllyFigure(key) ?? 'porteur'
     : enemies.get(key) ?? enemies.get(definition) ?? 'unknown-enemy';
 }
 
