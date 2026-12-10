@@ -2404,7 +2404,12 @@ public sealed class Run
         ResumeSuspendedSevereLawModifiers();
 
         var snapshotItemIds = snapshot.RunItemIds.ToHashSet();
-        _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value));
+        var hasHallWardrobe = Mode == RunMode.Normal
+            && PlayerSnapshot?.Characters.Count == MaxPartySize
+            && PlayerSnapshot.Characters.All(character => character.EquipmentBaseline is not null);
+        _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value)
+            && !(hasHallWardrobe && !item.IsOnGround
+                && (item.IsPalaceWardrobeEquipment || item.DefinitionKey == RunItem.PalaceForgeShardKey)));
 
         var snapshotModifierIds = snapshot.RunModifierIds.ToHashSet();
         // The Lantern belongs to the whole traversal, not the room economy.

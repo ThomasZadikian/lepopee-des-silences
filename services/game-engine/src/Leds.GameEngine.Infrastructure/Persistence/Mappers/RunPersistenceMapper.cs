@@ -441,38 +441,7 @@ public static class RunPersistenceMapper
             ? PlayerRuntimeStatePersistenceMapper.ToDomain(entity.PlayerState)
             : null;
 
-        var runItems = entity.InventoryItems.Select(item => RunItem.Rehydrate(
-            new RunItemId(item.Id),
-            item.DefinitionKey,
-            item.DisplayName,
-            item.Description,
-            Enum.Parse<RunItemType>(item.Type),
-            Enum.Parse<RunItemRarity>(item.Rarity),
-            item.Quantity,
-            Enum.Parse<RunItemEffectType>(item.EffectType),
-            item.EffectAmount,
-            item.CreatedAtUtc,
-            definitionVersion: item.DefinitionVersion,
-            narrativeText: item.NarrativeText,
-            category: item.Category,
-            usageMode: item.UsageMode,
-            lifecycle: item.Lifecycle,
-            maxStack: item.MaxStack,
-            effectSummary: item.EffectSummary,
-            isUsableInCombat: item.IsUsableInCombat,
-            isUsableOutsideCombat: item.IsUsableOutsideCombat,
-            sourceRewardOptionId: item.SourceRewardOptionId,
-            isContainer: item.IsContainer,
-            containerCapacity: item.ContainerCapacity,
-            isLiquid: item.IsLiquid,
-            containedLiquidDefinitionKey: item.ContainedLiquidDefinitionKey,
-            tacticalRange: item.TacticalRange,
-            tacticalAreaShape: item.TacticalAreaShape,
-            requiresLineOfSight: item.RequiresLineOfSight,
-            groundRoomId: item.GroundRoomId,
-            origin: Enum.TryParse<RunItemOriginKind>(item.OriginKind, out var originKind)
-                ? new RunItemOrigin(originKind, item.OriginRoomName, item.OriginActorName)
-                : null)).ToList();
+        var runItems = entity.InventoryItems.Select(item => ToDomainRunItem(item)).ToList();
 
         var runModifiers = entity.RunModifiers.Select(m => RunModifier.Rehydrate(
             new RunModifierId(m.Id),
@@ -762,6 +731,46 @@ public static class RunPersistenceMapper
             entity.DisplayName,
             new DateTimeOffset(entity.CreatedAtUtc, TimeSpan.Zero),
             characters);
+    }
+
+    internal static RunItem ToDomainRunItem(RunItemEntity item) =>
+        RunItem.Rehydrate(
+            new RunItemId(item.Id),
+            item.DefinitionKey,
+            item.DisplayName,
+            item.Description,
+            Enum.Parse<RunItemType>(item.Type),
+            Enum.Parse<RunItemRarity>(item.Rarity),
+            item.Quantity,
+            Enum.Parse<RunItemEffectType>(item.EffectType),
+            item.EffectAmount,
+            item.CreatedAtUtc,
+            definitionVersion: item.DefinitionVersion,
+            narrativeText: item.NarrativeText,
+            category: item.Category,
+            usageMode: item.UsageMode,
+            lifecycle: item.Lifecycle,
+            maxStack: item.MaxStack,
+            effectSummary: item.EffectSummary,
+            isUsableInCombat: item.IsUsableInCombat,
+            isUsableOutsideCombat: item.IsUsableOutsideCombat,
+            sourceRewardOptionId: item.SourceRewardOptionId,
+            isContainer: item.IsContainer,
+            containerCapacity: item.ContainerCapacity,
+            isLiquid: item.IsLiquid,
+            containedLiquidDefinitionKey: item.ContainedLiquidDefinitionKey,
+            tacticalRange: item.TacticalRange,
+            tacticalAreaShape: item.TacticalAreaShape,
+            requiresLineOfSight: item.RequiresLineOfSight,
+            groundRoomId: item.GroundRoomId,
+            origin: Enum.TryParse<RunItemOriginKind>(item.OriginKind, out var originKind)
+                ? new RunItemOrigin(originKind, item.OriginRoomName, item.OriginActorName)
+                : null);
+
+    internal static IReadOnlyCollection<RunEquipmentAssignment>? ReadPalaceWardrobeAssignments(string? json)
+    {
+        var loadout = ReadCharacterLoadoutState(json);
+        return loadout.Baseline is not null ? loadout.Assignments : null;
     }
 
     // The existing per-character loadout JSON stores both gear and the run talent selection.

@@ -224,6 +224,22 @@ public sealed class RunItem
             groundRoomId) { Origin = origin };
     }
 
+    public bool IsPalaceWardrobeEquipment => Type is RunItemType.Equipment or RunItemType.Weapon
+        || Type == RunItemType.Relic && string.Equals(UsageMode, "Equip", StringComparison.OrdinalIgnoreCase);
+
+    public RunItem CopyForNextTraversal()
+    {
+        if (IsOnGround || !IsPalaceWardrobeEquipment)
+            throw new DomainException("Only owned equipment can carry forward to a new traversal.");
+
+        return Rehydrate(RunItemId.New(), DefinitionKey, DisplayName, Description, Type, Rarity, Quantity,
+            EffectType, EffectAmount, CreatedAtUtc, DefinitionVersion, NarrativeText, Category, UsageMode,
+            Lifecycle, MaxStack, EffectSummary, IsUsableInCombat, IsUsableOutsideCombat,
+            isContainer: IsContainer, containerCapacity: ContainerCapacity, isLiquid: IsLiquid,
+            containedLiquidDefinitionKey: ContainedLiquidDefinitionKey, tacticalRange: TacticalRange,
+            tacticalAreaShape: TacticalAreaShape, requiresLineOfSight: RequiresLineOfSight, origin: Origin);
+    }
+
     public void AddQuantity(int amount)
     {
         if (amount <= 0)

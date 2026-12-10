@@ -125,6 +125,48 @@ public sealed class EfRunRepository : IRunRepository
                 cancellationToken);
     }
 
+    public async Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(
+        Guid playerId, CancellationToken cancellationToken)
+    {
+        // Skip sandbox/training and load only the inventory and the four loadouts, never the room/combat graph.
+        var previous = await _dbContext.Runs.AsNoTracking().AsSplitQuery()
+            .Where(run => run.PlayerId == playerId && run.Mode == nameof(RunMode.Normal)
+                && run.Status == nameof(RunStatus.Resolved) && run.GeneratorVersion == Room.InfiniteWayLayout
+                && run.Rooms.Any(room => room.CatalogRoomKey == "room.halldentree"))
+            .OrderByDescending(run => run.CreatedAtUtc).ThenByDescending(run => run.Id)
+            .Select(run => new
+            {
+                Members = run.PlayerSnapshot!.Characters.Select(member => new
+                {
+                    member.DefinitionKey,
+                    member.EquipmentLoadoutJson
+                }).ToList(),
+                Items = run.InventoryItems.Where(item => item.GroundRoomId == null && item.Quantity > 0
+                    && (item.Type == nameof(RunItemType.Equipment) || item.Type == nameof(RunItemType.Weapon)
+                        || (item.Type == nameof(RunItemType.Relic) && item.UsageMode == "Equip")
+                        || item.DefinitionKey == RunItem.PalaceForgeShardKey)).ToList()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is null) return null;
+
+        var members = previous.Members.Select(member => new
+        {
+            member.DefinitionKey,
+            Assignments = RunPersistenceMapper.ReadPalaceWardrobeAssignments(member.EquipmentLoadoutJson)
+        }).ToArray();
+        if (members.Length != Run.MaxPartySize || members.Any(member => member.Assignments is null))
+            return null;
+
+        var items = previous.Items.Where(item => item.DefinitionKey != RunItem.PalaceForgeShardKey)
+            .ToDictionary(item => item.Id, item => RunPersistenceMapper.ToDomainRunItem(item));
+        var reserve = previous.Items.SingleOrDefault(item => item.DefinitionKey == RunItem.PalaceForgeShardKey);
+        return new PalaceWardrobeSnapshot(items.Values.ToArray(), members.Select(member =>
+            new PalaceWardrobeMember(member.DefinitionKey, member.Assignments!
+                .Where(slot => slot.SourceOwnedItemInstanceId is null && items.ContainsKey(slot.RunItemId))
+                .ToArray())).ToArray(),
+            reserve is null ? null : new PalaceForgeReserve(reserve.Quantity, RunPersistenceMapper.ToDomainRunItem(reserve).Origin));
+    }
+
     public async Task UpdateAsync(Run run, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;

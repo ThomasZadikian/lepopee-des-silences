@@ -21,10 +21,12 @@ public sealed class StartRunCommandHandlerTests
 {
     [Theory]
     [InlineData(RunMode.Normal, "room.halldentree", 100)]
+    [InlineData(RunMode.Normal, "room.halldentree", 99, true)]
+    [InlineData(RunMode.Normal, "room.halldentree", 0, true)]
     [InlineData(RunMode.Normal, "room.other", 0)]
     [InlineData(RunMode.DeveloperSandbox, "room.halldentree", 0)]
     public async Task StartingForgeReserveIsOneStackForTheCanonicalHallRunOnly(
-        RunMode mode, string roomKey, int expectedReserve)
+        RunMode mode, string roomKey, int expectedReserve, bool returning = false)
     {
         var playerId = Guid.NewGuid();
         var room = TestGameEngineFactory.CreateThresholdRoom();
@@ -60,15 +62,48 @@ public sealed class StartRunCommandHandlerTests
             "HallUpgrade", "Common", "NotUsable", "RuntimeRunOnly", "Additive", 100, false, false));
         catalog.Setup(gateway => gateway.ListActiveItemDefinitionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(definitions);
 
+        var upgradedKey = "item.palace-starter.casque.uncommon";
+        var priorHelmet = RunItem.Rehydrate(RunItemId.New(), upgradedKey, "casque", "",
+            RunItemType.Equipment, RunItemRarity.Uncommon, 1, RunItemEffectType.None, 0,
+            DateTime.UnixEpoch, origin: new(RunItemOriginKind.Starter, "Hall du Palais"));
+        if (returning)
+        {
+            definitions.Add(definitions[0] with { Key = upgradedKey, Rarity = "Uncommon",
+                EquipmentEffects = [new("StatBonus", "Defense", 3, null, null)] });
+        }
+
         Run? saved = null;
         var repository = new Mock<IRunRepository>();
         repository.Setup(repo => repo.AddAsync(It.IsAny<Run>(), It.IsAny<CancellationToken>()))
             .Callback<Run, CancellationToken>((run, _) => saved = run).Returns(Task.CompletedTask);
+        if (returning)
+        {
+            repository.Setup(repo => repo.GetLastPalaceWardrobeAsync(playerId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PalaceWardrobeSnapshot([priorHelmet],
+                    [new("character.mina", [new(priorHelmet.Id.Value, null, upgradedKey, "Head")])],
+                    expectedReserve == 0 ? null : new PalaceForgeReserve(expectedReserve, new(RunItemOriginKind.Starter, "Hall du Palais"))));
+        }
+
         var handler = new StartRunCommandHandler(generator.Object, repository.Object, player.Object,
             CreateProfileGateway(playerId).Object, Mock.Of<IAmbientPalaceLawPromulgator>(), skills,
             new PlayerStatMerger(), Mock.Of<IClock>(), catalog.Object);
 
         var created = await handler.Handle(new StartRunCommand(playerId, Mode: mode), default);
+        if (returning)
+        {
+            var mina = saved!.PlayerSnapshot!.Characters.Single(hero => hero.DefinitionKey == "character.mina");
+            var assignment = mina.EquipmentLoadout.Should().ContainSingle().Which;
+            assignment.ItemDefinitionKey.Should().Be(upgradedKey);
+            assignment.RunItemId.Should().NotBe(priorHelmet.Id.Value);
+            saved.OwnedRunItems.Should().ContainSingle(item => item.Id.Value == assignment.RunItemId);
+            saved.OwnedRunItems.Should().NotContain(item => item.DefinitionKey == "item.palace-starter.casque");
+            saved.PlayerSnapshot.Characters.First().EquipmentLoadout.Should().BeEmpty();
+        }
+        else if (mode != RunMode.Normal)
+        {
+            repository.Verify(repo => repo.GetLastPalaceWardrobeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
         if (expectedReserve == 0)
         {
             created.Run.InventoryItems.Should().BeEmpty();

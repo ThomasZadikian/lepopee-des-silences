@@ -191,24 +191,24 @@ describe('TeamHubPage', () => {
 
     const wrapper = mount(TeamHubPage, { props: { initialTab: 'equipement' } });
     await flushPromises();
-    const picker = wrapper.get('.grimoire-target');
+    const picker = wrapper.get('[aria-label="Héros du vestiaire"]');
     expect(picker.text()).not.toContain('Hors traversée');
     expect(picker.text()).toContain('Mina');
     expect(picker.text()).toContain('Mané');
 
-    await picker.setValue('permanent');
+    await picker.findAll('button').find(button => button.text() === 'Mina')!.trigger('click');
     expect(wrapper.get('.run-equipment').exists()).toBe(true);
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
     expect(wrapper.find('[aria-label="Équipement de traversée ou permanent"]').exists()).toBe(false);
     expect(wrapper.get('.run-equipment h3').text()).toBe('Tenue permanente');
 
-    await picker.setValue('rental');
+    await picker.findAll('button').find(button => button.text() === 'Mané')!.trigger('click');
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
     expect(wrapper.get('.run-equipment').text()).toContain('Lame de Mané');
 
     const grimoire = wrapper.findAll('.team-hub__tab').find((button) => button.text() === 'Grimoire')!;
     await grimoire.trigger('click');
-    expect((picker.element as HTMLSelectElement).value).toBe('rental');
+    expect((wrapper.get('.grimoire-target').element as HTMLSelectElement).value).toBe('rental');
     expect(wrapper.text()).toContain('Souffle de Mané');
     expect(wrapper.text()).not.toContain('Valider les choix');
   });

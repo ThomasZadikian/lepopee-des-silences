@@ -53,6 +53,9 @@ public sealed class StubRunRepository : IRunRepository
         return Task.FromResult(exists);
     }
 
+    public Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(Guid playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<PalaceWardrobeSnapshot?>(null);
+
     public Task UpdateAsync(Run run, CancellationToken cancellationToken)
     {
         _runs[run.Id.Value] = run;

@@ -10,6 +10,7 @@ import RunAllyLoadout from '../features/runs/components/team-management/RunAllyL
 import TestGrimoire from '../features/runs/components/team-management/TestGrimoire.vue';
 import GrimoireTab from '../features/runs/components/team-management/GrimoireTab.vue';
 import ItemManagementTab from '../features/runs/components/team-management/ItemManagementTab.vue';
+import PalaceWardrobePortrait from '../features/runs/components/team-management/PalaceWardrobePortrait.vue';
 import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
 import BesacePanel from '../shared/components/BesacePanel.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
@@ -109,7 +110,14 @@ onMounted(async () => {
       </nav>
 
       <div v-if="needsCharacter && (selectedRunMember || characters.length > 1)" class="team-hub__context">
-        <label v-if="selectedRunMember" class="team-hub__picker team-hub__picker--run">
+        <nav v-if="activeTab === 'equipement' && selectedRunMember" class="wardrobe-party" aria-label="Héros du vestiaire">
+          <button v-for="member in runParty" :key="member.id" type="button"
+            :aria-pressed="selectedRunMember.id === member.id" @click="selectedCharacterId = member.id">
+            <PalaceWardrobePortrait :definition-key="member.definitionKey" compact />
+            {{ member.displayName }}
+          </button>
+        </nav>
+        <label v-else-if="selectedRunMember" class="team-hub__picker team-hub__picker--run">
           <span>Personnage de la traversée</span>
           <select class="grimoire-target" :value="selectedRunMember.id"
             @change="selectedCharacterId = ($event.target as HTMLSelectElement).value">
@@ -155,6 +163,11 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.wardrobe-party { display:flex; flex-wrap:wrap; gap:.4rem; }
+.wardrobe-party button { display:flex; align-items:center; gap:.35rem; text-align:left; padding:.22rem .55rem;
+  border:1px solid #9a794f; border-radius:.35rem; color:#ffe6bb; background:#242637; font:inherit; cursor:pointer; }
+.wardrobe-party button[aria-pressed=true] { background:#433141; border-color:#d6a959; box-shadow:inset 0 0 0 1px #d6a959; }
+
 .team-hub__context {
   display: flex;
   justify-content: space-between;

@@ -6,7 +6,9 @@
 
 ## Groupe de départ et profil permanent
 
-Une nouvelle traversée normale du Hall part avec le Porteur, Mina, Thomas et Mané. Chacun commence avec neuf pièces communes et son arme. Les **40 exemplaires** appartiennent uniquement à la traversée. Ils sont équipés au départ et ne prennent pas de place dans la Besace tant qu’ils sont portés. Une fois retirée, chaque pièce peut être équipée par un autre membre depuis la Besace, dans un emplacement compatible. Un même exemplaire ne peut pas être porté deux fois. La provenance est « Hall du Palais · Équipement de départ ».
+La première traversée normale du Hall du Porteur, de Mina, de Thomas et de Mané fournit **40 exemplaires** : neuf pièces communes et une arme par héros. Les objets portés ne prennent pas de place en Besace. Un même exemplaire ne peut pas être porté deux fois ; une pièce retirée peut être équipée par un autre héros compatible. Leur provenance est « Hall du Palais · Équipement de départ ».
+
+Dans cette campagne, les pièces détenues (portées ou en Besace), leur rareté, leur provenance et leurs emplacements sont conservés d’une traversée à la suivante, y compris après un abandon ou une défaite. Une case vidée reste vide. La nouvelle traversée reprend la dernière tenue du même compte, par identité de héros, même pour les compagnons dont l’identifiant de traversée change. Rien ne passe dans l’ancien inventaire Player : le moteur réinstancie la tenue pour la nouvelle traversée. Objets au sol, état du combat et consommables ordinaires ne sont pas repris. L’Île des développeurs reste indépendante.
 
 | Pièce | Emplacement | Bonus |
 | --- | --- | --- |
@@ -22,13 +24,13 @@ Une nouvelle traversée normale du Hall part avec le Porteur, Mina, Thomas et Ma
 | Épée du Palais (Porteur) / Livre du Palais (Thomas) | Arme principale | +5 attaque physique |
 | Bâton du Palais (Mina) / Sceptre du Palais (Mané) | Arme principale | +5 attaque magique |
 
-Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment pas l’action physique universelle **Attaque** en sort magique. La garde initiale ne constitue pas un point de garde régénéré chaque round. Ni la tenue permanente, ni une traversée déjà créée, ni l’Île des développeurs ne reçoivent automatiquement ce kit. Aucun changement de butin ni d’équipement des ennemis.
+Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment pas l’action physique universelle **Attaque** en sort magique. La garde initiale ne constitue pas un point de garde régénéré chaque round. Une traversée déjà créée n’est pas rééquipée automatiquement. Aucun changement de butin ni d’équipement des ennemis.
 
 ## Améliorer le set du Palais
 
-Une nouvelle traversée normale du Hall démarre avec **100 Éclats de forge du Palais** dans une seule pile de la Besace, pour tester les paliers du set. La reprise n’en recrée pas. La sortie d’un Hall avec au moins un combat résolu ajoute un éclat quand la pile a de la place ; une pile neuve est plafonnée à 100. L’Île des développeurs ne reçoit pas cette dotation ni ce gain de sortie. C’est une réserve commune qui n’entre pas dans la collection du profil.
+La première traversée normale du Hall reçoit **100 Éclats de forge du Palais** dans une seule pile de la Besace. Une nouvelle traversée conserve le solde de la réserve ; une reprise ou un abandon ne recrée pas d’éclats. La sortie d’un Hall avec au moins un combat résolu ajoute un éclat quand la pile a de la place ; une pile neuve est plafonnée à 100. L’Île des développeurs ne reçoit pas cette dotation ni ce gain de sortie. C’est une réserve commune qui n’entre pas dans la collection du profil.
 
-Dans **Carnet → Équipe → Équipement → Tenue permanente**, le prochain palier d’une pièce portée indique sa rareté et son futur bonus. **Améliorer** consomme un éclat et avance l’exemplaire d’un seul palier. L’instance, l’emplacement, le porteur et la provenance sont conservés. Une pièce légendaire, une tenue permanente ou une pièce d’une autre famille ne sont pas éligibles ; aucun changement en combat. Le moteur vérifie l’ancien palier avant de consommer l’éclat pour éviter une seconde amélioration en cas de requête répétée.
+Dans **Carnet → Équipe → Équipement → Tenue permanente**, le prochain palier d’une pièce portée indique sa rareté et son futur bonus. **Améliorer** consomme un éclat et avance l’exemplaire d’un seul palier. L’instance, l’emplacement, le porteur et la provenance sont conservés. Une pièce légendaire, un objet importé du profil Player ou une pièce d’une autre famille ne sont pas éligibles ; aucun changement en combat. Le moteur vérifie l’ancien palier avant de consommer l’éclat pour éviter une seconde amélioration en cas de requête répétée.
 
 | Rareté | Pièce standard | Esquive (points) | Arme | Vitalité / mana max |
 | --- | ---: | ---: | ---: | ---: |
@@ -68,17 +70,18 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 
 ## Équiper, comparer, utiliser
 
-1. **Hors traversée**, la **Tenue permanente** du personnage présente le comparatif, les emplacements et l’inventaire du profil. En traversée, le Carnet affiche la tenue utilisée dans cette partie sous le même titre, sans commutateur. Le libellé ne modifie pas la propriété des objets : les acquisitions de la traversée ne sont pas automatiquement conservées dans le profil.
+1. **Dans le Hall**, le **Vestiaire du Palais** affiche les portraits des membres, cinq emplacements fixes de chaque côté de la silhouette et, à droite, la fiche avec l’objet porté, sa provenance, son palier suivant et les pièces compatibles dans la Besace. La bordure reprend la couleur de rareté, et le texte du volet nomme ce palier. Une amélioration ne déplace pas la case. Hors traversée, le comparatif historique du profil Player reste indépendant.
 2. **Équipement de traversée.** Dans le Carnet, choisir **Besace → objet → personnage → emplacement → Équiper**, ou **Équipe → Équipement → Tenue permanente**. Tous les membres présents, même les compagnons de test, peuvent porter les objets de la Besace compatibles avec l’emplacement. Le Game Engine vérifie la possession de cet exemplaire, les maîtrises et les groupes uniques du Catalogue. Cette action est disponible entre les combats et n’ajoute rien au profil.
 3. **Remplacement et retrait.** L’objet équipé quitte la Besace. S’il remplace un objet de la traversée, l’objet précédent revient dans la Besace. Retirer un objet depuis **Tenue permanente** le rend à la Besace si une place est libre et restaure la tenue du profil à cet emplacement si un équipement permanent y avait été importé. Le kit du Hall, lui, rejoint simplement la Besace. Les statistiques, le contrat d’attaque de l’arme principale et les sorts des équipements s’appliquent aux combats suivants. Les PV et le mana actuels ne remontent pas ; ils sont plafonnés au nouveau maximum. Après un changement dans la tenue de traversée, la tenue permanente ne l’écrase pas.
 4. **Grimoire** et **Besace** sont distincts : l’un présente les sorts du personnage, l’autre les objets de la traversée. Les usages sont définis par les objets/effets réels et leur contexte (p. ex. utiliser, lire un grimoire ou transvaser lorsque l’action est supportée). On ne peut pas déduire qu’un objet est utilisable ou équipable du seul fait qu’il s’affiche.
-5. Les objets inéligibles à la conservation ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Les coûts sont en monnaies attendues par l’offre, pas déduits d’un libellé de rareté.
+5. Hors équipement et réserve de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Les coûts sont en monnaies attendues par l’offre, pas déduits d’un libellé de rareté.
 
 ## Vérification fonctionnelle
 
 - Comparer deux exemplaires pour un emplacement, lire les variations, annuler, vérifier que le personnage n’a pas changé, puis confirmer et recharger l’écran.
 - Équiper le Gantelet de trempe depuis la Besace sur un compagnon de traversée. Vérifier la disparition du même exemplaire de la Besace, ses bonus d’attaque, l’absence d’ajout au profil et le retour de l’exemplaire après retrait. Avec une arme, vérifier séparément le contrat de l’attaque de base.
 - Accepter un objet et observer la Besace, puis vérifier séparément que l’ajout permanent dépend de l’éligibilité. Tester aussi le parcours d’un échange au sol et un achat sans fonds suffisants ; l’objet ne doit pas être acquis silencieusement.
+- Améliorer le casque, vérifier que sa case ne bouge pas, retirer une cape, abandonner la traversée puis en lancer une nouvelle : palier, défense, cape en Besace et solde de forge doivent être conservés.
 - Vérifier les opérations en combat : aucun rééquipement de profil ne doit se répercuter sur un combat déjà actif via la resynchronisation.
 
 ## Sources de vérité

@@ -118,18 +118,29 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             ?? throw new InvalidOperationException("Player snapshot has no available characters.");
 
         RunItem? hallForgeReserve = null;
+        RunItemOrigin? forgeReserveOrigin = null;
+        IReadOnlyCollection<RunItem> carriedEquipment = [];
         IReadOnlyDictionary<Guid, HallStartingEquipment.Loadout> hallLoadouts =
             new Dictionary<Guid, HallStartingEquipment.Loadout>();
         if (request.Mode == RunMode.Normal && initialRoom.CatalogBinding is { Key: "room.halldentree" } hall
             && HallStartingEquipment.IsCanonicalParty(partyCharacters))
         {
             var items = await _catalogContentGateway.ListActiveItemDefinitionsAsync(cancellationToken);
-            hallLoadouts = HallStartingEquipment.Create(partyCharacters, items, hall.DisplayName);
+            var previous = await _runRepository.GetLastPalaceWardrobeAsync(request.PlayerId, cancellationToken);
+            hallLoadouts = previous is null
+                ? HallStartingEquipment.Create(partyCharacters, items, hall.DisplayName)
+                : HallStartingEquipment.Restore(partyCharacters, items, previous, hall.DisplayName, out carriedEquipment);
+            var reserve = previous is null ? RunItem.PalaceForgeShardStackLimit : previous.Reserve?.Quantity ?? 0;
             var shard = items.SingleOrDefault(item => item.Key == RunItem.PalaceForgeShardKey);
             if (shard is not { Category: "Consumable", IsPermanentEligible: false,
                     IsUsableInCombat: false, IsUsableOutsideCombat: false, MaxStack: RunItem.PalaceForgeShardStackLimit })
                 throw new InvalidOperationException("The Hall forge reserve is not published by Catalog.");
-            hallForgeReserve = CatalogRunItemMapper.Create(shard, RunItem.PalaceForgeShardStackLimit);
+            if (reserve > 0)
+            {
+                hallForgeReserve = CatalogRunItemMapper.Create(shard, reserve);
+                forgeReserveOrigin = previous?.Reserve?.Origin
+                    ?? new RunItemOrigin(RunItemOriginKind.Starter, hall.DisplayName);
+            }
         }
 
         var equippedDefinitions = hallLoadouts.GetValueOrDefault(mainCharacter.CharacterId)?.Definitions
@@ -379,8 +390,10 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         foreach (var loadout in hallLoadouts.Values)
             foreach (var item in loadout.Items)
                 run.AddRunItem(item, loadout.Origin);
+        foreach (var item in carriedEquipment)
+            run.AddRunItem(item);
         if (hallForgeReserve is not null)
-            run.AddRunItem(hallForgeReserve, new RunItemOrigin(RunItemOriginKind.Starter, initialRoom.CatalogBinding!.DisplayName));
+            run.AddRunItem(hallForgeReserve, forgeReserveOrigin);
 
         var savedScores = await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
         foreach (var score in savedScores)

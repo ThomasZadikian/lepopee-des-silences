@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Players.Ports;
@@ -59,6 +60,46 @@ internal static class HallStartingEquipment
             }
 
             return new Loadout(definitions, assignments, items, origin);
+        });
+    }
+
+    public static IReadOnlyDictionary<Guid, Loadout> Restore(
+        IReadOnlyCollection<PlayerRunSnapshotCharacter> party,
+        IReadOnlyCollection<CatalogItemDefinitionSnapshot> catalogItems,
+        PalaceWardrobeSnapshot previous,
+        string roomName,
+        out IReadOnlyCollection<RunItem> owned)
+    {
+        var byKey = catalogItems.ToDictionary(item => item.Key, StringComparer.OrdinalIgnoreCase);
+        var copies = previous.Items.ToDictionary(item => item.Id.Value, item => item.CopyForNextTraversal());
+        owned = copies.Values.ToArray();
+        var used = new HashSet<Guid>();
+
+        return party.ToDictionary(member => member.CharacterId, member =>
+        {
+            var definitions = new List<CatalogItemDefinitionSnapshot>();
+            var assignments = new List<RunEquipmentAssignment>();
+            var prior = previous.Members.SingleOrDefault(saved =>
+                string.Equals(saved.DefinitionKey, member.DefinitionKey, StringComparison.OrdinalIgnoreCase));
+            foreach (var slot in prior?.Assignments ?? [])
+            {
+                if (!copies.TryGetValue(slot.RunItemId, out var item)
+                    || !byKey.TryGetValue(item.DefinitionKey, out var definition)
+                    || !(definition.AllowedSlots ?? []).Any(allowed => ChangeRunEquipmentCommandHandler.Accepts(slot.Position, allowed))
+                    || !used.Add(slot.RunItemId)) continue;
+
+                CatalogItemEquipmentEffectValidator.Validate(definition.Key, definition.EquipmentEffects ?? []);
+                definitions.Add(definition);
+                assignments.Add(slot with
+                {
+                    RunItemId = item.Id.Value,
+                    ItemDefinitionKey = item.DefinitionKey,
+                    Origin = item.Origin
+                });
+            }
+
+            // Missing/retired definitions stay in the shared wardrobe bag, not in an invalid slot.
+            return new Loadout(definitions, assignments, [], new RunItemOrigin(RunItemOriginKind.Starter, roomName));
         });
     }
 

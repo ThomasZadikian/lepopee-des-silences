@@ -43,14 +43,19 @@ describe('RunEquipmentTab', () => {
     const wrapper = mount(RunEquipmentTab, { props: { runId: 'run-1', member, items: [] as RunItemDto[] } });
     await flushPromises();
     expect(wrapper.text()).toContain('Gantelet de trempe');
+    await wrapper.get('[data-equipment-slot=MainWeapon]').trigger('click');
     expect(wrapper.text()).toContain('Équipement de départ');
+    expect(wrapper.findAll('[data-equipment-slot]')).toHaveLength(10);
+    const hand = wrapper.get('[data-equipment-slot=Hand]');
+    expect(hand.text()).toContain('Gantelet de trempe');
+    await hand.trigger('click');
     expect(wrapper.text()).toContain('Hall du Palais · Sentinelle du seuil');
-    expect(wrapper.findAll('.run-equipment__list li')[0]?.text()).toContain('Gantelet de trempe');
     await wrapper.findAll('button').find((button) => button.text() === 'Retirer')!.trigger('click');
     await flushPromises();
 
     expect(mocks.change).toHaveBeenCalledExactlyOnceWith('run-1', 'hero-2', 'Hand', null);
-    expect(wrapper.text()).not.toContain('Gantelet de trempe');
+    expect(wrapper.get('[data-equipment-slot=Hand]').text()).toContain('Vide');
+    expect(wrapper.findAll('[data-equipment-slot]')).toHaveLength(10);
     expect(wrapper.text()).toContain('Arme de départ');
   });
 });
