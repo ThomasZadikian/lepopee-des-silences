@@ -45,7 +45,7 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
   }
   if (event.kind === 'Skill') {
     for (const impact of event.impacts) {
-      if (impact.missed || impact.effectiveness === 'Immune' || impact.vitalityCapacityOnly) continue;
+      if (impact.missed || impact.dodged || impact.effectiveness === 'Immune' || impact.vitalityCapacityOnly) continue;
       const harmful = impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0;
       const restored = impact.vitalityDelta < 0;
       const changed = Boolean(impact.appliedEffects?.length);

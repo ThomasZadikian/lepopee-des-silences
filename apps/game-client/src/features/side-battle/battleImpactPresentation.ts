@@ -11,7 +11,7 @@ export type ImpactQuality = {
 };
 
 export function hitQuality(impact: TacticalImpactDto): ImpactQuality | undefined {
-  if (impact.missed || impact.effectiveness === 'Immune'
+  if (impact.missed || impact.dodged || impact.effectiveness === 'Immune'
     || !((impact.guardAbsorbed ?? 0) > 0 || (!impact.vitalityCapacityOnly && impact.vitalityDelta > 0))) return;
   const affinity = impact.effectiveness ?? undefined;
   if (affinity || impact.critical) return { affinity, critical: impact.critical === true };

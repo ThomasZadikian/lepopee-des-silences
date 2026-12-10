@@ -1290,11 +1290,13 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.busy.value).toBe(false);
   });
 
-  it('shows authoritative impacts on every affected unit without animations, including guard, misses and immunities', async () => {
+  it('shows authoritative impacts on every affected unit without animations, including guard, misses, dodges and immunities', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const before = state();
     const after = state();
+    before.enemies.push(unit('e3', 'Enemy', 'back', 2, 10));
+    after.enemies.push(unit('e3', 'Enemy', 'back', 2, 10));
     after.enemies[0]!.combatant.currentVitality = 6;
     after.allies[1] = unit('ally2', 'Player', 'middle', 1, 4);
     const impacts = [
@@ -1303,6 +1305,7 @@ describe('adaptateur du combat de profil en jeu', () => {
       { combatantId: 'ally2', vitalityDelta: -4, defeated: false, missed: false,
         appliedEffects: [{ key: 'poison', name: 'Tasse retournée', kind: 'DamageOverTime' }] },
       { combatantId: 'ally1', vitalityDelta: 0, defeated: false, missed: false, effectiveness: 'Immune' as const },
+      { combatantId: 'e3', vitalityDelta: 0, defeated: false, missed: false, dodged: true },
     ];
     vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
       event({ actorId: 'ally1', skillKey: 'strike', skillName: 'Frappe', targetId: 'e1', impacts }),
@@ -1319,6 +1322,7 @@ describe('adaptateur du combat de profil en jeu', () => {
       { targetId: 'e2', labels: [{ kind: 'guard', text: '+8 garde' }, { kind: 'miss', text: 'Raté' }] },
       { targetId: 'ally2', labels: [{ kind: 'heal', text: '+4 PV' }, { kind: 'status', text: 'Dégâts sur la durée' }] },
       { targetId: 'ally1', labels: [{ kind: 'immune', text: 'Immunisé' }] },
+      { targetId: 'e3', labels: [{ kind: 'dodge', text: 'Esquivé' }] },
     ]);
     await vi.advanceTimersByTimeAsync(1399);
     expect(ui.impactFeedback.value).not.toBeNull();

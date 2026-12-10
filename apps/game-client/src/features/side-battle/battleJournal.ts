@@ -64,7 +64,8 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       if (!impact.vitalityCapacityOnly && impact.vitalityDelta < 0) add(`+${-impact.vitalityDelta} PV`, 'heal');
       if (impact.guardAbsorbed) add(`${impact.guardAbsorbed} absorbés par la garde`, 'guard');
       if (impact.guardGranted) add(`+${impact.guardGranted} garde`, 'guard');
-      if (impact.missed) add('Raté');
+      if (impact.dodged) add('Esquivé');
+      else if (impact.missed) add('Raté');
       if (impact.effectiveness === 'Immune') add('Immunisé');
       const quality = hitQuality(impact);
       if (quality?.affinity) add(impactAffinityLabels[quality.affinity]);

@@ -30,9 +30,6 @@ public static class TacticalImpactRecorder
             combat is null ? null : NonVitalityStatusSnapshot.Capture(t, combat.StatusClockFor(t.Id.Value)),
             t.MaxVitality))];
 
-    /// <summary>Type de ligne de journal émis par le noyau de résolution sur un jet raté.</summary>
-    private const string MissLogType = "AttackMissed";
-
     /// <summary>Types de ligne de journal émis par CombatSkillEffectResolver.AddEffectivenessLog.</summary>
     private static readonly IReadOnlyDictionary<string, string> EffectivenessLogTypes =
         new Dictionary<string, string>(StringComparer.Ordinal)
@@ -60,12 +57,9 @@ public static class TacticalImpactRecorder
         IReadOnlyCollection<CombatLogEntryDto>? logEntries = null,
         TacticalFight? combat = null)
     {
-        var missedIds = logEntries is null
-            ? []
-            : logEntries
-                .Where(e => string.Equals(e.Type, MissLogType, StringComparison.Ordinal))
-                .SelectMany(e => e.TargetIds)
-                .ToHashSet();
+        var avoidedByTarget = logEntries?.Where(entry => entry.Type is "AttackMissed" or "AttackDodged")
+            .SelectMany(entry => entry.TargetIds.Select(id => (Id: id, Dodged: entry.Type == "AttackDodged")))
+            .ToLookup(entry => entry.Id, entry => entry.Dodged);
 
         var criticalIds = logEntries?.Where(entry => entry.Type == "CriticalHit")
             .SelectMany(entry => entry.TargetIds).ToHashSet();
@@ -115,15 +109,18 @@ public static class TacticalImpactRecorder
 
             // Manquée ET intacte : une cible qu'un second effet de la même compétence a
             // touchée a bien perdu de la vitalité, et c'est ce chiffre-là qui doit s'afficher.
-            var missed = delta == 0 && guardAbsorbed == 0 && missedIds.Contains(snapshot.CombatantId);
             effectivenessByTargetId.TryGetValue(snapshot.CombatantId, out var effectiveness);
+            var unchanged = delta == 0 && guardAbsorbed == 0 && effectiveness != "Immune";
+            var avoidance = avoidedByTarget?[snapshot.CombatantId];
+            var dodged = unchanged && avoidance?.Contains(true) == true;
+            var missed = unchanged && !dodged && avoidance?.Contains(false) == true;
 
             // Un coup entièrement absorbé laisse la vitalité intacte (delta == 0) mais n'est
             // pas rien : la Garde a fait exactement ce pour quoi elle existe, et guardAbsorbed
             // porte seul la preuve qu'il s'est passé quelque chose. Une immunité laisse aussi
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
-            if (delta == 0 && !newlyDefeated && !missed && guardAbsorbed == 0 && effectiveness != "Immune"
+            if (delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
                 && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
                 continue;
 
@@ -138,8 +135,9 @@ public static class TacticalImpactRecorder
                 MaxVitalityAfter: maxChanged ? target.MaxVitality : null,
                 VitalityCapacityOnly: maxChanged && !newlyDefeated,
                 SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId),
-                Critical: !missed && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
-                    && criticalIds?.Contains(snapshot.CombatantId) == true));
+                Critical: !missed && !dodged && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
+                    && criticalIds?.Contains(snapshot.CombatantId) == true,
+                Dodged: dodged));
         }
 
         return impacts;

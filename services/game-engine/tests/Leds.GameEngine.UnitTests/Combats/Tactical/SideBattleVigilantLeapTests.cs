@@ -60,19 +60,21 @@ public sealed partial class SideBattleTests
             .Should().BeTrue();
         baselinePorteur.EffectivePhysicalDamageTakenPercent.Should().Be(porteur.EffectivePhysicalDamageTakenPercent);
 
-        // Identical rolls in both snapshots; select a reproducible roll in the 80‒90% window.
+        // Identical rolls in both snapshots; select a reproducible roll in the window where only vigilance avoids the hit.
         var damageKey = Enumerable.Range(1, 2000).Select(index => $"test.vigilant-strike-{index}").First(key =>
         {
             var seed = string.Join('|', "hit", combat.Id.Value.ToString("N"), combat.RoundNumber.ToString(),
                 enemy.Id.Value.ToString("N"), porteur.Id.Value.ToString("N"), key);
-            return DeterministicCombatRoll.UnitInterval(seed) is >= .8 and < .9;
+            var roll = DeterministicCombatRoll.UnitInterval(seed);
+            return HitChanceCalibration.Resolve(roll, 0, 0) == HitOutcome.Landed
+                && HitChanceCalibration.Resolve(roll, 0, porteur.EffectiveEvasion) == HitOutcome.Dodged;
         });
         var resolver = new CombatSkillEffectResolver();
         var attack = Skill(damageKey, "Physical");
         resolver.Resolve(baseline, baseline.Enemies.Single(), attack, [baselinePorteur]).LogEntries
             .Should().Contain(entry => entry.Type == "DamageApplied");
         resolver.Resolve(combat, enemy, attack, [porteur]).LogEntries
-            .Should().Contain(entry => entry.Type == "AttackMissed");
+            .Should().Contain(entry => entry.Type == "AttackDodged");
         baselinePorteur.CurrentVitality.Should().BeLessThan(porteur.CurrentVitality);
         porteur.CurrentVitality.Should().Be(porteur.MaxVitality);
     }

@@ -728,20 +728,26 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var bossRedirect = false;
             var focused = false;
             var damageCancelled = false;
-            var hitChance = HitChanceCalibration.HitChanceFromBonus(
-                actor.HitChanceBonusPercent - target.EffectiveEvasion
-                - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0));
-            var hitRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
-
-            if (!basicAttack && hitRoll >= hitChance)
+            if (!basicAttack)
             {
-                logEntries.Add(CreateLog(
-                    "AttackMissed",
-                    $"{actor.DisplayName}'s {skill.DisplayName} misses {target.DisplayName}.",
-                    actor,
-                    skill,
-                    [target]));
-                continue;
+                var accuracyModifier = actor.HitChanceBonusPercent
+                    - (combat is TacticalCombat { HallSconcesExtinguished: true } ? 10 : 0);
+                var hitRoll = DeterministicCombatRoll.UnitInterval(
+                    StrikeSeed(BuildHitSeed(combat, actor, target, skill), strikeIndex));
+                var hitOutcome = HitChanceCalibration.Resolve(hitRoll, accuracyModifier, target.EffectiveEvasion);
+                if (hitOutcome != HitOutcome.Landed)
+                {
+                    var dodged = hitOutcome == HitOutcome.Dodged;
+                    logEntries.Add(CreateLog(
+                        dodged ? "AttackDodged" : "AttackMissed",
+                        dodged
+                            ? $"{target.DisplayName} esquive {skill.DisplayName}."
+                            : $"{actor.DisplayName} rate {skill.DisplayName} contre {target.DisplayName}.",
+                        actor,
+                        skill,
+                        [target]));
+                    continue;
+                }
             }
 
             var goldShielded = combat is TacticalCombat && actor.Side != target.Side

@@ -1,3 +1,6 @@
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
+using Leds.GameEngine.Domain.Combats.Typing;
 using FluentAssertions;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
@@ -19,6 +22,53 @@ public sealed class TacticalImpactRecorderTests
         Combatant ally, Combatant enemy) =>
         TestTacticalCombatHelper.Create(
             RunId.New(), RoomId.New(), NodeId.New(), [ally], [enemy]);
+
+    [Theory]
+    [InlineData(.9599, 0, 1, HitOutcome.Landed)]
+    [InlineData(.96, 0, 1, HitOutcome.Dodged)]
+    [InlineData(.97, 0, 1, HitOutcome.Missed)]
+    [InlineData(.87, -10, 0, HitOutcome.Missed)]
+    [InlineData(.86, -10, 0, HitOutcome.Landed)]
+    [InlineData(.999, 13, 10, HitOutcome.Landed)]
+    [InlineData(.0, -100, 0, HitOutcome.Missed)]
+    public void PrecisionIsCheckedBeforeEvasion(double roll, int precision, int evasion, HitOutcome outcome)
+    {
+        HitChanceCalibration.Resolve(roll, precision, evasion).Should().Be(outcome);
+    }
+
+    [Theory]
+    [InlineData(0, .93, .95, "DamageApplied")]
+    [InlineData(0, .98, .99, "AttackMissed")]
+    [InlineData(20, .84, .89, "AttackDodged")]
+    [InlineData(20, .98, .99, "AttackMissed")]
+    public void DamagingSkillsReportWhetherTheCasterMissedOrTheTargetDodged(
+        int evasion, double minimum, double maximum, string expectedLog)
+    {
+        var ally = Combatant.CreateAlly("player.1", "Ariane", "Guard", 40);
+        var enemy = Combatant.CreateEnemy("enemy.1", "Brute", "Bruiser", 100);
+        if (evasion > 0)
+            enemy.ApplyStatusEffect(CombatStatusEffect.Create("test:evasion", "Esquive", StatusEffectKind.StatModifier,
+                0, 0, magnitude: evasion, stat: CombatStat.Evasion, isPermanent: true));
+        var combat = CreateCombat(ally, enemy);
+        var key = Enumerable.Range(1, 2000).Select(index => $"test.precision.{index}").First(candidate =>
+        {
+            var seed = string.Join('|', "hit", combat.Id.Value.ToString("N"), combat.TurnNumber.ToString(),
+                ally.Id.Value.ToString("N"), enemy.Id.Value.ToString("N"), candidate);
+            var roll = DeterministicCombatRoll.UnitInterval(seed);
+            return roll >= minimum && roll < maximum;
+        });
+        var skill = CombatantSkill.Create(key, "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
+            manaCost: 0, chargeCost: 0, basePower: 10, emotionalRegister: "Neutral");
+        var before = TacticalImpactRecorder.Capture([enemy]);
+        var logs = new CombatSkillEffectResolver().Resolve(combat, ally, skill, [enemy]).LogEntries;
+
+        logs.Should().Contain(entry => entry.Type == expectedLog);
+        var impact = TacticalImpactRecorder.Diff(before, [enemy], logs).Should().ContainSingle().Which;
+        impact.Missed.Should().Be(expectedLog == "AttackMissed");
+        impact.Dodged.Should().Be(expectedLog == "AttackDodged");
+        if (expectedLog != "DamageApplied")
+            impact.VitalityDelta.Should().Be(0);
+    }
 
     [Fact]
     public void Diff_ShouldReportGuardAbsorbed_WhenAHitIsFullyAbsorbed()

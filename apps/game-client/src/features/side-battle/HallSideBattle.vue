@@ -1442,6 +1442,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .live-impact:not([data-affinity]) .damage { color:#ffd0c8 }
 .live-impact .heal { color:#9cf4c5 }
 .live-impact :is(.miss,.immune) { color:#e4dcff }
+.live-impact .dodge { color:#a0f4ed }
 .side-battle:not(.still) .live-impact { animation:live-impact-rise 760ms ease-out both }
 @keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
 .hud { bottom:14px; right:clamp(10px,1.4vw,25px); width:min(360px,calc(100% - 32px),36vw) }

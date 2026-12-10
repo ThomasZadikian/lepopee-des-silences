@@ -290,11 +290,10 @@ export type TacticalImpactDto = {
   maxVitalityAfter?: number | null;
   vitalityCapacityOnly?: boolean;
   defeated: boolean;
-  /**
-   * Le coup est parti mais n'a pas touché. Sans ce drapeau, une esquive est indistinguable
-   * d'une action sans effet chiffré : dans les deux cas la vitalité ne bouge pas.
-   */
+  /** La précision de l'attaquant a échoué. */
   missed: boolean;
+  /** Le jet de précision aurait réussi sans l'esquive de la cible. */
+  dodged?: boolean;
   /**
    * Ce que la Garde a encaissé à la place de la vitalité. Un coup entièrement absorbé laisse
    * `vitalityDelta` à zéro — sans ce champ, il se lirait comme une action sans effet plutôt

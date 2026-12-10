@@ -8,11 +8,7 @@ public sealed record TacticalImpactDto(
     /// <summary>Vitalité perdue. Négative pour un soin.</summary>
     int VitalityDelta,
     bool Defeated,
-    /// <summary>
-    /// Le coup est parti mais n'a pas touché. Sans ce drapeau, une esquive est indistinguable
-    /// d'une compétence sans effet chiffré : dans les deux cas la vitalité ne bouge pas, et
-    /// le joueur voit une action se lancer sans jamais savoir pourquoi elle n'a rien fait.
-    /// </summary>
+    /// <summary>La précision de l'attaquant a échoué.</summary>
     bool Missed = false,
     /// <summary>
     /// Ce que la Garde a encaissé à la place de la vitalité. Un coup entièrement absorbé laisse
@@ -55,7 +51,10 @@ public sealed record TacticalImpactDto(
     IReadOnlyList<Guid>? SharedProtectionFor = null,
     /// <summary>A landed critical hit confirmed by the resolver, including hits absorbed by Guard.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool Critical = false);
+    bool Critical = false,
+    /// <summary>La précision aurait suffi sans l'esquive de la cible.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Dodged = false);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 

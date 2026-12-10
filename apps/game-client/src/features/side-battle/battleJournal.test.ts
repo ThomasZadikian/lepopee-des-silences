@@ -30,6 +30,17 @@ describe('journal détaillé', () => {
       ],
     });
   });
+  it('keeps a failed aim distinct from a dodge in a multi-target attack', () => {
+    const impacts = [
+      { combatantId: 'center', vitalityDelta: 0, missed: true, defeated: false },
+      { combatantId: 'zone', vitalityDelta: 0, missed: false, defeated: false, dodged: true },
+    ];
+    const entry = journalEvent({ ...sample, impacts }, fighters, 'Vague', 'center');
+    expect(entry.results).toEqual([
+      { target: 'Veilleur 1', effects: [{ text: 'Raté', tone: 'note' }] },
+      { target: 'Veilleur 2', effects: [{ text: 'Esquivé', tone: 'note' }] },
+    ]);
+  });
   it('attributes a periodic effect to its recorded source, not its recipient', () => {
     const entry = journalEvent({ ...sample, kind: 'Tick', actorId: 'center', impacts: [
       { combatantId: 'center', vitalityDelta: 5, missed: false, defeated: true,

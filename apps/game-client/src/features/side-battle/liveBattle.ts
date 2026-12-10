@@ -67,7 +67,7 @@ type Announcement = {
   cursor?: number;
 };
 
-type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune' | 'status';
+type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'dodge' | 'immune' | 'status';
 type ImpactLabel = { kind: ImpactKind; text: string };
 type ImpactFeedback = { targetId: string; labels: ImpactLabel[]; quality?: ImpactQuality };
 const impactReadMs = 1400;
@@ -352,7 +352,7 @@ function standProudVariant(event: TacticalCombatEventDto, target: Fighter | unde
 // units or it resolves a mix of periodic healing and damage.
 function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
   type TargetFeedback = {
-    damage: number; heal: number; guard: number; guardGranted: number; missed: boolean; immune: boolean;
+    damage: number; heal: number; guard: number; guardGranted: number; missed: boolean; dodged: boolean; immune: boolean;
     statuses: Map<string, string>;
     quality?: ImpactQuality;
   };
@@ -361,7 +361,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     const current = targets.get(targetId);
     if (current) return current;
     const entry: TargetFeedback = {
-      damage: 0, heal: 0, guard: 0, guardGranted: 0, missed: false, immune: false, statuses: new Map<string, string>(),
+      damage: 0, heal: 0, guard: 0, guardGranted: 0, missed: false, dodged: false, immune: false, statuses: new Map<string, string>(),
     };
     targets.set(targetId, entry);
     return entry;
@@ -375,6 +375,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     entry.guard += impact.guardAbsorbed ?? 0;
     entry.guardGranted += impact.guardGranted ?? 0;
     entry.missed ||= impact.missed;
+    entry.dodged ||= impact.dodged === true;
     entry.immune ||= impact.effectiveness === 'Immune';
     const quality = hitQuality(impact);
     if (quality) entry.quality = {
@@ -406,6 +407,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     if (entry.guard) labels.push({ kind: 'guard', text: `${entry.guard} absorbés` });
     if (entry.guardGranted) labels.push({ kind: 'guard', text: `+${entry.guardGranted} garde` });
     if (entry.missed) labels.push({ kind: 'miss', text: 'Raté' });
+    if (entry.dodged) labels.push({ kind: 'dodge', text: 'Esquivé' });
     if (entry.immune) labels.push({ kind: 'immune', text: 'Immunisé' });
     for (const status of new Set(entry.statuses.values())) labels.push({ kind: 'status', text: status });
     return labels.length ? [{ targetId, labels, ...(entry.quality && { quality: entry.quality }) }] : [];
@@ -685,7 +687,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
           : standProud === 'gold-strike' ? 'interrupt'
           : standProud === 'heal' || standProud === 'gold-heal' || standProud === 'gold-guard' ? 'cover'
-          : standProud === 'strike' || standProud === 'restoration' || event.skillKey === basicAttackKey || spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : standProud === 'strike' || standProud === 'restoration' || event.skillKey === basicAttackKey || spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed || impact.dodged
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
