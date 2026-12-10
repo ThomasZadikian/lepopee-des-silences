@@ -82,6 +82,13 @@ Les trois talents de la cinquième ligne donnent chacun une **technique sous Sor
 
 Les délais de recharge de Rafale et Frénésie bloquent les activations suivantes du Porteur, pas les tours des autres combattants. Les techniques conférées par les talents ne peuvent pas être empruntées par la copie de sorts ni reproduites par le Miroir.
 
+## Lecture des dégâts
+
+- **Attaque** : ses dégâts bruts sont l’Attaque physique effective, sans jet de précision, critique, affinité ni comparaison avec la Défense physique. La garde et les protections du destinataire peuvent absorber ou rediriger le coup. Frénésie et Déchaîné n’ajoutent pas de multiplicateur direct à cette action de base.
+- **Bond** (bouton du rang 5), **Rafale** et les **ripostes** : ce sont des techniques physiques. La puissance provient de la technique : 10 pour les ripostes ; Bond et Rafale reprennent la puissance de la Frappe interne s’il y en a une, sinon 7. Le moteur multiplie cette puissance par l’avantage offensif (ou son inverse quand la défense est supérieure), puis applique la variation de 85 à 115 %, la précision, les affinités, le critique éventuel, les modificateurs propres à chaque technique et les protections. Les contre-attaques ne reprennent pas la puissance du coup qu’elles viennent d’intercepter.
+- **Avantage de statistiques** : `1 + 4 × |Attaque − Défense| / (max(Attaque, Défense) + 20)`. À égalité les stats ne modifient pas la puissance. Rafale utilise le haut de la plage de variation et applique 75 % par impact ; la garde n’est pas remise à zéro entre les trois frappes.
+- **Exemple sans équipement ni statut** : le Porteur de départ passe de 12 à 19 d’Attaque avec ses six points. Contre une Sentinelle commune de niveau 7 au premier Hall (10 de garde, 24 de Défense), sa première Attaque inflige **9 PV** et retire **10 de garde**. Le niveau augmente la statistique, pas la puissance intrinsèque de chaque technique.
+
 ## Acceptation
 
 Tester une action physique de mêlée et une à distance vers des alliés différents (y compris arrière), une zone physique avec une seule personne vivante, la magie, un coup manqué, une interception qui met le Porteur K.-O. et l'expiration sans déclenchement. Contrôler les PV, les rangs, l'ordre des événements et l'unicité de la riposte ; vérifier séparément que la classe reste fixe lors de la création d'un personnage.

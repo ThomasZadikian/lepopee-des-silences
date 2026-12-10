@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { sentinelFractureMs } from './poses';
 
 type Point = { x: number; y: number };
 const props = defineProps<{
@@ -27,7 +28,7 @@ const fissure = 'M0 5 -.8 15 .5 26 -.35 34 1.15 44 -.95 56 .2 64 -1.05 75 1.08 8
       <path class="seal-field" d="M0 8 2.72 22 3.95 70 0 94 -3.95 70 -2.72 22Z" vector-effect="non-scaling-stroke" />
       <path class="seal-detail" d="M0 20 1.96 33 2.67 63 0 82 -2.67 63 -1.96 33Z M0 39 1.2 51 0 66 -1.2 51Z M-1.77 20 -2.72 22 -2.98 33 M1.77 20 2.72 22 2.98 33 M-3.54 59 -3.95 70 -2.92 77 M3.54 59 3.95 70 2.92 77" vector-effect="non-scaling-stroke" />
     </g>
-    <g v-else class="seal-fracture">
+    <g v-else class="seal-fracture" :style="{ '--fracture-duration': `${sentinelFractureMs}ms` }">
       <path :d="fissure" class="seal-crack-shadow" pathLength="1" vector-effect="non-scaling-stroke" />
       <path :d="fissure" class="seal-crack" pathLength="1" vector-effect="non-scaling-stroke" />
     </g>
@@ -45,7 +46,7 @@ const fissure = 'M0 5 -.8 15 .5 26 -.35 34 1.15 44 -.95 56 .2 64 -1.05 75 1.08 8
 
 .seal-ground[data-motion='true'] .seal-glyph { animation:seal-tremor 1.75s ease-in-out infinite; }
 .seal-ground[data-motion='true'] .seal-fracture > path {
-  stroke-dasharray:1; animation:seal-break .62s cubic-bezier(.15,.55,.3,1) both;
+  stroke-dasharray:1; animation:seal-break var(--fracture-duration) cubic-bezier(.15,.55,.3,1) both;
 }
 @keyframes seal-tremor {
   0%, 74%, 100% { transform:translateX(0); opacity:.91; }

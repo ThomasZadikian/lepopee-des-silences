@@ -16,7 +16,7 @@ import type {
 import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
 import { presentationDuration } from './battleEntrance';
 import { talentStageLead } from './talentStageEffects';
-import { actionDuration, castLeadMs, entranceDuration, motionContactMs, motionDuration } from './poses';
+import { actionDuration, castLeadMs, entranceDuration, motionContactMs, motionDuration, motionTiming } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
@@ -647,13 +647,13 @@ describe('adaptateur du combat de profil en jeu', () => {
       scope.run(() => watch(ui.poseCue, cue => pattern.push(cue?.riposteChain), { flush: 'sync' }));
       await ui.apply('skill:strike', 'e1');
       expect(ui.poseCue.value).toMatchObject({ riposteChain: 'opening', motion: 'riposte' });
-      await vi.advanceTimersByTimeAsync(castLeadMs);
+      await vi.advanceTimersByTimeAsync(motionTiming('riposte', motion).contactMs);
       expect(ui.impactFeedback.value?.label).toBe('Riposte');
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(8);
-      await vi.advanceTimersByTimeAsync(motion ? actionDuration - castLeadMs : 700);
+      await vi.advanceTimersByTimeAsync(motion ? motionTiming('riposte', true).durationMs - motionTiming('riposte', true).contactMs : 700);
       expect(ui.poseCue.value).toMatchObject({ riposteChain: 'closing', motion: 'riposte', action: 'strike' });
       expect(pattern).toEqual(['opening', 'closing']);
-      await vi.advanceTimersByTimeAsync(castLeadMs);
+      await vi.advanceTimersByTimeAsync(motionTiming('riposte', motion).contactMs);
       expect(ui.impactFeedback.value?.label).toBe(secondDamage ? 'Seconde riposte' : undefined);
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(secondDamage ? 7 : 8);
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
@@ -673,13 +673,36 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
     await ui.apply('skill:strike', 'e1');
     expect(ui.poseCue.value?.motion).toBe('leap');
-    const contact = motion ? motionContactMs('leap') : castLeadMs;
+    const contact = motion ? motionTiming('leap', true).contactMs : castLeadMs;
     await vi.advanceTimersByTimeAsync(contact - 1);
     expect(ui.impactFeedback.value).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
     expect(motionDuration('leap')).toBeGreaterThan(actionDuration * 2);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
+  });
+
+  it.each([
+    ['action.basic.attack', true, 640, 346],
+    ['skill.basic.strike', true, 640, 346],
+    ['skill.mina.stand-proud', true, 832, 449],
+    ['skill.mina.stand-proud', false, 832, 346],
+  ] as const)('uses the expected timeline for %s (animated %s)', async (skillKey, animate, durationMs, expectedLead) => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 7);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey, targetId: 'e1', visual: 'fist',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 3, defeated: false, missed: false }] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => animate))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value?.timing).toEqual({ durationMs, contactMs: Math.round(durationMs * .54) });
+    await vi.advanceTimersByTimeAsync(expectedLead - 1);
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'e1', labels: [{ text: '−3 PV' }] }]);
   });
 
   it.each([true, false])('keeps Stand Proud as one cast by Mina with one impact (motion: %s)', async motion => {
@@ -696,7 +719,8 @@ describe('adaptateur du combat de profil en jeu', () => {
     await ui.apply('skill:strike', 'e1');
     const pose = ui.poseCue.value;
     expect(pose).toMatchObject({ actor: 'ally1', target: 'e1', action: 'strike', standProud: 'strike' });
-    await vi.advanceTimersByTimeAsync(castLeadMs - 1);
+    const lead = motionTiming('fist', motion).contactMs;
+    await vi.advanceTimersByTimeAsync(lead - 1);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.poseCue.value).toBe(pose);
@@ -723,7 +747,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await ui.apply('skill:strike', 'e1');
     expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'ally2', action: 'cover', standProud: 'heal' });
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(motionTiming('staff', true).contactMs);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally2')?.hp).toBe(6);
   });
 
@@ -767,7 +791,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await ui.apply('skill:skill.mane.compassion', 'ally2');
     expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'ally2', action: 'cover' });
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(motionTiming('staff', true).contactMs);
     expect(ui.impactFeedback.value?.targets).toMatchObject([
       { targetId: 'ally2', labels: [{ kind: 'heal', text: '+1 PV' }] },
       { targetId: 'ally1', labels: [{ kind: 'heal', text: '+1 PV' }] },
@@ -824,7 +848,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     if (variant === 'miniature') {
       expect(ui.talentStageCues.value).toEqual([]);
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e2')?.hp).toBe(10);
-      await vi.advanceTimersByTimeAsync(castLeadMs);
+      await vi.advanceTimersByTimeAsync(motionTiming(undefined, true).contactMs);
     }
     expect(ui.talentStageCues.value).toMatchObject([{ kind: 'bomb', anchorId: 'e2', variant }]);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e2')?.hp).toBe(7);
@@ -846,7 +870,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await ui.apply('skill:strike', 'e1');
     expect(ui.talentStageCues.value).toEqual([]);
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(motionTiming('fist', true).contactMs);
     expect(ui.talentStageCues.value).toMatchObject(success ? [{ kind: 'restoration', anchorId: 'e1' }] : []);
   });
 
@@ -864,7 +888,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     useTacticalCombatStore().setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await ui.apply('skill:strike', 'e1');
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(motionTiming('fist', true).contactMs);
     expect(ui.talentStageCues.value).toEqual([]);
     await vi.advanceTimersByTimeAsync(1560);
     expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
@@ -910,10 +934,12 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
     await ui.apply('skill:' + key, 'e1');
     expect(ui.poseCue.value?.motion).toBe('flurry');
-    const lead = motionContactMs('flurry');
-    const dwell = motion ? motionDuration('flurry') - lead : 450;
+    const timing = motionTiming('flurry', motion);
+    const lead = timing.contactMs;
+    const dwell = motion ? timing.durationMs - lead : 450;
     for (const [index, hp] of [9, 7, 4].entries()) {
       if (index > 0) await vi.advanceTimersByTimeAsync(dwell);
+      expect(ui.poseCue.value?.flurryChain).toBe(['opening', 'middle', 'closing'][index]);
       await vi.advanceTimersByTimeAsync(lead);
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(hp);
       expect(ui.journal.value.filter(entry => entry.action === 'Rafale')).toHaveLength(index + 1);
@@ -1162,6 +1188,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
     await ui.apply('pass');
+    const lead = motionTiming(undefined, motion).contactMs;
     const hp = () => ui.battle.value.fighters.find(unit => unit.id === 'ally1')?.hp;
 
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'menu' });
@@ -1171,7 +1198,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value).toBeNull();
     const cast = ui.battle.value.last;
     expect(cast).toMatchObject({ actor: 'e1', target: 'ally1', action: 'enemy' });
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(lead);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'impact' });
     expect(ui.battle.value.last).toBe(cast);
     expect(hp()).toBe(8);
@@ -1187,7 +1214,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.advanceTimersByTimeAsync(600 + 650 + 900);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'cast' });
     expect(hp()).toBe(8);
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(lead);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'impact' });
     expect(ui.impactFeedback.value?.targets[0]?.labels[0]?.text).toBe('−3 PV');
     expect(hp()).toBe(5);
@@ -1216,6 +1243,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
     await ui.apply('pass');
+    const lead = motionTiming(undefined, motion).contactMs;
     const hp = () => ui.battle.value.fighters.find(unit => unit.id === 'ally1')?.hp;
     const feedback = () => ui.impactFeedback.value?.targets[0]?.labels.map(label => label.text);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'menu' });
@@ -1231,7 +1259,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.enemyPreview.value?.phase).toBe('locked');
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.enemyPreview.value?.phase).toBe('cast');
-    await vi.advanceTimersByTimeAsync(castLeadMs);
+    await vi.advanceTimersByTimeAsync(lead);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'impact' });
     expect(feedback()).toEqual(['Immunisé']);
     expect(ui.journal.value.at(-1)).toMatchObject({ action: 'Injonction du seuil', results: [{ effects: [{ text: 'Immunisé' }] }] });
@@ -1244,7 +1272,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.enemyPreview.value).toBeNull();
     await vi.advanceTimersByTimeAsync(160);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'menu' });
-    await vi.advanceTimersByTimeAsync(600 + 650 + 900 + castLeadMs - 1);
+    await vi.advanceTimersByTimeAsync(600 + 650 + 900 + lead - 1);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'cast' });
     expect(feedback()).toBeUndefined();
     expect(hp()).toBe(30);

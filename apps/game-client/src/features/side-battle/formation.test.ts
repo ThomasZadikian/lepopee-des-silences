@@ -59,6 +59,20 @@ describe('formation du combat de profil', () => {
     }
   });
 
+  it('keeps the Rafale silhouette and stance continuous through all three impacts', () => {
+    const stationary = projectFormation(fighters, aspect);
+    const cue = { actor: pilgrim.id, target: watcher.id, action: 'strike', message: '', motion: 'flurry' } as const;
+    const first = { ...cue, flurryChain: 'opening' } as const;
+    const second = { ...cue, flurryChain: 'middle' } as const;
+    const third = { ...cue, flurryChain: 'closing' } as const;
+    const openingHandOff = projectActionFrame(fighters, aspect, first, 1);
+    const middleHandOff = projectActionFrame(fighters, aspect, second, 1);
+    expect(openingHandOff).toEqual(projectActionFrame(fighters, aspect, second, 0));
+    expect(middleHandOff).toEqual(projectActionFrame(fighters, aspect, third, 0));
+    expect(openingHandOff.points[pilgrim.id]).not.toEqual(stationary[pilgrim.id]);
+    expect(projectActionFrame(fighters, aspect, third, 1).points).toEqual(stationary);
+  });
+
   it('uses the same straight ground lane for any fighter at the same rank', () => {
     for (const rank of combatRanks) {
       const lineup = fighters.map(fighter => ({ ...fighter, rank }));

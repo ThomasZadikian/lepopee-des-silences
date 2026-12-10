@@ -5,15 +5,18 @@ import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
 export type StandProudVariant = 'strike' | 'heal' | 'restoration' | 'gold-strike' | 'gold-heal' | 'gold-guard';
+export type MotionTiming = { durationMs: number; contactMs: number };
 export type BattlePose = {
   actor: string;
   target: string;
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
+  timing?: MotionTiming;
   standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';
+  flurryChain?: 'opening' | 'middle' | 'closing';
   interpose?: { protectorId: string; protectedId: string; protectedRank?: CombatRank };
 };
 type Side = 'ally' | 'enemy';

@@ -12,7 +12,7 @@ import { createFigureTone } from './figureTone';
 import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
-import { motionDuration, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
@@ -128,9 +128,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function pose(now: number, motion: boolean) {
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
-    const progress = active ? Math.min(1, (now - active.start) / motionDuration(active.action.motion)) : 1;
+    const progress = active ? motionCueProgress(active.action, now - active.start) : 1;
     const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now)) : undefined;
-    const front = new Set(foregroundFighterIds(progress < 1 || active?.action.riposteChain === 'opening' ? active?.action : null, interpose?.id));
+    const front = new Set(foregroundFighterIds(progress < 1 || keepsMotionPose(active?.action) ? active?.action : null, interpose?.id));
     for (const id of lifted) {
       if (front.has(id)) continue;
       const rig = figures.get(id);
@@ -190,8 +190,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
       const isInterposed = fighter.id === interpose?.id;
-      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.riposteChain)
-        && (progress < 1 || active?.action.riposteChain === 'opening');
+      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.riposteChain || active?.action.flurryChain)
+        && (progress < 1 || keepsMotionPose(active?.action));
       if (isInterposed || followsActor) {
         displaced ??= {};
         displaced[fighter.id] = { x: (isInterposed ? interpose.x : 0) + step + hit + shiftX,
@@ -209,7 +209,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     }
     if (displaced || movedAnchor) project(displaced);
     movedAnchor = Boolean(displaced);
-    if (progress === 1 && active?.action.riposteChain !== 'opening') action = undefined;
+    if (progress === 1 && !keepsMotionPose(active?.action)) action = undefined;
   }
 
   function tick(now: number) {
@@ -220,7 +220,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       pose(now, true);
       render();
     }
-    if (action && now < action.start + motionDuration(action.action.motion) || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
+    if (action && now < action.start + motionCueDuration(action.action) || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
   function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null) {

@@ -1,19 +1,39 @@
-import type { BattleAction, BattlePose, CombatMotion } from './battle';
+import type { BattleAction, BattlePose, CombatMotion, MotionTiming } from './battle';
 
 export const actionDuration = 640;
 const leapDuration = 1440;
+const normalContact = .54;
+export const spellAnimationMs = (milliseconds: number) => Math.round(milliseconds * 1.3);
+export const sentinelFractureMs = spellAnimationMs(620);
+
 export function motionDuration(motion?: CombatMotion) {
   return motion === 'leap' ? leapDuration : motion === 'spin' ? 1050
     : motion === 'quake' ? 920 : motion === 'back-jump' ? 820
     : motion === 'flurry' ? 350 : motion === 'spin-hit' || motion === 'spin-last' ? 420 : actionDuration;
 }
+export function motionTiming(motion?: CombatMotion, spell = false): MotionTiming {
+  const base = motionDuration(motion);
+  const durationMs = spell ? spellAnimationMs(base) : base;
+  return { durationMs, contactMs: Math.round(durationMs * normalContact) };
+}
 export function motionContactMs(motion?: CombatMotion) {
-  return Math.round(motionDuration(motion) * .54);
+  return motionTiming(motion).contactMs;
 }
 export const castLeadMs = motionContactMs();
+
+export const motionCueDuration = (cue?: BattlePose | null) => cue?.timing?.durationMs ?? motionDuration(cue?.motion);
+/** Dedicated effects can contact at a different phase than the rig's authored .54 point. */
+export function motionCueProgress(cue: BattlePose | null | undefined, elapsedMs: number) {
+  const { durationMs, contactMs } = cue?.timing ?? motionTiming(cue?.motion);
+  const time = Math.max(0, Math.min(durationMs, elapsedMs));
+  return time <= contactMs ? normalContact * time / contactMs
+    : normalContact + (1 - normalContact) * (time - contactMs) / (durationMs - contactMs);
+}
+export const keepsMotionPose = (cue?: BattlePose | null) => cue?.riposteChain === 'opening'
+  || cue?.flurryChain === 'opening' || cue?.flurryChain === 'middle';
+
 const interposeApproach = Math.round(actionDuration * .385);
 const interposeReturn = Math.round(actionDuration * .375);
-const riposteHold = Math.round(actionDuration * .59);
 
 export function foregroundFighterIds(cue?: BattlePose | null, displacedId?: string): string[] {
   const ids = new Set<string>();
@@ -195,6 +215,18 @@ const riposteOpenStep = [[0, 0], [.18, -.12], [.50, 1], [.64, .93], [.87, .57], 
 const riposteCloseStep = [[0, .53], [.22, .47], [.50, .98], [.66, .84], [.82, .33], [1, 0]] as const;
 const riposteOpenSwing = [[0, 0], [.28, -.54], [.48, 1], [.59, .54], [.89, -.34], [1, -.46]] as const;
 const riposteCloseSwing = [[0, -.46], [.29, -.69], [.51, 1.1], [.63, .48], [.84, .04], [1, 0]] as const;
+// Rafale keeps the same weight over the forward foot between its three hits.
+const flurryOpenStep = [[0, 0], [.18, -.10], [.50, 1], [.70, .83], [1, .54]] as const;
+const flurryMidStep = [[0, .54], [.22, .45], [.50, .98], [.70, .83], [1, .54]] as const;
+const flurryCloseStep = [[0, .54], [.22, .45], [.50, .98], [.70, .83], [1, 0]] as const;
+const flurryOpenSwing = [[0, 0], [.22, -.45], [.50, 1], [.65, .56], [1, -.36]] as const;
+const flurryMidSwing = [[0, -.36], [.22, -.61], [.50, 1], [.65, .56], [1, -.36]] as const;
+const flurryCloseSwing = [[0, -.36], [.22, -.61], [.50, 1], [.65, .56], [1, 0]] as const;
+const flurryPhases = {
+  opening: { step: flurryOpenStep, swing: flurryOpenSwing },
+  middle: { step: flurryMidStep, swing: flurryMidSwing },
+  closing: { step: flurryCloseStep, swing: flurryCloseSwing },
+};
 const brace = [[0, 0], [.17, .18], [.38, .92], [.68, 1], [.87, .36], [1, 0]] as const;
 const profiles: Record<CombatMotion, Profile> = {
   fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
@@ -229,17 +261,18 @@ export function motionForCue(cue: BattlePose | null | undefined): CombatMotion |
     : cue.action === 'interrupt' ? 'magic' : 'generic';
 }
 
-export function actionPose(kind: BattleAction, progress: number, motion?: CombatMotion, chain?: BattlePose['riposteChain']) {
+export function actionPose(kind: BattleAction, progress: number, motion?: CombatMotion, chain?: BattlePose['flurryChain']) {
   const hits = kind === 'strike' || kind === 'enemy';
   const usesGesture = hits || kind === 'cover' || kind === 'interrupt';
   const profile = motion && Object.hasOwn(profiles, motion) ? profiles[motion] : profiles.generic;
-  const travel = motion === 'leap' ? leapStep
+  const flurry = motion === 'flurry' && chain ? flurryPhases[chain] : undefined;
+  const travel = flurry ? flurry.step : motion === 'leap' ? leapStep
     : motion === 'spin' ? [[0, 0], [.2, .07], [.52, 1], [1, 1]] as const
     : motion === 'spin-hit' ? [[0, 1], [1, 1]] as const
     : motion === 'spin-last' ? [[0, 1], [.64, 1], [1, 0]] as const
     : chain === 'opening' ? riposteOpenStep
     : chain === 'closing' ? riposteCloseStep : step;
-  const timing = chain === 'opening' ? riposteOpenSwing : chain === 'closing' ? riposteCloseSwing : profile.timing ?? gesture;
+  const timing = flurry ? flurry.swing : chain === 'opening' ? riposteOpenSwing : chain === 'closing' ? riposteCloseSwing : profile.timing ?? gesture;
   const drive = hits ? sample(travel, progress) * profile.thrust : 0;
   const swing = usesGesture ? sample(timing, progress) * profile.sweep : 0;
   const weight = Math.abs(swing);
@@ -268,9 +301,11 @@ export function createInterposeTracker() {
 
   function sampleAt(now: number): InterposePlacement | undefined {
     if (cue?.interpose) {
+      const duration = motionCueDuration(cue);
+      const riposteHold = Math.round(duration * .59);
       return { ...cue.interpose, factor: cue.motion === 'riposte'
         ? cue.riposteChain === 'opening' ? 1
-          : 1 - smooth((now - startAt - riposteHold) / (actionDuration - riposteHold))
+          : 1 - smooth((now - startAt - riposteHold) / (duration - riposteHold))
         : smooth((now - startAt) / interposeApproach) };
     }
     if (!leaving) return;
@@ -299,7 +334,7 @@ export function createInterposeTracker() {
     moving(now: number) {
       if (leaving) return true;
       if (!cue?.interpose || cue.riposteChain === 'opening') return false;
-      const duration = cue.motion === 'riposte' ? actionDuration : interposeApproach;
+      const duration = cue.motion === 'riposte' ? motionCueDuration(cue) : interposeApproach;
       return now - startAt < duration;
     },
   };

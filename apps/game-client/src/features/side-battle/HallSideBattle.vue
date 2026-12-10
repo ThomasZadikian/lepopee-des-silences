@@ -20,7 +20,7 @@ import { entranceHighlight } from './battleEntrance';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
-import { motionDuration, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
+import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -215,7 +215,7 @@ function stopSvgFrames() {
 function updateSvgFrame(now: number) {
   svgFrame = 0;
   svgClock.value = now;
-  const attackMoving = Boolean(livePose.value && now - beganAt < motionDuration(livePose.value.motion));
+  const attackMoving = Boolean(livePose.value && now - beganAt < motionCueDuration(livePose.value));
   if (!hasScene.value && motionEnabled.value && (attackMoving || svgCounterGuard.moving(now))
     && typeof requestAnimationFrame !== 'undefined') svgFrame = requestAnimationFrame(updateSvgFrame);
 }
@@ -231,7 +231,7 @@ const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
-      Math.min(1, (now - beganAt) / motionDuration(livePose.value?.motion)), svgCounterGuard.sample(now));
+      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now));
 });
 const svgForeground = computed(() => {
   if (!svgPose.value) return [];
@@ -243,10 +243,10 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion) return;
+  if (!cue || !motion || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world')) return;
   const source = points.value[cue.actor], target = points.value[motion === 'guard' ? cue.actor : cue.target];
   if (!source || !target) return;
-  return { motion, source: { x: source.x, y: (source.y + source.feet) / 2 },
+  return { motion, durationMs: motionCueDuration(cue), source: { x: source.x, y: (source.y + source.feet) / 2 },
     target: { x: target.x, y: (target.y + target.feet) / 2 },
     side: battle.value.fighters.find(fighter => fighter.id === cue.actor)?.side ?? 'ally' };
 });
@@ -257,13 +257,23 @@ const standProud = computed(() => {
   // recoil nor a different renderer shifts the apparition mid-gesture.
   const source = fallback.value[cue.actor], target = fallback.value[cue.target];
   if (!source || !target) return;
-  return { source, target, variant: cue.standProud, duration: motionDuration(cue.motion) };
+  return { source, target, variant: cue.standProud, duration: motionCueDuration(cue) };
 });
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   return point ? [{ cue, point }] : [];
 }));
+const quakeTiming = computed(() => {
+  const cue = livePose.value;
+  if (cue?.motion !== 'quake') return undefined;
+  const duration = motionCueDuration(cue);
+  return {
+    '--quake-duration': `${duration}ms`,
+    '--quake-shiver': `${Math.round(duration * .413)}ms`,
+    '--quake-contact': `${cue.timing?.contactMs ?? motionContactMs(cue.motion)}ms`,
+  };
+});
 const interposeTrace = computed(() => {
   const cue = livePose.value;
   if (!cue?.interpose || cue.motion === 'riposte') return;
@@ -721,7 +731,7 @@ onBeforeUnmount(() => {
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
-      :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'">
+      :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
         :key="`aura-${fighter.id}`" class="boss-aura" aria-hidden="true"
@@ -1346,8 +1356,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .boss-quake { position:absolute; z-index:3; pointer-events:none; width:42%; height:24%; border-radius:50%;
   border:2px solid #d5a5f58a; box-shadow:0 0 22px #b474e492,inset 0 0 15px #e2b9f847;
   transform:translate(-50%,-50%); opacity:.42; }
-.side-battle:not(.still) .boss-quake { animation:boss-quake .92s cubic-bezier(.15,.55,.3,1) both }
-.side-battle:not(.still) .stage:has(.boss-quake) :is(.canvas,.palace-fallback,.silhouette) { animation:boss-shiver .38s .10s both }
+.side-battle:not(.still) .boss-quake { animation:boss-quake var(--quake-duration) cubic-bezier(.15,.55,.3,1) both }
+.side-battle:not(.still) .stage:has(.boss-quake) :is(.canvas,.palace-fallback,.silhouette) { animation:boss-shiver var(--quake-shiver) var(--quake-contact) both }
 @keyframes boss-quake { from { transform:translate(-50%,-50%) scale(.12); opacity:.85 } to { transform:translate(-50%,-50%) scale(1.7); opacity:0 } }
 @keyframes boss-shiver { 0%,100% { translate:0 0 } 18%,60% { translate:-3px 2px } 38%,78% { translate:3px -2px } }
 .silhouette[data-protection-aura] { filter:var(--green-ward) }

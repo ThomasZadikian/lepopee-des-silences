@@ -17,13 +17,14 @@ import { battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
-import { actionDuration, castLeadMs, motionDuration, motionContactMs } from './poses';
+import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, presentationDuration } from './battleEntrance';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 import { castTalentEffect, impactTalentEffects, talentStageDuration, talentStageImpactHold,
   talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 export const basicAttackKey = 'action.basic.attack';
+const basicMotionSkills = new Set([basicAttackKey, 'skill.basic.strike', 'skill.basic.guard']);
 const basicAttackDetail = 'Attaque physique gratuite. Les dégâts bruts suivent l’Attaque actuelle ; la garde et les protections du combat peuvent les absorber ou les détourner.';
 
 export type LiveCommand = {
@@ -641,6 +642,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
         const rapid = event.skillKey === rafaleSkillKey;
+        const previousEvent = batch.events[index - 1];
+        const rapidContinues = rapid && previousEvent?.skillKey === event.skillKey && previousEvent.actorId === actor.id
+          && eventTarget(previousEvent) === targetId;
         const rapidFollows = rapid && nextEvent?.skillKey === rafaleSkillKey && nextEvent.actorId === actor.id
           && eventTarget(nextEvent) === targetId;
         const chained = isFirstRiposte && nextEvent?.skillKey === secondRiposteKey
@@ -682,10 +686,15 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : standProud === 'heal' || standProud === 'gold-heal' ? 'staff' : standProud === 'gold-strike' ? 'magic'
           : rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
         const animatedMotion = motionEnabled();
-        const leadMs = talentCast && animatedMotion ? talentStageLead(talentCast)
-          : animatedMotion || rapid ? motionContactMs(motion) : castLeadMs;
+        const isSpell = event.kind === 'Skill' && !!event.skillKey && !basicMotionSkills.has(event.skillKey);
+        const timing = talentCast
+          ? { durationMs: talentStageDuration(talentCast), contactMs: talentStageLead(talentCast) }
+          : motionTiming(motion, isSpell);
+        const leadMs = animatedMotion ? timing.contactMs : rapid ? motionContactMs(motion) : castLeadMs;
+        const flurryChain = rapidFollows ? rapidContinues ? 'middle' : 'opening' : rapidContinues ? 'closing' : undefined;
         const played: NonNullable<Battle['last']> = {
-          actor: actor.id, target, action, message: actionText,
+          actor: actor.id, target, action, message: actionText, timing,
+          ...(flurryChain && { flurryChain }),
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
@@ -779,14 +788,14 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
         const incomingCounter = nextEvent?.skillKey === counterGuardRiposteKey && nextEvent.actorId === interpose?.protectorId;
-        const keepAttackPose = Boolean(incomingCounter || chained || spinFollows);
-        const reactionFollows = keepAttackPose || rapidFollows || nextEvent?.skillKey === delayedRiposteKey;
-        const dwellMs = rapidFollows || spinFollows ? animatedMotion ? motionDuration(motion) - leadMs : rapidFeedbackMs
-          : chained && animatedMotion ? motionDuration(motion) - leadMs
-          : event.visual === 'back-jump' && animatedMotion ? motionDuration(motion)
+        const keepAttackPose = Boolean(incomingCounter || chained || spinFollows || rapidFollows);
+        const reactionFollows = keepAttackPose || nextEvent?.skillKey === delayedRiposteKey;
+        const dwellMs = rapidFollows || spinFollows ? animatedMotion ? timing.durationMs - leadMs : rapidFeedbackMs
+          : chained && animatedMotion ? timing.durationMs - leadMs
+          : event.visual === 'back-jump' && animatedMotion ? timing.durationMs
           : event.kind === 'Ally' || event.spawnedId ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
-        const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? 640 : 0,
+        const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? animatedMotion ? sentinelFractureMs : 640 : 0,
           talentCast ? animatedMotion ? talentStageDuration(talentCast) - leadMs : 420 : 0,
           ...talentImpacts.map(effect => talentStageImpactHold(effect, animatedMotion)));
         if (visualDwellMs) {

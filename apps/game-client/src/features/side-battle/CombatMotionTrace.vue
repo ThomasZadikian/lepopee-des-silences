@@ -6,6 +6,7 @@ import type { CombatMotion } from './battle';
 type Point = { x: number; y: number };
 const props = defineProps<{
   motion: CombatMotion;
+  durationMs?: number;
   source: Point;
   target: Point;
   animated: boolean;
@@ -47,7 +48,7 @@ const targetStyle = computed(() => ({
   '--start-y': `${props.source.y - props.target.y}vh`,
   '--angle': `${Math.atan2(props.target.y - props.source.y, props.target.x - props.source.x)}rad`,
   '--motion-colour': shape.value.color,
-  '--motion-duration': `${motionDuration(props.motion)}ms`,
+  '--motion-duration': `${props.durationMs ?? motionDuration(props.motion)}ms`,
 }));
 </script>
 

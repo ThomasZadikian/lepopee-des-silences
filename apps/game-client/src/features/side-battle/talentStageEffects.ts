@@ -1,3 +1,4 @@
+import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
 type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string };
@@ -16,8 +17,8 @@ const timing = {
   glyph: { lead: 0, duration: 590 },
 } satisfies Record<TalentStageEffect['kind'], { lead: number; duration: number }>;
 
-export const talentStageDuration = (effect: TalentStageEffect) => timing[effect.kind].duration;
-export const talentStageLead = (effect: CastEffect) => timing[effect.kind].lead;
+export const talentStageDuration = (effect: TalentStageEffect) => spellAnimationMs(timing[effect.kind].duration);
+export const talentStageLead = (effect: CastEffect) => spellAnimationMs(timing[effect.kind].lead);
 export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => motion ? talentStageDuration(effect) : 480;
 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {

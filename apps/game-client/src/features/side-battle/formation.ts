@@ -1,6 +1,6 @@
 import type { Battle, Fighter } from './battle';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
-import { actionPose, motionForCue, type InterposePlacement } from './poses';
+import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 
 function cameraGeometry(height: number, distanceZ: number) {
@@ -151,7 +151,7 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number, o
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   const motion = motionForCue(action);
-  const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain);
+  const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
   const dx = target.x - actor.x, dz = target.z - actor.z;
   if (action?.standProud) {
     // The projected figure makes the strike, not the source unit. Only the
@@ -186,7 +186,7 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
   if (subject) offsets[subject.id] = { x: subject.x, z: subject.z };
   const attacker = fighters.find(fighter => fighter.id === cue?.actor);
   const target = fighters.find(fighter => fighter.id === cue?.target);
-  const active = cue && attacker && target && (progress < 1 || cue.riposteChain === 'opening');
+  const active = cue && attacker && target && (progress < 1 || keepsMotionPose(cue));
   let pose: ReturnType<typeof combatMotion> | undefined;
   if (active && attacker && target) {
     const original = fighterPosition(fighters, attacker);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionDuration, castLeadMs, foregroundFighterIds, actionPose, combatMotionKinds, createInterposeTracker, entranceDuration, entrancePose, idlePose, motionForCue } from './poses';
+import { actionDuration, castLeadMs, foregroundFighterIds, actionPose, combatMotionKinds, createInterposeTracker, entranceDuration, entrancePose, idlePose, motionForCue, motionCueProgress, motionCueDuration, motionTiming } from './poses';
 import type { BattleAction, CombatMotion } from './battle';
 
 describe('poses du combat de profil', () => {
@@ -7,6 +7,18 @@ describe('poses du combat de profil', () => {
     expect(actionDuration).toBeGreaterThanOrEqual(600);
     expect(castLeadMs / actionDuration).toBeCloseTo(.54, 2);
     expect(actionPose('strike', castLeadMs / actionDuration, 'sword').contact).toBeGreaterThan(0);
+  });
+
+  it('uses one timeline for the ordinary spell gesture, dedicated FX contact and motion-only jumps', () => {
+    const ordinary = { actor: 'mane', target: 'enemy', action: 'strike', message: '', motion: 'magic',
+      timing: motionTiming('magic', true) } as const;
+    expect(ordinary.timing).toEqual({ durationMs: 832, contactMs: 449 });
+    expect(motionCueProgress(ordinary, ordinary.timing.contactMs)).toBe(.54);
+    const dedicated = { ...ordinary, timing: { durationMs: 1612, contactMs: 949 } };
+    expect(motionCueProgress(dedicated, 0)).toBe(0);
+    expect(motionCueProgress(dedicated, 949)).toBe(.54);
+    expect(motionCueProgress(dedicated, 1612)).toBe(1);
+    expect(motionCueDuration({ ...ordinary, action: 'move', motion: 'back-jump', timing: undefined })).toBe(820);
   });
 
   it('brings the actor, real recipient and interposing fighter forward, without lifting unrelated units', () => {

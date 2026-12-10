@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { BattleAnchors } from './formation';
+import { spellAnimationMs } from './poses';
 import { talentStageDuration, type TalentStageCue } from './talentStageEffects';
 
 const props = defineProps<{
@@ -15,6 +16,7 @@ const style = computed(() => ({
   '--fx-center': `${(props.point.y + props.point.feet) / 2}%`,
   '--fx-width': `${Math.min(28, Math.max(12, (props.point.width ?? 7) * 1.65))}%`,
   '--fx-duration': `${talentStageDuration(props.cue)}ms`,
+  '--slab-duration': `${spellAnimationMs(570)}ms`,
 }));
 
 // Deliberately deterministic: the same hit has the same silhouette in a replay.
@@ -46,7 +48,7 @@ const glyphs = {
   'brotherly-love': 'M0-21 17-14V3Q15 16 0 22-15 16-17 3V-14ZM0-12v25m-8-12H8',
 } as const;
 const slabStyle = (item: typeof slabs[number], index: number) => ({
-  '--dx': `${item.x}px`, '--dy': `${item.y}px`, '--turn': `${item.turn}deg`, '--slab-delay': `${index * 24}ms`,
+  '--dx': `${item.x}px`, '--dy': `${item.y}px`, '--turn': `${item.turn}deg`, '--slab-delay': `${spellAnimationMs(index * 24)}ms`,
 });
 </script>
 
@@ -196,7 +198,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .restore-vein { fill:#557e89eb; }
 .restore-key { fill:#a5e5cabd; }
 .animated .restore-slab { transform-box:fill-box; transform-origin:center;
-  animation:restore-assembly 570ms cubic-bezier(.15,.55,.22,1) var(--slab-delay) both; }
+  animation:restore-assembly var(--slab-duration) cubic-bezier(.15,.55,.22,1) var(--slab-delay) both; }
 .animated .restore-geometry { animation:restore-reveal var(--fx-duration) ease-out both; }
 .animated .restore-outline { animation:restore-outline var(--fx-duration) ease-out both; }
 @keyframes restore-assembly {
