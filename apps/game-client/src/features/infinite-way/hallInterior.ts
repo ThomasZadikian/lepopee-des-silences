@@ -1,11 +1,11 @@
 import {
   BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide,
   Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3,
+  PerspectiveCamera, PointLight, Shape, ShapeGeometry, TorusGeometry, Vector3, type Material,
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 
-import { finishHallHd2dMaterial, type HallSurface } from './hallHd2dMaterials';
+import { createHallPixelTexture } from './hallPixelTextures';
 import { HALL_VANISHING_POINT } from './hallPerspective';
 import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
 export type { HallDoorAnchor } from './hallDecor';
@@ -34,7 +34,9 @@ export function hallDoorThreshold(camera: PerspectiveCamera, anchor: HallDoorAnc
 type XYZ = [number, number, number];
 type Part = 'box' | 'rod' | 'cone' | 'bowl' | 'orb' | 'ring';
 
-export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], hd2d = false) {
+type Finish = Parameters<typeof createHallPixelTexture>[0];
+
+export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) {
   const hall = new Group();
   hall.name = 'Hall · salon du seuil';
   const geometry: Record<Part, BufferGeometry> = {
@@ -47,18 +49,23 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   };
   const supplemental: BufferGeometry[] = [];
   const instances: InstancedMesh[] = [];
-  const palette = new Map<string, MeshStandardMaterial>();
-  const roomFromWorld = new Matrix4();
-  function paint(color: string, light = 0) {
-    const key = color + ':' + light;
+  const palette = new Map<string, Material>();
+  const pixels = new Map<string, ReturnType<typeof createHallPixelTexture>>();
+  function finishMap(finish: Finish, variant: number) {
+    const key = finish + ':' + variant;
+    if (!pixels.has(key)) pixels.set(key, createHallPixelTexture(finish, variant));
+    return pixels.get(key)!;
+  }
+  function paint(color: string, light = 0, finish?: Finish, variant = 0) {
+    const key = color + ':' + light + ':' + (finish ?? '') + ':' + variant;
     if (!palette.has(key)) palette.set(key, new MeshStandardMaterial({
-      color, side: DoubleSide, roughness: .88, flatShading: true,
+      color, map: finish ? finishMap(finish, variant) : null, side: DoubleSide, roughness: .88, flatShading: true,
       emissive: light ? color : '#000000', emissiveIntensity: light,
     }));
     return palette.get(key)!;
   }
-  function part(group: Group, shape: Part, color: string, xyz: XYZ, size: XYZ, glow = 0) {
-    const mesh = new Mesh(geometry[shape], paint(color, glow));
+  function part(group: Group, shape: Part, color: string, xyz: XYZ, size: XYZ, glow = 0, finish?: Finish) {
+    const mesh = new Mesh(geometry[shape], paint(color, glow, finish));
     mesh.position.set(...xyz);
     mesh.scale.set(...size);
     group.add(mesh);
@@ -66,23 +73,24 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   }
   const ivory = '#c9c6a9', highlightedIvory = '#e9d8b2', brass = '#bd9659', gold = '#e1be77';
   const jade = '#256871', teal = '#2c6067', shadow = '#164053', deep = '#123448';
-  const wine = '#783853', warm = '#a65368', carpetDark = '#3e263c';
+  const wine = '#783853', carpetDark = '#3e263c';
 
   // Floor grid and rug run along true room-space parallels and visibly converge.
   const floor = new Group();
   floor.name = 'Dalles et tapis du seuil';
   hall.add(floor);
   part(floor, 'box', shadow, [0, -.18, .4], [23.9, .34, 29]);
-  const tiling = [teal, '#3c7c80', '#4b8888', '#316874'];
+  const tiling = ['#d3e4e6', '#e4eeea', '#f4f4e3', '#deebe9'];
   const batches = tiling.map((): Matrix4[] => []);
-  for (let x = -7; x <= 7; x++) {
-    for (let z = -8; z <= 9; z++) {
-      const index = (x + (z % 2 + 2) % 2 + 8) % 4;
-      batches[index]!.push(new Matrix4().makeScale(1.57, .025, 1.57).setPosition(x * 1.6, -.002, z * 1.6));
+  const pitch = .52;
+  for (let x = -22; x <= 22; x++) {
+    for (let z = -26; z <= 28; z++) {
+      const index = ((x * x + 3 * z * z + z + x * 7) % 7 + 7) % 7 % 4;
+      batches[index]!.push(new Matrix4().makeScale(pitch - .011, .025, pitch - .011).setPosition(x * pitch, -.002, z * pitch));
     }
   }
   batches.forEach((batch, index) => {
-    const tiles = new InstancedMesh(geometry.box, paint(tiling[index]!), batch.length);
+    const tiles = new InstancedMesh(geometry.box, paint(tiling[index]!, 0, 'stone', index), batch.length);
     batch.forEach((tile, i) => tiles.setMatrixAt(i, tile));
     floor.add(tiles);
     instances.push(tiles);
@@ -90,25 +98,10 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   const rug = new Group();
   rug.name = 'Tapis bordeaux';
   floor.add(rug);
-  part(rug, 'box', carpetDark, [0, .026, 2.85], [4.78, .032, 21.7]);
-  part(rug, 'box', wine, [0, .046, 2.85], [4.36, .025, 21.42]);
-  for (const sign of [-1, 1]) {
-    part(rug, 'box', brass, [sign * 2.22, .06, 2.85], [.065, .012, 21.44]);
-    part(rug, 'box', warm, [sign * 1.93, .06, 2.85], [.081, .012, 21.44]);
-    for (let z = -7.5; z < 13; z += .43) {
-      part(rug, 'box', gold, [sign * 2.0, .065, z], [.09, .013, .09]).rotation.y = Math.PI / 4;
-    }
-  }
-  for (let z = -6.1; z < 13; z += 2.3) {
-    part(rug, 'box', warm, [0, .067, z], [1.32, .012, 1.32]).rotation.y = Math.PI / 4;
-    part(rug, 'box', carpetDark, [0, .076, z], [1.11, .012, 1.11]).rotation.y = Math.PI / 4;
-    part(rug, 'box', '#c78385', [0, .085, z], [.54, .011, .54]).rotation.y = Math.PI / 4;
-    part(rug, 'box', gold, [0, .091, z], [.23, .008, .23]).rotation.y = Math.PI / 4;
-    for (const sign of [-1, 1]) {
-      part(rug, 'box', warm, [sign * 1.28, .065, z], [.32, .011, .32]).rotation.y = Math.PI / 4;
-      part(rug, 'box', brass, [sign * 1.28, .075, z], [.115, .01, .115]).rotation.y = Math.PI / 4;
-    }
-  }
+  // The runner is a furnishing, not the playable surface. Its motif is woven
+  // into one pixel texture; the combat formation can stand on adjacent stone.
+  part(rug, 'box', carpetDark, [0, .018, 2.85], [2.91, .016, 21.7]);
+  part(rug, 'box', '#ffffff', [0, .029, 2.85], [2.86, .008, 21.64], 0, 'carpet');
 
   const shell = new Group();
   shell.name = 'Boiseries et murs';
@@ -133,15 +126,13 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
     part(wall, 'box', ivory, [edge * .979, 9.44, -.2], [.32, .25, 27.1]);
     for (const z of [-8.7, -2.63, 3.44]) {
       part(wall, 'box', deep, [edge * .980, 2.92, z], [.25, 2.58, 4.84]);
-      part(wall, 'box', brass, [edge * .963, 2.91, z], [.06, 2.45, 4.63]);
+      part(wall, 'box', '#fdf0dd', [edge * .963, 2.91, z], [.06, 2.45, 4.63], 0, 'brass');
       part(wall, 'box', teal, [edge * .949, 2.91, z], [.035, 2.22, 4.34]);
-      part(wall, 'box', shadow, [edge * .944, 2.91, z], [.045, 2.07, 4.10]);
-      const inlay = part(wall, 'ring', brass, [edge * .94, 2.91, z], [.92, .92, .85]);
-      inlay.rotation.set(0, Math.PI / 2, Math.PI / 4);
+      part(wall, 'box', '#f8f2e7', [edge * .944, 2.91, z], [.045, 2.07, 4.10], 0, 'panel');
     }
     for (const x of [3.77, 7.41]) {
       part(shell, 'box', shadow, [sign * x, 3.74, -12.85], [1.48, 4.66, .22]);
-      part(shell, 'box', '#356f76', [sign * x, 3.74, -12.711], [1.38, 4.47, .12]);
+      part(shell, 'box', '#dee8e4', [sign * x, 3.74, -12.711], [1.38, 4.47, .12], 0, 'wall');
       part(shell, 'box', brass, [sign * x, 3.74, -12.632], [1.20, .06, .05]);
     }
   }
@@ -161,7 +152,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
       part(column, 'box', ivory, [0, .3, 0], [1.36, .23, 1.36]);
       part(column, 'box', brass, [0, .44, 0], [1.29, .11, 1.29]);
       part(column, 'rod', highlightedIvory, [0, .58, 0], [1.13, .23, 1.13]);
-      part(column, 'rod', ivory, [0, 4.94, 0], [.905, 8.53, .905]);
+      part(column, 'rod', '#fff6db', [0, 4.94, 0], [.905, 8.53, .905], 0, 'ivory');
       part(column, 'rod', highlightedIvory, [0, 8.55, 0], [1.02, .24, 1.02]);
       part(column, 'box', ivory, [0, 8.87, 0], [1.49, .43, 1.49]);
       part(column, 'box', brass, [0, 9.11, 0], [1.53, .085, 1.53]);
@@ -216,7 +207,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
     part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
     for (const sign of [-1, 1]) {
       part(portal, 'box', '#ac6470', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
-      part(portal, 'box', '#602f46', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
+      part(portal, 'box', '#f8dfdc', [sign * .62, 1.10, .016], [.91, 1.68, .027], 0, 'wood');
       part(portal, 'box', brass, [sign * .62, .60, .036], [.77, .027, .025]);
       part(portal, 'ring', gold, [sign * .17, 1.02, .052], [.17, .17, .15], .12);
     }
@@ -286,11 +277,12 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   const table = new Group();
   table.name = 'Grande table';
   table.position.set(-4.50, 0, -2.40);
+  table.scale.set(.39, .216, .39);
   salon.add(table);
   part(table, 'rod', wood, [0, .66, 0], [.23, 1.13, .23]);
   part(table, 'rod', woodLight, [0, .11, 0], [.83, .12, .83]);
   part(table, 'rod', brass, [0, 1.21, 0], [1.86, .115, 1.86]);
-  part(table, 'rod', woodLight, [0, 1.285, 0], [1.88, .085, 1.88]);
+  part(table, 'rod', '#fff2de', [0, 1.285, 0], [1.88, .085, 1.88], 0, 'wood').name = 'Plateau de table';
   part(table, 'box', '#c9b297', [0, 1.332, .05], [.47, .021, 1.61]).rotation.y = .3;
   part(table, 'orb', '#e8d8a3', [.18, 1.54, -.11], [.41, .32, .40]);
   part(table, 'rod', brass, [.18, 1.706, -.11], [.078, .041, .075]);
@@ -306,8 +298,9 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   const sideTable = new Group();
   sideTable.name = 'Guéridon';
   sideTable.position.set(4.78, 0, -2.14);
+  sideTable.scale.set(.45, .29, .45);
   salon.add(sideTable);
-  part(sideTable, 'rod', wood, [0, .91, 0], [.91, .095, .91]);
+  part(sideTable, 'rod', '#f6ded0', [0, .91, 0], [.91, .095, .91], 0, 'wood');
   part(sideTable, 'rod', woodLight, [0, .47, 0], [.20, .84, .20]);
   part(sideTable, 'rod', brass, [0, .085, 0], [.54, .10, .54]);
   candle(sideTable, [0, .969, 0], .22);
@@ -319,12 +312,13 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
     seat.position.set(x, 0, z);
     // The cushion opens toward the table (+Z in local space).
     seat.rotation.y = Math.atan2(facing.position.x - x, facing.position.z - z);
+    seat.scale.set(.41, .223, .41);
     salon.add(seat);
     for (const a of [-.35, .35]) for (const b of [-.35, .35]) {
       part(seat, 'rod', wood, [a, .31, b], [.11, .62, .11]);
     }
     part(seat, 'box', wood, [0, .655, 0], [.98, .21, .92]);
-    part(seat, 'box', tint, [0, .79, .04], [.88, .17, .78]);
+    part(seat, 'box', tint, [0, .79, .04], [.88, .17, .78]).name = 'Assise de fauteuil';
     part(seat, 'box', woodLight, [0, 1.22, -.45], [.99, .96, .18]).rotation.x = .085;
     part(seat, 'box', tint, [0, 1.21, -.335], [.83, .82, .13]).rotation.x = .085;
     for (const side of [-.44, .44]) {
@@ -334,33 +328,24 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = [], 
   }
   // The furniture is clear of the main aisle and pillar plinths. Stagger the
   // two chairs per table so their silhouettes don't stack from the entrance.
-  chair(-3.35, -.55, table, velvet);
-  chair(-6.30, -4.05, table, velvet);
-  chair(4.03, -.56, sideTable, '#47767f');
-  chair(6.26, -2.91, sideTable, '#47767f');
+  chair(-3.69, -1.32, table, velvet);
+  chair(-5.71, -3.50, table, velvet);
+  chair(4.21, -1.13, sideTable, '#47767f');
+  chair(5.77, -2.86, sideTable, '#47767f');
 
   const layoutCamera = new PerspectiveCamera();
   frameHallInterior(layoutCamera, HALL_DECOR_ASPECT, 1);
   placeDoors(layoutCamera);
   applyCelLighting(hall);
-  if (hd2d) {
-    for (const [swatch, material] of palette) {
-      const color = swatch.split(':')[0]!;
-      const surface: HallSurface = tiling.includes(color) ? 'stone'
-        : [wine, warm, carpetDark, '#c78385'].includes(color) ? 'cloth'
-        : 'architecture';
-      finishHallHd2dMaterial(material, surface, roomFromWorld);
-    }
-  }
   return {
     group: hall, candlePins, wallCandlePins,
-    updateHd2dRoomSpace() { if (hd2d) roomFromWorld.copy(hall.matrixWorld).invert(); },
     setCandlesLit(lit: boolean) { for (const light of candleLights) light.visible = lit; },
     cutAwayNearSide() { for (const part of cutaway) part.visible = false; },
     dispose() {
       for (const mesh of instances) mesh.dispose();
       for (const form of [...Object.values(geometry), ...supplemental]) form.dispose();
       for (const material of palette.values()) material.dispose();
+      for (const texture of pixels.values()) texture.dispose();
     },
   };
 }

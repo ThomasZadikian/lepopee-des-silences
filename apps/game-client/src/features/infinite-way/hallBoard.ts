@@ -8,24 +8,20 @@ import type { HallDoorAnchor } from './hallDecor';
 import { createHallProjectionArt } from './hallProjectionArt';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
-import { createHallHd2dFigurePass } from './hallHd2d';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[]; hd2d?: boolean }) {
-  const hd2d = !!options?.hd2d && !!options.hall && !options.island;
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[] }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
   const doors = options?.doors ?? positions.filter(pos => pos.door);
   const backdrop = options?.island ? createIslandProjectionArt(doors)
-    : options?.hall ? createHallProjectionArt(doors, hd2d) : undefined;
+    : options?.hall ? createHallProjectionArt(doors) : undefined;
   const depth = !!backdrop;
   if (depth) renderer.autoClear = false;
   renderer.setClearColor(depth ? '#122a41' : '#100f1a');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   host.append(renderer.domElement);
   const scene = new Scene();
-  const figurePass = hd2d ? createHallHd2dFigurePass() : undefined;
-  const atmosphere = figurePass ? new Scene() : scene;
   const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 60);
   camera.position.z = 16;
   if (!depth) scene.fog = new FogExp2(new Color('#141020'), 0.027);
@@ -271,7 +267,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const dustMat = moteMaterial ?? new PointsMaterial({ color: '#f5cb92', size: 0.034, transparent: true, opacity: 0.5 });
   materials.add(dustMat);
   const dustPoints = new Points(dust, dustMat);
-  atmosphere.add(dustPoints);
+  scene.add(dustPoints);
 
   let width = 8; let lost = false; let active = true; let frame = 0; let reduced = false; let last = -100;
   // The camera is a scene-wide compositor transform. Keep the existing frame
@@ -316,10 +312,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       }
     }
     backdrop?.render(renderer, time, !reduced, candlesLit);
-    if (figurePass) {
-      renderer.render(atmosphere, camera);
-      figurePass.render(renderer, () => renderer.render(scene, camera));
-    } else renderer.render(scene, camera);
+    renderer.render(scene, camera);
   }
 
   function tick(time: number) {
@@ -351,9 +344,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       }
     }
     renderer.setSize(w, h, false);
-    figurePass?.resize(w, h);
-    if (figurePass) backdrop?.resize(renderer, renderer.domElement.width, renderer.domElement.height);
-    else backdrop?.resize(renderer, w, h);
+    backdrop?.resize(renderer, w, h);
     draw(reduced ? 0 : performance.now());
   }
 
@@ -388,7 +379,6 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       document.removeEventListener('visibilitychange', refresh);
       renderer.domElement.removeEventListener('webglcontextlost', contextLoss);
       backdrop?.dispose();
-      figurePass?.dispose();
       tileMeshes.forEach(mesh => mesh.dispose());
       geometry.forEach(g => g.dispose());
       materials.forEach(m => m.dispose());

@@ -26,16 +26,16 @@ export function hallCombatFigure(asset: string) {
  * The furnished Hall is projected once per viewport size: the animated map
  * only redraws the combat miniatures and the cached backdrop.
  */
-export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], hd2d = false) {
+export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   const combatArt = makeConstellationArt();
   const background = new Scene();
   background.background = new Color('#143447');
-  background.fog = new Fog(hd2d ? '#244653' : '#326670', 23, 46);
-  const hall = createHallInterior(doors, hd2d);
+  background.fog = new Fog('#326670', 23, 46);
+  const hall = createHallInterior(doors);
   const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
-  const ambient = new AmbientLight(hd2d ? '#bdd9ee' : '#d5e9ec', hd2d ? .85 : 1.06);
+  const ambient = new AmbientLight('#d5e9ec', 1.06);
   background.add(hall.group, ambient);
-  const key = new DirectionalLight(hd2d ? '#ffd59f' : '#ffe9bc', hd2d ? 1.94 : 1.43);
+  const key = new DirectionalLight('#ffe9bc', 1.43);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
@@ -44,12 +44,12 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], h
   frameHallInterior(camera, 1, 1);
 
   const depth = new DepthTexture(1, 1, UnsignedIntType);
-  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth, samples: hd2d ? 2 : 0 });
+  const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth });
   const canvas = new Scene();
   const clipCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
   clipCamera.position.z = 1;
   const geometry = new PlaneGeometry(2, 2);
-  const lightSurface = makeHallLightSurface(buffer.texture, depth, candlelight.spill, hd2d);
+  const lightSurface = makeHallLightSurface(buffer.texture, depth, candlelight.spill);
   canvas.add(new Mesh(geometry, lightSurface.material));
 
   const stand = new BoxGeometry();
@@ -145,7 +145,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], h
     render(renderer: WebGLRenderer, time: number, motion: boolean, lit = true) {
       if (lit !== candlesLit) {
         candlesLit = lit;
-        ambient.intensity = hd2d ? (lit ? .85 : .62) : lit ? 1.06 : .74;
+        ambient.intensity = lit ? 1.06 : .74;
         hall.setCandlesLit(lit);
         paintBackdrop(renderer);
       }

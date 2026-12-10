@@ -5,7 +5,6 @@ import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
-import { isHallHd2dPreview } from './hallRenderLook';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
 import { isDeveloperIslandRoom } from './islandDecor';
@@ -46,7 +45,6 @@ const hallHints: Record<string, string> = {
 };
 const canvas = ref<HTMLDivElement>();
 const renderer = ref('flat');
-const hd2d = isHallHd2dPreview(typeof window === 'undefined' ? '' : window.location.search);
 const canvasAspect = ref(HALL_DECOR_ASPECT);
 let canvasResize: ResizeObserver | undefined;
 const canonicalDoors = computed(() => hallDoorAnchors(props.room.nodes));
@@ -171,7 +169,7 @@ async function replaceScene() {
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
-    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, ...(isHall.value && hd2d && { hd2d }) });
+    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value });
     renderer.value = 'three';
     updateScene();
   } catch (error) { if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error); }
@@ -281,7 +279,7 @@ onBeforeUnmount(() => {
         <slot name="session-controls" />
       </div>
     </header>
-    <div class="graph" :data-renderer="renderer" :data-hall-look="isHall && hd2d && renderer === 'three' ? 'hd2d' : undefined" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
+    <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
       <div class="advance-scene" @transitionend.self="transitionEnded">
         <div ref="canvas" class="view" aria-hidden="true"></div>
         <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"

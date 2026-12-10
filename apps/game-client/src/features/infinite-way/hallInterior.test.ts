@@ -1,4 +1,4 @@
-import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, DataTexture, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createHallInterior, frameHallInterior } from './hallInterior';
 import { HALL_VANISHING_POINT } from './hallPerspective';
@@ -80,12 +80,38 @@ describe('Hall intérieur', () => {
         const table = room.getObjectByName(chair.position.x > 0 ? 'Guéridon' : 'Grande table')!;
         expect(facing.dot(table.position.clone().sub(chair.position).normalize())).toBeCloseTo(1);
       }
+      function screenSpan(chair: typeof chairs[number]) {
+        const { min, max } = new Box3().setFromObject(chair);
+        const xs = [min.x, max.x].flatMap(x => [min.y, max.y].flatMap(y =>
+          [min.z, max.z].map(z => screen(new Vector3(x, y, z), camera).x)));
+        return { min: Math.min(...xs), max: Math.max(...xs) };
+      }
       for (const [a, b] of [[chairs[0]!, chairs[1]!], [chairs[2]!, chairs[3]!]]) {
-        const near = screen(a.position.clone().add(new Vector3(0, .8, 0)), camera);
-        const far = screen(b.position.clone().add(new Vector3(0, .8, 0)), camera);
-        expect(Math.abs(near.x - far.x)).toBeGreaterThan(4);
+        const near = screenSpan(a);
+        const far = screenSpan(b);
+        expect(Math.max(near.min - far.max, far.min - near.max)).toBeGreaterThan(.6);
       }
     } finally { art.dispose(); }
+  });
+
+  it('maps pixel surfaces only onto static architecture and releases them with the Hall', () => {
+    const art = createHallInterior([{ id: 'exit', x: 50, y: 41 }]);
+    const used = new Set<DataTexture>();
+    const retired = new Set<DataTexture>();
+    art.group.traverse(part => {
+      if (!(part instanceof Mesh) || !(part.material instanceof MeshStandardMaterial)) return;
+      const map = part.material.map;
+      if (!(map instanceof DataTexture) || used.has(map)) return;
+      used.add(map);
+      map.addEventListener('dispose', () => retired.add(map));
+    });
+    try {
+      expect([...used].map(map => map.name)).toEqual(expect.arrayContaining([
+        'Hall · pixels · carpet', 'Hall · pixels · stone', 'Hall · pixels · panel',
+      ]));
+      for (const pin of art.candlePins) expect(pin.children).toHaveLength(0); // the animated pass attaches separately
+    } finally { art.dispose(); }
+    expect(retired).toEqual(used);
   });
 
   it('creates a single decorated room, with four pillars flanking its central axis', () => {
