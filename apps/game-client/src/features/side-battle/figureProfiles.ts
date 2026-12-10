@@ -1,5 +1,4 @@
 import { catalogProfiles } from './catalogProfiles';
-import { amberPorteur, amberPorteurEnabled } from './porteurStudy';
 
 export type ProfilePoint = readonly [number, number];
 export type ReliefProfile = {
@@ -158,7 +157,7 @@ const maskProfile: readonly ReliefProfile[] = [
 
 export const profileDesigns: Record<string, { viewBox: readonly [number, number, number, number]; layers: readonly ReliefProfile[] }> = {
   ...catalogProfiles,
-  porteur: {viewBox:[-1.75, -2.25, 2.8, 2.3], layers:amberPorteurEnabled ? amberPorteur : pilgrimProfile},
+  porteur: {viewBox:[-1.75, -2.25, 2.8, 2.3], layers:pilgrimProfile},
   'veilleur-tapis': {viewBox:[-1.9, -3.2, 4.2, 3.25], layers:watcherProfile},
   'veilleur-lanterne': {viewBox:[-2.1, -3.2, 4.4, 3.25], layers:[
     ...watcherProfile.map(layer => ({ ...layer, color: layer.glow ? layer.color : ({

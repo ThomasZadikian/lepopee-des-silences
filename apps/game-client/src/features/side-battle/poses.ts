@@ -1,5 +1,4 @@
 import type { BattleAction, BattlePose, CombatMotion, MotionTiming } from './battle';
-import { amberPorteurEnabled, amberPorteurRig } from './porteurStudy';
 
 export const actionDuration = 640;
 const leapDuration = 1440;
@@ -71,7 +70,7 @@ export type Joint = 'cloth' | 'gesture' | 'front' | 'rear';
 export const joints: Joint[] = ['cloth', 'gesture', 'front', 'rear'];
 
 export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, number]; parts: string[] }>>> = {
-  porteur: amberPorteurEnabled ? amberPorteurRig : {
+  porteur: {
     cloth: { pivot: [-.12, 1.56], parts: ['manteau au vent', 'pli du manteau', 'écharpe au vent'] },
     gesture: { pivot: [.16, 1.4], parts: ['bras vers la lanterne', 'main sur la poignée', 'poignée de lanterne',
       'montants de la lanterne', 'flamme de la lanterne', 'croisillons de la lanterne'] },
