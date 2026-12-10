@@ -67,6 +67,12 @@ Sur le plateau d'exploration, les miniatures Veilleur, Sentinelle, Porteur de Pl
 4. Le chemin WebGL 2 ([Three.js épinglé par le client](../../apps/game-client/package.json)) extrude et biseaute les contours dans [constellationArt.ts](../../apps/game-client/src/features/side-battle/constellationArt.ts), avec facettes, éclairage cel-shading et accents lumineux. Le [chemin SVG](../../apps/game-client/src/features/side-battle/HallSideBattle.vue) réutilise les mêmes contours quand WebGL est indisponible ou que le contexte est perdu ; les commandes restent dans le DOM. Le réglage d'animation et `prefers-reduced-motion` doivent désactiver les mouvements décoratifs sans masquer les informations du tour.
 5. Conserver les garde-fous : [scene.ts](../../apps/game-client/src/features/side-battle/scene.ts) garde les figures de la scène par identifiant d'instance et limite le ratio de pixels à 1,5. Matériaux et primitives sont partagés dans une instance de fabrique, puis les ressources sont libérées à la fermeture. Le Hall d'exploration met son arrière-plan en cache ; [sharedHallStage.ts](../../apps/game-client/src/features/side-battle/sharedHallStage.ts) réutilise le générateur du même décor, orienté et coupé pour libérer l'aire de combat. L'état des appliques (éteintes ou allumées) est transmis aux deux vues ; cela ne signifie pas qu'elles partagent en mémoire la même scène ou les mêmes ressources GPU.
 
+### Étude Ambre du Porteur (opt-in local)
+
+L’essai [Ambre](../../apps/game-client/src/features/side-battle/porteurStudy.ts) conserve le gabarit et les points d’ancrage du Porteur : capuche d’ocre, cape mousse, profil développé, cuir et lanterne éclairée. Les mêmes couches alimentent la figurine WebGL, le portrait et le repli SVG. La cape, la main et la lanterne ainsi que les deux appuis gardent chacun leur pivot ; les effets de combat et les autres silhouettes ne changent pas.
+
+Pour comparer sur le client local : dans PowerShell, définir `$env:VITE_PORTEUR_STUDY = 'ambre'` avant `.\scripts\dev\start-dev.ps1`. Revenir au modèle actuel en retirant cette variable puis en relançant Vite. Le réglage est ignoré dans un build de production. La maquette et les captures ne sont pas des assets du jeu.
+
 ## 4. Fiche de contrôle pour ajouter une unité
 
 - **Catalog** : clé stable et unique, identité, rôle, registre, stats, sorts actifs, rattachements exacts et butin éventuel. Vérifier que le bootstrap de Catalog valide le tout. Pour un allié, vérifier aussi recrutement/équipement et snapshot au départ d'une run.
