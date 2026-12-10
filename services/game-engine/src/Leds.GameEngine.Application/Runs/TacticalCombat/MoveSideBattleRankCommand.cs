@@ -57,7 +57,7 @@ public sealed class MoveSideBattleRankCommandHandler(
             request.ActorId, null, []);
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [movement, .. following.LogEntries],
             [TacticalCombatEventDto.Move(request.ActorId, actor.DisplayName, rank, previousRank), .. following.Events]);
     }

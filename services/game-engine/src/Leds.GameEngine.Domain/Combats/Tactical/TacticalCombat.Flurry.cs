@@ -45,7 +45,7 @@ public sealed partial class TacticalCombat
         skillKey is FlurrySkillKey or FrenzySkillKey or WatcherInquisition or WatcherWard or WatcherLantern or WatcherSight or WatcherVigil
             or PlateauStep or PlateauRevers or PlateauRenverse or PlateauGrandService
         || IsSentinelActionCooldown(skillKey) || MinaCombatKit.IsFullOwnerTurnCooldown(skillKey)
-        || ManeTalents.IsFullOwnerTurnCooldown(skillKey);
+        || ManeTalents.IsFullOwnerTurnCooldown(skillKey) || ThomasTalents.IsSkill(skillKey);
 
     private void AdvanceFullOwnerTurnCooldowns(Guid combatantId)
     {

@@ -144,7 +144,7 @@ async function save() {
             </section>
           </div>
 
-          <div class="atlas-card atlas-final" :class="{ 'atlas-card--selected': selected.has(tree.capstone.key) }">
+          <div v-if="tree.capstone" class="atlas-card atlas-final" :class="{ 'atlas-card--selected': selected.has(tree.capstone.key) }">
             <button type="button" class="atlas-select" :data-run-talent="tree.capstone.key"
               :disabled="disabled || !capstoneReady" :aria-pressed="selected.has(tree.capstone.key)"
               @click="toggleCapstone">

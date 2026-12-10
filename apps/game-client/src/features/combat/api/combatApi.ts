@@ -18,11 +18,11 @@ export const combatApi = {
     );
   },
 
-  useTacticalSkill(runId: string, skillKey: string, targetCombatantId: string, confirmVitalitySacrifice: boolean, actorId: string) {
+  useTacticalSkill(runId: string, skillKey: string, targetCombatantId: string, confirmVitalitySacrifice: boolean, actorId: string, chosenRegister?: string) {
     return gameEngineApi.post<
       TacticalCombatResponse,
-      { skillKey: string; targetCombatantId: string; confirmVitalitySacrifice: boolean; actorId: string }
-    >(`/api/v2/runs/${runId}/tactical-combat/skill`, { skillKey, targetCombatantId, confirmVitalitySacrifice, actorId });
+      { skillKey: string; targetCombatantId: string; confirmVitalitySacrifice: boolean; actorId: string; chosenRegister?: string }
+    >(`/api/v2/runs/${runId}/tactical-combat/skill`, { skillKey, targetCombatantId, confirmVitalitySacrifice, actorId, ...(chosenRegister && { chosenRegister }) });
   },
 
   useTacticalItem(runId: string, itemId: string, targetCombatantId: string, actorId: string) {

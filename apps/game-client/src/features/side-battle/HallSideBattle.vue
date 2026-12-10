@@ -147,7 +147,13 @@ const submenuRestrictions = computed(() => restrictions(submenuCommands.value));
 const announcement = computed(() => live.enemyPreview.value ?? null);
 const livePose = computed(() => live.poseCue.value ?? null);
 const registers = useEmotionalRegisterCatalog();
-const chosenRegister = computed(() => registers.definitionOf(selectedLive.value?.register));
+const registerChoice = ref('');
+watch(liveKey, () => { registerChoice.value = ''; }, { flush: 'sync' });
+const chosenRegister = computed(() => registers.definitionOf(registerChoice.value || selectedLive.value?.register));
+function registerLabel(code: string) {
+  const fallbacks: Record<string, string> = { neutral: 'Neutre', deni: 'Déni', melancolie: 'Mélancolie', memoire: 'Mémoire' };
+  return registers.definitionOf(code)?.displayName ?? fallbacks[code] ?? code.charAt(0).toUpperCase() + code.slice(1);
+}
 const enemyMenuRows = computed(() => {
   const cue = announcement.value;
   if (!cue?.options.length) return [];
@@ -469,17 +475,20 @@ watch([actionBar, submenuBar, targetBar], panels => {
   }
 }, { flush: 'post' });
 const targeting = computed(() => Boolean(selectedLive.value?.needsTarget)
-  && selectedLive.value?.action !== 'move' && !live.busy.value && !verdict.value && !entering.value);
+  && (!selectedLive.value?.registerChoices?.length || selectedLive.value.registerChoices.includes(registerChoice.value))
+  && selectedLive.value?.action !== 'move'  && !live.busy.value && !verdict.value && !entering.value);
 const availableTargets = computed(() => targeting.value
   ? battle.value.fighters.filter(f => selectedLive.value?.targetIds.includes(f.id))
   : []);
+const inspectable = computed(() => new Set(live.enemyRoster?.value
+  .filter(unit => unit.canInspect === true).map(unit => unit.combatant.id)));
 const inspectedEnemy = computed(() =>
-  live.enemyRoster?.value.find(unit => unit.combatant.id === inspectionId.value));
-const canInspect = computed(() => !targeting.value && !live.busy.value && !verdict.value && !entering.value);
+  live.enemyRoster?.value.find(unit => unit.combatant.id === inspectionId.value && unit.canInspect === true));
+const canInspect = computed(() => !choiceOpen.value && !targeting.value && !live.busy.value && !verdict.value && !entering.value);
 const activeStageTarget = computed(() => targeting.value
   ? pointerTarget.value ?? keyboardTarget.value : null);
 const bondRankTargets = computed(() => {
-  if (selectedLive.value?.key !== 'skill:' + rankWideBondSkillKey) return new Set<string>();
+  if (selectedLive.value?.key !== 'skill:' + rankWideBondSkillKey && selectedLive.value?.key !== 'skill:skill.thomas.erudition') return new Set<string>();
   const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
   return subject ? new Set(availableTargets.value.filter(fighter => fighter.side === 'enemy'
     && fighter.rank === subject.rank && fighter.hp > 0).map(fighter => fighter.id)) : new Set<string>();
@@ -521,7 +530,7 @@ function closeInspection(restoreFocus = true) {
   if (id && restoreFocus) void nextTick(() => inspectionTriggers.get(id)?.focus());
 }
 function inspectEnemy(id: string) {
-  if (!canInspect.value || !live.enemyRoster?.value.some(unit => unit.combatant.id === id)) return;
+  if (!canInspect.value || !inspectable.value.has(id)) return;
   if (inspectionId.value === id) { closeInspection(); return; }
   inspectionId.value = id;
   void nextTick(() => inspection.value?.querySelector<HTMLButtonElement>('button')?.focus());
@@ -598,6 +607,7 @@ function chooseLive(command: LiveCommand) {
     liveKey.value = command.key;
     hovered.value = null;
     if (command.action === 'move') void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
+    else if (command.registerChoices?.length) void nextTick(() => targetBar.value?.querySelector('select')?.focus());
     else focusStageTarget();
   } else void liveAct(command);
 }
@@ -608,7 +618,9 @@ async function liveAct(command: LiveCommand, target?: string) {
     confirmSacrifice = window.confirm(`Mana insuffisante. Cette action coûte ${command.vitalitySacrifice ?? 'de la'} PV. Continuer ?`);
     if (!confirmSacrifice) return;
   }
-  await live.apply(command.key, target, confirmSacrifice);
+  if (command.registerChoices?.length && !command.registerChoices.includes(registerChoice.value)) return;
+  await live.apply(command.key, target, confirmSacrifice,
+    ...(command.registerChoices?.length ? [registerChoice.value] as const : []));
   if (!live.error.value) {
     liveKey.value = hovered.value = null;
     actionPage.value = 'general';
@@ -863,7 +875,7 @@ onBeforeUnmount(() => {
           @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
           <span class="target-marker" aria-hidden="true">{{ fighter.side === 'ally' ? '+' : '⌖' }}</span>
         </button>
-        <button v-else-if="points[fighter.id] && canInspect && fighter.side === 'enemy'" type="button"
+        <button v-else-if="points[fighter.id] && canInspect && fighter.side === 'enemy' && inspectable.has(fighter.id)" type="button"
           :ref="element => registerSceneButton(inspectionTriggers, fighter.id, element)"
           class="stage-inspect" :data-inspect-enemy="fighter.id" :style="targetStyle(fighter.id)"
           :aria-label="`Inspecter ${journalFighterName(battle.fighters, fighter.id)}`" :aria-expanded="inspectionId === fighter.id"
@@ -1108,11 +1120,19 @@ onBeforeUnmount(() => {
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
         <div v-else class="targets live-targets" aria-label="Choisir une cible">
+          <label v-if="selectedLive.registerChoices?.length" class="register-choice">
+            Nouveau registre
+            <select v-model="registerChoice" @change="registerChoice && focusStageTarget()">
+              <option value="" disabled>Choisir un registre</option>
+              <option v-for="code in selectedLive.registerChoices" :key="code" :value="code">{{ registerLabel(code) }}</option>
+            </select>
+          </label>
           <p v-if="liveKey === 'ally' && hovered && allyTargetLabel(hovered)" class="action-description" aria-live="polite">
             {{ allyTargetLabel(hovered) }}
           </p>
           <p v-else class="action-description">{{ availableTargets.length
-            ? 'Sélectionne une cible sur la scène.' : 'Aucune cible disponible.' }}</p>
+            ? 'Sélectionne une cible sur la scène.' : selectedLive.registerChoices?.length && !registerChoice
+              ? 'Choisis d’abord le nouveau registre.' : 'Aucune cible disponible.' }}</p>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
       </div>
@@ -1134,6 +1154,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.register-choice { display:grid; gap:4px; padding:4px 6px; color:#d5eee9; font-size:12px; }
+.register-choice select { max-width:100%; color:#f0fffa; background:#0a2335; padding:5px; border:1px solid #6faeaa; border-radius:4px; }
 .side-battle:not([open]) { display:none }
 .side-battle {
   --green-ward:drop-shadow(1px 0 0 #80f5ac) drop-shadow(-1px 0 0 #80f5ac) drop-shadow(0 0 5px #63e996a0);

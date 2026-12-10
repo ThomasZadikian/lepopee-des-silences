@@ -17,6 +17,17 @@ namespace Leds.GameEngine.UnitTests.Runs.ChangeRunTalents;
 public sealed class ChangeRunTalentsTests
 {
     [Fact]
+    public void ThomasHasExactlyTwoBranchesAndNoInventedCapstone()
+    {
+        var tree = HeroTalentTrees.For("character.thomas");
+        tree.Should().NotBeNull();
+        tree!.Innate.Name.Should().Be("Analyste");
+        tree.Branches.Should().HaveCount(2);
+        tree.Branches.Should().OnlyContain(branch => branch.Talents.Count == 5);
+        tree.Capstone.Should().BeNull();
+    }
+
+    [Fact]
     public async Task SelectionChangesOnlyTheRunAndSurvivesPersistence()
     {
         var (run, hero, mina, mane) = FreshParty();

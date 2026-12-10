@@ -307,7 +307,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         var tree = HeroTalentTrees.For(mane.DefinitionKey)!;
         var keys = tree.Branches[0].Talents.Take(companionTalentPoints).Select(node => node.Key);
         mane.ReplaceTalentKeys(tree.ValidateSelection(
-            (companionTalentPoints == 6 ? keys.Append(tree.Capstone.Key) : keys).ToArray()));
+            (companionTalentPoints == 6 ? keys.Append(tree.Capstone!.Key) : keys).ToArray()));
 
         var repository = new Mock<IRunRepository>();
         repository

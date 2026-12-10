@@ -268,7 +268,7 @@ public sealed class UseTacticalItemCommandHandler
             RunDto.FromDomain(run),
             TacticalCombatRuntimeDto.FromDomain(
                 combat,
-                CombatItemHelper.GetUsableBattleItems(run, combat)),
+                CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [log, .. extraLogEntries, .. following.LogEntries],
             [TacticalCombatEventDto.Item(
                 actor.Id.Value,
@@ -375,7 +375,7 @@ public sealed class UseTacticalItemCommandHandler
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [log, .. following.LogEntries],
             [TacticalCombatEventDto.Item(
                 actor.Id.Value,

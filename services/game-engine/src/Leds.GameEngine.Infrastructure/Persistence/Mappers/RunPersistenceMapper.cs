@@ -1044,6 +1044,17 @@ public static class RunPersistenceMapper
         return JsonSerializer.Serialize(snapshots, NpcJsonOptions);
     }
 
+    internal static void CopyAnalyzedEnemyKnowledge(Run run, string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        foreach (var fact in JsonSerializer.Deserialize<List<KnowledgeEntrySnapshot>>(json, NpcJsonOptions) ?? [])
+        {
+            if (fact.Key.StartsWith(Run.AnalyzedEnemyKnowledgePrefix, StringComparison.OrdinalIgnoreCase)
+                && fact.Versions.Any(version => version.Provenance == MemoryProvenance.Confirmed))
+                run.LearnAnalyzedEnemy(fact.Key[Run.AnalyzedEnemyKnowledgePrefix.Length..]);
+        }
+    }
+
     private static void RehydrateKnowledgeEntries(Run run, RunEntity entity)
     {
         if (string.IsNullOrWhiteSpace(entity.KnowledgeEntriesJson))

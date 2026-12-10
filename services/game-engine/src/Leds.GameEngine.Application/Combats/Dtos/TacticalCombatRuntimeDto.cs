@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
 
@@ -17,7 +18,8 @@ public sealed record TacticalCombatantRuntimeDto(
     int? Level = null,
     int TalentPoints = 0,
     int TalentStatBonusPercent = 0,
-    TacticalBasicAttackDto? BasicAttack = null);
+    TacticalBasicAttackDto? BasicAttack = null,
+    bool CanInspect = false);
 
 /// <summary>System action provided to all units, outside the learned skill inventory.</summary>
 public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
@@ -67,7 +69,8 @@ public sealed record TacticalCombatRuntimeDto(
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
-        IReadOnlyCollection<CombatUsableItemDto>? usableItems = null)
+        IReadOnlyCollection<CombatUsableItemDto>? usableItems = null,
+        Run? run = null)
     {
         ArgumentNullException.ThrowIfNull(combat);
 
@@ -80,7 +83,7 @@ public sealed record TacticalCombatRuntimeDto(
             ActiveCombatantId: combat.ActiveCombatantId,
             InitiativeOrder: combat.InitiativeOrder,
             Allies: [.. combat.Allies.Select(c => Project(combat, c))],
-            Enemies: [.. combat.Enemies.Select(c => Project(combat, c))],
+            Enemies: [.. combat.Enemies.Select(c => Project(combat, c, run))],
             UsableBattleItems: [.. items.Select(item => ProjectItem(combat, activeAlly, item))],
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             CanFlee: combat.CanFlee,
@@ -102,7 +105,7 @@ public sealed record TacticalCombatRuntimeDto(
             : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
         foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
         {
-            if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill)) is { } description)
+            if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
         return descriptions.Count == 0 ? null : descriptions;
@@ -112,6 +115,12 @@ public sealed record TacticalCombatRuntimeDto(
     {
         if (actor == combat.CounterGuardPorteur)
             return combat.PorteurTalentProgression;
+        if (ThomasTalents.IsThomas(actor))
+        {
+            var points = Enumerable.Range(1, 5).Count(rank =>
+                ThomasTalents.Has(actor, 1, rank) || ThomasTalents.Has(actor, 2, rank));
+            return new(5, points);
+        }
         var innate = actor.PermanentSkills.FirstOrDefault(skill => skill.Key is ManeTalents.Compassion or MinaCombatKit.StandProud);
         if (innate is null)
             return default;
@@ -162,7 +171,7 @@ public sealed record TacticalCombatRuntimeDto(
     }
 
     private static TacticalCombatantRuntimeDto Project(
-        TacticalCombat combat, Domain.Combats.Combatant combatant)
+        TacticalCombat combat, Domain.Combats.Combatant combatant, Run? run = null)
     {
         var position = combat.PositionOf(combatant.Id.Value);
         var turn = combat.TurnStateOf(combatant.Id.Value);
@@ -191,7 +200,10 @@ public sealed record TacticalCombatRuntimeDto(
             TalentPoints: combatant.Side == CombatantSide.Player ? heroProgression.Points : enemyTalents?.TalentPoints ?? 0,
             TalentStatBonusPercent: combatant.Side == CombatantSide.Player
                 ? heroProgression.StatBonusPercent : enemyTalents?.TalentStatBonusPercent ?? 0,
-            BasicAttack: ProjectBasicAttack(combat, combatant));
+            BasicAttack: ProjectBasicAttack(combat, combatant),
+            CanInspect: combatant.Side == CombatantSide.Enemy
+                && (ThomasTalents.Effect(combatant, ThomasTalents.Analyzed) is not null
+                    || run?.KnowsAnalyzedEnemy(combatant.SourceDefinitionKey) == true));
     }
 
     private static TacticalBasicAttackDto ProjectBasicAttack(TacticalCombat combat, Combatant actor)
@@ -205,6 +217,7 @@ public sealed record TacticalCombatRuntimeDto(
     private static CombatantSkillRuntimeDto ProjectSkill(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
+        if (ThomasTalents.HasNeutralTechniques(actor)) dto = dto with { EmotionalRegister = "neutral" };
         if (actor.IsDefeated || combat.Status != CombatStatus.Active
             || (combat.ActiveCombatantId == actor.Id.Value && combat.TurnStateOf(actor.Id.Value).HasActed)
             || combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)
@@ -224,6 +237,7 @@ public sealed record TacticalCombatRuntimeDto(
         return dto with
         {
             LegalTargetIds = [.. targets.Select(target => target.Id.Value)],
+            RegisterChoices = skill.Key == ThomasTalents.Alteration ? ThomasTalents.SelectableRegisters.ToArray() : null,
             TargetPreviews = forecasts.Length == 0 ? null : forecasts
         };
     }

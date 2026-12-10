@@ -488,7 +488,8 @@ public sealed class RunsController : ControllerBase
             request.SkillKey,
             request.TargetCombatantId,
             request.ConfirmVitalitySacrifice,
-            request.ActorId);
+            request.ActorId,
+            request.ChosenRegister);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -636,7 +637,8 @@ public sealed record UseTacticalSkillRequest(
     string SkillKey,
     Guid? TargetCombatantId = null,
     bool ConfirmVitalitySacrifice = false,
-    Guid? ActorId = null);
+    Guid? ActorId = null,
+    string? ChosenRegister = null);
 
 public sealed record UseTacticalItemRequest(
     [property: JsonRequired] Guid ItemId,

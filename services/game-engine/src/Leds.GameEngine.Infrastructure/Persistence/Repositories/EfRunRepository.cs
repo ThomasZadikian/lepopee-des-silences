@@ -62,6 +62,18 @@ public sealed class EfRunRepository : IRunRepository
 
     public async Task AddAsync(Run run, CancellationToken cancellationToken)
     {
+        // Normal traversals are exclusive per player. Each one inherits the previous
+        // normal run's bestiary; no sandbox writes to or backfills the campaign record.
+        if (run.Mode == RunMode.Normal)
+        {
+            var previousKnowledge = await _dbContext.Runs.AsNoTracking()
+                .Where(previous => previous.PlayerId == run.PlayerId && previous.Mode == nameof(RunMode.Normal)
+                    && previous.GeneratorVersion == Room.InfiniteWayLayout)
+                .OrderByDescending(previous => previous.CreatedAtUtc).ThenByDescending(previous => previous.Id)
+                .Select(previous => previous.KnowledgeEntriesJson)
+                .FirstOrDefaultAsync(cancellationToken);
+            RunPersistenceMapper.CopyAnalyzedEnemyKnowledge(run, previousKnowledge);
+        }
         var entity = RunPersistenceMapper.ToEntity(run);
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);

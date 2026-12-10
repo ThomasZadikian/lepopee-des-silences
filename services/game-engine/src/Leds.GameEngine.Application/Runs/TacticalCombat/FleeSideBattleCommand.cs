@@ -39,7 +39,7 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
             "TacticalMove", "Le groupe se retire du combat.", actor.Id.Value, null, []);
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [log], []);
     }
 }

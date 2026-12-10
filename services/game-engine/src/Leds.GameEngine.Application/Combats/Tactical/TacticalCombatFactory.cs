@@ -48,6 +48,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 continue;
             var kit = member.DefinitionKey.ToLowerInvariant() switch
             {
+                "character.thomas" => ThomasTalents.Skills(member.TalentKeys),
                 "character.mina" => MinaCombatKit.Skills(member.TalentKeys),
                 "character.mane" => ManeTalents.Skills(member.TalentKeys),
                 _ => null

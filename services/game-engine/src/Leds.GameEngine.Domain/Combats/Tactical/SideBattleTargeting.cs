@@ -13,10 +13,14 @@ public static class SideBattleTargeting
 
         if (skill.Key == ManeTalents.Pity) return ManeTalents.PityTargets(combat, actor);
 
+        if (skill.Key == ThomasTalents.Link)
+            return combat.Allies.Where(other => other != actor && !other.IsDefeated
+                && ThomasTalents.Effect(other, ThomasTalents.AllyProtection)?.FirstStackSourceId == actor.Id.Value);
+
         var hostile = IsHostile(skill.TargetingType);
         return combat.Allies.Concat(combat.Enemies)
             .Where(other => !other.IsDefeated && (skill.TargetingType == "AllyOrEnemy" || (actor.Side != other.Side) == hostile))
-            .Where(other => (skill.Key != TacticalCombat.WatcherWard || other != actor) && CanReach(combat, actor, skill, other))
+            .Where(other => (skill.Key is not (TacticalCombat.WatcherWard or ThomasTalents.Analyst) || other != actor) && CanReach(combat, actor, skill, other))
             .OrderBy(other => combat.PositionOf(other.Id.Value).Slot);
     }
 

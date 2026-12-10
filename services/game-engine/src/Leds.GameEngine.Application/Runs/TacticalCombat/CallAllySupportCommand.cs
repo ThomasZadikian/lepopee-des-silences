@@ -60,7 +60,7 @@ public sealed class CallAllySupportCommandHandler(
             await rewards.AddAsync(run.Id, offer, ct);
 
         return new TacticalCombatResponse(RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [supportLog, .. following.LogEntries], [support, .. following.Events]);
     }
 }

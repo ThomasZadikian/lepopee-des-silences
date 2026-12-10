@@ -97,6 +97,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         switch (ResolveEffectType(skill))
         {
+            case "ThomasAnalyst" or "ThomasErudition" or "ThomasLink" or "ThomasAlteration" when combat is TacticalCombat thomasBattle:
+                ResolveThomasTechnique(thomasBattle, actor, skill, targets, logEntries, allyRedirects);
+                break;
             case "PlateauStep" when combat is TacticalCombat plateauBattle:
                 ResolvePlateauUtility(plateauBattle, actor, skill, logEntries, watcherEvents);
                 break;
@@ -816,7 +819,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 minimumDamage: combat is TacticalCombat ? 0 : 1,
                 critMultiplier: combat is TacticalCombat
                     ? CriticalHitCalibration.TacticalCritMultiplier
-                    : CriticalHitCalibration.CritMultiplier);
+                    : CriticalHitCalibration.CritMultiplier,
+                effectivenessOverride: combat is TacticalCombat
+                    ? ThomasTalents.OverrideEffectiveness(actor, target, skill, defenderProfile, combat.EmotionalAffinityMatrix, attackType)
+                    : null);
 
             if (!basicAttack) outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
 
@@ -854,6 +860,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
             var incoming = ScaleDamage(outcome.FinalAmount, multiplier
+                * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
                 * (target == miniatureOwner ? .75m : 1m));
@@ -1238,6 +1245,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     {
         // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
         skill = ManeTalents.PreviewSkill(actor, skill, target);
+        if (skill.Key == ThomasTalents.Analyst && actor.Side != target.Side)
+            skill = ThomasTalents.AnalystDamage(skill);
         if (skill.Key == MinaCombatKit.StandProud && target.Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
         var effect = ResolveEffectType(skill);
@@ -1269,7 +1278,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         // seed is evaluated, and no law counter or once-per-combat effect is consumed.
         var power = ResolveDamagePower(combat, actor, target, skill, variationRoll: 0.5);
         var outcome = DamageCalculator.Calculate(power, attackType, defender,
-            critChance: 0, critRoll: 1, minimumDamage: 0);
+            critChance: 0, critRoll: 1, minimumDamage: 0,
+            effectivenessOverride: ThomasTalents.OverrideEffectiveness(actor, target, skill, defender, combat.EmotionalAffinityMatrix, attackType));
         outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
         outcome = ApplyLowVitalityAmplification(combat, target, outcome);
 
@@ -1280,6 +1290,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * TacticalCombat.WatcherIncomingMultiplier(target)
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
+            * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill));

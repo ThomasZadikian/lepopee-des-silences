@@ -5,7 +5,7 @@ namespace Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 public sealed record HeroTalentNode(string Key, string Name, string Description);
 public sealed record HeroTalentBranch(string Name, IReadOnlyList<HeroTalentNode> Talents);
-public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode Capstone)
+public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode? Capstone)
 {
     public IReadOnlyCollection<string> ValidateSelection(IReadOnlyCollection<string>? requested)
     {
@@ -14,14 +14,14 @@ public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTal
         var keys = requested.ToHashSet(StringComparer.Ordinal);
         if (keys.Count != requested.Count)
             throw InvalidSelection();
-        var hasCapstone = keys.Remove(Capstone.Key);
+        var hasCapstone = Capstone is { } capstone && keys.Remove(capstone.Key);
         if (keys.Count == 0 && !hasCapstone)
             return [];
         foreach (var branch in Branches)
         {
             var prefix = branch.Talents.Take(keys.Count).Select(node => node.Key).ToArray();
             if (keys.SetEquals(prefix) && (!hasCapstone || prefix.Length == branch.Talents.Count))
-                return hasCapstone ? [.. prefix, Capstone.Key] : prefix;
+                return hasCapstone ? [.. prefix, Capstone!.Key] : prefix;
         }
         throw InvalidSelection();
     }
@@ -40,6 +40,7 @@ public static class HeroTalentTrees
     {
         "character.mane" => Mane,
         "character.mina" => Mina,
+        "character.thomas" => Thomas,
         "character.player.self" or "archetype.porteur" => Porteur,
         _ => null
     };
@@ -49,7 +50,7 @@ public static class HeroTalentTrees
         var upgrades = CounterGuardTalents.None;
         foreach (var key in keys)
         {
-            if (key == Porteur.Capstone.Key)
+            if (key == Porteur.Capstone!.Key)
             {
                 upgrades |= CounterGuardTalents.Frenzy;
                 continue;
@@ -63,6 +64,24 @@ public static class HeroTalentTrees
         }
         return upgrades;
     }
+
+    private static readonly HeroTalentTree Thomas = new(
+        new(ThomasTalents.Analyst, "Analyste", "Inflige de légers dégâts magiques de Mémoire (puissance 8) et révèle la fiche de la cible pour ce combat. Coût : 8 mana."),
+        [
+            Branch("Branche 1", "thomas.branch-1",
+                ("Point faible", "Les techniques de Thomas contre un ennemi qu’il a analysé deviennent super efficaces, sans contourner ses immunités."),
+                ("Faille partagée", "L’ennemi analysé subit 5 % de dégâts directs supplémentaires de tous les alliés."),
+                ("Lecture défensive", "Si le type naturel de l’ennemi analysé est super efficace contre Thomas, ses techniques super efficaces contre Thomas deviennent neutres."),
+                ("Érudition", "Analyse tous les ennemis du rang visé sans infliger de dégâts. Coût : 14 mana. Recharge : 2 tours."),
+                ("Connaissance durable", "Le type d’ennemi analysé reste connu d’une traversée à l’autre. La fiche est accessible dès la rencontre ; les bonus de combat exigent une nouvelle analyse.")),
+            Branch("Branche 2", "thomas.branch-2",
+                ("Analyse alliée", "Analyste peut cibler un autre allié. Pendant 4 de ses tours, il subit 15 % de dégâts directs neutres ou super efficaces en moins."),
+                ("Lien mutuel", "Lie Thomas à un allié déjà analysé pour 4 tours de Thomas. Quand l’un touche directement un ennemi, l’autre frappe cette même cible si elle est en vie et qu’il peut agir. Une fois par action. Coût : 14 mana. Recharge : 3 tours."),
+                ("Attaque mutuelle", "L’attaque de soutien de l’allié devient super efficace sans contourner les immunités."),
+                ("Altération", "Change l’affinité de l’ennemi au type choisi pour 3 de ses tours. Coût : 18 mana. Recharge : 3 tours."),
+                ("Techniques neutralisées", "Un ennemi sous Altération conserve l’affinité choisie mais toutes ses techniques deviennent neutres."))
+        ],
+        null);
 
     private static readonly HeroTalentTree Mane = new(
         new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi (puissance 16). Coût : 14 mana."),

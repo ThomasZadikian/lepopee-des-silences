@@ -8,5 +8,6 @@ public sealed record UseTacticalSkillCommand(
     string SkillKey,
     Guid? TargetCombatantId,
     bool ConfirmVitalitySacrifice = false,
-    Guid? ActorId = null)
+    Guid? ActorId = null,
+    string? ChosenRegister = null)
     : IRequest<TacticalCombatResponse>;

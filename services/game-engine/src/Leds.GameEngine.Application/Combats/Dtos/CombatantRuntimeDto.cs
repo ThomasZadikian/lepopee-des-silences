@@ -80,7 +80,7 @@ public sealed record CombatantRuntimeDto(
             MaxMana: combatant.MaxMana,
             Charge: combatant.Charge,
             Status: combatant.Status.ToString(),
-            NaturalEmotionalRegister: CodeOf(combatant.NaturalEmotionalType),
+            NaturalEmotionalRegister: CodeOf(ThomasTalents.EffectiveNaturalType(combatant)),
             EffectiveAttackRegister: CodeOf(profile.AttackType),
             IncomingAffinities: Enum.GetValues<EmotionalType>()
                 .Select(register => ResolveIncomingAffinity(profile, register))

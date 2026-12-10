@@ -74,8 +74,9 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   const flee = (runId: string, actorId: string) => execute(() => combatApi.flee(runId, actorId));
   const moveToRank = (runId: string, rank: SideCombatRank, actorId: string) =>
     execute(() => combatApi.moveTacticalRank(runId, rank, actorId));
-  const useSkill = (runId: string, skillKey: string, targetId: string, confirmVitalitySacrifice: boolean, actorId: string) =>
-    execute(() => combatApi.useTacticalSkill(runId, skillKey, targetId, confirmVitalitySacrifice, actorId));
+  const useSkill = (runId: string, skillKey: string, targetId: string, confirmVitalitySacrifice: boolean, actorId: string, chosenRegister?: string) =>
+    execute(() => combatApi.useTacticalSkill(runId, skillKey, targetId, confirmVitalitySacrifice, actorId,
+      ...(chosenRegister ? [chosenRegister] as const : [])));
   const useItem = (runId: string, itemId: string, targetId: string, actorId: string) =>
     execute(() => combatApi.useTacticalItem(runId, itemId, targetId, actorId));
   const armCounterGuard = (runId: string, actorId: string, protectedId?: string) =>

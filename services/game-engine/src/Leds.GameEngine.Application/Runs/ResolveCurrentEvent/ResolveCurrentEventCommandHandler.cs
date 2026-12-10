@@ -234,7 +234,7 @@ public sealed class ResolveCurrentEventCommandHandler
             }
 
             tacticalCombatDto = TacticalCombatRuntimeDto.FromDomain(
-                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat)) with
+                tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat), run) with
             {
                 SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(tacticalCombat,
                     BattleSkillDescriptions.FromCatalog(skillDefinitions,

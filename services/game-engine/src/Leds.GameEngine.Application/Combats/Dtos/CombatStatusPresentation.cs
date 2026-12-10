@@ -44,6 +44,15 @@ internal sealed record CombatStatusPresentation(
             MinaCombatKit.DiamondImmobile => regular with
                 { Detail = "Empêche le changement volontaire de rang. Les autres actions restent possibles.", Polarity = debuff },
             MinaCombatKit.DiamondDrift => new(Detail: "Avance ou recule d’un rang au début de son tour.", Polarity: debuff),
+            ThomasTalents.Analyzed => new(
+                Modifiers: effect.Magnitude >= 2 ? [new("Dégâts directs subis des alliés", 5, "Percent")] : null,
+                Detail: "La fiche est accessible pour ce combat.", Polarity: debuff),
+            ThomasTalents.AllyProtection => new(
+                Modifiers: [new("Dégâts directs neutres et super efficaces subis", -15, "Percent")], Polarity: buff),
+            ThomasTalents.LinkEffect => new(Detail: "L’autre unité liée peut porter une attaque de soutien.", Polarity: buff),
+            ThomasTalents.Altered or ThomasTalents.AlteredNeutral => new(
+                Detail: $"Affinité changée : {Register((EmotionalType)effect.Magnitude)}."
+                    + (effect.Key == ThomasTalents.AlteredNeutral ? " Techniques de type neutre." : ""), Polarity: debuff),
             MinaCombatKit.WorldStop when effect.Kind == StatusEffectKind.Stun =>
                 new(Detail: "Passe son prochain tour.", Polarity: debuff),
             MinaCombatKit.WorldStop => new(Detail: "Stand Proud peut cibler tous les rangs.", Polarity: buff),
@@ -145,4 +154,14 @@ internal sealed record CombatStatusPresentation(
                 : new([Percent($"Dégâts subis · {register}", effect.Magnitude)], Polarity: effect.Magnitude > 0 ? "Debuff" : "Buff"),
         };
     }
+
+    private static string Register(EmotionalType type) => type switch
+    {
+        EmotionalType.Neutral => "Neutre",
+        EmotionalType.Deni => "Déni",
+        EmotionalType.Melancolie => "Mélancolie",
+        EmotionalType.Memoire => "Mémoire",
+        _ => type.ToString()
+    };
+
 }

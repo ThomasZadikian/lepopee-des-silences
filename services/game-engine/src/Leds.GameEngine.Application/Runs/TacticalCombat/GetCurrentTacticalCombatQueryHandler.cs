@@ -41,7 +41,7 @@ public sealed class GetCurrentTacticalCombatQueryHandler
                 $"No active tactical combat was found for run '{request.RunId}'.");
 
         var combat = run.ActiveTacticalCombat;
-        var snapshot = TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat));
+        var snapshot = TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run);
         var keys = combat.Allies.Concat(combat.Enemies).SelectMany(unit => unit.Skills)
             .Select(skill => skill.Key).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (keys.Length == 0)

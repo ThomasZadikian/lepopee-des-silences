@@ -241,7 +241,7 @@ export type RunTalentNodeDto = {
 export type RunTalentTreeDto = {
   innate: RunTalentNodeDto;
   branches: { name: string; talents: RunTalentNodeDto[] }[];
-  capstone: RunTalentNodeDto;
+  capstone?: RunTalentNodeDto | null;
 };
 
 export type RunPartyMemberDto = {

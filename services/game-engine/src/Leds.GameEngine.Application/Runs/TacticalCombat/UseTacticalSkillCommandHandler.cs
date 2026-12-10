@@ -11,6 +11,7 @@ using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Runs;
 using Leds.SharedBuildingBlocks.Time;
@@ -73,6 +74,15 @@ public sealed class UseTacticalSkillCommandHandler
             string.Equals(s.Key, request.SkillKey, StringComparison.Ordinal))
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");
+
+        if (skill.Key == ThomasTalents.Alteration)
+        {
+            if (request.ChosenRegister is not { } choice || !ThomasTalents.SelectableRegisters.Contains(choice, StringComparer.OrdinalIgnoreCase))
+                throw new ConflictException("Choisis un registre valide pour Altération.");
+            skill = skill.WithEmotionalRegister(EmotionalTypeCode.ParseRequired(choice, "Altération"));
+        }
+        else if (request.ChosenRegister is not null)
+            throw new ConflictException("Seule Altération peut choisir un registre.");
 
         if (!isBasicAttack && !string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
             && string.Equals(
@@ -173,12 +183,22 @@ public sealed class UseTacticalSkillCommandHandler
                     : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
         }
 
+        var directEvents = events.ToArray();
         if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
+        if (ThomasTalents.Has(actor, 1, 5))
+        {
+            var scanned = resolution.LogEntries.Where(entry => entry.Type == CombatSkillEffectResolver.ThomasScanLog)
+                .SelectMany(entry => entry.TargetIds).ToHashSet();
+            foreach (var unit in combat.Enemies.Where(enemy => scanned.Contains(enemy.Id.Value)))
+                run.LearnAnalyzedEnemy(unit.SourceDefinitionKey);
+        }
+        AppendMutualStrike(combat, actor, targets, directEvents, events, logEntries);
 
         // The Mirror does not copy hero-class techniques.
         if (!isBasicAttack && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
             && !Leds.GameEngine.Domain.Combats.Tactical.ManeTalents.IsSkill(skill.Key)
             && !Leds.GameEngine.Domain.Combats.Tactical.MinaCombatKit.IsClassSkill(skill.Key)
+            && !ThomasTalents.IsSkill(skill.Key)
             && combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
@@ -250,9 +270,39 @@ public sealed class UseTacticalSkillCommandHandler
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [actionEntry, .. logEntries],
             events);
+    }
+
+    private void AppendMutualStrike(Domain.Combats.Tactical.TacticalCombat battle, Combatant actor,
+        IReadOnlyCollection<Combatant> targets, IReadOnlyList<TacticalCombatEventDto> direct,
+        List<TacticalCombatEventDto> events, List<CombatLogEntryDto> log)
+    {
+        var thomas = battle.Allies.FirstOrDefault(ThomasTalents.IsThomas);
+        if (thomas is null || actor.IsDefeated
+            || ThomasTalents.Effect(thomas, ThomasTalents.LinkEffect)?.FirstStackSourceId is not { } partnerId) return;
+        var supporter = actor == thomas ? battle.Allies.FirstOrDefault(ally => ally.Id.Value == partnerId)
+            : actor.Id.Value == partnerId ? thomas : null;
+        if (supporter is not { CanPerformRiposte: true }) return;
+        var damaged = direct.SelectMany(cast => cast.Impacts)
+            .Where(hit => !hit.Missed && ((!hit.VitalityCapacityOnly && hit.VitalityDelta > 0) || hit.GuardAbsorbed > 0))
+            .Select(hit => hit.CombatantId).ToHashSet();
+        var target = targets.FirstOrDefault(unit => unit.Side == CombatantSide.Enemy && !unit.IsDefeated
+            && damaged.Contains(unit.Id.Value));
+        if (target is null) return;
+
+        var strike = ThomasTalents.MutualStrike(supporter != thomas && ThomasTalents.Has(thomas, 2, 3));
+        var observed = battle.Allies.Concat(battle.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, true, battle);
+        var reaction = _effectResolver.Resolve(battle, supporter, strike, [target]);
+        log.AddRange(reaction.LogEntries);
+        events.Add(TacticalCombatEventDto.Skill(supporter.Id.Value, supporter.DisplayName, strike.Key,
+            strike.DisplayName, target.Id.Value, reaction.PrimaryImpacts
+                ?? TacticalImpactRecorder.Diff(before, observed, reaction.LogEntries, battle),
+            allyRedirects: reaction.AllyRedirects, visual: "fist") with
+            { Automatic = true, MinaDetonations = TacticalImpactRecorder.ActionDetonations(reaction.LogEntries) });
+        if (reaction.FollowUpEvents is { } followUp) events.AddRange(followUp);
     }
 
     /// <summary>Copies protagonist resources back into the run and settles any terminal outcome.</summary>

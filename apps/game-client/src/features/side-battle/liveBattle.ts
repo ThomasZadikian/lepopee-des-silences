@@ -45,6 +45,7 @@ export type LiveCommand = {
   quantity?: number;
   register?: string | null;
   spellKind?: string;
+  registerChoices?: string[] | null;
   cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
   vitalitySacrifice?: number;
@@ -163,7 +164,7 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
     register: skill.key === 'skill.basic.strike' ? actor.combatant.effectiveAttackRegister : skill.emotionalRegister,
     action: skill.skillType === 'Guard' || skill.skillType === 'Heal' || skill.skillType === 'Buff' ? 'cover'
       : damage ? 'strike' : 'interrupt',
-    needsTarget, targetIds, targetPreviews: skill.targetPreviews,
+    needsTarget, targetIds, targetPreviews: skill.targetPreviews, registerChoices: skill.registerChoices,
     unavailableTargetIds: needsTarget && !unavailableReason ? candidates.filter(id => !targetIds.includes(id)) : [],
     unavailableReason,
     disabled: Boolean(unavailableReason) || actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
@@ -833,13 +834,14 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     })();
   }, { immediate: true });
 
-  async function apply(key: string, targetIdOrRank?: string, confirmVitalitySacrifice = false) {
+  async function apply(key: string, targetIdOrRank?: string, confirmVitalitySacrifice = false, chosenRegister?: string) {
     const id = runId();
     const combat = live.value;
     if (!id || !combat || busy.value || terminal.value) return;
     const actor = activeUnit(combat);
     const command = commands.value.find(entry => entry.key === key);
     if (!actor || !command || command.disabled || (command.requiresVitalityConfirmation && !confirmVitalitySacrifice)) return;
+    if (command.registerChoices?.length && (!chosenRegister || !command.registerChoices.includes(chosenRegister))) return;
     if (key === 'pass') return store.endTurn(id, actor.combatant.id);
     if (key === 'move') {
       const rank = asCombatRank(targetIdOrRank);
@@ -853,7 +855,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (!target) return;
     if (key === 'counter-guard') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
     else if (key === basicAttackKey) await store.useSkill(id, basicAttackKey, target.combatant.id, false, actor.combatant.id);
-    else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id);
+    else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id,
+      ...(chosenRegister ? [chosenRegister] as const : []));
     else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }

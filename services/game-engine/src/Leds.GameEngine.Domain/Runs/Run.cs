@@ -602,6 +602,17 @@ public sealed class Run
         _npcRelationships[relationship.NpcKey] = relationship;
     }
 
+    public const string AnalyzedEnemyKnowledgePrefix = "bestiary.analyst.";
+    public bool KnowsAnalyzedEnemy(string definitionKey) =>
+        !string.IsNullOrWhiteSpace(definitionKey) && GetKnowledgeEntry(AnalyzedEnemyKnowledgePrefix + definitionKey)?.IsConfirmed == true;
+
+    public void LearnAnalyzedEnemy(string definitionKey)
+    {
+        if (string.IsNullOrWhiteSpace(definitionKey) || KnowsAnalyzedEnemy(definitionKey)) return;
+        GetOrCreateKnowledgeEntry(AnalyzedEnemyKnowledgePrefix + definitionKey, KnowledgeCategory.Fact)
+            .AddVersion(KnowledgeVersion.Create(definitionKey, MemoryProvenance.Confirmed));
+    }
+
     /// <summary>Every fact/person/place/event this run has learned — see <see cref="KnowledgeEntry"/>.</summary>
     public IReadOnlyCollection<KnowledgeEntry> KnowledgeEntries => _knowledgeEntries.Values.ToArray();
 

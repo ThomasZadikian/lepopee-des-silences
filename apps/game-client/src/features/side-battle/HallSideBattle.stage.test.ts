@@ -24,7 +24,7 @@ const heal: LiveCommand = {
   needsTarget: true, disabled: false, targetIds: ['guardian'], unavailableTargetIds: [],
 };
 const enemy = (id: string, name: string) => ({
-  rank: 'back', slot: 0, skillCooldowns: {}, hasActed: false,
+  rank: 'back', slot: 0, skillCooldowns: {}, hasActed: false, canInspect: true,
   combatant: {
     id, displayName: name, sourceKey: id, side: 'Enemy', archetype: 'guard', maxVitality: 30,
     currentVitality: 25, guard: 2, mana: 5, maxMana: 5, charge: 0, status: 'Active',
@@ -42,10 +42,11 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const impactFeedback = ref<{ id: number; actorId: string; label: string; periodic: boolean; targets: {
     targetId: string; quality?: ImpactQuality; labels: { kind: string; text: string }[];
   }[] } | null>(null);
+  const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback, poseCue, talentStageCues, journal: ref([]),
-    apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
+    apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
   const view = mount(HallSideBattle, {
@@ -56,7 +57,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback };
+  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
 }
 
 beforeEach(() => {
@@ -254,6 +255,32 @@ describe('ciblage et inspection directement dans la scène', () => {
     await flushPromises();
     expect(view.find('[data-fighter-id="watcher"]').exists()).toBe(false);
     expect(view.get('[data-fighter-id="reserve"]').text()).toContain('K.O.');
+    view.unmount();
+  });
+
+  it('masks dossier controls until the server permits inspection', async () => {
+    const { view, enemyRoster } = sceneFixture();
+    enemyRoster.value = [{ ...enemy('watcher', 'Le Veilleur'), canInspect: false }];
+    await flushPromises();
+    expect(view.find('[data-inspect-enemy="watcher"]').exists()).toBe(false);
+    expect(view.get('[data-fighter-id="watcher"]').text()).toContain('Veilleur');
+    enemyRoster.value = [enemy('watcher', 'Le Veilleur')];
+    await flushPromises();
+    await view.get('[data-inspect-enemy="watcher"]').trigger('click');
+    expect(view.get('.battle-inspection').text()).toContain('Le Veilleur');
+    view.unmount();
+  });
+
+  it('chooses a register before enabling the scene targets for Altération', async () => {
+    const alter: LiveCommand = { ...atk, key: 'skill:skill.thomas.alteration', label: 'Altération',
+      registerChoices: ['effroi', 'deni'] };
+    const { view } = sceneFixture([atk, alter]);
+    await view.get('[data-action-page="spells"]').trigger('click');
+    await view.get('[data-action-key="skill:skill.thomas.alteration"]').trigger('click');
+    expect(view.find('[data-stage-target="watcher"]').exists()).toBe(false);
+    await view.get('.register-choice select').setValue('deni');
+    await view.get('[data-stage-target="watcher"]').trigger('click');
+    expect(mock.apply).toHaveBeenLastCalledWith('skill:skill.thomas.alteration', 'watcher', false, 'deni');
     view.unmount();
   });
 

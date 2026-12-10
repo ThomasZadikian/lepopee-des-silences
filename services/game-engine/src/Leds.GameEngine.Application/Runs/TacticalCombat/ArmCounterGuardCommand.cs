@@ -58,7 +58,7 @@ public sealed class ArmCounterGuardCommandHandler(
             await rewards.AddAsync(run.Id, offer, cancellationToken);
 
         return new TacticalCombatResponse(RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [log, .. following.LogEntries], [ready, .. following.Events]);
     }
 }

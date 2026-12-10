@@ -58,6 +58,7 @@ export type CombatantSkillRuntimeDto = {
   targetPreviews?: TacticalTargetPreviewDto[] | null;
   /** A combat rule prevents the skill itself; it is not a range restriction. */
   unavailableReason?: string | null;
+  registerChoices?: string[] | null;
 };
 
 export type EnemyTalentTreeDto = {
@@ -221,6 +222,7 @@ export type TacticalCombatantRuntimeDto = {
   hasActed: boolean;
   /** True only when this combatant currently benefits from Rear Protection. */
   isRearProtected?: boolean;
+  canInspect?: boolean;
   /** Remaining owner activations before each skill can be used again. */
   skillCooldowns: Record<string, number>;
 };

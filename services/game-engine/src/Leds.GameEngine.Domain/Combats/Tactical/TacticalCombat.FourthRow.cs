@@ -52,7 +52,8 @@ public sealed partial class TacticalCombat
         var clock = StatusClockFor(member.Id.Value);
         var expired = member.StatusEffects.Where(effect => clock >= effect.ExpiresAtTick - 1
             && (effect.Key is CollectiveRearProtectionKey or SteadfastGuardKey or FlurryEffectKey or FrenzyKey
-                || ManeTalents.ExpiresAtOwnerTurnEnd(effect.Key))).ToArray();
+                || ManeTalents.ExpiresAtOwnerTurnEnd(effect.Key)
+                || effect.Key is ThomasTalents.AllyProtection or ThomasTalents.LinkEffect or ThomasTalents.Altered or ThomasTalents.AlteredNeutral)).ToArray();
         if (expired.Length == 0) return;
 
         var before = NonVitalityStatusSnapshot.Capture(member, clock);
