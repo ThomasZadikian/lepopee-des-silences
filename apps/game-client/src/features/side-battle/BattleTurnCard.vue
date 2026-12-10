@@ -48,6 +48,9 @@ const title = computed(() => {
 .turn-card__portrait { min-width:0; height:clamp(170px,59vh,465px); padding:6px; border:1px solid color-mix(in srgb,var(--accent),transparent 56%);
   border-radius:8px; background:radial-gradient(ellipse at 50% 54%,#263443eb,#141b2a 76%);
   box-shadow:0 20px 50px #05070aa6, 0 0 34px color-mix(in srgb,var(--accent),transparent 87%); }
+.turn-card[data-side="enemy"] .turn-card__panel::before { left:35%; }
+.turn-card[data-side="enemy"] .turn-card__portrait { border-color:transparent; background:none; box-shadow:none; }
+.turn-card[data-side="enemy"] .turn-card__portrait :deep(img) { filter:drop-shadow(0 .45rem .45rem #0009); }
 .turn-card__copy { display:grid; justify-items:start; gap:9px; color:#fff0d3; }
 .turn-card__copy span { color:var(--accent); font:700 clamp(9px,1.05vw,12px)/1.1 system-ui; letter-spacing:.34em; text-transform:uppercase; }
 .turn-card__copy strong { color:#fff0d3; font:500 clamp(20px,4.7vw,65px)/1.02 Georgia,serif; text-wrap:balance; text-shadow:0 4px 12px #000b; }
