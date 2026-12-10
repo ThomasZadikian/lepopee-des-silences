@@ -61,7 +61,7 @@ public sealed partial class TacticalCombat
 
             var amount = MinaCombatKit.Percent((hit.AppliedAmount ?? 0) + hit.GuardAbsorbed, 25);
             if (amount <= 0) continue;
-            var bombKey = $"mina.bomb.spread.{primary.Id.Value:N}.{CurrentTick}";
+            var bombKey = $"{MinaCombatKit.SpreadBombPrefix}{primary.Id.Value:N}.{CurrentTick}";
             foreach (var adjacent in AllCombatants.Where(unit => unit != primary && unit.Side == primary.Side
                          && !unit.IsDefeated && Math.Abs((int)RankOf(primary) - (int)RankOf(unit)) <= 1))
             {

@@ -191,7 +191,12 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects,
-            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with { OptionCooldowns = optionCooldowns, SentinelSeal = sealCue });
+            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with
+            {
+                OptionCooldowns = optionCooldowns,
+                SentinelSeal = sealCue,
+                MinaDetonations = Runs.TacticalCombat.TacticalImpactRecorder.ActionDetonations(resolution.LogEntries),
+            });
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(

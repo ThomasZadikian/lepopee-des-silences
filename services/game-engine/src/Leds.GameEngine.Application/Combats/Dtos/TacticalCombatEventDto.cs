@@ -58,6 +58,8 @@ public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> 
 
 public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
 
+public sealed record MinaDetonationDto(Guid TargetId, string Kind);
+
 public sealed record EnemySkillCooldownDto(int Remaining, int Total);
 
 /// <summary>An authoritative action or periodic effect, replayed by the client in order.</summary>
@@ -96,7 +98,10 @@ public sealed record TacticalCombatEventDto(
     SentinelSealDto? SentinelSeal = null,
     // A ground impact can occur even when the entire rank is empty or takes no damage.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<string>? GroundRanks = null)
+    IReadOnlyList<string>? GroundRanks = null,
+    // Confirmed detonations, never inferred from displayed names or an applied fuse.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<MinaDetonationDto>? MinaDetonations = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

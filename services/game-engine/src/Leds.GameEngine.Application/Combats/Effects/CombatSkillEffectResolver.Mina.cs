@@ -76,6 +76,8 @@ public sealed partial class CombatSkillEffectResolver
         }
     }
 
+    internal const string MinaMiniatureExplosionLog = "MinaMiniatureExplosion";
+
     private static Combatant? TriggerMinaMiniature(TacticalCombat battle, Combatant attacker, CombatantSkill skill,
         IReadOnlyCollection<Combatant> targets, List<CombatLogEntryDto> log)
     {
@@ -90,7 +92,7 @@ public sealed partial class CombatSkillEffectResolver
             MinaCombatKit.ApplyStatus(battle, attacker, mina, MinaCombatKit.MiniatureTrace, "Trace du Stand Proud miniature",
                 MinaCombatKit.Percent(dealt, 25), kind: StatusEffectKind.DamageOverTime,
                 tickEveryTurns: 3, addMagnitude: true, action: "Stand Proud miniature");
-        log.Add(CreateLog("MinaMiniatureExplosion", $"Stand Proud miniature explose et inflige {dealt} dégâts à {attacker.DisplayName}.",
+        log.Add(CreateLog(MinaMiniatureExplosionLog, $"Stand Proud miniature explose et inflige {dealt} dégâts à {attacker.DisplayName}.",
             mina, skill, [attacker]));
         return mina;
     }

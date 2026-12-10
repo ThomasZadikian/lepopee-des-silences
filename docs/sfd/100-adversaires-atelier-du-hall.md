@@ -2,8 +2,9 @@
 
 **Campagne locale :** Jouer → Nouvelle traversée → Hall. Le Porteur de Plateau
 et la Sentinelle du Seuil sont des résidents ordinaires. Le [Veilleur](090-veilleur-du-hall.md)
-les accompagne au besoin ; jamais seul. Les niveaux de campagne vont de 1 au
-niveau du héros + 1 (maximum 7). Les branches se tirent à partir du niveau 2.
+les accompagne au besoin ; jamais seul. Les niveaux de campagne sont tirés à
+un écart maximal d’un niveau du héros aux talents équipés les plus élevés de
+l’équipe, entre 1 et 7. Les branches se tirent à partir du niveau 2.
 
 **Atelier :** Île des développeurs → Configurer un combat d’essai, pour fixer
 librement le niveau (1–7), la rareté et la branche. L’atelier est indépendant

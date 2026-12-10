@@ -4,6 +4,7 @@ import { ref, shallowRef } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import type { BattlePose } from './battle';
+import type { TalentStageCue } from './talentStageEffects';
 import { makeBattleFixture } from './battle.fixture';
 import type { LiveCommand } from './liveBattle';
 import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
@@ -34,11 +35,12 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
+  const talentStageCues = ref<TalentStageCue[]>([]);
   const sentinelSeals = ref<TacticalCombatRuntimeDto['sentinelSeals']>([]);
   const sentinelFracture = ref<{ id: number; ranks: SideCombatRank[] } | null>(null);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
-    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue, journal: ref([]),
+    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
@@ -50,7 +52,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue };
+  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues };
 }
 
 beforeEach(() => {
@@ -95,6 +97,29 @@ describe('ciblage et inspection directement dans la scène', () => {
     expect(stand.classes()).not.toContain('animated');
     expect(stand.find('.ward').exists()).toBe(true);
     expect(view.get('.silhouette.pilgrim').classes()).not.toContain('pose-active');
+    view.unmount();
+  });
+
+  it('layers static spell effects on projected ground anchors with no extra actor', async () => {
+    const { view, talentStageCues } = sceneFixture();
+    const actors = view.get('[aria-label="Ordre des tours"]').findAll('li').length;
+    talentStageCues.value = [
+      { id: 1, kind: 'judgement', anchorId: 'guardian' },
+      { id: 2, kind: 'the-world', anchorId: 'pilgrim' },
+      { id: 3, kind: 'restoration', anchorId: 'watcher' },
+      { id: 4, kind: 'bomb', anchorId: 'clay', variant: 'spread' },
+      { id: 5, kind: 'bomb', anchorId: 'absent', variant: 'primary' },
+    ];
+    await flushPromises();
+
+    const effects = view.findAll('.stage [data-talent-fx]');
+    expect(effects).toHaveLength(4);
+    expect(effects.every(element => !element.classes().includes('animated') && element.attributes('aria-hidden') === 'true')).toBe(true);
+    expect(view.get('[data-talent-fx="judgement"]').find('.judgement-wave ellipse').exists()).toBe(true);
+    expect(view.get('[data-talent-fx="the-world"]').find('.time-dial').exists()).toBe(true);
+    expect(view.get('[data-talent-fx="restoration"]').findAll('.restore-slab')).toHaveLength(11);
+    expect(view.get('[data-talent-fx="bomb"]').attributes('data-fx-variant')).toBe('spread');
+    expect(view.get('[aria-label="Ordre des tours"]').findAll('li')).toHaveLength(actors);
     view.unmount();
   });
 

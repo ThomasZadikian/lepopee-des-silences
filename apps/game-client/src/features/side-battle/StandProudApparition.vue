@@ -45,8 +45,6 @@ const groundedStyle = computed(() => {
         <path class="outline dark" d="M53 38 51 24l5-12 12 3 10 12-3 12-9 10-10-6Z" />
         <path class="light" d="M55 25 61 10l10 9 6 10-11 3-11-3Z" />
         <path class="eye" d="m64 32 12-3-2 5-10 2z" />
-        <path v-if="variant === 'restoration'" class="reconstruction"
-          d="m99 87 13-9 5 17-11 13-10-10 3-11 13-9m-6 30 3-14 8 1m-21 3 13-4" />
         <path v-if="stationary" class="ward" d="M75 64 101 54l15 7-4 22-16 20-19-24zM85 67l15-6v15h9m-9 0v15m0-15h-9" />
         <g class="arm">
           <path class="outline mid" d="m70 48 10-4 12 10 5-1 13-9 9 2 1 10-21 11-10-1-15-6z" />
@@ -84,10 +82,7 @@ const groundedStyle = computed(() => {
   --light: #fbd477;
   --glow: #fff3bb;
 }
-.reconstruction, .ward { fill: var(--dark); stroke: var(--glow); stroke-width: 1.7; stroke-linejoin: round; }
-.reconstruction { opacity: 0; }
-.animated .reconstruction { animation: apparition-rebuild var(--duration) linear both; }
-.stand-proud[data-stand-proud='restoration']:not(.animated) .reconstruction { opacity: .9; }
+.ward { fill: var(--dark); stroke: var(--glow); stroke-width: 1.7; stroke-linejoin: round; }
 svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 0 7px #b4e7ed99); }
 .figure { transform-box: view-box; transform-origin: 50% 95%; scale: var(--direction) 1; }
 .outline { stroke: #151929; stroke-width: 2; stroke-linejoin: round; }
@@ -113,13 +108,7 @@ svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 0 7p
   54%, 62% { rotate: 0deg; }
   82%, 100% { rotate: 19deg; }
 }
-@keyframes apparition-rebuild {
-  0%, 48% { opacity: 0; scale: .7; }
-  59%, 81% { opacity: .9; scale: 1; }
-  100% { opacity: 0; scale: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .animated, .animated .arm, .animated .reconstruction { animation: none; }
-  .animated .reconstruction { opacity: .9; }
+  .animated, .animated .arm { animation: none; }
 }
 </style>

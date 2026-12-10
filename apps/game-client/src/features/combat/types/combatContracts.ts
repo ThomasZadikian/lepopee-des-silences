@@ -323,6 +323,8 @@ export type TacticalImpactDto = {
 export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
   | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic' | 'spin' | 'spin-hit' | 'spin-last' | 'quake' | 'back-jump' | 'summon';
 
+export type MinaDetonationDto = { targetId: string; kind: 'primary' | 'spread' | 'miniature' };
+
 export type TacticalCombatEventDto = {
   kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
   visual?: CombatMotion | null;
@@ -340,6 +342,8 @@ export type TacticalCombatEventDto = {
   sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
   /** Actual ground impact, including empty ranks with no damage entries. */
   groundRanks?: SideCombatRank[] | null;
+  /** Confirmed detonations, not new or expired bomb markers. */
+  minaDetonations?: readonly MinaDetonationDto[] | null;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
   /** The protected ally whose follow-up mark was consumed by this reaction. */

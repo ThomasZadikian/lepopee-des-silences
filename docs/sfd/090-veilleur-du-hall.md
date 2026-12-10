@@ -9,10 +9,10 @@ le profil ne suffit pas à ouvrir un Hall normal.
 
 ## Départ et niveau
 
-À partir du niveau 2, le Veilleur reçoit une des trois branches. Minimum niveau 1 ;
-maximum min(7, niveau du héros + 1). Les héros de campagne restent au niveau 1 tant
-qu’ils n’ont pas de source de talents persistante ; les rangs supérieurs sont
-vérifiables avec des données de test, pas en important la progression de l’atelier.
+À partir du niveau 2, le Veilleur reçoit une des trois branches. En traversée
+classique, son niveau est tiré à un écart maximal d’un niveau du membre de
+l’équipe ayant le plus de talents équipés, entre les niveaux 1 et 7. Cette règle
+n’utilise pas les talents configurés dans l’atelier.
 La rareté suit le tirage commun par salle (SFD-070). Le Veilleur peut faire
 partie d’un groupe où un autre adversaire reçoit la rareté la plus élevée.
 Rareté et talents s’additionnent sur les caractéristiques de base.

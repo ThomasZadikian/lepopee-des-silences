@@ -15,6 +15,7 @@ import type {
 } from '../combat/types/combatContracts';
 import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
 import { presentationDuration } from './battleEntrance';
+import { talentStageLead } from './talentStageEffects';
 import { actionDuration, castLeadMs, entranceDuration, motionContactMs, motionDuration } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
@@ -773,6 +774,101 @@ describe('adaptateur du combat de profil en jeu', () => {
     ]);
     expect(ui.journal.value.filter(row => row.action === 'Compassion')).toHaveLength(1);
     expect(ui.battle.value.fighters.filter(fighter => fighter.side === 'ally').map(f => f.hp)).toEqual([8, 6]);
+  });
+
+  it.each([
+    ['skill.mane.judgement', 'judgement', true],
+    ['skill.mina.the-world', 'the-world', true],
+    ['skill.mane.judgement', 'judgement', false],
+  ] as const)('starts %s at the caster before resolving feedback (motion: %s)', async (key, kind, animate) => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 7);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: key, targetId: 'ally1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 3, defeated: false, missed: false }] }),
+    ]));
+    const store = useTacticalCombatStore();
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => animate))!;
+    await ui.apply('skill:strike', 'e1');
+    const cue = { kind, anchorId: 'ally1' };
+    expect(ui.talentStageCues.value).toMatchObject([cue]);
+    const lead = animate ? talentStageLead(cue) : castLeadMs;
+    await vi.advanceTimersByTimeAsync(lead - 1);
+    expect(ui.impactFeedback.value).toBeNull();
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.impactFeedback.value?.targets).toHaveLength(1);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(7);
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(ui.talentStageCues.value).toEqual([]);
+  });
+
+  it.each(['primary', 'spread', 'miniature'] as const)('shows a %s explosion on the authoritative target only at its impact', async variant => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    after.enemies[1] = unit('e2', 'Enemy', 'back', 1, 7);
+    const explosion = event({
+      kind: variant === 'miniature' ? 'Skill' : 'Tick',
+      automatic: true,
+      actorId: 'e1', targetId: 'ally1',
+      minaDetonations: [{ targetId: 'e2', kind: variant }, { targetId: 'e2', kind: variant }],
+      impacts: [{ combatantId: 'e2', vitalityDelta: 3, defeated: false, missed: false }],
+    });
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [explosion]));
+    const store = useTacticalCombatStore();
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    if (variant === 'miniature') {
+      expect(ui.talentStageCues.value).toEqual([]);
+      expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e2')?.hp).toBe(10);
+      await vi.advanceTimersByTimeAsync(castLeadMs);
+    }
+    expect(ui.talentStageCues.value).toMatchObject([{ kind: 'bomb', anchorId: 'e2', variant }]);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e2')?.hp).toBe(7);
+    expect(ui.impactFeedback.value?.targets).toHaveLength(1);
+    store.setCombat({ ...after, id: 'next' });
+    await nextTick();
+    expect(ui.talentStageCues.value).toEqual([]);
+  });
+
+  it.each([true, false])('builds a restoration frame only after immobilization (%s)', async success => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'skill.mina.restoration', targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 0, defeated: false, missed: !success,
+          ...(success && { appliedEffects: [{ key: 'mina.diamond.immobile', name: 'Immobilisé', kind: 'StatModifier' }] }) }] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.talentStageCues.value).toEqual([]);
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.talentStageCues.value).toMatchObject(success ? [{ kind: 'restoration', anchorId: 'e1' }] : []);
+  });
+
+  it('does not make a newly applied bomb or the periodic miniature trace explode', async () => {
+    vi.useFakeTimers();
+    const before = state();
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(before, [
+      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 0, defeated: false, missed: false,
+          appliedEffects: [{ key: 'mina.bomb', name: 'Bombe de Killer Queen', kind: 'DamageOverTime' }] }] }),
+      event({ kind: 'Tick', actorId: 'e1', skillKey: null, targetId: 'e1',
+        impacts: [{ combatantId: 'e1', vitalityDelta: 1, defeated: false, missed: false,
+          periodicEffect: { name: 'Trace du Stand Proud miniature', sourceIds: ['ally1'] } }] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.talentStageCues.value).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1560);
+    expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
+    expect(ui.talentStageCues.value).toEqual([]);
   });
 
   it('replays the capacity increase and expiry of Dernier rempart without losing the HP delta', () => {

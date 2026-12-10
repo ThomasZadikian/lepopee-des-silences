@@ -137,8 +137,12 @@ public sealed class CampaignEnemyTalentTests
         replay.Should().BeEquivalentTo(draft);
     }
 
-    [Fact]
-    public async Task RebuiltHallUsesTheThreeCampaignKitsAndKeepsTheWatcherAccompanied()
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(4, 3, 5)]
+    [InlineData(7, 6, 7)]
+    public async Task RebuiltHallUsesTheThreeCampaignKitsAndKeepsTheWatcherAccompanied(
+        int heroLevel, int minimumEnemyLevel, int maximumEnemyLevel)
     {
         const string hall = "room.halldentree";
         var plateau = DeveloperPlateauTraining.CampaignProfile();
@@ -165,6 +169,7 @@ public sealed class CampaignEnemyTalentTests
             new CombatRiskProfileResolver(), new CampaignEnemyProfiles(recipes));
         var seen = new HashSet<string>();
         var sizes = new HashSet<int>();
+        var levels = new HashSet<int>();
         for (var index = 1; index <= 64; index++)
         {
             var node = new Guid(index, 0, 0, new byte[8]);
@@ -172,7 +177,7 @@ public sealed class CampaignEnemyTalentTests
                 Guid.Parse("10000000-0000-0000-0000-000000000002"), node, "Threshold", 1, 1, "Combat", 1,
                 PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
                     IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())],
-                RoomKey: hall, InfiniteWayEncounterSeed: "hall-campaign", HeroLevel: 1, CompletedRooms: 1);
+                RoomKey: hall, InfiniteWayEncounterSeed: "hall-campaign", HeroLevel: heroLevel, CompletedRooms: 1);
             var draft = await generator.GenerateAsync(context);
             draft.CompletedRooms.Should().Be(1);
             draft.Enemies.Count.Should().BeInRange(1, 3);
@@ -189,9 +194,17 @@ public sealed class CampaignEnemyTalentTests
                 build.MaxVitality.Should().Be(recipe.MaxVitality);
                 build.StartingGuard.Should().Be(recipe.StartingGuard);
                 build.Talents.InitialRank.Should().Be(recipe.InitialRank);
-                build.Talents.Progression.Level.Should().BeInRange(1, 2);
+                var progression = build.Talents.Progression;
+                progression.Level.Should().BeInRange(minimumEnemyLevel, maximumEnemyLevel);
+                progression.StatBonusPercent.Should().Be(10 * (progression.Level - 1));
+                levels.Add(progression.Level);
             }
+
+            var untrained = await generator.GenerateAsync(context with { HeroLevel = 1 });
+            draft.Enemies.Select(enemy => (enemy.EnemyKey, enemy.Rarity)).Should()
+                .Equal(untrained.Enemies.Select(enemy => (enemy.EnemyKey, enemy.Rarity)));
         }
+        levels.Should().BeEquivalentTo(Enumerable.Range(minimumEnemyLevel, maximumEnemyLevel - minimumEnemyLevel + 1));
         seen.Should().BeEquivalentTo(recipes.Select(recipe => recipe.EnemyKey));
         sizes.Should().BeEquivalentTo(new[] { 1, 2, 3 });
     }

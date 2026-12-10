@@ -20,6 +20,8 @@ import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescri
 import { actionDuration, castLeadMs, motionDuration, motionContactMs } from './poses';
 import { entranceHighlight, presentationDuration } from './battleEntrance';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
+import { castTalentEffect, impactTalentEffects, talentStageDuration, talentStageImpactHold,
+  talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 export const basicAttackKey = 'action.basic.attack';
 const basicAttackDetail = 'Attaque physique gratuite. Les dégâts bruts suivent l’Attaque actuelle ; la garde et les protections du combat peuvent les absorber ou les détourner.';
@@ -535,6 +537,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const replayedSeals = shallowRef<Seals | null>(null);
   const sentinelFracture = shallowRef<{ id: number; ranks: SideCombatRank[] } | null>(null);
   let fractureId = 0;
+  const talentStageCues = shallowRef<TalentStageCue[]>([]);
+  let talentStageId = 0;
   const enemyPreview = shallowRef<Announcement | null>(null);
   const summonCue = shallowRef<string | null>(null);
   const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
@@ -577,6 +581,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     entranceStartedAt.value = null;
     presenting.value = false;
     replayedSeals.value = sentinelFracture.value = null;
+    talentStageCues.value = [];
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
@@ -647,11 +652,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : isRiposte && interposed?.protectorId === actor.id ? interposed : undefined;
         interposed = undefined;
         const impacts = describeImpacts(event);
+        const talentCast = castTalentEffect(event);
+        const talentImpacts = impactTalentEffects(event);
         if (event.counterGuardExpired)
           record(journalEvent({ ...event, impacts: [] }, previous.fighters, ''));
         // Full-health regeneration and expiry still update the badge, but are
         // not an attack beat or a separate zero-impact line in the journal.
-        if (event.kind === 'Tick' && !impacts.length) {
+        if (event.kind === 'Tick' && !impacts.length && !talentImpacts.length) {
           replay.value = settleEvent(previous, event, batch.after);
           continue;
         }
@@ -675,12 +682,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : standProud === 'heal' || standProud === 'gold-heal' ? 'staff' : standProud === 'gold-strike' ? 'magic'
           : rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
         const animatedMotion = motionEnabled();
-        const leadMs = animatedMotion || rapid ? motionContactMs(motion) : castLeadMs;
+        const leadMs = talentCast && animatedMotion ? talentStageLead(talentCast)
+          : animatedMotion || rapid ? motionContactMs(motion) : castLeadMs;
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText,
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
+        };
+        const beginPose = () => {
+          last.value = poseCue.value = played;
+          if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
         if (event.spawnedId) {
           const summoner = actor.figure === 'grand-mannequin' ? 'Le mannequin' : actor.name;
@@ -725,13 +737,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(enemyLockedMs);
           if (cancelled) return;
           cue('cast', selectedIndex, intendedTargetId);
-          if (event.kind !== 'Move') last.value = poseCue.value = played;
+          if (event.kind !== 'Move') beginPose();
           await wait(leadMs);
           if (cancelled) return;
         } else if (event.kind === 'Ally') {
           supportCue.value = { targetId: target, name: label };
         } else if (event.kind === 'Skill' || event.kind === 'Item') {
-          last.value = poseCue.value = played;
+          beginPose();
           await wait(leadMs);
           if (cancelled) return;
         }
@@ -745,6 +757,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         last.value = played;
         replay.value = settleEvent(replay.value, event, batch.after,
           event.spawnedId ? batch.events.slice(index + 1) : []);
+        if (talentImpacts.length)
+          talentStageCues.value = [...talentStageCues.value, ...talentImpacts.map(effect => ({ ...effect, id: ++talentStageId }))];
         if (event.kind === 'Move' && event.visual === 'back-jump') poseCue.value = played;
         const groundRelease = event.skillKey === 'skill.hall.sentinel.seal.release'
           || event.skillKey === 'skill.hall.sentinel.gate.release';
@@ -772,7 +786,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : event.visual === 'back-jump' && animatedMotion ? motionDuration(motion)
           : event.kind === 'Ally' || event.spawnedId ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
-        const visualDwellMs = sentinelFracture.value ? Math.max(640, dwellMs) : dwellMs;
+        const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? 640 : 0,
+          talentCast ? animatedMotion ? talentStageDuration(talentCast) - leadMs : 420 : 0,
+          ...talentImpacts.map(effect => talentStageImpactHold(effect, animatedMotion)));
         if (visualDwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
           await nextTick();
@@ -781,6 +797,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = supportCue.value = summonCue.value = sentinelFracture.value = null;
+        talentStageCues.value = [];
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
@@ -847,6 +864,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, entranceStartedAt, presenting, skipPresentation, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
+  return { battle, commands, busy, talentStageCues, entranceStartedAt, presenting, skipPresentation, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
     enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

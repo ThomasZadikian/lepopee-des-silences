@@ -51,7 +51,11 @@ public sealed class CampaignEnemyProfiles
         var band = unrated ? null : profile.Bands.SingleOrDefault(b => risk >= b.MinRisk && risk <= b.MaxRisk);
         var min = band?.MinLevel ?? 1;
         var profileMax = unrated && profile.Branches.Length > 0 ? 7 : band?.MaxLevel ?? 1;
-        var max = Math.Min(profileMax, heroLevel.HasValue ? Math.Clamp(heroLevel.Value, 1, 6) + 1 : 7);
+        var referenceLevel = Math.Clamp(heroLevel ?? 7, 1, 7);
+        var max = Math.Min(profileMax, referenceLevel + 1);
+        // Keep unrated campaign enemies near the party, without changing rated profiles or fixed innate-only builds.
+        if (unrated && heroLevel.HasValue)
+            min = Math.Max(min, referenceLevel - 1);
         min = Math.Min(min, max);
         Span<byte> rollInput = stackalloc byte[68];
         runId.TryWriteBytes(rollInput);

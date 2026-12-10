@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using TacticalFight = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
@@ -161,6 +162,16 @@ public static class TacticalImpactRecorder
     private static string? ResolveCaster(TacticalFight combat, Guid id) =>
         combat.Allies.Concat(combat.Enemies).FirstOrDefault(candidate => candidate.Id.Value == id)?.DisplayName;
 
+    public static IReadOnlyList<MinaDetonationDto>? ActionDetonations(IReadOnlyCollection<CombatLogEntryDto> entries)
+    {
+        var detonations = entries.Where(entry => entry.Type == CombatSkillEffectResolver.MinaMiniatureExplosionLog)
+            .SelectMany(entry => entry.TargetIds)
+            .Distinct()
+            .Select(targetId => new MinaDetonationDto(targetId, "miniature"))
+            .ToArray();
+        return detonations.Length == 0 ? null : detonations;
+    }
+
     /// <summary>One event per activation, including combatants auto-skipped during a handoff.</summary>
     public static IReadOnlyList<TacticalCombatEventDto> BuildTickEvents(TacticalFight combat)
     {
@@ -214,9 +225,20 @@ public static class TacticalImpactRecorder
                 }
             }
 
-            if (impacts.Length > 0 || activation.CounterGuardExpired)
+            var detonations = activation.Ticks.Where(tick => !tick.Expired)
+                .Select(tick => tick.EffectKey == MinaCombatKit.PrimaryBomb ? "primary"
+                    : tick.EffectKey.StartsWith(MinaCombatKit.SpreadBombPrefix, StringComparison.Ordinal) ? "spread" : null)
+                .OfType<string>()
+                .Distinct()
+                .Select(kind => new MinaDetonationDto(activation.CombatantId, kind))
+                .ToArray();
+            if (impacts.Length > 0 || activation.CounterGuardExpired || detonations.Length > 0)
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts)
-                    with { CounterGuardExpired = activation.CounterGuardExpired });
+                    with
+                    {
+                        CounterGuardExpired = activation.CounterGuardExpired,
+                        MinaDetonations = detonations.Length == 0 ? null : detonations,
+                    });
             if (combat.TakeActivationDelayedRiposte(activation) is { } enemyId
                 && combat.Enemies.FirstOrDefault(enemy => enemy.Id.Value == enemyId) is { } attacker
                 && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker, activation.CombatantId) is { } riposte)

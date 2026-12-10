@@ -13,6 +13,7 @@ import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import StandProudApparition from './StandProudApparition.vue';
+import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
 import { entranceHighlight } from './battleEntrance';
@@ -258,6 +259,11 @@ const standProud = computed(() => {
   if (!source || !target) return;
   return { source, target, variant: cue.standProud, duration: motionDuration(cue.motion) };
 });
+const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
+  // A reconstruction tracks the actual target through a forced formation change.
+  const point = fallback.value[cue.anchorId];
+  return point ? [{ cue, point }] : [];
+}));
 const interposeTrace = computed(() => {
   const cue = livePose.value;
   if (!cue?.interpose || cue.motion === 'riposte') return;
@@ -821,6 +827,7 @@ onBeforeUnmount(() => {
         v-bind="interposeTrace" :animated="motionEnabled" />
       <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
+      <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">

@@ -12,6 +12,7 @@ public static class MinaCombatKit
     public const string GoldExperience = "skill.mina.gold-experience";
 
     public const string PrimaryBomb = "mina.bomb";
+    public const string SpreadBombPrefix = "mina.bomb.spread.";
     public const string MiniatureMark = "mina.miniature";
     public const string MiniatureTrace = "mina.miniature.trace";
     public const string WorldSlow = "mina.world.slow";

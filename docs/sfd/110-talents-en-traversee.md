@@ -18,6 +18,13 @@ Valeurs de départ retenues là où aucune valeur n’était fournie : Compassio
 
 Valeurs de départ retenues : Stand Proud miniature coûte 16 mana, recharge 3 tours. Les bombes se propagent sur le même rang et les rangs adjacents. Ralentissement initial de The World : 2 tours ; le cumul ne prolonge pas l’étourdissement. Restauration a une puissance de 24 et une recharge de 3 tours ; l’immobilisation interdit le déplacement volontaire, pas les actions. Gold expérience coûte 25 mana et se recharge en 4 tours ; sa version offensive prélève 2 % des PV max par tour, et les effets normaux se cumulent jusqu’à la fin du combat.
 
+## Effets visuels des techniques
+
+- **Killer Queen** : le serveur annonce les détonations réelles sur les cibles concernées, y compris les bombes propagées et Stand Proud miniature. La pose d’une bombe et les dégâts périodiques de la trace ne déclenchent pas une nouvelle explosion.
+- **Jugement** : une onde verte part de Mané et traverse l’arène. Les soins et dégâts restent ceux confirmés par le moteur.
+- **The World** : la distorsion de l’arène signale l’arrêt du temps, sans modifier sa durée.
+- **Restauration** : les fragments reconstruisent un objet autour de la cible lorsque l’immobilisation s’applique. Le familier reste une apparition visuelle, pas un combattant.
+
 ## Sources
 
 - [Validation et descriptifs du Carnet](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/HeroTalentTrees.cs)

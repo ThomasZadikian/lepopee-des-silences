@@ -217,7 +217,10 @@ public sealed class UseTacticalSkillCommandHandler
                     skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
                     mirrorImpacts,
                     allyRedirects: mirrorResolution.AllyRedirects,
-                    visual: TacticalActionVisual.ForSkill(skill)));
+                    visual: TacticalActionVisual.ForSkill(skill)) with
+                {
+                    MinaDetonations = TacticalImpactRecorder.ActionDetonations(mirrorResolution.LogEntries),
+                });
                 if (mirrorResolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
             }
         }

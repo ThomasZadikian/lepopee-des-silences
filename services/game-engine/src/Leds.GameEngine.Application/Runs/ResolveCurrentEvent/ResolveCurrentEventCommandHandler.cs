@@ -417,6 +417,13 @@ public sealed class ResolveCurrentEventCommandHandler
             _ => (int)generatedRiskTier
         };
 
+        // Scale the encounter from the active run's equipped talent loadouts, not account progression.
+        var highestTalentLevel = campaign && run.PlayerSnapshot is { } party
+            ? party.Characters.Take(Run.MaxPartySize)
+                .Select(character => 1 + character.TalentKeys.Count)
+                .DefaultIfEmpty(1).Max()
+            : 1;
+
         var draftContext = new CombatEncounterDraftContext(
             RunId: run.Id.Value,
             RoomId: room.Id.Value,
@@ -434,6 +441,7 @@ public sealed class ResolveCurrentEventCommandHandler
             RoomKey: room.CatalogBinding?.Key,
             InfiniteWayEncounterSeed: run.Mode == RunMode.Normal
                 && encounterType == nameof(NodeEventType.Combat) ? run.Seed : null,
+            HeroLevel: highestTalentLevel,
             CompletedRooms: run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0);
 
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);

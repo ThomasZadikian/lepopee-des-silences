@@ -15,6 +15,7 @@ using Leds.GameEngine.Application.Events.ResolveNodeEvent;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
@@ -265,10 +266,13 @@ public sealed class ResolveCurrentEventCommandHandlerTests
     }
 
     [Theory]
-    [InlineData(false, RunMode.Normal)]
-    [InlineData(true, RunMode.Normal)]
-    [InlineData(true, RunMode.DeveloperSandbox)]
-    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(bool hasCatalogBinding, RunMode mode)
+    [InlineData(false, RunMode.Normal, 0, 1)]
+    [InlineData(true, RunMode.Normal, 0, 1)]
+    [InlineData(true, RunMode.Normal, 3, 4)]
+    [InlineData(true, RunMode.Normal, 6, 7)]
+    [InlineData(true, RunMode.DeveloperSandbox, 6, 1)]
+    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(
+        bool hasCatalogBinding, RunMode mode, int companionTalentPoints, int expectedReferenceLevel)
     {
         Run run;
         MapNode selectedNode;
@@ -290,6 +294,20 @@ public sealed class ResolveCurrentEventCommandHandlerTests
             selectedNode = run.CurrentRoom.AvailableNodes.First();
             TestGameEngineFactory.EnterNode(run, selectedNode);
         }
+
+        var stats = RunCharacterStatSnapshot.Create(100, 12, 7, 0, 10, 10, 0, 50, 0);
+        RunCharacterSnapshot Member(string key, string name) =>
+            RunCharacterSnapshot.Create(Guid.NewGuid(), key, name, stats, [], emotionalRegisterCode: "Neutral");
+        var porteur = Member("character.player.self", "Le Porteur");
+        var mina = Member("character.mina", "Mina");
+        var thomas = Member("character.thomas", "Thomas");
+        var mane = Member("character.mane", "Mané");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur",
+            [porteur, mina, thomas, mane], DateTimeOffset.UtcNow));
+        var tree = HeroTalentTrees.For(mane.DefinitionKey)!;
+        var keys = tree.Branches[0].Talents.Take(companionTalentPoints).Select(node => node.Key);
+        mane.ReplaceTalentKeys(tree.ValidateSelection(
+            (companionTalentPoints == 6 ? keys.Append(tree.Capstone.Key) : keys).ToArray()));
 
         var repository = new Mock<IRunRepository>();
         repository
@@ -380,6 +398,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         draftGenerator.Verify(generator => generator.GenerateAsync(
             It.Is<CombatEncounterDraftContext>(context => context.RoomKey == expectedRoomKey
                 && context.InfiniteWayEncounterSeed == expectedSeed
+                && context.HeroLevel == expectedReferenceLevel
                 && context.NodeId == selectedNode.Id.Value),
             It.IsAny<CancellationToken>()), Times.Once);
     }

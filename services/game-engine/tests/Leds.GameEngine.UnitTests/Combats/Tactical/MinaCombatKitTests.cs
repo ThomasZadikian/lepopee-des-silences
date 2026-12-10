@@ -1,4 +1,7 @@
+using System.Text.Json;
 using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
@@ -60,6 +63,7 @@ public sealed class MinaCombatKitTests
         for (var turn = 0; turn < 30 && enemy.CurrentVitality == enemy.MaxVitality; turn++)
             battle.AdvanceToNextCombatant();
         enemy.CurrentVitality.Should().Be(enemy.MaxVitality - 20);
+        AssertDetonation(TacticalImpactRecorder.BuildTickEvents(battle), enemy.Id.Value, "primary");
         var spread = other.StatusEffects.Single(effect => effect.Key.StartsWith("mina.bomb.spread.", StringComparison.Ordinal));
         spread.TickInterval.Should().Be(2 * CombatTime.TicksPerTurn);
         spread.Magnitude.Should().Be(5);
@@ -67,7 +71,19 @@ public sealed class MinaCombatKitTests
         for (var turn = 0; turn < 30 && other.CurrentVitality == other.MaxVitality; turn++)
             battle.AdvanceToNextCombatant();
         other.CurrentVitality.Should().Be(other.MaxVitality - 5);
+        AssertDetonation(TacticalImpactRecorder.BuildTickEvents(battle), other.Id.Value, "spread");
         enemy.StatusEffects.Should().NotContain(effect => effect.Key.StartsWith("mina.bomb.spread.", StringComparison.Ordinal));
+    }
+
+    private static void AssertDetonation(
+        IReadOnlyList<TacticalCombatEventDto> events, Guid target, string kind)
+    {
+        var payload = JsonSerializer.SerializeToElement(events, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var cues = payload.EnumerateArray().Where(e => e.TryGetProperty("minaDetonations", out _))
+            .SelectMany(e => e.GetProperty("minaDetonations").EnumerateArray()).ToArray();
+        cues.Should().ContainSingle();
+        cues[0].GetProperty("targetId").GetGuid().Should().Be(target);
+        cues[0].GetProperty("kind").GetString().Should().Be(kind);
     }
 
     [Fact]
@@ -75,16 +91,33 @@ public sealed class MinaCombatKitTests
     {
         var (battle, mina, ally, enemy, _) = Fight("killer-queen", 5);
         var resolver = new CombatSkillEffectResolver();
-        resolver.Resolve(battle, mina, Skill(mina, MinaCombatKit.Miniature), [enemy]);
+        var placement = resolver.Resolve(battle, mina, Skill(mina, MinaCombatKit.Miniature), [enemy]);
+        TacticalImpactRecorder.ActionDetonations(placement.LogEntries).Should().BeNull();
         var oldEnemy = enemy.CurrentVitality;
         var oldMina = mina.CurrentVitality;
         var oldAlly = ally.CurrentVitality;
-        resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally, mina]);
+        var reaction = resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally, mina]);
+        TacticalImpactRecorder.ActionDetonations(reaction.LogEntries).Should().Equal(
+            new MinaDetonationDto(enemy.Id.Value, "miniature"));
         (oldEnemy - enemy.CurrentVitality).Should().Be(mina.EffectiveAttackPower);
         (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(enemy.EffectiveAttackPower, 75));
         (oldAlly - ally.CurrentVitality).Should().Be(enemy.EffectiveAttackPower);
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureMark).Should().BeNull();
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureTrace)!.TickInterval.Should().Be(3 * CombatTime.TicksPerTurn);
+    }
+
+    [Fact]
+    public void PeriodicMiniatureTraceDoesNotReplayTheDetonation()
+    {
+        var (battle, mina, _, enemy, _) = Fight("killer-queen", 5);
+        MinaCombatKit.ApplyStatus(battle, enemy, mina, MinaCombatKit.MiniatureTrace, "Trace du Stand Proud miniature",
+            5, kind: StatusEffectKind.DamageOverTime, tickEveryTurns: 3);
+        for (var turn = 0; turn < 30 && enemy.CurrentVitality == enemy.MaxVitality; turn++)
+            battle.AdvanceToNextCombatant();
+
+        enemy.CurrentVitality.Should().Be(enemy.MaxVitality - 5);
+        TacticalImpactRecorder.BuildTickEvents(battle).Should().ContainSingle()
+            .Which.MinaDetonations.Should().BeNull();
     }
 
     [Fact]
