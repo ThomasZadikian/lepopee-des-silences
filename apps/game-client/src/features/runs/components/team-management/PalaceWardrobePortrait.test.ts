@@ -8,6 +8,7 @@ describe('Portraits fixes du Palais', () => {
     ['character.player.self', 'porteur'],
     ['character.mina', 'mina'],
     ['character.thomas', 'thomas'],
+    ['character.mane', 'mane'],
   ])('shows the character’s own portrait in the Carnet for %s', (definitionKey, name) => {
     const view = mount(PalaceWardrobePortrait, { props: { definitionKey, bust: true } });
     expect(view.get('img').attributes('src')).toContain(name);
@@ -16,16 +17,16 @@ describe('Portraits fixes du Palais', () => {
     view.unmount();
   });
 
-  it('uses the full outfit in the Vestiaire and the face for compact tiles', async () => {
-    const view = mount(PalaceWardrobePortrait, { props: { definitionKey: 'character.mina' } });
-    expect(view.get('img').attributes('src')).toContain('mina-figure');
+  it.each(['mina', 'mane'])('uses the full outfit in the Vestiaire and the face for compact tiles (%s)', async (key) => {
+    const view = mount(PalaceWardrobePortrait, { props: { definitionKey: 'character.' + key } });
+    expect(view.get('img').attributes('src')).toContain(key + '-figure');
     await view.setProps({ compact: true });
-    expect(view.get('img').attributes('src')).toContain('mina-face');
+    expect(view.get('img').attributes('src')).toContain(key + '-face');
     view.unmount();
   });
 
-  it('keeps the existing rendering for Mané and falls back on a failed illustration', async () => {
-    const view = mount(PalaceWardrobePortrait, { props: { definitionKey: 'character.mane', compact: true } });
+  it('keeps the existing rendering for an unillustrated ally and falls back on a failed illustration', async () => {
+    const view = mount(PalaceWardrobePortrait, { props: { definitionKey: 'character.elise', compact: true } });
     expect(view.find('img').exists()).toBe(false);
     expect(view.find('svg').exists()).toBe(true);
     await view.setProps({ definitionKey: 'character.thomas' });

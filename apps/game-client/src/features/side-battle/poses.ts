@@ -134,10 +134,13 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
       'main sur le folio', 'folio carré de Thomas', 'tranche ivoire du folio', 'diagonale de laiton du folio', 'coins laiton du folio', 'fermoir du folio'] },
   },
   'mane-canon': {
-    front: { pivot: [.22, .76], parts: ['botte avant de Mané'] },
-    rear: { pivot: [-.13, .72], parts: ['botte arrière de Mané'] },
-    cloth: { pivot: [.11, 1.57], parts: ['écharpe de Mané'] },
-    gesture: { pivot: [.28, 1.47], parts: ['manche tendue', 'paume ouverte'] },
+    front: { pivot: [.22, .76], parts: ['jambe avant de Mané', 'botte avant de Mané', 'cuir des bottes de Mané'] },
+    rear: { pivot: [-.13, .72], parts: ['jambe arrière de Mané', 'botte arrière de Mané'] },
+    cloth: { pivot: [-.19, 1.13], parts: ['pan grenat de la Garde du lien', 'pli grenat de Mané', 'pan ivoire de Mané'] },
+    gesture: { pivot: [-.085, 1.47], parts: ['manche ivoire de la Garde du lien', 'roulé de manche de Mané', 'avant-bras de Mané',
+      'hampe courte du sceptre de Mané', 'virole du sceptre de Mané', 'main sur le sceptre de Mané',
+      'jonction de laiton du sceptre de Mané', 'anneau ovale du sceptre de Mané', 'suspente du jade de Mané',
+      'jade du sceptre de Mané', 'facette claire du jade de Mané', 'pointe laiton du sceptre de Mané'] },
   },
   mina: {
     gesture: { pivot: [.24, .81], parts: ['petit bras', 'peluche serrée', 'tête de la peluche', 'oreille de peluche'] },

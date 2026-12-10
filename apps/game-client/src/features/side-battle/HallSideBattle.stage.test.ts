@@ -192,17 +192,18 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('places procedural initiative portraits, the journal and the folded utility menu in separate regions', async () => {
+  it('places initiative portraits, the journal and the folded utility menu in separate regions', async () => {
     const { view, battle } = sceneFixture();
     const rail = view.get('[aria-label="Ordre des tours"]');
     expect(rail.findAll('li')).toHaveLength(7);
-    expect(rail.get('[aria-current="step"] svg path').exists()).toBe(true);
+    expect(rail.get('[aria-current="step"] img').attributes('src')).toContain('porteur-face');
     expect(rail.get('[aria-current="step"]').text()).toContain('Le Pèlerin');
     battle.value = { ...battle.value, cursor: 1, fighters: battle.value.fighters.map(fighter =>
       fighter.id === 'pilgrim' ? { ...fighter, hp: 0 } : fighter) };
     await flushPromises();
     expect(rail.findAll('li')).toHaveLength(6);
     expect(rail.get('[aria-current="step"]').text()).toContain('La Sentinelle');
+    expect(rail.get('[aria-current="step"] svg path').exists()).toBe(true);
     expect(view.get('.hud .battle-journal').exists()).toBe(true);
     expect(view.text()).not.toContain('Combat de profil');
     const toggle = view.get('.top button[aria-controls]');

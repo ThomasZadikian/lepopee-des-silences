@@ -89,6 +89,21 @@ describe('habillages procéduraux des combats du Hall', () => {
     expect(scale * head).toBeCloseTo(1.3, 1);
   });
 
+  it('keeps the Mané 02 silhouette and articulated sceptre on the existing combat profile', () => {
+    const id = battleFigureFor('character.mane', 'ally');
+    expect(id).toBe('mane-canon');
+    const { layers } = profileDesigns[id]!;
+    expect(layers.map(layer => layer.name)).toEqual(expect.arrayContaining([
+      'couronne de tresses de Mané', 'visage brun de Mané', 'créole de la Garde du lien', 'tunique baie de la Garde du lien',
+      'écharpe ivoire de la Garde du lien', 'anneau ovale du sceptre de Mané', 'jade du sceptre de Mané',
+    ]));
+    expect(reliefRig[id]?.gesture?.parts).toEqual(expect.arrayContaining([
+      'main sur le sceptre de Mané', 'anneau ovale du sceptre de Mané', 'jade du sceptre de Mané',
+    ]));
+    expect(reliefRig[id]?.cloth?.parts).toContain('pan ivoire de Mané');
+    expect(battleFigureMetrics(id, 'ally')).toEqual({ scale: .52, head: 2.10, width: 2.02 });
+  });
+
   it('builds the distinctive visual landmarks of the new Hall residents', () => {
     const hall = {
       majordome: ['haut-de-forme', 'monocle', 'veston de cérémonie', 'bâton de service'],
