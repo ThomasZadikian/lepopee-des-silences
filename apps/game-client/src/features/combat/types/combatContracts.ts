@@ -335,7 +335,7 @@ export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'gre
 export type MinaDetonationDto = { targetId: string; kind: 'primary' | 'spread' | 'miniature' };
 
 export type TacticalCombatEventDto = {
-  kind: 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
+  kind: 'Turn' | 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
   visual?: CombatMotion | null;
   actorId: string;
   actorName: string;

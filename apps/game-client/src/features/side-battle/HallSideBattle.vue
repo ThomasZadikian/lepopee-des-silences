@@ -9,6 +9,7 @@ import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
+import BattleTurnCard from './BattleTurnCard.vue';
 import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
@@ -25,7 +26,7 @@ import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeT
 import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
-import { useLiveSideBattle, type LiveCommand } from './liveBattle';
+import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
@@ -94,9 +95,15 @@ if (typeof window !== 'undefined') {
     else if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) motionOverride.value = false;
   } catch { /* local storage can be disabled */ }
 }
-const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
+const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true);
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
+const turnCard = computed(() => live.turnPresentation?.value ?? null);
+watch(turnCard, (next, previous) => {
+  if (next) closeControls();
+  else if (previous && !live.busy.value && actor.value?.side === 'ally') focusAction();
+  else if (previous) dialog.value?.focus();
+});
 const entering = computed(() => live.presenting?.value === true || live.entranceStartedAt.value !== null);
 const entranceEnemies = computed(() => entering.value
   ? battle.value.fighters.filter(unit => unit.side === 'enemy' && unit.hp > 0) : []);
@@ -637,6 +644,7 @@ function finish() {
   emit('finished', terminal);
 }
 function cancel() {
+  if (turnCard.value) { live.skipTurnPresentation(); return; }
   if (entering.value) { skipEntrance(); return; }
   if (inspectionId.value) { closeInspection(); return; }
   if (live.busy.value) return;
@@ -649,6 +657,10 @@ function cancel() {
   }
 }
 function keyboard(event: KeyboardEvent) {
+  if (turnCard.value) {
+    if (event.key === 'Escape') { event.preventDefault(); live.skipTurnPresentation(); }
+    return;
+  }
   if (event.target instanceof HTMLSelectElement || (event.target instanceof Node && controlMenu.value?.contains(event.target))) return;
   if (event.key === 'Escape' && inspectionId.value) {
     event.preventDefault();
@@ -1023,7 +1035,10 @@ onBeforeUnmount(() => {
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
-    <header class="top">
+    <BattleTurnCard v-if="turnCard && !entering && !verdict" :key="turnCard.id" :fighter="turnCard"
+      :name="journalFighterName(battle.fighters, turnCard.id) ?? turnCard.name" :duration="turnPresentationMs" @skip="live.skipTurnPresentation()" />
+
+    <header class="top" :inert="!!turnCard || undefined">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
       <div v-if="!verdict" ref="controlMenu" class="battle-menu" @keydown.esc.stop.prevent="closeControls(true)">
         <button ref="controlToggle" class="battle-menu-toggle" type="button" :autofocus="!entering" :aria-controls="controlsId"
@@ -1043,7 +1058,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <section v-if="actor && !verdict && !entering" :key="actor.id" class="turn-deck" aria-label="Actions du combat">
+    <section v-if="actor && !verdict && !entering && !turnCard" :key="actor.id" class="turn-deck" aria-label="Actions du combat">
       <div ref="actionBar" class="turn-menu actions carnet-paper" data-menu-level="general"
         :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPositions[0]?.align === 'left',
           'menu-ancestor': actor.side === 'ally' && rootInactive }" :style="menuStyle(0)">
@@ -1148,7 +1163,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
-    <div class="hud">
+    <div class="hud" :inert="!!turnCard || undefined">
       <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
         <strong class="result" role="status">{{ live.koHandoff?.value
           ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>

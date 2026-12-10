@@ -43,6 +43,12 @@ public sealed class TacticalEnemyTurnDriverTests
 
         var result = driver.PlayWhileEnemyHasInitiative(combat);
 
+        result.Events.Where(e => e.Kind == TacticalCombatEventDto.TurnKind)
+            .Select(e => e.ActorId).Should().Equal(fast.Id.Value, dotted.Id.Value);
+        result.Events[0].Kind.Should().Be(TacticalCombatEventDto.TurnKind);
+        result.Events.Where(e => e.Kind == TacticalCombatEventDto.TurnKind)
+            .Should().OnlyContain(e => e.Impacts.Count == 0);
+
         var tick = result.Events.Should().ContainSingle(e => e.Kind == TacticalCombatEventDto.TickKind)
             .Which;
         tick.ActorId.Should().Be(dotted.Id.Value);

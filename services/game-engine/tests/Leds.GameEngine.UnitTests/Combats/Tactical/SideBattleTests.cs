@@ -317,7 +317,8 @@ public sealed partial class SideBattleTests
 
         var result = driver.PlayWhileEnemyHasInitiative(combat);
 
-        result.Events.Should().ContainSingle().Which.Rank.Should().Be("middle");
+        result.Events.Select(evt => evt.Kind).Should().Equal(TacticalCombatEventDto.TurnKind, TacticalCombatEventDto.MoveKind);
+        result.Events[1].Rank.Should().Be("middle");
         combat.RankOf(enemy).Should().Be(SideBattleRank.Middle);
         combat.ActiveCombatantId.Should().Be(hero.Id.Value);
         effects.VerifyNoOtherCalls();
@@ -339,7 +340,8 @@ public sealed partial class SideBattleTests
 
         var result = driver.PlayWhileEnemyHasInitiative(combat);
 
-        var action = result.Events.Should().ContainSingle().Which;
+        result.Events.Select(evt => evt.Kind).Should().Equal(TacticalCombatEventDto.TurnKind, TacticalCombatEventDto.SkillKind);
+        var action = result.Events[1];
         action.Kind.Should().Be(TacticalCombatEventDto.SkillKind);
         action.TargetId.Should().Be(guard.Id.Value);
         action.Options.Should().Equal([strike.DisplayName, TacticalBasicGuard.Name]);

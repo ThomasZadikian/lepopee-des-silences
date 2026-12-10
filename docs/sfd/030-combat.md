@@ -32,6 +32,11 @@ La **Vitesse effective** fixe l’ordre des tours à chaque round. À égalité,
 5. Hors ciblage, cliquer sur un ennemi analysé (ou déjà connu grâce au talent de Thomas) ouvre sa fiche dans l’arène, sans déclencher d’action. La fiche décrit les données d’instance disponibles, pas un niveau inventé. La rareté est celle de l’ennemi, pas un classement du nœud. Les cadres indiquent le niveau de talents calculé par le moteur, à part du rang. Un héros sans talents supplémentaires est niveau 1 ; un ennemi sans progression déclarée n’a pas de niveau affiché.
 6. Si la **Loi du Tapis Propre** est active, la première activation de chaque combattant ne peut pas être une attaque. **Attendre** suffit. Ne pas obliger le joueur à changer de rang pour contourner cette restriction et ne pas la présenter comme une erreur de portée.
 
+
+### Annonce de début de tour
+
+Après l’introduction du combat, chaque tour effectif peut ouvrir un carton « Tour de … » de deux secondes. Le décor s’assombrit ; les héros utilisent leur illustration en pied et les ennemis leur silhouette procédurale entière. Les commandes alliées restent fermées pendant l’annonce ; le choix et l’action de l’ennemi sont rejoués après celle-ci. Les réactions automatiques (ripostes, effets sur la durée, renforts) ne sont pas de nouveaux tours. Échap ou « Passer l’annonce » termine le carton en cours ; avec les animations désactivées, aucun carton ne retarde les actions.
+
 ## Rang et portée
 
 Les deux camps ont chacun les rangs Avant, Milieu et Arrière. Le rang est un état de jeu distinct de l’emplacement visuel réservé pour éviter les superpositions.

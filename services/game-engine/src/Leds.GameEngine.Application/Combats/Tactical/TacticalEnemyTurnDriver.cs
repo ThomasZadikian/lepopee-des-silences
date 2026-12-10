@@ -84,6 +84,10 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 throw new InvalidOperationException(
                     "Tactical enemy turns did not settle; aborting to avoid an endless loop.");
 
+            var actor = combat.Enemies.First(enemy => enemy.Id.Value == combat.ActiveCombatantId);
+            if (!actor.IsDefeated)
+                events.Add(TacticalCombatEventDto.Turn(actor.Id.Value, actor.DisplayName));
+
             if (combat.TrainingBoss is not null && _effectResolver is CombatSkillEffectResolver bossEffects)
                 bossEffects.ResolveTrainingBossPhases(combat, events, log);
             if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))

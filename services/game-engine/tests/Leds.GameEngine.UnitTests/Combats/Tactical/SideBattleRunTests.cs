@@ -118,6 +118,8 @@ public sealed partial class SideBattleTests
                 movement.PreviousRank.Should().Be("front");
                 movement.Rank.Should().Be("back");
             },
+            turn => turn.Should().Match<TacticalCombatEventDto>(
+                cue => cue.Kind == TacticalCombatEventDto.TurnKind && cue.ActorId == enemy.Id.Value),
             hit =>
             {
                 hit.ActorId.Should().Be(enemy.Id.Value);
@@ -285,6 +287,8 @@ public sealed partial class SideBattleTests
 
         result.Events.Should().SatisfyRespectively(
             movement => movement.Kind.Should().Be(TacticalCombatEventDto.MoveKind),
+            turn => turn.Should().Match<TacticalCombatEventDto>(
+                cue => cue.Kind == TacticalCombatEventDto.TurnKind && cue.ActorId == enemy.Id.Value),
             attack =>
             {
                 attack.ActorId.Should().Be(enemy.Id.Value);

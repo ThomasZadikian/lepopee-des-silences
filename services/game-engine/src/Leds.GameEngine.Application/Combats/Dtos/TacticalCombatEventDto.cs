@@ -108,11 +108,16 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<Guid>? ThreatenedTargetIds = null)
 {
+    public const string TurnKind = "Turn";
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
     public const string ItemKind = "Item";
     public const string TickKind = "Tick";
     public const string AllyKind = "Ally";
+
+    // A playback boundary, not a skill, impact or extra simulation step.
+    public static TacticalCombatEventDto Turn(Guid actorId, string actorName) =>
+        new(TurnKind, actorId, actorName, null, null, null, []);
 
     public static TacticalCombatEventDto Ally(Guid actorId, string actorName, string allyName, Guid targetId, Guid protectorId) =>
         new(AllyKind, actorId, actorName, null, allyName, targetId, [], AllyProtectorId: protectorId);

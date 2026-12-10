@@ -276,11 +276,14 @@ public sealed partial class SideBattleTests
         var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), []);
         var turn = driver.PlayWhileEnemyHasInitiative(combat);
 
-        turn.Events.Select(action => action.SkillKey).Should()
+        turn.Events[0].Kind.Should().Be(TacticalCombatEventDto.TurnKind);
+        turn.Events[0].ActorId.Should().Be(enemy.Id.Value);
+        var actions = turn.Events.Skip(1).ToArray();
+        actions.Select(action => action.SkillKey).Should()
             .Equal(attack.Key, TacticalCombat.CounterGuardRiposteKey);
-        turn.Events.Select(action => action.Visual).Should().Equal("claw", "riposte");
-        turn.Events[0].Impacts.Select(i => i.CombatantId).Should().Equal(porteur.Id.Value);
-        turn.Events[1].Impacts.Single().Defeated.Should().BeTrue();
+        actions.Select(action => action.Visual).Should().Equal("claw", "riposte");
+        actions[0].Impacts.Select(i => i.CombatantId).Should().Equal(porteur.Id.Value);
+        actions[1].Impacts.Single().Defeated.Should().BeTrue();
         combat.ActiveCombatantId.Should().Be(ally.Id.Value);
         combat.TurnStateOf(ally.Id.Value).HasActed.Should().BeFalse();
     }

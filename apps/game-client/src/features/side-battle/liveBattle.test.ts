@@ -74,6 +74,37 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it('holds input and enemy playback during their turn cards, but not for automatic reactions', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const initial = state();
+    const after = { ...state(), roundNumber: 2 };
+    const acted = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
+      event({ kind: 'Turn', skillName: null, targetId: null }),
+      event({ actorId: 'e2', automatic: true, skillName: 'Réaction' }),
+      event({ actorId: 'e1' }),
+    ]));
+    store.setCombat(initial);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
+    expect(ui.turnPresentation.value?.id).toBe('ally1');
+    await ui.apply('pass');
+    expect(acted).not.toHaveBeenCalled();
+    ui.skipTurnPresentation();
+    await ui.apply('pass');
+    await nextTick();
+    expect(ui.turnPresentation.value?.id).toBe('e1');
+    expect(ui.journal.value).toHaveLength(1); // player's pass only
+    expect(ui.enemyPreview.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(ui.turnPresentation.value?.id).toBe('e1');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.turnPresentation.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(ui.journal.value.map(entry => entry.action)).toContain('Réaction');
+    expect(ui.turnPresentation.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+  });
+
   it('offers the universal Attaque without a spell and follows only server-provided legal targets', async () => {
     const snapshot = state();
     const hero = snapshot.allies[0]!;

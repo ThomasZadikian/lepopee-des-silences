@@ -1,4 +1,4 @@
-import { computed, nextTick, shallowRef, watch } from 'vue';
+import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
 import {
   useTacticalCombatStore, type SidePlaybackBatch,
 } from '../combat/stores/useTacticalCombatStore';
@@ -550,14 +550,40 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
 
 const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
 
-export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean) {
+export const turnPresentationMs = 2000;
+
+export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false) {
   const store = useTacticalCombatStore();
   const replay = shallowRef<Snapshot | null>(null);
   const entranceStartedAt = shallowRef<number | null>(null);
   const presenting = shallowRef(false);
   let stopEntrance: (() => void) | undefined;
   const skipPresentation = () => stopEntrance?.();
-  watch(motionEnabled, enabled => { if (!enabled) entranceStartedAt.value = null; });
+  const turnPresentation = shallowRef<Fighter | null>(null);
+  let stopTurn: (() => void) | undefined;
+  let shownAllyTurn = '';
+  const skipTurnPresentation = () => stopTurn?.();
+  function presentTurn(actor: Fighter) {
+    if (!announceTurns || !motionEnabled() || actor.hp <= 0) return;
+    skipTurnPresentation();
+    turnPresentation.value = actor;
+    return new Promise<void>(resolve => {
+      const finish = () => {
+        globalThis.clearTimeout(timer);
+        stopTurn = undefined;
+        turnPresentation.value = null;
+        resolve();
+      };
+      const timer = globalThis.setTimeout(finish, turnPresentationMs);
+      stopTurn = finish;
+    });
+  }
+  onScopeDispose(skipTurnPresentation);
+  watch(motionEnabled, enabled => {
+    if (enabled) return;
+    entranceStartedAt.value = null;
+    skipTurnPresentation();
+  });
   type Seals = NonNullable<TacticalCombatRuntimeDto['sentinelSeals']>;
   const replayedSeals = shallowRef<Seals | null>(null);
   const sentinelFracture = shallowRef<{ id: number; ranks: SideCombatRank[] } | null>(null);
@@ -579,7 +605,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     journal.value = [...journal.value, { ...entry, id: ++journalId }];
   }
   const live = computed(() => runId() ? store.combat : null);
-  const busy = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
+  const processing = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
+  const busy = computed(() => processing.value || turnPresentation.value !== null);
   const terminal = computed<Terminal | null>(() =>
     !busy.value && live.value && live.value.status !== 'Active' ? live.value.status : null);
   const error = computed(() => store.error);
@@ -602,7 +629,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       const timer = globalThis.setTimeout(resolve, ms);
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
-    onCleanup(() => { cancelled = true; cancelWait?.(); });
+    onCleanup(() => { cancelled = true; cancelWait?.(); skipTurnPresentation(); });
     enemyThreats.value = null;
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
@@ -613,6 +640,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
       journalEncounter = encounter;
+      shownAllyTurn = '';
       journal.value = [];
       last.value = null;
     }
@@ -622,6 +650,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     }
     const before = openingSnapshot(batch);
     const firstEntry = store.takeEntrance(batch.after.id);
+    if (firstEntry) shownAllyTurn = '';
     // Replay the announced terrain, not the server's already resolved end
     // state, so a Sceau appears on its cast and fractures only on release.
     replayedSeals.value = batch.before?.sentinelSeals ?? [];
@@ -657,9 +686,20 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       replay.value = before;
       let interposed: NonNullable<Battle['last']>['interpose'];
       for (const [index, event] of batch.events.entries()) {
-        const previous = replay.value;
+        const previous: Snapshot = replay.value ?? before;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
+        if (event.kind === 'Turn') {
+          // Explicit engine boundaries are the only enemy introductions:
+          // damage over time, ripostes, and automatic boss mechanics are not turns.
+          if (actor.side === 'enemy') {
+            replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
+            const banner = presentTurn(actor);
+            if (banner) await banner;
+            if (cancelled) return;
+          }
+          continue;
+        }
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
@@ -800,7 +840,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }).join(' · ');
         if (summary) played.message = `${actionText} · ${summary}`;
         last.value = played;
-        replay.value = settleEvent(replay.value, event, batch.after,
+        replay.value = settleEvent(replay.value ?? previous, event, batch.after,
           event.spawnedId ? batch.events.slice(index + 1) : []);
         if (talentImpacts.length)
           talentStageCues.value = [...talentStageCues.value, ...talentImpacts.map(effect => ({ ...effect, id: ++talentStageId }))];
@@ -860,6 +900,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     })();
   }, { immediate: true });
 
+  if (announceTurns) watch([live, processing], ([combat, playing]) => {
+    if (!combat || playing || combat.status !== 'Active') return;
+    const slot = activeUnit(combat);
+    if (slot?.combatant.side !== 'Player' || slot.combatant.status === 'Defeated' || slot.combatant.currentVitality <= 0) return;
+    const key = `${runId()}:${combat.id}:${combat.roundNumber}:${slot.combatant.id}`;
+    if (shownAllyTurn === key) return;
+    shownAllyTurn = key;
+    const actor = battle.value.fighters.find(unit => unit.id === slot.combatant.id);
+    if (actor) void presentTurn(actor);
+  }, { immediate: true });
+
   async function apply(key: string, targetIdOrRank?: string, confirmVitalitySacrifice = false, chosenRegister?: string) {
     const id = runId();
     const combat = live.value;
@@ -914,6 +965,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, talentStageCues, entranceStartedAt, presenting, skipPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
+  return { battle, commands, busy, talentStageCues, entranceStartedAt, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
     enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }
