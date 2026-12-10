@@ -44,10 +44,10 @@ public static class DeveloperSentinelTraining
         tags: ["visual:fist", "melee"], cooldown: 2, emotionalRegister: "Effroi");
 
     private static readonly EnemyTalentEntry Innate = new("Sceau du Seuil",
-        "Marque un rang adverse. Au début de la prochaine activation de la Sentinelle, inflige des dégâts magiques d’Effroi à ses occupants. Annulé si elle tombe K.O. Puissance : 12. 12 mana. Recharge : 1 tour complet.", "innate");
+        "Marque un rang adverse. Au début du prochain tour de la Sentinelle, inflige des dégâts magiques d’Effroi à ses occupants. Annulé si elle tombe K.O. Puissance : 12. 12 mana. Recharge : 1 tour complet.", "innate");
 
     private static readonly EnemyTalentEntry Final = new("Dernière Porte",
-        "Marque 2 rangs adverses. Au début de la prochaine activation, inflige des dégâts magiques d’Effroi à leurs occupants, sans les bonus du Sceau. Indisponible tant qu’un Sceau est en attente. Puissance : 15. 24 mana. Recharge : 4 tours complets.", "final");
+        "Marque 2 rangs adverses. Au début du prochain tour, inflige des dégâts magiques d’Effroi à leurs occupants, sans les bonus du Sceau. Indisponible tant qu’un Sceau est en attente. Puissance : 15. 24 mana. Recharge : 4 tours complets.", "final");
 
     private static readonly IReadOnlyDictionary<string, (string Name, EnemyTalentEntry[] Ranks, CombatantSkill Skill)> Branches =
         new Dictionary<string, (string, EnemyTalentEntry[], CombatantSkill)>(StringComparer.Ordinal)
@@ -60,18 +60,18 @@ public static class DeveloperSentinelTraining
                 Node("Fissure du Seuil", "Si un adversaire brise sa garde pendant la préparation du Sceau, la puissance de l’onde est réduite de moitié et Assise de pierre redevient disponible. Une fois par Sceau."),
             ], Assise),
             ["sommation"] = (TacticalCombat.SentinelSommation, [
-                Node("Pas ralentis", "Les héros touchés par l’onde du Sceau perdent 10 % de vitesse pendant une activation."),
+                Node("Pas ralentis", "Les héros touchés par l’onde du Sceau perdent 10 % de vitesse pendant un tour."),
                 Node("Passage sûr", "Un rang sûr adjacent est indiqué. Un héros qui quitte volontairement le rang marqué pour ce rang gagne 3 garde, une fois par Sceau."),
                 Node("Frappe au bouclier", "L’onde du Sceau retire jusqu’à 4 garde aux cibles touchées avant d’infliger ses dégâts."),
-                Node("Onde d’arrêt", "Frappe magique d’Effroi monocible, puissance 9. −15 % de vitesse pendant 1 activation ; seul le ralentissement le plus fort s’applique. 12 mana. Recharge : 2 tours complets."),
-                Node("Injonction", "Les cibles touchées par l’onde du Sceau infligent 10 % de dégâts en moins pendant une activation."),
+                Node("Onde d’arrêt", "Frappe magique d’Effroi monocible, puissance 9. −15 % de vitesse pendant 1 tour ; seul le ralentissement le plus fort s’applique. 12 mana. Recharge : 2 tours complets."),
+                Node("Injonction", "Les cibles touchées par l’onde du Sceau infligent 10 % de dégâts en moins pendant un tour."),
             ], Wave),
             ["verdict"] = (TacticalCombat.SentinelVerdict, [
                 Node("Délibération", "L’onde du Sceau passe à une puissance de 15. La Sentinelle vise le rang du héros qui a infligé le plus de dégâts."),
                 Node("Isolement", "S’il ne reste qu’un héros dans le rang au déclenchement, l’onde lui inflige 15 % de dégâts de plus."),
                 Node("Verdict différé", "Si le Sceau ne touche personne, la prochaine pose coûte 6 mana au lieu de 12. Non cumulable."),
                 Node("Frappe de linteau", "Frappe physique d’Effroi monocible au corps à corps, puissance 17. 12 mana. Recharge : 2 tours complets."),
-                Node("Jugement du Linteau", "L’onde du Sceau inflige 20 % de dégâts supplémentaires à la dernière cible touchée par Frappe de linteau. Le bonus est consommé si l’onde touche la cible, ou expire après deux activations de la Sentinelle."),
+                Node("Jugement du Linteau", "L’onde du Sceau inflige 20 % de dégâts supplémentaires à la dernière cible touchée par Frappe de linteau. Le bonus est consommé si l’onde touche la cible, ou expire après deux tours de la Sentinelle."),
             ], Lintel),
         };
 

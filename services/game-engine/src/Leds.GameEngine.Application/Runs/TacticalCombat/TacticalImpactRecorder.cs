@@ -67,6 +67,9 @@ public static class TacticalImpactRecorder
                 .SelectMany(e => e.TargetIds)
                 .ToHashSet();
 
+        var criticalIds = logEntries?.Where(entry => entry.Type == "CriticalHit")
+            .SelectMany(entry => entry.TargetIds).ToHashSet();
+
         var effectivenessByTargetId = logEntries is null
             ? new Dictionary<Guid, string>()
             : logEntries
@@ -134,7 +137,9 @@ public static class TacticalImpactRecorder
                 MaxVitalityBefore: maxChanged ? snapshot.MaxVitality : null,
                 MaxVitalityAfter: maxChanged ? target.MaxVitality : null,
                 VitalityCapacityOnly: maxChanged && !newlyDefeated,
-                SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId)));
+                SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId),
+                Critical: !missed && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
+                    && criticalIds?.Contains(snapshot.CombatantId) == true));
         }
 
         return impacts;

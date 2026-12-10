@@ -23,6 +23,19 @@ describe('active periodic effects on combat frames', () => {
     expect(view.find('[role=tooltip]').exists()).toBe(false);
   });
 
+  it('keeps the seal on the floor, without hiding unrelated Sentinel statuses', () => {
+    const pending: CombatantStatusEffectDto = {
+      ...poison, key: 'hall.sentinel.seal.pending', displayName: 'Dernière Porte', kind: 'StatModifier',
+      stat: 'None', magnitude: 3, isPermanent: true, ticksRemaining: null,
+    };
+    const pressure = { ...pending, key: 'hall.sentinel.sommation.pressure', displayName: 'Sommation', magnitude: 1 };
+    const view = mount(BattleConditionStrip, { props: { side: 'left', effects: [pending, pressure] } });
+    expect(view.findAll('.condition-badge')).toHaveLength(1);
+    expect(view.get('.condition-badge').attributes('aria-label')).toContain('Sommation');
+    expect(view.text()).not.toContain('Dernière Porte');
+    view.unmount();
+  });
+
   it('shows the remaining duration separately from damage, modifiers and stacks', async () => {
     const frenzy: CombatantStatusEffectDto = {
       ...poison, key: 'talent.porteur.frenesie', displayName: 'En frénésie', kind: 'StatModifier',
@@ -38,7 +51,7 @@ describe('active periodic effects on combat frames', () => {
     } });
     const countdowns = () => view.findAll('.condition-countdown').map(badge => badge.text());
     expect(countdowns()).toEqual(['2 t', '3 t', '1 t']);
-    expect(view.get('.condition-badge').attributes('aria-label')).toContain('2 activations restantes');
+    expect(view.get('.condition-badge').attributes('aria-label')).toContain('2 tours restants');
     expect(view.get('.condition-badge').text()).toContain('+25 %');
     await view.setProps({ effects: [{ ...frenzy, ticksRemaining: 2501 }, silence] });
     expect(countdowns()).toEqual(['1 t', '3 t']);
@@ -54,7 +67,7 @@ describe('active periodic effects on combat frames', () => {
     const tip = view.get('[role=tooltip]');
     expect(tip.text()).toContain('Poison ×2');
     expect(tip.text()).toContain('−5 PV par tour');
-    expect(tip.text()).toContain('À la prochaine activation de la cible');
+    expect(tip.text()).toContain('Au prochain tour de la cible');
     expect(tip.findAll('.condition-source').map(source => source.text())).toEqual(['Morsure · par Vipère', 'Piqûre']);
     await view.get('.battle-conditions').trigger('pointerleave');
     expect(view.find('[role=tooltip]').exists()).toBe(false);
@@ -67,7 +80,7 @@ describe('active periodic effects on combat frames', () => {
     const tip = view.get('[role=tooltip]');
     expect(badge.attributes('aria-describedby')).toBe(tip.attributes('id'));
     expect(tip.text()).toContain('+5 PV tous les 2 tours');
-    expect(tip.text()).toContain('Dans 2 activations de la cible');
+    expect(tip.text()).toContain('Dans 2 tours de la cible');
     expect(tip.text()).toContain('Origine non renseignée');
     await badge.trigger('keydown', { key: 'Escape' });
     expect(view.find('[role=tooltip]').exists()).toBe(false);
@@ -106,10 +119,10 @@ describe('active periodic effects on combat frames', () => {
     expect(view.findAll('button').map(button => button.get('.condition-value').text())).toEqual(['↑ +10 pts', '↑ −25 %']);
     await view.findAll('button')[0]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('Évasion : +10 pts');
-    expect(view.get('[role=tooltip]').text()).toContain('Jusqu’à la fin de sa prochaine activation');
+    expect(view.get('[role=tooltip]').text()).toContain('Jusqu’à la fin de son prochain tour');
     await view.findAll('button')[1]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('Dégâts subis : −25 %');
-    expect(view.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    expect(view.get('[role=tooltip]').text()).toContain('2 tours restants');
   });
 
   it('describes the real cumulative Déchaîné effects, both Frénésie multipliers and all of Dernier rempart', async () => {
@@ -130,10 +143,10 @@ describe('active periodic effects on combat frames', () => {
     expect(view.get('[role=tooltip]').text()).toContain('Dégâts infligés et vitesse de base : +6 % chacun (2 % par application)');
     await view.findAll('button')[1]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('Dégâts subis : +12,5 %');
-    expect(view.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    expect(view.get('[role=tooltip]').text()).toContain('2 tours restants');
     await view.findAll('button')[2]!.trigger('focus');
     expect(view.get('[role=tooltip]').text()).toContain('PV maximum et défenses physique et magique de base : +25 %');
-    expect(view.get('[role=tooltip]').text()).toContain('5 activations restantes');
+    expect(view.get('[role=tooltip]').text()).toContain('5 tours restants');
   });
 
   it('uses the server’s signed values and units for every modified property', async () => {
@@ -180,7 +193,7 @@ describe('active periodic effects on combat frames', () => {
     expect(tip.findAll('.condition-detail')).toHaveLength(5);
     expect(tip.text()).toContain('−5 PV par tour');
     expect(tip.text()).toContain('−8 PV tous les 3 tours');
-    expect(tip.text()).toContain('Dans 3 activations de la cible');
+    expect(tip.text()).toContain('Dans 3 tours de la cible');
     expect(tip.text()).toContain('Lanterne · par Le Veilleur');
     expect(tip.text()).not.toContain('−13 PV');
     expect(tip.text()).not.toContain('Régénération');

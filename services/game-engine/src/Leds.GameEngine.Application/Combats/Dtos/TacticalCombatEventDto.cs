@@ -52,7 +52,10 @@ public sealed record TacticalImpactDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool VitalityCapacityOnly = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<Guid>? SharedProtectionFor = null);
+    IReadOnlyList<Guid>? SharedProtectionFor = null,
+    /// <summary>A landed critical hit confirmed by the resolver, including hits absorbed by Guard.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Critical = false);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 

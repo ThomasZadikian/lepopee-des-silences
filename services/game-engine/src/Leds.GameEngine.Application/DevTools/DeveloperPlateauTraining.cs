@@ -47,13 +47,13 @@ public static class DeveloperPlateauTraining
             ]),
             ["casse"] = (TacticalCombat.PlateauBreakerBranch, [
                 Node("Bord ferré", "Si Service rapide touche, retire jusqu’à 5 garde avant d’appliquer les dégâts."),
-                Node("Garde fendue", "Service applique Exposé s’il brise la garde : +10 % de dégâts physiques subis jusqu’à la fin de la prochaine activation de la cible."),
+                Node("Garde fendue", "Service applique Exposé s’il brise la garde : +10 % de dégâts physiques subis jusqu’à la fin du prochain tour de la cible."),
                 Node("Faille exploitée", "Service inflige 15 % de dégâts en plus à une cible déjà Exposée."),
                 Node("Revers de plateau", "Frappe de mêlée de puissance 20. Retire jusqu’à 6 points de garde ; Exposé si elle est brisée. 12 mana ; recharge de 2 tours."),
                 Node("Revers d’expulsion", "Revers repousse d’un rang s’il brise la garde. Aucun déplacement depuis l’Arrière.")
             ]),
             ["interrompu"] = (TacticalCombat.PlateauDelayBranch, [
-                Node("Retard de service", "Service réussi réduit la vitesse de 10 % pendant 2 activations de la cible."),
+                Node("Retard de service", "Service réussi réduit la vitesse de 10 % pendant 2 tours de la cible."),
                 Node("Soin contrarié", "Retard réduit aussi de 15 % les soins prodigués par la cible."),
                 Node("Économie de geste", "Si Service rapide touche une cible déjà sous Retard, le Porteur de Plateau récupère 4 mana. Retard se renouvelle sans cumul."),
                 Node("Plateau renversé", "Jet de puissance 12 sur un rang adverse. Les cibles touchées reçoivent Retard. 12 mana ; recharge de 3 tours."),

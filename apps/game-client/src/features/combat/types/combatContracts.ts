@@ -301,6 +301,8 @@ export type TacticalImpactDto = {
    */
   guardAbsorbed?: number;
   guardGranted?: number;
+  /** Confirmed by the resolver, never inferred from the HP lost. */
+  critical?: boolean;
   periodicEffect?: { name: string; sourceIds: string[] } | null;
   sharedProtectionFor?: string[] | null;
   appliedEffects?: { key: string; name: string; kind: string }[] | null;

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -982,10 +983,17 @@ public sealed class CombatSkillEffectResolverTests
         var (combat, ally, enemyA, enemyB) = CreateFirstHitCriticalCombatWithTwoEnemies();
         var skill = CreateSkill("skill.basic.strike", "Damage", 10);
 
-        var result = _resolver.Resolve(combat, ally, skill, [enemyA, enemyB]);
+        Combatant[] targets = [enemyA, enemyB];
+        var before = TacticalImpactRecorder.Capture(targets);
+        var result = _resolver.Resolve(combat, ally, skill, targets);
 
         result.LogEntries.Count(entry => entry.Type == "CriticalHit").Should().Be(1,
             because: "the first-hit critical is consumed after the first landed hit — the second target rolls normally.");
+        var criticalTarget = result.LogEntries.Single(entry => entry.Type == "CriticalHit").TargetIds.Single();
+        var impacts = TacticalImpactRecorder.Diff(before, targets, result.LogEntries);
+        impacts.Should().HaveCount(2);
+        impacts.Where(impact => impact.Critical).Select(impact => impact.CombatantId)
+            .Should().Equal(criticalTarget);
     }
 
     [Fact]

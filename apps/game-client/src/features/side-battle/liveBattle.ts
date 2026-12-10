@@ -19,6 +19,7 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, presentationDuration } from './battleEntrance';
+import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 import { castTalentEffect, impactTalentEffects, talentStageDuration, talentStageImpactHold,
   talentStageLead, type TalentStageCue } from './talentStageEffects';
@@ -67,7 +68,7 @@ type Announcement = {
 
 type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'immune' | 'status';
 type ImpactLabel = { kind: ImpactKind; text: string };
-type ImpactFeedback = { targetId: string; labels: ImpactLabel[] };
+type ImpactFeedback = { targetId: string; labels: ImpactLabel[]; quality?: ImpactQuality };
 const impactReadMs = 1400;
 const enemyMenuMs = 600;
 const enemyBrowseMs = 650;
@@ -130,7 +131,7 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (porteurAdvancedSkillDetails[key]) return porteurAdvancedSkillDetails[key];
   if (event.skillKey === 'skill.training.boss.rotation') return 'Trois coups sur le rang du milieu, à 25 % des dégâts chacun. Ralentit le rang avant : −15 % de Vitesse pendant un tour. Coût : 20 mana. Recharge : 4 tours.';
   if (event.skillKey === 'skill.training.boss.tremor') return 'Toutes les unités perdent 2 % de leurs PV maximum. Ignore la garde.';
-  if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de sa prochaine activation.';
+  if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de son prochain tour.';
   if (key === secondRiposteKey) return 'Après une riposte, le Porteur frappe une seconde fois la même cible à 25 % des dégâts normaux si elle est encore en vie.';
   if (key === delayedRiposteKey) return delayedRiposteDescription;
   if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant.';
@@ -349,14 +350,16 @@ function standProudVariant(event: TacticalCombatEventDto, target: Fighter | unde
 // attack's estimated power. Keep separate effects when a single beat hits several
 // units or it resolves a mix of periodic healing and damage.
 function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
-  const targets = new Map<string, {
+  type TargetFeedback = {
     damage: number; heal: number; guard: number; guardGranted: number; missed: boolean; immune: boolean;
     statuses: Map<string, string>;
-  }>();
+    quality?: ImpactQuality;
+  };
+  const targets = new Map<string, TargetFeedback>();
   function feedbackFor(targetId: string) {
     const current = targets.get(targetId);
     if (current) return current;
-    const entry = {
+    const entry: TargetFeedback = {
       damage: 0, heal: 0, guard: 0, guardGranted: 0, missed: false, immune: false, statuses: new Map<string, string>(),
     };
     targets.set(targetId, entry);
@@ -372,7 +375,13 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     entry.guardGranted += impact.guardGranted ?? 0;
     entry.missed ||= impact.missed;
     entry.immune ||= impact.effectiveness === 'Immune';
+    const quality = hitQuality(impact);
+    if (quality) entry.quality = {
+      critical: Boolean(entry.quality?.critical || quality.critical),
+      affinity: entry.quality?.affinity ?? quality.affinity,
+    };
     for (const status of impact.appliedEffects ?? []) {
+      if (status.key === sentinelPendingEffectKey) continue;
       const label = status.kind === 'DamageOverTime' ? 'Dégâts sur la durée'
         : status.kind === 'HealOverTime' ? 'Soin sur la durée' : status.name;
       entry.statuses.set(status.key, label);
@@ -398,7 +407,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     if (entry.missed) labels.push({ kind: 'miss', text: 'Raté' });
     if (entry.immune) labels.push({ kind: 'immune', text: 'Immunisé' });
     for (const status of new Set(entry.statuses.values())) labels.push({ kind: 'status', text: status });
-    return labels.length ? [{ targetId, labels }] : [];
+    return labels.length ? [{ targetId, labels, ...(entry.quality && { quality: entry.quality }) }] : [];
   });
 }
 

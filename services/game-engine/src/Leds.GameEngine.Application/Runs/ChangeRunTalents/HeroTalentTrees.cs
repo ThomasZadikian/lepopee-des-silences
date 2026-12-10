@@ -101,7 +101,7 @@ public static class HeroTalentTrees
                 ("Portée normale", "Stand Proud inflige 15 % de dégâts supplémentaires et reprend une portée normale. Mina gagne 10 % de vitesse et de défense physique et magique."),
                 ("Ralentissement", "La cible touchée par Stand Proud perd 25 % de vitesse et subit 10 % de dégâts supplémentaires pendant 2 tours."),
                 ("Ralentissement cumulé", "Un ennemi ralenti par Stand Proud qui tente d’attaquer Mina perd 10 % de vitesse supplémentaires tant que le ralentissement initial est actif. Cumulable."),
-                ("The World", "Chaque ennemi perd sa prochaine activation. Stand Proud retrouve sa portée maximale jusqu’à la fin de la prochaine activation de Mina. Coût : 25 mana. Recharge : 5 tours."),
+                ("The World", "Chaque ennemi perd son prochain tour. Stand Proud retrouve sa portée maximale jusqu’à la fin du prochain tour de Mina. Coût : 25 mana. Recharge : 5 tours."),
                 ("Vulnérabilité temporelle", "Chaque impact sur un ennemi affecté par The World augmente de 5 % les dégâts qu’il subit pendant 2 tours. Cumulable ; ne prolonge pas l’étourdissement.")),
             Branch("Crazy Diamond", "mina.crazy-diamond",
                 ("Attaque et vitesse", "Mina gagne 25 % d’attaque et 15 % de vitesse."),

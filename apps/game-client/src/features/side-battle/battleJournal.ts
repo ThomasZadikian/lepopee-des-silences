@@ -1,4 +1,5 @@
 import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
+import { criticalHitLabel, hitQuality, impactAffinityLabels, sentinelPendingEffectKey } from './battleImpactPresentation';
 import type { Fighter } from './battle';
 
 export type JournalEffect = {
@@ -65,9 +66,11 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       if (impact.guardGranted) add(`+${impact.guardGranted} garde`, 'guard');
       if (impact.missed) add('Raté');
       if (impact.effectiveness === 'Immune') add('Immunisé');
-      if (impact.effectiveness === 'Weak') add('Super efficace');
-      if (impact.effectiveness === 'Resistant') add('Résisté');
-      for (const effect of impact.appliedEffects ?? []) add(`Effet : ${effect.name}`);
+      const quality = hitQuality(impact);
+      if (quality?.affinity) add(impactAffinityLabels[quality.affinity]);
+      if (quality?.critical) add(criticalHitLabel);
+      for (const effect of impact.appliedEffects ?? [])
+        if (effect.key !== sentinelPendingEffectKey) add(`Effet : ${effect.name}`);
       if (impact.defeated) add('K.-O.', 'damage');
       const status = impact.periodicEffect;
       const sources = [...new Set(status?.sourceIds.map(name).filter(Boolean))].join(', ');

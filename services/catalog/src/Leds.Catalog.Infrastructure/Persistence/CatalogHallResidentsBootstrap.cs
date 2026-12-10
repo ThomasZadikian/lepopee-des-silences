@@ -25,13 +25,13 @@ internal static class CatalogHallResidentsBootstrap
             "Une garde d’avant qui marque un rang avant de le frapper.", "Guard", "Effroi",
             105, 13, 15, 9, 10, 7, 2, 65, 6,
             [
-                new("skill.hall.sentinel.seal", "Sceau du Seuil", "Annonce un rang, frappé à la prochaine activation de la Sentinelle.",
+                new("skill.hall.sentinel.seal", "Sceau du Seuil", "Annonce un rang, frappé au prochain tour de la Sentinelle.",
                     0, 12, 1, "Support", Effect: "SentinelPrepareSeal", Category: "Magic"),
                 new("skill.hall.sentinel.assise", "Assise de pierre", "Gagne 8 garde si la garde est à zéro.",
                     8, 10, 2, "Guard", "Self", "Guard", Range: 1),
                 new("skill.hall.sentinel.wave", "Onde d’arrêt", "Frappe magique qui ralentit la cible.", 9, 12, 2, Category: "Magic"),
                 new("skill.hall.sentinel.lintel", "Frappe de linteau", "Frappe physique de mêlée.", 17, 12, 2, Range: 1),
-                new("skill.hall.sentinel.gate", "Dernière Porte", "Annonce deux rangs, frappés à la prochaine activation.",
+                new("skill.hall.sentinel.gate", "Dernière Porte", "Annonce deux rangs, frappés au prochain tour.",
                     0, 24, 4, "Support", Effect: "SentinelPrepareSeal", Category: "Magic", Ultimate: true),
             ]),
     ];

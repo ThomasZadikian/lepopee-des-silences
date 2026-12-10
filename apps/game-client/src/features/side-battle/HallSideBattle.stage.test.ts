@@ -6,6 +6,7 @@ import HallSideBattle from './HallSideBattle.vue';
 import type { BattlePose } from './battle';
 import type { TalentStageCue } from './talentStageEffects';
 import { makeBattleFixture } from './battle.fixture';
+import type { ImpactQuality } from './battleImpactPresentation';
 import type { LiveCommand } from './liveBattle';
 import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
 
@@ -38,9 +39,12 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const talentStageCues = ref<TalentStageCue[]>([]);
   const sentinelSeals = ref<TacticalCombatRuntimeDto['sentinelSeals']>([]);
   const sentinelFracture = ref<{ id: number; ranks: SideCombatRank[] } | null>(null);
+  const impactFeedback = ref<{ id: number; actorId: string; label: string; periodic: boolean; targets: {
+    targetId: string; quality?: ImpactQuality; labels: { kind: string; text: string }[];
+  }[] } | null>(null);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
-    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue, talentStageCues, journal: ref([]),
+    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback, poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
@@ -52,7 +56,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues };
+  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback };
 }
 
 beforeEach(() => {
@@ -123,6 +127,25 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('shows both affinity and critical text, including with animations off', async () => {
+    const { view, impactFeedback } = sceneFixture();
+    impactFeedback.value = { id: 1, actorId: 'pilgrim', label: 'Frappe', periodic: false, targets: [
+      { targetId: 'watcher', quality: { affinity: 'Weak', critical: true }, labels: [{ kind: 'damage', text: '−18 PV' }] },
+      { targetId: 'clay', quality: { affinity: 'Resistant', critical: false }, labels: [{ kind: 'guard', text: '4 absorbés' }] },
+    ] };
+    await flushPromises();
+
+    const weak = view.get('[data-impact-target="watcher"][data-affinity="Weak"][data-critical]');
+    expect(weak.get('.damage').text()).toBe('−18 PV');
+    expect(weak.get('.affinity-tag').text()).toBe('Super efficace');
+    expect(weak.get('.critical-tag').text()).toContain('Coup critique');
+    const resisted = view.get('[data-impact-target="clay"][data-affinity="Resistant"]');
+    expect(resisted.get('.affinity-tag').text()).toBe('Peu efficace');
+    expect(resisted.get('.guard').text()).toBe('4 absorbés');
+    expect(resisted.find('.critical-tag').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('keeps the marked and fractured floor ranks separate and limits marks to the allied side', async () => {
     const { view, sentinelSeals, sentinelFracture } = sceneFixture();
     sentinelSeals.value = [{ casterId: 'watcher', ranks: ['front'], safeRank: 'middle' }];
@@ -130,7 +153,8 @@ describe('ciblage et inspection directement dans la scène', () => {
 
     const pending = view.findAll('.rank-lanes [data-phase="pending"]');
     expect(pending.map(mark => mark.attributes('data-seal-rank'))).toEqual(['front']);
-    expect(view.get('.seal-announcement').text()).toBe('Sceau de la Sentinelle : Avant. Rang sûr : Milieu.');
+    expect(view.find('.seal-announcement').exists()).toBe(false);
+    expect(view.get('.visually-hidden[data-seal-status]').text()).toBe('Sceau de la Sentinelle : Avant. Rang sûr : Milieu.');
     expect(view.find('.rank-lanes [data-phase="fracture"]').exists()).toBe(false);
 
     // One cast can crack an empty rank while another caster's seal is still waiting.
@@ -373,7 +397,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     expect(frame.find('.battle-conditions').exists()).toBe(false);
     await frame.get('.rear-protection-label button').trigger('focus');
     expect(frame.get('[role=tooltip]').text()).toContain('Garde collective : −10 % de dégâts subis');
-    expect(frame.get('[role=tooltip]').text()).toContain('2 activations restantes');
+    expect(frame.get('[role=tooltip]').text()).toContain('2 tours restants');
     expect(frame.get('.rear-protection-label .condition-countdown').text()).toBe('2 t');
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'pilgrim'
       ? { ...fighter, otherEffects: fighter.otherEffects?.map(effect => ({ ...effect, ticksRemaining: 2501 })) }

@@ -1329,6 +1329,35 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.busy.value).toBe(false);
   });
 
+  it('keeps critical and affinity independent per target and styles damage absorbed by guard', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    const after = state();
+    after.enemies[1] = unit('e2', 'Enemy', 'middle', 1);
+    const impact = { vitalityDelta: 0, defeated: false, missed: false };
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'strike', targetId: 'e1', impacts: [
+        { ...impact, combatantId: 'e1', vitalityDelta: 9, effectiveness: 'Weak', critical: true },
+        { ...impact, combatantId: 'e2', guardAbsorbed: 4, effectiveness: 'Resistant' },
+        { ...impact, combatantId: 'ally1', effectiveness: 'Immune' },
+      ] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('skill:strike', 'e1');
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.impactFeedback.value?.targets).toMatchObject([
+      { targetId: 'e1', quality: { critical: true, affinity: 'Weak' }, labels: [{ kind: 'damage', text: '−9 PV' }] },
+      { targetId: 'e2', quality: { critical: false, affinity: 'Resistant' }, labels: [{ kind: 'guard', text: '4 absorbés' }] },
+      { targetId: 'ally1', labels: [{ kind: 'immune', text: 'Immunisé' }] },
+    ]);
+    expect(ui.impactFeedback.value?.targets[2]?.quality).toBeUndefined();
+    expect(ui.journal.value.at(-1)?.results.map(row => row.effects.map(effect => effect.text))).toEqual([
+      ['−9 PV', 'Super efficace', 'Coup critique'], ['4 absorbés par la garde', 'Peu efficace'], ['Immunisé'],
+    ]);
+  });
+
   it('rehydrates lethal opening playback before presenting the terminal result', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();

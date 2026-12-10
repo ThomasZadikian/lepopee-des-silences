@@ -45,7 +45,7 @@ internal sealed record CombatStatusPresentation(
                 { Detail = "Empêche le changement volontaire de rang. Les autres actions restent possibles.", Polarity = debuff },
             MinaCombatKit.DiamondDrift => new(Detail: "Avance ou recule d’un rang au début de son tour.", Polarity: debuff),
             MinaCombatKit.WorldStop when effect.Kind == StatusEffectKind.Stun =>
-                new(Detail: "Passe sa prochaine activation.", Polarity: debuff),
+                new(Detail: "Passe son prochain tour.", Polarity: debuff),
             MinaCombatKit.WorldStop => new(Detail: "Stand Proud peut cibler tous les rangs.", Polarity: buff),
             MinaCombatKit.GoldGuard => new([Percent("Dégâts renvoyés", 10)],
                 "Annule la prochaine attaque directe ou la part de Mina dans la prochaine attaque de zone.", buff),
@@ -78,7 +78,7 @@ internal sealed record CombatStatusPresentation(
             _ => effect.Kind switch
             {
                 StatusEffectKind.Stun => new(Detail: "Ne peut pas agir tant que le statut est actif.", Polarity: debuff),
-                StatusEffectKind.Silence => new(Detail: "Les activations sont passées tant que le silence est actif.", Polarity: debuff),
+                StatusEffectKind.Silence => new(Detail: "Les tours sont passés tant que le silence est actif.", Polarity: debuff),
                 StatusEffectKind.GuardOverTime => new(Detail: $"+{effect.PerTickAmount} garde à chaque déclenchement.", Polarity: buff),
                 StatusEffectKind.SkillGrant => new(Detail: "Donne accès aux techniques empruntées jusqu’à l’expiration.", Polarity: buff),
                 StatusEffectKind.AffinityModifier => DescribeAffinity(effect),

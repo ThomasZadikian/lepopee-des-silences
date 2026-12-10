@@ -52,7 +52,7 @@ public sealed class GetCurrentTacticalCombatQueryHandler
             var descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (keys.Contains(Battle.TrainingReferenceHeal))
                 descriptions.Add(Battle.TrainingReferenceHeal,
-                    "Rend 20 % des PV max à un allié. Indisponible à la prochaine activation du lanceur.");
+                    "Rend 20 % des PV max à un allié. Indisponible au prochain tour du lanceur.");
             return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(combat, descriptions) };
         }
 

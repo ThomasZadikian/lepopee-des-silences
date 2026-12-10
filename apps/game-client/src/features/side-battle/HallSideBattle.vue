@@ -22,6 +22,7 @@ import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
+import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, type LiveCommand } from './liveBattle';
@@ -783,7 +784,7 @@ onBeforeUnmount(() => {
         <SentinelGroundEffect v-for="lane in fractureLanes" :key="`${sentinelFracture?.id}:${lane.rank}`"
           :lane="lane" :data-seal-rank="lane.rank" phase="fracture" :motion="motionEnabled" />
       </svg>
-      <span v-if="sealAnnouncement" class="seal-announcement" aria-live="polite">{{ sealAnnouncement }}</span>
+      <span class="visually-hidden" data-seal-status aria-live="polite">{{ sealAnnouncement }}</span>
       <span v-for="lane in lanes" :key="lane.side + lane.rank" class="lane-label" :data-rank="lane.rank"
         :style="{ left: `${lane.near.x}%`, top: `${lane.near.y}%` }" aria-hidden="true">{{ rankLabels[lane.rank] }}</span>
       <template v-if="!hasScene">
@@ -962,9 +963,14 @@ onBeforeUnmount(() => {
           v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
           :data-impact-actor="live.impactFeedback.value.actorId"
           :data-periodic="live.impactFeedback.value.periodic"
+          :data-affinity="impact.quality?.affinity" :data-critical="impact.quality?.critical || undefined"
           :style="{ left: `${points[impact.targetId]?.x}%`, top: `${((points[impact.targetId]?.y ?? 0) + (points[impact.targetId]?.feet ?? 0)) / 2}%` }"
           aria-hidden="true">
           <span class="impact-source">{{ live.impactFeedback.value.periodic ? 'Sur la durée' : live.impactFeedback.value.label }}</span>
+          <span v-if="impact.quality" class="impact-quality">
+            <span v-if="impact.quality.affinity" class="affinity-tag">{{ impactAffinityLabels[impact.quality.affinity] }}</span>
+            <span v-if="impact.quality.critical" class="critical-tag"><span aria-hidden="true">✦</span> {{ criticalHitLabel }}</span>
+          </span>
           <span class="impact-labels">
             <b v-for="label in impact.labels" :key="label.kind + label.text" :class="label.kind">{{ label.text }}</b>
           </span>
@@ -1187,7 +1193,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
 .rank-lanes line.lane-sealed { stroke:#de8557; stroke-width:2.5; stroke-dasharray:2 4; opacity:.58 }
 .rank-lanes line.lane-safe { stroke:#8bffd9; stroke-width:3; stroke-dasharray:6 4; opacity:.9 }
-.seal-announcement { position:absolute; top:8%; left:50%; transform:translateX(-50%); z-index:12; pointer-events:none; padding:.3rem .6rem; color:#ffe5cb; background:#28201eee; border:1px solid #e48f63; border-radius:.4rem }
 
 .rank-lanes,.lane-label { --rank-tint:#b5eee7 }
 .rank-lanes [data-rank="front"],.lane-label[data-rank="front"] { --rank-tint:#ffe19b }
@@ -1390,10 +1395,29 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   font-variant-numeric:tabular-nums; color:#fff1b8; }
 .live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
 .impact-labels { display:contents }
+.impact-quality { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; max-width:142px; font-size:11px; }
+.impact-quality > span { border:1px solid currentColor; border-radius:4px; background:#0a1a29ed; padding:2px 6px; }
+.live-impact[data-affinity="Weak"] .affinity-tag { color:#ffc693; border-radius:2px 10px; }
+.live-impact[data-affinity="Weak"] :is(.damage,.guard) {
+  color:#fff1b8; box-shadow:0 0 0 2px #ec8c5655, 0 0 14px #f9895b85;
+}
+.live-impact[data-affinity="Resistant"] .affinity-tag { color:#c0d8f6; border-radius:2px; }
+.live-impact[data-affinity="Resistant"] :is(.damage,.guard) { color:#ccdff8; border-style:dashed; }
+.live-impact[data-critical] .critical-tag { color:#ffe78f; border-radius:9px 2px; }
+.live-impact[data-critical] :is(.damage,.guard) { font-size:1.13em; outline:1px solid #ffe78f; outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) .live-impact[data-affinity="Weak"] .affinity-tag { animation:affinity-flare 380ms ease-out both; }
+  .side-battle:not(.still) .live-impact[data-affinity="Resistant"] .affinity-tag { animation:affinity-dampen 340ms ease-out both; }
+  .side-battle:not(.still) .live-impact[data-critical] .critical-tag { animation:critical-snap 440ms ease-out both; }
+}
+@keyframes affinity-flare { from { scale:.82; box-shadow:0 0 18px #ffa06fa0 } 55% { scale:1.08 } to { scale:1; box-shadow:none } }
+@keyframes affinity-dampen { from { scale:1.13 .84 } to { scale:1 } }
+@keyframes critical-snap { from { scale:.78; translate:0 4px } 45% { scale:1.15; translate:0 -1px } to { scale:1; translate:0 0 } }
+
 .live-impact[data-periodic='true'] .impact-labels { display:flex; gap:3px; font-size:clamp(12px,1.35vw,16px) }
 .impact-source { color:#e0fff8; background:#0a1a29ed; border-radius:4px; padding:2px 6px; font-size:10px }
 .live-impact .status { color:#c6fff0 }
-.live-impact .damage { color:#ffd0c8 }
+.live-impact:not([data-affinity]) .damage { color:#ffd0c8 }
 .live-impact .heal { color:#9cf4c5 }
 .live-impact :is(.miss,.immune) { color:#e4dcff }
 .side-battle:not(.still) .live-impact { animation:live-impact-rise 760ms ease-out both }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { TICKS_PER_TURN } from '../combat/constants/combatTime';
+import { sentinelPendingEffectKey } from './battleImpactPresentation';
 import BattleEffectCountdown from './BattleEffectCountdown.vue';
 import { useBattleStatusTooltipOwner } from './battleStatusTooltipOwner';
 import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, isEndOfActivationStatus, lastBastionEffectKey, remainingEffectTurns, unleashedEffectKey } from './porteurTalentEffects';
@@ -163,7 +164,7 @@ function amount(effect: CombatantStatusEffectDto) {
 function legacyDetails(effect: CombatantStatusEffectDto) {
   if (effect.key === 'training.boss.aura') return '+10 % aux attributs de combat tant que le Grand mannequin est debout.';
   if (effect.key === 'training.boss.terror') return '+4 % de dégâts subis tant que le Grand mannequin est debout.';
-  if (effect.key === 'training.boss.weakness') return '+15 % de dégâts subis. L’unité passe ses deux prochaines activations.';
+  if (effect.key === 'training.boss.weakness') return '+15 % de dégâts subis. L’unité passe ses deux prochains tours.';
   if (effect.key === 'training.boss.rally') return '+5 % de dégâts infligés tant que le Grand mannequin est debout.';
   if (effect.key === unleashedEffectKey) {
     const total = effect.magnitude * effect.stacks;
@@ -176,7 +177,7 @@ function legacyDetails(effect: CombatantStatusEffectDto) {
   if (isUnlabelledMarker(effect)) return 'État actif';
   if (effect.kind === 'StatModifier') return `${statLabels[effect.stat] ?? 'Modification de statistique'} : ${amount(effect)}`;
   if (isPeriodic(effect)) return `${amount(effect)} ${effect.kind === 'GuardOverTime' ? 'garde' : 'PV'} ${cadence(effect)}`;
-  if (effect.kind === 'Stun') return 'Empêche d’agir pendant les activations concernées.';
+  if (effect.kind === 'Stun') return 'Empêche d’agir pendant les tours concernés.';
   if (effect.kind === 'Silence') return 'Empêche de lancer des sorts.';
   return condition(effect).label;
 }
@@ -204,6 +205,7 @@ const badges = computed(() => {
   const groups = new Map<string, Row[]>();
   const seen = new Map<string, number>();
   for (const effect of props.effects) {
+    if (effect.key === sentinelPendingEffectKey) continue;
     const count = (seen.get(effect.key) ?? 0) + 1;
     seen.set(effect.key, count);
     const id = `effect:${effect.key}:${count}`;
@@ -273,7 +275,7 @@ function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]
           <span v-else>{{ legacyDetails(effect) }}</span>
           <span v-if="duration">{{ duration }}</span>
           <span v-if="effect.nextTickInTurns != null">
-            {{ effect.nextTickInTurns <= 1 ? 'À la prochaine activation de la cible' : `Dans ${effect.nextTickInTurns} activations de la cible` }}
+            {{ effect.nextTickInTurns <= 1 ? 'Au prochain tour de la cible' : `Dans ${effect.nextTickInTurns} tours de la cible` }}
           </span>
           <template v-if="effect.sources?.length">
             <span v-for="(source, j) in effect.sources" :key="j" class="condition-source">{{ origin(source) }}</span>

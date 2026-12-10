@@ -1,0 +1,18 @@
+import type { TacticalImpactDto } from '../combat/types/combatContracts';
+
+// The pending seal already has its own floor telegraph; actual buffs and debuffs stay visible.
+export const sentinelPendingEffectKey = 'hall.sentinel.seal.pending';
+export const criticalHitLabel = 'Coup critique';
+export const impactAffinityLabels = { Weak: 'Super efficace', Resistant: 'Peu efficace' } as const;
+
+export type ImpactQuality = {
+  critical: boolean;
+  affinity?: keyof typeof impactAffinityLabels;
+};
+
+export function hitQuality(impact: TacticalImpactDto): ImpactQuality | undefined {
+  if (impact.missed || impact.effectiveness === 'Immune'
+    || !((impact.guardAbsorbed ?? 0) > 0 || (!impact.vitalityCapacityOnly && impact.vitalityDelta > 0))) return;
+  const affinity = impact.effectiveness ?? undefined;
+  if (affinity || impact.critical) return { affinity, critical: impact.critical === true };
+}

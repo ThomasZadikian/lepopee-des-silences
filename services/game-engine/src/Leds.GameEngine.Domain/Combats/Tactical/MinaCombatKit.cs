@@ -38,7 +38,7 @@ public static class MinaCombatKit
             if (skill.Tags.Contains("mina.killer-queen.3")) rules.Add("Sur une cible déjà porteuse d’une bombe, en ajoute une qui explose en même temps et inflige les mêmes dégâts.");
             if (skill.Tags.Contains("mina.the-world.2")) rules.Add("Pendant 2 tours, la cible perd 25 % de vitesse et subit 10 % de dégâts en plus.");
             if (skill.Tags.Contains("mina.the-world.3")) rules.Add("Tant que le ralentissement est actif, chaque tentative d’attaque contre Mina réduit encore la vitesse de la cible de 10 %.");
-            if (skill.Tags.Contains("mina.crazy-diamond.2")) rules.Add("Sur un allié, rend 10 % de ses PV maximum. Si Mina a moins de 35 % de ses PV maximum, applique un effet aléatoire : −10 % d’attaque pendant 2 tours, 1 % des PV maximum perdu chaque tour pendant 5 tours, ou déplacement d’un rang au début de la prochaine activation de l’allié.");
+            if (skill.Tags.Contains("mina.crazy-diamond.2")) rules.Add("Sur un allié, rend 10 % de ses PV maximum. Si Mina a moins de 35 % de ses PV maximum, applique un effet aléatoire : −10 % d’attaque pendant 2 tours, 1 % des PV maximum perdu chaque tour pendant 5 tours, ou déplacement d’un rang au début du prochain tour de l’allié.");
             if (skill.Tags.Contains("mina.crazy-diamond.3")) rules.Add("Un allié soigné sans effet secondaire gagne 5 % d’attaque pendant 2 tours.");
             return string.Join(" ", rules);
         }
@@ -46,7 +46,7 @@ public static class MinaCombatKit
         {
             Miniature => "Marque un ennemi jusqu’à la fin du combat. La prochaine fois qu’il attaque Mina, la miniature explose avant l’attaque et lui inflige la valeur de l’Attaque de Mina. Mina subit 25 % de dégâts en moins sur cette attaque."
                 + (skill.Tags.Contains("mina.killer-queen.5") ? " Après l’explosion, la cible subit tous les 3 tours 25 % des dégâts de l’explosion, jusqu’à la fin du combat." : ""),
-            TheWorld => "Fait passer la prochaine activation de chaque ennemi. Stand Proud ignore les rangs jusqu’à la fin de la prochaine activation de Mina."
+            TheWorld => "Fait passer le prochain tour de chaque ennemi. Stand Proud ignore les rangs jusqu’à la fin du prochain tour de Mina."
                 + (skill.Tags.Contains("mina.the-world.5") ? " Chaque coup infligé à un ennemi dont le temps est figé ajoute 5 % de dégâts subis pendant 2 tours." : ""),
             Restoration => "Inflige des dégâts physiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
                 + (skill.Tags.Contains("mina.crazy-diamond.5") ? " Déplace la cible au rang avant à l’impact." : ""),
