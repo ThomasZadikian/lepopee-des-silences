@@ -11,7 +11,6 @@ public sealed partial class TacticalCombat
     public const string TrainingBossRotation = "skill.training.boss.rotation";
     public const string TrainingBossAura = "training.boss.aura";
     public const string TrainingBossTerror = "training.boss.terror";
-    public const string TrainingReferenceHeal = "skill.training.calibration.heal";
     private const string TrainingBossOpeningDamage = "training.boss.opening-damage";
     public const string TrainingBossWeakness = "training.boss.weakness";
     public const string TrainingBossRally = "training.boss.rally";

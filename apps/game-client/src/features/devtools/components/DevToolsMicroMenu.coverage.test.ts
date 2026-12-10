@@ -7,8 +7,6 @@ import DevToolsMicroMenu from './DevToolsMicroMenu.vue';
 const baseProps = {
   disabled: false,
   isLoading: false,
-  characters: [],
-  allSkills: [],
   allItems: [],
   allLaws: [],
   allCurses: [],
@@ -17,9 +15,6 @@ const baseProps = {
 };
 
 const stubs = {
-  SkillsDevToolsWindow: {
-    template: '<button data-child="sorts" @click="$emit(\'unlockSkill\', \'char-1\', \'skill-1\')">sorts</button>',
-  },
   ItemsDevToolsWindow: {
     template: '<button data-child="objets" @click="$emit(\'addItem\', \'item-1\', 2)">objets</button>',
   },
@@ -62,51 +57,47 @@ describe('DevToolsMicroMenu coverage margin', () => {
     });
 
     const buttons = wrapper.findAll('.devtools-micro-menu__btn');
-    expect(buttons).toHaveLength(9);
+    expect(buttons).toHaveLength(8);
 
     await buttons[0]!.trigger('click');
-    await document.querySelector<HTMLElement>('[data-child="sorts"]')!.click();
-    expect(wrapper.emitted('unlockSkill')).toEqual([['char-1', 'skill-1']]);
-
-    await buttons[1]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="objets"]')!.click();
     expect(wrapper.emitted('addItem')).toEqual([['item-1', 2]]);
 
-    await buttons[2]!.trigger('click');
+    await buttons[1]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="run"] .one')!.click();
     document.querySelector<HTMLElement>('[data-child="run"] .many')!.click();
     expect(wrapper.emitted('advanceRoom')).toHaveLength(1);
     expect(wrapper.emitted('advanceRooms')).toEqual([[3]]);
 
-    await buttons[3]!.trigger('click');
+    await buttons[2]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="compagnons"] .add')!.click();
     document.querySelector<HTMLElement>('[data-child="compagnons"] .remove')!.click();
     expect(wrapper.emitted('addAlly')).toEqual([['npc-1']]);
     expect(wrapper.emitted('removeAlly')).toHaveLength(1);
 
-    await buttons[4]!.trigger('click');
+    await buttons[3]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="salle"] .state')!.click();
     document.querySelector<HTMLElement>('[data-child="salle"] .climate')!.click();
     expect(wrapper.emitted('forcePalaceState')).toEqual([['Freed']]);
     expect(wrapper.emitted('forceClimate')).toEqual([['Calm']]);
 
-    await buttons[5]!.trigger('click');
+    await buttons[4]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="lois"] .add')!.click();
     document.querySelector<HTMLElement>('[data-child="lois"] .clear')!.click();
     expect(wrapper.emitted('activateLaw')).toEqual([['law-1']]);
     expect(wrapper.emitted('clearLaws')).toHaveLength(1);
 
-    await buttons[6]!.trigger('click');
+    await buttons[5]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="malediction"] .add')!.click();
     document.querySelector<HTMLElement>('[data-child="malediction"] .clear')!.click();
     expect(wrapper.emitted('activateCurse')).toEqual([['curse-1']]);
     expect(wrapper.emitted('clearCurses')).toHaveLength(1);
 
-    await buttons[7]!.trigger('click');
+    await buttons[6]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="psyche"]')!.click();
     expect(wrapper.emitted('refreshPsyche')).toHaveLength(1);
 
-    await buttons[8]!.trigger('click');
+    await buttons[7]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="combat"] .kill-all')!.click();
     document.querySelector<HTMLElement>('[data-child="combat"] .kill-one')!.click();
     document.querySelector<HTMLElement>('[data-child="combat"] .vitals')!.click();

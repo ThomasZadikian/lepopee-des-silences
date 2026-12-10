@@ -203,7 +203,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
         }
     }
 
-    // ── Offres (compétence / objet / point de compétence) ────────────────────
+    // ── Offres de progression et objets ────────────────────
 
     private async Task<NarrativeFragmentDto> GrantOfferingAsync(
         CatalogDialogueConsequence consequence,
@@ -226,6 +226,13 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
             return new NarrativeFragmentDto(
                 npc.DisplayName,
                 "Cette offrande de points de statistiques a été retirée.");
+        }
+
+        if (string.Equals(offering.Kind, "Skill", StringComparison.OrdinalIgnoreCase))
+        {
+            return new NarrativeFragmentDto(
+                npc.DisplayName,
+                "Cette offrande de sort a été retirée.");
         }
 
         if (offering.IsMajor)
@@ -254,17 +261,6 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
     {
         switch (offering.Kind)
         {
-            case "Skill":
-                if (string.IsNullOrWhiteSpace(offering.TargetKey) || run.PlayerSnapshot is null)
-                {
-                    return "Rien ne se produit.";
-                }
-
-                var protagonistId = run.PlayerSnapshot.Characters.First().CharacterId;
-                await _playerProfileGateway.UnlockSkillAsync(
-                    run.PlayerId, protagonistId, offering.TargetKey, cancellationToken, source: $"npc:{npc.Key}");
-                return $"Une nouvelle compétence s'inscrit en toi — {offering.TargetKey}.";
-
             case "Currency":
                 var currencyAmount = offering.Amount > 0 ? offering.Amount : 1;
 

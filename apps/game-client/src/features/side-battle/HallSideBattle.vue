@@ -131,7 +131,7 @@ function commandPage(command: LiveCommand): ActionPage {
 }
 const generalCommands = computed(() => live.commands.value.filter(command => commandPage(command) === 'general'));
 const hasAllySupport = computed(() => live.commands.value.some(command => command.key === 'ally'));
-const actionPageTitle = computed(() => actionPage.value === 'spells' ? 'Sorts'
+const actionPageTitle = computed(() => actionPage.value === 'spells' ? 'Techniques'
   : actionPage.value === 'items' ? 'Objets' : 'Allié');
 const basicActions = computed(() => basicActionKeys.flatMap(key =>
   generalCommands.value.filter(command => command.key === key),
@@ -1055,7 +1055,7 @@ onBeforeUnmount(() => {
             <BattleActionButton v-for="command in basicActions" :key="command.key" :command="command"
               :selected="liveKey === command.key" :busy="live.busy.value" @choose="chooseLive" />
             <button type="button" data-action-page="spells" :aria-expanded="actionPage === 'spells'"
-              :disabled="live.busy.value" @click="browseActions('spells')">Sorts <span aria-hidden="true">›</span></button>
+              :disabled="live.busy.value" @click="browseActions('spells')">Techniques <span aria-hidden="true">›</span></button>
             <button type="button" data-action-page="items" :aria-expanded="actionPage === 'items'"
               :disabled="live.busy.value" @click="browseActions('items')">Objets <span aria-hidden="true">›</span></button>
             <button v-if="hasAllySupport" type="button" data-action-page="ally" :aria-expanded="actionPage === 'ally'"

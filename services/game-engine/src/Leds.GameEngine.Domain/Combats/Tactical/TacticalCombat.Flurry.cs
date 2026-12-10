@@ -41,7 +41,7 @@ public sealed partial class TacticalCombat
             ? 1m + effect.Magnitude * effect.Stacks / 100m : 1m;
 
     private static bool UsesFullOwnerTurnCooldown(string skillKey) =>
-        skillKey is TrainingBossRotation or TrainingReferenceHeal ||
+        skillKey == TrainingBossRotation ||
         skillKey is FlurrySkillKey or FrenzySkillKey or WatcherInquisition or WatcherWard or WatcherLantern or WatcherSight or WatcherVigil
             or PlateauStep or PlateauRevers or PlateauRenverse or PlateauGrandService
         || IsSentinelActionCooldown(skillKey) || MinaCombatKit.IsFullOwnerTurnCooldown(skillKey)

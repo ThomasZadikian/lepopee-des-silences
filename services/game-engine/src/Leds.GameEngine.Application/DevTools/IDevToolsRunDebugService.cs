@@ -69,18 +69,6 @@ public interface IDevToolsRunDebugService
         int quantity,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Adds a catalog skill to one character's run snapshot only. The player
-    /// profile remains untouched; the grant is local to the current run.</summary>
-    Task<DevToolsRunDebugResult> GrantRunSkillAsync(
-        Guid runId,
-        Guid characterId,
-        string skillKey,
-        CancellationToken cancellationToken = default);
-
-    Task<DevToolsRunDebugResult> SetRunSkillEquippedAsync(
-        Guid runId, Guid characterId, string skillKey, bool equipped,
-        CancellationToken cancellationToken = default);
-
     Task<DevToolsCombatDebugResult> ApplyCombatantStatusAsync(
         Guid runId,
         Guid combatantId,

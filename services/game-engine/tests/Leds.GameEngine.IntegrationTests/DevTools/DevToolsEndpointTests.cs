@@ -444,80 +444,17 @@ public sealed class DevToolsEndpointTests
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    [Theory]
-    [InlineData(true, "DeveloperSandbox")]
-    [InlineData(false, "DevTools")]
-    public async Task TestSkills_ShouldPersistPerCharacterAndEnterCombatOnlyWhenEquipped(bool sandbox, string equippedSlot)
-    {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = sandbox ? await StartSandboxAsync(client) : await StartRunAsync(client);
-        var runId = run.Run.Id;
-        const string skillKey = "skill.basic.shield";
-        var heroId = GameEngineApiFactory.TestPlayerId;
-        var path = $"/api/dev/v2/runs/{runId}";
-        string Skill(Guid id) => $"{path}/characters/{id}/skills/{skillKey}";
-
-        using var allyResponse = await client.PostAsJsonAsync($"{path}/party/add-ally",
-            new { CompanionNpcKey = "npc.test.offering-giver" });
-        allyResponse.EnsureSuccessStatusCode();
-        var allyResult = await allyResponse.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-        var companion = allyResult!.Run.Party!.Members.Single(member => !member.IsActive);
-
-        using var grant = await client.PostAsync($"{Skill(companion.Id)}/unlock", null);
-        grant.EnsureSuccessStatusCode();
-        var grantResult = await grant.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-        grantResult!.Run.Party!.Members.Single(member => member.Id == companion.Id).Skills
-            .Should().ContainSingle(skill => skill.Key == skillKey && skill.TemporarySlot == "DevToolsReserve");
-        grantResult.Run.Party.Members.Single(member => member.Id == heroId).Skills
-            .Should().NotContain(skill => skill.Key == skillKey);
-
-        using var heroGrant = await client.PostAsync($"{Skill(heroId)}/unlock", null);
-        heroGrant.EnsureSuccessStatusCode();
-        using var heroEquip = await client.PutAsJsonAsync($"{Skill(heroId)}/equipped", new { Equipped = true });
-        heroEquip.EnsureSuccessStatusCode();
-        using var heroUnequip = await client.PutAsJsonAsync($"{Skill(heroId)}/equipped", new { Equipped = false });
-        heroUnequip.EnsureSuccessStatusCode();
-        using var companionEquip = await client.PutAsJsonAsync($"{Skill(companion.Id)}/equipped", new { Equipped = true });
-        companionEquip.EnsureSuccessStatusCode();
-
-        using var repeatedGrant = await client.PostAsync($"{Skill(companion.Id)}/unlock", null);
-        repeatedGrant.EnsureSuccessStatusCode();
-        var repeated = await repeatedGrant.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-        repeated!.Run.Party!.Members.Single(member => member.Id == companion.Id).Skills
-            .Should().ContainSingle(skill => skill.Key == skillKey && skill.TemporarySlot == equippedSlot);
-
-        using var sync = await client.PostAsync($"/api/v2/runs/{runId}/sync-skills", null);
-        sync.EnsureSuccessStatusCode();
-        using var battle = await client.PostAsJsonAsync($"{path}/combat-scenarios/start", new { RiskTier = "Calme" });
-        battle.StatusCode.Should().Be(HttpStatusCode.OK, because: await battle.Content.ReadAsStringAsync());
-        var result = await battle.Content.ReadFromJsonAsync<DevToolsCombatScenarioResult>();
-        result!.Run.Party!.Members.Single(member => member.Id == heroId).Skills
-            .Should().ContainSingle(skill => skill.Key == skillKey && skill.TemporarySlot == "DevToolsReserve");
-        result.Combat.Allies.Single(ally => ally.Combatant.DisplayName == companion.DisplayName).Combatant.Skills
-            .Should().ContainSingle(skill => skill.Key == skillKey);
-        result.Combat.Allies.Single(ally => ally.Combatant.DisplayName != companion.DisplayName).Combatant.Skills
-            .Should().NotContain(skill => skill.Key == skillKey);
-
-        using var changeDuringCombat = await client.PutAsJsonAsync($"{Skill(companion.Id)}/equipped",
-            new { Equipped = false });
-        changeDuringCombat.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
     [Fact]
-    public async Task TestSkills_ShouldNotReplaceOrToggleAnOrdinaryEquippedSkill()
+    public async Task StandaloneSpellEndpointsAreRetiredEvenForAuthorizedDevelopmentSessions()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
         var run = await StartRunAsync(client);
         var endpoint = $"/api/dev/v2/runs/{run.Run.Id}/characters/{GameEngineApiFactory.TestPlayerId}/skills/skill.basic.guard";
 
         using var grant = await client.PostAsync($"{endpoint}/unlock", null);
-        grant.EnsureSuccessStatusCode();
-        var result = await grant.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-        result!.Run.Party!.Members.Single(member => member.IsActive).Skills
-            .Should().ContainSingle(skill => skill.Key == "skill.basic.guard" && skill.TemporarySlot == "Permanent");
-
-        using var toggle = await client.PutAsJsonAsync($"{endpoint}/equipped", new { Equipped = false });
-        toggle.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var toggle = await client.PutAsJsonAsync($"{endpoint}/equipped", new { Equipped = true });
+        grant.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        toggle.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private HttpClient CreateClient(

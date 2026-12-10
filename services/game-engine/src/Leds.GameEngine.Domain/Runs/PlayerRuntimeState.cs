@@ -170,7 +170,7 @@ public sealed class PlayerRuntimeState
     }
 
     /// <summary>
-    /// Grimoire mid-run resync: replaces the equipped skill loadout in place so the
+    /// Replaces the equipped skill loadout in place so the
     /// next combat casts with the freshly-validated selection instead of the one
     /// frozen at StartRun. Combat vitality/mana/guard/charge are untouched.
     /// </summary>

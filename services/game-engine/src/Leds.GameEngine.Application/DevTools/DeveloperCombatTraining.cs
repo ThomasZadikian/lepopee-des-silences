@@ -132,7 +132,7 @@ public static class DeveloperCombatTraining
         var leapScenario = scenario is "talent-bond" or "talent-hyper-attentif";
         // The Rafale fixture shows the first +2% as a visible integer speed point.
         var dummy = DeveloperEnemyTalentTraining.Parse(scenario);
-        var basicSkills = CreateBasicSkills(reinforced ? 28 : frenzyScenario
+        var basicSkills = CreateBasicActions(reinforced ? 28 : frenzyScenario
             || scenario is "talent-riposte-differee" or "talent-double-riposte" or "talent-garde-collective" ? 20 : 8,
             calibration: setup is not null || dummy is not null || bossScenario);
         // Keep a player opening for the training menus even against the fastest
@@ -201,7 +201,7 @@ public static class DeveloperCombatTraining
             allies.Add((CreateAlly(rearAlly, basicSkills, "Support"), new SideBattlePosition(SideBattleRank.Back, 2)));
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
             allies, enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu,
-            emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents);
+            emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents, talentTechniquesOnly: true);
         if (bossScenario) combat.InitializeTrainingBossAura();
         run.StartTacticalCombat(combat);
 
@@ -210,7 +210,7 @@ public static class DeveloperCombatTraining
 
     public static TacticalCombatEventDto? Opening(TacticalCombat combat) => DeveloperBossTraining.Opening(combat);
 
-    private static CombatantSkill[] CreateBasicSkills(int guardPower, bool calibration)
+    private static CombatantSkill[] CreateBasicActions(int guardPower, bool calibration)
     {
         var skills = new List<CombatantSkill>
         {
@@ -218,10 +218,6 @@ public static class DeveloperCombatTraining
             CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, guardPower,
                 tags: ["visual:guard"], emotionalRegister: "Neutral"),
         };
-        if (calibration)
-            skills.Add(CombatantSkill.Create(TacticalCombat.TrainingReferenceHeal, "Soin d’exercice",
-                "Heal", "SingleAlly", "Heal", 0, 0, basePower: 20, basePowerIsPercentOfMaxVitality: true,
-                cooldown: 1, category: "Magic", tags: ["visual:magic"], emotionalRegister: "Neutral"));
         return skills.ToArray();
     }
 

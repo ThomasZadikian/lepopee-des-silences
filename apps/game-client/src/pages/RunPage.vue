@@ -153,7 +153,7 @@ const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
 const isCombatPhase = computed(() => runStore.gameplayPhase === 'Combat');
 const board = ref<InstanceType<typeof InfiniteWayRunBoard> | null>(null);
 const chapters = {
-  party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'grimoire', 'talents'] },
+  party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'talents'] },
   besace: { label: 'Besace', title: 'La Besace', pages: ['besace'] },
   laws: { label: 'Lois', title: 'Lois du Palais', pages: ['laws'] },
   journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'aide'] },
@@ -162,7 +162,7 @@ const chapters = {
 type Chapter = keyof typeof chapters;
 type CarnetPage = typeof chapters[Chapter]['pages'][number];
 const pageLabels: Record<CarnetPage, string> = {
-  party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', grimoire: 'Grimoire', talents: 'Talents',
+  party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', talents: 'Talents',
   besace: 'Besace de traversée', laws: 'Lois & climat', journal: 'Journal de traversée',
   aide: 'Aide & références', pause: 'Pause', options: 'Options',
 };
@@ -171,7 +171,7 @@ const bookPage = ref<CarnetPage>('party');
 const selectedChapter = computed(() => bookChapter.value && chapters[bookChapter.value]);
 const teamTab = computed(() => {
   const page = bookPage.value;
-  return page === 'statistiques' || page === 'equipement' || page === 'grimoire' || page === 'besace' ? page : null;
+  return page === 'statistiques' || page === 'equipement' || page === 'besace' ? page : null;
 });
 const journalEnabled = computed(() => !!runStore.currentRun?.journalEnabled);
 function openChapter(chapter: Chapter) {
@@ -394,8 +394,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                   :calice-infini-enabled="runStore.currentRun.caliceInfiniEnabled ?? false"
                   :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false"
                   @open-besace="openChapter('besace')" />
-                <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true"
-                  :allow-test-skills="Boolean(devToolsRunId)" />
+                <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true" />
                 <RunPartyTalents v-else-if="bookPage === 'talents'" />
                 <LawsPopover v-else-if="bookPage === 'laws'" embedded
                   :run-id="runStore.currentRun.id" :laws="runStore.currentRun.activePalaceLaws"

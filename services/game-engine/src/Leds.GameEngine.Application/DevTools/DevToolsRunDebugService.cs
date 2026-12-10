@@ -424,68 +424,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             RunDto.FromDomain(run));
     }
 
-    public async Task<DevToolsRunDebugResult> GrantRunSkillAsync(
-        Guid runId,
-        Guid characterId,
-        string skillKey,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(skillKey))
-            throw new DomainException("Skill key is required.");
-
-        var run = await GetRunAsync(runId, cancellationToken);
-        var character = run.PlayerSnapshot?.Characters
-            .FirstOrDefault(candidate => candidate.CharacterId == characterId)
-            ?? throw new NotFoundException("Run character", characterId);
-        var skill = await _catalogContentGateway.GetSkillDefinitionByKeyAsync(
-            skillKey.Trim(), cancellationToken)
-            ?? throw new NotFoundException("Skill definition", skillKey);
-
-        if (string.Equals(skill.Audience, "Enemy", StringComparison.OrdinalIgnoreCase))
-            throw new DomainException("Enemy-only skills cannot be added to the party.");
-
-        // Do not replace a real learned/gear/temporary skill, or change a prior grant's selection.
-        if (!character.Skills.Any(existing =>
-            string.Equals(existing.SkillDefinitionKey, skill.Key, StringComparison.OrdinalIgnoreCase)))
-        {
-            run.ReplaceCharacterSkills(characterId, character.Skills
-                .Append(ToSnapshotSkill(skill, RunCharacterSkillSnapshot.DevToolsReserve))
-                .ToArray());
-            await _runRepository.UpdateAsync(run, cancellationToken);
-        }
-
-        return new DevToolsRunDebugResult(
-            $"Skill '{skill.DisplayName}' is available in this run's grimoire.",
-            RunDto.FromDomain(run));
-    }
-
-    public async Task<DevToolsRunDebugResult> SetRunSkillEquippedAsync(
-        Guid runId, Guid characterId, string skillKey, bool equipped,
-        CancellationToken cancellationToken = default)
-    {
-        var run = await GetRunAsync(runId, cancellationToken);
-        if (run.HasActiveCombat)
-            throw new DomainException("Prepare test skills between combats.");
-
-        var character = run.PlayerSnapshot?.Characters
-            .FirstOrDefault(candidate => candidate.CharacterId == characterId)
-            ?? throw new NotFoundException("Run character", characterId);
-        var skill = character.Skills.FirstOrDefault(candidate =>
-            string.Equals(candidate.SkillDefinitionKey, skillKey, StringComparison.OrdinalIgnoreCase))
-            ?? throw new NotFoundException("Run character skill", skillKey);
-        skill.SetDevToolsEquipped(equipped, run.Mode);
-
-        if (run.PlayerSnapshot!.Characters.First().CharacterId == characterId)
-        {
-            var runtimeSkills = run.PlayerState.Skills
-                .Where(existing => !string.Equals(existing.Key, skill.SkillDefinitionKey, StringComparison.OrdinalIgnoreCase));
-            run.ReplacePlayerSkills((equipped ? runtimeSkills.Append(skill.ToRuntimeSkill()) : runtimeSkills).ToArray());
-        }
-
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        return new DevToolsRunDebugResult("Test loadout updated.", RunDto.FromDomain(run));
-    }
-
     public async Task<DevToolsCombatDebugResult> KillAllCurrentCombatEnemiesAsync(
         Guid runId,
         CancellationToken cancellationToken = default)
@@ -634,16 +572,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 $"Unknown debug status '{statusKey}'. Try: poison, burn, regen, atk-up, atk-down, def-up, def-down, stun, silence, slow.")
         };
     }
-
-    private static RunCharacterSkillSnapshot ToSnapshotSkill(
-        CatalogSkillDefinition skill,
-        string temporarySlot) =>
-        RunCharacterSkillSnapshot.Create(
-            skill.Key, skill.DisplayName, skill.SkillType, skill.TargetingType,
-            skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower,
-            skill.Category, skill.BasePowerIsPercentOfMaxVitality,
-            skill.TacticalRange, skill.TacticalAreaShape, skill.RequiresLineOfSight,
-            skill.Cooldown, skill.IsUltimate, skill.EmotionalRegister, temporarySlot);
 
     private async Task<Run> GetRunAsync(Guid runId, CancellationToken cancellationToken)
     {

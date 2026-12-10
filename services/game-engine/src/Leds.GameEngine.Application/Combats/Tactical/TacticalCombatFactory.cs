@@ -99,7 +99,8 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             run.EmotionalAffinityMatrix,
             Events.HallAllySupport.Granted(run),
             counterGuardTalents: porteurTalents,
-            heroKits: heroKits);
+            heroKits: heroKits,
+            talentTechniquesOnly: true);
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

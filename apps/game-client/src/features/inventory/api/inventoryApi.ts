@@ -1,5 +1,5 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
-import type { GetRunInventoryResponse, UseGrimoireResponse, UseRunItemResponse } from '../types/inventoryTypes';
+import type { GetRunInventoryResponse, UseRunItemResponse } from '../types/inventoryTypes';
 
 import type { RunDto } from '../../runs/types/runTypes';
 
@@ -24,10 +24,4 @@ export const inventoryApi = {
       : gameEngineApi.post<UseRunItemResponse>(path);
   },
 
-  readGrimoire(runId: string, itemId: string, characterId: string) {
-    return gameEngineApi.post<UseGrimoireResponse>(
-      `/api/v2/runs/${runId}/inventory/${itemId}/read-grimoire`,
-      { characterId },
-    );
-  },
 };

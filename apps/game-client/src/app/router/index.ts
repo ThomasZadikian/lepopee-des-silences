@@ -133,13 +133,6 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/grimoire',
-      name: 'grimoire',
-      component: TeamHubPage,
-      props: { initialTab: 'grimoire' },
-      meta: { requiresAuth: true },
-    },
-    {
       path: '/equipement',
       name: 'equipement',
       component: TeamHubPage,

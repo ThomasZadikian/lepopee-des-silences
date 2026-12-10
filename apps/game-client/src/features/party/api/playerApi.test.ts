@@ -26,22 +26,6 @@ describe('playerApi', () => {
     expect(gameEngineApi.get).toHaveBeenCalledWith('/api/v2/players/player-1/palace-progress');
   });
 
-  it('equipSkill sends POST request to the equip route', async () => {
-    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
-    await playerApi.equipSkill('player-1', 'char-1', 'skill.a');
-    expect(gameEngineApi.post).toHaveBeenCalledWith(
-      '/api/v2/players/player-1/characters/char-1/skills/skill.a/equip',
-    );
-  });
-
-  it('unequipSkill sends POST request to the unequip route', async () => {
-    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
-    await playerApi.unequipSkill('player-1', 'char-1', 'skill.a');
-    expect(gameEngineApi.post).toHaveBeenCalledWith(
-      '/api/v2/players/player-1/characters/char-1/skills/skill.a/unequip',
-    );
-  });
-
   it('equipItem sends POST request to the item equip route', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
     await playerApi.equipItem('player-1', 'char-1', 'item.relic.tome');
@@ -85,6 +69,6 @@ describe('playerApi', () => {
     const error = new Error('Network error');
     vi.mocked(gameEngineApi.post).mockRejectedValueOnce(error);
 
-    await expect(playerApi.equipSkill('player-1', 'char-1', 'skill.a')).rejects.toThrow('Network error');
+    await expect(playerApi.equipItem('player-1', 'char-1', 'item.relic.tome')).rejects.toThrow('Network error');
   });
 });

@@ -50,7 +50,8 @@ public sealed record RunPartySnapshotDto(
                     CombatLevel: 1 + points,
                     CombatStats: RunCombatStatDto.Project(character, talentBonus),
                     ProjectedVitality: CombatTalentProgression.Scale(currentVitality, talentBonus),
-                    ProjectedMana: CombatTalentProgression.Scale(currentMana, talentBonus));
+                    ProjectedMana: CombatTalentProgression.Scale(currentMana, talentBonus),
+                    MaxMana: isMain ? playerState.MaxMana : character.StatBlock.Mana);
             })
             .ToArray();
 
@@ -78,7 +79,8 @@ public sealed record RunPartyMemberDto(
     int CombatLevel = 1,
     IReadOnlyList<RunCombatStatDto>? CombatStats = null,
     int? ProjectedVitality = null,
-    int? ProjectedMana = null);
+    int? ProjectedMana = null,
+    int? MaxMana = null);
 
 public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem, RunItemOriginDto? Origin = null);
 

@@ -1,7 +1,5 @@
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
-import type { RunDto, RunPartyMemberDto } from '../../runs/types/runTypes';
-
-export type DevToolsSkillTarget = Pick<RunPartyMemberDto, 'id' | 'displayName' | 'skills'>;
+import type { RunDto } from '../../runs/types/runTypes';
 
 export type DevToolsStatusResponse = {
   enabled: boolean;

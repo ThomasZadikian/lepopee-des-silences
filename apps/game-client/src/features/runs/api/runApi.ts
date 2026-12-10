@@ -131,12 +131,6 @@ export const runApi = {
     );
   },
 
-  syncPartySkills(runId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/sync-skills`,
-    );
-  },
-
   syncPartyStats(runId: string) {
     return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/sync-stats`,

@@ -7,8 +7,6 @@ import CharacterPicker from '../features/party/components/CharacterPicker.vue';
 import TeamOverviewTab from '../features/runs/components/team-management/TeamOverviewTab.vue';
 import CharacterStatsTab from '../features/runs/components/team-management/CharacterStatsTab.vue';
 import RunAllyLoadout from '../features/runs/components/team-management/RunAllyLoadout.vue';
-import TestGrimoire from '../features/runs/components/team-management/TestGrimoire.vue';
-import GrimoireTab from '../features/runs/components/team-management/GrimoireTab.vue';
 import ItemManagementTab from '../features/runs/components/team-management/ItemManagementTab.vue';
 import PalaceWardrobePortrait from '../features/runs/components/team-management/PalaceWardrobePortrait.vue';
 import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
@@ -17,19 +15,17 @@ import { usePlayerStore } from '../features/party/stores/playerStore';
 import { useRunStore } from '../features/runs/stores/runStore';
 import type { RunItemDto } from '../features/runs/types/runTypes';
 
-type TabKey = 'equipe' | 'statistiques' | 'grimoire' | 'equipement' | 'besace';
+type TabKey = 'equipe' | 'statistiques' | 'equipement' | 'besace';
 
 const props = defineProps<{
   embedded?: boolean;
   hideNavigation?: boolean;
   initialTab?: TabKey;
-  allowTestSkills?: boolean;
 }>();
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: 'equipe', label: 'Équipe' },
   { key: 'statistiques', label: 'Statistiques' },
-  { key: 'grimoire', label: 'Grimoire' },
   { key: 'equipement', label: 'Équipement' },
   { key: 'besace', label: 'Besace' },
 ];
@@ -54,7 +50,7 @@ const characters = computed(() => {
     .map((member) => rosterById.get(member.id))
     .filter((character): character is NonNullable<typeof character> => Boolean(character));
 });
-const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'grimoire' || activeTab.value === 'equipement');
+const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'equipement');
 
 const selectedCharacterId = ref<string | null>(null);
 const runParty = computed(() => runStore.currentRun?.party?.members ?? []);
@@ -68,15 +64,6 @@ const selectedCharacter = computed(() => selectedRunMember.value
 
 const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
 const runCapacity = computed(() => runStore.currentRun?.runItemCapacity ?? null);
-const grimoireMode = ref<'permanent' | 'test'>('permanent');
-const hasTestGrimoire = computed(() => Boolean(props.allowTestSkills && selectedRunMember.value));
-watch(hasTestGrimoire, (available) => {
-  if (!available) grimoireMode.value = 'permanent';
-});
-watch(activeTab, (tab) => {
-  if (tab !== 'grimoire') grimoireMode.value = 'permanent';
-});
-
 onMounted(async () => {
   // Toujours rafraîchi à l'ouverture : un profil déjà en cache (visite précédente, autre
   // page) peut dater d'avant qu'un compagnon n'ait été recruté en cours de run — s'arrêter
@@ -110,48 +97,31 @@ onMounted(async () => {
       </nav>
 
       <div v-if="needsCharacter && (selectedRunMember || characters.length > 1)" class="team-hub__context">
-        <nav v-if="activeTab === 'equipement' && selectedRunMember" class="wardrobe-party" aria-label="Héros du vestiaire">
+        <nav v-if="selectedRunMember" class="wardrobe-party" :aria-label="activeTab === 'equipement' ? 'Héros du vestiaire' : 'Héros de la galerie'">
           <button v-for="member in runParty" :key="member.id" type="button"
             :aria-pressed="selectedRunMember.id === member.id" @click="selectedCharacterId = member.id">
             <PalaceWardrobePortrait :definition-key="member.definitionKey" compact />
             {{ member.displayName }}
           </button>
         </nav>
-        <label v-else-if="selectedRunMember" class="team-hub__picker team-hub__picker--run">
-          <span>Personnage de la traversée</span>
-          <select class="grimoire-target" :value="selectedRunMember.id"
-            @change="selectedCharacterId = ($event.target as HTMLSelectElement).value">
-            <option v-for="member in runParty" :key="member.id" :value="member.id">{{ member.displayName }}</option>
-          </select>
-        </label>
         <CharacterPicker
           v-else
           v-model="selectedCharacterId"
           :characters="characters"
           class="team-hub__picker"
         />
-        <nav v-if="activeTab === 'grimoire' && hasTestGrimoire" class="team-hub__scope-switch" aria-label="Mode du grimoire">
-          <button type="button" :aria-pressed="grimoireMode === 'permanent'" @click="grimoireMode = 'permanent'">Sorts permanents</button>
-          <button type="button" :aria-pressed="grimoireMode === 'test'" @click="grimoireMode = 'test'">Atelier de test</button>
-        </nav>
       </div>
 
-      <TestGrimoire v-if="activeTab === 'grimoire' && hasTestGrimoire && grimoireMode === 'test' && selectedRunMember"
-        :key="selectedRunMember.id" :member="selectedRunMember" />
-      <RunEquipmentTab v-else-if="activeTab === 'equipement' && selectedRunMember && runStore.currentRun"
+      <RunEquipmentTab v-if="activeTab === 'equipement' && selectedRunMember && runStore.currentRun"
         :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
       <RunAllyLoadout v-else-if="activeTab === 'statistiques' && selectedRunMember"
-        :key="selectedRunMember.id" :member="selectedRunMember" section="statistiques" />
+        :key="selectedRunMember.id" :member="selectedRunMember" />
       <p v-else-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
-      <RunAllyLoadout v-else-if="needsCharacter && selectedRunMember && !selectedCharacter"
-        :key="selectedRunMember.id" :member="selectedRunMember"
-        :section="activeTab === 'grimoire' ? activeTab : 'statistiques'" />
       <p v-else-if="needsCharacter && !selectedCharacter" class="team-hub__status">Aucun personnage disponible.</p>
       <p v-else-if="activeTab === 'equipe' && !characters.length" class="team-hub__status">Aucun personnage disponible.</p>
 
       <TeamOverviewTab v-else-if="activeTab === 'equipe'" :characters="characters" />
       <CharacterStatsTab v-else-if="activeTab === 'statistiques'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
-      <GrimoireTab v-else-if="activeTab === 'grimoire'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
       <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
 
       <template v-else-if="activeTab === 'besace'">
@@ -166,6 +136,7 @@ onMounted(async () => {
 .wardrobe-party { display:flex; flex-wrap:wrap; gap:.4rem; }
 .wardrobe-party button { display:flex; align-items:center; gap:.35rem; text-align:left; padding:.22rem .55rem;
   border:1px solid #9a794f; border-radius:.35rem; color:#ffe6bb; background:#242637; font:inherit; cursor:pointer; }
+.wardrobe-party button:focus-visible { outline:2px solid #d6a959; outline-offset:2px; }
 .wardrobe-party button[aria-pressed=true] { background:#433141; border-color:#d6a959; box-shadow:inset 0 0 0 1px #d6a959; }
 
 .team-hub__context {
@@ -180,35 +151,6 @@ onMounted(async () => {
   border-radius: 7px;
   background: var(--panel-2);
 }
-.team-hub__picker--run { display: flex; align-items: center; gap: .45rem .85rem; flex-wrap: wrap; font-size: .9rem; font-weight: 650; color: var(--ink); }
-.grimoire-target {
-  width: clamp(10rem, 19vw, 16rem);
-  max-width: 100%;
-  min-height: 2.45rem;
-  font: 600 1rem/1.2 var(--font);
-  padding: .4rem .8rem;
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: .3rem;
-}
-.team-hub__scope-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .45rem;
-}
-.team-hub__scope-switch button {
-  min-height: 2.45rem;
-  padding: .35rem .85rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--panel);
-  color: var(--ink);
-  font: 650 .9rem/1.2 var(--font);
-  cursor: pointer;
-}
-.team-hub__scope-switch button[aria-pressed='true'] { background: #254c3e; border-color: #254c3e; color: #fff1cd; }
-.team-hub__scope-switch button:not([aria-pressed='true']):hover { border-color: var(--mint-dim); }
 .team-hub__context :deep(.character-picker__chip) {
   min-height: 2.45rem;
   font: 600 .95rem/1.2 var(--font);

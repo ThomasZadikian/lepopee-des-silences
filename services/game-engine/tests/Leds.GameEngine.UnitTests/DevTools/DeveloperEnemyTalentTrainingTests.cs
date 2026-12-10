@@ -36,19 +36,11 @@ public sealed class DeveloperEnemyTalentTrainingTests
     }
 
     [Fact]
-    public void ReferenceHealingRestoresTwentyOfOneHundredAndCannotBeChainedByTheSameCaster()
+    public void TrainingDoesNotGrantStandaloneHealingSpells()
     {
         var battle = Open("dummy-1").RequireActiveTacticalCombat();
-        var hero = battle.Protagonist!;
-        var skill = hero.Skills.Single(candidate => candidate.Key == "skill.training.calibration.heal");
-        hero.ApplyVitalityDamage(50);
-        new CombatSkillEffectResolver().Resolve(battle, hero, skill, [hero]);
-        hero.CurrentVitality.Should().Be(70);
-        battle.MarkActiveCombatantActed(skill);
-        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != hero.Id.Value);
-        battle.RemainingCooldown(hero.Id.Value, skill.Key).Should().Be(1);
-        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != hero.Id.Value);
-        battle.RemainingCooldown(hero.Id.Value, skill.Key).Should().Be(0);
+        battle.Allies.SelectMany(ally => ally.Skills).Should()
+            .NotContain(skill => skill.Key == "skill.training.calibration.heal");
     }
 
     [Theory]

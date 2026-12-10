@@ -78,7 +78,7 @@ it('retains the Island terrace and its procedural silhouettes when WebGL is unav
   view.unmount();
 });
 
-it('shows only the innate Contre-garde under Sorts and opens stage targeting when upgraded', async () => {
+it('shows only the innate Contre-garde under Techniques and opens stage targeting when upgraded', async () => {
   const b = makeBattleFixture();
   const [actor, ally, enemy] = [b.fighters[0]!, b.fighters[1]!, b.fighters[4]!];
   const counter: LiveCommand = {

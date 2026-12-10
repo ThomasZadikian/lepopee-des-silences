@@ -68,6 +68,7 @@ public sealed class ChangeRunTalentsTests
     public async Task NormalBattleInstallsOnlyTheSelectedBranchAndLocksTheCarnet()
     {
         var (run, hero, mina, mane) = FreshParty();
+        var thomas = run.PlayerSnapshot!.Characters.Single(member => member.DefinitionKey == "character.thomas");
         var repo = Repo(run);
         var handler = new ChangeRunTalentsCommandHandler(repo.Object);
         var set = HeroTalentTrees.For(mane.DefinitionKey)!.Branches[0].Talents.Select(n => n.Key).Append("mane.final").ToArray();
@@ -76,7 +77,8 @@ public sealed class ChangeRunTalentsTests
         var node = restored.CurrentRoom.AvailableNodes.First();
         restored.SelectNode(node.Id.Value);
         var battle = new TacticalCombatFactory().CreateFromRoster(CombatId.New(), new CombatRoster(
-            [Actor(hero), Actor(mina), Actor(mane)], [Combatant.CreateEnemy("e", "Ennemi", "guard", 100)],
+            [Actor(hero), Actor(mina), Actor(mane), Actor(thomas)], [Combatant.CreateEnemy("e", "Ennemi", "guard", 100,
+                skills: [CombatantSkill.Create("skill.enemy.authored", "Technique ennemie", "Damage", "SingleEnemy", "Damage", 0, 0, 4, emotionalRegister: "Neutral")])],
             false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
             restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
         restored.StartTacticalCombat(battle);
@@ -87,6 +89,24 @@ public sealed class ChangeRunTalentsTests
         combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
         dto.Allies.Single(member => member.Combatant.DisplayName == "Mina").Combatant.Skills
             .Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud);
+        dto.Allies.Single(member => member.Combatant.DisplayName == "Thomas").Combatant.Skills
+            .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
+        var combatPorteur = dto.Allies.Single(member => member.Combatant.DisplayName == "Le Porteur");
+        combatPorteur.Level.Should().Be(1);
+        // Contre-garde is a dedicated action, not part of the list of combat skills.
+        dto.CounterGuard.Should().NotBeNull();
+        dto.CounterGuard!.PorteurId.Should().Be(combatPorteur.Combatant.Id);
+        for (var turn = 0; turn < dto.Allies.Count + dto.Enemies.Count && battle.ActiveCombatantId != combatPorteur.Combatant.Id; turn++)
+            battle.AdvanceToNextCombatant();
+        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Available.Should().BeTrue();
+        battle.ArmCounterGuard(combatPorteur.Combatant.Id);
+        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Active.Should().BeTrue();
+        dto.Allies.SelectMany(member => member.Combatant.Skills)
+            .Should().NotContain(skill => skill.Key == "skill.retired.test");
+        dto.Allies.SelectMany(member => member.Combatant.Skills)
+            .Should().Contain(skill => skill.Key == "skill.basic.guard");
+        dto.Enemies.SelectMany(member => member.Combatant.Skills)
+            .Should().Contain(skill => skill.Key == "skill.enemy.authored");
         handler = new(Repo(restored).Object);
         await FluentActions.Awaiting(() => handler.Handle(new(restored.Id.Value, mane.CharacterId, [], restored.PlayerId), default))
             .Should().ThrowAsync<ConflictException>();
@@ -96,7 +116,12 @@ public sealed class ChangeRunTalentsTests
 
     private static Combatant Actor(RunCharacterSnapshot member) =>
         Combatant.CreateAlly(member.DefinitionKey, member.DisplayName, "guard", member.StatBlock.MaxVitality,
-            characterInstanceId: member.CharacterId, sourceDefinitionKey: member.DefinitionKey);
+            characterInstanceId: member.CharacterId, sourceDefinitionKey: member.DefinitionKey,
+            skills: member.DefinitionKey != "character.player.self" ? [] :
+            [
+                CombatantSkill.Create("skill.retired.test", "Ancien sort injecté", "Damage", "SingleEnemy", "Damage", 0, 0, 5, emotionalRegister: "Neutral"),
+                CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, 5, emotionalRegister: "Neutral")
+            ]);
 
     private static Mock<IRunRepository> Repo(Run run)
     {
@@ -111,7 +136,8 @@ public sealed class ChangeRunTalentsTests
         var hero = Member("character.player.self", "Le Porteur");
         var mina = Member("character.mina", "Mina");
         var mane = Member("character.mane", "Mané");
-        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur", [hero, mina, mane], DateTimeOffset.UtcNow));
+        var thomas = Member("character.thomas", "Thomas");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur", [hero, mina, mane, thomas], DateTimeOffset.UtcNow));
         return (run, hero, mina, mane);
     }
 

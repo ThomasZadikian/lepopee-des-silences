@@ -1060,7 +1060,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                     new CatalogNpcOffering("offer.currency", "Currency", null, 100, IsMajor: false, UnlockConditions: []),
                     new CatalogNpcOffering("offer.item", "Item", "item.consumable.minor-heal", 1, IsMajor: false, UnlockConditions: []),
                     new CatalogNpcOffering("offer.item.nonstandard", "Item", "item.equipment.sac-nonstandard", 1, IsMajor: false, UnlockConditions: []),
-                    new CatalogNpcOffering("offer.skill.gated", "Skill", "skill.basic.strike", 0, IsMajor: true,
+                    new CatalogNpcOffering("offer.currency.gated", "Currency", null, 25, IsMajor: true,
                         UnlockConditions: [new CatalogDialogueRequirement("RelationshipScoreAtLeast", null, null, null, 5)]),
                     new CatalogNpcOffering("offer.item.container-gated", "Item", "item.consumable.minor-heal", 1, IsMajor: false,
                         UnlockConditions: [new CatalogDialogueRequirement("PlayerHasContainerItem", null, null, null, null)]),
@@ -1118,9 +1118,9 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                                         "PersistReputationMilestone", null, null, null, null, 0, "trust-earned", null, null, null, null, null)],
                                     null),
                                 new CatalogNpcDialogueChoice(
-                                    "take-gated-skill", "Prendre la compétence réservée à la confiance",
+                                    "take-gated-currency", "Prendre la compétence réservée à la confiance",
                                     [], [new CatalogDialogueConsequence(
-                                        "GrantOffering", null, null, null, null, 0, null, null, "offer.skill.gated", null, null, null)],
+                                        "GrantOffering", null, null, null, null, 0, null, null, "offer.currency.gated", null, null, null)],
                                     null),
                                 new CatalogNpcDialogueChoice(
                                     "take-nonstandard-item", "Prendre l'objet au type non standard",

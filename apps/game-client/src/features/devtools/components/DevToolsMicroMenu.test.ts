@@ -14,8 +14,6 @@ function mountMenu() {
     props: {
       disabled: false,
       isLoading: false,
-      characters: [],
-      allSkills: [],
       allItems: [],
       allLaws: [],
       allCurses: [],
@@ -24,7 +22,6 @@ function mountMenu() {
     },
     global: {
       stubs: {
-        SkillsDevToolsWindow: windowStub('sorts-window'),
         ItemsDevToolsWindow: windowStub('objets-window'),
         RunDevToolsWindow: windowStub('run-window'),
         PartyDevToolsWindow: windowStub('compagnons-window'),
@@ -45,14 +42,14 @@ describe('DevToolsMicroMenu', () => {
 
   it('renders one button per devtools window', () => {
     const wrapper = mountMenu();
-    expect(wrapper.findAll('.devtools-micro-menu__btn')).toHaveLength(9);
+    expect(wrapper.findAll('.devtools-micro-menu__btn')).toHaveLength(8);
   });
 
   it('gives each button a tooltip label', () => {
     const wrapper = mountMenu();
     const titles = wrapper.findAll('.devtools-micro-menu__btn').map((btn) => btn.attributes('title'));
     expect(titles).toEqual([
-      'Sorts', 'Objets', 'Run', 'Compagnons',
+      'Objets', 'Run', 'Compagnons',
       'Salle', 'Lois', 'Malédictions', 'Psyché', 'Combat',
     ]);
   });
@@ -62,15 +59,9 @@ describe('DevToolsMicroMenu', () => {
     expect(document.querySelector('.devtools-subpanel')).toBeNull();
   });
 
-  it('opens the Sorts window inside the drawer', async () => {
-    const wrapper = mountMenu();
-    await wrapper.findAll('.devtools-micro-menu__btn')[0]!.trigger('click');
-    expect(document.querySelector('.stub-sorts-window')).not.toBeNull();
-  });
-
   it('opens the Objets window inside the drawer', async () => {
     const wrapper = mountMenu();
-    await wrapper.findAll('.devtools-micro-menu__btn')[1]!.trigger('click');
+    await wrapper.findAll('.devtools-micro-menu__btn')[0]!.trigger('click');
     expect(document.querySelector('.stub-objets-window')).not.toBeNull();
   });
 

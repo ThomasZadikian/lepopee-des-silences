@@ -22,7 +22,6 @@ public sealed class RequestContractTests
         AssertRequired(new SelectRewardRequest(Id), "choiceId");
         AssertRequired(new SwapGroundItemRequest(Id), "heldItemId");
         AssertRequired(new UseTacticalItemRequest(Id), "itemId");
-        AssertRequired(new UseGrimoireRequest(Id), "characterId");
         AssertRequired(new PourRunItemLiquidRequest(Id), "liquidItemId");
     }
 

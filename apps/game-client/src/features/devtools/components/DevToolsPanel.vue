@@ -2,13 +2,11 @@
 import { computed, onMounted, ref } from 'vue';
 
 import { useRunStore } from '../../runs/stores/runStore';
-import { skillsApi } from '../../party/api/skillsApi';
 import { itemsApi } from '../../party/api/itemsApi';
 import { lawsApi } from '../../palace-laws/api/lawsApi';
 import { cursesApi } from '../../palace-laws/api/cursesApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
 import { usePlayerStore } from '../../party/stores/playerStore';
-import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
@@ -29,13 +27,9 @@ const emit = defineEmits<{
 const runStore = useRunStore();
 const playerStore = usePlayerStore();
 const isSandbox = computed(() => runStore.currentRun?.mode === 'DeveloperSandbox');
-const skillTargets = computed(() =>
-  runStore.currentRun?.party?.members ?? [],
-);
 const tacticalCombatStore = useTacticalCombatStore();
 const devTools = useDevTools();
 const psyche = ref<DevToolsRunPsycheResponse | null>(null);
-const allSkills = ref<SkillDefinitionView[]>([]);
 const allItems = ref<ItemDefinitionView[]>([]);
 const allLaws = ref<PalaceLawDefinitionView[]>([]);
 const allCurses = ref<CurseDefinitionView[]>([]);
@@ -43,20 +37,10 @@ const allCurses = ref<CurseDefinitionView[]>([]);
 onMounted(() => {
   if (devTools.hasToken.value) void connect();
   void playerStore.loadProfile();
-  void loadAllSkills();
   void loadAllItems();
   void loadAllLaws();
   void loadAllCurses();
 });
-
-async function loadAllSkills() {
-  try {
-    const response = await skillsApi.listActive();
-    allSkills.value = response.skills;
-  } catch {
-    // best-effort : la fenêtre Sorts affiche juste une liste vide en cas d'échec
-  }
-}
 
 async function loadAllItems() {
   try {
@@ -182,13 +166,6 @@ function startCombatScenario() {
   );
 }
 
-function unlockSkill(characterId: string, skillKey: string) {
-  void devTools.runAction(async (token) => {
-    const { run } = await devToolsApi.unlockSkill(token, props.runId, characterId, skillKey);
-    runStore.applyTestSkillLoadout(run);
-  }, 'Sort ajouté au Grimoire de cette traversée (non équipé).');
-}
-
 function killEnemies() {
   void execute((token) => devToolsApi.killEnemies(token, props.runId), 'Tous les ennemis ont été éliminés.');
 }
@@ -259,8 +236,6 @@ function applyStatus(
     <DevToolsMicroMenu
       :disabled="devTools.status.value !== 'available'"
       :is-loading="devTools.isLoading.value"
-      :characters="skillTargets"
-      :all-skills="allSkills"
       :all-items="allItems"
       :all-laws="allLaws"
       :all-curses="allCurses"
@@ -278,7 +253,6 @@ function applyStatus(
       @add-ally="addAlly"
       @remove-ally="removeAlly"
       @add-item="addItem"
-      @unlock-skill="unlockSkill"
       @refresh-psyche="refreshPsyche"
       @kill-enemies="killEnemies"
       @kill-enemy="killEnemy"

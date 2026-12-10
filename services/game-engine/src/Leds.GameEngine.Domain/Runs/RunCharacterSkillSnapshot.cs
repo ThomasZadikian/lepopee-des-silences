@@ -64,19 +64,11 @@ public sealed class RunCharacterSkillSnapshot
     public int Cooldown { get; }
     public bool IsUltimate { get; }
     public string EmotionalRegister { get; }
-    public const string DevToolsReserve = "DevToolsReserve";
-    public string TemporarySlot { get; private set; }
-    public bool IsDevToolsGrant => TemporarySlot is "DevTools" or "DeveloperSandbox" or DevToolsReserve;
-    public bool IsAvailableInCombat => TemporarySlot != DevToolsReserve;
+    public string TemporarySlot { get; }
 
-    public void SetDevToolsEquipped(bool equipped, RunMode mode)
-    {
-        if (!IsDevToolsGrant)
-            throw new DomainException("Only a DevTools grant can be equipped here.");
-
-        TemporarySlot = !equipped ? DevToolsReserve
-            : mode == RunMode.DeveloperSandbox ? "DeveloperSandbox" : "DevTools";
-    }
+    // Keep old persisted source names readable without offering their spells in new battles.
+    public bool IsAvailableInCombat => TemporarySlot is not
+        ("DevToolsReserve" or "DevTools" or "DeveloperSandbox" or "Grimoire");
 
     public PlayerRuntimeSkill ToRuntimeSkill() => PlayerRuntimeSkill.Create(
         SkillDefinitionKey, DisplayName, SkillType, TargetingMode,

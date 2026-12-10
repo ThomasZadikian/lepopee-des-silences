@@ -111,6 +111,11 @@ public sealed class Combatant
 
     private IReadOnlyCollection<CombatantSkill> _permanentSkills;
 
+    internal void KeepOnlyBasicTacticalActions() =>
+        _permanentSkills = _permanentSkills.Where(skill =>
+            Tactical.TacticalBasicAttack.IsAnyBasicKey(skill.Key)
+            || string.Equals(skill.Key, "skill.basic.guard", StringComparison.OrdinalIgnoreCase)).ToArray();
+
     internal void IncludeCombatTalentSkill(CombatantSkill skill)
     {
         if (!_permanentSkills.Any(known => string.Equals(known.Key, skill.Key, StringComparison.OrdinalIgnoreCase)))

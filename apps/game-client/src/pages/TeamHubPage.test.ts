@@ -7,8 +7,7 @@ import TeamHubPage from './TeamHubPage.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { playerApi } from '../features/party/api/playerApi';
-import { devToolsApi } from '../features/devtools/api/devToolsApi';
-import type { RunDto, RunPartyMemberDto, RunPartyMemberSkillDto } from '../features/runs/types/runTypes';
+import type { RunDto, RunPartyMemberDto } from '../features/runs/types/runTypes';
 import type { PlayerProfileView } from '../features/party/types/playerTypes';
 
 const mockRouter = { back: vi.fn() };
@@ -19,16 +18,8 @@ vi.mock('vue-router', () => ({
 vi.mock('../features/party/api/playerApi', () => ({
   playerApi: {
     getProfile: vi.fn(),
-    equipSkill: vi.fn(),
-    unequipSkill: vi.fn(),
     equipItem: vi.fn(),
     unequipItem: vi.fn(),
-  },
-}));
-
-vi.mock('../features/party/api/skillsApi', () => ({
-  skillsApi: {
-    listActive: vi.fn().mockResolvedValue({ skills: [] }),
   },
 }));
 
@@ -44,7 +35,7 @@ vi.mock('../features/runs/api/runApi', () => ({
     progressRun: vi.fn(), confirmRoomExit: vi.fn(),
     saveAndExitRun: vi.fn(), resumeRun: vi.fn(), exitMidRoom: vi.fn(),
     abandonRun: vi.fn(), getPermanentItemCandidates: vi.fn(), confirmPermanentItemSelection: vi.fn(),
-    removePalaceLaw: vi.fn(), useCaliceInfini: vi.fn(), syncPartySkills: vi.fn(), syncPartyStats: vi.fn(),
+    removePalaceLaw: vi.fn(), useCaliceInfini: vi.fn(), syncPartyStats: vi.fn(),
   },
 }));
 
@@ -161,7 +152,7 @@ describe('TeamHubPage', () => {
     expect(wrapper.text()).toContain('Compagne recrutée');
   });
 
-  it('offers the traversal roster in Equipment and preserves the selected ally in Grimoire', async () => {
+  it('offers the traversal roster in Equipment and preserves the selected ally in Statistiques', async () => {
     const profile = baseProfile();
     profile.characters.push({
       ...profile.characters[0], id: 'permanent', displayName: 'Mina', characterType: 'Companion',
@@ -206,72 +197,11 @@ describe('TeamHubPage', () => {
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
     expect(wrapper.get('.run-equipment').text()).toContain('Lame de Mané');
 
-    const grimoire = wrapper.findAll('.team-hub__tab').find((button) => button.text() === 'Grimoire')!;
-    await grimoire.trigger('click');
-    expect((wrapper.get('.grimoire-target').element as HTMLSelectElement).value).toBe('rental');
-    expect(wrapper.text()).toContain('Souffle de Mané');
-    expect(wrapper.text()).not.toContain('Valider les choix');
-  });
-
-  it('selects a run-only companion and equips or reserves its granted spell without touching Player', async () => {
-    const profile = baseProfile();
-    vi.mocked(playerApi.getProfile).mockResolvedValue(profile);
-    const spell: RunPartyMemberSkillDto = {
-      key: 'skill.test', displayName: 'Sort de la compagne', skillType: 'Damage',
-      targetingMode: 'SingleEnemy', effectType: 'Damage', manaCost: 0, chargeCost: 0,
-      basePower: 1, temporarySlot: 'DevToolsReserve',
-    };
-    const member: RunPartyMemberDto = {
-      id: 'companion-1', definitionKey: 'character.test-companion', displayName: 'Compagne de test',
-      isActive: false, isDefeated: false, maxVitality: 30, currentVitality: 30,
-      guard: 0, mana: 0, charge: 0, skills: [spell],
-    };
-    const run = {
-      id: 'run-1', status: 'Active',
-      party: { members: [
-        { ...member, id: 'char-1', displayName: 'Le Porteur', isActive: true, skills: [] },
-        member,
-      ] },
-    } as RunDto;
-    useRunStore().currentRun = run;
-    localStorage.setItem('leds:game-client:devtools-token', 'test-token');
-    const equip = vi.spyOn(devToolsApi, 'setSkillEquipped').mockImplementation(async (_token, _runId, _memberId, _key, equipped) => ({
-      message: 'Test',
-      run: { ...run, party: { members: [run.party!.members[0], {
-        ...member, skills: [{ ...spell, temporarySlot: equipped ? 'DevTools' : 'DevToolsReserve' }],
-      }] } },
-    }));
-    try {
-      const wrapper = mount(TeamHubPage, { props: { embedded: true, initialTab: 'grimoire', allowTestSkills: true } });
-      await flushPromises();
-
-      expect(wrapper.text()).not.toContain('Sort de la compagne');
-      await wrapper.get('.grimoire-target').setValue('companion-1');
-      expect(wrapper.text()).toContain('Ce compagnon n’a pas de grimoire permanent');
-      expect(wrapper.text()).not.toContain('En réserve');
-      const atelier = wrapper.findAll('.team-hub__scope-switch button')
-        .find((button) => button.text() === 'Atelier de test')!;
-      await atelier.trigger('click');
-      expect(atelier.attributes('aria-pressed')).toBe('true');
-      expect(wrapper.text()).not.toContain('Ce compagnon n’a pas de grimoire permanent');
-      expect(wrapper.text()).toContain('En réserve');
-      await wrapper.get('[aria-label="Équiper : Sort de la compagne"]').trigger('click');
-      await flushPromises();
-      expect(equip).toHaveBeenLastCalledWith('test-token', 'run-1', 'companion-1', 'skill.test', true);
-      expect(wrapper.text()).toContain('Équipé pour le prochain combat');
-      await wrapper.get('[aria-label="Déséquiper : Sort de la compagne"]').trigger('click');
-      await flushPromises();
-      expect(equip).toHaveBeenLastCalledWith('test-token', 'run-1', 'companion-1', 'skill.test', false);
-      expect(wrapper.text()).toContain('En réserve');
-      expect(playerApi.equipSkill).not.toHaveBeenCalled();
-      expect(playerApi.unequipSkill).not.toHaveBeenCalled();
-      const mountedWithoutDevTools = mount(TeamHubPage, { props: { initialTab: 'grimoire' } });
-      await flushPromises();
-      expect(mountedWithoutDevTools.text()).not.toContain('Sorts de test de la traversée');
-    } finally {
-      localStorage.removeItem('leds:game-client:devtools-token');
-      equip.mockRestore();
-    }
+    const stats = wrapper.findAll('.team-hub__tab').find((button) => button.text() === 'Statistiques')!;
+    await stats.trigger('click');
+    expect(wrapper.get('[aria-label="Héros de la galerie"] [aria-pressed=true]').text()).toBe('Mané');
+    expect(wrapper.get('[aria-label="Fiche de Mané"]').exists()).toBe(true);
+    expect(wrapper.findAll('.team-hub__tab').map(tab => tab.text())).not.toContain('Grimoire');
   });
 
   it('shows the combat totals, including equipment and talents, for the Porteur and another member', async () => {
@@ -298,7 +228,7 @@ describe('TeamHubPage', () => {
     expect(wrapper.text()).toContain('Niveau 7');
     expect(wrapper.text()).toContain('136 PV');
 
-    await wrapper.get('select.grimoire-target').setValue('mina');
+    await wrapper.get('[aria-label="Héros de la galerie"]').findAll('button').find(button => button.text() === 'Mina')!.trigger('click');
     expect(wrapper.get('[data-stat="MagicDefense"]').text()).toContain('11');
     expect(wrapper.find('[data-stat="AttackPower"]').exists()).toBe(false);
   });
@@ -340,17 +270,6 @@ describe('TeamHubPage', () => {
     expect(wrapper.find('.character-picker').exists()).toBe(true);
   });
 
-  it('switches to the Grimoire tab and shows the loadout controls', async () => {
-    usePlayerStore().profile = baseProfile();
-    const wrapper = mount(TeamHubPage);
-    await flushPromises();
-
-    const tab = wrapper.findAll('.team-hub__tab').find((b) => b.text() === 'Grimoire');
-    await tab!.trigger('click');
-
-    expect(wrapper.text()).toContain('Valider les choix');
-  });
-
   it('switches to the Équipement tab and shows the character loadout', async () => {
     usePlayerStore().profile = baseProfile();
     const wrapper = mount(TeamHubPage);
@@ -376,9 +295,9 @@ describe('TeamHubPage', () => {
 
   it('opens directly on the requested tab via the initialTab prop', async () => {
     usePlayerStore().profile = baseProfile();
-    const wrapper = mount(TeamHubPage, { props: { initialTab: 'grimoire' } });
+    const wrapper = mount(TeamHubPage, { props: { initialTab: 'equipement' } });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('Valider les choix');
+    expect(wrapper.text()).toContain('Tenue permanente');
   });
 });

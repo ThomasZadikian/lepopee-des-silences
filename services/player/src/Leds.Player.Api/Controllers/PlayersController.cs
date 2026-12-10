@@ -2,10 +2,8 @@ using Leds.Player.Application.Players;
 using Leds.Player.Application.Players.CreatePlayableCharacter;
 using Leds.Player.Application.Players.CreatePlayerProfile;
 using Leds.Player.Application.Players.EquipItem;
-using Leds.Player.Application.Players.EquipSkill;
 using Leds.Player.Application.Players.Equipment;
 using Leds.Player.Application.Players.UnequipItem;
-using Leds.Player.Application.Players.UnequipSkill;
 using Leds.Player.Domain.Players;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -88,34 +86,6 @@ public sealed class PlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var response = await _sender.Send(new GetPlayerRunSnapshotQuery(playerId), cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpPost("{playerId:guid}/characters/{characterId:guid}/skills/{skillKey}/equip")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> EquipSkill(
-        Guid playerId,
-        Guid characterId,
-        string skillKey,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(new EquipSkillCommand(playerId, characterId, skillKey), cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpPost("{playerId:guid}/characters/{characterId:guid}/skills/{skillKey}/unequip")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> UnequipSkill(
-        Guid playerId,
-        Guid characterId,
-        string skillKey,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(new UnequipSkillCommand(playerId, characterId, skillKey), cancellationToken);
         return Ok(response);
     }
 

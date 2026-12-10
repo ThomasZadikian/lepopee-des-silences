@@ -265,6 +265,7 @@ export type RunPartyMemberDto = {
   currentVitality: number;
   guard: number;
   mana: number;
+  maxMana?: number | null;
   charge: number;
   isActive: boolean;
   isDefeated: boolean;

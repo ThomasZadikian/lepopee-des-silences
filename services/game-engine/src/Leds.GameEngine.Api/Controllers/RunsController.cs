@@ -24,12 +24,10 @@ using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.ResumeRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
 using Leds.GameEngine.Application.Runs.StartRun;
-using Leds.GameEngine.Application.Runs.SyncPartySkills;
 using Leds.GameEngine.Application.Runs.SyncPartyStats;
 using Leds.GameEngine.Application.Runs.UseRunItem;
 using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Application.Runs.ChangeRunTalents;
-using Leds.GameEngine.Application.Runs.UseGrimoire;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
 using MediatR;
@@ -291,22 +289,6 @@ public sealed class RunsController : ControllerBase
 
         return Ok(await _sender.Send(new ChangeRunEquipmentCommand(
             runId, characterId, position, request.ItemId, playerId, request.UpgradeFromKey), cancellationToken));
-    }
-
-    [HttpPost("{runId:guid}/inventory/{itemId:guid}/read-grimoire")]
-    [ProducesResponseType(typeof(UseGrimoireResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<UseGrimoireResponse>> UseGrimoire(
-        Guid runId,
-        Guid itemId,
-        [FromBody] UseGrimoireRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(
-            new UseGrimoireCommand(runId, itemId, request.CharacterId),
-            cancellationToken);
-        return Ok(response);
     }
 
     [HttpPost("{runId:guid}/inventory/{containerItemId:guid}/pour")]
@@ -574,20 +556,6 @@ public sealed class RunsController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{runId:guid}/sync-skills")]
-    [ProducesResponseType(typeof(SyncPartySkillsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<SyncPartySkillsResponse>> SyncPartySkills(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var command = new SyncPartySkillsCommand(runId);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{runId:guid}/sync-stats")]
     [ProducesResponseType(typeof(SyncPartyStatsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -646,8 +614,6 @@ public sealed record UseTacticalItemRequest(
     Guid? ActorId = null);
 
 public sealed record UseRunItemRequest(Guid? TargetCharacterId);
-
-public sealed record UseGrimoireRequest([property: JsonRequired] Guid CharacterId);
 
 public sealed record UseCaliceInfiniRequest(Guid? TargetCombatantId);
 

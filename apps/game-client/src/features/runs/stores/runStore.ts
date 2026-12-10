@@ -347,20 +347,6 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  /**
-   * Grimoire "Valider les choix": re-applies the freshly-equipped skill selection to
-   * the active Run's live combat state (protagonist + companions), so the change is
-   * felt in the next combat instead of only on the next Run. No-op outside a Run.
-   */
-  async function syncPartySkills() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.syncPartySkills(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
   /** Re-applies equipment-derived stats to the active Run. No-op outside a Run. */
   async function syncPartyStats() {
     if (!currentRun.value) return;
@@ -644,12 +630,6 @@ export const useRunStore = defineStore('run', () => {
   // -------------------------------------------------------------------------
 
   /** "Valider la sortie" — walks the party through a confirmed room exit. No boss dependency. */
-  function applyTestSkillLoadout(run: RunDto) {
-    if (currentRun.value?.id === run.id) {
-      currentRun.value = { ...currentRun.value, party: run.party };
-    }
-  }
-
   function applyHallSconces(roomId: string, extinguished: boolean) {
     const run = currentRun.value;
     if (run?.currentRoom.id !== roomId) return;
@@ -1022,7 +1002,6 @@ export const useRunStore = defineStore('run', () => {
     continueAfterNpcDialogue,
     confirmRoomExit,
     applyHallSconces,
-    applyTestSkillLoadout,
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,
@@ -1031,7 +1010,6 @@ export const useRunStore = defineStore('run', () => {
     inspectInfiniteWayGroundItem,
     enterNode,
     useCaliceInfini,
-    syncPartySkills,
     syncPartyStats,
     applyPartyTalents,
 

@@ -133,7 +133,7 @@ public static class CatalogRunItemMapper
         {
             RunItemType.Weapon => "Weapon",
             RunItemType.Equipment => "Accessory",
-            RunItemType.Relic or RunItemType.Grimoire or RunItemType.WeatherInstrument or RunItemType.SkillEssence
+            RunItemType.Relic or RunItemType.WeatherInstrument or RunItemType.SkillEssence
                 => "Relic",
             _ => null
         };

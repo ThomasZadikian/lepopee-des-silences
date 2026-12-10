@@ -1,41 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import type { PlayerCharacterView } from '../../../party/types/playerTypes';
-import type { SkillDefinitionView } from '../../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../../party/types/itemTypes';
 import { statDescriptions, statLabels, statOrder, statValue } from '../../../party/constants/statDescriptions';
-import { rankAreaLabel } from '../../../combat/rankArea';
-import { skillsApi } from '../../../party/api/skillsApi';
 import { itemsApi } from '../../../party/api/itemsApi';
 import StatTooltip from '../../../../shared/components/StatTooltip.vue';
 import ChipBadge from '../../../../shared/components/ChipBadge.vue';
 
 defineProps<{ characters: PlayerCharacterView[] }>();
 
-const allSkills = ref<SkillDefinitionView[]>([]);
 const allItems = ref<ItemDefinitionView[]>([]);
 
 onMounted(() => {
-  // Each catalog lookup is best-effort and independent: a slow/unavailable item
-  // endpoint must not make the skill names regress to raw keys (or vice versa).
-  void skillsApi.listActive()
-    .then((response) => { allSkills.value = response.skills; })
-    .catch(() => undefined);
   void itemsApi.listActive()
     .then((response) => { allItems.value = response.items; })
     .catch(() => undefined);
 });
-
-function skillDisplayName(skillKey: string): string {
-  return allSkills.value.find((s) => s.key === skillKey)?.displayName ?? skillKey;
-}
-
-function skillContract(skillKey: string): string | null {
-  const skill = allSkills.value.find((candidate) => candidate.key === skillKey);
-  if (!skill) return null;
-  const cooldown = (skill.cooldown ?? 0) > 0 ? ` · recharge ${skill.cooldown}` : '';
-  return `${rankAreaLabel(skill.tacticalAreaShape)}${cooldown}`;
-}
 
 function itemDisplayName(itemKey: string): string {
   return allItems.value.find((item) => item.key === itemKey)?.displayName ?? itemKey;
@@ -67,25 +47,6 @@ function itemSlotLabel(slot: string | undefined): string {
         <div class="tov-stat tov-stat--resource">
           <span class="tov-stat__label">Charge</span>
           <span class="tov-stat__value">0 / 5</span>
-        </div>
-      </div>
-
-      <div class="tov-card__skills">
-        <span class="es-label">Sorts équipés</span>
-        <div class="tov-card__skill-chips">
-          <span
-            v-for="skill in character.skills.filter((s) => s.isEquipped)"
-            :key="skill.skillKey"
-            class="es-chip"
-          >
-            <span>{{ skillDisplayName(skill.skillKey) }}</span>
-            <small v-if="skillContract(skill.skillKey)" class="tov-card__chip-meta">
-              {{ skillContract(skill.skillKey) }}
-            </small>
-          </span>
-          <span v-if="!character.skills.some((s) => s.isEquipped)" class="tov-empty">
-            Aucun sort équipé.
-          </span>
         </div>
       </div>
 

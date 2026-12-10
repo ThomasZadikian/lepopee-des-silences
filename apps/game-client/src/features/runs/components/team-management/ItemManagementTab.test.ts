@@ -15,8 +15,6 @@ import type {
 vi.mock('../../../party/api/playerApi', () => ({
   playerApi: {
     getProfile: vi.fn(),
-    equipSkill: vi.fn(),
-    unequipSkill: vi.fn(),
     equipItem: vi.fn(),
     unequipItem: vi.fn(),
     previewEquipmentChange: vi.fn(),

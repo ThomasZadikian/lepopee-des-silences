@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import type { DevToolsSkillTarget } from '../types/devToolsTypes';
-import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import type { DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
-import SkillsDevToolsWindow from '../windows/SkillsDevToolsWindow.vue';
 import ItemsDevToolsWindow from '../windows/ItemsDevToolsWindow.vue';
 import RunDevToolsWindow from '../windows/RunDevToolsWindow.vue';
 import PartyDevToolsWindow from '../windows/PartyDevToolsWindow.vue';
@@ -20,8 +17,6 @@ import CombatDevToolsWindow from '../windows/CombatDevToolsWindow.vue';
 const props = defineProps<{
   disabled: boolean;
   isLoading: boolean;
-  characters: DevToolsSkillTarget[];
-  allSkills: SkillDefinitionView[];
   allItems: ItemDefinitionView[];
   allLaws: PalaceLawDefinitionView[];
   allCurses: CurseDefinitionView[];
@@ -42,7 +37,6 @@ const emit = defineEmits<{
   addAlly: [companionNpcKey: string];
   removeAlly: [];
   addItem: [itemDefinitionKey: string, quantity: number];
-  unlockSkill: [characterId: string, skillKey: string];
   refreshPsyche: [];
   killEnemies: [];
   killEnemy: [combatantId: string];
@@ -51,11 +45,10 @@ const emit = defineEmits<{
 }>();
 
 type WindowKey =
-  | 'sorts' | 'objets' | 'run' | 'compagnons'
+  | 'objets' | 'run' | 'compagnons'
   | 'salle' | 'lois' | 'malediction' | 'psyche' | 'combat';
 
 const entries: { key: WindowKey; label: string }[] = [
-  { key: 'sorts', label: 'Sorts' },
   { key: 'objets', label: 'Objets' },
   { key: 'run', label: 'Run' },
   { key: 'compagnons', label: 'Compagnons' },
@@ -89,16 +82,8 @@ const activeWindow = ref<WindowKey | null>(null);
   <section v-if="activeWindow" class="devtools-subpanel">
       <button class="devtools-subpanel__close" type="button" aria-label="Replier le panneau"
         @click="activeWindow = null">Replier</button>
-      <SkillsDevToolsWindow
-        v-if="activeWindow === 'sorts'"
-        :disabled="props.disabled"
-        :is-loading="props.isLoading"
-        :characters="props.characters"
-        :all-skills="props.allSkills"
-        @unlock-skill="(characterId, skillKey) => emit('unlockSkill', characterId, skillKey)"
-      />
       <ItemsDevToolsWindow
-        v-else-if="activeWindow === 'objets'"
+        v-if="activeWindow === 'objets'"
         :disabled="props.disabled"
         :is-loading="props.isLoading"
         :all-items="props.allItems"

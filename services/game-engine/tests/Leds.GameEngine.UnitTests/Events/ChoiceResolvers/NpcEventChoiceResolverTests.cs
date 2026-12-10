@@ -92,12 +92,12 @@ public sealed class NpcEventChoiceResolverTests
         var result = await sut.ResolveNpcDialogueChoiceAsync(run, null, "take-skill");
 
         result.Accepted.Should().BeTrue();
-        playerProfileGateway.UnlockedSkills.Should().ContainSingle(
-            unlocked => unlocked.PlayerId == run.PlayerId && unlocked.SkillKey == "skill.basic.strike");
+        result.NarrativeFragments.Should().ContainSingle(fragment => fragment.Text.Contains("offrande de sort a été retirée"));
+        playerProfileGateway.UnlockedSkills.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ResolveAsync_ShouldUnlockSkillAndClaimOffering_WhenMajorSkillOfferingIsTaken()
+    public async Task ResolveAsync_ShouldIgnoreLegacySpellOfferingWithoutClaimingIt()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-skill");
@@ -107,19 +107,18 @@ public sealed class NpcEventChoiceResolverTests
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        playerProfileGateway.UnlockedSkills.Should().ContainSingle(
-            u => u.PlayerId == run.PlayerId && u.SkillKey == "skill.basic.strike" && u.Source == $"npc:{OfferingGiverKey}");
-        playerProfileGateway.ClaimedOfferings.Should().ContainSingle(
-            c => c.NpcKey == OfferingGiverKey && c.OfferingKey == "offer.skill");
+        result.NarrativeFragments.Should().ContainSingle(fragment => fragment.Text.Contains("offrande de sort a été retirée"));
+        playerProfileGateway.UnlockedSkills.Should().BeEmpty();
+        playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
     }
 
     [Fact]
     public async Task ResolveAsync_ShouldNotRegrantMajorOffering_WhenAlreadyClaimed()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
-        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-skill");
+        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-reputation");
         var playerProfileGateway = new StubPlayerProfileGateway();
-        playerProfileGateway.SeedClaimedOffering(run.PlayerId, OfferingGiverKey, "offer.skill");
+        playerProfileGateway.SeedClaimedOffering(run.PlayerId, OfferingGiverKey, "offer.reputation");
         var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
 
         var result = await sut.ResolveAsync(context);
@@ -241,7 +240,7 @@ public sealed class NpcEventChoiceResolverTests
     public async Task ResolveAsync_ShouldNotGrantOffering_WhenRelationshipScoreBelowRequiredThreshold()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
-        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-skill");
+        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-currency");
         var playerProfileGateway = new StubPlayerProfileGateway();
         var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
 
@@ -249,7 +248,7 @@ public sealed class NpcEventChoiceResolverTests
 
         result.Accepted.Should().BeTrue();
         result.NarrativeFragments.Should().ContainSingle(f => f.Text.Contains("Rien ne se produit"));
-        playerProfileGateway.UnlockedSkills.Should().BeEmpty();
+        playerProfileGateway.AwardedCurrency.Should().BeEmpty();
         playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
     }
 
@@ -342,16 +341,15 @@ public sealed class NpcEventChoiceResolverTests
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         run.GetNpcRelationship(OfferingGiverKey)!.AdjustScore(5);
-        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-skill");
+        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-currency");
         var playerProfileGateway = new StubPlayerProfileGateway();
         var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
 
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        playerProfileGateway.UnlockedSkills.Should().ContainSingle(
-            u => u.PlayerId == run.PlayerId && u.SkillKey == "skill.basic.strike" && u.Source == $"npc:{OfferingGiverKey}");
+        playerProfileGateway.AwardedCurrency.Should().ContainSingle(award => award.PlayerId == run.PlayerId && award.Amount == 25);
         playerProfileGateway.ClaimedOfferings.Should().ContainSingle(
-            c => c.NpcKey == OfferingGiverKey && c.OfferingKey == "offer.skill.gated");
+            c => c.NpcKey == OfferingGiverKey && c.OfferingKey == "offer.currency.gated");
     }
 }

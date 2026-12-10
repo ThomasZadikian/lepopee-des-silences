@@ -4,7 +4,6 @@ using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.DevTools;
-using Battle = Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -48,13 +47,7 @@ public sealed class GetCurrentTacticalCombatQueryHandler
             return snapshot;
 
         if (DeveloperCombatTraining.IsTraining(run))
-        {
-            var descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (keys.Contains(Battle.TrainingReferenceHeal))
-                descriptions.Add(Battle.TrainingReferenceHeal,
-                    "Rend 20 % des PV max à un allié. Indisponible au prochain tour du lanceur.");
-            return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(combat, descriptions) };
-        }
+            return snapshot;
 
         // Descriptions are optional presentation data: a slow Catalog must not block resuming a fight.
         using var descriptionTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

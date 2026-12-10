@@ -24,7 +24,6 @@ vi.mock('../../features/runs/stores/runStore', () => ({
 vi.mock('../../features/inventory/api/inventoryApi', () => ({
   inventoryApi: {
     useItem: vi.fn(),
-    readGrimoire: vi.fn(),
     changeRunEquipment: vi.fn(),
   },
 }));
@@ -88,7 +87,7 @@ describe('BesacePanel coverage margin', () => {
           {
             id: 'char-1',
             displayName: 'Thomas',
-            skills: [{ displayName: 'Ancien grimoire', temporarySlot: 'Grimoire' }],
+            skills: [],
           },
         ],
       },
@@ -96,7 +95,6 @@ describe('BesacePanel coverage margin', () => {
     mocks.runStore.shouldShowCombatScene = false;
     vi.mocked(itemsApi.listActive).mockResolvedValue({ items: [] } as any);
     vi.mocked(inventoryApi.useItem).mockResolvedValue({} as any);
-    vi.mocked(inventoryApi.readGrimoire).mockResolvedValue({} as any);
   });
 
   it('groups every category and covers effect, rank area, value and readable fallbacks', async () => {
@@ -247,30 +245,14 @@ describe('BesacePanel coverage margin', () => {
     expect(wrapper.find('.bp-sheet').exists()).toBe(false);
   });
 
-  it('reads a grimoire, shows replacement warning, and handles read errors', async () => {
-    const grimoire = item({ id: 'grim', definitionKey: 'grim', displayName: 'Grimoire', type: 'Grimoire' });
-    const wrapper = mountPanel([grimoire]);
+  it('shows a historical grimoire without offering to learn or use it', async () => {
+    const itemInSave = item({ id: 'legacy', definitionKey: 'legacy', displayName: 'Ancien ouvrage', type: 'Grimoire', isUsable: true });
+    const wrapper = mountPanel([itemInSave]);
     await flushPromises();
 
-    await findCell(wrapper, 'Grimoire').trigger('click');
-    expect(wrapper.text()).toContain('Remplace Ancien grimoire');
-    expect(wrapper.find('select').element.value).toBe('char-1');
-
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(inventoryApi.readGrimoire).toHaveBeenCalledWith('run-1', 'grim', 'char-1');
-    expect(mocks.runStore.loadRun).toHaveBeenCalled();
-
-    vi.mocked(inventoryApi.readGrimoire).mockRejectedValueOnce(new Error('Lecture interdite'));
-    await findCell(wrapper, 'Grimoire').trigger('click');
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Lecture interdite');
-
-    vi.mocked(inventoryApi.readGrimoire).mockRejectedValueOnce('bad');
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('La lecture a échoué.');
+    await findCell(wrapper, 'Ancien ouvrage').trigger('click');
+    expect(wrapper.text()).toContain('Cet ancien objet ne permet plus d’apprendre de sort.');
+    expect(wrapper.find('.bp-sheet__actions button').exists()).toBe(false);
   });
 
   it('warns before replacing the selected ring and shows authoritative rejection', async () => {

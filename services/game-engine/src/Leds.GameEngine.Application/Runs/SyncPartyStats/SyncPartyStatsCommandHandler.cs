@@ -13,8 +13,6 @@ namespace Leds.GameEngine.Application.Runs.SyncPartyStats;
 /// Equipment mid-run resync: re-reads the current base stats and equipment from
 /// player-service and re-applies StartRun's effective-stat computation (via
 /// <see cref="PlayerStatMerger"/>) to every character already in this run's roster.
-/// Mirrors <c>SyncPartySkillsCommandHandler</c>
-/// exactly, kept as a separate command so the already-shipped skill resync isn't touched.
 /// </summary>
 public sealed class SyncPartyStatsCommandHandler
     : IRequestHandler<SyncPartyStatsCommand, SyncPartyStatsResponse>

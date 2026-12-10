@@ -208,33 +208,9 @@ public static class DevToolsEndpointRouteBuilderExtensions
             return TypedResults.Ok(result);
         });
 
-        group.MapPost("/runs/{runId:guid}/characters/{characterId:guid}/skills/{skillKey}/unlock", async Task<Ok<DevToolsRunDebugResult>> (
-            Guid runId,
-            Guid characterId,
-            string skillKey,
-            IDevToolsRunDebugService service,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await service.GrantRunSkillAsync(runId, characterId, skillKey, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
-        group.MapPut("/runs/{runId:guid}/characters/{characterId:guid}/skills/{skillKey}/equipped", async Task<Ok<DevToolsRunDebugResult>> (
-            Guid runId, Guid characterId, string skillKey, DevToolsEquipSkillRequest request,
-            IDevToolsRunDebugService service, CancellationToken cancellationToken) =>
-        {
-            if (request.Equipped is not { } equipped)
-                throw new Leds.GameEngine.Domain.Common.DomainException("Equipped flag is required.");
-
-            var result = await service.SetRunSkillEquippedAsync(runId, characterId, skillKey, equipped, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
         return endpoints;
     }
 }
-
-public sealed record DevToolsEquipSkillRequest(bool? Equipped);
 
 public sealed record DevToolsStatusResponse(bool Enabled, string Environment);
 

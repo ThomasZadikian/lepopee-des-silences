@@ -97,7 +97,7 @@ public sealed class RunCharacterSnapshot
     }
 
     /// <summary>
-    /// Grimoire mid-run resync: replaces this companion's effective combat skills so the
+    /// Replaces this companion's effective combat skills so the
     /// next combat casts with the freshly-validated selection instead of the loadout
     /// frozen at StartRun (see <see cref="Run.ReplaceCharacterSkills"/>).
     /// </summary>

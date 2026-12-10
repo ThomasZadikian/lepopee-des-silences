@@ -9,9 +9,6 @@ namespace Leds.GameEngine.Application.Players;
 /// Shared skill-merge computation: for a given player-service character snapshot,
 /// resolves the effective combat skill list (equipped skills, re-resolved against the
 /// catalog for authoritative mechanics) plus any skill granted by an equipped item.
-/// Extracted from <c>StartRunCommandHandler</c> so the Grimoire's mid-run skill resync
-/// (<c>SyncPartySkillsCommandHandler</c>) can reuse the exact same merge logic instead
-/// of duplicating it and silently drifting (e.g. dropping item-granted skills).
 /// </summary>
 public sealed class PlayerSkillMerger
 {

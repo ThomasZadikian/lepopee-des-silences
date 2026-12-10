@@ -54,8 +54,8 @@ public sealed class RunItem
         EffectType = effectType;
         EffectAmount = effectAmount;
         EffectSummary = effectSummary;
-        IsUsableInCombat = isUsableInCombat ?? IsCombatEffect(effectType);
-        IsUsableOutsideCombat = isUsableOutsideCombat ?? true;
+        IsUsableInCombat = type != RunItemType.Grimoire && (isUsableInCombat ?? IsCombatEffect(effectType));
+        IsUsableOutsideCombat = type != RunItemType.Grimoire && (isUsableOutsideCombat ?? true);
         SourceRewardOptionId = sourceRewardOptionId;
         CreatedAtUtc = createdAtUtc;
         IsContainer = isContainer;

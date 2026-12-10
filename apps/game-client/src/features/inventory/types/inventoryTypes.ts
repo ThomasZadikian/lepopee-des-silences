@@ -15,15 +15,6 @@ export interface RunItemDto {
   canTargetCompanionOutsideCombat?: boolean;
 }
 
-export interface UseGrimoireResponse {
-  runId: string;
-  itemId: string;
-  characterId: string;
-  grantedSkillKey?: string | null;
-  teamSkillPointsGranted: number;
-  itemDepleted: boolean;
-}
-
 export interface GetRunInventoryResponse {
   runId: string;
   items: RunItemDto[];

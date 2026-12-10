@@ -12,7 +12,7 @@ Elle part exactement du score **d’attaque physique effective** de l’acteur,
 sans critique, esquive, variance, affinité ni passage par la formule de défense.
 La garde, les redirections et les protections et effets explicites continuent
 à s’appliquer ; le journal affiche les PV réellement retirés. L’action reste
-hors du grimoire et du sous-menu Sorts. Les techniques de rang propres aux
+hors du sous-menu Sorts. Les techniques de rang propres aux
 talents gardent leurs règles (par exemple Bond).
 
 ## Précision et esquive
@@ -59,7 +59,7 @@ Un joueur peut changer le rang de son unité active : le déplacement consomme s
 - Du verrouillage jusqu’au contact, un viseur et un contour signalent chaque unité visée par une attaque ennemie. La liste vient du moteur avant résolution : elle couvre les zones, les coups ratés et les esquives, sans marquer les personnages seulement touchés par une garde, une riposte ou un effet sur la durée. Pour une attaque automatique, le repère apparaît pendant le geste d’attaque. Le repère reste fixe sans animations ; aucun délai supplémentaire n’est ajouté.
 - À l’impact, l’affinité confirmée par le moteur est lisible à côté des dégâts ou de la garde qui les a absorbés : **Super efficace** (éclat chaud), **Peu efficace** (trait bleuté discontinu). **Coup critique** ajoute une étoile dorée distincte et peut coexister avec l’affinité. Les libellés, également repris dans le journal, restent visibles sans animations. Un raté, une esquive ou une immunité ne déclenche pas ces effets.
 - Les cadres des deux camps reprennent la couleur et le nom du registre d’attaque réel défini par le Catalogue. Lorsqu’un sort est ciblé ou que l’ennemi a verrouillé son action, le registre du sort prend le relais s’il est renseigné. Le rang, la cible indisponible et le tour actif gardent leurs propres repères visuels.
-- L’attaque de base, la garde de base (si équipée), le déplacement et l’attente restent des actions générales. Les autres compétences figurent dans **Sorts**, les consommables de combat dans **Objets**. Chaque sort affiche le nom et la couleur de son registre sur sa propre commande. Un sort en recharge reste visible avec un anneau et le nombre de tours restants donné par le moteur, sans être sélectionnable.
+- L’attaque de base, la garde de base (si équipée), le déplacement et l’attente restent des actions générales. Les autres compétences figurent dans **Techniques**, les consommables de combat dans **Objets**. Chaque sort affiche le nom et la couleur de son registre sur sa propre commande. Un sort en recharge reste visible avec un anneau et le nombre de tours restants donné par le moteur, sans être sélectionnable.
 - Les renforcements et affaiblissements des deux camps détaillent chaque caractéristique touchée et la valeur signée de l’effet en %, en points de pourcentage ou en points bruts. Le détail vient de l’état du moteur, y compris à chaque étape de relecture : par exemple, Déchaîné indique la vitesse et les dégâts, Frénésie distingue les dégâts infligés des dégâts subis. L’effet est décrit séparément de la somme des statistiques de l’unité. L’origine, le lanceur et la durée sont indiqués lorsqu’ils sont connus ; un compteur de tours n’est jamais présenté comme une valeur de bonus. Un seul panneau de statut est ouvert à la fois.
 - Par unité, les dégâts et soins sur la durée sont chacun regroupés sous un indicateur. Ouvrir le détail au survol, au focus ou au clic donne l’effet, ses PV par application, sa cadence, sa source et sa durée. Les chiffres indiqués sont avant absorption par la garde ou plafond du soin. Ne pas additionner des cadences différentes, ni compenser les soins et dégâts : les montants réellement appliqués et leurs sources restent distincts dans le journal.
 - Le journal de combat est indépendant du Journal de traversée : il peut être déplié, donne acteur, action, cible et résultat dans l’ordre, et affiche la description au survol ou au focus. Il indique les PV effectivement perdus ou restaurés (un K.-O. peut ne coûter que le dernier PV), la cible initiale d’un coup détourné, le Partage des dégâts et l’expiration de Contre-garde. Il est construit pour la rencontre courante côté client ; ne pas promettre un historique restauré à l’identique après rechargement.
@@ -128,7 +128,7 @@ les indications du sort / de l’ennemi pour les autres attaques, pas leurs noms
 affichés. Le client garde une animation générique quand aucune variante n’est connue.
 
 Poing, griffe, épée et garde se lisent séparément. Dague, lance, espadon,
-arc, arbalète, marteau, bâton et grimoire ont des mouvements distincts.
+arc, arbalète, marteau, bâton et livre d’arme ont des mouvements distincts.
 Un geste générique de base dure 640 ms. Les sorts animés durent 30 % de plus (832 ms pour un geste générique), avec leur tracé et leur point de contact synchronisés en WebGL et SVG. L’Attaque, le déplacement, la navigation et le mode sans animations gardent leur cadence. La silhouette active, sa cible et l’éventuel
 intercepteur passent devant le décor et les combattants inactifs pendant le
 geste, sans changer de rang. Les tracés et chiffres d’impact restent au premier

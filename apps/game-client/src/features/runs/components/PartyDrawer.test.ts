@@ -139,7 +139,7 @@ describe('PartyDrawer', () => {
 
   it('displays modifiers section', () => {
     const wrapper = mountDrawer(null, [baseModifier]);
-    expect(wrapper.text()).toContain('Modificateurs actifs');
+    expect(wrapper.text()).toContain('Effets de la traversée');
     expect(wrapper.text()).toContain('Garde initiale');
     expect(wrapper.text()).toContain('+5');
   });
@@ -190,38 +190,22 @@ describe('PartyDrawer', () => {
     expect(wrapper.exists()).toBe(true);
   });
 
-  it('shows skills when available', () => {
-    const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('Frappe');
-  });
-
-  it('shows the three dedicated temporary slots and their assigned skill', () => {
-    const ally = {
-      ...baseAlly,
-      skills: [
-        ...baseAlly.skills,
-        {
-          key: 'skill.temp.grimoire',
-          displayName: 'Souffle emprunté',
-          skillType: 'Damage',
-          targetingMode: 'Single',
-          temporarySlot: 'Grimoire' as const,
-        },
-      ],
-    };
-    const wrapper = mountDrawer([ally]);
-
-    expect(wrapper.findAll('.party-card__temporary-slot')).toHaveLength(3);
-    expect(wrapper.text()).toContain('Temp. I');
-    expect(wrapper.text()).toContain('Temp. II');
-    expect(wrapper.text()).toContain('Temp. III');
-    expect(wrapper.text()).toContain('Souffle emprunté');
-  });
-
-  it('hides skills section when no skills', () => {
-    const ally = { ...baseAlly, skills: [] };
-    const wrapper = mountDrawer([ally]);
-    expect(wrapper.find('.party-card__skills').exists()).toBe(false);
+  it('shows the four heroes, level and mana without exposing a spell loadout', () => {
+    const hero = { ...baseAlly, definitionKey: 'character.player.self', combatLevel: 3, maxMana: 40,
+      combatStats: [{ stat: 'Mana', base: 30, equipment: 8, talents: 2, total: 40 }] };
+    const allies = [hero, ...['Mina', 'Thomas', 'Mané'].map((name, index) => ({
+      ...baseAlly, id: name, displayName: name, definitionKey: 'character.' + name,
+      isDefeated: index === 2, currentVitality: index === 2 ? 0 : 50, isActive: false,
+    }))];
+    const wrapper = mountDrawer(allies);
+    expect(wrapper.findAll('.party-card')).toHaveLength(4);
+    expect(wrapper.get('[aria-label="Mana : Héros"]').attributes()).toMatchObject({
+      'aria-valuenow': '5', 'aria-valuemax': '40',
+    });
+    expect(wrapper.text()).toContain('Niv. 3');
+    expect(wrapper.get('[aria-label="Vitalité : Mané"]').attributes('aria-valuenow')).toBe('0');
+    expect(wrapper.text()).not.toContain('Frappe');
+    expect(wrapper.text()).not.toContain('Temp.');
   });
 
   it('formats modifier duration correctly', () => {

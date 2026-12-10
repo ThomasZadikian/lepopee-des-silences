@@ -178,18 +178,4 @@ export const devToolsApi = {
     );
   },
 
-  unlockSkill(token: string, runId: string, characterId: string, skillKey: string) {
-    return post<DevToolsRunResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/characters/${characterId}/skills/${encodeURIComponent(skillKey)}/unlock`,
-    );
-  },
-
-  setSkillEquipped(token: string, runId: string, characterId: string, skillKey: string, equipped: boolean) {
-    return request<DevToolsRunResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/characters/${characterId}/skills/${encodeURIComponent(skillKey)}/equipped`,
-      { method: 'PUT', body: JSON.stringify({ equipped }) },
-    );
-  },
 };

@@ -868,7 +868,8 @@ public sealed partial class TacticalCombat : ICombatContext
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
         bool allySupportGranted = false,
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
-        IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null)
+        IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null,
+        bool talentTechniquesOnly = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -920,6 +921,12 @@ public sealed partial class TacticalCombat : ICombatContext
             AllySupportGranted = allySupportGranted,
             CounterGuardUpgrades = counterGuardTalents,
         };
+        if (talentTechniquesOnly)
+        {
+            foreach (var ally in combat._allies)
+                ally.KeepOnlyBasicTacticalActions();
+        }
+
         combat.GrantPorteurCombatTalentSkills();
         if (combat.PorteurTalentProgression.StatBonusPercent > 0
             && combat.CounterGuardPorteur is { } porteur)
