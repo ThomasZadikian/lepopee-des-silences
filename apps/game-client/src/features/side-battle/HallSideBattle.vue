@@ -12,6 +12,7 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
+import StandProudApparition from './StandProudApparition.vue';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
 import { entranceHighlight } from './battleEntrance';
@@ -248,6 +249,15 @@ const trace = computed(() => {
     target: { x: target.x, y: (target.y + target.feet) / 2 },
     side: battle.value.fighters.find(fighter => fighter.id === cue.actor)?.side ?? 'ally' };
 });
+const standProud = computed(() => {
+  const cue = livePose.value;
+  if (!cue?.standProud) return;
+  // Unmoved floor anchors are shared by both render paths. Neither the target’s
+  // recoil nor a different renderer shifts the apparition mid-gesture.
+  const source = fallback.value[cue.actor], target = fallback.value[cue.target];
+  if (!source || !target) return;
+  return { source, target, variant: cue.standProud, duration: motionDuration(cue.motion) };
+});
 const interposeTrace = computed(() => {
   const cue = livePose.value;
   if (!cue?.interpose || cue.motion === 'riposte') return;
@@ -258,7 +268,7 @@ const interposeTrace = computed(() => {
 });
 function spriteMotion(fighter: Fighter) {
   const cue = livePose.value, pose = svgPose.value?.pose;
-  if (!cue || !pose || fighter.id !== cue.actor || !fighter.hp) return {};
+  if (!cue || cue.standProud || !pose || fighter.id !== cue.actor || !fighter.hp) return {};
   const direction = fighter.side === 'ally' ? 1 : -1;
   return {
     '--pose-spin': `${pose.rotation}rad`,
@@ -763,7 +773,7 @@ onBeforeUnmount(() => {
           :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
             'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
             'pose-foreground': svgForeground.includes(fighter.id),
-            'pose-active': livePose?.actor === fighter.id && !!svgPose?.pose && fighter.hp,
+            'pose-active': livePose?.actor === fighter.id && !livePose?.standProud && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: live.entranceStartedAt.value !== null && fighter.hp }]"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
@@ -809,7 +819,8 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
-      <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled" />
+      <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
+      <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">

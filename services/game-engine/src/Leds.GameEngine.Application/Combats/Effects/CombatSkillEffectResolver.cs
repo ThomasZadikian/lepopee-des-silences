@@ -48,6 +48,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             throw new DomainException("At least one target is required to resolve a skill effect.");
         }
 
+        if (skill.Key == MinaCombatKit.StandProud && targets.First().Side == actor.Side)
+            skill = MinaCombatKit.StandProudHealing(skill);
+
         if (combat is TacticalCombat flurry && flurry.IsPorteurFlurry(actor, skill) && targets.Count == 1)
             return ResolvePorteurFlurry(flurry, actor, skill, targets.First());
 
@@ -76,6 +79,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         // Players pay mana/charge to cast (enemies cast freely); affordability was
         // already validated for player-side actors.
+        var goldProtectsAtCast = skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor);
         var payment = ConsumeResources(combat, actor, skill);
         if (payment.IsLethal)
             skill = skill.WithPowerMultiplier(1.5);
@@ -101,6 +105,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 break;
             case "WatcherWard" or "WatcherVigil" or "WatcherSight" when combat is TacticalCombat watcherBattle:
                 ResolveWatcherUtility(watcherBattle, actor, skill, targets, logEntries, watcherEvents);
+                break;
+            case "MinaMiniature" or "MinaTheWorld" or "MinaGoldExperience" when combat is TacticalCombat minaBattle:
+                ResolveMinaUtility(minaBattle, actor, skill, targets, logEntries, goldProtectsAtCast);
+                break;
+            case "ManeCompassion" or "ManeJudgement" or "ManeVengeance" or "ManeBrotherlyLove" or "ManePity"
+                when combat is TacticalCombat maneBattle:
+                ResolveManeSkill(maneBattle, actor, skill, targets, logEntries, allyRedirects, watcherEvents);
                 break;
             case "Damage":
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
@@ -136,6 +147,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 if (!combat.HealingBlocked)
                 {
                     ResolveHeal(combat, actor, skill, targets, logEntries);
+                    if (combat is TacticalCombat minaHeal) FinishMinaHealing(minaHeal, actor, skill, targets);
                 }
                 break;
 
@@ -697,6 +709,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var staggers = IsStaggerSkill(skill);
         var hitTargetIds = new HashSet<Guid>();
         var actorStartedAlive = !actor.IsDefeated;
+        Combatant? miniatureOwner = null;
+        List<(Combatant Owner, int Amount)>? goldReturns = null;
+        if (combat is TacticalCombat minaReactions && !actor.IsDefeated)
+        {
+            AccrueMinaSlowAttempt(minaReactions, actor, targets);
+            miniatureOwner = TriggerMinaMiniature(minaReactions, actor, skill, targets, logEntries);
+            if (actor.IsDefeated) return hitTargetIds;
+        }
 
         foreach (var intendedTarget in targets)
         {
@@ -721,7 +741,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 continue;
             }
 
-            if (combat is TacticalCombat sideBattle && actor.Side == CombatantSide.Enemy
+            var goldShielded = combat is TacticalCombat && actor.Side != target.Side
+                && MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null;
+            if (!goldShielded && combat is TacticalCombat sideBattle && actor.Side == CombatantSide.Enemy
                 && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
                 && sideBattle.RedirectPhysicalHit(target) is { } protector)
             {
@@ -731,7 +753,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     actor, skill, [target, protector]));
                 target = protector;
             }
-            else if (allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
+            else if (!goldShielded && allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
                 && combat is TacticalCombat counterGuard
                 && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } reaction)
             {
@@ -831,7 +853,20 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ? 1.05m : 1m)
                 * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
-            var incoming = ScaleDamage(outcome.FinalAmount, multiplier);
+            var incoming = ScaleDamage(outcome.FinalAmount, multiplier
+                * ManeTalents.DirectDamageMultiplier(actor, target)
+                * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
+                * (target == miniatureOwner ? .75m : 1m));
+            if (goldShielded && incoming > 0 && battle is not null)
+            {
+                MinaCombatKit.Consume(target, MinaCombatKit.GoldGuard);
+                hitTargetIds.Remove(target.Id.Value);
+                // Resolve reflection after the attack's complete set of recipients. A
+                // lethal reflection must not retrospectively cancel the rest of an area hit.
+                (goldReturns ??= []).Add((target, MinaCombatKit.Percent(incoming, 10)));
+                continue;
+            }
+
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
 
@@ -945,6 +980,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             {
                 WatcherObserveDamage(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 ApplyWatcherAttack(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
+                ManeReactWithVengeance(battle, actor, target, skill, vitalityDamage, absorbed, logEntries, talentEvents);
+                ObserveMinaImpact(battle, actor, target, skill, vitalityDamage + absorbed, talentEvents);
                 WatcherReflect(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 ApplyPlateauHit(battle, actor, target, skill, guardBefore, absorbed, vitalityDamage, talentEvents, logEntries);
                 ObserveSentinelHit(battle, actor, target, skill, guardBefore, vitalityDamage, logEntries);
@@ -1011,6 +1048,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     actor,
                     skill,
                     [target]));
+            }
+        }
+
+        if (combat is TacticalCombat goldBattle && goldReturns is not null)
+        {
+            foreach (var (owner, amount) in goldReturns)
+            {
+                var reflected = ApplyMinaReactionDamage(goldBattle, owner, actor, amount);
+                logEntries.Add(CreateLog("MinaGoldProtection",
+                    $"Gold expérience annule le coup destiné à {owner.DisplayName} et renvoie {reflected} dégâts.",
+                    owner, skill, [owner, actor]));
             }
         }
 
@@ -1189,6 +1237,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
     {
         // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
+        skill = ManeTalents.PreviewSkill(actor, skill, target);
+        if (skill.Key == MinaCombatKit.StandProud && target.Side == actor.Side)
+            skill = MinaCombatKit.StandProudHealing(skill);
         var effect = ResolveEffectType(skill);
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
@@ -1228,7 +1279,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
             * TacticalCombat.WatcherIncomingMultiplier(target)
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
-            * TacticalCombat.SentinelDamageMultiplier(actor, target, skill));
+            * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
+            * ManeTalents.DirectDamageMultiplier(actor, target)
+            * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
+            * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill));
+        if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
+            amount = 0;
         if (sharing)
             amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)

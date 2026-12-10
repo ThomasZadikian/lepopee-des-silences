@@ -31,6 +31,10 @@ En développement uniquement, le mot de passe des comptes de test ci-dessous est
 Pour jouer : **Jouer → Nouvelle traversée** depuis le Seuil. Avec un compte
 développeur, **Au seuil du Palais** depuis l’Île mène à la même traversée.
 L’Île conserve son configurateur isolé, sans butin ni progression du compte.
+Une nouvelle traversée du Hall réunit le Porteur, Mina, Thomas et Mané.
+Depuis la carte, **Carnet → Équipe → Talents** permet de choisir ou de retirer
+les talents du Porteur, de Mina et de Mané avant le prochain combat.
+La sélection reste propre à la traversée. Voir [talents en traversée](docs/sfd/110-talents-en-traversee.md).
 Le menu **Sorts** du Porteur contient sa **Contre-garde** innée. Les talents sélectionnés dans l’atelier modifient ce sort ; la sélection d’attaques ne change que les adversaires. Les héros ne reçoivent aucun sort de démonstration. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
 
 ## Développer et documenter

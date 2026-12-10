@@ -371,6 +371,21 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
+  async function applyPartyTalents(characterId: string, talentKeys: string[]): Promise<boolean> {
+    const run = currentRun.value;
+    if (!run || run.status !== 'Active' || gameplayPhase.value !== 'Map' || isLoading.value
+      || !run.party?.members.some(member => member.id === characterId && member.talentTree)) return false;
+
+    let updated = false;
+    await execute(async () => {
+      const response = await runApi.updatePartyTalents(run.id, characterId, talentKeys);
+      if (currentRun.value?.id !== run.id) return;
+      currentRun.value = unwrapRunResponse(response);
+      updated = true;
+    });
+    return updated;
+  }
+
   function pushReputationEffects(
     effects?: { kind: string; amount: number; label: string }[] | null,
   ) {
@@ -1018,6 +1033,7 @@ export const useRunStore = defineStore('run', () => {
     useCaliceInfini,
     syncPartySkills,
     syncPartyStats,
+    applyPartyTalents,
 
     resumableRun,
     isLoadingResumableRun,

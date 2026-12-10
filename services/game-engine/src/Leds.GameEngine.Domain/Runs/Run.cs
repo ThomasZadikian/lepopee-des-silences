@@ -413,8 +413,27 @@ public sealed class Run
                 continue;
             }
 
-            character.UpdateCurrentResources(ally.CurrentVitality, ally.RuntimeState.CurrentMana);
+            var (vitality, mana) = UnscaleCombatTalentResources(ally, character.TalentKeys.Count);
+            character.UpdateCurrentResources(vitality, mana);
         }
+    }
+
+    public void SyncProtagonistCombatResources(Combatant protagonist)
+    {
+        var selection = PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys.Count ?? 0;
+        var (vitality, mana) = UnscaleCombatTalentResources(protagonist, selection);
+        PlayerState.SyncFromCombat(vitality, protagonist.Guard, mana, 0);
+    }
+
+    private static (int Vitality, int Mana) UnscaleCombatTalentResources(Combatant actor, int points)
+    {
+        if (points == 0)
+            return (actor.CurrentVitality, actor.Mana);
+
+        var scale = 1m + points * CombatTalentProgression.StatPercentPerPoint / 100m;
+        return (
+            actor.CurrentVitality == 0 ? 0 : Math.Max(1, (int)Math.Round(actor.CurrentVitality / scale, MidpointRounding.AwayFromZero)),
+            (int)Math.Round(actor.Mana / scale, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>

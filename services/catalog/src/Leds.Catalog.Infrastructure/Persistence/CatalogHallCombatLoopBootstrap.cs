@@ -49,5 +49,6 @@ public static class CatalogHallCombatLoopBootstrap
         await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context, ct);
         await CatalogHallResidentsBootstrap.ApplyAsync(context, ct);
         await CatalogHallWatcherBootstrap.ApplyAsync(context, ct);
+        await CatalogHallStartingPartyBootstrap.ApplyAsync(context, ct);
     }
 }

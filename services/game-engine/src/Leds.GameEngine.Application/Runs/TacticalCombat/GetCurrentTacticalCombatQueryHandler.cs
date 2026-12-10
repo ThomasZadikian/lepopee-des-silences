@@ -53,7 +53,7 @@ public sealed class GetCurrentTacticalCombatQueryHandler
             if (keys.Contains(Battle.TrainingReferenceHeal))
                 descriptions.Add(Battle.TrainingReferenceHeal,
                     "Rend 20 % des PV max à un allié. Indisponible à la prochaine activation du lanceur.");
-            return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = descriptions };
+            return descriptions.Count == 0 ? snapshot : snapshot with { SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(combat, descriptions) };
         }
 
         // Descriptions are optional presentation data: a slow Catalog must not block resuming a fight.
@@ -62,7 +62,7 @@ public sealed class GetCurrentTacticalCombatQueryHandler
         try
         {
             var definitions = await _catalog.ListSkillDefinitionsByKeysAsync(keys, descriptionTimeout.Token);
-            return snapshot with { SkillDescriptions = BattleSkillDescriptions.FromCatalog(definitions, keys) };
+            return snapshot with { SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(combat, BattleSkillDescriptions.FromCatalog(definitions, keys)) };
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

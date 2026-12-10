@@ -4,12 +4,14 @@ import type { CombatantStatusEffectDto, EmotionalRegisterCode } from '../combat/
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
+export type StandProudVariant = 'strike' | 'heal' | 'restoration' | 'gold-strike' | 'gold-heal' | 'gold-guard';
 export type BattlePose = {
   actor: string;
   target: string;
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
+  standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';
   interpose?: { protectorId: string; protectedId: string; protectedRank?: CombatRank };

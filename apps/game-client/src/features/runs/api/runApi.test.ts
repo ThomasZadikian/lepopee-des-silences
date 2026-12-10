@@ -91,6 +91,15 @@ describe('runApi', () => {
     expect(gameEngineApi.get).toHaveBeenCalledWith('/api/v2/runs/run-1');
   });
 
+  it('replaces a run member’s equipped talents without changing the profile', async () => {
+    await runApi.updatePartyTalents('run/1', 'character/2', ['mina.first']);
+    await runApi.updatePartyTalents('run/1', 'character/2', []);
+    expect(gameEngineApi.post).toHaveBeenNthCalledWith(1,
+      '/api/v2/runs/run%2F1/party/character%2F2/talents', { talentKeys: ['mina.first'] });
+    expect(gameEngineApi.post).toHaveBeenNthCalledWith(2,
+      '/api/v2/runs/run%2F1/party/character%2F2/talents', { talentKeys: [] });
+  });
+
   it('getOpenRun finds the authoritative open run for a player', async () => {
     vi.mocked(gameEngineApi.get).mockResolvedValueOnce({});
     await runApi.getOpenRun('player/1');

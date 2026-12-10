@@ -3,6 +3,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 namespace Leds.GameEngine.Application.Combats.Tactical;
 
@@ -37,6 +38,25 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray()
                 ?? ally.EquipmentBehaviorCodes.Select(code => $"behavior:{code}").ToArray()));
+
+        var selectedByCharacter = (run.PlayerSnapshot?.Characters ?? [])
+            .ToDictionary(member => member.CharacterId);
+        var heroKits = new Dictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>();
+        foreach (var ally in allies)
+        {
+            if (ally.CharacterInstanceId is not { } id || !selectedByCharacter.TryGetValue(id, out var member))
+                continue;
+            var kit = member.DefinitionKey.ToLowerInvariant() switch
+            {
+                "character.mina" => MinaCombatKit.Skills(member.TalentKeys),
+                "character.mane" => ManeTalents.Skills(member.TalentKeys),
+                _ => null
+            };
+            if (kit is not null)
+                heroKits.Add(ally.Id.Value, (kit, member.TalentKeys.Count));
+        }
+        var porteurTalents = HeroTalentTrees.CounterGuardFor(
+            run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);
 
         var selectedNode = room.GetNode(nodeId);
         // Normal traversals do not derive an AI setting from their node.
@@ -76,7 +96,9 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.MiroirEnabled,
             roster.ForgottenSkillKey,
             run.EmotionalAffinityMatrix,
-            Events.HallAllySupport.Granted(run));
+            Events.HallAllySupport.Granted(run),
+            counterGuardTalents: porteurTalents,
+            heroKits: heroKits);
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

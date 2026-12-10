@@ -67,7 +67,7 @@ Chaque talent d’essai inclut les trois prérequis de sa branche. Les effets so
 | Centre · **Garde collective** | Quand la **Riposte différée** part, tous les membres vivants du groupe, Porteur compris, gagnent **Protection arrière** : **−10 % de dégâts subis** quel que soit leur rang jusqu’à la fin de leur deuxième activation à venir. Une unité déjà protégée par son placement ne reçoit pas une seconde réduction de 10 %. Une riposte immédiate seule ne donne pas cet effet. |
 | Droite · **Garde solidaire** | Quand le Porteur reçoit des dégâts et qu’au moins **deux autres alliés vivants** ont Protection arrière, il gagne **−25 % de dégâts subis** jusqu’à la fin de sa deuxième activation à venir. Une perte de PV ou de garde permet de déclencher l’effet, y compris via Partage des dégâts. Le coup qui active l’effet n’est pas réduit par ce nouveau bonus. Un nouveau déclenchement renouvelle la durée sans cumuler le bonus. |
 
-Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. La campagne reste suspendue.
+Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. En traversée normale, les talents se règlent depuis le Carnet hors combat.
 
 ## Cinquième ligne et talent final
 

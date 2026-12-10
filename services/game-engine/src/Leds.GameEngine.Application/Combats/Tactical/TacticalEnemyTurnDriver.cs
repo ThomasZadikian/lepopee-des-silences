@@ -127,7 +127,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (action is null)
         {
             var rank = combat.RankOf(actor);
-            if (rank != SideBattleRank.Front)
+            if (rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor))
             {
                 var nextRank = (SideBattleRank)((int)rank - 1);
                 combat.MoveActiveCombatantToRank(nextRank);

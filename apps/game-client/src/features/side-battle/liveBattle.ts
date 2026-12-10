@@ -14,7 +14,7 @@ import type {
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
 import { battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
-import type { Battle, BattleAction, Fighter } from './battle';
+import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionDuration, motionContactMs } from './poses';
@@ -86,7 +86,7 @@ function targetSide(targeting: string) {
 
 function inferredTargets(combat: TacticalCombatRuntimeDto, targeting: string, active: TacticalCombatantRuntimeDto) {
   if (targeting === 'Self') return [active.combatant.id];
-  return allUnits(combat).filter(unit => unit.combatant.side === targetSide(targeting)
+  return allUnits(combat).filter(unit => (targeting === 'AllyOrEnemy' || unit.combatant.side === targetSide(targeting))
     && (targeting === 'DefeatedAlly' ? unit.combatant.status === 'Defeated' : unit.combatant.status !== 'Defeated'))
     .map(unit => unit.combatant.id);
 }
@@ -104,7 +104,9 @@ function catalogDescription(combat: TacticalCombatRuntimeDto, key: string) {
 }
 
 function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaCost = skill.manaCost, remainingCooldown = 0) {
-  const kind = skillEffects[skill.skillType];
+  const kind = skill.targetingType === 'AllyOrEnemy'
+    ? (authored ? '' : 'Effet selon la cible')
+    : skillEffects[skill.skillType];
   const mechanical = [
     kind,
     skill.skillType === 'Damage' ? skill.category === 'Physical' ? 'Physique' : 'Magique' : '',
@@ -323,6 +325,21 @@ function eventTarget(event: TacticalCombatEventDto): string | undefined {
   // Le centre choisi prime sur un éventuel impact collatéral.
   return event.allyRedirects?.find(redirect => redirect.protectedId === event.targetId)?.protectorId
     ?? event.targetId ?? event.impacts[0]?.combatantId;
+}
+
+function standProudVariant(event: TacticalCombatEventDto, target: Fighter | undefined, actor: Fighter): StandProudVariant | undefined {
+  if (event.kind !== 'Skill') return undefined;
+  const friendly = target?.side === actor.side;
+  switch (event.skillKey) {
+    case 'skill.mina.stand-proud': return friendly ? 'heal' : 'strike';
+    case 'skill.mina.restoration': return 'restoration';
+    case 'skill.mina.gold-experience': {
+      const protectsMina = event.impacts.some(impact => impact.combatantId === actor.id
+        && (impact.appliedEffects?.some(effect => effect.key === 'mina.gold.guard')
+          || impact.nonVitalityEffectsAfter?.some(effect => effect.key === 'mina.gold.guard')));
+      return protectsMina ? 'gold-guard' : friendly ? 'gold-heal' : 'gold-strike';
+    }
+  }
 }
 
 // The server reports actual HP lost (after guard, resistance, etc.), not the
@@ -641,21 +658,27 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const rank = event.rank;
         const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
-        const target = targetId ?? actor.id;
+        const selectedTarget = targetId ?? actor.id;
+        const standProud = standProudVariant(event, previous.fighters.find(unit => unit.id === selectedTarget), actor);
+        const target = standProud === 'gold-guard' ? actor.id : selectedTarget;
         const action: BattleAction = event.kind === 'Move' ? 'move' : event.kind === 'Tick' ? 'interrupt'
-          : event.skillKey === basicAttackKey || spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
+          : standProud === 'gold-strike' ? 'interrupt'
+          : standProud === 'heal' || standProud === 'gold-heal' || standProud === 'gold-guard' ? 'cover'
+          : standProud === 'strike' || standProud === 'restoration' || event.skillKey === basicAttackKey || spinning || rapid || isRiposte || redirect?.isDamageCancelled || event.visual === 'leap' || event.impacts.some(impact => impact.vitalityDelta > 0 || impact.missed
             || (impact.guardAbsorbed ?? 0) > 0 || impact.effectiveness === 'Immune')
           ? actor.side === 'enemy' ? 'enemy' : 'strike' : 'cover';
         const targetName = previous.fighters.find(unit => unit.id === target)?.name;
         const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
         // Publish this identity once to start the pose, then keep it through impact.
         // A new identity would look like a second swing to the renderer.
-        const motion = rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
+        const motion = standProud === 'strike' || standProud === 'restoration' ? 'fist' : standProud === 'gold-guard' ? 'guard'
+          : standProud === 'heal' || standProud === 'gold-heal' ? 'staff' : standProud === 'gold-strike' ? 'magic'
+          : rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
         const animatedMotion = motionEnabled();
         const leadMs = animatedMotion || rapid ? motionContactMs(motion) : castLeadMs;
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText,
-          ...(motion && { motion }), ...(interpose && { interpose }),
+          ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
           ...(event.previousRank && { previousRank: event.previousRank }),
           ...(chained ? { riposteChain: 'opening' } : closing ? { riposteChain: 'closing' } : {}),
         };
@@ -712,7 +735,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(leadMs);
           if (cancelled) return;
         }
-        record(journalEvent(event, previous.fighters, label, event.targetId ?? targetId, eventSkillDescription(event, batch)));
+        const journalTarget = standProud === 'gold-guard' ? target : event.targetId ?? targetId;
+        record(journalEvent(event, previous.fighters, label, journalTarget, eventSkillDescription(event, batch)));
         const summary = impacts.map(({ targetId, labels }) => {
           const name = previous.fighters.find(unit => unit.id === targetId)?.name;
           return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');

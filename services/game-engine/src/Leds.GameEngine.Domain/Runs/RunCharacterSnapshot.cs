@@ -46,6 +46,13 @@ public sealed class RunCharacterSnapshot
     public IReadOnlyCollection<string> EquippedItemKeys { get; private set; }
     public IReadOnlyCollection<RunEquipmentAssignment> EquipmentLoadout { get; private set; }
     public RunEquipmentBaseline? EquipmentBaseline { get; private set; }
+    public IReadOnlyCollection<string> TalentKeys { get; private set; } = [];
+
+    public void ReplaceTalentKeys(IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        TalentKeys = Array.AsReadOnly(keys.ToArray());
+    }
 
     public void SetEquipmentBaseline(RunEquipmentBaseline equipmentBaseline) =>
         EquipmentBaseline ??= equipmentBaseline;

@@ -17,11 +17,12 @@
 | [030 · Combat](sfd/030-combat.md) | Rencontres, initiative, rangs, cibles, actions, effets et issues. |
 | [040 · Progression et équipement](sfd/040-progression-et-equipement.md) | Butin, commerce, sac, équipement, sorts et progression. |
 | [050 · Interface](sfd/050-interface.md) | Carnet, chapitres, menus de traversée et de combat, écran de test et priorités d’interaction. |
-| [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, et cinq rangs et un talent final jouables dans l’atelier. |
+| [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, cinq rangs et un talent final en traversée ou dans l’atelier. |
 | [070 · Talents ennemis](sfd/070-talents-ennemis.md) | Niveaux, branches et talent final du Mannequin d’essai. |
 | [080 · Grand mannequin](sfd/080-grand-mannequin.md) | Boss d’essai, aura, phases, renfort et Rotation mortelle. |
 | [090 · Le Veilleur](sfd/090-veilleur-du-hall.md) | Profil du Veilleur, branches, escorte et activation Catalog. |
 | [100 · Adversaires du Hall et atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : campagne, essais locaux et talents. |
+| [110 · Talents en traversée](sfd/110-talents-en-traversee.md) | Équipe de départ du Hall, talents du Porteur, de Mina et de Mané, sélection et reprise. |
 
 ## Références techniques et de design
 

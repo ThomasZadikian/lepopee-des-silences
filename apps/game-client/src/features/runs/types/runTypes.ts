@@ -232,6 +232,18 @@ export type RunPartyMemberSkillDto = {
   emotionalRegister?: string | null;
 };
 
+export type RunTalentNodeDto = {
+  key: string;
+  name: string;
+  description: string;
+};
+
+export type RunTalentTreeDto = {
+  innate: RunTalentNodeDto;
+  branches: { name: string; talents: RunTalentNodeDto[] }[];
+  capstone: RunTalentNodeDto;
+};
+
 export type RunPartyMemberDto = {
   equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean; origin?: RunItemOrigin | null }[];
   id: string;
@@ -246,6 +258,8 @@ export type RunPartyMemberDto = {
   isDefeated: boolean;
   skills: RunPartyMemberSkillDto[];
   equippedItemKeys?: string[];
+  talentKeys?: string[];
+  talentTree?: RunTalentTreeDto | null;
 };
 
 export type RunPartySnapshotDto = {

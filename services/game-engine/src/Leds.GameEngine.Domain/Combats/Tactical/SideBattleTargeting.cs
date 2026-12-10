@@ -8,10 +8,14 @@ public static class SideBattleTargeting
     {
         if (skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map)
             return [actor];
+        if (skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor))
+            return actor.IsDefeated ? [] : [actor];
+
+        if (skill.Key == ManeTalents.Pity) return ManeTalents.PityTargets(combat, actor);
 
         var hostile = IsHostile(skill.TargetingType);
         return combat.Allies.Concat(combat.Enemies)
-            .Where(other => !other.IsDefeated && ((actor.Side != other.Side) == hostile))
+            .Where(other => !other.IsDefeated && (skill.TargetingType == "AllyOrEnemy" || (actor.Side != other.Side) == hostile))
             .Where(other => (skill.Key != TacticalCombat.WatcherWard || other != actor) && CanReach(combat, actor, skill, other))
             .OrderBy(other => combat.PositionOf(other.Id.Value).Slot);
     }
@@ -23,6 +27,8 @@ public static class SideBattleTargeting
         var target = centers.FirstOrDefault(other => other.Id.Value == targetId);
         if (target is null)
             return [];
+
+        if (ManeTalents.ExpandTargets(combat, actor, skill, target) is { } maneTargets) return maneTargets;
 
         if (skill.Key == TacticalCombat.PlateauGrandService)
             return TacticalCombat.PlateauTargets(combat, actor, skill, target);
@@ -47,7 +53,7 @@ public static class SideBattleTargeting
         targetingType switch
         {
             "SingleEnemy" or "AllEnemies" => true,
-            "Self" or "SingleAlly" or "AllAllies" => false,
+            "Self" or "SingleAlly" or "AllAllies" or "AllyOrEnemy" => false,
             _ => throw new Leds.GameEngine.Domain.Common.DomainException(
                 $"Unsupported targeting type: {targetingType}.")
         };
@@ -55,6 +61,7 @@ public static class SideBattleTargeting
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
+            || MinaCombatKit.CanIgnoreRank(actor, skill)
             || TacticalCombat.IsPlateauRanged(skill)
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
             || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)

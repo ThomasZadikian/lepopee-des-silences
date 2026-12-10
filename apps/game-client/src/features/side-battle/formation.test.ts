@@ -26,6 +26,20 @@ describe('formation du combat de profil', () => {
     expect(result.points[pilgrim.id]).toEqual(home[pilgrim.id]);
   });
 
+  it('holds the summoner on her rank while the target recoils', () => {
+    const home = projectFormation(fighters, aspect);
+    const summon = { actor: pilgrim.id, target: watcher.id, action: 'strike',
+      message: '', motion: 'fist', standProud: 'strike' } as const;
+    for (const aspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const lineup = projectFormation(fighters, aspect);
+      const frame = projectActionFrame(fighters, aspect, summon, .62);
+      expect(frame.points[pilgrim.id]).toEqual(lineup[pilgrim.id]);
+      expect(frame.points[watcher.id]).not.toEqual(lineup[watcher.id]);
+      expect(frame.pose).toMatchObject({ x: 0, z: 0, front: 0, rear: 0, lift: 0, swing: 0 });
+    }
+    expect(projectActionFrame(fighters, aspect, summon, 1).points).toEqual(home);
+  });
+
   it('projects both riposte swings without returning to the slot or replaying the guard pose', () => {
     const home = projectFormation(fighters, aspect);
     for (const interpose of [undefined, { protectorId: pilgrim.id, protectedId: scribe.id, factor: 1 }]) {

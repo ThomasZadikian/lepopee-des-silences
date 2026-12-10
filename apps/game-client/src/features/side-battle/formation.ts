@@ -153,6 +153,12 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
   const motion = motionForCue(action);
   const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain);
   const dx = target.x - actor.x, dz = target.z - actor.z;
+  if (action?.standProud) {
+    // The projected figure makes the strike, not the source unit. Only the
+    // target can take the usual contact recoil from this decorative action.
+    const recoil = Math.sign(dx) * pose.contact * .24;
+    return { ...actionPose('pass', progress), x: 0, z: 0, tilt: 0, recoil };
+  }
   const distance = Math.max(1, Math.hypot(dx, dz));
   const reach = motion === 'leap' || motion?.startsWith('spin') ? Math.max(0, 1 - 1.15 / distance) : Math.min(.38, 1.9 / distance);
   return { x: dx * reach * pose.drive, z: dz * reach * pose.drive,

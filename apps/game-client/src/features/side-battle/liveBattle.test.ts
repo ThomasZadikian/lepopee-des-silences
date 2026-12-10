@@ -95,6 +95,29 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(api).toHaveBeenCalledWith('run', 'action.basic.attack', 'e1', false, 'ally1');
   });
 
+  it('publishes the two legal sides of Compassion and grays out enemies beyond its actual range', async () => {
+    const snapshot = state();
+    snapshot.allies[0]!.combatant.skills = [{
+      ...attack, key: 'skill.mane.compassion', displayName: 'Compassion', targetingType: 'AllyOrEnemy',
+      legalTargetIds: ['ally1', 'e1'],
+      targetPreviews: [{ targetId: 'ally1', kind: 'Heal', amount: 2 },
+        { targetId: 'e1', kind: 'Damage', amount: 3 }],
+    }];
+    const command = liveCommands(snapshot).find(candidate => candidate.key === 'skill:skill.mane.compassion');
+    expect(command).toMatchObject({
+      needsTarget: true, targetIds: ['ally1', 'e1'], unavailableTargetIds: ['e2'],
+      targetPreviews: [{ targetId: 'ally1', kind: 'Heal', amount: 2 },
+        { targetId: 'e1', kind: 'Damage', amount: 3 }],
+    });
+    const api = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(snapshot));
+    useTacticalCombatStore().setCombat(snapshot);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('skill:skill.mane.compassion', 'e2');
+    expect(api).not.toHaveBeenCalled();
+    await ui.apply('skill:skill.mane.compassion', 'ally1');
+    expect(api).toHaveBeenCalledWith('run', 'skill.mane.compassion', 'ally1', false, 'ally1');
+  });
+
   it('keeps the Mannequin’s full learned repertoire on the frame before any enemy choice', () => {
     const snapshot = state();
     const dummy = snapshot.enemies[0]!.combatant;
@@ -656,6 +679,100 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
     expect(motionDuration('leap')).toBeGreaterThan(actionDuration * 2);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
+  });
+
+  it.each([true, false])('keeps Stand Proud as one cast by Mina with one impact (motion: %s)', async motion => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state(), after = state();
+    after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 7);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Stand Proud',
+        targetId: 'e1', impacts: [{ combatantId: 'e1', vitalityDelta: 3, defeated: false, missed: false }] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    await ui.apply('skill:strike', 'e1');
+    const pose = ui.poseCue.value;
+    expect(pose).toMatchObject({ actor: 'ally1', target: 'e1', action: 'strike', standProud: 'strike' });
+    await vi.advanceTimersByTimeAsync(castLeadMs - 1);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.poseCue.value).toBe(pose);
+    expect(ui.impactFeedback.value?.targets).toHaveLength(1);
+    expect(ui.battle.value.fighters.map(fighter => [fighter.id, fighter.rank]))
+      .toEqual([['ally1', 'back'], ['e1', 'front'], ['ally2', 'middle'], ['e2', 'back']]);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(7);
+    expect(ui.journal.value.filter(row => row.action === 'Stand Proud')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(ui.poseCue.value).toBeNull();
+  });
+
+  it('uses the same Stand Proud apparition for an ally without a strike cue', async () => {
+    vi.useFakeTimers();
+    const snapshot = state();
+    const after = state();
+    snapshot.allies[1] = unit('ally2', 'Player', 'middle', 1, 5);
+    after.allies[1] = unit('ally2', 'Player', 'middle', 1, 6);
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Stand Proud',
+        targetId: 'ally2', impacts: [{ combatantId: 'ally2', vitalityDelta: -1, defeated: false, missed: false }] }),
+    ]));
+    useTacticalCombatStore().setCombat(snapshot);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'ally2', action: 'cover', standProud: 'heal' });
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally2')?.hp).toBe(6);
+  });
+
+  it.each([
+    ['skill.mina.restoration', 'e1', 'restoration', 'strike', 'e1', null],
+    ['skill.mina.gold-experience', 'e1', 'gold-strike', 'interrupt', 'e1', 'mina.gold.damage'],
+    ['skill.mina.gold-experience', 'ally1', 'gold-heal', 'cover', 'ally1', 'mina.gold.heal'],
+    ['skill.mina.gold-experience', 'e1', 'gold-guard', 'cover', 'ally1', 'mina.gold.guard'],
+  ] as const)('shows %s on %s using the resolved %s projection', async (key, selected, variant, action, target, effect) => {
+    vi.useFakeTimers();
+    const snapshot = state();
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(snapshot, [
+      event({ actorId: 'ally1', skillKey: key, targetId: selected, impacts: [{
+        combatantId: target, vitalityDelta: 0, defeated: false, missed: false,
+        ...(effect && { appliedEffects: [{ key: effect, name: 'Effet', kind: 'Buff' }] }),
+      }] }),
+    ]));
+    useTacticalCombatStore().setCombat(snapshot);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target, action, standProud: variant });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(ui.poseCue.value).toBeNull();
+  });
+
+  it('replays group Compassion as one allied cast with all actual heal targets', async () => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    before.allies = [unit('ally1', 'Player', 'back', 0, 7), unit('ally2', 'Player', 'middle', 1, 5)];
+    before.allies[0]!.combatant.skills.push({
+      ...attack, key: 'skill.mane.compassion', displayName: 'Compassion', targetingType: 'AllyOrEnemy',
+      legalTargetIds: ['ally1', 'ally2', 'e1', 'e2'],
+    });
+    after.allies = [unit('ally1', 'Player', 'back', 0, 8), unit('ally2', 'Player', 'middle', 1, 6)];
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'skill.mane.compassion', skillName: 'Compassion', targetId: 'ally2', visual: 'staff',
+        impacts: [{ combatantId: 'ally2', vitalityDelta: -1, defeated: false, missed: false },
+          { combatantId: 'ally1', vitalityDelta: -1, defeated: false, missed: false }] }),
+    ]));
+    useTacticalCombatStore().setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:skill.mane.compassion', 'ally2');
+    expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'ally2', action: 'cover' });
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.impactFeedback.value?.targets).toMatchObject([
+      { targetId: 'ally2', labels: [{ kind: 'heal', text: '+1 PV' }] },
+      { targetId: 'ally1', labels: [{ kind: 'heal', text: '+1 PV' }] },
+    ]);
+    expect(ui.journal.value.filter(row => row.action === 'Compassion')).toHaveLength(1);
+    expect(ui.battle.value.fighters.filter(fighter => fighter.side === 'ally').map(f => f.hp)).toEqual([8, 6]);
   });
 
   it('replays the capacity increase and expiry of Dernier rempart without losing the HP delta', () => {

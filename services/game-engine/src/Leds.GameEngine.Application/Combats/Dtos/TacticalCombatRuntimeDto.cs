@@ -87,10 +87,38 @@ public sealed record TacticalCombatRuntimeDto(
             RiskTier: combat.RiskTier.ToString(),
             AllySupport: ProjectAllySupport(combat),
             CounterGuard: ProjectCounterGuard(combat),
+            SkillDescriptions: MergeSkillDescriptions(combat),
             HallSconcesExtinguished: combat.HallSconcesExtinguished,
             SentinelSeals: combat.ActiveSentinelSeals.Select(seal => new SentinelSealDto(seal.CasterId,
                 seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
                 seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray());
+    }
+
+    public static IReadOnlyDictionary<string, string>? MergeSkillDescriptions(
+        TacticalCombat combat, IReadOnlyDictionary<string, string>? catalog = null)
+    {
+        var descriptions = catalog is null
+            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(catalog, StringComparer.OrdinalIgnoreCase);
+        foreach (var skill in combat.Allies.SelectMany(ally => ally.Skills))
+        {
+            if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill)) is { } description)
+                descriptions[skill.Key] = description;
+        }
+        return descriptions.Count == 0 ? null : descriptions;
+    }
+
+    private static CombatTalentProgression HeroProgression(TacticalCombat combat, Combatant actor)
+    {
+        if (actor == combat.CounterGuardPorteur)
+            return combat.PorteurTalentProgression;
+        var innate = actor.PermanentSkills.FirstOrDefault(skill => skill.Key is ManeTalents.Compassion or MinaCombatKit.StandProud);
+        if (innate is null)
+            return default;
+        var prefix = innate.Key == ManeTalents.Compassion ? "mane.branch-" : "mina.";
+        var rank = innate.Tags.Count(tag => tag.StartsWith(prefix, StringComparison.Ordinal) && !tag.EndsWith(".final", StringComparison.Ordinal));
+        var final = actor.PermanentSkills.Any(skill => skill.Key is ManeTalents.Judgement or MinaCombatKit.GoldExperience);
+        return new(5, Math.Clamp(rank, 0, 5), rank == 5 && final);
     }
 
     private static CounterGuardDto? ProjectCounterGuard(TacticalCombat combat)
@@ -150,7 +178,7 @@ public sealed record TacticalCombatRuntimeDto(
             Skills = [.. runtime.Skills.Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
         };
 
-        var heroProgression = combatant == combat.CounterGuardPorteur ? combat.PorteurTalentProgression : default;
+        var heroProgression = HeroProgression(combat, combatant);
         var enemyTalents = runtime.EnemyTalents;
         return new TacticalCombatantRuntimeDto(
             Combatant: runtime,

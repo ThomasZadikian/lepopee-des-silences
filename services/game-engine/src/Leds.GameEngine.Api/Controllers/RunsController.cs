@@ -28,6 +28,7 @@ using Leds.GameEngine.Application.Runs.SyncPartySkills;
 using Leds.GameEngine.Application.Runs.SyncPartyStats;
 using Leds.GameEngine.Application.Runs.UseRunItem;
 using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Runs.UseGrimoire;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
@@ -262,6 +263,20 @@ public sealed class RunsController : ControllerBase
         var command = new UseRunItemCommand(runId, itemId, request?.TargetCharacterId, playerId);
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
+    }
+
+    [HttpPost("{runId:guid}/party/{characterId:guid}/talents")]
+    [Authorize]
+    public async Task<ActionResult<ChangeRunTalentsResponse>> ChangeTalents(
+        Guid runId, Guid characterId, [FromBody] ChangeRunTalentsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ChangeRunTalentsCommand(
+            runId, characterId, request.TalentKeys, playerId), cancellationToken));
     }
 
     [HttpPost("{runId:guid}/party/{characterId:guid}/equipment/{position}")]
@@ -640,6 +655,7 @@ public sealed record ConfirmPermanentItemSelectionRequest(
 public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid LiquidItemId);
 
 public sealed record ChangeRunEquipmentRequest(Guid? ItemId);
+public sealed record ChangeRunTalentsRequest(IReadOnlyCollection<string>? TalentKeys);
 
 public sealed record CallAllySupportRequest(Guid ActorId, Guid TargetCombatantId);
 

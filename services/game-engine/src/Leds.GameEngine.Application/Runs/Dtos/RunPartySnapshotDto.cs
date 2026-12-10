@@ -1,4 +1,5 @@
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 namespace Leds.GameEngine.Application.Runs.Dtos;
 
@@ -37,7 +38,9 @@ public sealed record RunPartySnapshotDto(
                             RunItemOriginDto.FromDomain(item.Origin ?? itemOrigins.GetValueOrDefault(item.RunItemId)))).ToArray(),
                     Skills: character.Skills
                         .Select(RunPartyMemberSkillDto.FromDomain)
-                        .ToArray());
+                        .ToArray(),
+                    TalentTree: HeroTalentTrees.For(character.DefinitionKey),
+                    TalentKeys: character.TalentKeys);
             })
             .ToArray();
 
@@ -59,7 +62,9 @@ public sealed record RunPartyMemberDto(
     IReadOnlyCollection<RunPartyMemberSkillDto> Skills,
     int Movement = 4,
     IReadOnlyCollection<string>? EquippedItemKeys = null,
-    IReadOnlyCollection<RunPartyEquipmentDto>? EquipmentLoadout = null);
+    IReadOnlyCollection<RunPartyEquipmentDto>? EquipmentLoadout = null,
+    HeroTalentTree? TalentTree = null,
+    IReadOnlyCollection<string>? TalentKeys = null);
 
 public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem, RunItemOriginDto? Origin = null);
 

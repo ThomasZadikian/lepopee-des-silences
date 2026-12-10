@@ -221,7 +221,7 @@ public sealed class ResolveCurrentEventCommandHandler
             tacticalEvents = [.. openingTicks, .. openingTurns.Events];
 
             if (tacticalCombat.Protagonist is { } protagonist)
-                run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+                run.SyncProtagonistCombatResources(protagonist);
 
             // Opening enemy turns may already decide the encounter, for example when
             // the party enters exhausted. Resolve that outcome like a player's action.
@@ -236,10 +236,11 @@ public sealed class ResolveCurrentEventCommandHandler
             tacticalCombatDto = TacticalCombatRuntimeDto.FromDomain(
                 tacticalCombat, CombatItemHelper.GetUsableBattleItems(run, tacticalCombat)) with
             {
-                SkillDescriptions = BattleSkillDescriptions.FromCatalog(skillDefinitions,
+                SkillDescriptions = TacticalCombatRuntimeDto.MergeSkillDescriptions(tacticalCombat,
+                    BattleSkillDescriptions.FromCatalog(skillDefinitions,
                     tacticalCombat.Allies.Concat(tacticalCombat.Enemies)
                         .SelectMany(unit => unit.Skills).Select(skill => skill.Key)
-                        .Concat(tacticalEvents.Select(ev => ev.SkillKey).OfType<string>()))
+                        .Concat(tacticalEvents.Select(ev => ev.SkillKey).OfType<string>())))
             };
         }
         else if (selectedNode.EventType == NodeEventType.Item)

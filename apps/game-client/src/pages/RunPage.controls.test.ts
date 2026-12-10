@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,8 @@ import type { TacticalCombatRuntimeDto } from '../features/combat/types/combatCo
 import { getAccessToken } from '../features/account/authSession';
 import { playerApi } from '../shared/api/playerApi';
 import { useRunStore } from '../features/runs/stores/runStore';
-import type { RunDto } from '../features/runs/types/runTypes';
+import { runApi } from '../features/runs/api/runApi';
+import type { RunDto, RunPartyMemberDto, RunTalentTreeDto } from '../features/runs/types/runTypes';
 
 vi.mock('../features/account/authSession', async (importOriginal) => ({
   ...await importOriginal<typeof import('../features/account/authSession')>(),
@@ -37,6 +38,22 @@ const currentRoom = {
 };
 const session = 'button[aria-label="Ouvrir le menu de session"]';
 const developer = 'button[title="DevTools"]';
+const testBranches = ['world', 'diamond', 'queen'].map(name => ({
+  name,
+  talents: Array.from({ length: 5 }, (_, i) => ({
+    key: `${name}.${i + 1}`, name: `${name} ${i + 1}`, description: 'Effet exact du talent.',
+  })),
+}));
+const mina = {
+  id: 'hero-mina', definitionKey: 'mina', displayName: 'Mina', isActive: true, isDefeated: false,
+  guard: 0, mana: 100, charge: 0, maxVitality: 100, currentVitality: 100, skills: [], talentKeys: [],
+  talentTree: {
+    innate: { key: 'stand', name: 'Stand Proud', description: 'Invoque un compagnon pour frapper une cible.' },
+    branches: testBranches,
+    capstone: { key: 'gold', name: 'Gold expérience', description: 'Applique un effet persistant.' },
+  } satisfies RunTalentTreeDto,
+} satisfies RunPartyMemberDto;
+const thomas = { ...mina, id: 'hero-thomas', displayName: 'Thomas', talentTree: null } satisfies RunPartyMemberDto;
 
 function account(role: string) {
   vi.mocked(getAccessToken).mockReturnValue('account-token');
@@ -45,9 +62,10 @@ function account(role: string) {
   );
 }
 
-function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false } = {}) {
+function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false, party = [] as RunPartyMemberDto[], realTeleport = false } = {}) {
   useRunStore().currentRun = {
     id: 'run-1', mode, currentRoom, status: 'Active', journalEnabled, inventoryItems: [], activeModifiers: [], activePalaceLaws: [], activeCombatId: combat ? 'combat' : null,
+    party: { members: party },
   } as RunDto;
   if (combat) useTacticalCombatStore().combat = { id: 'combat' } as TacticalCombatRuntimeDto;
 
@@ -58,7 +76,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
-        teleport: true,
+        teleport: !realTeleport,
       },
     },
   });
@@ -113,6 +131,67 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
+  it('equips, retrieves and removes one talent path from the exploration Carnet', async () => {
+    const view = mountRun('Normal', { party: [thomas, mina] });
+    const store = useRunStore();
+    const update = vi.spyOn(runApi, 'updatePartyTalents').mockImplementation(async (_runId, heroId, talentKeys) => ({
+      ...store.currentRun!,
+      party: { members: store.currentRun!.party!.members
+        .map(member => member.id === heroId ? { ...member, talentKeys } : member) },
+    }));
+    await view.get('.carnet-dock button:first-child').trigger('click');
+    await view.get('[data-carnet-page="talents"]').trigger('click');
+    expect(view.get('.carnet-heading').text()).toBe('Talents');
+    expect(view.get('[data-talent-innate]').text()).toContain('Stand Proud');
+    expect(view.get('[data-run-talent="gold"]').attributes('disabled')).toBeDefined();
+    await view.get('[data-run-talent-help="stand"]').trigger('click');
+    expect(view.text()).toContain('Invoque un compagnon pour frapper une cible.');
+    await view.get('[data-run-talent="diamond.2"]').trigger('click');
+    await view.get('[data-run-talent="world.5"]').trigger('click');
+    await view.get('[data-run-talent="gold"]').trigger('click');
+    expect(view.get('[data-run-talent="diamond.2"]').attributes('aria-pressed')).toBe('false');
+    expect(update).not.toHaveBeenCalled();
+    await view.get('form.talent-loadout').trigger('submit');
+    await flushPromises();
+    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1', 'world.2', 'world.3', 'world.4', 'world.5', 'gold']);
+    await view.get('[data-talent-member="hero-thomas"]').trigger('click');
+    expect(view.text()).toContain('Aucun arbre de talents');
+    await view.get('[data-talent-member="hero-mina"]').trigger('click');
+    expect(view.get('[data-run-talent="gold"]').attributes('aria-pressed')).toBe('true');
+    await view.get('[data-run-talent="world.2"]').trigger('click');
+    expect(view.get('[data-run-talent="gold"]').attributes('aria-pressed')).toBe('false');
+    await view.get('form.talent-loadout').trigger('submit');
+    await flushPromises();
+    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1']);
+    await view.get('[data-talent-clear]').trigger('click');
+    await view.get('form.talent-loadout').trigger('submit');
+    await flushPromises();
+    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', []);
+    expect(view.get('[data-talent-innate]').text()).toContain('Stand Proud');
+    update.mockRestore();
+    view.unmount();
+  });
+
+  it('shows a talent save error without replacing the equipped configuration', async () => {
+    const view = mountRun('Normal', { party: [mina], realTeleport: true });
+    const update = vi.spyOn(runApi, 'updatePartyTalents').mockRejectedValue(new Error('Modification refusée.'));
+    await view.get('.carnet-dock button:first-child').trigger('click');
+    const dialog = new DOMWrapper(document.querySelector('dialog.carnet-dialog')!);
+    await dialog.get('[data-carnet-page="talents"]').trigger('click');
+    await dialog.get('[data-run-talent="world.1"]').trigger('click');
+    expect(dialog.get('[data-run-talent="world.1"]').attributes('aria-pressed')).toBe('true');
+    await dialog.get('form.talent-loadout').trigger('submit');
+    await flushPromises();
+    expect(update).toHaveBeenCalledOnce();
+    expect(useRunStore().error).toBe('Modification refusée.');
+    expect(dialog.get('[data-run-talent="world.1"]').attributes('aria-pressed')).toBe('true');
+    expect(dialog.get('[data-talent-alert]').text()).toBe('Modification refusée.');
+    expect(useRunStore().currentRun?.party?.members[0]?.talentKeys).toEqual([]);
+    expect(dialog.get('[data-talent-save]').attributes('disabled')).toBeUndefined();
+    update.mockRestore();
+    view.unmount();
+  });
+
   it.each(['DeveloperSandbox', 'Normal'] as const)('puts one DevTools button beside Session in %s exploration', async (mode) => {
     account('Developer');
     const view = mountRun(mode);
@@ -131,6 +210,7 @@ describe('RunPage session and test controls', () => {
     expect(view.get('.battle-controls ' + session).exists()).toBe(true);
     expect(view.get('.battle-controls ' + developer).attributes('aria-haspopup')).toBe('dialog');
     expect(view.findAll(session)).toHaveLength(1);
+    expect(view.find('[data-carnet-page="talents"]').exists()).toBe(false);
     view.unmount();
   });
 

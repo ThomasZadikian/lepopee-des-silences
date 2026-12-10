@@ -30,7 +30,7 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
 
         combat.Flee();
         if (combat.Protagonist is { } protagonist)
-            run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
         run.CapturePartyResources(combat.Allies);
         run.EscapeActiveCombat();
         await runs.UpdateAsync(run, cancellationToken);

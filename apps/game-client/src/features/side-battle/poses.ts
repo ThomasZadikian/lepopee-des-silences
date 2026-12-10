@@ -19,7 +19,7 @@ export function foregroundFighterIds(cue?: BattlePose | null, displacedId?: stri
   const ids = new Set<string>();
   if (cue && cue.action !== 'pass') {
     ids.add(cue.target);
-    ids.add(cue.actor);
+    if (!cue.standProud) ids.add(cue.actor);
   }
   if (displacedId) ids.add(displacedId);
   return [...ids];

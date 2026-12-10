@@ -117,6 +117,12 @@ public sealed class Combatant
             _permanentSkills = [.. _permanentSkills, skill];
     }
 
+    internal void InstallHeroKit(IReadOnlyCollection<CombatantSkill> skills)
+    {
+        var ownedKeys = skills.Select(skill => skill.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _permanentSkills = [.. _permanentSkills.Where(skill => !ownedKeys.Contains(skill.Key)), .. skills];
+    }
+
     /// <summary>The combatant's own, permanently-owned skills (what persistence should
     /// save) — excludes anything temporarily granted via a SkillGrant status effect
     /// (e.g. "Création"). Use <see cref="Skills"/> for anything gameplay-facing.</summary>

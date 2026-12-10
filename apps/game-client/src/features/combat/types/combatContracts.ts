@@ -16,6 +16,7 @@ export type TargetingType =
   | 'Self'
   | 'SingleEnemy'
   | 'SingleAlly'
+  | 'AllyOrEnemy'
   | 'AllEnemies'
   | 'AllAllies';
 

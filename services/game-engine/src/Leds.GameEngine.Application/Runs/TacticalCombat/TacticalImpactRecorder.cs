@@ -167,6 +167,9 @@ public static class TacticalImpactRecorder
         var events = new List<TacticalCombatEventDto>();
         foreach (var activation in combat.ActivationStatusTicks)
         {
+            if (activation.ForcedRankChange is { } move)
+                events.Add(TacticalCombatEventDto.Move(move.CombatantId, activation.Name, move.Rank, move.Previous)
+                    with { Automatic = true });
             var impacts = activation.Ticks
                 .Where(tick => !tick.Expired && ((tick.AppliedAmount ?? tick.Amount) > 0 || tick.GuardAbsorbed > 0)
                     && tick.Kind is StatusEffectKind.DamageOverTime or StatusEffectKind.HealOverTime)

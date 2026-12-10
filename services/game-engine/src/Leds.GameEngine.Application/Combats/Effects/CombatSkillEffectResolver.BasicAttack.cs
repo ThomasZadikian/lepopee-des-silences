@@ -41,7 +41,10 @@ public sealed partial class CombatSkillEffectResolver
     {
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
         var amount = ScaleDamage(actor.EffectiveAttackPower,
-            BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false));
+            BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
+            * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target));
+        if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
+            amount = 0;
         if (sharing)
             amount = ScaleDamage(amount, .75m);
         if (amount > 0 && CanReflectFirstMeleeHit(combat, actor, target)

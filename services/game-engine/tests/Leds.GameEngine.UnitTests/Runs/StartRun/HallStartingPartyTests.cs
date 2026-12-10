@@ -49,6 +49,26 @@ public sealed class HallStartingPartyTests
         HallStartingParty.Fill([player], [Npc("mina")], []).Should().Equal(player);
     }
 
+    [Fact]
+    public void Fill_UsesTheCanonicalHallPartyEvenWhenAnExistingCompanionWouldOccupyTheLastSeat()
+    {
+        var player = Player("character.player.self");
+        var elise = Player("character.elise");
+        var mina = Player("character.mina");
+        var john = Player("character.john");
+        var collection = new[] { player, elise, mina, john };
+        var canonical = new[] { "mina", "thomas", "mane" }.Select(slug =>
+            Npc(slug) with { Key = $"npc.hall-starter-{slug}" }).ToArray();
+
+        var members = HallStartingParty.Fill(collection, canonical,
+            ["character.mina", "character.thomas", "character.mane", "character.elise", "character.john"]).ToArray();
+
+        members.Select(member => member.DefinitionKey)
+            .Should().Equal("character.player.self", "character.mina", "character.thomas", "character.mane");
+        members[1].CharacterId.Should().Be(mina.CharacterId);
+        collection.Should().Contain(elise);
+    }
+
     private static PlayerRunSnapshotCharacter Player(string key) => new(Guid.NewGuid(), key, key,
         new PlayerRunSnapshotCharacterStats(100, 10, 5, 0, 10, 10, 0, 20, 0), []);
 

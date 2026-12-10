@@ -44,7 +44,7 @@ public sealed class MoveSideBattleRankCommandHandler(
         var following = SideBattleTurn.Apply(combat, enemyTurns);
         var protagonist = combat.Protagonist;
         if (protagonist is not null)
-            run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
 
         var now = clock.UtcNow;
         var reward = await resolution.ApplyOutcomeAsync(run, combat, now, cancellationToken);

@@ -175,8 +175,10 @@ public sealed class UseTacticalSkillCommandHandler
 
         if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
 
-        // The Mirror does not copy techniques conferred by the Porteur's class talents.
+        // The Mirror does not copy hero-class techniques.
         if (!isBasicAttack && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
+            && !Leds.GameEngine.Domain.Combats.Tactical.ManeTalents.IsSkill(skill.Key)
+            && !Leds.GameEngine.Domain.Combats.Tactical.MinaCombatKit.IsClassSkill(skill.Key)
             && combat.TryConsumeMirrorTrigger(actor)
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
@@ -259,8 +261,7 @@ public sealed class UseTacticalSkillCommandHandler
         var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
-            run.PlayerState.SyncFromCombat(
-                protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
         }
 
         return await _combatResolution.ApplyOutcomeAsync(

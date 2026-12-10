@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref, shallowRef } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
+import type { BattlePose } from './battle';
 import { makeBattleFixture } from './battle.fixture';
 import type { LiveCommand } from './liveBattle';
 import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
@@ -32,11 +33,12 @@ const enemy = (id: string, name: string) => ({
 function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
+  const poseCue = ref<BattlePose | null>(null);
   const sentinelSeals = ref<TacticalCombatRuntimeDto['sentinelSeals']>([]);
   const sentinelFracture = ref<{ id: number; ranks: SideCombatRank[] } | null>(null);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
-    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]),
+    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback: ref(null), poseCue, journal: ref([]),
     apply: mock.apply, enemyRoster: ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]),
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
@@ -48,7 +50,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, sentinelSeals, sentinelFracture };
+  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue };
 }
 
 beforeEach(() => {
@@ -60,6 +62,42 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('mounts a noninteractive static projection with animations off and removes it when the cue ends', async () => {
+    const { view, poseCue } = sceneFixture();
+    const slots = view.get('[aria-label="Ordre des tours"]').findAll('li').length;
+    const source = view.get('.silhouette.pilgrim').attributes('style');
+    poseCue.value = { actor: 'pilgrim', target: 'watcher', action: 'strike', message: '',
+      motion: 'fist', standProud: 'strike' };
+    await flushPromises();
+
+    const stand = view.get('[data-stand-proud="strike"]');
+    expect(stand.attributes('aria-hidden')).toBe('true');
+    expect(stand.classes()).not.toContain('animated');
+    expect(stand.findAll('svg path').length).toBeGreaterThan(7);
+    expect(view.get('.silhouette.pilgrim').attributes('style')).toBe(source);
+    expect(view.get('[aria-label="Ordre des tours"]').findAll('li')).toHaveLength(slots);
+
+    poseCue.value = null;
+    await flushPromises();
+    expect(view.find('[data-stand-proud]').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('keeps the golden protector beside the summoner even with animations on', async () => {
+    const { view, poseCue } = sceneFixture();
+    await view.setProps({ motion: true });
+    const guard = { actor: 'pilgrim', target: 'pilgrim', action: 'cover', message: '',
+      motion: 'guard', standProud: 'gold-guard' } as const;
+    poseCue.value = guard;
+    await flushPromises();
+
+    const stand = view.get('[data-stand-proud="gold-guard"]');
+    expect(stand.classes()).not.toContain('animated');
+    expect(stand.find('.ward').exists()).toBe(true);
+    expect(view.get('.silhouette.pilgrim').classes()).not.toContain('pose-active');
+    view.unmount();
+  });
+
   it('keeps the marked and fractured floor ranks separate and limits marks to the allied side', async () => {
     const { view, sentinelSeals, sentinelFracture } = sceneFixture();
     sentinelSeals.value = [{ casterId: 'watcher', ranks: ['front'], safeRank: 'middle' }];

@@ -14,6 +14,7 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
             return null;
 
         var eligible = allNpcs
+            .Where(npc => !npc.Tags.Contains("hall-starter-only", StringComparer.OrdinalIgnoreCase))
             .Where(npc => IsDepthCompatible(npc, context.NodeDepth))
             .Where(npc => IsRoomTypeCompatible(npc, context.RoomType))
             .Where(npc => IsBoundRoomCompatible(npc, context.RoomKey))

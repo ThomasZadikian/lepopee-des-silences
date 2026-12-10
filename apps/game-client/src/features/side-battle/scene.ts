@@ -159,8 +159,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const rig = figures.get(fighter.id);
       if (!rig) continue;
       const pos = visualPosition(fighter);
-      const isAttacking = !!offsets && fighter.id === source?.id;
-      const isTarget = !!offsets && fighter.id === target?.id && !isAttacking;
+      const isAttacking = !!offsets && fighter.id === source?.id && !active?.action.standProud;
+      const isTarget = !!offsets && fighter.id === target?.id && fighter.id !== source?.id;
       const direction = fighter.side === 'enemy' ? -1 : 1;
       const fall = !fighter.hp
         ? active?.knockOut && isTarget ? Math.max(0, (progress - .52) / .48) : 1

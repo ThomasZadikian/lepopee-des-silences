@@ -28,7 +28,7 @@ public sealed partial class TacticalCombat : ICombatContext
         Guid? DelayedRiposteEnemyId = null,
         int? MaxVitalityBefore = null,
         int? MaxVitalityAfter = null,
-        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false);
+        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -333,6 +333,7 @@ public sealed partial class TacticalCombat : ICombatContext
             completed.AdvanceEmotionalAffinityModifiers();
             AdvanceFullOwnerTurnCooldowns(completedId);
             ExpirePorteurTurnEffects(completed);
+            EndMinaActivation(completed);
             if (completed == CounterGuardPorteur)
             {
                 ExpireCounterGuardElan(completed);
@@ -410,10 +411,12 @@ public sealed partial class TacticalCombat : ICombatContext
         var earlierClock = statusClock - CombatTime.TicksPerTurn;
         var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
         var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
+        var forcedRankMove = ResolveMinaForcedRankMove(combatant);
         var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
         var watcherPeriodicTransfers = new List<ActivationTicks>();
         var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant)
-            * WatcherIncomingMultiplier(combatant), WatcherProtector(combatant) is not null ? SharePeriodicDamage : null);
+            * WatcherIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
+            WatcherProtector(combatant) is not null ? SharePeriodicDamage : null);
 
         int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
         {
@@ -439,6 +442,7 @@ public sealed partial class TacticalCombat : ICombatContext
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
         {
             WatcherObserveAllyDamage(combatant);
+            TryApplyMinaWorldExposure(combatant);
             if (tick.StackSourceIds.OfType<Guid>().FirstOrDefault() is var caster && caster != Guid.Empty
                 && AllCombatants.FirstOrDefault(c => c.Id.Value == caster) is { } source)
             {
@@ -467,13 +471,14 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
-            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired)
+            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired || forcedRankMove is not null)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
                     nonVitalityChanged ? nonVitalityBefore : null, delayedRiposteEnemyId,
-                    CounterGuardExpired: counterGuardExpired));
+                    CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove));
             _activationStatusTicks.AddRange(watcherPeriodicTransfers);
+            _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
         }
 
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);
@@ -662,6 +667,8 @@ public sealed partial class TacticalCombat : ICombatContext
         var combatant = RequireCombatant(id);
         if (combatant.IsDefeated)
             throw new DomainException("A defeated combatant cannot change rank.");
+        if (MinaCombatKit.BlocksRankMovement(combatant))
+            throw new DomainException("Une unité immobilisée ne peut pas changer de rang.");
         var origin = PositionOf(id);
         if (rank == origin.Rank)
             throw new DomainException("This combatant already occupies this rank.");
@@ -860,7 +867,8 @@ public sealed partial class TacticalCombat : ICombatContext
         string? forgottenSkillKey = null,
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
         bool allySupportGranted = false,
-        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None)
+        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
+        IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -917,8 +925,21 @@ public sealed partial class TacticalCombat : ICombatContext
             && combat.CounterGuardPorteur is { } porteur)
         {
             porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
-            combat.RebuildInitiativeOrder();
         }
+
+        if (heroKits is not null)
+        {
+            foreach (var ally in combat._allies)
+            {
+                if (!heroKits.TryGetValue(ally.Id.Value, out var kit))
+                    continue;
+                ally.InstallHeroKit(kit.Skills);
+                ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
+                MinaCombatKit.ApplyPassives(combat, ally);
+            }
+        }
+        if (combat.PorteurTalentProgression.Points > 0 || heroKits?.Count > 0)
+            combat.RebuildInitiativeOrder();
         combat.BeginActiveActivation();
         return combat;
     }

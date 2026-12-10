@@ -325,7 +325,7 @@ public static class RunPersistenceMapper
             SnapshotOrder = order,
             EquippedItemKeysCsv = string.Join(';', snapshot.EquippedItemKeys),
             EquipmentLoadoutJson = JsonSerializer.Serialize(
-                new EquipmentState(snapshot.EquipmentLoadout, snapshot.EquipmentBaseline)),
+                new CharacterLoadoutState(snapshot.EquipmentLoadout, snapshot.EquipmentBaseline, snapshot.TalentKeys)),
             StatBlock = snapshot.StatBlock is not null
                 ? ToStatSnapshotEntity(snapshot.StatBlock, entityId)
                 : null,
@@ -764,16 +764,18 @@ public static class RunPersistenceMapper
             characters);
     }
 
-    private sealed record EquipmentState(
-        IReadOnlyCollection<RunEquipmentAssignment> Assignments, RunEquipmentBaseline? Baseline);
+    // The existing per-character loadout JSON stores both gear and the run talent selection.
+    private sealed record CharacterLoadoutState(
+        IReadOnlyCollection<RunEquipmentAssignment> Assignments, RunEquipmentBaseline? Baseline,
+        IReadOnlyCollection<string>? TalentKeys = null);
 
-    private static EquipmentState ReadEquipmentState(string? json)
+    private static CharacterLoadoutState ReadCharacterLoadoutState(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return new([], null);
         return json.TrimStart().StartsWith('[')
             ? new(JsonSerializer.Deserialize<RunEquipmentAssignment[]>(json) ?? [], null)
-            : JsonSerializer.Deserialize<EquipmentState>(json) ?? new([], null);
+            : JsonSerializer.Deserialize<CharacterLoadoutState>(json) ?? new([], null);
     }
 
     private static RunCharacterSnapshot ToDomainCharacterSnapshot(RunCharacterSnapshotEntity entity)
@@ -790,7 +792,7 @@ public static class RunPersistenceMapper
             .Select(ToDomainCharacterSkillSnapshot)
             .ToList();
 
-        var equipment = ReadEquipmentState(entity.EquipmentLoadoutJson);
+        var equipment = ReadCharacterLoadoutState(entity.EquipmentLoadoutJson);
         var snapshot = RunCharacterSnapshot.Rehydrate(
             entity.Id,
             entity.CharacterId,
@@ -809,6 +811,7 @@ public static class RunPersistenceMapper
             equipment.Assignments);
         if (equipment.Baseline is not null)
             snapshot.SetEquipmentBaseline(equipment.Baseline);
+        snapshot.ReplaceTalentKeys(equipment.TalentKeys ?? []);
         return snapshot;
     }
 

@@ -143,6 +143,13 @@ export const runApi = {
     );
   },
 
+  updatePartyTalents(runId: string, characterId: string, talentKeys: string[]) {
+    return gameEngineApi.post<RunResponse, { talentKeys: string[] }>(
+      `/api/v2/runs/${encodeURIComponent(runId)}/party/${encodeURIComponent(characterId)}/talents`,
+      { talentKeys },
+    );
+  },
+
   useCaliceInfini(runId: string, targetCombatantId?: string | null) {
     return gameEngineApi.post<RunResponse, { targetCombatantId?: string | null }>(
       `/api/v2/runs/${runId}/calice-infini/use`,

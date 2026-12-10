@@ -392,8 +392,7 @@ public sealed class UseTacticalItemCommandHandler
         var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
-            run.PlayerState.SyncFromCombat(
-                protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
         }
 
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(

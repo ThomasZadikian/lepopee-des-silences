@@ -1,0 +1,26 @@
+# 110 · Talents en traversée
+
+## Équipe du Hall et sélection
+
+Une nouvelle traversée normale du Hall démarre avec le Porteur, Mina, Thomas et Mané lorsque les définitions de départ du Hall sont publiées par le lanceur local. Les membres empruntés appartiennent à cette traversée, pas à la collection permanente du compte. Un compagnon permanent du même nom est réutilisé s’il appartient déjà au groupe ; un autre compagnon permanent ne remplace pas un des quatre départs. Les sauvegardes déjà créées ne sont pas recomposées.
+
+Depuis la carte : **Carnet → Équipe → Talents**, puis choisir Mina, Mané ou le Porteur. L’inné reste actif. Le joueur peut appliquer ou retirer les talents gratuitement entre les combats dans cette version, sans dépenser de monnaie ni débloquer de points permanents. Une seule branche est applicable par personnage ; les cinq rangs sont pris dans l’ordre et le final requiert la branche complète. Retirer un rang retire les rangs qui en dépendent. Chaque talent appliqué augmente les caractéristiques de combat de 10 %, final inclus ; l’inné ne compte pas comme un point. La sélection est propre à la traversée et reste enregistrée après reprise. Une fois le combat engagé elle ne peut plus être modifiée. Thomas conserve l’attaque de base : son arbre n’est pas défini par cette livraison.
+
+## Mané
+
+**Compassion** coûte 14 mana : soin de 15 % des PV max ou dégâts magiques de Rupture, puissance 16, selon la cible. Les cinq talents prennent l’une de trois orientations : soin sur la durée et **Vengeance**, dégâts de rang et **Pitié**, ou soin/protection d’équipe et **Amour fraternel**. **Vengeance** est une action à part entière, et non une réaction active dès l’application d’un soin. **Jugement** est le final commun : soin et mana de groupe, dégâts de Rupture aux ennemis.
+
+Valeurs de départ retenues là où aucune valeur n’était fournie : Compassion offensive puissance 16 ; dégâts sur la durée de la branche 2 sur 3 tours, calculés sur les PV réellement perdus par chaque cible. Vengeance coûte 18 mana, recharge 3 tours, dure 3 tours de Mané, réagit à un impact direct qui retire des PV ou de la garde à un allié sous soin sur la durée. Pitié (puissance 34) cherche les PV restants les plus bas en valeur absolue. Jugement a une puissance de 30. Les variantes et coûts effectifs se lisent dans le Carnet et en combat.
+
+## Mina
+
+**Stand Proud** coûte 12 mana : dégâts physiques de Folie, puissance 18, tous rangs par défaut. L’humanoïde est une animation procédurale au premier plan ; Mina reste en place, le compagnon n’occupe pas de rang et n’a pas de tour. Les trois branches sont **Killer Queen** (bombes), **The World** (vitesse et blocage d’une activation), **Crazy Diamond** (soin et immobilisation de rang). **Gold expérience** est le final commun. Sous 10 % de PV, il remplace son effet ordinaire par la protection de Mina ; l’annulation de zone ne concerne que sa part.
+
+Valeurs de départ retenues : Stand Proud miniature coûte 16 mana, recharge 3 tours. Les bombes se propagent sur le même rang et les rangs adjacents. Ralentissement initial de The World : 2 tours ; le cumul ne prolonge pas l’étourdissement. Restauration a une puissance de 24 et une recharge de 3 tours ; l’immobilisation interdit le déplacement volontaire, pas les actions. Gold expérience coûte 25 mana et se recharge en 4 tours ; sa version offensive prélève 2 % des PV max par tour, et les effets normaux se cumulent jusqu’à la fin du combat.
+
+## Sources
+
+- [Validation et descriptifs du Carnet](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/HeroTalentTrees.cs)
+- [Autorisation et enregistrement dans la traversée](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ChangeRunTalents/ChangeRunTalentsCommand.cs)
+- [Compétences de Mané](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/ManeTalents.cs) et [compétences de Mina](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/MinaCombatKit.cs)
+- [Interface du Carnet](../../apps/game-client/src/features/runs/components/RunPartyTalents.vue)

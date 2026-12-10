@@ -4,7 +4,7 @@ using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Runs.StartRun;
 
-/// <summary>Fills unoccupied seats with existing Catalog companions, only for this run.</summary>
+/// <summary>Builds the Hall starter formation from published Catalog kits without writing to Player.</summary>
 public static class HallStartingParty
 {
     private static readonly string[] StarterNpcKeys =
@@ -15,11 +15,28 @@ public static class HallStartingParty
         IReadOnlyCollection<CatalogNpcDefinition> npcs,
         IEnumerable<string> combatDefinitionKeys)
     {
+        var compatible = combatDefinitionKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var canonical = new[] { "mina", "thomas", "mane" }.Select(slug =>
+        {
+            var npc = npcs.FirstOrDefault(candidate => candidate.Key == $"npc.hall-starter-{slug}");
+            var offering = GetKit(npc);
+            return (Npc: npc, Offering: offering);
+        }).ToArray();
+        if (selected.FirstOrDefault() is { } protagonist
+            && canonical.All(entry => entry.Npc is not null && entry.Offering?.TargetKey is { } key && compatible.Contains(key)))
+        {
+            // Fixed Hall party, not a rewrite of the permanent Player roster.
+            // Reuse a selected permanent instance only if it is one of these three.
+            return [protagonist, .. canonical.Select(entry =>
+                selected.Skip(1).FirstOrDefault(character => string.Equals(
+                    character.DefinitionKey, entry.Offering!.TargetKey, StringComparison.OrdinalIgnoreCase))
+                ?? CreateMember(entry.Npc!, entry.Offering!))];
+        }
+
         var existing = selected.Take(Run.MaxPartySize).ToList();
         if (existing.Count is 0 or Run.MaxPartySize)
             return existing;
 
-        var compatible = combatDefinitionKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var occupied = existing.Select(character => character.DefinitionKey)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -27,28 +44,35 @@ public static class HallStartingParty
         {
             var npc = npcs.FirstOrDefault(candidate =>
                 string.Equals(candidate.Key, npcKey, StringComparison.OrdinalIgnoreCase));
-            var companion = npc?.Offerings?.FirstOrDefault(offering =>
-                string.Equals(offering.Kind, "Companion", StringComparison.OrdinalIgnoreCase)
-                && offering.TargetKey is not null && offering.CompanionKit is not null);
-            if (npc is null || companion?.TargetKey is not { } key || companion.CompanionKit is not { } kit
+            var companion = GetKit(npc);
+            if (npc is null || companion?.TargetKey is not { } key
                 || !compatible.Contains(key) || !occupied.Add(key))
                 continue;
 
-            // This identifier belongs to the run snapshot, not to the permanent Player roster.
-            // PlayerSkillMerger resolves the rest of each skill from the Catalog.
-            existing.Add(new PlayerRunSnapshotCharacter(
-                Guid.NewGuid(), key, npc.DisplayName,
-                new PlayerRunSnapshotCharacterStats(
-                    kit.MaxVitality, kit.AttackPower, kit.Defense, kit.StartingGuard,
-                    kit.Speed, kit.Initiative, kit.Focus, kit.Mana, kit.Charge,
-                    kit.MagicAttack, kit.MagicDefense),
-                kit.SkillKeys.Select(skill =>
-                    new PlayerRunSnapshotCharacterSkill(skill, "", "", "", "", 0, 0, 0)).ToArray()));
+            existing.Add(CreateMember(npc, companion));
 
             if (existing.Count == Run.MaxPartySize)
                 break;
         }
 
         return existing;
+    }
+
+    private static CatalogNpcOffering? GetKit(CatalogNpcDefinition? npc) =>
+        npc?.Offerings?.FirstOrDefault(offering =>
+            string.Equals(offering.Kind, "Companion", StringComparison.OrdinalIgnoreCase)
+            && offering.TargetKey is not null && offering.CompanionKit is not null);
+
+    private static PlayerRunSnapshotCharacter CreateMember(CatalogNpcDefinition npc, CatalogNpcOffering offering)
+    {
+        var kit = offering.CompanionKit!;
+        return new PlayerRunSnapshotCharacter(
+            Guid.NewGuid(), offering.TargetKey!, npc.DisplayName,
+            new PlayerRunSnapshotCharacterStats(
+                kit.MaxVitality, kit.AttackPower, kit.Defense, kit.StartingGuard,
+                kit.Speed, kit.Initiative, kit.Focus, kit.Mana, kit.Charge,
+                kit.MagicAttack, kit.MagicDefense),
+            kit.SkillKeys.Select(skill =>
+                new PlayerRunSnapshotCharacterSkill(skill, "", "", "", "", 0, 0, 0)).ToArray());
     }
 }

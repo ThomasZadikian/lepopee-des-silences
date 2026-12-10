@@ -105,7 +105,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 .ListCharacterCombatDefinitionsAsync(cancellationToken))
             .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
 
-        if (request.Mode == RunMode.Normal && partyCharacters.Count is > 0 and < Run.MaxPartySize
+        if (request.Mode == RunMode.Normal && partyCharacters.Count > 0
             && characterDefinitions.Values.Any(definition => definition.Kind == "Companion"))
         {
             partyCharacters = HallStartingParty.Fill(

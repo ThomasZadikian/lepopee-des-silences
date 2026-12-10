@@ -52,7 +52,7 @@ public sealed class CallAllySupportCommandHandler(
         var following = SideBattleTurn.Apply(combat, enemies);
 
         if (combat.Protagonist is { } protagonist)
-            run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
 
         var offer = await outcomes.ApplyOutcomeAsync(run, combat, clock.UtcNow, ct);
         await runs.UpdateAsync(run, ct);

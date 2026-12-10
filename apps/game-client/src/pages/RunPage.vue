@@ -31,6 +31,7 @@ import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import RoomClimateEffects from '../features/room-climate/RoomClimateEffects.vue';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
+import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
@@ -152,7 +153,7 @@ const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
 const isCombatPhase = computed(() => runStore.gameplayPhase === 'Combat');
 const board = ref<InstanceType<typeof InfiniteWayRunBoard> | null>(null);
 const chapters = {
-  party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'grimoire'] },
+  party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'grimoire', 'talents'] },
   besace: { label: 'Besace', title: 'La Besace', pages: ['besace'] },
   laws: { label: 'Lois', title: 'Lois du Palais', pages: ['laws'] },
   journal: { label: 'Journal', title: 'Journal', pages: ['journal', 'aide'] },
@@ -161,7 +162,7 @@ const chapters = {
 type Chapter = keyof typeof chapters;
 type CarnetPage = typeof chapters[Chapter]['pages'][number];
 const pageLabels: Record<CarnetPage, string> = {
-  party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', grimoire: 'Grimoire',
+  party: 'État de l’équipe', statistiques: 'Statistiques', equipement: 'Équipement', grimoire: 'Grimoire', talents: 'Talents',
   besace: 'Besace de traversée', laws: 'Lois & climat', journal: 'Journal de traversée',
   aide: 'Aide & références', pause: 'Pause', options: 'Options',
 };
@@ -377,6 +378,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                 <template #index>
                   <nav aria-label="Pages du chapitre">
                     <button v-for="page in selectedChapter.pages" :key="page" type="button"
+                      :data-carnet-page="page"
                       :aria-current="bookPage === page ? 'page' : undefined"
                       :disabled="page === 'journal' && !journalEnabled"
                       :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
@@ -394,6 +396,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                   @open-besace="openChapter('besace')" />
                 <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true"
                   :allow-test-skills="Boolean(devToolsRunId)" />
+                <RunPartyTalents v-else-if="bookPage === 'talents'" />
                 <LawsPopover v-else-if="bookPage === 'laws'" embedded
                   :run-id="runStore.currentRun.id" :laws="runStore.currentRun.activePalaceLaws"
                   :room-climate="activeRoomClimate" show-room-climate
