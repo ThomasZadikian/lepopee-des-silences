@@ -106,6 +106,7 @@ public sealed class DeveloperBossTrainingTests
             .Should().Equal("middle", "front", "back");
         var tremor = result.FollowUpEvents!.Single(evt => evt.Visual == "quake");
         tremor.Impacts.Should().HaveCount(6);
+        tremor.ThreatenedTargetIds.Should().BeEquivalentTo(tremor.Impacts.Select(hit => hit.CombatantId));
         tremor.Impacts.Single(hit => hit.CombatantId == boss.Id.Value).VitalityDelta.Should().Be(boss.MaxVitality / 50);
         tremor.Impacts.Should().OnlyContain(hit => hit.GuardAbsorbed == 0 && hit.VitalityDelta > 0);
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
@@ -126,6 +127,8 @@ public sealed class DeveloperBossTrainingTests
         spin.Select(evt => evt.Visual).Should().Equal("spin", "spin-hit", "spin-last");
         var mina = combat.Allies.Single(ally => ally.DisplayName == "Mina");
         spin.Should().OnlyContain(evt => evt.Impacts.All(hit => hit.CombatantId == mina.Id.Value));
+        foreach (var strike in spin)
+            strike.ThreatenedTargetIds.Should().Equal(mina.Id.Value);
         boss.Mana.Should().Be(280);
         combat.RankOf(boss).Should().Be(SideBattleRank.Middle);
         combat.RemainingCooldown(boss.Id.Value, TacticalCombat.TrainingBossRotation).Should().Be(4);

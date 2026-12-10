@@ -68,17 +68,12 @@ const selectedCharacter = computed(() => selectedRunMember.value
 const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
 const runCapacity = computed(() => runStore.currentRun?.runItemCapacity ?? null);
 const grimoireMode = ref<'permanent' | 'test'>('permanent');
-const equipmentMode = ref<'run' | 'permanent'>('run');
 const hasTestGrimoire = computed(() => Boolean(props.allowTestSkills && selectedRunMember.value));
 watch(hasTestGrimoire, (available) => {
   if (!available) grimoireMode.value = 'permanent';
 });
-watch([selectedCharacter, selectedRunMember], ([character, member]) => {
-  if (!character || !member) equipmentMode.value = 'run';
-});
 watch(activeTab, (tab) => {
   if (tab !== 'grimoire') grimoireMode.value = 'permanent';
-  if (tab !== 'equipement') equipmentMode.value = 'run';
 });
 
 onMounted(async () => {
@@ -131,17 +126,11 @@ onMounted(async () => {
           <button type="button" :aria-pressed="grimoireMode === 'permanent'" @click="grimoireMode = 'permanent'">Sorts permanents</button>
           <button type="button" :aria-pressed="grimoireMode === 'test'" @click="grimoireMode = 'test'">Atelier de test</button>
         </nav>
-
-        <nav v-if="activeTab === 'equipement' && selectedRunMember && selectedCharacter"
-          class="team-hub__scope-switch" aria-label="Équipement de traversée ou permanent">
-          <button type="button" :aria-pressed="equipmentMode === 'run'" @click="equipmentMode = 'run'">Tenue de traversée</button>
-          <button type="button" :aria-pressed="equipmentMode === 'permanent'" @click="equipmentMode = 'permanent'">Tenue permanente</button>
-        </nav>
       </div>
 
       <TestGrimoire v-if="activeTab === 'grimoire' && hasTestGrimoire && grimoireMode === 'test' && selectedRunMember"
         :key="selectedRunMember.id" :member="selectedRunMember" />
-      <RunEquipmentTab v-else-if="activeTab === 'equipement' && equipmentMode === 'run' && selectedRunMember && runStore.currentRun"
+      <RunEquipmentTab v-else-if="activeTab === 'equipement' && selectedRunMember && runStore.currentRun"
         :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
       <RunAllyLoadout v-else-if="activeTab === 'statistiques' && selectedRunMember"
         :key="selectedRunMember.id" :member="selectedRunMember" section="statistiques" />

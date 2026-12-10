@@ -3,8 +3,7 @@
 Le lanceur local ouvre la boucle de combat du Hall sans l’ancien contenu de jeu. Aucun ancien objet,
 sort, ennemi, PNJ ou butin n’est injecté dans une base neuve. La structure des
 services et le moteur, dont la topologie, les décors et les règles de combat,
-sont conservés. Une base déjà peuplée n’est pas purgée : l'ancien contenu et les anciennes
-sauvegardes ne sont ni effacés ni convertis.
+sont conservés. Une base déjà peuplée n’est pas purgée : les anciennes définitions et les sauvegardes ne sont ni effacées ni converties. L’amorçage d’équipement part d’une liste fermée : les 13 pièces du Palais dans leurs 5 raretés et l’Éclat de forge. L’import de contenu externe ne peuple pas les définitions d’équipement.
 
 ## Suspension et contrôle de publication
 

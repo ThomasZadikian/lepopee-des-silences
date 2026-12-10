@@ -17,6 +17,19 @@ public sealed class ExternalCatalogContentSeederCoverageTests
     }
 
     [Fact]
+    public async Task ExternalPacksCannotReseedOldEquipment()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        using var directory = TempDirectory.Create();
+        await File.WriteAllTextAsync(System.IO.Path.Combine(directory.Path, "legacy-equipment.json"),
+            """{"key":"legacy","items":[{"key":"item.ancienne-lame","category":"Weapon","status":"Active"}]}""");
+
+        await CreateSeeder(context, directory.Path).ApplyAsync();
+
+        (await context.ItemDefinitions.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
     public async Task ApplyAsync_ShouldSkipMissingDirectory()
     {
         await using var context = _fixture.CreateContext().Context;

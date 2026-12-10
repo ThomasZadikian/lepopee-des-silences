@@ -145,6 +145,8 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
         }
         var optionCooldowns = ProjectOptionCooldowns(combat, actor);
+        var threatened = action.Targets.Where(target => target.Side != actor.Side && !target.IsDefeated)
+            .Select(target => target.Id.Value).ToArray();
         // Guard and durable effects (including caster buffs or reflected damage) must
         // travel with this cast, not surface together when its whole turn queue settles.
         var observed = combat.Allies.Concat(combat.Enemies).ToArray();
@@ -194,6 +196,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with
             {
                 OptionCooldowns = optionCooldowns,
+                ThreatenedTargetIds = threatened.Length > 0 && sealCue is null ? threatened : null,
                 SentinelSeal = sealCue,
                 MinaDetonations = Runs.TacticalCombat.TacticalImpactRecorder.ActionDetonations(resolution.LogEntries),
             });

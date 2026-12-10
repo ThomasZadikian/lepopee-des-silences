@@ -121,8 +121,8 @@ public sealed class ConfirmRoomExitCommandHandler
         }
         else if (run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
             && leftRoom.CatalogBinding is { Key: "room.halldentree" } hall
-            && run.RunItems.Where(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
-                .Sum(item => item.Quantity) < RunItem.CanonicalConsumableStackLimit)
+            && (run.RunItems.FirstOrDefault(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
+                ?.CanAddQuantity(1) ?? true))
         {
             var shard = await _catalogContentGateway.GetItemDefinitionByKeyAsync(
                 PalaceEquipmentUpgrade.MaterialKey, cancellationToken);

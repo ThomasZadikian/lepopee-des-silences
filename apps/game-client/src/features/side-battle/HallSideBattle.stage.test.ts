@@ -37,6 +37,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
   const talentStageCues = ref<TalentStageCue[]>([]);
+  const enemyThreats = ref<{ actorId: string; targetIds: string[] } | null>(null);
   const sentinelSeals = ref<TacticalCombatRuntimeDto['sentinelSeals']>([]);
   const sentinelFracture = ref<{ id: number; ranks: SideCombatRank[] } | null>(null);
   const impactFeedback = ref<{ id: number; actorId: string; label: string; periodic: boolean; targets: {
@@ -45,7 +46,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
     battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
-    terminal: ref(null), error: ref(null), enemyPreview: ref(null), impactFeedback, poseCue, talentStageCues, journal: ref([]),
+    terminal: ref(null), error: ref(null), enemyPreview: ref(null), enemyThreats, impactFeedback, poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
@@ -57,7 +58,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
+  return { view, battle, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
 }
 
 beforeEach(() => {
@@ -69,6 +70,23 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('places static noninteractive markers on every unit targeted by an automatic enemy action', async () => {
+    const { view, enemyThreats } = sceneFixture();
+    enemyThreats.value = { actorId: 'watcher', targetIds: ['pilgrim', 'guardian', 'watcher'] };
+    await flushPromises();
+
+    const markers = view.findAll('[data-enemy-threat]');
+    expect(markers.map(marker => marker.attributes('data-enemy-threat')).sort()).toEqual(['guardian', 'pilgrim', 'watcher']);
+    expect(markers.every(marker => marker.attributes('aria-hidden') === 'true' && marker.element.tagName === 'SPAN')).toBe(true);
+    expect(view.get('.side-battle').classes()).toContain('still');
+    expect(view.find('.trajectory').exists()).toBe(false);
+
+    enemyThreats.value = null;
+    await flushPromises();
+    expect(view.findAll('[data-enemy-threat]')).toHaveLength(0);
+    view.unmount();
+  });
+
   it('mounts a noninteractive static projection with animations off and removes it when the cue ends', async () => {
     const { view, poseCue } = sceneFixture();
     const slots = view.get('[aria-label="Ordre des tours"]').findAll('li').length;

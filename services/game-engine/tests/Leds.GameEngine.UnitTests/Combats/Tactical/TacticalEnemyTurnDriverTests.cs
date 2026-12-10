@@ -87,11 +87,42 @@ public sealed class TacticalEnemyTurnDriverTests
             c => c.UtcNow == DateTimeOffset.Parse("2026-07-30T10:00:00Z"));
 
         var driver = new TacticalEnemyTurnDriver(resolver.Object, clock, bossBehaviors: []);
-        driver.PlayWhileEnemyHasInitiative(combat);
+        var result = driver.PlayWhileEnemyHasInitiative(combat);
 
+        result.Events.Single(e => e.SkillKey == heal.Key).ThreatenedTargetIds.Should().BeNull();
         resolvedTargets.Should().ContainSingle()
             .Which.Should().BeSameAs(woundedAlly);
         resolvedTargets.Should().NotContain(player);
+    }
+
+    [Fact]
+    public void PlayWhileEnemyHasInitiative_ForecastsEveryIntendedTargetEvenWithoutDamage()
+    {
+        var attack = CombatantSkill.Create(
+            "skill.enemy.sweep", "Balayage", "Damage", "AllEnemies", "Damage",
+            manaCost: 0, chargeCost: 0, basePower: 12, category: "Magic",
+            tacticalAreaShape: TacticalAreaShape.Map, emotionalRegister: "Neutral");
+        var actor = Combatant.CreateEnemy("enemy.sweep", "Sentinelle", "Guard", 30, [attack], speed: 40);
+        var first = Combatant.CreateAlly("player.first", "Mina", "Bruiser", 40);
+        var second = Combatant.CreateAlly("player.second", "Mané", "Support", 40);
+        var combat = TacticalCombat.Create(
+            CombatId.New(), RunId.New(), RoomId.New(), NodeId.New(),
+            [(first, new SideBattlePosition(SideBattleRank.Front, 0)),
+                (second, new SideBattlePosition(SideBattleRank.Back, 1))],
+            [(actor, new SideBattlePosition(SideBattleRank.Front, 0))], DateTime.UtcNow,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+        var resolver = new Mock<ICombatSkillEffectResolver>();
+        resolver.Setup(r => r.Resolve(combat, actor, attack, It.IsAny<IReadOnlyCollection<Combatant>>()))
+            .Returns(new CombatSkillEffectResolution([],
+                PrimaryImpacts: []));
+
+        var result = new TacticalEnemyTurnDriver(resolver.Object, Mock.Of<IClock>(), [])
+            .PlayWhileEnemyHasInitiative(combat);
+
+        var cast = result.Events.Should().ContainSingle(e => e.SkillKey == attack.Key).Which;
+        cast.TargetId.Should().Be(actor.Id.Value, "a map action is centered on its caster");
+        cast.Impacts.Should().BeEmpty();
+        cast.ThreatenedTargetIds.Should().BeEquivalentTo(new[] { first.Id.Value, second.Id.Value });
     }
 
     [Fact]

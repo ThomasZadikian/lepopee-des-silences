@@ -145,6 +145,9 @@ const restrictions = (commands: LiveCommand[]) => [...new Set(
 const generalRestrictions = computed(() => restrictions(generalCommands.value));
 const submenuRestrictions = computed(() => restrictions(submenuCommands.value));
 const announcement = computed(() => live.enemyPreview.value ?? null);
+const enemyThreats = computed(() => live.enemyThreats.value);
+const enemyThreatLabels = computed(() => (enemyThreats.value?.targetIds ?? [])
+  .map(id => journalFighterName(battle.value.fighters, id)).filter(Boolean));
 const livePose = computed(() => live.poseCue.value ?? null);
 const registers = useEmotionalRegisterCatalog();
 const registerChoice = ref('');
@@ -568,9 +571,10 @@ function toggleMotion() {
   try { window.localStorage.setItem(motionKey, motionEnabled.value ? 'on' : 'off'); } catch { /* current encounter only */ }
 }
 const threatPath = computed(() => {
-  if (announcement.value?.phase === 'impact') return null;
-  const source = announcement.value?.actorId;
-  const target = announcement.value?.targetId;
+  const threats = enemyThreats.value;
+  if (threats?.targetIds.length !== 1) return null;
+  const source = threats.actorId;
+  const target = threats.targetIds[0];
   const from = source && points.value[source];
   const to = target && points.value[target];
   if (!from || !to) return null;
@@ -853,6 +857,8 @@ onBeforeUnmount(() => {
       <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
       <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
+      <span class="enemy-threat-announcer" aria-live="polite">{{ !announcement && enemyThreatLabels.length
+        ? `Cible${enemyThreatLabels.length === 1 ? '' : 's'} : ${enemyThreatLabels.join(', ')}` : '' }}</span>
       <svg v-if="threatPath" class="trajectory" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="constellation-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -887,8 +893,12 @@ onBeforeUnmount(() => {
         <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
+        <span v-if="!entering && points[fighter.id] && enemyThreats?.targetIds.includes(fighter.id)"
+          class="enemy-threat-marker" :data-enemy-threat="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true">
+          <span>⌖</span>
+        </span>
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
-          threatened: announcement?.targetId === fighter.id, unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
+          threatened: enemyThreats?.targetIds.includes(fighter.id), unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="frameStyle(fighter)">
           <span v-if="(hovered === fighter.id || bondRankTargets.has(fighter.id)) && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
@@ -1082,7 +1092,7 @@ onBeforeUnmount(() => {
               <template v-if="announcement.phase === 'cast'">{{ actor.name }} {{ announcement.options.length ? 'lance' : 'exécute' }} : {{ announcement.label }}</template>
               <template v-else-if="announcement.phase === 'impact'">Impact : {{ announcement.label }}</template>
               <template v-else>{{ announcement.options.length ? 'Sort choisi : ' : '' }}{{ announcement.label }}</template>
-              <template v-if="announcement.targetId && announcement.targetId !== actor.id"> · Cible : {{ battle.fighters.find(f => f.id === announcement?.targetId)?.name }}</template>
+              <template v-if="enemyThreatLabels.length"> · {{ enemyThreatLabels.length === 1 ? 'Cible' : 'Cibles' }} : {{ enemyThreatLabels.join(', ') }}</template>
             </template>
           </div>
         </div>
@@ -1276,7 +1286,21 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .silhouette.unreachable { filter:grayscale(1) }
 .rank-menu button:disabled { opacity:.62; cursor:default }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
-.fighter.threatened:not(.unreachable) { outline:1px solid var(--coral); outline-offset:2px }
+.fighter.threatened { outline:2px solid #ff9a84; outline-offset:2px }
+.enemy-threat-marker {
+  position:absolute; z-index:3; transform:translateX(-50%); pointer-events:none; display:grid;
+  place-items:center; min-width:28px; min-height:28px;
+}
+.enemy-threat-marker > span {
+  display:grid; place-items:center; width:clamp(23px,3vw,34px); aspect-ratio:1; border-radius:50%;
+  border:2px solid #ff9a84; background:#421f2ad9; color:#ffe7d7; font:800 21px/1 system-ui,sans-serif;
+  box-shadow:0 0 0 3px #241723c0,0 0 15px #ff876eaa;
+}
+.enemy-threat-announcer { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+@media(prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) .enemy-threat-marker > span { animation:enemy-threat-pulse 730ms ease-in-out infinite alternate }
+}
+@keyframes enemy-threat-pulse { to { scale:1.15; box-shadow:0 0 0 3px #241723c0,0 0 20px #ff876e } }
 .fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
 .frame-leaders { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none }
 .frame-leaders line { stroke:#cfe6dd; stroke-width:1; stroke-dasharray:3 3; opacity:.72 }

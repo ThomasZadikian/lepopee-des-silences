@@ -8,7 +8,7 @@ namespace Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 internal static class PalaceEquipmentUpgrade
 {
     private const string StarterPrefix = "item.palace-starter.";
-    public const string MaterialKey = "item.palace-forge-shard";
+    public const string MaterialKey = RunItem.PalaceForgeShardKey;
     private static readonly string[] TierSuffixes = ["", ".uncommon", ".rare", ".epic", ".legendary"];
 
     public static string NextKey(RunItem item)

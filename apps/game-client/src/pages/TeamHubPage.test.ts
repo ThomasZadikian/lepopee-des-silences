@@ -199,11 +199,8 @@ describe('TeamHubPage', () => {
     await picker.setValue('permanent');
     expect(wrapper.get('.run-equipment').exists()).toBe(true);
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
-    const permanentButton = wrapper.findAll('.team-hub__scope-switch button')
-      .find((button) => button.text() === 'Tenue permanente')!;
-    await permanentButton.trigger('click');
-    expect(wrapper.find('.imk-paper-doll').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Mina');
+    expect(wrapper.find('[aria-label="Équipement de traversée ou permanent"]').exists()).toBe(false);
+    expect(wrapper.get('.run-equipment h3').text()).toBe('Tenue permanente');
 
     await picker.setValue('rental');
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(false);
@@ -362,7 +359,7 @@ describe('TeamHubPage', () => {
     const tab = wrapper.findAll('.team-hub__tab').find((b) => b.text() === 'Équipement');
     await tab!.trigger('click');
 
-    expect(wrapper.text()).toContain("Profil d'équipement");
+    expect(wrapper.text()).toContain("Tenue permanente");
     expect(wrapper.find('.imk-paper-doll').exists()).toBe(true);
   });
 

@@ -41,16 +41,17 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const presenting = ref(false);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
+  const enemyThreats = ref<ReturnType<typeof useLiveSideBattle>['enemyThreats']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, skipPresentation: bindings.skip, terminal, error, enemyPreview, impactFeedback, poseCue, journal, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, entranceStartedAt, presenting, terminal, error, enemyPreview, impactFeedback, poseCue, journal };
+  return { view, battle, commands, busy, entranceStartedAt, presenting, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -400,7 +401,7 @@ describe('combat de profil dans une traversée', () => {
   });
 
   it('shows the server’s enemy decision and hands a terminal encounter back to the run', async () => {
-    const {view, battle, enemyPreview, terminal} = liveSetup();
+    const {view, battle, enemyPreview, enemyThreats, terminal} = liveSetup();
     battle.value = { ...battle.value, cursor: 1 };
     enemyPreview.value = { actorId: front, label: 'Charge', category: 'Compétences', options: ['Charge'], phase: 'menu' };
     await flushPromises();
@@ -411,9 +412,13 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('.enemy-options .scanning').text()).toContain('Charge');
     expect(view.find('.enemy-options .locked').exists()).toBe(false);
     enemyPreview.value = { ...enemyPreview.value, phase: 'locked', targetId: ally };
+    enemyThreats.value = { actorId: front, targetIds: [ally] };
     await flushPromises();
     expect(view.get('.enemy-choice').text()).toContain('Sort choisi : Charge');
     expect(view.get('.enemy-choice').text()).toContain('Cible : Élise');
+    expect(view.get('.side-battle').classes()).toContain('still');
+    expect(view.findAll('[data-enemy-threat]').map(marker => marker.attributes('data-enemy-threat'))).toEqual([ally]);
+    expect(view.get(`[data-fighter-id="${ally}"]`).classes()).toContain('threatened');
     expect(view.get('.enemy-options [aria-current="true"].locked').text()).toContain('Charge');
     enemyPreview.value = { ...enemyPreview.value, phase: 'cast' };
     await flushPromises();
@@ -421,6 +426,7 @@ describe('combat de profil dans une traversée', () => {
     expect(view.find('.trajectory').exists()).toBe(true);
     expect(view.find('.turn-buttons').exists()).toBe(false);
     enemyPreview.value = null;
+    enemyThreats.value = null;
     terminal.value = 'Escaped';
     battle.value = { ...battle.value, outcome: 'defeat' };
     await flushPromises();

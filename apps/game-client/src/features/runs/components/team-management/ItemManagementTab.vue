@@ -363,7 +363,7 @@ async function syncRun() {
       <section class="imk-section imk-loadout-panel" aria-labelledby="equipment-title">
         <header class="imk-profile-header">
           <div>
-            <span class="imk-profile-header__eyebrow">Profil d'équipement</span>
+            <span class="imk-profile-header__eyebrow">Tenue permanente</span>
             <h3 id="equipment-title">{{ character.displayName }}</h3>
           </div>
           <div class="imk-profile-header__meta">

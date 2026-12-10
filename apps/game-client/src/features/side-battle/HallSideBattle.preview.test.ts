@@ -31,7 +31,7 @@ it('previews eligible targets before applying a live action, directly on the hov
   bindings.use.mockReturnValue({
     battle: ref({ ...b, fighters: [actor, enemy, outside], cursor: 0 }),
     commands: ref([strike, heal]), busy: ref(false), entranceStartedAt: ref(null), terminal: ref(null), error: ref(null),
-    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
+    enemyPreview: ref(null), enemyThreats: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
   });
   const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
   const action = (label: string) => view.findAll('button').find(button => button.text() === label)!;
@@ -61,7 +61,7 @@ it('retains the Island terrace and its procedural silhouettes when WebGL is unav
   bindings.use.mockReturnValue({
     battle: ref({ ...b, fighters: [actor, enemy], cursor: 0 }),
     commands: ref([]), busy: ref(false), entranceStartedAt: ref(null), terminal: ref(null), error: ref(null),
-    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
+    enemyPreview: ref(null), enemyThreats: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
   });
   const view = mount(HallSideBattle, { props: {
     runId: 'live', motion: false, roomName: 'Île des développeurs',
@@ -91,7 +91,7 @@ it('shows only the innate Contre-garde under Sorts and opens stage targeting whe
   bindings.use.mockReturnValue({
     battle: ref({ ...b, fighters: [actor, ally, enemy], cursor: 0 }),
     commands: ref([counter]), busy: ref(false), entranceStartedAt: ref(null), terminal: ref(null), error: ref(null),
-    enemyPreview: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
+    enemyPreview: ref(null), enemyThreats: ref(null), impactFeedback: ref(null), poseCue: ref(null), journal: ref([]), apply: bindings.apply,
   });
   const view = mount(HallSideBattle, { props: { runId: 'live', motion: false } });
   expect(view.find('[data-action-key=counter-guard]').exists()).toBe(false);

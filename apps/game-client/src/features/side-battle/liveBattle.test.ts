@@ -582,6 +582,52 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.journal.value).toEqual([]);
   });
 
+  it('marks every intended enemy target at lock until contact, including a dodge, with motion disabled', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.allies[1] = unit('ally2', 'Player', 'front', 1, 10);
+    const after = state();
+    after.allies[1] = unit('ally2', 'Player', 'front', 1, 5);
+    const skill = event({ threatenedTargetIds: ['ally1', 'ally2'], impacts: [
+      { combatantId: 'ally1', vitalityDelta: 0, defeated: false, missed: false, dodged: true },
+      { combatantId: 'ally2', vitalityDelta: 5, defeated: false, missed: false },
+      { combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false },
+    ] });
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [skill]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('pass');
+    expect(ui.enemyThreats.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1250);
+    expect(ui.enemyThreats.value).toEqual({ actorId: 'e1', targetIds: ['ally1', 'ally2'] });
+    await vi.advanceTimersByTimeAsync(900 + castLeadMs - 1);
+    expect(ui.enemyThreats.value?.targetIds).toEqual(['ally1', 'ally2']);
+    expect(ui.impactFeedback.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.enemyThreats.value).toBeNull();
+    expect(ui.impactFeedback.value?.targets).toContainEqual({ targetId: 'ally1', labels: [{ kind: 'dodge', text: 'Esquivé' }] });
+  });
+
+  it('marks a released enemy seal only during its automatic cast, without another menu', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    const release = event({
+      automatic: true, skillKey: 'skill.hall.sentinel.seal.release',
+      groundRanks: ['back'], threatenedTargetIds: ['ally1'],
+    });
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(before, [release]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('pass');
+    expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.enemyThreats.value?.targetIds).toEqual(['ally1']);
+    await vi.advanceTimersByTimeAsync(castLeadMs);
+    expect(ui.enemyThreats.value).toBeNull();
+    expect(ui.sentinelFracture.value?.ranks).toEqual(['back']);
+  });
+
   it('announces the intended ally, then shows interception and riposte as separate impacts', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
@@ -594,7 +640,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     after.activeCombatantId = 'ally2';
     vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after, [
       event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard', skillName: 'Contre-garde', targetId: 'ally1' }),
-      event({ targetId: 'ally2', visual: 'sword', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard' }],
+      event({ targetId: 'ally2', threatenedTargetIds: ['ally2'], visual: 'sword', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard' }],
         impacts: [{ combatantId: 'ally1', vitalityDelta: 3, defeated: false, missed: false }] }),
       event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard.riposte', skillName: 'Riposte', visual: 'riposte', targetId: 'e1',
         impacts: [{ combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false }] }),
@@ -605,6 +651,7 @@ describe('adaptateur du combat de profil en jeu', () => {
 
     await vi.advanceTimersByTimeAsync(castLeadMs + 600 + 650);
     expect(ui.enemyPreview.value).toMatchObject({ phase: 'locked', targetId: 'ally2' });
+    expect(ui.enemyThreats.value?.targetIds).toEqual(['ally2']);
     await vi.advanceTimersByTimeAsync(900);
     expect(ui.poseCue.value).toMatchObject({
       actor: 'e1', target: 'ally1', motion: 'sword', interpose: { protectorId: 'ally1', protectedId: 'ally2' },

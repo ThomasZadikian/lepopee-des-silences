@@ -103,7 +103,10 @@ public sealed record TacticalCombatEventDto(
     IReadOnlyList<string>? GroundRanks = null,
     // Confirmed detonations, never inferred from displayed names or an applied fuse.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<MinaDetonationDto>? MinaDetonations = null)
+    IReadOnlyList<MinaDetonationDto>? MinaDetonations = null,
+    // Intended targets selected before the action resolves; independent of hits and redirects.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<Guid>? ThreatenedTargetIds = null)
 {
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";

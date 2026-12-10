@@ -5,6 +5,8 @@ namespace Leds.GameEngine.Domain.Runs;
 public sealed class RunItem
 {
     public const int CanonicalConsumableStackLimit = 20;
+    public const string PalaceForgeShardKey = "item.palace-forge-shard";
+    public const int PalaceForgeShardStackLimit = 100;
 
     private RunItem(
         RunItemId id,
@@ -82,8 +84,10 @@ public sealed class RunItem
     public int Quantity { get; private set; }
     public int? MaxStack { get; }
     public int EffectiveMaxStack => IsStackableType(Type)
-        ? Math.Clamp(MaxStack ?? CanonicalConsumableStackLimit, 1, CanonicalConsumableStackLimit)
+        ? Math.Clamp(MaxStack ?? StackLimit, 1, StackLimit)
         : 1;
+    private int StackLimit => Type == RunItemType.Consumable && DefinitionKey == PalaceForgeShardKey
+        ? PalaceForgeShardStackLimit : CanonicalConsumableStackLimit;
     public RunItemEffectType EffectType { get; }
     public int EffectAmount { get; }
     public string? EffectSummary { get; }

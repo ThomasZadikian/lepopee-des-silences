@@ -117,13 +117,19 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var mainCharacter = partyCharacters.FirstOrDefault()
             ?? throw new InvalidOperationException("Player snapshot has no available characters.");
 
+        RunItem? hallForgeReserve = null;
         IReadOnlyDictionary<Guid, HallStartingEquipment.Loadout> hallLoadouts =
             new Dictionary<Guid, HallStartingEquipment.Loadout>();
         if (request.Mode == RunMode.Normal && initialRoom.CatalogBinding is { Key: "room.halldentree" } hall
             && HallStartingEquipment.IsCanonicalParty(partyCharacters))
         {
-            hallLoadouts = HallStartingEquipment.Create(partyCharacters,
-                await _catalogContentGateway.ListActiveItemDefinitionsAsync(cancellationToken), hall.DisplayName);
+            var items = await _catalogContentGateway.ListActiveItemDefinitionsAsync(cancellationToken);
+            hallLoadouts = HallStartingEquipment.Create(partyCharacters, items, hall.DisplayName);
+            var shard = items.SingleOrDefault(item => item.Key == RunItem.PalaceForgeShardKey);
+            if (shard is not { Category: "Consumable", IsPermanentEligible: false,
+                    IsUsableInCombat: false, IsUsableOutsideCombat: false, MaxStack: RunItem.PalaceForgeShardStackLimit })
+                throw new InvalidOperationException("The Hall forge reserve is not published by Catalog.");
+            hallForgeReserve = CatalogRunItemMapper.Create(shard, RunItem.PalaceForgeShardStackLimit);
         }
 
         var equippedDefinitions = hallLoadouts.GetValueOrDefault(mainCharacter.CharacterId)?.Definitions
@@ -373,6 +379,8 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         foreach (var loadout in hallLoadouts.Values)
             foreach (var item in loadout.Items)
                 run.AddRunItem(item, loadout.Origin);
+        if (hallForgeReserve is not null)
+            run.AddRunItem(hallForgeReserve, new RunItemOrigin(RunItemOriginKind.Starter, initialRoom.CatalogBinding!.DisplayName));
 
         var savedScores = await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
         foreach (var score in savedScores)

@@ -218,6 +218,11 @@ public sealed class CatalogIntegrityValidatorTests
     {
         await using var context = _fixture.CreateContext().Context;
         await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        var previousShard = await context.ItemDefinitions.SingleAsync(item => item.Key == "item.palace-forge-shard");
+        previousShard.MaxStack = 20;
+        previousShard.Description = "Tenue de traversée";
+        await context.SaveChangesAsync();
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
         await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
         await new CatalogIntegrityValidator(context).ValidateAsync(hallCombatLoop: true);
 
@@ -235,7 +240,11 @@ public sealed class CatalogIntegrityValidatorTests
                 && item.MaxStack == 1 && item.UsageMode == "Equip");
         var shard = items.Single(item => item.Key == "item.palace-forge-shard");
         shard.IsUsableOutsideCombat.Should().BeFalse();
-        shard.MaxStack.Should().Be(20);
+        shard.MaxStack.Should().Be(100);
+        shard.Id.Should().Be(previousShard.Id);
+        shard.Description.Should().Contain("Tenue permanente");
+        items.Where(item => item.Category is "Weapon" or "Equipment" or "Relic")
+            .Should().OnlyContain(item => item.Key.StartsWith("item.palace-starter.", StringComparison.Ordinal));
         items.Single(item => item.Key == "item.palace-starter.casque.uncommon")
             .Description.Should().Be("+3 de défense physique.");
         items.Single(item => item.Key == "item.palace-starter.jambiere.legendary")

@@ -32,7 +32,11 @@ public sealed partial class CombatSkillEffectResolver
             var impacts = TacticalImpactRecorder.Diff(before, fighters, stepLog, battle);
             if (hit == 0) first = impacts;
             else events.Add(TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, skill.Key,
-                skill.DisplayName, center, impacts, visual: hit == 2 ? "spin-last" : "spin-hit") with { Automatic = true });
+                skill.DisplayName, center, impacts, visual: hit == 2 ? "spin-last" : "spin-hit") with
+                {
+                    Automatic = true,
+                    ThreatenedTargetIds = standing.Select(target => target.Id.Value).ToArray(),
+                });
             log.AddRange(stepLog);
         }
         var slowBefore = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: battle);
@@ -66,7 +70,8 @@ public sealed partial class CombatSkillEffectResolver
         if (!TacticalCombat.HasTrainingBossTalent(boss, 3)) return;
         var fighters = Observed(battle);
         var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: battle);
-        foreach (var unit in fighters.Where(unit => !unit.IsDefeated))
+        var victims = fighters.Where(unit => !unit.IsDefeated).ToArray();
+        foreach (var unit in victims)
         {
             unit.ApplyVitalityDamage(Math.Max(1, (int)Math.Round(unit.MaxVitality * .02, MidpointRounding.AwayFromZero)));
             if (!unit.IsDefeated) continue;
@@ -74,7 +79,7 @@ public sealed partial class CombatSkillEffectResolver
             battle.OnCombatantDefeated(unit.Id.Value);
         }
         events.Add(TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, DeveloperBossTraining.TremorKey,
-            "Secousse du retour", boss.Id.Value, TacticalImpactRecorder.Diff(before, fighters, [], battle), visual: "quake") with { Automatic = true });
+            "Secousse du retour", boss.Id.Value, TacticalImpactRecorder.Diff(before, fighters, [], battle), visual: "quake") with { Automatic = true, ThreatenedTargetIds = victims.Select(unit => unit.Id.Value).ToArray() });
         log.Add(new(DateTime.UtcNow, "BossTremor", "Secousse du retour : toutes les unités perdent 2 % de leurs PV maximum.",
             boss.Id.Value, DeveloperBossTraining.TremorKey, before.Where(snapshot => snapshot.Vitality > 0).Select(snapshot => snapshot.CombatantId).ToArray()));
     }
@@ -104,7 +109,7 @@ public sealed partial class CombatSkillEffectResolver
             ResolveDamage(battle, boss, DeveloperBossTraining.Sweep, victims, sweepLog, [], allowCounterGuard: false, out _);
             events.Add(TacticalCombatEventDto.Skill(boss.Id.Value, boss.DisplayName, DeveloperBossTraining.Sweep.Key,
                 "Balayage de bois · Dernière marche", prey.Id.Value,
-                TacticalImpactRecorder.Diff(before, fighters, sweepLog, battle), visual: "hammer") with { Automatic = true });
+                TacticalImpactRecorder.Diff(before, fighters, sweepLog, battle), visual: "hammer") with { Automatic = true, ThreatenedTargetIds = victims.Select(target => target.Id.Value).ToArray() });
             log.AddRange(sweepLog);
             if (!boss.IsDefeated) AppendTrainingBossRebound(battle, boss, events, log);
         }

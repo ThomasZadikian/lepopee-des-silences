@@ -65,10 +65,10 @@ async function equip() {
 </script>
 
 <template>
-  <section class="run-equipment" aria-label="Équipement de la traversée">
+  <section class="run-equipment" aria-label="Tenue permanente">
     <div>
-      <h3>Tenue de traversée</h3>
-      <p>Les objets équipés modifient les caractéristiques et les actions en combat. Ils ne sont pas ajoutés à la collection permanente.</p>
+      <h3>Tenue permanente</h3>
+      <p>Cette tenue détermine les caractéristiques et les actions en combat. Les objets de la traversée ne sont pas ajoutés à la collection du profil.</p>
       <p v-if="upgrades.size || shardCount"><strong>{{ shardCount }} éclat{{ shardCount === 1 ? '' : 's' }} de forge</strong>
         · 1 éclat améliore une pièce du Palais d’un cran.</p>
     </div>

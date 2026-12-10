@@ -553,6 +553,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const talentStageCues = shallowRef<TalentStageCue[]>([]);
   let talentStageId = 0;
   const enemyPreview = shallowRef<Announcement | null>(null);
+  const enemyThreats = shallowRef<{ actorId: string; targetIds: string[] } | null>(null);
   const summonCue = shallowRef<string | null>(null);
   const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
@@ -590,6 +591,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); });
+    enemyThreats.value = null;
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     presenting.value = false;
@@ -720,6 +722,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           summonCue.value = `${summoner} invoque un allié`;
         }
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick' && !event.automatic;
+        const showThreats = () => {
+          if (actor.side !== 'enemy' || event.kind !== 'Skill') return;
+          const targetIds = [...new Set(event.threatenedTargetIds)].filter(id =>
+            previous.fighters.some(fighter => fighter.id === id && fighter.hp > 0));
+          if (targetIds.length) enemyThreats.value = { actorId: actor.id, targetIds };
+        };
         const alternatives = event.kind === 'Skill'
           ? [...new Set((event.options ?? []).filter(option => option && option !== label))]
           : [];
@@ -755,6 +763,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           }
           const intendedTargetId = event.targetId ?? targetId;
           cue('locked', selectedIndex, intendedTargetId);
+          showThreats();
           await wait(enemyLockedMs);
           if (cancelled) return;
           cue('cast', selectedIndex, intendedTargetId);
@@ -764,10 +773,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         } else if (event.kind === 'Ally') {
           supportCue.value = { targetId: target, name: label };
         } else if (event.kind === 'Skill' || event.kind === 'Item') {
+          showThreats();
           beginPose();
           await wait(leadMs);
           if (cancelled) return;
         }
+        enemyThreats.value = null;
         const journalTarget = standProud === 'gold-guard' ? target : event.targetId ?? targetId;
         record(journalEvent(event, previous.fighters, label, journalTarget, eventSkillDescription(event, batch)));
         const summary = impacts.map(({ targetId, labels }) => {
@@ -890,6 +901,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, talentStageCues, entranceStartedAt, presenting, skipPresentation, error, journal, enemyPreview, impactFeedback, poseCue, terminal,
+  return { battle, commands, busy, talentStageCues, entranceStartedAt, presenting, skipPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
     enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
 }

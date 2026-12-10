@@ -349,6 +349,8 @@ export type TacticalCombatEventDto = {
   sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
   /** Actual ground impact, including empty ranks with no damage entries. */
   groundRanks?: SideCombatRank[] | null;
+  /** Intended targets selected before the action resolves, excluding incidental impacts. */
+  threatenedTargetIds?: readonly string[] | null;
   /** Confirmed detonations, not new or expired bomb markers. */
   minaDetonations?: readonly MinaDetonationDto[] | null;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;

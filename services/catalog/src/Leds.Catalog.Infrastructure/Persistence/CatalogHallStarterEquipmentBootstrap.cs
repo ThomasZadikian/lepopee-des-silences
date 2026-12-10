@@ -31,11 +31,14 @@ public static class CatalogHallStarterEquipmentBootstrap
     private static readonly int[] PieceBonuses = [1, 3, 6, 10, 15];
     private static readonly int[] WeaponBonuses = [5, 10, 15, 20, 30];
     private const string UpgradeMaterialKey = "item.palace-forge-shard";
+    private const int UpgradeMaterialStack = 100;
+    private const string UpgradeMaterialDescription =
+        "Améliore d’un cran une pièce du Palais équipée. À utiliser dans Tenue permanente, entre deux combats.";
 
     public static async Task ApplyAsync(CatalogDbContext context, CancellationToken ct)
     {
         var existing = (await context.ItemDefinitions
-            .Where(item => item.Key.StartsWith(Prefix) || item.Key == UpgradeMaterialKey)
+            .Where(item => item.Key.StartsWith(Prefix))
             .Select(item => item.Key).ToArrayAsync(ct)).ToHashSet(StringComparer.Ordinal);
         var now = DateTime.UtcNow;
         foreach (var piece in Kit)
@@ -70,18 +73,25 @@ public static class CatalogHallStarterEquipmentBootstrap
                 });
             }
         }
-        if (!existing.Contains(UpgradeMaterialKey))
+        var existingShard = await context.ItemDefinitions.SingleOrDefaultAsync(item => item.Key == UpgradeMaterialKey, ct);
+        if (existingShard is null)
         {
             context.ItemDefinitions.Add(new ItemDefinitionEntity
             {
                 Id = Guid.NewGuid(), Key = UpgradeMaterialKey, Name = "Éclat de forge du Palais",
-                DisplayName = "Éclat de forge du Palais",
-                Description = "Améliore d’un cran une pièce du Palais équipée. À utiliser dans Tenue de traversée, entre deux combats.",
+                DisplayName = "Éclat de forge du Palais", Description = UpgradeMaterialDescription,
                 Version = "hall-starter-1", Status = "Active", Category = "Consumable",
                 FlavorTag = "HallUpgrade", Rarity = "Common", UsageMode = "NotUsable",
-                Lifecycle = "RuntimeRunOnly", StackPolicy = "Additive", MaxStack = 20,
+                Lifecycle = "RuntimeRunOnly", StackPolicy = "Additive", MaxStack = UpgradeMaterialStack,
                 CreatedAtUtc = now, UpdatedAtUtc = now
             });
+        }
+        else if (existingShard.MaxStack != UpgradeMaterialStack || existingShard.Description != UpgradeMaterialDescription)
+        {
+            // Update this one canonical definition in place. Never purge older stored content.
+            existingShard.MaxStack = UpgradeMaterialStack;
+            existingShard.Description = UpgradeMaterialDescription;
+            existingShard.UpdatedAtUtc = now;
         }
         await context.SaveChangesAsync(ct);
     }
