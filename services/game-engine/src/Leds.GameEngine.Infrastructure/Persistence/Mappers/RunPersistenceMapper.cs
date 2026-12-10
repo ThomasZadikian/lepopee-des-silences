@@ -880,6 +880,7 @@ public static class RunPersistenceMapper
             Source = offer.Source.ToString(),
             State = offer.State.ToString(),
             DefeatedEnemiesJson = SerializeDefeatedEnemies(offer.DefeatedEnemies),
+            BonusLootJson = offer.BonusLoot.Count == 0 ? null : JsonSerializer.Serialize(offer.BonusLoot),
             CreatedAtUtc = DateTime.UtcNow,
             SelectedAtUtc = null,
             Options = offer.Choices.Select((choice, index) => new RewardOptionEntity
@@ -921,7 +922,8 @@ public static class RunPersistenceMapper
             choices,
             state,
             selectedChoiceId,
-            DeserializeDefeatedEnemies(entity.DefeatedEnemiesJson));
+            DeserializeDefeatedEnemies(entity.DefeatedEnemiesJson),
+            entity.BonusLootJson is { } json ? JsonSerializer.Deserialize<BonusLootEntry[]>(json) : null);
     }
 
     private sealed record DefeatedEnemyLootEntrySnapshot(

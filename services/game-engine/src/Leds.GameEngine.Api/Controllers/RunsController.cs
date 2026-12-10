@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Events;
@@ -80,6 +81,16 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(query, cancellationToken);
 
         return Ok(response);
+    }
+
+    [Authorize]
+    [HttpGet("{runId:guid}/rooms/{roomId:guid}/encounter-previews")]
+    public async Task<ActionResult<HallEncounterPreviewsResponse>> GetEncounterPreviews(
+        Guid runId, Guid roomId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new GetHallEncounterPreviews(runId, roomId, playerId), cancellationToken));
     }
 
     [HttpGet("open")]

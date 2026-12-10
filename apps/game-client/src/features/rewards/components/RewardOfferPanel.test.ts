@@ -220,6 +220,28 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.findAll('.rop-card__source').length).toBe(3);
   });
 
+  it('shows guaranteed bonus loot separately from the selectable rewards', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      bonusLoot: [
+        { itemKey: 'item.palace-forge-shard', itemDisplayName: 'Éclat de forge du Palais', rarity: 'Common',
+          inBag: 1, onGround: 1, sourceEnemyDisplayName: 'Le Majordome' },
+        { itemKey: 'item.hall.butler-tea', itemDisplayName: 'Reste de thé', rarity: 'Rare',
+          inBag: 1, onGround: 0, sourceEnemyDisplayName: 'Le Majordome' },
+      ],
+    });
+    const section = wrapper.get('section[aria-label="Butin bonus"]');
+    expect(section.text()).toContain('Éclat de forge du Palais ×2');
+    expect(section.text()).toContain('Le Majordome · 1 dans la besace · 1 au sol à la victoire');
+    expect(section.text()).toContain('Reste de thé ×1');
+    expect(section.findAll('button')).toHaveLength(0);
+    expect(wrapper.findAll('.rop-card')).toHaveLength(baseOffer.choices?.length ?? 0);
+  });
+
+  it('does not announce bonus loot when the offer has no guaranteed grant', () => {
+    expect(mountPanel({ ...baseOffer, bonusLoot: [] }).find('.rop-bonus').exists()).toBe(false);
+  });
+
   it('does not show the defeated-enemies sidebar when defeatedEnemies is absent', () => {
     const wrapper = mountPanel(baseOffer);
     expect(wrapper.find('.del').exists()).toBe(false);

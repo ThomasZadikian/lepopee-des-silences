@@ -20,6 +20,8 @@ public static class CampaignRoomRarity
             .ToArray();
     }
 
+    public static int Priority(string rarity) => Array.IndexOf(Rarities, rarity);
+
     private static int Grade(decimal roll) => roll switch
     {
         < .09m => 4,

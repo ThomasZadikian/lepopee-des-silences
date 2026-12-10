@@ -19,27 +19,38 @@ internal static class CatalogHallStartingPartyBootstrap
         var starters = new[]
         {
             ("mina", "Mina", "Folie", new CompanionKitSpec(85, 13, 7, 0, 13, 13, 5, 85, 0, [], 9, 8)),
-            ("thomas", "Thomas", "Silence", new CompanionKitSpec(110, 12, 12, 3, 8, 8, 2, 65, 0, [], 7, 10)),
+            ("thomas", "Thomas", "Silence", new CompanionKitSpec(110, 15, 12, 3, 8, 8, 2, 65, 0, [], 12, 10)),
             ("mane", "Mané", "Rupture", new CompanionKitSpec(80, 10, 7, 0, 12, 12, 6, 100, 0, [], 15, 11)),
         };
-        var version = "hall-starter-1";
+        const string originalVersion = "hall-starter-1";
+        const string thomasVersion = "hall-starter-2";
         var starterKeys = starters.Select(starter => $"npc.hall-starter-{starter.Item1}").ToArray();
         var existing = await context.NpcDefinitions.Where(npc => starterKeys.Contains(npc.Key))
-            .Select(npc => npc.Key).ToListAsync(ct);
+            .ToDictionaryAsync(npc => npc.Key, StringComparer.Ordinal, ct);
         var now = DateTime.UtcNow;
         foreach (var (slug, name, register, stats) in starters)
         {
             var key = $"npc.hall-starter-{slug}";
-            if (existing.Contains(key, StringComparer.Ordinal))
-                continue;
+            var version = slug == "thomas" ? thomasVersion : originalVersion;
             var kit = new NpcOffering("hall-starter", NpcOfferingKind.Companion, $"character.{slug}", 1, false, [], stats);
+            var offerings = JsonSerializer.Serialize(new[] { kit }, JsonOptions);
+            if (existing.TryGetValue(key, out var saved))
+            {
+                if (slug == "thomas" && saved.Version == originalVersion)
+                {
+                    saved.OfferingsJson = offerings;
+                    saved.Version = version;
+                    saved.UpdatedAtUtc = now;
+                }
+                continue;
+            }
             context.NpcDefinitions.Add(new NpcDefinitionEntity
             {
                 Id = Guid.NewGuid(), Key = key, Name = name, DisplayName = name,
                 Description = "Membre de l’équipe de départ du Hall.",
                 EmotionalAffinity = register, Status = "Active", Version = version,
                 TagsJson = """["hall-starter-only"]""",
-                OfferingsJson = JsonSerializer.Serialize(new[] { kit }, JsonOptions),
+                OfferingsJson = offerings,
                 CreatedAtUtc = now, UpdatedAtUtc = now
             });
         }

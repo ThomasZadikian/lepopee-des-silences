@@ -47,6 +47,31 @@ public sealed class ThomasTalentsTests
     }
 
     [Fact]
+    public async Task HallThomasKeepsAPhysicalBasicAttackAndUsesTheStrongerMagicalAnalyst()
+    {
+        var (run, battle, thomas, _, _, neutralEnemy) = Fight(0, hallDamageStats: true);
+        var partyThomas = TacticalCombatRuntimeDto.FromDomain(battle, run: run).Allies
+            .Single(entry => entry.Combatant.Id == thomas.Id.Value);
+        partyThomas.BasicAttack!.Damage.Should().Be(21);
+        partyThomas.BasicAttack.Category.Should().Be("Physical");
+        var analyst = Skill(thomas, ThomasTalents.Analyst);
+        analyst.BasePower.Should().Be(11);
+        analyst.Category.Should().Be("Magic");
+        analyst.ManaCost.Should().Be(8);
+        var preview = partyThomas.Combatant.Skills.Single(skill => skill.Key == analyst.Key).TargetPreviews!
+            .Single(target => target.TargetId == neutralEnemy.Id.Value);
+        // 11 power with 13 equipped magic attack against 10 magic defense.
+        preview.Amount.Should().Be(15);
+
+        var result = await Handler(run).Handle(new(run.Id.Value, ThomasTalents.Analyst, neutralEnemy.Id.Value,
+            ActorId: thomas.Id.Value), default);
+        result.Events.First().Impacts.Single(result => result.CombatantId == neutralEnemy.Id.Value).AppliedEffects!
+            .Should().Contain(entry => entry.Key == ThomasTalents.Analyzed);
+        neutralEnemy.CurrentVitality.Should().Be(neutralEnemy.MaxVitality - preview.Amount);
+        thomas.Mana.Should().Be(92);
+    }
+
+    [Fact]
     public void ScannedRuptureEnemyLosesItsAdvantageAgainstThomasButKeepsImmunity()
     {
         var (_, battle, thomas, ally, enemy, _) = Fight(1);
@@ -134,19 +159,20 @@ public sealed class ThomasTalentsTests
         return new(repo.Object, Resolver, Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), enemy.Object);
     }
 
-    private static (Run, TacticalCombat, Combatant, Combatant, Combatant, Combatant) Fight(int branch)
+    private static (Run, TacticalCombat, Combatant, Combatant, Combatant, Combatant) Fight(int branch, bool hallDamageStats = false)
     {
         var run = TestGameEngineFactory.CreateRun();
         var thomas = Combatant.Create(CombatantId.New(), "ally.thomas", "Thomas", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 100, 0, ThomasTalents.Skills(Enumerable.Range(1, 5)
                 .Select(rank => ThomasTalents.Node(branch, rank)).ToArray()),
-            attackPower: 15, defense: 10, speed: 20, maxMana: 100, magicAttack: 14,
+            attackPower: hallDamageStats ? 21 : 15, defense: 10, speed: 20, maxMana: 100,
+            magicAttack: hallDamageStats ? 13 : 14,
             sourceDefinitionKey: "character.thomas", naturalEmotionalType: EmotionalType.Silence);
         var ally = Combatant.Create(CombatantId.New(), "ally.peer", "Mina", CombatantSide.Player,
             "Fighter", 95, 95, 0, 0, 0, 0, attackPower: 18, speed: 15);
         var enemy = Combatant.CreateEnemy("enemy.rupture", "Adversaire", "Guard", 300, speed: 10,
             naturalEmotionalType: EmotionalType.Rupture);
-        var other = Combatant.CreateEnemy("enemy.other", "Autre", "Guard", 250, speed: 8);
+        var other = Combatant.CreateEnemy("enemy.other", "Autre", "Guard", 250, speed: 8, magicDefense: hallDamageStats ? 10 : 0);
         foreach (var unit in new[] { thomas, ally, enemy }) unit.ApplyEquipmentCombatModifiers(100, 0, 0);
         var room = run.CurrentRoom;
         var battle = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, room.Nodes.First().Id,

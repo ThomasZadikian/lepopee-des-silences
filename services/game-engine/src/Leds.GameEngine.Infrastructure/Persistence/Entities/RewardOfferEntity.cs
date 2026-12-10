@@ -12,6 +12,7 @@ public sealed class RewardOfferEntity
     public string? CatalogRewardTemplateKey { get; set; }
     public string? CatalogRewardTemplateVersion { get; set; }
     public string? DefeatedEnemiesJson { get; set; }
+    public string? BonusLootJson { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? SelectedAtUtc { get; set; }
 

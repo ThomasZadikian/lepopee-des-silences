@@ -1373,6 +1373,10 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BonusLootJson")
+                        .HasColumnType("text")
+                        .HasColumnName("bonus_loot_json");
+
                     b.Property<string>("CatalogRewardTemplateKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")

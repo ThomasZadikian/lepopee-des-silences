@@ -246,7 +246,7 @@
 .threshold-screen .threshold-link__label { letter-spacing: 0; text-transform: none; font-weight: 700; }
 .threshold-screen .threshold-info { border: 1px solid var(--line-soft); width: fit-content; text-align: start; border-radius: 5px; }
 .threshold-screen .threshold-character-switch { position: static; transform: none; opacity: 1; }
-.confirm-dialog.carnet-paper, .dialog.carnet-paper, .ground-choice__panel.carnet-paper, .book.panel.carnet-paper {
+.confirm-dialog.carnet-paper, .dialog.carnet-paper, .book.panel.carnet-paper {
   background: var(--carnet-parchment); color: var(--ink); border: 1px solid var(--carnet-edge);
   border-radius: 8px; box-shadow: var(--carnet-shadow);
 }

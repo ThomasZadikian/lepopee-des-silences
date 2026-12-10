@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { NodeDto, RoomDto } from '../runs/types/runTypes';
+import type { HallEncounterPreview, NodeDto, RoomDto } from '../runs/types/runTypes';
+import { battleFigureFor } from '../side-battle/battleArtRegistry';
+import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
+import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
@@ -8,7 +11,7 @@ import { isDeveloperIslandRoom } from './islandDecor';
 import IslandScenerySvg from './IslandScenerySvg.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean }>(), { showMenuControls: true });
+const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; encounterPreviews?: HallEncounterPreview[] }>(), { showMenuControls: true });
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean] }>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -17,7 +20,7 @@ const labels: Record<string, [string, string, string]> = {
   Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '◔', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
 };
-type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto };
+type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto; encounter?: HallEncounterPreview };
 const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
 const isHall = computed(() => props.room.catalogRoomKey === HALL_ROOM_KEY);
@@ -64,11 +67,14 @@ function display(node: NodeDto) {
   }
   if (isHall.value && type === 'Merchant') return [name, glyph, 'marchand'];
   if (isHall.value && type === 'RoomBoss') return [name, glyph, 'viper'];
-  if (isHall.value && type === 'Combat' && node.row === 0) return [name, glyph, 'sentinelle'];
+  if (isHall.value && type === 'Combat') return [name, glyph, 'combat-marker'];
   if (type === 'Npc' && node.row === 0 && isHall.value)
     return ['Majordome', glyph, asset];
   return [name, glyph, asset];
 }
+
+const encountersByNode = computed(() => new Map(props.encounterPreviews?.map(item => [item.nodeId, item])));
+const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy')];
 
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
@@ -81,12 +87,13 @@ const plotted = computed(() => {
   return [usesPerspective.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
     nodes.sort((a, b) => a.lane - b.lane).map((node, slot): Plotted => {
       const [name, glyph, asset] = display(node);
+      const encounter = isHall.value && asset === 'combat-marker' ? encountersByNode.value.get(node.id) : undefined;
       const position = usesPerspective.value
         ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = usesPerspective.value && node.type === 'Exit';
       return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }),
-        name: name ?? '', glyph: glyph ?? '◇', asset: asset ?? 'registre', node };
+        name: name ?? '', glyph: glyph ?? '◇', asset: encounter?.enemyKey ?? asset ?? 'registre', node, encounter };
     }))];
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
@@ -215,6 +222,7 @@ watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
 });
+watch(() => props.encounterPreviews, () => { if (isHall.value) void replaceScene(); });
 watch(() => props.room.id, () => {
   clearAdvance();
   resetPreview();
@@ -311,8 +319,16 @@ onBeforeUnmount(() => {
         <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
             foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
+          :data-encounter-enemy="point.encounter?.enemyKey" :data-encounter-rarity="point.encounter?.rarity"
           :style="{ left: `${point.x}%`, top: `${point.y}%` }">
+          <svg v-if="renderer === 'flat' && point.encounter" class="encounter-miniature"
+            :viewBox="miniatureFor(point.encounter.enemyKey)?.viewBox.join(' ')"
+            :style="{ '--miniature-scale': point.miniatureScale ?? 1 }" aria-hidden="true">
+            <path v-for="layer in miniatureFor(point.encounter.enemyKey)?.layers" :key="layer.name"
+              :d="asSvgPath(layer)" :fill="layer.color" />
+          </svg>
           <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
+            :aria-label="point.encounter ? `${point.name} : ${point.encounter.displayName}` : undefined"
             :aria-disabled="advance ? true : undefined"
             :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
@@ -329,7 +345,9 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="usesPerspective" :id="previewId" class="route-preview" aria-live="polite">
       <template v-if="previewPoint">
-        <div class="route-caption"><strong>{{ previewPoint.name }}</strong>
+        <div class="route-caption">
+          <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
+          <span v-if="previewPoint.encounter">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
             : hallHints[previewPoint.node?.type ?? ''] ?? 'Un événement à découvrir.' }}</span>
@@ -404,6 +422,10 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   display:inline-block;animation:hallGlyph 3.8s ease-in-out infinite}
 .depth-way [data-renderer="flat"] .point:nth-child(odd) button>span{animation-delay:-1.6s}
 @keyframes hallGlyph{50%{transform:translateY(-1px) rotate(5deg);color:#fff3bf}}
+.encounter-miniature{position:absolute;left:50%;bottom:calc(50% + 6px);width:calc(38px * var(--miniature-scale));
+  height:calc(64px * var(--miniature-scale));transform:translateX(-50%);pointer-events:none;opacity:.40;
+  filter:drop-shadow(0 1px 5px #88c1b375)}
+:is(.point.reachable,.point.visited,.point.foreshadowed) .encounter-miniature{opacity:1}
 .waypoint{display:block;width:6px;height:6px;rotate:45deg;border:1px solid #a2dac982;background:#0a2b3a}
 .route-preview{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;
   padding:6px 12px;min-height:44px;background:#08263be0;border:1px solid #64aaac80;border-left:3px solid #ebb96c;

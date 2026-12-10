@@ -18,6 +18,7 @@ const props = withDefaults(
 )
 
 const defeatedEnemies = computed(() => props.offer.defeatedEnemies ?? [])
+const bonusLoot = computed(() => props.offer.bonusLoot ?? [])
 
 const emit = defineEmits<{
   selectReward: [choiceId: string]
@@ -168,6 +169,21 @@ const confirmBtnClass = 'es-btn--mint'
         </div>
         <h2 class="rop-title">{{ offer.title ?? 'Le Palais reconnaît ta traversée' }}</h2>
       </div>
+
+      <section v-if="bonusLoot.length" class="rop-bonus" aria-label="Butin bonus">
+        <h3 class="rop-bonus__title">Butin bonus</h3>
+        <p>Obtenu à la victoire, indépendamment de la récompense choisie.</p>
+        <ul class="rop-bonus__list">
+          <li v-for="entry in bonusLoot" :key="entry.itemKey"
+              :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
+            <span class="rop-bonus__name">{{ entry.itemDisplayName }} <strong>×{{ entry.inBag + entry.onGround }}</strong></span>
+            <span class="rop-bonus__placement">
+              {{ [entry.sourceEnemyDisplayName, entry.inBag ? `${entry.inBag} dans la besace` : '',
+                entry.onGround ? `${entry.onGround} au sol à la victoire` : ''].filter(Boolean).join(' · ') }}
+            </span>
+          </li>
+        </ul>
+      </section>
 
       <!-- Cartes -->
       <div v-if="normalizedCards.length === 0" class="rop-empty">
@@ -323,6 +339,30 @@ const confirmBtnClass = 'es-btn--mint'
   font-size: 13px;
   padding: 24px;
 }
+
+.rop-bonus {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  padding: 11px 15px;
+}
+.rop-bonus__title { margin: 0; font-size: 15px; }
+.rop-bonus p { margin: 3px 0 8px; color: var(--ink-3); font-size: 11.5px; }
+.rop-bonus__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 7px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rop-bonus__list li {
+  border-left: 2px solid var(--item-rarity-color, var(--line));
+  padding: 4px 8px;
+  min-width: 0;
+}
+.rop-bonus__name, .rop-bonus__placement { display: block; overflow-wrap: anywhere; }
+.rop-bonus__name { font-size: 13px; }
+.rop-bonus__placement { font-size: 11.5px; color: var(--ink-3); }
 
 /* ── Cartes compactes — un popup, pas un écran ── */
 .rop-cards__grid {

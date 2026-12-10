@@ -1,3 +1,6 @@
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
@@ -8,7 +11,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 
 namespace Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 
-public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerator
+public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerator, IHallEncounterPreviewProvider
 {
     // BALANCE KNOB — stat bonus applied ONLY to the Elite/Rare "preferred" enemy pick
     // (EncounterCompositionResult.PreferredEnemyKey), multiplicatively on top of the base
@@ -74,20 +77,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
                 context.RoomType, selectionLevel, cancellationToken);
 
-        var compositionContext = new EncounterCompositionContext(
-            RoomType: context.RoomType,
-            RoomIndex: context.RoomIndex,
-            RiskLevel: selectionLevel,
-            EncounterType: encounterType,
-            AvailableEnemies: availableEnemies,
-            NodeDepth: context.NodeDepth,
-            ActivePalaceLaws: context.ActivePalaceLaws,
-            PalaceRoomState: context.PalaceRoomState,
-            RoomClimate: context.RoomClimate,
-            RoomKey: context.RoomKey,
-            InfiniteWayRoll: infiniteWayRoll, IsHallButlerEncounter: context.IsHallButlerEncounter);
-
-        var compositionResult = _compositionPolicy.Compose(compositionContext);
+        var compositionResult = Compose(context, availableEnemies, selectionLevel, encounterType, infiniteWayRoll);
 
         var selected = compositionResult.SelectedEnemies;
         var butlerBuild = infiniteWayRoll is not null
@@ -95,8 +85,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                 ? _campaignProfiles?.Select(butler.Key, butler.SkillKeys, encounterRisk, infiniteWayRoll.Seed,
                     context.RunId, context.NodeId, 0, context.HeroLevel)
                 : null;
-        var roomRarities = infiniteWayRoll is null ? null
-            : CampaignRoomRarity.Assign(infiniteWayRoll.Seed, context.RunId, context.RoomId, selected.Count);
+        var roomRarities = infiniteWayRoll is null ? null : ResolveRarities(infiniteWayRoll.Seed, context, selected);
 
         var skillKeys = selected
             .SelectMany(e => e.SkillKeys)
@@ -169,7 +158,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MagicDefense: ScaleStat(e.MagicDefense, statMultiplier),
                     Mana: e.Mana,
                     Movement: e.Movement,
-                    Rarity: e.Key == TacticalCombat.ButlerKey ? "Rare" : butlerBuild is not null ? "Common" : roomRarities?[index] ?? e.Rarity,
+                    Rarity: roomRarities?[index] ?? e.Rarity,
                     EmotionalRegister: EmotionalTypeCode.NormalizeRequired(
                         e.Registre,
                         $"Enemy '{e.Key}' Registre"),
@@ -229,6 +218,47 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         CombatEncounterDraftValidator.Validate(draft);
         return draft;
     }
+
+    public async Task<IReadOnlyCollection<HallEncounterPreview>> GetPreviewsAsync(Run run,
+        CancellationToken cancellationToken)
+    {
+        var room = run.CurrentRoom;
+        if (run.Mode != RunMode.Normal || !room.IsEntranceHall) return [];
+        var available = await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken);
+        if (available.Count == 0) return [];
+        var result = new List<HallEncounterPreview>();
+        foreach (var node in room.Nodes.Where(node => CampaignCombatEvent.Normalize(node.EventType) == NodeEventType.Combat))
+        {
+            var context = new CombatEncounterDraftContext(run.Id.Value, room.Id.Value, node.Id.Value,
+                room.RoomType.ToString(), room.Depth, (int)RiskTier.Unrated, nameof(NodeEventType.Combat), 1,
+                NodeDepth: node.Row, ActivePalaceLaws: run.ActivePalaceLaws, PalaceRoomState: room.PalaceState,
+                RoomKey: room.CatalogBinding?.Key, InfiniteWayEncounterSeed: run.Seed,
+                IsHallButlerEncounter: HallEncounterPlacement.IsButlerRow(run, room, node.Row));
+            var selected = Compose(context, available, context.RiskLevel, context.EncounterType,
+                new InfiniteWayEncounterRoll(run.Seed, context.RunId, context.NodeId)).SelectedEnemies;
+            var rarities = ResolveRarities(run.Seed, context, selected);
+            // Equal rarities follow the real formation order, not a second roll.
+            var index = Enumerable.Range(0, selected.Count).MaxBy(slot => CampaignRoomRarity.Priority(rarities[slot]));
+            var leader = selected.ElementAt(index);
+            result.Add(new(node.Id.Value, leader.Key, leader.DisplayName, rarities[index]));
+        }
+        return result;
+    }
+
+    private EncounterCompositionResult Compose(CombatEncounterDraftContext context,
+        IReadOnlyCollection<CatalogEnemyDefinition> available, int selectionLevel, string encounterType,
+        InfiniteWayEncounterRoll? roll) => _compositionPolicy.Compose(new(
+            RoomType: context.RoomType, RoomIndex: context.RoomIndex, RiskLevel: selectionLevel,
+            EncounterType: encounterType, AvailableEnemies: available, NodeDepth: context.NodeDepth,
+            ActivePalaceLaws: context.ActivePalaceLaws, PalaceRoomState: context.PalaceRoomState,
+            RoomClimate: context.RoomClimate, RoomKey: context.RoomKey, InfiniteWayRoll: roll,
+            IsHallButlerEncounter: context.IsHallButlerEncounter));
+
+    private static string[] ResolveRarities(string seed, CombatEncounterDraftContext context,
+        IReadOnlyCollection<CatalogEnemyDefinition> selected) =>
+        selected.FirstOrDefault()?.Key == TacticalCombat.ButlerKey
+            ? selected.Select(enemy => enemy.Key == TacticalCombat.ButlerKey ? "Rare" : "Common").ToArray()
+            : CampaignRoomRarity.Assign(seed, context.RunId, context.RoomId, selected.Count);
 
     private static int ScaleStat(int baseValue, double multiplier) =>
         Math.Abs(multiplier - 1.0) < 1e-12 ? baseValue : (int)Math.Ceiling(baseValue * multiplier);

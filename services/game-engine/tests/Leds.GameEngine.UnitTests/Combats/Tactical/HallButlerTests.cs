@@ -7,6 +7,7 @@ using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
@@ -51,6 +52,44 @@ public sealed class HallButlerTests
         special.Enemies.Skip(1).Should().OnlyContain(enemy => enemy.Rarity == "Common"
             && enemy.EnemyKey == TacticalCombat.PlateauDefinition
             && enemy.CampaignBuild!.Talents.Progression.Level == Math.Max(1, level - 2));
+    }
+
+    [Fact]
+    public async Task HallPreviewReusesTheActualLineupAndRarityAndDoesNotLoadSkillsPerNode()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var room = run.CurrentRoom;
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var profiles = new[] { HallButlerProfile.Create(), DeveloperPlateauTraining.CampaignProfile(),
+            DeveloperSentinelTraining.CampaignProfile() };
+        var definitions = profiles.Select(profile => new CatalogEnemyDefinition(profile.EnemyKey, profile.EnemyKey,
+            "", "Support", ["Threshold"], 2, 1, 5, ["hall-campaign"], Keys(profile), 1,
+            Registre: "Deni", BoundRoomKeys: [Room.HallCatalogKey])).ToArray();
+        var gateway = new Mock<ICatalogContentGateway>();
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(definitions);
+        gateway.Setup(g => g.ListSkillDefinitionsByKeysAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<string> keys, CancellationToken _) => keys.Select(key =>
+                new CatalogSkillDefinition(key, key, "", "Support", "Self", "Guard", 0, 0, 0, [], "Neutral")).ToArray());
+        var generator = new CombatEncounterDraftGenerator(gateway.Object, new EncounterCompositionPolicy(),
+            new CombatRiskProfileResolver(), new CampaignEnemyProfiles(profiles));
+
+        var previews = await generator.GetPreviewsAsync(run, CancellationToken.None);
+        gateway.Verify(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()), Times.Once);
+        gateway.Verify(g => g.ListSkillDefinitionsByKeysAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        previews.Should().NotBeEmpty().And.Contain(preview => preview.EnemyKey == TacticalCombat.ButlerKey && preview.Rarity == "Rare");
+
+        foreach (var preview in previews)
+        {
+            var node = room.GetNode(new NodeId(preview.NodeId));
+            var context = new CombatEncounterDraftContext(run.Id.Value, room.Id.Value, node.Id.Value, room.RoomType.ToString(),
+                room.Depth, 0, "Combat", 1, NodeDepth: node.Row, RoomKey: Room.HallCatalogKey, InfiniteWayEncounterSeed: run.Seed,
+                IsHallButlerEncounter: HallEncounterPlacement.IsButlerRow(run, room, node.Row),
+                PartyAllies: [new("player.self", "Porteur", "Protagonist", [], "Neutral",
+                    IsProtagonist: true, CharacterInstanceId: Guid.NewGuid())]);
+            var draft = await generator.GenerateAsync(context);
+            var representative = draft.Enemies.MaxBy(e => CampaignRoomRarity.Priority(e.Rarity!))!;
+            (preview.EnemyKey, preview.Rarity).Should().Be((representative.EnemyKey, representative.Rarity!));
+        }
     }
 
     [Fact]

@@ -30,6 +30,9 @@ export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
   return mode === 'DeveloperSandbox' || mode === 'DeveloperCombatTraining';
 }
 
+export type HallEncounterPreview = { nodeId: string; enemyKey: string; displayName: string; rarity: string };
+export type HallEncounterPreviewsResponse = { roomId: string; previews: HallEncounterPreview[] };
+
 export type NodeDto = {
   id: string;
   type: string;

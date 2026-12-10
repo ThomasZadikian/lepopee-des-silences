@@ -12,7 +12,8 @@ public sealed record RewardOfferDto(
     IReadOnlyCollection<RewardChoiceDto> Choices,
     Guid? SelectedChoiceId,
     CombatScalingDto? CombatScaling,
-    IReadOnlyCollection<DefeatedEnemySummaryDto> DefeatedEnemies)
+    IReadOnlyCollection<DefeatedEnemySummaryDto> DefeatedEnemies,
+    IReadOnlyCollection<BonusLootEntryDto> BonusLoot)
 {
     public static RewardOfferDto FromDomain(RewardOffer offer)
     {
@@ -23,8 +24,18 @@ public sealed record RewardOfferDto(
             offer.Choices.Select(RewardChoiceDto.FromDomain).ToArray(),
             offer.SelectedChoiceId?.Value,
             offer.CombatScaling is { } s ? CombatScalingDto.FromDomain(s) : null,
-            offer.DefeatedEnemies.Select(DefeatedEnemySummaryDto.FromDomain).ToArray());
+            offer.DefeatedEnemies.Select(DefeatedEnemySummaryDto.FromDomain).ToArray(),
+            offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray());
     }
+}
+
+public sealed record BonusLootEntryDto(
+    string ItemKey, string ItemDisplayName, string Rarity, int InBag, int OnGround,
+    string? SourceEnemyDisplayName)
+{
+    public static BonusLootEntryDto FromDomain(BonusLootEntry entry) =>
+        new(entry.ItemKey, entry.ItemDisplayName, entry.Rarity, entry.InBag, entry.OnGround,
+            entry.SourceEnemyDisplayName);
 }
 
 public sealed record DefeatedEnemyLootEntryDto(

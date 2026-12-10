@@ -10,6 +10,7 @@ import { createHallInterior, frameHallInterior, type HallDoorAnchor } from './ha
 import { makeHallCandlelight, makeHallLightSurface } from './hallCandlelight';
 
 export function hallCombatFigure(asset: string) {
+  if (asset.startsWith('canon.enemy.')) return battleFigureFor(asset, 'enemy');
   switch (asset) {
     case 'veilleur': return battleFigureFor('canon.enemy.veilleur-tapis', 'enemy');
     case 'sentinelle':

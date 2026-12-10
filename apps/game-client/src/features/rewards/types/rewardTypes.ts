@@ -55,6 +55,15 @@ export type DefeatedEnemySummaryDto = {
   lootEntries: DefeatedEnemyLootEntryDto[];
 };
 
+export type BonusLootEntryDto = {
+  itemKey: string;
+  itemDisplayName: string;
+  rarity: string;
+  inBag: number;
+  onGround: number;
+  sourceEnemyDisplayName?: string | null;
+};
+
 export type RewardOfferDto = {
   id: string;
   source?: string;
@@ -63,6 +72,7 @@ export type RewardOfferDto = {
   selectedChoiceId?: string | null;
   combatScaling?: CombatScalingDto | null;
   defeatedEnemies?: DefeatedEnemySummaryDto[];
+  bonusLoot?: BonusLootEntryDto[];
   runId?: string;
   status?: string;
   title?: string;

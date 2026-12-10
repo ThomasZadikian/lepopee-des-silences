@@ -1,6 +1,10 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Rewards.Dtos;
+using Leds.SharedBuildingBlocks.Results;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Players.Ports;
@@ -34,7 +38,7 @@ public sealed class CombatResolutionServiceTests
     }
 
     private static (Run Run, TacticalCombat Combat) CreateReadyCombat(
-        NodeEventType eventType, bool journalEnabled = false)
+        NodeEventType eventType, bool journalEnabled = false, Combatant? enemy = null)
     {
         Run run;
         if (journalEnabled)
@@ -57,7 +61,7 @@ public sealed class CombatResolutionServiceTests
         }
 
         var ally = Combatant.CreateAlly("player.self", "Hero", "Fighter", 100, 0, []);
-        var enemy = Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 80, []);
+        enemy ??= Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 80, []);
         var combat = TestTacticalCombatHelper.Create(run.Id, RoomId.New(), NodeId.New(), [ally], [enemy]);
 
         run.StartTacticalCombat(combat);
@@ -104,6 +108,51 @@ public sealed class CombatResolutionServiceTests
         offer.Choices.First().Description.Should().Contain("10 PV");
         gateway.Verify(g => g.AwardCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(0, 2, 0)]
+    [InlineData(99, 1, 1)]
+    [InlineData(100, 0, 2)]
+    public async Task MajordomeVictoryNotifiesItsGuaranteedLootWithoutCreatingExtraGrants(
+        int shardsAlreadyHeld, int shardBonusInBag, int shardBonusOnGround)
+    {
+        var butler = Combatant.CreateEnemy(TacticalCombat.ButlerKey, "Le Majordome", "Support", 145,
+            rarity: "Rare", talentLoadout: new(5, 0, false, null, SideBattleRank.Back, []));
+        var (run, combat) = CreateReadyCombat(NodeEventType.Combat, enemy: butler);
+        var shard = new CatalogItemDefinitionSnapshot(RunItem.PalaceForgeShardKey, "v1",
+            "Éclat de forge du Palais", "", null, "Consumable", "HallUpgrade", "Common",
+            "NotUsable", "RuntimeRunOnly", "Additive", 100, false, false);
+        var tea = new CatalogItemDefinitionSnapshot(TacticalCombat.ButlerTeaItem, "v1",
+            "Reste de thé", "", null, "Consumable", "", "Rare", "Both", "RuntimeRunOnly",
+            "Additive", 20, true, true, EffectValue: 35, EffectRunType: "HealAndManaRestorePercent",
+            TacticalRange: 4, TacticalAreaShape: "Map");
+        if (shardsAlreadyHeld > 0) run.AddRunItem(CatalogRunItemMapper.Create(shard, shardsAlreadyHeld));
+        var catalog = new Mock<ICatalogContentGateway>();
+        foreach (var item in new[] { shard, tea })
+            catalog.Setup(gateway => gateway.GetItemDefinitionByKeyAsync(item.Key, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(item));
+
+        butler.ApplyVitalityDamage(butler.CurrentVitality);
+        combat.CompleteIfAllEnemiesDefeated();
+        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(),
+            Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>(),
+            catalog.Object);
+
+        var offer = (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow))!;
+        var stored = RunPersistenceMapper.ToRewardOfferEntity(offer, run.Id.Value);
+        var dto = RewardOfferDto.FromDomain(RunPersistenceMapper.ToRewardOfferDomain(stored));
+
+        dto.BonusLoot.Should().BeEquivalentTo(new BonusLootEntryDto[]
+        {
+            new(shard.Key, shard.DisplayName, shard.Rarity, shardBonusInBag, shardBonusOnGround, "Le Majordome"),
+            new(tea.Key, tea.DisplayName, tea.Rarity, 1, 0, "Le Majordome"),
+        });
+        run.RunItems.Single(item => item.DefinitionKey == shard.Key).Quantity.Should().Be(shardsAlreadyHeld + shardBonusInBag);
+        run.GroundItems.Where(item => item.DefinitionKey == shard.Key).Sum(item => item.Quantity).Should().Be(shardBonusOnGround);
+        run.RunItems.Single(item => item.DefinitionKey == tea.Key).Quantity.Should().Be(1);
+        run.RunItems.Single(item => item.DefinitionKey == tea.Key).Origin!.ActorName.Should().Be("Le Majordome");
+        offer.Choices.Should().NotContain(choice => choice.PayloadKey.Contains(shard.Key) || choice.PayloadKey.Contains(tea.Key));
     }
 
     [Fact]

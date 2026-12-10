@@ -6,6 +6,7 @@ import { createHallProjectionArt, hallCombatFigure } from './hallProjectionArt';
 describe('Projection du Hall', () => {
   it.each([
     ['veilleur', 'canon.enemy.veilleur-tapis'],
+    ['canon.enemy.majordome', 'canon.enemy.majordome'],
     ['sentinelle', 'canon.enemy.sentinelle-seuil'],
     ['porteur-plateau', 'canon.enemy.porteur-plateau'],
     ['viper', 'canon.enemy.imperatrice-vipere'],

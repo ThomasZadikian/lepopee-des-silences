@@ -102,6 +102,35 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
+  it('presents the full-bag dialogue with only unequipped items and swaps the selected item', async () => {
+    const gear = { ...mina, equipmentLoadout: [{ itemId: 'worn', definitionKey: 'vest', position: 'Cape', isProfileItem: false }] };
+    const view = mountRun('Normal', { party: [gear], realTeleport: true });
+    const store = useRunStore();
+    const held = { id: 'held', definitionKey: 'tea', displayName: 'Reste de thé', type: 'Consumable',
+      quantity: 2, rarity: 'Rare', description: '', effectType: 'Heal', effectAmount: 35 };
+    store.currentRun!.inventoryItems = [held, { ...held, id: 'worn', displayName: 'Cape équipée' }];
+    store.currentRun!.currentRoom.groundItems = [
+      { id: 'crystal', definitionKey: 'shard', displayName: 'Éclat de forge du Palais', rarity: 'Common', quantity: 1 },
+    ];
+    const swap = vi.spyOn(runApi, 'swapGroundItem').mockResolvedValue({
+      run: { ...store.currentRun!, currentRoom: { ...store.currentRun!.currentRoom, groundItems: [] } },
+    });
+    try {
+      store.inspectInfiniteWayGroundItem('crystal');
+      await flushPromises();
+      const dialog = new DOMWrapper(document.body).get('dialog.ground-choice');
+      expect(dialog.findAll('.ground-choice__item')).toHaveLength(1);
+      expect(dialog.text()).not.toContain('Cape équipée');
+      await dialog.get('.ground-choice__item').trigger('click');
+      await flushPromises();
+      expect(swap).toHaveBeenCalledWith('run-1', 'crystal', 'held');
+      expect(new DOMWrapper(document.body).find('dialog.ground-choice').exists()).toBe(false);
+    } finally {
+      store.currentRun!.currentRoom.groundItems = [];
+      view.unmount();
+    }
+  });
+
   it('uses one labelled carnet for the former drawers', async () => {
     const view = mountRun('Normal');
     const dock = view.get('[aria-label="Carnet de la traversée"]');

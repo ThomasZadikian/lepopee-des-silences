@@ -158,7 +158,9 @@ public static class InfrastructureServiceCollectionExtensions
         RegisterCanonBossBehaviors(services);
         services.AddSingleton<IEncounterCompositionPolicy, EncounterCompositionPolicy>();
         services.AddSingleton<IEncounterEnemySelector, DeterministicEncounterEnemySelector>();
-        services.AddSingleton<ICombatEncounterDraftGenerator, CombatEncounterDraftGenerator>();
+        services.AddSingleton<CombatEncounterDraftGenerator>();
+        services.AddSingleton<ICombatEncounterDraftGenerator>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
+        services.AddSingleton<IHallEncounterPreviewProvider>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
 
         services.AddSingleton<DeterministicWeightedSelector>();
 

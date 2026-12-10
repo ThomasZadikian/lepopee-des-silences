@@ -34,6 +34,24 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+  it('shows the server’s rarest enemy, including the real Butler model in the SVG fallback', async () => {
+    const fight = node('special', 'Combat', 0, []);
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([fight], [fight]), busy: false } });
+    await flushPromises();
+    expect(view.find('[data-encounter-enemy]').exists()).toBe(false);
+    await view.setProps({ encounterPreviews: [
+      { nodeId: 'special', enemyKey: 'canon.enemy.majordome', displayName: 'Le Majordome', rarity: 'Rare' },
+    ] });
+    await flushPromises();
+    loseContext();
+    await view.vm.$nextTick();
+    const marker = view.get('[data-encounter-enemy="canon.enemy.majordome"]');
+    expect(marker.attributes('data-encounter-rarity')).toBe('Rare');
+    expect(marker.get('button').attributes('aria-label')).toBe('Combat : Le Majordome');
+    expect(marker.get('svg.encounter-miniature path[fill="#e8b872"]').exists()).toBe(true);
+    view.unmount();
+  });
+
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await flushPromises();

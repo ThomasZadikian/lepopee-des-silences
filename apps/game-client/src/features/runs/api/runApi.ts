@@ -6,6 +6,7 @@ import type {
   DeveloperTrainingSelection,
   DeveloperTrainingSetup,
   GetOpenRunResponse,
+  HallEncounterPreviewsResponse,
   GetPermanentItemCandidatesResponse,
   ResolveCurrentEventResponse,
   RunResponse,
@@ -45,6 +46,10 @@ export const runApi = {
 
   getRun(runId: string) {
     return gameEngineApi.get<RunResponse>(`/api/v2/runs/${runId}`);
+  },
+
+  getHallEncounterPreviews(runId: string, roomId: string) {
+    return gameEngineApi.get<HallEncounterPreviewsResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/encounter-previews`);
   },
 
   getOpenRun(playerId: string) {

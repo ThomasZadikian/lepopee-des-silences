@@ -139,6 +139,9 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     const figure = backdrop?.figure(asset);
     if (figure) {
       sculpture.add(figure);
+    } else if (asset === 'combat-marker') {
+      piece(ring, brass, 0, .35, 0, .60, .60, .42);
+      piece(crystal, medallion ?? purple, 0, .35, 0, .38, .36, .34);
     } else if (asset === 'the') {
       piece(cylinder, brass, 0, 0.10, 0, 0.77, 0.10, 0.68);
       piece(cup, ivory, 0, 0.31, 0, 0.52, 0.37, 0.52);
@@ -208,7 +211,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     }
     if (depth) applyCelLighting(anchor);
     const phase = [...pos.id].reduce((hash, char) => (Math.imul(31, hash) + char.charCodeAt(0)) | 0, 0);
-    props.set(pos.id, { anchor, sculpture, disk, halo, detail, isFigure: figures.has(asset), phase: (phase >>> 0) % 628 / 100 });
+    props.set(pos.id, { anchor, sculpture, disk, halo, detail, isFigure: Boolean(figure) || figures.has(asset), phase: (phase >>> 0) % 628 / 100 });
   }
 
 

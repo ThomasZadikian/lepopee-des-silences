@@ -1,6 +1,6 @@
 # SFD 120 · Le Majordome du Hall
 
-Chaque traversée normale du Hall du Palais réserve une des cinq profondeurs de combat au Majordome. Le tirage dépend de la run et du Hall visité, pas du nœud choisi : tous les chemins rencontrent le Majordome exactement une fois s’ils atteignent la sortie. Les autres combats conservent leur tirage ordinaire. Le Majordome est **Rare**, pas un boss ; ses deux Porteurs de Plateau initiaux sont communs, au niveau du Majordome moins 2 (minimum 1).
+Chaque traversée normale du Hall du Palais réserve une des cinq profondeurs de combat au Majordome. Le tirage dépend de la run et du Hall visité, pas du nœud choisi : tous les chemins rencontrent le Majordome exactement une fois s’ils atteignent la sortie. Les autres combats conservent leur tirage ordinaire. Le Majordome est **Rare**, pas un boss ; ses deux Porteurs de Plateau initiaux sont communs, au niveau du Majordome moins 2 (minimum 1). La figurine de chaque nœud représente l’ennemi le plus rare de sa rencontre réelle ; en cas d’égalité, le premier dans la formation est retenu.
 
 ## Profil et techniques
 
@@ -16,6 +16,6 @@ Déni, rang Arrière. Statistiques avant progression : 145 PV, 19/17 en attaque/
 | 6 | **Un peu de thé ?** : un allié récupère 25 % de ses PV max et gagne +10 % d’attaque physique et magique, ou un héros subit une frappe magique de Déni de puissance 25 puis +10 % aux dégâts subis si le coup réussit. Les modificateurs durent 3 tours. 25 mana, recharge 5 tours. |
 | 7 | **Bienvenue**, passif : les héros infligent +15 % de dégâts et en subissent +25 % jusqu’à la fin du combat. |
 
-La victoire donne deux **Éclats de forge du Palais** et un **Reste de thé**. Les objets sont ramassés automatiquement si la besace le permet, sinon restent au sol. En combat ou hors combat, une tasse rend 35 % des PV max et du mana max à chacun des alliés vivants. Elle ne ranime pas, se cumule en besace (20 maximum par pile) et ne se transmet pas à la traversée suivante.
+La victoire donne deux **Éclats de forge du Palais** et un **Reste de thé**. Ils sont affichés séparément sous **Butin bonus**, sans choix supplémentaire. Les objets sont ramassés automatiquement si la besace le permet, sinon restent au sol ; le bilan distingue ces quantités à la victoire. En combat ou hors combat, une tasse rend 35 % des PV max et du mana max à chacun des alliés vivants. Elle ne ranime pas, se cumule en besace (20 maximum par pile) et ne se transmet pas à la traversée suivante.
 
 La silhouette (costume, monocle, haut-de-forme et bâton) est générée en relief Three.js ou en SVG. L’entrée ajoute une révérence pendant le déplacement ; les techniques ont leurs propres gestes.

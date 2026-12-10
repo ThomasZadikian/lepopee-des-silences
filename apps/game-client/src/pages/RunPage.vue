@@ -20,6 +20,7 @@ import type { CurrentEventChoiceResultDto } from '../features/events/types/event
 import CarnetDialog from '../shared/components/CarnetDialog.vue';
 import CarnetSpread from '../shared/components/CarnetSpread.vue';
 import TeamHubPage from './TeamHubPage.vue';
+import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
@@ -33,16 +34,30 @@ import RoomClimateEffects from '../features/room-climate/RoomClimateEffects.vue'
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
+import { runApi } from '../features/runs/api/runApi';
+import type { HallEncounterPreviewsResponse } from '../features/runs/types/runTypes';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
-import { itemRarityMeta } from '../shared/theme/typeColors';
-import { itemOriginLabel } from '../shared/formatters/itemOrigin';
 
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(true);
+const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
+watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
+  hallEncounterPreviews.value = undefined;
+  const run = runStore.currentRun;
+  if (!roomId || !run || run.mode !== 'Normal' || run.currentRoom.catalogRoomKey !== HALL_ROOM_KEY || !getAccessToken()) return;
+  let active = true;
+  onCleanup(() => { active = false; });
+  try {
+    const reply = await runApi.getHallEncounterPreviews(run.id, roomId);
+    if (active && reply.roomId === roomId) hallEncounterPreviews.value = reply;
+  } catch {
+    // Preview failures never stop a combat or show a different enemy.
+  }
+}, { immediate: true });
 const devToolsEnabled = isDevToolsEnabled();
 const devToolsAuthorized = ref(false);
 
@@ -234,6 +249,12 @@ const pendingGroundItem = computed(() => {
   return runStore.currentRun?.currentRoom?.groundItems
     ?.find((item) => item.id === itemId) ?? null;
 });
+const dropCandidates = computed(() => {
+  const run = runStore.currentRun;
+  const equippedIds = new Set(run?.party?.members.flatMap(member =>
+    member.equipmentLoadout?.map(slot => slot.itemId) ?? []) ?? []);
+  return run?.inventoryItems.filter(item => !equippedIds.has(item.id)) ?? [];
+});
 
 function getRouteRunId(): string | null {
   const rawRunId = route.params.runId;
@@ -292,6 +313,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
+              :encounter-previews="hallEncounterPreviews?.previews"
               @enter="runStore.enterNode"
               @exit="runStore.confirmRoomExit"
               @laws="openChapter('laws')"
@@ -318,45 +340,10 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </p>
           </Transition>
           <Teleport to="body">
-            <section
-              v-if="pendingGroundItem"
-              class="ground-choice"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="ground-choice-title"
-            >
-              <div class="ground-choice__panel carnet-paper">
-                <p class="es-kicker">Pas de place dans la Besace</p>
-                <h3 id="ground-choice-title" class="es-h2">
-                  {{ pendingGroundItem.displayName }}
-                </h3>
-                <p class="es-lede es-dim">Provenance : {{ itemOriginLabel(pendingGroundItem.origin) }}</p>
-                <p class="es-lede es-dim">
-                  Choisissez un objet à déposer dans cette salle, ou laissez ce butin au sol.
-                </p>
-                <div class="ground-choice__items">
-                  <button
-                    v-for="item in runStore.currentRun.inventoryItems"
-                    :key="item.id"
-                    type="button"
-                    class="ground-choice__item"
-                    :disabled="runStore.isLoading"
-                    @click="runStore.swapGroundItem(pendingGroundItem.id, item.id)"
-                  >
-                    <span>{{ item.displayName }}</span>
-                    <small>{{ item.quantity > 1 ? `×${item.quantity} · ` : '' }}<span :style="{ color: itemRarityMeta(item.rarity).color }">{{ itemRarityMeta(item.rarity).label }}</span></small>
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  class="es-btn"
-                  :disabled="runStore.isLoading"
-                  @click="runStore.keepInventoryForGroundItem(pendingGroundItem.id)"
-                >
-                  Laisser {{ pendingGroundItem.displayName }} au sol
-                </button>
-              </div>
-            </section>
+            <GroundPickupDialog v-if="pendingGroundItem"
+              :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
+              @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"
+              @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />
           </Teleport>
 
           <nav v-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
@@ -677,60 +664,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
   border: 1px solid color-mix(in oklch, var(--gold), transparent 45%);
   border-radius: 999px;
   background: oklch(0.16 0.025 270 / 0.94);
-  color: var(--ivory);
+  color: #fff0cc;
   box-shadow: 0 10px 32px oklch(0 0 0 / 0.38);
   text-align: center;
-}
-
-.ground-choice {
-  position: fixed;
-  z-index: 9200;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: oklch(0.06 0.018 270 / 0.78);
-  backdrop-filter: blur(5px);
-}
-
-.ground-choice__panel {
-  width: min(620px, 100%);
-  max-height: min(720px, calc(100vh - 48px));
-  overflow: auto;
-  padding: clamp(24px, 5vw, 42px);
-  border: 1px solid color-mix(in oklch, var(--gold), transparent 45%);
-  border-radius: 18px;
-  background: oklch(0.14 0.025 275 / 0.98);
-  box-shadow: 0 26px 80px oklch(0 0 0 / 0.62);
-}
-
-.ground-choice__items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
-  margin: 24px 0;
-}
-
-.ground-choice__item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 13px 15px;
-  border: 1px solid oklch(0.55 0.04 270 / 0.55);
-  border-radius: 10px;
-  background: oklch(0.19 0.025 275);
-  color: var(--ivory);
-  text-align: left;
-  cursor: pointer;
-}
-
-.ground-choice__item:hover {
-  border-color: var(--gold);
-  background: oklch(0.23 0.04 275);
-}
-
-.ground-choice__item small {
-  color: var(--gold);
 }
 
 .phase-center {

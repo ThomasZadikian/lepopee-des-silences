@@ -84,7 +84,7 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
                 if (run.Mode == RunMode.Normal && combat.Enemies.Any(TacticalCombat.IsHallButler))
-                    await GrantHallButlerLootAsync(run, cancellationToken);
+                    rewardOffer.RecordBonusLoot(await GrantHallButlerLootAsync(run, cancellationToken));
                 if (run.Mode != RunMode.DeveloperSandbox)
                 {
                     await AwardCombatEclatsAsync(run, rewardOffer, cancellationToken);
@@ -107,7 +107,7 @@ public sealed class CombatResolutionService : ICombatResolutionService
         }
     }
 
-    private async Task GrantHallButlerLootAsync(Run run, CancellationToken ct)
+    private async Task<IReadOnlyCollection<BonusLootEntry>> GrantHallButlerLootAsync(Run run, CancellationToken ct)
     {
         if (_catalog is null) throw new InvalidOperationException("Catalog is required for Hall rewards.");
         var shards = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceForgeShardKey, ct);
@@ -117,10 +117,25 @@ public sealed class CombatResolutionService : ICombatResolutionService
         var origin = new RunItemOrigin(RunItemOriginKind.Combat, run.CurrentRoom.CatalogBinding?.DisplayName,
             "Le Majordome");
         // Grant each crystal independently, so a partially full stack can still collect one.
-        run.DropCombatLootOnGround(
-            [CatalogRunItemMapper.Create(shards.Value, 1), CatalogRunItemMapper.Create(shards.Value, 1),
-                CatalogRunItemMapper.Create(tea.Value, 1)],
-            origin);
+        RunItem[] items =
+        [
+            CatalogRunItemMapper.Create(shards.Value, 1), CatalogRunItemMapper.Create(shards.Value, 1),
+            CatalogRunItemMapper.Create(tea.Value, 1)
+        ];
+        // The first drop may become the bag stack and grow when later drops merge
+        // into it. Capture the individual quantities before applying the grants.
+        var grants = items.Select(item => (item.Id, item.DefinitionKey, item.DisplayName, item.Rarity, item.Quantity)).ToArray();
+        run.DropCombatLootOnGround(items, origin);
+
+        // A drop merged into an existing stack has no separate instance in the bag.
+        // Only IDs still present on the ground represent pieces not collected at victory.
+        var leftOnGround = run.GroundItems.Select(item => item.Id).ToHashSet();
+        return grants.GroupBy(item => new { item.DefinitionKey, item.DisplayName, item.Rarity })
+            .Select(group => new BonusLootEntry(
+                group.Key.DefinitionKey, group.Key.DisplayName, group.Key.Rarity.ToString(),
+                group.Where(item => !leftOnGround.Contains(item.Id)).Sum(item => item.Quantity),
+                group.Where(item => leftOnGround.Contains(item.Id)).Sum(item => item.Quantity),
+                origin.ActorName)).ToArray();
     }
 
     private async Task<RewardOffer> CreateRewardOfferAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)

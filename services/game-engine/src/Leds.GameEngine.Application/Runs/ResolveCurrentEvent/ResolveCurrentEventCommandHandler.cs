@@ -444,20 +444,10 @@ public sealed class ResolveCurrentEventCommandHandler
             HeroLevel: highestTalentLevel,
             CompletedRooms: run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0,
             IsHallButlerEncounter: campaign && encounterType == nameof(NodeEventType.Combat)
-                && IsButlerRow(run, room, selectedNode.Row));
+                && HallEncounterPlacement.IsButlerRow(run, room, selectedNode.Row));
 
         var draft = await _encounterDraftGenerator.GenerateAsync(draftContext, cancellationToken);
         return draft with { Enemies = draft.Enemies.Take(TacticalCombatFactory.MaxSideBattleEnemies).ToArray() };
-    }
-
-    private static bool IsButlerRow(Run run, Room room, int row)
-    {
-        if (!room.IsEntranceHall) return false;
-        var rows = room.Nodes.Where(node => node.EventType == NodeEventType.Combat)
-            .Select(node => node.Row).Distinct().Order().ToArray();
-        if (rows.Length == 0) return false;
-        var roll = Leds.GameEngine.Domain.Selection.DeterministicSampler.NextUnitInterval(run.Seed, run.Id.Value, room.Id.Value, 3100);
-        return row == rows[Math.Min(rows.Length - 1, (int)(roll * rows.Length))];
     }
 
     // Builds the combat party from the run roster: Characters[0] is the protagonist

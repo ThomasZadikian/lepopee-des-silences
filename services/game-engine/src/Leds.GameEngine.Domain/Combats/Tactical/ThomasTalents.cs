@@ -15,6 +15,7 @@ public static class ThomasTalents
     public const string Altered = "thomas.altered";
     public const string AlteredNeutral = "thomas.altered-neutral";
     public const string LinkEffect = "thomas.link";
+    public const int AnalystPower = 11;
     public const int AnalysisProtectionTurns = 4;
     public const int LinkTurns = 4;
     public const int AlterationTurns = 3;
@@ -32,7 +33,7 @@ public static class ThomasTalents
             .TakeWhile(rank => talentKeys.Contains(Node(branch, rank))).Count())).FirstOrDefault(path => path.Rank > 0);
         string[] tags = path.Rank == 0 ? [] : [.. Enumerable.Range(1, path.Rank).Select(rank => Node(path.Branch, rank))];
         List<CombatantSkill> result = [Create(Analyst, "Analyste", "Damage",
-            path.Branch == 2 ? "AllyOrEnemy" : "SingleEnemy", "ThomasAnalyst", 8, 8, tags)];
+            path.Branch == 2 ? "AllyOrEnemy" : "SingleEnemy", "ThomasAnalyst", 8, AnalystPower, tags)];
         if (path is (1, >= 4))
             result.Add(Create(Erudition, "Érudition", "Support", "SingleEnemy", "ThomasErudition", 14, 0,
                 tags, cooldown: 2, area: TacticalAreaShape.Cross));

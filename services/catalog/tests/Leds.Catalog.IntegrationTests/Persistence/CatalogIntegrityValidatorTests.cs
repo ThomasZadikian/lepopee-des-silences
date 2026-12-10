@@ -273,6 +273,32 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
+    public async Task HallBootstrapRefreshesThomasOffenseWithoutReplacingHisPublishedNpc()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        var thomas = await context.NpcDefinitions.SingleAsync(npc => npc.Key == "npc.hall-starter-thomas");
+        var originalId = thomas.Id;
+        thomas.Version = "hall-starter-1";
+        thomas.OfferingsJson = thomas.OfferingsJson!
+            .Replace("\"attackPower\":15", "\"attackPower\":12", StringComparison.Ordinal)
+            .Replace("\"magicAttack\":12", "\"magicAttack\":7", StringComparison.Ordinal);
+        await context.SaveChangesAsync();
+
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+
+        var updated = await context.NpcDefinitions.AsNoTracking().SingleAsync(npc => npc.Key == "npc.hall-starter-thomas");
+        updated.Id.Should().Be(originalId);
+        updated.Version.Should().Be("hall-starter-2");
+        using var offerings = System.Text.Json.JsonDocument.Parse(updated.OfferingsJson!);
+        var kit = offerings.RootElement[0].GetProperty("companionKit");
+        kit.GetProperty("attackPower").GetInt32().Should().Be(15);
+        kit.GetProperty("magicAttack").GetInt32().Should().Be(12);
+        kit.GetProperty("maxVitality").GetInt32().Should().Be(110);
+    }
+
+    [Fact]
     public async Task Draft_validation_should_still_reject_invalid_active_definitions()
     {
         await using var context = _fixture.CreateContext().Context;
