@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import type {
   CombatantSkillRuntimeDto,
   TacticalCombatantRuntimeDto,
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
+import { battleEnemyFigureFor } from './battleArtRegistry';
+import { enemyPortrait } from './enemyPortraits';
 import { rankLabels } from './ranks';
 
 const props = defineProps<{
@@ -28,6 +30,12 @@ const rarityLabels = new Map([
 ]);
 
 const combatant = computed(() => props.enemy.combatant);
+const failedFace = ref<string>();
+const portraitFace = computed(() => {
+  const { sourceKey, sourceDefinitionKey, skills } = combatant.value;
+  const face = enemyPortrait(battleEnemyFigureFor(sourceKey, sourceDefinitionKey, skills))?.face;
+  return face === failedFace.value ? undefined : face;
+});
 const talents = computed(() => combatant.value.enemyTalents);
 const level = computed(() => props.enemy.level ?? talents.value?.level);
 const talentBonus = computed(() => props.enemy.talentStatBonusPercent ?? talents.value?.talentStatBonusPercent);
@@ -161,9 +169,13 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 <template>
   <aside class="enemy-dossier" :aria-labelledby="titleId" @pointerdown.stop @click.stop @keydown="keepPanelKeysLocal">
     <header class="dossier-header">
-      <div>
-        <p class="eyebrow">Dossier de combat</p>
-        <h2 :id="titleId">{{ combatant.displayName }}</h2>
+      <div class="dossier-identity">
+        <img v-if="portraitFace" :key="portraitFace" :src="portraitFace" class="dossier-portrait" alt=""
+          decoding="async" @error="failedFace = portraitFace" />
+        <div>
+          <p class="eyebrow">Dossier de combat</p>
+          <h2 :id="titleId">{{ combatant.displayName }}</h2>
+        </div>
       </div>
       <button type="button" class="dossier-close" aria-label="Fermer le dossier ennemi" @click="emit('close')">
         <span aria-hidden="true">×</span>
@@ -272,6 +284,17 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   background:var(--carnet-leather, #263d32);
   color:#fff1cd;
   border-bottom:2px solid #ae8852;
+}
+.dossier-identity { display:flex; align-items:center; gap:.6rem; min-width:0; }
+.dossier-identity > div { min-width:0; }
+.dossier-portrait {
+  flex:none;
+  width:2.55rem;
+  height:2.55rem;
+  object-fit:cover;
+  border:1px solid #ae8852;
+  border-radius:4px;
+  background:#142a21;
 }
 .eyebrow {
   margin:0;

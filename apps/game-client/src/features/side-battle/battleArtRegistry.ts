@@ -46,6 +46,16 @@ export function battleFigureFor(sourceKey: string | null | undefined, side: Batt
     : enemies.get(key) ?? enemies.get(definition) ?? 'unknown-enemy';
 }
 
+export function battleEnemyFigureFor(
+  sourceKey: string | null | undefined,
+  sourceDefinitionKey?: string | null,
+  skills?: readonly { key: string }[],
+): string {
+  const figure = battleFigureFor(sourceKey, 'enemy', sourceDefinitionKey);
+  return figure === 'veilleur-tapis' && skills?.some(skill => skill.key === 'skill.hall.watcher.lantern')
+    ? 'veilleur-lanterne' : figure;
+}
+
 const metrics: Record<string, Metrics> = {
   porteur: { scale: .49, head: 2.26, width: 2.68 },
   mane: { scale: .49, head: 2.08, width: 1.55 },

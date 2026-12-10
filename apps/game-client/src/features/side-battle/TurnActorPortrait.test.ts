@@ -22,8 +22,17 @@ describe('portrait en pied de début de tour', () => {
     view.unmount();
   });
 
-  it.each(['veilleur-tapis', 'veilleur-lanterne', 'majordome', 'sentinelle-seuil'])('keeps every enemy contour in the frame for %s', (figure) => {
+  it.each([
+    ['veilleur-tapis', 'veilleur'],
+    ['veilleur-lanterne', 'veilleur-lanterne'],
+    ['porteur-plateau', 'porteur-plateau'],
+    ['sentinelle-seuil', 'sentinelle'],
+    ['majordome', 'majordome'],
+  ])('uses the full-length illustration with a bounded fallback for %s', async (figure, asset) => {
     const view = mount(TurnActorPortrait, { props: { fighter: fighter(figure, 'enemy') } });
+    expect(view.get('img').attributes('src')).toContain(`${asset}-figure`);
+    expect(view.find('svg').exists()).toBe(false);
+    await view.get('img').trigger('error');
     const layers = profileDesigns[figure]!.layers;
     const [left, top, width, height] = view.get('svg').attributes('viewBox').split(' ').map(Number) as [number, number, number, number];
     expect(view.find('img').exists()).toBe(false);

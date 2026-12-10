@@ -23,4 +23,23 @@ describe('Portraits de la frise de combat', () => {
     expect(view.get('[data-unit="t"] img').exists()).toBe(true);
     view.unmount();
   });
+
+  it('uses the four authored Hall faces and keeps a broken image out of other tiles', async () => {
+    const figures = [
+      ['veilleur-tapis', 'veilleur'],
+      ['veilleur-lanterne', 'veilleur-lanterne'],
+      ['porteur-plateau', 'porteur-plateau'],
+      ['sentinelle-seuil', 'sentinelle'],
+      ['majordome', 'majordome'],
+    ];
+    const fighters = figures.map(([figure]) => ({ id: figure, name: 'Ennemi', side: 'enemy', figure })) as Fighter[];
+    const view = mount(BattleInitiative, { props: { fighters, roster: fighters, round: 1 } });
+    for (const [figure, asset] of figures) {
+      expect(view.get(`[data-unit="${figure}"] img`).attributes('src')).toContain(`${asset}-face`);
+    }
+    await view.get('[data-unit="majordome"] img').trigger('error');
+    expect(view.get('[data-unit="majordome"] svg path').exists()).toBe(true);
+    expect(view.get('[data-unit="veilleur-lanterne"] img').exists()).toBe(true);
+    view.unmount();
+  });
 });

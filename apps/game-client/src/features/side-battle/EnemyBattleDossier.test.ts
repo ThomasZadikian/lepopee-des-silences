@@ -80,6 +80,20 @@ describe('EnemyBattleDossier', () => {
     expect(text).not.toContain('Niveau');
   });
 
+  it('shows only identity-matched artwork and handles a broken face', async () => {
+    const dto = enemy();
+    const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
+    expect(view.find('img').exists()).toBe(false);
+    const watcher = { ...dto.combatant, sourceDefinitionKey: 'canon.enemy.veilleur-tapis',
+      skills: [{ ...technique, key: 'skill.hall.watcher.lantern' }] };
+    await view.setProps({ enemy: { ...dto, combatant: watcher } });
+    expect(view.get('.dossier-portrait').attributes('src')).toContain('veilleur-lanterne-face');
+    await view.get('.dossier-portrait').trigger('error');
+    expect(view.find('img').exists()).toBe(false);
+    expect(view.get('h2').text()).toBe(dto.combatant.displayName);
+    view.unmount();
+  });
+
   it('describes the exact level, branch and unlocked talents supplied by the engine', async () => {
     const dto = enemy();
     const innate = { name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique innée.' } as const;

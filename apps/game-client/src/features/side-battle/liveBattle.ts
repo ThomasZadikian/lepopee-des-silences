@@ -13,7 +13,7 @@ import type {
   TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
-import { battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
+import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
@@ -300,9 +300,9 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
     units.map((unit): Fighter => {
       const entity = unit.combatant;
-      const baseFigure = battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
-      const figure = baseFigure === 'veilleur-tapis' && entity.skills.some(skill => skill.key === 'skill.hall.watcher.lantern')
-        ? 'veilleur-lanterne' : baseFigure;
+      const figure = side === 'enemy'
+        ? battleEnemyFigureFor(entity.sourceKey, entity.sourceDefinitionKey, entity.skills)
+        : battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
       return {
         id: entity.id, name: entity.displayName, side, figure,
         isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),

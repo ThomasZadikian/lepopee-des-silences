@@ -2,6 +2,7 @@
 import { computed, reactive } from 'vue';
 import type { Fighter } from './battle';
 import { journalFighterName } from './battleJournal';
+import { enemyPortrait } from './enemyPortraits';
 import { heroPortrait } from './heroPortraits';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 
@@ -17,6 +18,8 @@ const closeUps: Record<string, [x: number, y: number, size: number]> = {
   john: [-.14, -2.05, 1.13],
   wayfinder: [-.52, -2.57, 1.24],
   'veilleur-tapis': [-1.65, -2.9, 1.55],
+  'veilleur-lanterne': [-1.65, -2.9, 1.55],
+  majordome: [-.66, -2.99, 1.26],
   'porteur-plateau': [-.63, -2.57, 1.24],
   'sentinelle-seuil': [-1.04, -2.7, 1.49],
   'oeil-du-visionnaire': [-1.26, -2.16, 2.45],
@@ -33,7 +36,8 @@ const closeUps: Record<string, [x: number, y: number, size: number]> = {
   'unknown-enemy': [-.78, -1.84, 1.49],
 };
 function portrait(fighter: Fighter) {
-  const figure = Object.hasOwn(closeUps, fighter.figure) ? fighter.figure : fighter.side === 'ally' ? 'porteur' : 'unknown-enemy';
+  const ownFigure = Object.hasOwn(closeUps, fighter.figure) && (fighter.side === 'ally' || !heroPortrait(fighter.figure));
+  const figure = ownFigure ? fighter.figure : fighter.side === 'ally' ? 'porteur' : 'unknown-enemy';
   const [x, y, size] = closeUps[figure]!;
   return { viewBox: `${x} ${y} ${size} ${size}`, layers: profileDesigns[figure]?.layers };
 }
@@ -42,7 +46,7 @@ const tiles = computed(() => props.fighters.map(fighter => {
   const name = journalFighterName(props.roster, fighter.id) ?? fighter.name;
   const caption = fighter.figure === 'training-dummy' || fighter.figure === 'grand-mannequin'
     ? name.replace(' d’entraînement', '') : name;
-  const face = fighter.side === 'ally' ? heroPortrait(fighter.figure)?.face : undefined;
+  const face = (fighter.side === 'ally' ? heroPortrait(fighter.figure) : enemyPortrait(fighter.figure))?.face;
   return { fighter, icon: portrait(fighter), name, caption, face: face && !failed.has(face) ? face : undefined };
 }));
 </script>
@@ -57,7 +61,7 @@ const tiles = computed(() => props.fighters.map(fighter => {
           {{ caption }}
         </span>
         <span class="initiative-portrait">
-          <img v-if="face" :src="face" alt="" decoding="async" @error="failed.add(face)" />
+          <img v-if="face" :key="face" :src="face" alt="" decoding="async" @error="failed.add(face)" />
           <svg v-else :viewBox="icon.viewBox" aria-hidden="true">
             <path v-for="layer in icon.layers" :key="layer.name" :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>

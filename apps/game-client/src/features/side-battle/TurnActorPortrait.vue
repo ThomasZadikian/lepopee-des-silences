@@ -2,17 +2,20 @@
 import { computed, ref } from 'vue';
 import type { Fighter } from './battle';
 import { asSvgPath, profileDesigns } from './figureProfiles';
+import { enemyPortrait } from './enemyPortraits';
 import { heroPortrait } from './heroPortraits';
 
 const props = defineProps<{ fighter: Fighter }>();
-const approvedArt = computed(() => heroPortrait(props.fighter.figure));
-const heroImage = computed(() => props.fighter.side === 'ally' ? approvedArt.value?.figure : undefined);
+const approvedArt = computed(() => {
+  const { figure, side } = props.fighter;
+  return side === 'ally' ? heroPortrait(figure) : enemyPortrait(figure);
+});
 const failedSource = ref<string>();
-const imageSource = computed(() => heroImage.value === failedSource.value ? undefined : heroImage.value);
+const imageSource = computed(() => approvedArt.value?.figure === failedSource.value ? undefined : approvedArt.value?.figure);
 const profile = computed(() => {
   const { figure, side } = props.fighter;
   // A non-hero must not accidentally borrow an allied portrait at a reused figure key.
-  if (Object.hasOwn(profileDesigns, figure) && (side === 'ally' || !approvedArt.value))
+  if (Object.hasOwn(profileDesigns, figure) && (side === 'ally' || !heroPortrait(figure)))
     return profileDesigns[figure]!;
   return profileDesigns[side === 'ally' ? 'porteur' : 'unknown-enemy']!;
 });
