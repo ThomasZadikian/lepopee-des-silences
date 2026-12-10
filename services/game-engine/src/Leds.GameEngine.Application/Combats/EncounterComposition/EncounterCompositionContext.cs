@@ -15,6 +15,7 @@ public sealed record EncounterCompositionContext(
     PalaceRoomState PalaceRoomState = PalaceRoomState.Neutral,
     string? RoomClimate = null,
     string? RoomKey = null,
-    InfiniteWayEncounterRoll? InfiniteWayRoll = null);
+    InfiniteWayEncounterRoll? InfiniteWayRoll = null,
+    bool IsHallButlerEncounter = false);
 
 public sealed record InfiniteWayEncounterRoll(string Seed, Guid RunId, Guid NodeId);

@@ -15,6 +15,7 @@ const allies = new Map([
 // unbound Memory enemies and the Memory boss, not just the common opening draw.
 export const hallEnemyFigures = {
   'canon.enemy.veilleur-tapis': 'veilleur-tapis',
+  'canon.enemy.majordome': 'majordome',
   'canon.enemy.porteur-plateau': 'porteur-plateau',
   'canon.enemy.sentinelle-seuil': 'sentinelle-seuil',
   'canon.enemy.oeil-du-visionnaire': 'oeil-du-visionnaire',
@@ -53,6 +54,7 @@ const metrics: Record<string, Metrics> = {
   john: { scale: .51, head: 1.98, width: 2.10 },
   'veilleur-tapis': { scale: .74, head: 3.24, width: 4.15 },
   'veilleur-lanterne': { scale: .74, head: 3.24, width: 4.15 },
+  majordome: { scale: .66, head: 2.92, width: 1.91 },
   'porteur-plateau': { scale: .61, head: 2.53, width: 2.57 },
   'sentinelle-seuil': { scale: .7, head: 2.64, width: 2.66 },
   'oeil-du-visionnaire': { scale: .58, head: 2.10, width: 2.64 },

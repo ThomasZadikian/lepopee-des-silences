@@ -16,6 +16,7 @@ const party = [
 // Grounded in CatalogSeedRunner's Hall bindings, unbound Memory candidates, and Memory boss.
 const foes = [
   'canon.enemy.veilleur-tapis',
+  'canon.enemy.majordome',
   'canon.enemy.porteur-plateau',
   'canon.enemy.sentinelle-seuil',
   'canon.enemy.oeil-du-visionnaire',
@@ -75,6 +76,7 @@ describe('habillages procéduraux des combats du Hall', () => {
 
   it('builds the distinctive visual landmarks of the new Hall residents', () => {
     const hall = {
+      majordome: ['haut-de-forme', 'monocle', 'veston de cérémonie', 'bâton de service'],
       'porteur-plateau': ['plateau d’argent', 'tasse 1', 'tasse 2', 'tasse retournée'],
       'sentinelle-seuil': ['chapiteau brisé', 'veine de flamme froide'],
       'veilleur-tapis': ['capeline tombante', 'bras avant articulé'],

@@ -34,6 +34,8 @@ public static class TacticalActionVisual
 
     public static string ForSkill(CombatantSkill skill, string? mainWeaponKey = null)
     {
+        if (skill.Key is TacticalCombat.ButlerBow or TacticalCombat.ButlerFearBow) return "butler-bow";
+        if (skill.Key == TacticalCombat.ButlerTea) return "butler-tea";
         if (skill.Key == TacticalCombat.CounterGuardRiposteKey)
             return Riposte;
         if (skill.Key == TacticalCombat.CounterGuardSkillKey ||

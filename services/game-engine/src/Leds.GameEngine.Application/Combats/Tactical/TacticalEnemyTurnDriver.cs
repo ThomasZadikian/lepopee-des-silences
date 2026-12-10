@@ -125,7 +125,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 
         var action = ChooseAction(combat, actor, prey, out var options);
         var rank = combat.RankOf(actor);
-        var canAdvance = rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor);
+        var canAdvance = rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor) && !combat.ButlerIsRankLocked(actor);
         var guardSkill = TacticalBasicGuard.For(actor);
         var guardPlan = CanUseSkillUnderLaws(combat, actor, guardSkill)
             ? BuildPlan(combat, actor, guardSkill, actor) : null;
@@ -154,7 +154,8 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
         }
         var optionCooldowns = ProjectOptionCooldowns(combat, actor);
-        var threatened = action.Targets.Where(target => target.Side != actor.Side && !target.IsDefeated)
+        var threatened = (action.Skill.Key == TacticalCombat.ButlerFearBow ? combat.Allies : action.Targets)
+            .Where(target => target.Side != actor.Side && !target.IsDefeated)
             .Select(target => target.Id.Value).ToArray();
         // Guard and durable effects (including caster buffs or reflected damage) must
         // travel with this cast, not surface together when its whole turn queue settles.
@@ -202,7 +203,9 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             impacts,
             options,
             resolution.AllyRedirects,
-            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin" : TacticalActionVisual.ForSkill(action.Skill)) with
+            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin"
+                : TacticalCombat.IsHallButler(actor) && TacticalBasicAttack.Is(action.Skill) ? "staff"
+                : TacticalActionVisual.ForSkill(action.Skill)) with
             {
                 OptionCooldowns = optionCooldowns,
                 ThreatenedTargetIds = threatened.Length > 0 && sealCue is null ? threatened : null,
@@ -247,6 +250,8 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         out IReadOnlyList<string> options)
     {
         options = [];
+        if (TacticalCombat.IsHallButler(actor))
+            return ChooseButlerAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
         if (TacticalCombat.IsHallPlateau(actor))
             return ChoosePlateauAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
         if (TacticalCombat.IsHallSentinel(actor))
@@ -336,6 +341,26 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var plan = ChooseOffensiveCenter(combat, actor, prey, TacticalBasicAttack.Descriptor);
         if (plan is not null) options = [.. options, TacticalBasicAttack.Descriptor.DisplayName];
         return plan;
+    }
+
+    private static EnemySkillPlan? ChooseButlerAction(TacticalCombat combat, Combatant actor, Combatant prey,
+        out IReadOnlyList<string> options)
+    {
+        var candidates = actor.Skills.Where(skill => actor.Mana >= skill.ManaCost && CanUseSkillUnderLaws(combat, actor, skill)
+            && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)
+            && (skill.Key != TacticalCombat.ButlerCall || combat.OpenEnemySlots > 0))
+            .Select(skill =>
+            {
+                var target = skill.Key == TacticalCombat.ButlerTea
+                    ? combat.Enemies.Where(ally => !ally.IsDefeated && ally.CurrentVitality * 4 <= ally.MaxVitality * 3)
+                        .OrderBy(ally => (decimal)ally.CurrentVitality / ally.MaxVitality).FirstOrDefault() ?? prey
+                    : actor;
+                return BuildPlan(combat, actor, skill, target);
+            }).OfType<EnemySkillPlan>().ToArray();
+        options = candidates.Select(plan => plan.Skill.DisplayName).ToArray();
+        // No authored action or target priority: rotate the legal techniques.
+        return candidates.Length == 0 ? null
+            : candidates[(Math.Max(1, combat.ActivationCounts.GetValueOrDefault(actor.Id.Value)) - 1) % candidates.Length];
     }
 
     private static EnemySkillPlan? ChooseWatcherAction(TacticalCombat combat, Combatant actor, Combatant prey,

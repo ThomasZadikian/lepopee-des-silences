@@ -44,6 +44,7 @@ public sealed partial class TacticalCombat
         skillKey == TrainingBossRotation ||
         skillKey is FlurrySkillKey or FrenzySkillKey or WatcherInquisition or WatcherWard or WatcherLantern or WatcherSight or WatcherVigil
             or PlateauStep or PlateauRevers or PlateauRenverse or PlateauGrandService
+            or ButlerBow or ButlerFearBow or ButlerCall or ButlerTea
         || IsSentinelActionCooldown(skillKey) || MinaCombatKit.IsFullOwnerTurnCooldown(skillKey)
         || ManeTalents.IsFullOwnerTurnCooldown(skillKey) || ThomasTalents.IsSkill(skillKey);
 

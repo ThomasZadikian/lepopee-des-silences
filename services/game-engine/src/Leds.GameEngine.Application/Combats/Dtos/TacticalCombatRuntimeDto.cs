@@ -224,6 +224,8 @@ public sealed record TacticalCombatRuntimeDto(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
         if (ThomasTalents.HasNeutralTechniques(actor)) dto = dto with { EmotionalRegister = "neutral" };
+        if (skill.Key == TacticalCombat.ButlerCall && combat.OpenEnemySlots == 0)
+            return dto with { LegalTargetIds = [], UnavailableReason = "Aucune place libre pour un renfort." };
         if (actor.IsDefeated || combat.Status != CombatStatus.Active
             || (combat.ActiveCombatantId == actor.Id.Value && combat.TurnStateOf(actor.Id.Value).HasActed)
             || combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)

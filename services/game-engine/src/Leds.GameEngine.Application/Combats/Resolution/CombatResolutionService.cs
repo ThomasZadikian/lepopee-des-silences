@@ -1,4 +1,7 @@
-﻿using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Players.Ports;
@@ -26,19 +29,21 @@ public sealed class CombatResolutionService : ICombatResolutionService
     private readonly IPlayerProfileGateway _playerProfileGateway;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<CombatResolutionService> _logger;
+    private readonly ICatalogContentGateway? _catalog;
 
     public CombatResolutionService(
         RewardOfferFactory rewardOfferFactory,
         GroundLootBuilder groundLootBuilder,
         IPlayerProfileGateway playerProfileGateway,
         IOutboxWriter outboxWriter,
-        ILogger<CombatResolutionService> logger)
+        ILogger<CombatResolutionService> logger, ICatalogContentGateway? catalog = null)
     {
         _rewardOfferFactory = rewardOfferFactory;
         _groundLootBuilder = groundLootBuilder;
         _playerProfileGateway = playerProfileGateway;
         _outboxWriter = outboxWriter;
         _logger = logger;
+        _catalog = catalog;
     }
 
     public async Task<RewardOffer?> ApplyOutcomeAsync(
@@ -78,6 +83,8 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
+                if (run.Mode == RunMode.Normal && combat.Enemies.Any(TacticalCombat.IsHallButler))
+                    await GrantHallButlerLootAsync(run, cancellationToken);
                 if (run.Mode != RunMode.DeveloperSandbox)
                 {
                     await AwardCombatEclatsAsync(run, rewardOffer, cancellationToken);
@@ -98,6 +105,22 @@ public sealed class CombatResolutionService : ICombatResolutionService
             default:
                 return null;
         }
+    }
+
+    private async Task GrantHallButlerLootAsync(Run run, CancellationToken ct)
+    {
+        if (_catalog is null) throw new InvalidOperationException("Catalog is required for Hall rewards.");
+        var shards = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceForgeShardKey, ct);
+        var tea = await _catalog.GetItemDefinitionByKeyAsync(TacticalCombat.ButlerTeaItem, ct);
+        if (!shards.IsSuccess || !tea.IsSuccess)
+            throw new InvalidOperationException("The Majordome’s authored rewards are missing from Catalog.");
+        var origin = new RunItemOrigin(RunItemOriginKind.Combat, run.CurrentRoom.CatalogBinding?.DisplayName,
+            "Le Majordome");
+        // Grant each crystal independently, so a partially full stack can still collect one.
+        run.DropCombatLootOnGround(
+            [CatalogRunItemMapper.Create(shards.Value, 1), CatalogRunItemMapper.Create(shards.Value, 1),
+                CatalogRunItemMapper.Create(tea.Value, 1)],
+            origin);
     }
 
     private async Task<RewardOffer> CreateRewardOfferAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)

@@ -147,7 +147,7 @@ public sealed partial class TacticalCombat
     {
         var id = combatant.Id.Value;
         var origin = PositionOf(id);
-        if (rank == origin.Rank) return null;
+        if (rank == origin.Rank || (rank != SideBattleRank.Back && ButlerIsRankLocked(combatant))) return null;
         _positions[id] = origin with { Rank = rank };
         if (origin.Rank == SideBattleRank.Front && IsTrainingBoss(combatant))
             ResetTrainingBossOpening(combatant);

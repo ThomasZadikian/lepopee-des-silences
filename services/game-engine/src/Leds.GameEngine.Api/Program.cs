@@ -23,7 +23,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
 var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
-foreach (var builtIn in new[] { HallWatcherProfile.Create(),
+foreach (var builtIn in new[] { HallWatcherProfile.Create(), HallButlerProfile.Create(),
     DeveloperPlateauTraining.CampaignProfile(), DeveloperSentinelTraining.CampaignProfile() })
 {
     if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey, builtIn.EnemyKey, StringComparison.OrdinalIgnoreCase)))

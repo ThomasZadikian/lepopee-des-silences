@@ -177,18 +177,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const shiftX = before ? (before.x - pos.x) * settle : 0;
       const shiftZ = before ? (before.z - pos.z) * settle : 0;
       const entry = opening !== null && fighter.hp
-        ? entrancePose(fighter.side, fighter.slot ?? index, opening) : undefined;
+        ? entrancePose(fighter.side, fighter.slot ?? index, opening, fighter.figure) : undefined;
       const retired = isRetiredEnemy(fighters, fighter);
       rig.root.visible = rig.shadow.visible = !retired;
       rig.root.scale.setScalar(pos.scale);
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
-        .26 * fall + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ);
+        .26 * fall + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
       rig.root.rotation.y = (fighter.side === 'ally' ? -.06 : .04) + (isAttacking ? offsets.rotation : 0);
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
-      rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ);
+      rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ + (entry?.z ?? 0));
       const isInterposed = fighter.id === interpose?.id;
       const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.riposteChain || active?.action.flurryChain)
         && (progress < 1 || keepsMotionPose(active?.action));

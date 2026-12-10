@@ -308,7 +308,9 @@ public sealed class RunItem
         or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
         or RunItemEffectType.HealPercentAndSilence or RunItemEffectType.HealPercentAndEvasion;
 
-    public string BattleTargetingType => EffectType == RunItemEffectType.RevivePercent
+    public bool IsButlerTea => DefinitionKey == Combats.Tactical.TacticalCombat.ButlerTeaItem;
+
+    public string BattleTargetingType => IsButlerTea ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
         : "SingleAlly";
 

@@ -36,6 +36,8 @@ const tracery = {
   'spin-last': { color: '#ffe2ff', paths: ['M-24 2C-16-18 21-16 23-5S-11 17-17 9l-7-7', 'M-17 19Q2 20 18 7'] },
   quake: { color: '#d89bff', paths: [] },
   'back-jump': { color: '#d89bff', paths: [] },
+  'butler-bow': { color: '#e9bea2', paths: ['M-20 1Q0-13 20 1M-15 9Q0 16 15 9', 'M-14-10l2 5m26-5-2 5'] },
+  'butler-tea': { color: '#f5cb92', paths: ['M-13 1h20l-3 10H-9Z M7 2q10-2 7 3q-1 3-8 3 M-17 14h30', 'M-7-3q4-3 1-7m7 7q4-3 1-9'] },
   summon: { color: '#e5afff', paths: ['M-21 7 0-19 21 7 0 17Z', 'M-12 5 0-10 12 5 0 12Z'] },
   generic: { color: '#ffe6bd', paths: ['M0-16v8m0 16v8m-16-16h8m16 0h8', 'M0-7 6 0 0 7l-6-7Z'] },
 } satisfies Record<CombatMotion, { color: string; paths: string[] }>;

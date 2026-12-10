@@ -20,4 +20,5 @@ public sealed record CombatEncounterDraftContext(
     string? RoomKey = null,
     string? InfiniteWayEncounterSeed = null,
     int HeroLevel = 1,
-    int CompletedRooms = 0);
+    int CompletedRooms = 0,
+    bool IsHallButlerEncounter = false);

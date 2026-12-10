@@ -88,10 +88,10 @@ public sealed class UseTacticalItemCommandHandler
 
         var item = run.RunItems.FirstOrDefault(i => i.Id.Value == request.ItemId)
             ?? throw new NotFoundException("Run item", request.ItemId);
-        if (!item.CanConsumeInCombat)
+        if (!item.CanConsumeInCombat || (item.IsButlerTea && item.IsOnGround))
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
-        var requestedTarget = request.TargetCombatantId;
+        var requestedTarget = item.IsButlerTea ? actor.Id.Value : request.TargetCombatantId;
         var shape = ParseShape(item.TacticalAreaShape);
 
         if (item.EffectType == RunItemEffectType.RevivePercent)

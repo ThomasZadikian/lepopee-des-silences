@@ -68,7 +68,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         var logEntries = new List<CombatLogEntryDto>();
         var watcherEvents = new List<TacticalCombatEventDto>();
-        var possibleRiposte = combat is TacticalCombat guarded && ResolveEffectType(skill) == "Damage"
+        var possibleRiposte = combat is TacticalCombat guarded && (ResolveEffectType(skill) == "Damage" || skill.Key is TacticalCombat.ButlerFearBow or TacticalCombat.ButlerTea)
             && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy
                 && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count) && TacticalCombat.IsCounterGuardMelee(skill))
                 || guarded.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
@@ -108,6 +108,26 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 break;
             case "SentinelPrepareSeal" when combat is TacticalCombat sentinelBattle:
                 ResolveSentinelPreparation(sentinelBattle, actor, skill, targets, logEntries);
+                break;
+            case "ButlerBow" when combat is TacticalCombat butlerBattle:
+                ResolveButlerBow(butlerBattle, actor, skill, logEntries);
+                if (skill.Key == TacticalCombat.ButlerFearBow)
+                    ResolveDamage(butlerBattle, actor, skill, butlerBattle.Allies.Where(unit => !unit.IsDefeated).ToArray(),
+                        logEntries, allyRedirects, allowCounterGuard: false, out _, delayedReactions: delayed, talentEvents: watcherEvents);
+                break;
+            case "ButlerCall" when combat is TacticalCombat summonBattle:
+                ResolveButlerCall(summonBattle, actor, skill, logEntries, watcherEvents);
+                break;
+            case "ButlerTea" when combat is TacticalCombat teaBattle:
+                var guest = targets.Single();
+                if (guest.Side == actor.Side)
+                    ResolveButlerTea(teaBattle, actor, skill, guest, logEntries);
+                else
+                {
+                    var hits = ResolveDamage(teaBattle, actor, skill, targets, logEntries, allyRedirects,
+                        allowCounterGuard: false, out _, delayedReactions: delayed, talentEvents: watcherEvents);
+                    if (hits.Contains(guest.Id.Value)) teaBattle.ApplyButlerTeaExposure(guest, actor);
+                }
                 break;
             case "WatcherWard" or "WatcherVigil" or "WatcherSight" when combat is TacticalCombat watcherBattle:
                 ResolveWatcherUtility(watcherBattle, actor, skill, targets, logEntries, watcherEvents);
@@ -869,7 +889,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
-                * (target == miniatureOwner ? .75m : 1m));
+                * (target == miniatureOwner ? .75m : 1m)
+                * (battle?.ButlerDamageMultiplier(actor, target) ?? 1m));
             if (goldShielded && incoming > 0 && battle is not null)
             {
                 MinaCombatKit.Consume(target, MinaCombatKit.GoldGuard);
@@ -1294,6 +1315,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * LeapingStrikeDamageMultiplier(combat, actor, skill, target)
             * FrenzyOutgoingDamageMultiplier(combat, actor) * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
             * TacticalCombat.WatcherIncomingMultiplier(target)
+            * combat.ButlerDamageMultiplier(actor, target)
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)

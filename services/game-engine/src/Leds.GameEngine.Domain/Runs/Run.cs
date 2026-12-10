@@ -1769,13 +1769,13 @@ public sealed class Run
     }
 
     /// <summary>Add encounter loot to the room and collect it while inventory capacity allows.</summary>
-    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items)
+    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items, RunItemOrigin? origin = null)
     {
         EnsureActive();
 
         foreach (var item in items)
         {
-            item.RecordOrigin(new RunItemOrigin(RunItemOriginKind.GroundLoot, CurrentRoom.CatalogBinding?.DisplayName));
+            item.RecordOrigin(origin ?? new RunItemOrigin(RunItemOriginKind.GroundLoot, CurrentRoom.CatalogBinding?.DisplayName));
             item.PlaceOnGround(CurrentRoom.Id.Value);
             _runItems.Add(item);
             TryCollectGroundItem(item);
@@ -2783,6 +2783,18 @@ public sealed class Run
         if (item.EffectType == RunItemEffectType.RevivePercent)
             throw new DomainException(
                 $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
+
+        if (item.IsButlerTea)
+        {
+            if (HasPendingRewardOffer) throw new DomainException("Choisis d’abord ta récompense de combat.");
+            if (item.IsOnGround) throw new DomainException("Ramasse cet objet avant de l’utiliser.");
+            item.ConsumeOne();
+            if (PlayerState.CurrentVitality > 0)
+                ApplyItemEffectToPlayerState(item, item.EffectAmount);
+            foreach (var member in (PlayerSnapshot?.Characters ?? []).Skip(1).Where(member => member.CurrentVitality > 0))
+                ApplyItemEffectToCompanion(member, item.EffectType, item.EffectAmount);
+            return (item.EffectType, item.EffectAmount, item.Quantity == 0);
+        }
 
         RunCharacterSnapshot? companion = null;
         if (targetCharacterId is { } characterId)

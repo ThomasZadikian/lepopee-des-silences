@@ -228,13 +228,24 @@ public sealed class CatalogIntegrityValidatorTests
 
         var residents = await context.EnemyDefinitions.AsNoTracking().Include(enemy => enemy.StatBlock)
             .OrderBy(enemy => enemy.Key).ToArrayAsync();
-        residents.Select(enemy => enemy.Key).Should().Equal("canon.enemy.porteur-plateau",
+        residents.Select(enemy => enemy.Key).Should().Equal("canon.enemy.majordome", "canon.enemy.porteur-plateau",
             "canon.enemy.sentinelle-seuil", "canon.enemy.veilleur-tapis");
-        residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(75, 105, 90);
+        residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(145, 75, 105, 90);
+        residents[0].Rarity.Should().Be("Rare");
+        residents[0].StatBlock!.StartingGuard.Should().Be(10);
         residents.Should().OnlyContain(enemy => enemy.BoundRoomKeysJson == "[\"room.halldentree\"]");
-        (await context.SkillDefinitions.CountAsync()).Should().Be(16);
+        (await context.SkillDefinitions.CountAsync()).Should().Be(20);
+        var fear = await context.SkillDefinitions.SingleAsync(skill => skill.Key == "skill.hall.butler.bow-fear");
+        fear.EmotionalRegister.Should().Be("Effroi");
+        fear.BasePower.Should().Be(16);
         var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
-        items.Should().HaveCount(66);
+        items.Should().HaveCount(67);
+        var tea = items.Single(item => item.Key == "item.hall.butler-tea");
+        tea.EffectRunType.Should().Be("HealAndManaRestorePercent");
+        tea.EffectValue.Should().Be(35);
+        tea.IsUsableInCombat.Should().BeTrue();
+        tea.IsUsableOutsideCombat.Should().BeTrue();
+        tea.Lifecycle.Should().Be("RuntimeRunOnly");
         items.Where(item => item.FlavorTag == "HallStarter").Should().HaveCount(65)
             .And.OnlyContain(item => item.Status == "Active" && item.Lifecycle == "RuntimeRunOnly"
                 && item.MaxStack == 1 && item.UsageMode == "Equip");

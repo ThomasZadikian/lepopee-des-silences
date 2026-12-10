@@ -513,6 +513,7 @@ public sealed class CombatFactory : ICombatFactory
                             ? (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero)
                             : enemy.Mana,
                         talentLoadout: build?.Talents,
+                        startingEvasion: build?.StartingEvasion ?? 0,
                         roomStatBonusPercent: checked(2 * Math.Max(0, draft.CompletedRooms)))
                 };
             })

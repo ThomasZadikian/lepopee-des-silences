@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Domain.Common;
@@ -56,6 +57,8 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
             return ComposeInfiniteWay(context, roll);
 
+        context = context with { AvailableEnemies = context.AvailableEnemies
+            .Where(enemy => enemy.Key != TacticalCombat.ButlerKey).ToArray() };
         if (context.RiskLevel < 1 || context.RiskLevel > 5)
         {
             throw new DomainException($"Invalid risk level: {context.RiskLevel}. Risk level must be between 1 and 5.");
@@ -113,6 +116,12 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         // Exact Bestiaire bindings take precedence over a coarse scaffold (e.g. Memory
         // shared by several different rooms). Only enemies WITHOUT links can be fallback.
         var residents = regular.Where(enemy => IsPreciselyBoundToRoom(enemy, context.RoomKey)).ToArray();
+        if (context.IsHallButlerEncounter && residents.FirstOrDefault(e => e.Key == TacticalCombat.ButlerKey
+                && e.Tags.Contains("hall-campaign", StringComparer.OrdinalIgnoreCase)) is { } butler
+            && residents.FirstOrDefault(e => e.Key == TacticalCombat.PlateauDefinition) is { } server)
+            return new EncounterCompositionResult(0, 3, [butler, server, server], null);
+
+        residents = residents.Where(e => e.Key != TacticalCombat.ButlerKey).ToArray();
         // A rebuilt Hall must not randomly reintroduce obsolete enemies from a
         // pre-reconstruction database. Nothing outside its authored pool is deleted.
         if (string.Equals(context.RoomKey, "room.halldentree", StringComparison.OrdinalIgnoreCase)

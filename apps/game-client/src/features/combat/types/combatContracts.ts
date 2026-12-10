@@ -169,7 +169,7 @@ export type CombatUsableItemDto = {
   legalTargetIds?: string[] | null;
   targetPreviews?: TacticalTargetPreviewDto[] | null;
   unavailableReason?: string | null;
-  targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies';
+  targetingType: 'Self' | 'SingleAlly' | 'DefeatedAlly' | 'SingleEnemy' | 'AllEnemies' | 'AllAllies';
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';
 };
 
@@ -330,7 +330,7 @@ export type TacticalImpactDto = {
  */
 /** Presentation only; the engine's declared attack profile never changes the damage rules. */
 export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'greatsword'
-  | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic' | 'spin' | 'spin-hit' | 'spin-last' | 'quake' | 'back-jump' | 'summon';
+  | 'flurry' | 'bow' | 'crossbow' | 'staff' | 'hammer' | 'grimoire' | 'guard' | 'riposte' | 'leap' | 'magic' | 'generic' | 'spin' | 'spin-hit' | 'spin-last' | 'quake' | 'back-jump' | 'summon' | 'butler-bow' | 'butler-tea';
 
 export type MinaDetonationDto = { targetId: string; kind: 'primary' | 'spread' | 'miniature' };
 

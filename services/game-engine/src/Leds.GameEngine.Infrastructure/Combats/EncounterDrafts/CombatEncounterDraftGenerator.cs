@@ -85,11 +85,16 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
             PalaceRoomState: context.PalaceRoomState,
             RoomClimate: context.RoomClimate,
             RoomKey: context.RoomKey,
-            InfiniteWayRoll: infiniteWayRoll);
+            InfiniteWayRoll: infiniteWayRoll, IsHallButlerEncounter: context.IsHallButlerEncounter);
 
         var compositionResult = _compositionPolicy.Compose(compositionContext);
 
         var selected = compositionResult.SelectedEnemies;
+        var butlerBuild = infiniteWayRoll is not null
+            && selected.FirstOrDefault() is { Key: TacticalCombat.ButlerKey } butler
+                ? _campaignProfiles?.Select(butler.Key, butler.SkillKeys, encounterRisk, infiniteWayRoll.Seed,
+                    context.RunId, context.NodeId, 0, context.HeroLevel)
+                : null;
         var roomRarities = infiniteWayRoll is null ? null
             : CampaignRoomRarity.Assign(infiniteWayRoll.Seed, context.RunId, context.RoomId, selected.Count);
 
@@ -139,9 +144,10 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                         e.Tags.Contains("hall-campaign", StringComparer.OrdinalIgnoreCase),
                     _ => true,
                 };
-                var build = infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
+                var build = index == 0 && butlerBuild is not null ? butlerBuild
+                    : infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
                     e.Key, e.SkillKeys, encounterRisk, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
-                    context.HeroLevel);
+                    context.HeroLevel, butlerBuild is null ? null : butlerBuild.Talents.Progression.Level - 2);
                 var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;
                 var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
 
@@ -163,7 +169,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     MagicDefense: ScaleStat(e.MagicDefense, statMultiplier),
                     Mana: e.Mana,
                     Movement: e.Movement,
-                    Rarity: roomRarities?[index] ?? e.Rarity,
+                    Rarity: e.Key == TacticalCombat.ButlerKey ? "Rare" : butlerBuild is not null ? "Common" : roomRarities?[index] ?? e.Rarity,
                     EmotionalRegister: EmotionalTypeCode.NormalizeRequired(
                         e.Registre,
                         $"Enemy '{e.Key}' Registre"),

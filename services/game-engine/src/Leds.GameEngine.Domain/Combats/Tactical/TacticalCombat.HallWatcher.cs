@@ -61,7 +61,7 @@ public sealed partial class TacticalCombat
             // Keep the true stack magnitude even beyond the game's ordinary five-stack visual cap.
             var combined = previous.Magnitude + amount;
             target.ReplaceStatusEffect(CombatStatusEffect.Create(key, name, StatusEffectKind.StatModifier,
-                clock, turns * CombatTime.TicksPerTurn + 1, combined, isPermanent: turns == 0,
+                clock, turns * CombatTime.TicksPerTurn + 1, combined, stat: stat, isMagnitudePercentOfBaseStat: asPercent, isPermanent: turns == 0,
                 sourceCombatantId: source.Id.Value, sourceActionName: action ?? name, sourceCasterName: source.DisplayName));
         }
         else

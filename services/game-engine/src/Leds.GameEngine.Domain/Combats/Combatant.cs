@@ -480,7 +480,8 @@ public sealed class Combatant
         string? rarity = null,
         CombatTalentProgression talents = default,
         EnemyTalentLoadout? talentLoadout = null,
-        int roomStatBonusPercent = 0)
+        int roomStatBonusPercent = 0,
+        int startingEvasion = 0)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -525,8 +526,13 @@ public sealed class Combatant
             rarity: rarity);
         if (talentLoadout is not null)
             enemy.RestoreEnemyTalents(talentLoadout);
-        enemy.ApplyStartingStatBonus((talentLoadout?.Progression ?? talents).StatBonusPercent
-            + enemy.RarityStatBonusPercent + roomStatBonusPercent);
+        var statBonus = (talentLoadout?.Progression ?? talents).StatBonusPercent
+            + enemy.RarityStatBonusPercent + roomStatBonusPercent;
+        enemy.ApplyStartingStatBonus(statBonus);
+        if (startingEvasion > 0)
+            enemy.ApplyStatusEffect(CombatStatusEffect.Create(EquipmentEvasionKey, "Esquive", StatusEffectKind.StatModifier,
+                0, 1, (int)Math.Round(startingEvasion * (100m + statBonus) / 100m, MidpointRounding.AwayFromZero),
+                stat: CombatStat.Evasion, isPermanent: true));
         return enemy;
     }
 
@@ -958,7 +964,7 @@ public sealed class Combatant
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
     public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
-        Func<CombatStatusEffect, int, int>? moveDamage = null)
+        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -974,7 +980,7 @@ public sealed class Combatant
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
-                        var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier);
+                        var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier * (outgoingDamageMultiplier?.Invoke(effect) ?? 1m));
                         if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
                         var before = CurrentVitality;
                         var guardBefore = Guard;

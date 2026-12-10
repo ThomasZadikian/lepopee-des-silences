@@ -811,6 +811,7 @@ onBeforeUnmount(() => {
             'pose-active': livePose?.actor === fighter.id && !livePose?.standProud && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: live.entranceStartedAt.value !== null && fighter.hp }]"
+          :data-butler="fighter.figure === 'majordome' || undefined"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
@@ -1321,6 +1322,14 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   animation: formation-steps var(--entry-duration) ease-in-out var(--entry-delay) both;
 }
 .side-battle:not(.still) .silhouette.arriving .joint-rear { animation-direction:reverse; }
+.side-battle:not(.still) .silhouette.arriving[data-butler] { animation-name: butler-arrival; }
+@keyframes butler-arrival {
+  0% { translate:clamp(90px,10vw,180px) -10px; }
+  32% { translate:35px -3px; rotate:-5deg; }
+  55% { translate:13px 10px; rotate:14deg; }
+  75% { translate:-8px 4px; rotate:7deg; }
+  100% { translate:0 0; rotate:0deg; }
+}
 @keyframes formation-arrival {
   from { translate:calc(var(--direction) * clamp(-180px,-10vw,-90px)) 0; rotate:calc(var(--direction) * -4deg); }
   to { translate:0 0; rotate:0deg; }

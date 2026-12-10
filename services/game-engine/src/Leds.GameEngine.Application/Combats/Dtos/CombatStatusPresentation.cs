@@ -67,6 +67,9 @@ internal sealed record CombatStatusPresentation(
             TacticalCombat.WatcherSacrifice => new([Percent("Dégâts subis", effect.Magnitude)],
                 "Si le Veilleur est mis K.-O. sous cet effet, ses alliés subissent 15 % de dégâts en moins jusqu’à la fin du combat.", debuff),
             TacticalCombat.WatcherGrace => new([Percent("Dégâts subis", -effect.Magnitude)], Polarity: buff),
+            "hall.butler.inspired" => new([Percent("Dégâts infligés", effect.Magnitude)], Polarity: buff),
+            "hall.butler.loss" or "hall.butler.tea-exposure" =>
+                new([Percent("Dégâts subis", effect.Magnitude)], Polarity: debuff),
             TacticalCombat.WatcherFury or TacticalCombat.TrainingBossRally =>
                 new([Percent("Dégâts infligés par les techniques", effect.Magnitude)], Polarity: buff),
             TacticalCombat.WatcherProtected => new(Detail:

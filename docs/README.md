@@ -23,6 +23,7 @@
 | [090 · Le Veilleur](sfd/090-veilleur-du-hall.md) | Profil du Veilleur, branches, escorte et activation Catalog. |
 | [100 · Adversaires du Hall et atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : campagne, essais locaux et talents. |
 | [110 · Talents en traversée](sfd/110-talents-en-traversee.md) | Équipe de départ du Hall, talents du Porteur, de Mina et de Mané, sélection et reprise. |
+| [120 · Le Majordome](sfd/120-majordome-du-hall.md) | Rencontre rare du Hall, talents, renforts et butin. |
 
 ## Références techniques et de design
 

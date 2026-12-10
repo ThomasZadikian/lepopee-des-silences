@@ -34,6 +34,19 @@ internal static class CatalogHallResidentsBootstrap
                 new("skill.hall.sentinel.gate", "Dernière Porte", "Annonce deux rangs, frappés au prochain tour.",
                     0, 24, 4, "Support", Effect: "SentinelPrepareSeal", Category: "Magic", Ultimate: true),
             ]),
+        new("canon.enemy.majordome", "Le Majordome",
+            "Un majordome en haut-de-forme qui galvanise et appelle les serveurs du Hall.", "Support", "Deni",
+            145, 19, 17, 16, 19, 9, 5, 125, 10,
+            [
+                new("skill.hall.butler.bow", "Révérence", "Rend 5 % des PV max au groupe et augmente ses dégâts de 15 % pendant 3 tours.",
+                    0, 15, 4, "Support", "Self", "ButlerBow", Category: "Magic"),
+                new("skill.hall.butler.bow-fear", "Révérence", "Rend 5 % des PV max au groupe, augmente ses dégâts de 15 % pendant 3 tours et frappe tous les héros. Puissance : 16.",
+                    16, 15, 4, "Damage", "Self", "ButlerBow", Category: "Magic", Register: "Effroi"),
+                new("skill.hall.butler.call", "Appel du Hall", "Invoque jusqu’à deux Porteurs de Plateau communs, dans les places libres.",
+                    0, 0, 4, "Support", "Self", "ButlerCall", Category: "Magic"),
+                new("skill.hall.butler.tea", "Un peu de thé ?", "Soigne un allié de 25 % de ses PV max et lui donne +10 % d’attaque, ou frappe un héros et lui fait subir +10 % de dégâts. Bonus et malus : 3 tours.",
+                    25, 25, 5, "Support", "AllyOrEnemy", "ButlerTea", Category: "Magic"),
+            ]),
     ];
 
     public static async Task ApplyAsync(CatalogDbContext context, CancellationToken ct)
@@ -67,7 +80,7 @@ internal static class CatalogHallResidentsBootstrap
                 skill.TacticalRange = technique.Range;
                 skill.TacticalAreaShape = technique.Shape;
                 skill.IsUltimate = technique.Ultimate;
-                skill.EmotionalRegister = resident.Register;
+                skill.EmotionalRegister = technique.Register ?? resident.Register;
                 skill.UpdatedAtUtc = now;
             }
 
@@ -86,7 +99,7 @@ internal static class CatalogHallResidentsBootstrap
             enemy.Status = "Active";
             enemy.Archetype = enemy.Role = resident.Archetype;
             enemy.Family = null;
-            enemy.Rank = enemy.Rarity = "Common";
+            enemy.Rank = enemy.Rarity = resident.Key == "canon.enemy.majordome" ? "Rare" : "Common";
             enemy.IsBoss = enemy.IsElite = false;
             enemy.Registre = resident.Register;
             enemy.TagsJson = JsonSerializer.Serialize(new[] { "hall", ResidentTag });
@@ -121,5 +134,5 @@ internal static class CatalogHallResidentsBootstrap
 
     private sealed record Technique(string Key, string Name, string Description, int Power, int Mana, int Cooldown,
         string Kind = "Damage", string Target = "SingleEnemy", string Effect = "Damage", string Category = "Physical",
-        int Range = 4, string Shape = "Single", bool Ultimate = false);
+        int Range = 4, string Shape = "Single", bool Ultimate = false, string? Register = null);
 }

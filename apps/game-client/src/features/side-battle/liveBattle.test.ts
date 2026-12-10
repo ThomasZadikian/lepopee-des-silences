@@ -96,6 +96,18 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(api).toHaveBeenCalledWith('run', 'action.basic.attack', 'e1', false, 'ally1');
   });
 
+  it('offers the Butler’s tea as one action for every living ally without a target prompt', () => {
+    const snapshot = state();
+    snapshot.usableBattleItems = [{
+      ...potion, itemId: 'tea', definitionKey: 'item.hall.butler-tea', displayName: 'Reste de thé',
+      effectType: 'HealAndManaRestorePercent', effectAmount: 35, targetingType: 'AllAllies',
+      tacticalAreaShape: 'Map', legalTargetIds: ['ally1'],
+    }];
+    const tea = liveCommands(snapshot).find(command => command.key === 'item:tea');
+    expect(tea).toMatchObject({ needsTarget: false, disabled: false, targetIds: ['ally1'] });
+    expect(tea?.description).toContain('35 % des PV et du mana max de chaque allié vivant');
+  });
+
   it('describes native magical Attaque with its server-provided damage channel', () => {
     const snapshot = state();
     snapshot.allies[0]!.basicAttack = { damage: 31, category: 'Magic', legalTargetIds: ['e1'] };

@@ -63,7 +63,7 @@ public static class DeveloperPlateauTraining
 
     public static bool IsBranch(string? branch) => branch is not null && Branches.ContainsKey(branch);
 
-    public static Combatant Create(int level, string? branch, string rarity, string displayName = "Porteur de Plateau")
+    public static Combatant Create(int level, string? branch, string rarity, string displayName = "Porteur de Plateau", int roomStatBonusPercent = 0)
     {
         if (level is < 1 or > 7) throw new ArgumentOutOfRangeException(nameof(level));
         if (level > 1 && !IsBranch(branch)) throw new ArgumentException("Branche du Porteur de Plateau invalide.", nameof(branch));
@@ -89,7 +89,8 @@ public static class DeveloperPlateauTraining
         return Combatant.CreateEnemy(TacticalCombat.PlateauDefinition, displayName, "Skirmisher", BaseVitality,
             skills: skills, attackPower: 16, defense: 9, speed: 15, focus: 6, magicAttack: 7, magicDefense: 8,
             startingGuard: 0, mana: 48, naturalEmotionalType: EmotionalType.Rupture, rarity: rarity,
-            talentLoadout: new EnemyTalentLoadout(5, rank, final, selected.Name, SideBattleRank.Middle, talents));
+            talentLoadout: new EnemyTalentLoadout(5, rank, final, selected.Name, SideBattleRank.Middle, talents),
+            roomStatBonusPercent: roomStatBonusPercent);
     }
 
     private static CombatantSkill Service() => Strike(TacticalCombat.PlateauService, "Service rapide", 16, 8, 0);

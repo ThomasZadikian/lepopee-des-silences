@@ -1,0 +1,21 @@
+# SFD 120 · Le Majordome du Hall
+
+Chaque traversée normale du Hall du Palais réserve une des cinq profondeurs de combat au Majordome. Le tirage dépend de la run et du Hall visité, pas du nœud choisi : tous les chemins rencontrent le Majordome exactement une fois s’ils atteignent la sortie. Les autres combats conservent leur tirage ordinaire. Le Majordome est **Rare**, pas un boss ; ses deux Porteurs de Plateau initiaux sont communs, au niveau du Majordome moins 2 (minimum 1).
+
+## Profil et techniques
+
+Déni, rang Arrière. Statistiques avant progression : 145 PV, 19/17 en attaque/défense physiques, 16/19 en magiques, 9 vitesse, 10 garde, 125 mana, 5 focus, 5 esquive. Les bonus normaux de rareté, de talents et de salles s’appliquent.
+
+| Niveau | Déblocage |
+| --- | --- |
+| 1 | **Révérence** : chaque allié vivant, Majordome compris, récupère 5 % de ses PV max et inflige +15 % de dégâts pendant 3 tours. 15 mana, recharge 4 tours. |
+| 2 | Révérence ajoute un impact magique d’Effroi de puissance 16 sur chaque héros. |
+| 3 | Chaque autre allié vivant retire 15 points au modificateur de dégâts subis du Majordome. Chaque mort alliée lui ajoute 5 points jusqu’à la fin du combat ; une mort sous Révérence lui donne aussi +5 % à ses attaques physique et magique. Les effets de mort se cumulent. |
+| 4 | **Appel du Hall** : remplit jusqu’à deux places libres, sans dépasser trois ennemis vivants. Les renforts sont des Porteurs de Plateau communs, niveau du Majordome moins 1 (minimum 1). 0 mana, recharge 4 tours. |
+| 5 | Le Majordome reste à l’Arrière tant qu’un autre allié vit. S’il a avancé alors qu’il était seul, un renfort le fait revenir à l’Arrière. |
+| 6 | **Un peu de thé ?** : un allié récupère 25 % de ses PV max et gagne +10 % d’attaque physique et magique, ou un héros subit une frappe magique de Déni de puissance 25 puis +10 % aux dégâts subis si le coup réussit. Les modificateurs durent 3 tours. 25 mana, recharge 5 tours. |
+| 7 | **Bienvenue**, passif : les héros infligent +15 % de dégâts et en subissent +25 % jusqu’à la fin du combat. |
+
+La victoire donne deux **Éclats de forge du Palais** et un **Reste de thé**. Les objets sont ramassés automatiquement si la besace le permet, sinon restent au sol. En combat ou hors combat, une tasse rend 35 % des PV max et du mana max à chacun des alliés vivants. Elle ne ranime pas, se cumule en besace (20 maximum par pile) et ne se transmet pas à la traversée suivante.
+
+La silhouette (costume, monocle, haut-de-forme et bâton) est générée en relief Three.js ou en SVG. L’entrée ajoute une révérence pendant le déplacement ; les techniques ont leurs propres gestes.

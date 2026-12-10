@@ -243,6 +243,7 @@ public sealed partial class TacticalCombat : ICombatContext
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
         CleanTrainingBossEffects(defeated);
+        OnButlerEscortDefeated(defeated);
         OnWatcherDefeated(defeated);
         defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
         defeated.RemoveStatusEffect(SteadfastGuardKey);
@@ -415,8 +416,10 @@ public sealed partial class TacticalCombat : ICombatContext
         var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
         var watcherPeriodicTransfers = new List<ActivationTicks>();
         var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant)
-            * WatcherIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
-            WatcherProtector(combatant) is not null ? SharePeriodicDamage : null);
+            * WatcherIncomingMultiplier(combatant) * ButlerIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
+            WatcherProtector(combatant) is not null ? SharePeriodicDamage : null,
+            status => status.FirstStackSourceId is { } sourceId && AllCombatants.FirstOrDefault(unit => unit.Id.Value == sourceId) is { } source
+                ? ButlerOutgoingMultiplier(source) : 1m);
 
         int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
         {
@@ -669,6 +672,8 @@ public sealed partial class TacticalCombat : ICombatContext
             throw new DomainException("A defeated combatant cannot change rank.");
         if (MinaCombatKit.BlocksRankMovement(combatant))
             throw new DomainException("Une unité immobilisée ne peut pas changer de rang.");
+        if (ButlerIsRankLocked(combatant) && rank != SideBattleRank.Back)
+            throw new DomainException("Le Majordome reste à l’Arrière tant que ses alliés sont debout.");
         var origin = PositionOf(id);
         if (rank == origin.Rank)
             throw new DomainException("This combatant already occupies this rank.");

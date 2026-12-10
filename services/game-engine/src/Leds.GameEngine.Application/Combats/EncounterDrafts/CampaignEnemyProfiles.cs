@@ -43,7 +43,7 @@ public sealed class CampaignEnemyProfiles
     }
 
     public CampaignEnemyBuild? Select(string key, IReadOnlyCollection<string> catalogSkills,
-        int risk, string seed, Guid runId, Guid nodeId, int slot, int? heroLevel = null)
+        int risk, string seed, Guid runId, Guid nodeId, int slot, int? heroLevel = null, int? fixedLevel = null)
     {
         if (!_profiles.TryGetValue(key, out var profile)) return null;
 
@@ -63,7 +63,8 @@ public sealed class CampaignEnemyProfiles
         BinaryPrimitives.WriteInt32LittleEndian(rollInput[32..], slot);
         SHA256.HashData(Encoding.UTF8.GetBytes(seed), rollInput[36..]);
         var roll = SHA256.HashData(rollInput);
-        var level = min + (int)(BinaryPrimitives.ReadUInt32LittleEndian(roll) % (uint)(max - min + 1));
+        var level = fixedLevel is { } exact ? Math.Clamp(exact, 1, profileMax)
+            : min + (int)(BinaryPrimitives.ReadUInt32LittleEndian(roll) % (uint)(max - min + 1));
         var branch = level == 1 ? null : profile.Branches[
             (int)(BinaryPrimitives.ReadUInt32LittleEndian(roll.AsSpan(4)) % (uint)profile.Branches.Length)];
         var rank = Math.Min(5, level - 1);
@@ -83,7 +84,7 @@ public sealed class CampaignEnemyProfiles
         }
 
         return new CampaignEnemyBuild(profile.MaxVitality, profile.StartingGuard, skills,
-            new EnemyTalentLoadout(profile.Branches.Length == 0 ? 0 : 5, rank, final, branch?.Name, profile.InitialRank, entries));
+            new EnemyTalentLoadout(profile.Branches.Length == 0 ? 0 : 5, rank, final, branch?.Name, profile.InitialRank, entries), profile.StartingEvasion);
     }
 
     private static string[] ResolveSkills(CampaignEnemyProfile profile, CampaignEnemyBranch? branch, int rank, bool final)
@@ -122,6 +123,7 @@ public sealed class CampaignEnemyProfile
     public string EnemyKey { get; set; } = "";
     public int MaxVitality { get; set; }
     public int StartingGuard { get; set; }
+    public int StartingEvasion { get; set; }
     public SideBattleRank InitialRank { get; set; } = SideBattleRank.Front;
     public CampaignEnemyTalent? Innate { get; set; }
     public CampaignEnemyBranch[] Branches { get; set; } = [];
@@ -131,4 +133,4 @@ public sealed class CampaignEnemyProfile
 public sealed record CampaignEnemyTalent(string Name, string Detail, string[]? Grant = null, string[]? Remove = null);
 public sealed record CampaignEnemyBranch(string Name, CampaignEnemyTalent[] Ranks, CampaignEnemyTalent Final);
 public sealed record CampaignEnemyRiskBand(int MinRisk, int MaxRisk, int MinLevel, int MaxLevel);
-public sealed record CampaignEnemyBuild(int MaxVitality, int StartingGuard, string[] SkillKeys, EnemyTalentLoadout Talents);
+public sealed record CampaignEnemyBuild(int MaxVitality, int StartingGuard, string[] SkillKeys, EnemyTalentLoadout Talents, int StartingEvasion = 0);

@@ -77,6 +77,28 @@ public sealed class RunUseItemTests
     }
 
     [Fact]
+    public void ButlerTeaConsumesOneAndRestoresEveryLivingMemberWithoutRevivingAnyone()
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var living = AddCompanion(run);
+        var knockedOut = AddCompanion(run, vitality: 0);
+        run.PlayerState.TakeDamage(10);
+        var before = run.PlayerState.CurrentVitality;
+        var item = RunItem.Create("item.hall.butler-tea", "Reste de thé", "", RunItemType.Consumable, RunItemRarity.Rare,
+            2, RunItemEffectType.HealAndManaRestorePercent, 35, tacticalAreaShape: "Map");
+        run.AddRunItem(item);
+
+        run.UseItem(item.Id);
+
+        run.PlayerState.CurrentVitality.Should().BeGreaterThan(before);
+        living.CurrentVitality.Should().Be(48);
+        living.CurrentMana.Should().Be(18);
+        knockedOut.CurrentVitality.Should().Be(0);
+        knockedOut.CurrentMana.Should().Be(4);
+        item.Quantity.Should().Be(1);
+    }
+
+    [Fact]
     public void UseItem_ShouldNotConsumeOnUnknownOrDefeatedTargets()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();

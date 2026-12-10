@@ -7,7 +7,7 @@ export const spellAnimationMs = (milliseconds: number) => Math.round(millisecond
 export const sentinelFractureMs = spellAnimationMs(620);
 
 export function motionDuration(motion?: CombatMotion) {
-  return motion === 'leap' ? leapDuration : motion === 'spin' ? 1050
+  return motion === 'butler-bow' ? 820 : motion === 'butler-tea' ? 740 : motion === 'leap' ? leapDuration : motion === 'spin' ? 1050
     : motion === 'quake' ? 920 : motion === 'back-jump' ? 820
     : motion === 'flurry' ? 350 : motion === 'spin-hit' || motion === 'spin-last' ? 420 : actionDuration;
 }
@@ -51,7 +51,7 @@ export const entranceDuration = entranceTravel + 3 * entranceStagger;
 export const entranceDelay = (slot: number) => Math.min(3, Math.max(0, slot)) * entranceStagger;
 export const entranceTravelDuration = entranceTravel;
 
-export function entrancePose(side: 'ally' | 'enemy', slot: number, elapsed: number) {
+export function entrancePose(side: 'ally' | 'enemy', slot: number, elapsed: number, figure?: string) {
   const phase = Math.max(0, Math.min(1, (elapsed - entranceDelay(slot)) / entranceTravel));
   const moving = Math.sin(Math.PI * phase);
   const stride = Math.sin(4 * Math.PI * phase) * moving;
@@ -59,8 +59,9 @@ export function entrancePose(side: 'ally' | 'enemy', slot: number, elapsed: numb
   const travelled = phase * phase * (3 - 2 * phase);
   return {
     x: direction * -2.65 * (1 - travelled),
+    z: figure === 'majordome' ? Math.sin(2 * Math.PI * phase) * moving * .85 : 0,
     lift: Math.abs(stride) * .10,
-    lean: direction * -.09 * moving,
+    lean: direction * -.09 * moving + (figure === 'majordome' ? direction * .30 * Math.sin(Math.PI * phase) ** 4 : 0),
     front: direction * stride * .24,
     rear: -direction * stride * .24,
   };
@@ -80,6 +81,11 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
   'veilleur-tapis': {
     cloth: { pivot: [.86, 1.83], parts: ['ourlet de traîne', 'pli carmin de la traîne'] },
     gesture: { pivot: [-.49, 1.6], parts: ['bras avant articulé'] },
+  },
+  majordome: {
+    front: { pivot: [-.2, 1], parts: ['jambe avant'] },
+    rear: { pivot: [.25, 1], parts: ['jambe arrière'] },
+    gesture: { pivot: [-.44, 1.84], parts: ['bras de service', 'gant ivoire', 'bâton de service', 'pommeau laiton'] },
   },
   'porteur-plateau': {
     gesture: { pivot: [-.13, 1.59], parts: ['main de service', 'plateau d’argent', 'tasse 1', 'tasse 2', 'tasse retournée', 'vapeur en lacet'] },
@@ -250,6 +256,8 @@ const profiles: Record<CombatMotion, Profile> = {
   'spin-last':{ thrust: 1, sweep: 1.38, hand: .20, lift: .13, tilt: .21, contact: 1.14, timing: heavy },
   quake:      { thrust: 0, sweep: .88, hand: 0, lift: .5, tilt: .18, contact: 0, timing: heavy },
   'back-jump':{ thrust: 0, sweep: 0, hand: 0, lift: 0, tilt: 0, contact: 0 },
+  'butler-bow': { thrust: 0, sweep: .9, hand: 0, lift: -.07, tilt: .48, contact: 0, timing: brace },
+  'butler-tea': { thrust: 0, sweep: .56, hand: .23, lift: 0, tilt: .14, contact: 0, timing: brace },
   summon:     { thrust: 0, sweep: .74, hand: .15, lift: .10, tilt: .09, contact: 0, timing: draw },
   generic:    { thrust: 1, sweep: 1, hand: .08, lift: .06, tilt: .16, contact: 1 },
 };
@@ -282,7 +290,7 @@ export function actionPose(kind: BattleAction, progress: number, motion?: Combat
       : (motion === 'leap' || motion === 'spin') && hits ? sample(leapLift, progress)
       : usesGesture ? weight * profile.lift : 0,
     rotation: motion?.startsWith('spin') ? progress * Math.PI * 2 : 0,
-    lean: usesGesture ? swing * profile.tilt : 0,
+    lean: usesGesture ? swing * profile.tilt * (motion === 'butler-bow' ? -1 : 1) : 0,
     front: hits ? profile.thrust * sample([[0, 0], [.26, -.21], [.49, -.10], [.66, .10], [.83, .20], [1, 0]], progress) : 0,
     rear: hits ? profile.thrust * sample([[0, 0], [.21, .075], [.51, .21], [.72, -.14], [1, 0]], progress) : 0 };
 }

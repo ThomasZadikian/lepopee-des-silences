@@ -93,6 +93,19 @@ public static class CatalogHallStarterEquipmentBootstrap
             existingShard.Description = UpgradeMaterialDescription;
             existingShard.UpdatedAtUtc = now;
         }
+        const string teaKey = "item.hall.butler-tea";
+        if (!await context.ItemDefinitions.AnyAsync(item => item.Key == teaKey, ct))
+            context.ItemDefinitions.Add(new ItemDefinitionEntity
+            {
+                Id = Guid.NewGuid(), Key = teaKey, Name = "Reste de thé", DisplayName = "Reste de thé",
+                Description = "Rend 35 % des PV maximum et 35 % du mana maximum à chaque allié vivant. Disparaît à la fin de la traversée.",
+                Version = "hall-butler-1", Status = "Active", Category = "Consumable",
+                Rarity = "Rare", UsageMode = "Both", Lifecycle = "RuntimeRunOnly", StackPolicy = "Additive",
+                MaxStack = 20, IsUsableInCombat = true, IsUsableOutsideCombat = true,
+                EffectRunType = "HealAndManaRestorePercent", EffectValue = 35, TacticalRange = 4,
+                TacticalAreaShape = "Map", SelectionGroup = "HallButlerExclusive",
+                CreatedAtUtc = now, UpdatedAtUtc = now,
+            });
         await context.SaveChangesAsync(ct);
     }
 }

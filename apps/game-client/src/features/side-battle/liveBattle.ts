@@ -216,12 +216,13 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       ? `Restaure ${item.effectAmount} PV`
       : item.effectType === 'HealPercent'
         ? `Restaure ${item.effectAmount} % des PV max.`
-        : item.displayName;
+        : item.targetingType === 'AllAllies' && item.effectType === 'HealAndManaRestorePercent'
+          ? `Restaure ${item.effectAmount} % des PV et du mana max de chaque allié vivant.` : item.displayName;
     return {
       key: `item:${item.itemId}`, label: item.displayName,
       description: [effect, `Stock : ${item.quantity}`].join(' · '),
       action: targetSide(item.targetingType) === 'Enemy' ? 'strike' : 'cover',
-      needsTarget: item.targetingType !== 'Self', targetIds, targetPreviews: item.targetPreviews,
+      needsTarget: item.targetingType !== 'Self' && item.targetingType !== 'AllAllies', targetIds, targetPreviews: item.targetPreviews,
       unavailableTargetIds: candidates.filter(id => id !== actor.combatant.id && !targetIds.includes(id)),
       unavailableReason: item.unavailableReason ?? undefined,
       disabled: actor.hasActed || item.quantity <= 0 || !targetIds.length || Boolean(item.unavailableReason),

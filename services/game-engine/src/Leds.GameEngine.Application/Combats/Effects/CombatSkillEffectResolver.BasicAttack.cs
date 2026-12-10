@@ -42,6 +42,7 @@ public sealed partial class CombatSkillEffectResolver
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
         var amount = ScaleDamage(TacticalBasicAttack.Power(actor),
             BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
+            * combat.ButlerDamageMultiplier(actor, target)
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)
             * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)

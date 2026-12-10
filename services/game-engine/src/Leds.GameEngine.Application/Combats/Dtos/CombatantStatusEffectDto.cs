@@ -54,11 +54,15 @@ public sealed record CombatantStatusEffectDto(
         var hasCadence = effect.Kind == StatusEffectKind.GuardOverTime && effect.TickInterval > 0;
         var sources = ProjectOrigins(effect.Origins, resolveCaster);
         var presentation = CombatStatusPresentation.FromSnapshot(effect);
+        // Butler bonuses remain in effect through the recipient's last turn. The
+        // extra boundary tick prevents premature expiry, not a fourth turn.
+        var endOfTurnBoundary = effect.Key is "hall.butler.inspired" or "hall.butler.tea-physical"
+            or "hall.butler.tea-magic" or "hall.butler.tea-exposure" ? 1 : 0;
 
         return new(
             effect.Key, effect.DisplayName, effect.Kind.ToString(), effect.Stat.ToString(),
             effect.Magnitude, effect.Stacks, effect.IsMagnitudePercentOfBaseStat, effect.PerTickAmount,
-            effect.IsPermanent ? null : Math.Max(0, effect.ExpiresAtTick - effect.CurrentTick),
+            effect.IsPermanent ? null : Math.Max(0, effect.ExpiresAtTick - effect.CurrentTick - endOfTurnBoundary),
             effect.IsPermanent,
             TickIntervalTurns: hasCadence && effect.TickInterval % CombatTime.TicksPerTurn == 0
                 ? effect.TickInterval / CombatTime.TicksPerTurn : null,
