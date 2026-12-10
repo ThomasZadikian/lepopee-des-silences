@@ -23,6 +23,14 @@ function baseCharacter(): PlayerCharacterView {
 }
 
 describe('CharacterStatsTab', () => {
+  it.each(['player.self', 'mina', 'thomas'])('uses head-to-toe art for the permanent profile of %s', definition => {
+    const character = { ...baseCharacter(), definitionKey: `character.${definition}` };
+    const view = mount(CharacterStatsTab, { props: { character } });
+    const expected = definition === 'player.self' ? 'porteur' : definition;
+    expect(view.get('.cst-portrait img').attributes('src')).toContain(`${expected}-figure`);
+    view.unmount();
+  });
+
   it('renders effective stats without permanent allocation controls', () => {
     const wrapper = mount(CharacterStatsTab, { props: { character: baseCharacter() } });
 

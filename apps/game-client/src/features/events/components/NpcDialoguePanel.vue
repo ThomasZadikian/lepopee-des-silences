@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
+import { heroPortraitForDefinition } from '../../side-battle/heroPortraits';
+import PalaceWardrobePortrait from '../../runs/components/team-management/PalaceWardrobePortrait.vue';
 
 const props = defineProps<{
   dialogue: NpcDialogueViewDto | null;
@@ -22,6 +24,11 @@ const mood = computed(() => {
   return 'latent';
 });
 const speaker = computed(() => props.dialogue?.speaker ?? 'Une présence');
+// A speaker is identified by the Catalogue, never by display name.
+const illustratedHero = computed(() => {
+  const key = props.dialogue?.speakerDefinitionKey ?? props.dialogue?.npcKey;
+  return key && heroPortraitForDefinition(key) ? key : null;
+});
 const lines = computed(() => props.dialogue?.lines ?? []);
 const choices = computed(() => props.dialogue?.choices ?? []);
 
@@ -159,7 +166,8 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
   <div class="npc-root" :class="['mood-' + mood, { 'npc-shake': shakeKey }]" :key="shakeKey">
     <!-- The figure -->
     <div class="npc-figure">
-      <svg viewBox="0 0 300 480" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <PalaceWardrobePortrait v-if="illustratedHero" :key="illustratedHero" :definition-key="illustratedHero" class="npc-hero-portrait" />
+      <svg v-else viewBox="0 0 300 480" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <defs>
           <linearGradient id="npcFigGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="rgba(40,30,70,.65)" />
@@ -271,6 +279,7 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 /* Figure — asset du PNJ, un peu à gauche du centre */
 .npc-figure { position: absolute; top: 6vh; left: 30%; transform: translateX(-50%); width: 280px; height: 60vh; z-index: 2; display: flex; flex-direction: column; align-items: center; }
 .npc-figure svg { width: 100%; height: 100%; overflow: visible; }
+.npc-figure .npc-hero-portrait { flex:1; min-height:0; }
 .npc-silhouette {
   fill: url(#npcFigGrad); stroke: var(--mint-dim); stroke-width: 1; opacity: .85;
   animation: npcSway 7s ease-in-out infinite; transform-origin: center bottom;

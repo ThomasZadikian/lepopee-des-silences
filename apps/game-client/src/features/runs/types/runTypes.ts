@@ -326,6 +326,8 @@ export type NpcDialogueChoiceDto = {
 
 export type NpcDialogueViewDto = {
   npcKey: string;
+  /** Optional Catalogue character identity for dialogue with a hero. */
+  speakerDefinitionKey?: string | null;
   speaker: string;
   nodeKey: string;
   lines: string[];

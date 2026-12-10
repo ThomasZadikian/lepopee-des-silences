@@ -6,6 +6,7 @@ import { statDescriptions, statLabels, statOrder, statValue } from '../../../par
 import { itemsApi } from '../../../party/api/itemsApi';
 import StatTooltip from '../../../../shared/components/StatTooltip.vue';
 import ChipBadge from '../../../../shared/components/ChipBadge.vue';
+import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 defineProps<{ characters: PlayerCharacterView[] }>();
 
@@ -31,6 +32,7 @@ function itemSlotLabel(slot: string | undefined): string {
     <article v-for="character in characters" :key="character.id" class="tov-card">
       <header class="tov-card__header">
         <span class="tov-card__name">
+          <PalaceWardrobePortrait :definition-key="character.definitionKey" compact />
           {{ character.displayName }}
           <ChipBadge v-if="character.characterType === 'Companion'" tone="mint">Compagnon</ChipBadge>
         </span>

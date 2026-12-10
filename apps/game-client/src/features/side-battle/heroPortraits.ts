@@ -1,3 +1,4 @@
+import { knownAllyFigure } from './battleArtRegistry';
 import porteurFace from '../../assets/hero-portraits/porteur-face.webp';
 import porteurBust from '../../assets/hero-portraits/porteur-bust.webp';
 import porteurFigure from '../../assets/hero-portraits/porteur-figure.webp';
@@ -17,4 +18,9 @@ const portraits = new Map<string, Portrait>([
 /** UI illustrations only: never consumed by a stage, rig or map renderer. */
 export function heroPortrait(figure: string | null | undefined) {
   return figure ? portraits.get(figure) : undefined;
+}
+
+/** Static UI lookup by identity, not display name. Unknown speakers stay unillustrated. */
+export function heroPortraitForDefinition(definitionKey: string | null | undefined) {
+  return heroPortrait(knownAllyFigure(definitionKey));
 }

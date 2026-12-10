@@ -11,6 +11,7 @@ import { itemsApi } from '../../../party/api/itemsApi';
 import { getActivePlayerId, useRunStore } from '../../stores/runStore';
 import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
 import { itemRarityMeta, itemTypeMeta } from '../../../../shared/theme/typeColors';
+import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 const props = defineProps<{ character: PlayerCharacterView }>();
 const playerStore = usePlayerStore();
@@ -459,13 +460,7 @@ async function syncRun() {
 
           <div class="imk-avatar-stage" aria-hidden="true">
             <span class="imk-avatar-stage__halo"></span>
-            <svg class="imk-avatar-stage__figure" viewBox="0 0 210 360" role="presentation">
-              <path class="imk-avatar-stage__cloak" d="M105 72c-24 0-40 20-40 48v46L27 292c18 32 52 52 78 52s60-20 78-52l-38-126v-46c0-28-16-48-40-48Z" />
-              <path class="imk-avatar-stage__body" d="M78 144h54l19 135c-27 18-65 18-92 0l19-135Z" />
-              <circle class="imk-avatar-stage__head" cx="105" cy="50" r="29" />
-              <path class="imk-avatar-stage__hood" d="M67 55c2-34 18-51 38-51 22 0 40 21 40 58l-22-16-18-21-16 22-22 8Z" />
-              <path class="imk-avatar-stage__mark" d="M105 164v87M78 205h54" />
-            </svg>
+            <PalaceWardrobePortrait :definition-key="character.definitionKey" class="imk-avatar-stage__figure" compact />
             <span class="imk-avatar-stage__name">{{ character.displayName }}</span>
             <span class="imk-avatar-stage__archetype">{{ archetypeName() }}</span>
           </div>
@@ -1016,11 +1011,6 @@ async function syncRun() {
   filter: drop-shadow(0 18px 24px rgb(0 0 0 / 45%));
 }
 
-.imk-avatar-stage__cloak { fill: #252b30; stroke: rgb(191 227 224 / 30%); stroke-width: 1.5; }
-.imk-avatar-stage__body { fill: #171b20; stroke: rgb(166 163 156 / 34%); stroke-width: 1; }
-.imk-avatar-stage__head { fill: #1b2025; stroke: rgb(191 227 224 / 26%); }
-.imk-avatar-stage__hood { fill: #30373b; stroke: rgb(191 227 224 / 34%); }
-.imk-avatar-stage__mark { fill: none; stroke: rgb(143 196 191 / 62%); stroke-width: 1.3; }
 
 .imk-avatar-stage__name,
 .imk-avatar-stage__archetype { position: relative; z-index: 2; }

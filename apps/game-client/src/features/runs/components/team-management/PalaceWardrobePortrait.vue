@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { battleFigureFor, knownAllyFigure } from '../../../side-battle/battleArtRegistry';
-import { heroPortrait } from '../../../side-battle/heroPortraits';
+import { battleFigureFor } from '../../../side-battle/battleArtRegistry';
+import { heroPortraitForDefinition } from '../../../side-battle/heroPortraits';
 import { asSvgPath, profileDesigns } from '../../../side-battle/figureProfiles';
 
 const props = withDefaults(defineProps<{ definitionKey: string; compact?: boolean; bust?: boolean }>(), { compact: false, bust: false });
 const figure = computed(() => battleFigureFor(props.definitionKey, 'ally'));
-const portrait = computed(() => heroPortrait(knownAllyFigure(props.definitionKey)));
+const portrait = computed(() => heroPortraitForDefinition(props.definitionKey));
 const portraitSrc = computed(() => {
   const art = portrait.value;
   return props.compact ? art?.face : props.bust ? art?.bust ?? art?.face : art?.figure;

@@ -20,6 +20,8 @@ function mountPanel(
 
 describe('NpcDialoguePanel', () => {
   const baseDialogue: NpcDialogueViewDto = {
+    npcKey: 'npc.ombre',
+    encounterActive: true,
     nodeKey: 'npc-1',
     speaker: 'L\'Ombre',
     aggregateState: 'latent',
@@ -37,6 +39,17 @@ describe('NpcDialoguePanel', () => {
   it('renders without crashing', () => {
     const wrapper = mountPanel(baseDialogue);
     expect(wrapper.exists()).toBe(true);
+  });
+
+  it('uses the entire figure only when the speaker is an identified hero', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, speaker: 'Mina', speakerDefinitionKey: 'character.mina' });
+    expect(wrapper.get('.npc-figure img').attributes('src')).toContain('mina-figure');
+    await wrapper.setProps({ dialogue: { ...baseDialogue, npcKey: 'character.thomas' } });
+    expect(wrapper.get('.npc-figure img').attributes('src')).toContain('thomas-figure');
+    await wrapper.setProps({ dialogue: { ...baseDialogue, speaker: 'Mina' } });
+    expect(wrapper.find('.npc-figure img').exists()).toBe(false);
+    expect(wrapper.find('.npc-silhouette').exists()).toBe(true);
+    wrapper.unmount();
   });
 
   it('displays the speaker name', () => {

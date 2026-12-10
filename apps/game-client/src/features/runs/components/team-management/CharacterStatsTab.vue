@@ -8,6 +8,7 @@ import {
   statValue,
 } from '../../../party/constants/statDescriptions';
 import StatRadarChart from './StatRadarChart.vue';
+import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 const props = defineProps<{ character: PlayerCharacterView }>();
 
@@ -35,7 +36,12 @@ const radarValues = computed(() => {
     </div>
 
     <div class="cst-body">
-      <StatRadarChart :values="radarValues" class="cst-radar" />
+      <div class="cst-visuals">
+        <div class="cst-portrait">
+          <PalaceWardrobePortrait :definition-key="character.definitionKey" />
+        </div>
+        <StatRadarChart :values="radarValues" />
+      </div>
 
       <ul class="cst-list">
         <li v-for="stat in statOrder" :key="stat" class="cst-row">
@@ -143,10 +149,10 @@ const radarValues = computed(() => {
   font-size: 11px;
 }
 
-.cst-radar {
-  position: sticky;
-  top: 0;
-}
+.cst-visuals { display:grid; gap:1rem; min-width:0; }
+.cst-portrait { display:grid; place-items:center; min-width:0; padding:.75rem;
+  background:radial-gradient(ellipse at 50% 65%,#4a3c4c,#171b28 78%); border:1px solid #92714d; border-radius:.45rem; }
+.cst-portrait :deep(.wardrobe-portrait) { width:min(100%,16rem); aspect-ratio:3/4; }
 
 .cst-list {
   list-style: none;
@@ -245,8 +251,6 @@ const radarValues = computed(() => {
     grid-template-columns: 1fr;
   }
 
-  .cst-radar {
-    position: static;
-  }
+  .cst-portrait :deep(.wardrobe-portrait) { width:min(100%,12rem); }
 }
 </style>
