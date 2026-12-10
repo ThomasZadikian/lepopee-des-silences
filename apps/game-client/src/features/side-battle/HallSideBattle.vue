@@ -33,6 +33,7 @@ import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
 import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
+import { isHallHd2dPreview } from '../infinite-way/hallRenderLook';
 
 const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto }>();
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
@@ -95,6 +96,7 @@ if (typeof window !== 'undefined') {
   } catch { /* local storage can be disabled */ }
 }
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value);
+const hd2d = isHallHd2dPreview(typeof window === 'undefined' ? '' : window.location.search);
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const entering = computed(() => live.presenting?.value === true || live.entranceStartedAt.value !== null);
@@ -728,7 +730,7 @@ onMounted(async () => {
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
-        sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
+        sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value, ...(sharedHall.value && hd2d && { hd2d }) } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
@@ -750,6 +752,7 @@ onBeforeUnmount(() => {
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
+      :data-hall-look="sharedHall && hd2d && hasScene ? 'hd2d' : undefined"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"

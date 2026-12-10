@@ -1,7 +1,8 @@
 import {
   AdditiveBlending, DataTexture, LinearFilter, Matrix4, Mesh, Object3D, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene,
-  ShaderMaterial, Sprite, SpriteMaterial, Texture, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
+  ShaderMaterial, Sprite, SpriteMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { hallHd2dGlsl } from './hallHd2d';
 
 /** Layer smooth gusts and tremor; the flame, halo and bounced light share this signal. */
 export function candleBreath(time: number, index: number, motion: boolean) {
@@ -97,9 +98,11 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
  * Cache a soft, surface-aware mask for each wall candle. The moving composite
  * only blends the four channels, instead of unprojecting the room on each frame.
  */
-export function makeHallLightSurface(color: Texture, depth: Texture, spill: Vector4[]) {
+export function makeHallLightSurface(color: Texture, depth: Texture, spill: Vector4[], hd2d = false) {
   const sources = Array.from({ length: 4 }, (_, i) => spill[i] ?? new Vector4(0, 0, 0, 0));
   const strength = new Vector4();
+  const inverseSurface = new Vector2(1, 1);
+  const clip = new Vector2(.1, 80);
   const inverseProjection = new Matrix4();
   const cameraWorld = new Matrix4();
   const masks = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
@@ -151,18 +154,23 @@ export function makeHallLightSurface(color: Texture, depth: Texture, spill: Vect
   scene.add(new Mesh(geometry, bake));
   const material = new ShaderMaterial({
     depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { architectureColor: { value: color }, lightMasks: { value: masks.texture }, candleStrength: { value: strength } },
+    uniforms: { architectureColor: { value: color }, lightMasks: { value: masks.texture }, candleStrength: { value: strength },
+      ...(hd2d && { architectureDepth: { value: depth }, inverseSurface: { value: inverseSurface }, clipDepth: { value: clip } }), },
     vertexShader,
     fragmentShader: `
       uniform sampler2D architectureColor;
       uniform sampler2D lightMasks;
       uniform vec4 candleStrength;
       varying vec2 vSurfaceUv;
+      ${hd2d ? `uniform sampler2D architectureDepth; uniform vec2 inverseSurface, clipDepth; ${hallHd2dGlsl}` : ''}
       void main() {
         vec3 base = texture2D(architectureColor, vSurfaceUv).rgb;
         float warmth = .24 * dot(texture2D(lightMasks, vSurfaceUv), candleStrength);
         vec3 amber = vec3(1.0, .48, .16) * warmth;
-        gl_FragColor = vec4(base + amber * (vec3(1.0) - base * .62), 1.0);
+        base += amber * (vec3(1.0) - base * .62);
+        ${hd2d ? `base = hallHd2dGrade(architectureColor, architectureDepth, vSurfaceUv, inverseSurface,
+          clipDepth, vec2(8.0, 19.0), vec2(.50, .79), base, warmth);` : ''}
+        gl_FragColor = vec4(base, 1.0);
         #include <colorspace_fragment>
       }
     `,
@@ -172,10 +180,12 @@ export function makeHallLightSurface(color: Texture, depth: Texture, spill: Vect
     bakeMaterial: bake,
     setCamera(view: PerspectiveCamera) {
       inverseProjection.copy(view.projectionMatrixInverse);
+      clip.set(view.near, view.far);
       cameraWorld.copy(view.matrixWorld);
     },
     bake(renderer: WebGLRenderer, width: number, height: number) {
       masks.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+      inverseSurface.set(1 / width, 1 / height);
       renderer.setRenderTarget(masks);
       try {
         renderer.clear();

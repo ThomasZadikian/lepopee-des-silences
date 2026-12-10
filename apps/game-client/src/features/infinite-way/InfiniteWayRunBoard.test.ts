@@ -52,6 +52,22 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('opts into the Hall look without changing choices or losing SVG fallback', async () => {
+    window.history.replaceState({}, '', '/?rendu=hd2d');
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
+    try {
+      await flushPromises();
+      expect(view.get('.graph').attributes('data-hall-look')).toBe('hd2d');
+      expect(view.get('.reachable button').text()).toContain('Mémoire');
+      loseContext();
+      await view.vm.$nextTick();
+      expect(view.get('.graph').attributes('data-renderer')).toBe('flat');
+      expect(view.get('.graph').attributes('data-hall-look')).toBeUndefined();
+      await view.get('.reachable button').trigger('click');
+      expect(view.emitted('enter')).toEqual([['m']]);
+    } finally { view.unmount(); window.history.replaceState({}, '', '/'); }
+  });
+
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await flushPromises();

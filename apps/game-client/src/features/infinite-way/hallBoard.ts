@@ -8,18 +8,21 @@ import type { HallDoorAnchor } from './hallDecor';
 import { createHallProjectionArt } from './hallProjectionArt';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
+import { HALL_HD2D_PIXEL_RATIO } from './hallRenderLook';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[] }) {
-  const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[]; hd2d?: boolean }) {
+  const hd2d = !!options?.hd2d && !!options.hall && !options.island;
+  const renderer = new WebGLRenderer({ alpha: false, antialias: !hd2d, powerPreference: 'low-power' });
   const doors = options?.doors ?? positions.filter(pos => pos.door);
   const backdrop = options?.island ? createIslandProjectionArt(doors)
-    : options?.hall ? createHallProjectionArt(doors) : undefined;
+    : options?.hall ? createHallProjectionArt(doors, hd2d) : undefined;
   const depth = !!backdrop;
   if (depth) renderer.autoClear = false;
   renderer.setClearColor(depth ? '#122a41' : '#100f1a');
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(hd2d ? HALL_HD2D_PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 1.5));
+  if (hd2d) renderer.domElement.style.imageRendering = 'pixelated';
   host.append(renderer.domElement);
   const scene = new Scene();
   const camera = new OrthographicCamera(-8, 8, 5, -5, 0.1, 60);
@@ -344,7 +347,8 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
       }
     }
     renderer.setSize(w, h, false);
-    backdrop?.resize(renderer, w, h);
+    if (hd2d) backdrop?.resize(renderer, renderer.domElement.width, renderer.domElement.height);
+    else backdrop?.resize(renderer, w, h);
     draw(reduced ? 0 : performance.now());
   }
 

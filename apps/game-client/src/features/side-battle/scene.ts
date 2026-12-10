@@ -6,6 +6,8 @@ import { createSharedHallStage } from './sharedHallStage';
 import { createIslandBattleStage } from '../infinite-way/islandInterior';
 import { ISLAND_PALETTE as islandPalette } from '../infinite-way/islandDecor';
 import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
+import { createHallHd2dCombatPass } from '../infinite-way/hallHd2d';
+import { HALL_HD2D_PIXEL_RATIO } from '../infinite-way/hallRenderLook';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
@@ -23,9 +25,11 @@ type Rig = {
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean }) {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; hd2d?: boolean }) {
+  const hd2d = !!room?.hd2d && !room.island;
+  const renderer = new WebGLRenderer({ antialias: !hd2d, alpha: true });
   const canvas = renderer.domElement;
+  if (hd2d) canvas.style.imageRendering = 'pixelated';
   const scene = new Scene();
   const units = new Scene();
   const foreground = new Scene();
@@ -34,13 +38,15 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
   const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
+  const hallLook = hd2d && hall ? createHallHd2dCombatPass() : undefined;
   if (island) {
     scene.background = new Color(islandPalette.sky);
     scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
   }
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
-  const ambient = new AmbientLight('#cfebed', candlesLit ? 1.25 : .78);
+  const roomAmbient = () => hd2d ? (candlesLit ? .91 : .63) : candlesLit ? 1.25 : .78;
+  const ambient = new AmbientLight(hd2d ? '#bdd9ee' : '#cfebed', roomAmbient());
   hall?.setCandlesLit(candlesLit);
   const figures = new Map<string, Rig>();
   const tone = createFigureTone();
@@ -60,7 +66,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(hall?.group ?? island?.group ?? art.hall(), ambient);
-  const key = new DirectionalLight('#fff0c4', 2.25);
+  const key = new DirectionalLight(hd2d ? '#ffd194' : '#fff0c4', hd2d ? 2.68 : 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
@@ -70,15 +76,22 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   units.add(unitsAmbient, key.clone(), rim.clone());
   foreground.add(foregroundAmbient, key.clone(), rim.clone());
 
-  function render() {
-    if (disposed) return;
+  function drawBackdrop() {
     renderer.render(scene, camera);
+    if (!lights || !candlesLit) return;
     renderer.autoClear = false;
     try {
-      if (lights && candlesLit) {
-        lights.update(performance.now(), idle);
-        renderer.render(lights.scene, camera);
-      }
+      lights.update(performance.now(), idle);
+      renderer.render(lights.scene, camera);
+    } finally { renderer.autoClear = true; }
+  }
+
+  function render() {
+    if (disposed) return;
+    if (hallLook) hallLook.render(renderer, drawBackdrop);
+    else drawBackdrop();
+    renderer.autoClear = false;
+    try {
       // Discard only the decor's depth: all units stay above its geometry.
       renderer.clearDepth();
       renderer.render(units, camera);
@@ -94,7 +107,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function setSconcesExtinguished(extinguished: boolean) {
     if (!hall || candlesLit === !extinguished) return;
     candlesLit = !extinguished;
-    ambient.intensity = unitsAmbient.intensity = foregroundAmbient.intensity = candlesLit ? 1.25 : .78;
+    ambient.intensity = unitsAmbient.intensity = foregroundAmbient.intensity = roomAmbient();
     hall.setCandlesLit(candlesLit);
     render();
   }
@@ -113,8 +126,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (!width || !height || disposed) return;
     camera.aspect = width / height;
     configureCamera();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(hd2d ? HALL_HD2D_PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height, false);
+    hallLook?.resize(renderer, camera);
     rearProtection.resize(width, height);
     project();
     render();
@@ -305,6 +319,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     rearProtection.dispose();
     lights?.dispose();
     hall?.dispose();
+    hallLook?.dispose();
     island?.dispose();
     art.dispose();
     shadowGeometry.dispose();
