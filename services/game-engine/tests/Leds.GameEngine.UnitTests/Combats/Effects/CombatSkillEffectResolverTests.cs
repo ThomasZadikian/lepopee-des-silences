@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
@@ -16,6 +17,27 @@ namespace Leds.GameEngine.UnitTests.Combats.Effects;
 public sealed class CombatSkillEffectResolverTests
 {
     private readonly CombatSkillEffectResolver _resolver = new();
+
+    [Fact]
+    public void DirectMagicHits_WithSameEffectiveStats_MatchPreviewOnDistinctTargets()
+    {
+        var skill = CombatantSkill.Create("skill.test.fixed-magic", "Éclair", "Damage", "AllEnemies", "Damage",
+            manaCost: 0, chargeCost: 0, basePower: 20, category: "Magic", emotionalRegister: "Neutral");
+        var ally = Combatant.Create(CombatantId.New(), "player.caster", "Mage", CombatantSide.Player, "Support",
+            maxVitality: 100, currentVitality: 100, guard: 0, baseGuard: 0, mana: 0, charge: 0, magicAttack: 50,
+            skills: [skill]);
+        ally.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var targets = Enumerable.Range(1, 3).Select(index =>
+            Combatant.CreateEnemy($"enemy.target-{index}", $"Target {index}", "Guard", 500,
+                defense: 99, magicDefense: 19)).ToArray();
+        var combat = TestTacticalCombatHelper.Create(RunId.New(), RoomId.New(), NodeId.New(), [ally], targets);
+        var projected = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().Combatant.Skills
+            .Single(candidate => candidate.Key == skill.Key);
+        projected.TargetPreviews.Should().NotBeNull().And.NotBeEmpty();
+        projected.TargetPreviews!.Should().OnlyContain(preview => preview.Amount == 55);
+        _resolver.Resolve(combat, ally, skill, targets);
+        targets.Should().OnlyContain(target => target.CurrentVitality == 445);
+    }
 
     [Fact]
     public void Resolve_ShouldApplyDamage_WhenEffectTypeIsDamage()

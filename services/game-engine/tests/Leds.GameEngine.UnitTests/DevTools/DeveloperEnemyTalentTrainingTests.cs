@@ -17,11 +17,11 @@ namespace Leds.GameEngine.UnitTests.DevTools;
 public sealed class DeveloperEnemyTalentTrainingTests
 {
     [Theory]
-    [InlineData("dummy-1", "Common", 65, 12, 8, 24, 28, 32)]
-    [InlineData("dummy-deni-7", "Common", 104, 19, 13, 32, 37, 43)]
-    [InlineData("dummy-epic-deni-7", "Epic", 130, 24, 16, 36, 42, 49)]
-    public void ReferenceBuildsMatchTheAgreedDamageBands(string scenario, string rarity,
-        int hp, int attack, int defense, int low, int middle, int high)
+    [InlineData("dummy-1", "Common", 65, 12, 8, 28)]
+    [InlineData("dummy-deni-7", "Common", 104, 19, 13, 37)]
+    [InlineData("dummy-epic-deni-7", "Epic", 130, 24, 16, 42)]
+    public void ReferenceBuildsMatchTheFixedDamageCalibration(string scenario, string rarity,
+        int hp, int attack, int defense, int expectedDamage)
     {
         var battle = Open(scenario).RequireActiveTacticalCombat();
         var dummy = battle.Enemies.Single();
@@ -31,8 +31,8 @@ public sealed class DeveloperEnemyTalentTrainingTests
         var power = dummy.Skills.Single(skill => skill.Key == "skill.training.dummy.strike").BasePower;
         power.Should().Be(16);
         hero.Skills.Single(skill => skill.Key == "skill.basic.strike").BasePower.Should().Be(14);
-        new[] { 0.0, 0.5, 1.0 }.Select(roll => TacticalDamageFormula.CalculateBaseDamage(
-            power, dummy.EffectiveAttackPower, hero.EffectiveDefense, roll)).Should().Equal(low, middle, high);
+        TacticalDamageFormula.CalculateBaseDamage(power, dummy.EffectiveAttackPower, hero.EffectiveDefense)
+            .Should().Be(expectedDamage);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
             .PlayWhileEnemyHasInitiative(combat);
 
         var action = result.Events.Single(evt => evt.SkillKey == "skill.training.dummy.spring");
-        action.Options.Should().BeEquivalentTo(["Frappe de bois", "Arc-bouté", "Sursaut mécanique"]);
+        action.Options.Should().BeEquivalentTo(["Frappe de bois", "Arc-bouté", "Sursaut mécanique", "Garde"]);
     }
 
     [Fact]

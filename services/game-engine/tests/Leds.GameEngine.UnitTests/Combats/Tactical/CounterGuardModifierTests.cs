@@ -36,7 +36,7 @@ public sealed partial class SideBattleTests
             talents: CounterGuardTalents.Designation | CounterGuardTalents.DoubleRiposte);
 
         // Identical encounter, equipment, actor IDs and round, varying only the two talents.
-        // Cloning through the save mapper avoids mistaking deterministic damage variance for a bonus.
+        // Cloning through the save mapper keeps deterministic hit and critical rolls identical.
         async Task<(Run Run, TacticalCombatResponse Response)> Replay(bool upgraded)
         {
             var entity = RunPersistenceMapper.ToEntity(original);

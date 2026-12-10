@@ -108,7 +108,7 @@ public static class HeroTalentTrees
         new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture (puissance 30) à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Mina = new(
-        new("skill.mina.stand-proud", "Stand Proud", "Invoque un compagnon qui frappe un ennemi, quel que soit son rang. Inflige des dégâts physiques de Folie (puissance 18). Coût : 12 mana."),
+        new("skill.mina.stand-proud", "Stand Proud", "Invoque un compagnon qui frappe un ennemi, quel que soit son rang. Inflige des dégâts magiques de Folie (puissance 18). Coût : 12 mana."),
         [
             Branch("Killer Queen", "mina.killer-queen",
                 ("Bombe", "Place une bombe sur l’ennemi touché. Après 3 tours, elle inflige 50 % des dégâts de l’attaque d’origine."),
@@ -123,10 +123,10 @@ public static class HeroTalentTrees
                 ("The World", "Chaque ennemi perd son prochain tour. Stand Proud retrouve sa portée maximale jusqu’à la fin du prochain tour de Mina. Coût : 25 mana. Recharge : 5 tours."),
                 ("Vulnérabilité temporelle", "Chaque impact sur un ennemi affecté par The World augmente de 5 % les dégâts qu’il subit pendant 2 tours. Cumulable ; ne prolonge pas l’étourdissement.")),
             Branch("Crazy Diamond", "mina.crazy-diamond",
-                ("Attaque et vitesse", "Mina gagne 25 % d’attaque et 15 % de vitesse."),
+                ("Attaque et vitesse", "Mina gagne 25 % d’attaque magique et 15 % de vitesse."),
                 ("Soin de Stand Proud", "Stand Proud peut soigner un allié de 10 % de ses PV max. Sous 35 % des PV max de Mina, il applique un malus aléatoire : −10 % d’attaque pendant 2 tours, perte de 1 % des PV max par tour pendant 5 tours, ou déplacement d’un rang au début du tour."),
                 ("Soin sans malus", "Un allié soigné par Stand Proud sans effet secondaire gagne 5 % d’attaque pendant 2 tours."),
-                ("Restauration", "Inflige des dégâts physiques de Folie (puissance 24). Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
+                ("Restauration", "Inflige des dégâts magiques de Folie (puissance 24). Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit +15 % de dégâts. Coût : 15 mana. Recharge : 3 tours."),
                 ("Retour à l’avant", "Une cible immobilisée par Restauration est ramenée à l’Avant."))
         ],
         new("mina.final", "Gold expérience", "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));

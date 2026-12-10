@@ -14,7 +14,7 @@ Valeurs de départ retenues là où aucune valeur n’était fournie : Compassio
 
 ## Mina
 
-**Stand Proud** coûte 12 mana : dégâts physiques de Folie, puissance 18, tous rangs par défaut. L’humanoïde est une animation procédurale au premier plan ; Mina reste en place, le compagnon n’occupe pas de rang et n’a pas de tour. Les trois branches sont **Killer Queen** (bombes), **The World** (vitesse et blocage d’une activation), **Crazy Diamond** (soin et immobilisation de rang). **Gold expérience** est le final commun. Sous 10 % de PV, il remplace son effet ordinaire par la protection de Mina ; l’annulation de zone ne concerne que sa part.
+**Stand Proud** coûte 12 mana : dégâts magiques de Folie, puissance 18, tous rangs par défaut. L’humanoïde est une animation procédurale au premier plan ; Mina reste en place, le compagnon n’occupe pas de rang et n’a pas de tour. Les trois branches sont **Killer Queen** (bombes), **The World** (vitesse et blocage d’une activation), **Crazy Diamond** (soin et immobilisation de rang). **Gold expérience** est le final commun. Sous 10 % de PV, il remplace son effet ordinaire par la protection de Mina ; l’annulation de zone ne concerne que sa part.
 
 Valeurs de départ retenues : Stand Proud miniature coûte 16 mana, recharge 3 tours. Les bombes se propagent sur le même rang et les rangs adjacents. Ralentissement initial de The World : 2 tours ; le cumul ne prolonge pas l’étourdissement. Restauration a une puissance de 24 et une recharge de 3 tours ; l’immobilisation interdit le déplacement volontaire, pas les actions. Gold expérience coûte 25 mana et se recharge en 4 tours ; sa version offensive prélève 2 % des PV max par tour, et les effets normaux se cumulent jusqu’à la fin du combat.
 

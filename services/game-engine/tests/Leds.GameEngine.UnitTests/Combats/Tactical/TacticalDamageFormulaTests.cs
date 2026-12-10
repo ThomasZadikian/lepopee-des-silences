@@ -5,20 +5,11 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed class TacticalDamageFormulaTests
 {
-    [Theory]
-    [InlineData(0.0, 85)]
-    [InlineData(0.5, 100)]
-    [InlineData(1.0, 115)]
-    public void CalculateBaseDamage_ShouldApplyDeterministicVariationPerTarget(
-        double roll,
-        int expected)
+    [Fact]
+    public void EqualStats_LeaveSkillPowerUnchanged()
     {
-        TacticalDamageFormula.CalculateBaseDamage(
-                skillPower: 100,
-                attack: 10,
-                defense: 10,
-                deterministicRoll: roll)
-            .Should().Be(expected);
+        TacticalDamageFormula.CalculateBaseDamage(skillPower: 100, attack: 10, defense: 10)
+            .Should().Be(100);
     }
 
     [Theory]
@@ -31,7 +22,7 @@ public sealed class TacticalDamageFormulaTests
     [InlineData(20, 70, 6)]
     public void DirectHits_UseBothStatsIncludingZeroDefense(int attack, int defense, int expected)
     {
-        TacticalDamageFormula.CalculateBaseDamage(20, attack, defense, .5).Should().Be(expected);
+        TacticalDamageFormula.CalculateBaseDamage(20, attack, defense).Should().Be(expected);
     }
 
     [Fact]
@@ -41,13 +32,13 @@ public sealed class TacticalDamageFormulaTests
         foreach (var stat in new[] { 0, 1, 5, 15, 20, 50, 100, int.MaxValue })
         {
             var higher = stat == int.MaxValue ? stat : stat + 1;
-            var parity = TacticalDamageFormula.CalculateBaseDamage(power, stat, stat, .5);
+            var parity = TacticalDamageFormula.CalculateBaseDamage(power, stat, stat);
             parity.Should().Be(power);
-            TacticalDamageFormula.CalculateBaseDamage(power, higher, stat, .5).Should().BeGreaterThanOrEqualTo(parity);
-            TacticalDamageFormula.CalculateBaseDamage(power, stat, higher, .5).Should().BeLessThanOrEqualTo(parity);
+            TacticalDamageFormula.CalculateBaseDamage(power, higher, stat).Should().BeGreaterThanOrEqualTo(parity);
+            TacticalDamageFormula.CalculateBaseDamage(power, stat, higher).Should().BeLessThanOrEqualTo(parity);
         }
-        TacticalDamageFormula.CalculateBaseDamage(power, int.MaxValue, 0, 1).Should().Be(575);
-        TacticalDamageFormula.CalculateBaseDamage(power, 0, int.MaxValue, 0).Should().Be(17);
-        TacticalDamageFormula.CalculateBaseDamage(0, int.MaxValue, 0, 1).Should().Be(0);
+        TacticalDamageFormula.CalculateBaseDamage(power, int.MaxValue, 0).Should().Be(500);
+        TacticalDamageFormula.CalculateBaseDamage(power, 0, int.MaxValue).Should().Be(20);
+        TacticalDamageFormula.CalculateBaseDamage(0, int.MaxValue, 0).Should().Be(0);
     }
 }

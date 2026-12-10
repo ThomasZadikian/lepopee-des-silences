@@ -70,7 +70,10 @@ public sealed class UseTacticalSkillCommandHandler
             throw new ConflictException("This combatant has already acted this turn.");
 
         var isBasicAttack = request.SkillKey == TacticalBasicAttack.Key;
-        var skill = isBasicAttack ? TacticalBasicAttack.Descriptor : actor.Skills.FirstOrDefault(s =>
+        var isBasicGuard = request.SkillKey is TacticalBasicGuard.Key or TacticalBasicGuard.LegacyKey;
+        var isNativeAction = isBasicAttack || isBasicGuard;
+        var skill = isBasicAttack ? TacticalBasicAttack.For(actor)
+            : isBasicGuard ? TacticalBasicGuard.For(actor) : actor.Skills.FirstOrDefault(s =>
             string.Equals(s.Key, request.SkillKey, StringComparison.Ordinal))
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");
@@ -84,7 +87,7 @@ public sealed class UseTacticalSkillCommandHandler
         else if (request.ChosenRegister is not null)
             throw new ConflictException("Seule Altération peut choisir un registre.");
 
-        if (!isBasicAttack && !string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
+        if (!isNativeAction && !string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
             && string.Equals(
                 skill.Key,
                 combat.ForgottenSkillKey,
@@ -112,7 +115,7 @@ public sealed class UseTacticalSkillCommandHandler
                 $"« {skill.DisplayName} » est encore en recharge pour "
                 + $"{combat.RemainingCooldown(actorId, skill.Key)} activation(s).");
 
-        var effectiveManaCost = isBasicAttack ? 0 : Math.Max(
+        var effectiveManaCost = isNativeAction ? 0 : Math.Max(
             0,
             (int)Math.Round(
                 // EffectiveSkillCostReductionPercent is negative for a beneficial reduction
@@ -194,8 +197,8 @@ public sealed class UseTacticalSkillCommandHandler
         }
         AppendMutualStrike(combat, actor, targets, directEvents, events, logEntries);
 
-        // The Mirror does not copy hero-class techniques.
-        if (!isBasicAttack && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
+        // The Mirror does not copy system actions or hero-class techniques.
+        if (!isNativeAction && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
             && !Leds.GameEngine.Domain.Combats.Tactical.ManeTalents.IsSkill(skill.Key)
             && !Leds.GameEngine.Domain.Combats.Tactical.MinaCombatKit.IsClassSkill(skill.Key)
             && !ThomasTalents.IsSkill(skill.Key)

@@ -196,8 +196,11 @@ public sealed class DeveloperBossTrainingTests
         {
             var combat = TacticalCombatRuntimeDto.FromDomain(active.RequireActiveTacticalCombat());
             foreach (var ally in combat.Allies)
-                ally.Combatant.Skills.Select(skill => skill.Key).Should().BeEquivalentTo(
-                    new[] { "skill.basic.strike", "skill.basic.guard" });
+            {
+                ally.Combatant.Skills.Select(skill => skill.Key).Should().Equal("skill.basic.strike");
+                ally.BasicGuard!.Key.Should().Be(TacticalBasicGuard.Key);
+                ally.BasicGuard.EffectiveManaCost.Should().Be(0);
+            }
         }
     }
 

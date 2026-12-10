@@ -19,11 +19,12 @@ public sealed record TacticalCombatantRuntimeDto(
     int TalentPoints = 0,
     int TalentStatBonusPercent = 0,
     TacticalBasicAttackDto? BasicAttack = null,
-    bool CanInspect = false);
+    bool CanInspect = false,
+    CombatantSkillRuntimeDto? BasicGuard = null);
 
 /// <summary>System action provided to all units, outside the learned skill inventory.</summary>
 public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
-    IReadOnlyList<TacticalTargetPreviewDto>? TargetPreviews = null, string? UnavailableReason = null);
+    IReadOnlyList<TacticalTargetPreviewDto>? TargetPreviews = null, string? UnavailableReason = null, string Category = "Physical");
 
 public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
 
@@ -184,11 +185,14 @@ public sealed record TacticalCombatRuntimeDto(
         {
             EffectiveAttackRegister = combat.HasNeutralBasicAttack(combatant)
                 ? EmotionalType.Neutral.ToString().ToLowerInvariant() : runtime.EffectiveAttackRegister,
-            Skills = [.. runtime.Skills.Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
+            Skills = [.. runtime.Skills
+                .Where(skill => !string.Equals(skill.Key, TacticalBasicGuard.LegacyKey, StringComparison.OrdinalIgnoreCase))
+                .Select(skill => ProjectSkill(combat, combatant, targets[skill.Key], skill))]
         };
 
         var heroProgression = HeroProgression(combat, combatant);
         var enemyTalents = runtime.EnemyTalents;
+        var guard = TacticalBasicGuard.For(combatant);
         return new TacticalCombatantRuntimeDto(
             Combatant: runtime,
             HasActed: turn.HasActed,
@@ -203,15 +207,17 @@ public sealed record TacticalCombatRuntimeDto(
             BasicAttack: ProjectBasicAttack(combat, combatant),
             CanInspect: combatant.Side == CombatantSide.Enemy
                 && (ThomasTalents.Effect(combatant, ThomasTalents.Analyzed) is not null
-                    || run?.KnowsAnalyzedEnemy(combatant.SourceDefinitionKey) == true));
+                    || run?.KnowsAnalyzedEnemy(combatant.SourceDefinitionKey) == true),
+            BasicGuard: ProjectSkill(combat, combatant, guard,
+                CombatantSkillRuntimeDto.FromDomain(guard) with { EffectiveManaCost = 0 }));
     }
 
     private static TacticalBasicAttackDto ProjectBasicAttack(TacticalCombat combat, Combatant actor)
     {
-        var attack = TacticalBasicAttack.Descriptor;
+        var attack = TacticalBasicAttack.For(actor);
         var projection = ProjectSkill(combat, actor, attack, CombatantSkillRuntimeDto.FromDomain(attack));
-        return new(actor.EffectiveAttackPower, projection.LegalTargetIds ?? [],
-            projection.TargetPreviews?.ToArray(), projection.UnavailableReason);
+        return new(TacticalBasicAttack.Power(actor), projection.LegalTargetIds ?? [],
+            projection.TargetPreviews?.ToArray(), projection.UnavailableReason, attack.Category);
     }
 
     private static CombatantSkillRuntimeDto ProjectSkill(
@@ -281,7 +287,7 @@ public sealed record TacticalCombatRuntimeDto(
 
     private static string? SkillRestriction(TacticalCombat combat, Combatant actor, CombatantSkill skill)
     {
-        if (!TacticalBasicAttack.Is(skill)
+        if (!TacticalBasicAttack.Is(skill) && !TacticalBasicGuard.Is(skill)
             && string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
             return "Loi de l’Oubli Partiel : compétence oubliée pour cet étage.";
 

@@ -28,7 +28,7 @@ public sealed partial class SideBattleTests
         var shown = TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
             .Single(skill => skill.Key == flurry.Key);
         var forecast = shown.TargetPreviews!.Should().ContainSingle().Which;
-        forecast.Amount.Should().Be(85);
+        forecast.Amount.Should().Be(70);
         forecast.GuardAbsorbed.Should().Be(20);
 
         var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
@@ -39,7 +39,7 @@ public sealed partial class SideBattleTests
             e.ActorId == porteur.Id.Value && e.TargetId == enemy.Id.Value
             && e.SkillKey == TacticalCombat.FlurrySkillKey && e.Visual == "sword");
         response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).VitalityDelta)
-            .Should().Equal(15, 35, 35);
+            .Should().Equal(10, 30, 30);
         response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).GuardAbsorbed)
             .Should().Equal(20, 0, 0);
         response.Events.Take(2).SelectMany(e => e.Impacts)
@@ -48,7 +48,7 @@ public sealed partial class SideBattleTests
             .Should().Contain(e => e.Key == TacticalCombat.FlurryEffectKey && e.Stacks == 1 && e.Magnitude == 2);
         response.Combat.Allies.Single().SkillCooldowns[flurry.Key].Should().Be(1);
         fight.RemainingCooldown(porteur.Id.Value, flurry.Key).Should().Be(1);
-        enemy.CurrentVitality.Should().Be(215);
+        enemy.CurrentVitality.Should().Be(230);
         porteur.EffectiveSpeed.Should().Be(112);
     }
 
@@ -120,10 +120,10 @@ public sealed partial class SideBattleTests
         var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
 
         TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
-            .Single(skill => skill.Key == flurry.Key).TargetPreviews!.Single().Amount.Should().Be(108);
+            .Single(skill => skill.Key == flurry.Key).TargetPreviews!.Single().Amount.Should().Be(93);
         new CombatSkillEffectResolver().Resolve(fight, porteur, flurry, [enemy]).PrimaryEvents!
             .Select(cast => cast.Impacts.Single(impact => impact.CombatantId == enemy.Id.Value).VitalityDelta)
-            .Should().Equal(36, 36, 36);
+            .Should().Equal(31, 31, 31);
         TacticalCombat.FlurryOutgoingDamageMultiplier(porteur).Should().Be(1.06m);
     }
 

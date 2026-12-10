@@ -124,10 +124,19 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return log;
 
         var action = ChooseAction(combat, actor, prey, out var options);
+        var rank = combat.RankOf(actor);
+        var canAdvance = rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor);
+        var guardSkill = TacticalBasicGuard.For(actor);
+        var guardPlan = CanUseSkillUnderLaws(combat, actor, guardSkill)
+            ? BuildPlan(combat, actor, guardSkill, actor) : null;
+        if (guardPlan is not null)
+        {
+            options = [.. options, TacticalBasicGuard.Name];
+            if (!canAdvance) action ??= guardPlan;
+        }
         if (action is null)
         {
-            var rank = combat.RankOf(actor);
-            if (rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor))
+            if (canAdvance)
             {
                 var nextRank = (SideBattleRank)((int)rank - 1);
                 combat.MoveActiveCombatantToRank(nextRank);
@@ -490,6 +499,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     {
         var allies = combat.Enemies.Where(e => !e.IsDefeated).ToList();
         var utilitySkills = actor.Skills
+            .Where(s => !string.Equals(s.Key, TacticalBasicGuard.LegacyKey, StringComparison.OrdinalIgnoreCase))
             .Where(s => CanUseSkillUnderLaws(combat, actor, s))
             .Where(s => string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
                         || !string.Equals(

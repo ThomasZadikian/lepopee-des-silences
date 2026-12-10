@@ -3,24 +3,18 @@ namespace Leds.GameEngine.Domain.Combats.Tactical;
 /// <summary>Canonical side-battle base damage before affinity, critical and situational modifiers.</summary>
 public static class TacticalDamageFormula
 {
-    public const double MinimumVariation = 0.85;
-    public const double MaximumVariation = 1.15;
     private const double StatStability = 20;
     private const double MaximumStatAdvantage = 5;
 
     public static int CalculateBaseDamage(
         int skillPower,
         int attack,
-        int defense,
-        double deterministicRoll)
+        int defense)
     {
         if (skillPower <= 0 || attack < 0)
             return 0;
 
-        var roll = Math.Clamp(deterministicRoll, 0.0, 1.0);
-        var variation = MinimumVariation
-            + ((MaximumVariation - MinimumVariation) * roll);
-        var scaled = skillPower * DirectStatMultiplier(attack, defense) * variation;
+        var scaled = skillPower * DirectStatMultiplier(attack, defense);
         return (int)Math.Min(int.MaxValue, Math.Round(scaled, MidpointRounding.AwayFromZero));
     }
 

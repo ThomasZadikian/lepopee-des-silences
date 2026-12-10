@@ -205,6 +205,7 @@ export type CombatLogEntryDto = {
 
 export type TacticalBasicAttackDto = {
   damage: number;
+  category?: 'Physical' | 'Magic';
   legalTargetIds: string[];
   targetPreviews?: TacticalTargetPreviewDto[] | null;
   unavailableReason?: string | null;
@@ -217,6 +218,7 @@ export type TacticalCombatantRuntimeDto = {
   talentPoints?: number;
   talentStatBonusPercent?: number;
   basicAttack?: TacticalBasicAttackDto | null;
+  basicGuard?: CombatantSkillRuntimeDto | null;
   rank: SideCombatRank;
   slot: number;
   hasActed: boolean;

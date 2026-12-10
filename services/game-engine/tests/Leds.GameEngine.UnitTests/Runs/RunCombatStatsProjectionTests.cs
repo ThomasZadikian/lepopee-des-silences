@@ -15,10 +15,10 @@ namespace Leds.GameEngine.UnitTests.Runs;
 public sealed class RunCombatStatsProjectionTests
 {
     [Theory]
-    [InlineData("the-world", 45, 37, 22, 20)]
-    [InlineData("crazy-diamond", 56, 34, 23, 18)]
+    [InlineData("the-world", 45, 37, 22, 28, 20)]
+    [InlineData("crazy-diamond", 45, 34, 23, 35, 18)]
     public void RunProjectsBaseEquipmentAndTalentStatsThatMatchCombatOpening(
-        string branch, int attack, int defense, int speed, int magicDefense)
+        string branch, int attack, int defense, int speed, int magicAttack, int magicDefense)
     {
         var gear = RunCharacterStatSnapshot.Create(109, 41, 31, 8, 18, 0, 7, 91, 0, 25, 16);
         var mina = RunCharacterSnapshot.Create(Guid.NewGuid(), "character.mina", "Mina", gear, [],
@@ -48,6 +48,7 @@ public sealed class RunCombatStatsProjectionTests
         stats["AttackPower"].Should().Be(new RunCombatStatDto("AttackPower", 13, 28, attack - 41, attack));
         stats["Defense"].Total.Should().Be(defense);
         stats["Speed"].Total.Should().Be(speed);
+        stats["MagicAttack"].Should().Be(new RunCombatStatDto("MagicAttack", 10, 15, magicAttack - 25, magicAttack));
         stats["MagicDefense"].Total.Should().Be(magicDefense);
         stats["Evasion"].Should().Be(new RunCombatStatDto("Evasion", 0, 5, 0, 5));
         stats["StartingGuard"].Should().Be(new RunCombatStatDto("StartingGuard", 0, 8, 1, 9));

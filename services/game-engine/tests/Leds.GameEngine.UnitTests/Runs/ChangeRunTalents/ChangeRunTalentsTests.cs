@@ -87,8 +87,11 @@ public sealed class ChangeRunTalentsTests
         combatMane.Level.Should().Be(7);
         combatMane.TalentStatBonusPercent.Should().Be(60);
         combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
-        dto.Allies.Single(member => member.Combatant.DisplayName == "Mina").Combatant.Skills
-            .Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud);
+        combatMane.BasicAttack!.Category.Should().Be("Magic");
+        var combatMina = dto.Allies.Single(member => member.Combatant.DisplayName == "Mina");
+        combatMina.BasicAttack!.Category.Should().Be("Magic");
+        combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)
+            .Which.Category.Should().Be("Magic");
         dto.Allies.Single(member => member.Combatant.DisplayName == "Thomas").Combatant.Skills
             .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
         var combatPorteur = dto.Allies.Single(member => member.Combatant.DisplayName == "Le Porteur");
@@ -103,8 +106,11 @@ public sealed class ChangeRunTalentsTests
         TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Active.Should().BeTrue();
         dto.Allies.SelectMany(member => member.Combatant.Skills)
             .Should().NotContain(skill => skill.Key == "skill.retired.test");
+        dto.Allies.Concat(dto.Enemies).Should().OnlyContain(member =>
+            member.BasicGuard != null && member.BasicGuard.Key == TacticalBasicGuard.Key
+            && member.BasicGuard.EffectiveManaCost == 0);
         dto.Allies.SelectMany(member => member.Combatant.Skills)
-            .Should().Contain(skill => skill.Key == "skill.basic.guard");
+            .Should().NotContain(skill => skill.Key == TacticalBasicGuard.LegacyKey);
         dto.Enemies.SelectMany(member => member.Combatant.Skills)
             .Should().Contain(skill => skill.Key == "skill.enemy.authored");
         handler = new(Repo(restored).Object);

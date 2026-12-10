@@ -48,6 +48,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             throw new DomainException("At least one target is required to resolve a skill effect.");
         }
 
+        if (combat is TacticalCombat && TacticalBasicAttack.Is(skill))
+            skill = TacticalBasicAttack.For(actor);
+
         if (skill.Key == MinaCombatKit.StandProud && targets.First().Side == actor.Side)
             skill = MinaCombatKit.StandProudHealing(skill);
 
@@ -287,7 +290,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
     {
-        if (combat is TacticalCombat && TacticalBasicAttack.Is(skill)) return new ResourcePayment(0, false);
+        if (combat is TacticalCombat && (TacticalBasicAttack.Is(skill) || TacticalBasicGuard.Is(skill)))
+            return new ResourcePayment(0, false);
         var manaCost = EffectiveManaCost(combat, actor, skill);
         var reductionPercent = actor.EffectiveSkillCostReductionPercent;
         var chargeCost = ApplyCostReduction(skill.ChargeCost, reductionPercent);
@@ -696,7 +700,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         decimal damageMultiplier = 1m,
         List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null,
         int strikeIndex = 0,
-        double? variationOverride = null,
         List<TacticalCombatEventDto>? talentEvents = null)
     {
         riposte = null;
@@ -809,10 +812,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var defenderProfile = _typeProfileProvider.Resolve(target, combat.EmotionalAffinityMatrix);
             var critRoll = DeterministicCombatRoll.UnitInterval(StrikeSeed(BuildCritSeed(combat, actor, target, skill), strikeIndex));
-            var basePower = basicAttack ? actor.EffectiveAttackPower : ResolveDamagePower(combat, actor, target, skill,
-                variationOverride ?? (combat is TacticalCombat
-                    ? DeterministicCombatRoll.UnitInterval(BuildVariationSeed(combat, actor, target, skill))
-                    : 0.5));
+            var basePower = basicAttack ? TacticalBasicAttack.Power(actor) : ResolveDamagePower(combat, actor, target, skill);
 
             var effectiveCritChance = isFirstHitCritical ? 1.0 : critChance;
 
@@ -1282,7 +1282,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
         // Normal landed hit at the middle of the variation band. No hit/crit/variation
         // seed is evaluated, and no law counter or once-per-combat effect is consumed.
-        var power = ResolveDamagePower(combat, actor, target, skill, variationRoll: 0.5);
+        var power = ResolveDamagePower(combat, actor, target, skill);
         var outcome = DamageCalculator.Calculate(power, attackType, defender,
             critChance: 0, critRoll: 1, minimumDamage: 0,
             effectivenessOverride: ThomasTalents.OverrideEffectiveness(actor, target, skill, defender, combat.EmotionalAffinityMatrix, attackType));
@@ -1339,11 +1339,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     }
 
     private static int ResolveDamagePower(
-        ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill,
-        double variationRoll)
+        ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill)
     {
         var basePower = combat is TacticalCombat
-            ? TacticalBasePower(actor, target, skill, variationRoll)
+            ? TacticalBasePower(actor, target, skill)
             : ApplyStatMultiplier(
                 skill.BasePower,
                 StatModifierDamageMultiplier(skill, actor, target)
@@ -1367,13 +1366,12 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     private static int TacticalBasePower(
         Combatant actor,
         Combatant target,
-        CombatantSkill skill,
-        double variationRoll)
+        CombatantSkill skill)
     {
         var isMagic = string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase);
         var attack = isMagic ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
         var defense = isMagic ? target.EffectiveMagicDefense : target.EffectiveDefense;
-        return TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense, variationRoll);
+        return TacticalDamageFormula.CalculateBaseDamage(skill.BasePower, attack, defense);
     }
 
     // Magic-category skills (e.g. Pomenian's "Connaissance académique") are boosted
@@ -1515,19 +1513,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         return string.Join(
             '|',
             "hit",
-            combat.Id.Value.ToString("N"),
-            combat.TurnNumber.ToString(),
-            actor.Id.Value.ToString("N"),
-            target.Id.Value.ToString("N"),
-            skill.Key);
-    }
-
-    private static string BuildVariationSeed(
-        ICombatContext combat, Combatant actor, Combatant target, CombatantSkill skill)
-    {
-        return string.Join(
-            '|',
-            "variation",
             combat.Id.Value.ToString("N"),
             combat.TurnNumber.ToString(),
             actor.Id.Value.ToString("N"),

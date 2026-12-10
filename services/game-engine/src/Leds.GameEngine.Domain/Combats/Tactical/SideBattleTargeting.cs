@@ -70,9 +70,15 @@ public static class SideBattleTargeting
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
             || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
                 && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value)
-            || !string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
+            || !UsesOrdinaryRankReach(skill)
             || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
             || IsLeapingStrike(combat, actor, skill, target);
+
+    // A magical base attack still uses melee rank reach. The World keeps Stand Proud's
+    // authored reach restriction when CanIgnoreRank does not explicitly override it.
+    private static bool UsesOrdinaryRankReach(CombatantSkill skill) =>
+        string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
+        || TacticalBasicAttack.Is(skill) || skill.Key == MinaCombatKit.StandProud;
 
     public static bool IsDedicatedBond(CombatantSkill skill) =>
         string.Equals(skill.Key, TacticalCombat.RankWideLeapSkillKey, StringComparison.OrdinalIgnoreCase);

@@ -342,7 +342,7 @@ public sealed partial class SideBattleTests
         var action = result.Events.Should().ContainSingle().Which;
         action.Kind.Should().Be(TacticalCombatEventDto.SkillKind);
         action.TargetId.Should().Be(guard.Id.Value);
-        action.Options.Should().Equal([strike.DisplayName]);
+        action.Options.Should().Equal([strike.DisplayName, TacticalBasicGuard.Name]);
         combat.RankOf(enemy).Should().Be(SideBattleRank.Back);
         effects.VerifyAll();
     }

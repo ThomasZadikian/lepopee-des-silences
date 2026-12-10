@@ -11,6 +11,19 @@ public static class TacticalBasicAttack
         Key, Name, "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 0,
         tags: ["melee", "visual:fist"], emotionalRegister: "Neutral");
 
+    private static CombatantSkill MagicDescriptor { get; } = CombatantSkill.Create(
+        Key, Name, "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 0,
+        tags: ["visual:magic"], category: "Magic", emotionalRegister: "Neutral");
+
+    public static bool UsesMagic(Combatant actor) => actor.Side == CombatantSide.Player
+        && (string.Equals(actor.SourceDefinitionKey, "character.mina", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(actor.SourceDefinitionKey, "character.mane", StringComparison.OrdinalIgnoreCase));
+
+    public static CombatantSkill For(Combatant actor) => UsesMagic(actor) ? MagicDescriptor : Descriptor;
+
+    public static int Power(Combatant actor) =>
+        UsesMagic(actor) ? actor.EffectiveMagicAttack : actor.EffectiveAttackPower;
+
     public static bool Is(CombatantSkill skill) => skill.Key == Key;
 
     /// <summary>Old persisted/loadout keys still satisfy basic-attack-only rules.</summary>

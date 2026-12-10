@@ -9,7 +9,7 @@ public sealed partial class CombatSkillEffectResolver
 {
     private static DamageOutcome BasicAttackOutcome(Combatant actor)
     {
-        var attack = actor.EffectiveAttackPower;
+        var attack = TacticalBasicAttack.Power(actor);
         return new(attack, attack, DamageEffectiveness.Neutral, 1, false);
     }
 
@@ -40,7 +40,7 @@ public sealed partial class CombatSkillEffectResolver
         TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
     {
         var sharing = combat.SharedProtectionFor(actor, target, skill) is not null;
-        var amount = ScaleDamage(actor.EffectiveAttackPower,
+        var amount = ScaleDamage(TacticalBasicAttack.Power(actor),
             BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)
             * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target));

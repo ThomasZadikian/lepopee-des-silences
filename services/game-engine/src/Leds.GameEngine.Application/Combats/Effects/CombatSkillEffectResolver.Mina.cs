@@ -55,18 +55,20 @@ public sealed partial class CombatSkillEffectResolver
         if (skill.Key != MinaCombatKit.StandProud || !MinaCombatKit.Talent(actor, "crazy-diamond", 2)) return;
         foreach (var target in targets.Where(t => t.Side == actor.Side && !t.IsDefeated))
         {
+            var magical = TacticalBasicAttack.UsesMagic(target);
+            var stat = magical ? CombatStat.MagicAttack : CombatStat.AttackPower;
             if (!BelowVitalityRatio(actor, 35))
             {
                 if (MinaCombatKit.Talent(actor, "crazy-diamond", 3))
-                    MinaCombatKit.ApplyStatus(battle, target, actor, "mina.diamond.power", "Attaque augmentée", 5, 2,
-                        stat: CombatStat.AttackPower, isStatPercent: true, action: skill.DisplayName);
+                    MinaCombatKit.ApplyStatus(battle, target, actor, "mina.diamond.power", magical ? "Attaque magique augmentée" : "Attaque augmentée", 5, 2,
+                        stat: stat, isStatPercent: true, action: skill.DisplayName);
                 continue;
             }
 
             var roll = DeterministicCombatRoll.UnitInterval(BuildHitSeed(battle, actor, target, skill) + ":diamond-side-effect");
             if (roll < 1 / 3d)
-                MinaCombatKit.ApplyStatus(battle, target, actor, "mina.diamond.penalty", "Attaque réduite", -10, 2,
-                    stat: CombatStat.AttackPower, isStatPercent: true, action: skill.DisplayName);
+                MinaCombatKit.ApplyStatus(battle, target, actor, "mina.diamond.penalty", magical ? "Attaque magique réduite" : "Attaque réduite", -10, 2,
+                    stat: stat, isStatPercent: true, action: skill.DisplayName);
             else if (roll < 2 / 3d)
                 MinaCombatKit.ApplyStatus(battle, target, actor, "mina.diamond.pain", "Contrecoup", 1, 5,
                     kind: StatusEffectKind.DamageOverTime, isMaxVitalityPercent: true, tickEveryTurns: 1, action: skill.DisplayName);
@@ -87,7 +89,7 @@ public sealed partial class CombatSkillEffectResolver
             return null;
 
         MinaCombatKit.Consume(attacker, MinaCombatKit.MiniatureMark);
-        var dealt = ApplyMinaReactionDamage(battle, mina, attacker, mina.EffectiveAttackPower);
+        var dealt = ApplyMinaReactionDamage(battle, mina, attacker, TacticalBasicAttack.Power(mina));
         if (!attacker.IsDefeated && dealt > 0 && MinaCombatKit.Talent(mina, "killer-queen", 5))
             MinaCombatKit.ApplyStatus(battle, attacker, mina, MinaCombatKit.MiniatureTrace, "Trace du Stand Proud miniature",
                 MinaCombatKit.Percent(dealt, 25), kind: StatusEffectKind.DamageOverTime,

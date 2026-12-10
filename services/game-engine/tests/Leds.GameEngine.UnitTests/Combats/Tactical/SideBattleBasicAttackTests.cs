@@ -54,6 +54,38 @@ public sealed partial class SideBattleTests
         response.LogEntries.Should().NotContain(entry => entry.Type == "CriticalHit" || entry.Type == "AttackMissed" || entry.Type == "ImmuneHit");
     }
 
+    [Theory]
+    [InlineData("character.mina")]
+    [InlineData("character.mane")]
+    public async Task MagicalHeroesUseEffectiveMagicAttackWithoutChangingNativeReach(string definition)
+    {
+        var hero = Combatant.Create(CombatantId.New(), "custom.hero", "Héros", CombatantSide.Player,
+            "Support", 100, 100, 0, 0, 0, 0, attackPower: 5, speed: 20,
+            magicAttack: 24, sourceDefinitionKey: definition);
+        var target = Combatant.CreateEnemy("enemy", "Cible", "Guard", 100,
+            startingGuard: 4, defense: 500, magicDefense: 600, speed: 1);
+        var far = Combatant.CreateEnemy("far", "Cible arrière", "Guard", 100, speed: 1);
+        var run = TestGameEngineFactory.CreateRun();
+        var combat = Make([(hero, SideBattleRank.Back)], [(target, SideBattleRank.Front), (far, SideBattleRank.Back)], run: run);
+        hero.ApplyStatusEffect(Modifier("strong", CombatStat.MagicAttack, 7));
+
+        var projected = TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single().BasicAttack!;
+        projected.Damage.Should().Be(31);
+        projected.Category.Should().Be("Magic");
+        projected.LegalTargetIds.Should().Equal(target.Id.Value);
+        projected.TargetPreviews.Should().ContainSingle()
+            .Which.Should().Be(new TacticalTargetPreviewDto(target.Id.Value, "Damage", 27, GuardAbsorbed: 4));
+
+        var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
+        var response = await handler.Handle(new(run.Id.Value, TacticalBasicAttack.Key, target.Id.Value,
+            ConfirmVitalitySacrifice: false, ActorId: hero.Id.Value), default);
+        var hit = response.Events.Should().ContainSingle().Which.Impacts
+            .Should().ContainSingle(impact => impact.CombatantId == target.Id.Value).Which;
+        (hit.VitalityDelta, hit.GuardAbsorbed).Should().Be((27, 4));
+        hero.Mana.Should().Be(0);
+    }
+
     [Fact]
     public void EnemyWithNoSpellsCanAttackAndThePorteurCanInterceptTheLandedHit()
     {

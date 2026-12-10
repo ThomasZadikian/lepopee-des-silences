@@ -220,11 +220,11 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('keeps the physical Garde on the general page but puts magical protection in Techniques', async () => {
+  it('keeps native Garde on the general page but puts magical protection in Techniques', async () => {
     const {view, commands} = liveSetup();
     commands.value = [...commands.value,
       command({
-        key: 'skill:skill.basic.guard', label: 'Garde', description: 'Posture défensive physique',
+        key: 'skill:action.basic.guard', label: 'Garde', description: 'Posture défensive physique',
         action: 'cover', needsTarget: false, targetIds: [ally], unavailableTargetIds: [],
       }),
       command({
@@ -235,10 +235,10 @@ describe('combat de profil dans une traversée', () => {
     ];
     await flushPromises();
 
-    expect(view.get('[data-action-key="skill:skill.basic.guard"]').text()).toBe('Garde');
+    expect(view.get('[data-action-key="skill:action.basic.guard"]').text()).toBe('Garde');
     expect(buttons(view, 'Construction éphémère')).toBeUndefined();
     await buttons(view, 'Garde').trigger('click');
-    expect(bindings.apply).toHaveBeenLastCalledWith('skill:skill.basic.guard', undefined, false);
+    expect(bindings.apply).toHaveBeenLastCalledWith('skill:action.basic.guard', undefined, false);
 
     await buttons(view, 'Techniques').trigger('click');
     expect(buttons(view, 'Garde').element.closest('[inert]')).not.toBeNull();

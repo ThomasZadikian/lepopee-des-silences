@@ -120,7 +120,7 @@ const verdict = computed(() => {
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
-const basicActionKeys = ['action.basic.attack', 'skill:skill.basic.strike', 'skill:skill.basic.guard'];
+const basicActionKeys = ['action.basic.attack', 'skill:action.basic.guard', 'skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
 function commandPage(command: LiveCommand): ActionPage {
   if (command.key === 'ally') return 'ally';
@@ -160,7 +160,7 @@ function registerLabel(code: string) {
 const enemyMenuRows = computed(() => {
   const cue = announcement.value;
   if (!cue?.options.length) return [];
-  const roster = cue.category === 'Attaque' ? undefined
+  const roster = cue.category === 'Attaque' || cue.category === 'Garde' ? undefined
     : battle.value.fighters.find(fighter => fighter.id === cue.actorId)?.enemyTalentSkillNames;
   const labels = [...new Set([...(roster ?? []), ...cue.options, ...Object.keys(cue.optionCooldowns ?? {})])];
   const available = new Set(cue.availableOptions ?? cue.options);

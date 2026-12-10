@@ -25,8 +25,11 @@ import { castTalentEffect, impactTalentEffects, talentStageDuration, talentStage
   talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 export const basicAttackKey = 'action.basic.attack';
-const basicMotionSkills = new Set([basicAttackKey, 'skill.basic.strike', 'skill.basic.guard']);
-const basicAttackDetail = 'Attaque physique gratuite. Les dégâts bruts suivent l’Attaque actuelle ; la garde et les protections du combat peuvent les absorber ou les détourner.';
+export const basicGuardKey = 'action.basic.guard';
+const basicMotionSkills = new Set([basicAttackKey, basicGuardKey, 'skill.basic.strike', 'skill.basic.guard']);
+const basicAttackDetail = (category?: string) => category === 'Magic'
+  ? 'Attaque magique gratuite. Les dégâts bruts suivent l’attaque magique effective ; la garde et les protections peuvent les absorber ou les détourner.'
+  : 'Attaque physique gratuite. Les dégâts bruts suivent l’attaque physique effective ; la garde et les protections peuvent les absorber ou les détourner.';
 
 export type LiveCommand = {
   key: string;
@@ -58,7 +61,7 @@ type Announcement = {
   actorId: string;
   label: string;
   phase: EnemyPhase;
-  category: 'Attaque' | 'Compétences' | 'Objets' | 'Déplacement';
+  category: 'Attaque' | 'Garde' | 'Compétences' | 'Objets' | 'Déplacement';
   skillKey?: string | null;
   targetId?: string;
   options: string[];
@@ -127,7 +130,11 @@ function describeSkill(skill: CombatantSkillRuntimeDto, authored?: string, manaC
 function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybackBatch) {
   if (event.kind !== 'Skill' || !event.skillKey) return undefined;
   const key = event.skillKey;
-  if (key === basicAttackKey && event.visual !== 'leap') return basicAttackDetail;
+  if (key === basicAttackKey && event.visual !== 'leap') {
+    const actor = allUnits(batch.before ?? batch.after).find(unit => unit.combatant.id === event.actorId);
+    return basicAttackDetail(actor?.basicAttack?.category);
+  }
+  if (key === basicGuardKey) return 'Prend une posture défensive et gagne de la garde. Ne coûte pas de mana.';
   if (key === counterGuardKey) return counterGuardDescription;
   if (porteurAdvancedSkillDetails[key]) return porteurAdvancedSkillDetails[key];
   if (event.skillKey === 'skill.training.boss.rotation') return 'Trois coups sur le rang du milieu, à 25 % des dégâts chacun. Ralentit le rang avant : −15 % de Vitesse pendant un tour. Coût : 20 mana. Recharge : 4 tours.';
@@ -156,8 +163,10 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
   const damage = skill.skillType === 'Damage';
   const authored = catalogDescription(combat, skill.key);
-  const description = porteurAdvancedSkillDetails[skill.key] && cooldown === 0 && manaCost === 0 && skill.chargeCost === 0
-    ? authored : describeSkill(skill, authored, manaCost, cooldown);
+  const description = skill.key === basicGuardKey
+    ? `Gagne ${skill.basePower} points de garde. Utilise l’action du tour, sans dépenser de mana.`
+    : porteurAdvancedSkillDetails[skill.key] && cooldown === 0 && manaCost === 0 && skill.chargeCost === 0
+      ? authored : describeSkill(skill, authored, manaCost, cooldown);
   const unavailableReason = skill.unavailableReason ?? undefined;
   return {
     key: `skill:${skill.key}`, label: skill.displayName, description: description ?? skill.displayName,
@@ -182,7 +191,7 @@ function basicAttackCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCom
   const reason = attack.unavailableReason ?? (targetIds.length === 0 && !actor.hasActed
     ? 'Aucun ennemi à portée depuis ce rang.' : undefined);
   return {
-    key: basicAttackKey, label: 'Attaque', description: `${attack.damage} dégâts bruts. ${basicAttackDetail}`,
+    key: basicAttackKey, label: 'Attaque', description: `${attack.damage} dégâts bruts. ${basicAttackDetail(attack.category)}`,
     action: 'strike', needsTarget: true, targetIds, targetPreviews,
     unavailableTargetIds: inferredTargets(combat, 'SingleEnemy', actor).filter(id => !targetIds.includes(id)),
     disabled: actor.hasActed || Boolean(reason) || targetIds.length === 0,
@@ -195,8 +204,10 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   if (!actor || actor.combatant.side !== 'Player' || actor.combatant.status === 'Defeated'
     || actor.combatant.currentVitality <= 0 || combat.status !== 'Active') return [];
   const basic = basicAttackCommand(combat, actor);
+  const guardAction = actor.basicGuard ? skillCommand(combat, actor, actor.basicGuard) : undefined;
   const skills = actor.combatant.skills
     .filter(skill => !basic || skill.key.toLowerCase() !== 'skill.basic.strike')
+    .filter(skill => !guardAction || skill.key.toLowerCase() !== 'skill.basic.guard')
     .map(skill => skillCommand(combat, actor, skill));
   const items = combat.usableBattleItems.map((item): LiveCommand => {
     const candidates = inferredTargets(combat, item.targetingType, actor);
@@ -218,7 +229,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     };
   });
   const commands: LiveCommand[] = [
-    ...(basic ? [basic] : []), ...skills, ...items,
+    ...(basic ? [basic] : []), ...(guardAction ? [guardAction] : []), ...skills, ...items,
     { key: 'move', label: 'Se déplacer', description: 'Choisis un autre rang. Le déplacement utilise toute l’action du tour.',
       action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasActed },
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
@@ -736,7 +747,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const selectedIndex = options.length ? options.length - 1 : undefined;
         if (enemyActing) {
           replay.value = { ...previous, cursor: previous.fighters.indexOf(actor) };
-          const category = event.skillKey === basicAttackKey ? 'Attaque' : event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
+          const category = event.skillKey === basicAttackKey ? 'Attaque' : event.skillKey === basicGuardKey ? 'Garde'
+            : event.kind === 'Skill' ? 'Compétences' : event.kind === 'Item' ? 'Objets' : 'Déplacement';
           const cue = (phase: EnemyPhase, cursor?: number, announcedTarget?: string) => {
             enemyPreview.value = { actorId: actor.id, label, phase, category, options, availableOptions, cursor,
               targetId: announcedTarget, skillKey: event.skillKey, optionCooldowns: event.optionCooldowns };

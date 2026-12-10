@@ -4,16 +4,11 @@
 
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
 
-## Attaque universelle
+## Actions natives
 
-**Attaque** est une action physique monocible de mêlée, disponible aux héros
-et aux ennemis sans équipement ni sort. Elle consomme l’action, pas le mana.
-Elle part exactement du score **d’attaque physique effective** de l’acteur,
-sans critique, esquive, variance, affinité ni passage par la formule de défense.
-La garde, les redirections et les protections et effets explicites continuent
-à s’appliquer ; le journal affiche les PV réellement retirés. L’action reste
-hors du sous-menu Sorts. Les techniques de rang propres aux
-talents gardent leurs règles (par exemple Bond).
+**Attaque** est une action monocible de mêlée, disponible aux héros et aux ennemis sans équipement ni sort. Elle consomme l’action, pas le mana. Elle part du score **d’attaque effective**, équipement, talents et modificateurs compris : physique par défaut, magique pour Mina et Mané. Elle ne tire ni critique, ni esquive, ni variation et ne passe ni par la défense, ni par les affinités. La garde et les protections restent applicables. Une attaque magique ne déclenche pas les interceptions réservées aux coups physiques. Le journal affiche les PV réellement retirés.
+
+**Garde** est une action native de même niveau qu’Attaque, réservée à soi-même. Elle consomme l’action, ne coûte ni mana ni charge et confère 5 points de garde par défaut. Les points existants continuent d’absorber les dégâts avant les PV. L’IA ne relance pas sa garde de base si elle possède déjà de la garde. **Contre-garde** reste une technique distincte du Porteur.
 
 ## Précision et esquive
 
@@ -47,7 +42,7 @@ Les deux camps ont chacun les rangs Avant, Milieu et Arrière. Le rang est un é
 | Milieu | Avant · Milieu |
 | Arrière | Avant |
 
-Les soins entre alliés et les actions adverses non physiques ne sont pas filtrés par cette matrice ; leur cible reste définie par les règles du sort. Une zone physique n’autorise pas des cibles hors de portée. Les zones centrées peuvent viser un seul combattant, le même rang, ou le rang et ses voisins selon le sort ; certaines actions de type carte ont un périmètre spécial. Les armes de départ du Hall modifient les caractéristiques, sans changer la portée de l’action universelle. Affinité et catégorie/portée sont distinctes.
+L’Attaque native de Mina et Mané conserve cette portée de mêlée malgré ses dégâts magiques. Pour les autres techniques, les soins entre alliés et les actions adverses non physiques ne sont pas filtrés par cette matrice ; leur cible reste définie par les règles du sort. Une zone physique n’autorise pas des cibles hors de portée. Les zones centrées peuvent viser un seul combattant, le même rang, ou le rang et ses voisins selon le sort ; certaines actions de type carte ont un périmètre spécial. Les armes de départ du Hall modifient les caractéristiques, sans changer la portée de l’action universelle. Affinité et catégorie/portée sont distinctes.
 
 Un joueur peut changer le rang de son unité active : le déplacement consomme son action. Une fuite est proposée seulement si la rencontre l’autorise et que le personnage allié vivant et actif est à l’arrière et n’a pas agi.
 
@@ -59,7 +54,7 @@ Un joueur peut changer le rang de son unité active : le déplacement consomme s
 - Du verrouillage jusqu’au contact, un viseur et un contour signalent chaque unité visée par une attaque ennemie. La liste vient du moteur avant résolution : elle couvre les zones, les coups ratés et les esquives, sans marquer les personnages seulement touchés par une garde, une riposte ou un effet sur la durée. Pour une attaque automatique, le repère apparaît pendant le geste d’attaque. Le repère reste fixe sans animations ; aucun délai supplémentaire n’est ajouté.
 - À l’impact, l’affinité confirmée par le moteur est lisible à côté des dégâts ou de la garde qui les a absorbés : **Super efficace** (éclat chaud), **Peu efficace** (trait bleuté discontinu). **Coup critique** ajoute une étoile dorée distincte et peut coexister avec l’affinité. Les libellés, également repris dans le journal, restent visibles sans animations. Un raté, une esquive ou une immunité ne déclenche pas ces effets.
 - Les cadres des deux camps reprennent la couleur et le nom du registre d’attaque réel défini par le Catalogue. Lorsqu’un sort est ciblé ou que l’ennemi a verrouillé son action, le registre du sort prend le relais s’il est renseigné. Le rang, la cible indisponible et le tour actif gardent leurs propres repères visuels.
-- L’attaque de base, la garde de base (si équipée), le déplacement et l’attente restent des actions générales. Les autres compétences figurent dans **Techniques**, les consommables de combat dans **Objets**. Chaque sort affiche le nom et la couleur de son registre sur sa propre commande. Un sort en recharge reste visible avec un anneau et le nombre de tours restants donné par le moteur, sans être sélectionnable.
+- L’attaque de base, la garde de base, le déplacement et l’attente restent des actions générales. Les autres compétences figurent dans **Techniques**, les consommables de combat dans **Objets**. Chaque sort affiche le nom et la couleur de son registre sur sa propre commande. Un sort en recharge reste visible avec un anneau et le nombre de tours restants donné par le moteur, sans être sélectionnable.
 - Les renforcements et affaiblissements des deux camps détaillent chaque caractéristique touchée et la valeur signée de l’effet en %, en points de pourcentage ou en points bruts. Le détail vient de l’état du moteur, y compris à chaque étape de relecture : par exemple, Déchaîné indique la vitesse et les dégâts, Frénésie distingue les dégâts infligés des dégâts subis. L’effet est décrit séparément de la somme des statistiques de l’unité. L’origine, le lanceur et la durée sont indiqués lorsqu’ils sont connus ; un compteur de tours n’est jamais présenté comme une valeur de bonus. Un seul panneau de statut est ouvert à la fois.
 - Par unité, les dégâts et soins sur la durée sont chacun regroupés sous un indicateur. Ouvrir le détail au survol, au focus ou au clic donne l’effet, ses PV par application, sa cadence, sa source et sa durée. Les chiffres indiqués sont avant absorption par la garde ou plafond du soin. Ne pas additionner des cadences différentes, ni compenser les soins et dégâts : les montants réellement appliqués et leurs sources restent distincts dans le journal.
 - Le journal de combat est indépendant du Journal de traversée : il peut être déplié, donne acteur, action, cible et résultat dans l’ordre, et affiche la description au survol ou au focus. Il indique les PV effectivement perdus ou restaurés (un K.-O. peut ne coûter que le dernier PV), la cible initiale d’un coup détourné, le Partage des dégâts et l’expiration de Contre-garde. Il est construit pour la rencontre courante côté client ; ne pas promettre un historique restauré à l’identique après rechargement.
@@ -93,8 +88,8 @@ Exemple : un boss épique avec six points de talent commence à 200 % de sa base
 
 - Une compétence offensive utilise la puissance de la technique et les **statistiques effectives** : Attaque contre Défense pour une frappe physique, Attaque magique contre Défense magique pour un sort. Les bonus de rareté, de talents et d’équipement jouent à travers ces statistiques, sans être appliqués une deuxième fois au sort.
 - À force et défense égales, y compris à 0/0, le jet moyen vaut la puissance de la technique. Quand l’attaque domine, l’avantage monte progressivement vers ×5 ; si la défense domine, on applique l’inverse. Pour deux valeurs non négatives, l’avantage avant inversion vaut `1 + 4 × |Attaque − Défense| ÷ (max(Attaque, Défense) + 20)`. Une Défense à zéro ne court-circuite pas l’Attaque et n’impose plus le jet maximal.
-- La variation normale reste de **85 à 115 %**. Affinités, critiques, protections et absorption par la garde gardent leur rôle. La prévision utilise le milieu de la même courbe et ne tire ni critique ni esquive. Les dégâts périodiques gardent leur propre ratio par application ; un effet défini en pourcentage de PV, comme la Secousse, ne passe pas par la courbe des coups directs.
-- Repère : **Frappe de bois massive** (puissance 20), Attaque 50 contre Défense 19 : **55** de base au jet moyen, puis **57** avec Terreur hors garde, critique et autres effets. Contre Défense 30 : **43** de base. Pour une puissance 20 contre Défense magique 0, passer de 35 à 70 en Attaque magique fait passer le jet moyen de **71 à 82** de base.
+- Aucune variation aléatoire du montant : à statistiques et effets identiques, deux coups non critiques qui touchent donnent le même montant avant garde et plafonnement aux PV restants. Affinités, critiques, précision, esquive et protections gardent leur rôle. La prévision utilise la même courbe sans présumer un critique, un raté ni une esquive. Les dégâts périodiques gardent leur propre ratio par application ; un effet défini en pourcentage de PV, comme la Secousse, ne passe pas par la courbe des coups directs.
+- Repère : **Frappe de bois massive** (puissance 20), Attaque 50 contre Défense 19 : **55** de base en dégâts fixes, puis **57** avec Terreur hors garde, critique et autres effets. Contre Défense 30 : **43** de base. Pour une puissance 20 contre Défense magique 0, passer de 35 à 70 en Attaque magique fait passer le jet moyen de **71 à 82** de base.
 
 ## Vérification fonctionnelle
 

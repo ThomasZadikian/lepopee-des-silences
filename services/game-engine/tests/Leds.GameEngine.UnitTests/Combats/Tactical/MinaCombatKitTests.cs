@@ -18,6 +18,7 @@ public sealed class MinaCombatKitTests
     {
         var (battle, mina, ally, enemy, _) = Fight();
         var skill = Skill(mina, MinaCombatKit.StandProud);
+        skill.Category.Should().Be("Magic");
         SideBattleTargeting.LegalCenters(battle, mina, skill).Should().Contain(enemy).And.NotContain(ally);
         var position = battle.PositionOf(mina.Id.Value);
         Land(battle, mina, skill, enemy);
@@ -28,6 +29,33 @@ public sealed class MinaCombatKitTests
         var (worldBattle, worldMina, _, worldEnemy, _) = Fight("the-world", 1);
         SideBattleTargeting.LegalCenters(worldBattle, worldMina, Skill(worldMina, MinaCombatKit.StandProud))
             .Should().NotContain(worldEnemy);
+    }
+
+    [Fact]
+    public void MagicalTechniquesUseEffectiveMagicAttackAndDefense()
+    {
+        var (battle, mina, _, enemy, _) = Fight("crazy-diamond", 4);
+        var standProud = Skill(mina, MinaCombatKit.StandProud);
+        var restoration = Skill(mina, MinaCombatKit.Restoration);
+        restoration.Category.Should().Be("Magic");
+        MinaCombatKit.ApplyPassives(battle, mina);
+        mina.EffectiveMagicAttack.Should().BeGreaterThan(mina.BaseStatSnapshot.MagicAttack);
+
+        int Preview(CombatantSkill skill) => TacticalCombatRuntimeDto.FromDomain(battle).Allies
+            .Single(unit => unit.Combatant.Id == mina.Id.Value).Combatant.Skills
+            .Single(projected => projected.Key == skill.Key).TargetPreviews!
+            .Single(target => target.TargetId == enemy.Id.Value).Amount;
+        var standBefore = Preview(standProud);
+        var restorationBefore = Preview(restoration);
+        enemy.ApplyStatusEffect(CombatStatusEffect.Create("test.magic-defense", "Défense magique",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: 30, stat: CombatStat.MagicDefense, isPermanent: true));
+        Preview(standProud).Should().BeLessThan(standBefore);
+        Preview(restoration).Should().BeLessThan(restorationBefore);
+
+        var standWithDefense = Preview(standProud);
+        mina.ApplyStatusEffect(CombatStatusEffect.Create("test.magic-attack", "Attaque magique",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: 20, stat: CombatStat.MagicAttack, isPermanent: true));
+        Preview(standProud).Should().BeGreaterThan(standWithDefense);
     }
 
     [Fact]
@@ -99,7 +127,7 @@ public sealed class MinaCombatKitTests
         var reaction = resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally, mina]);
         TacticalImpactRecorder.ActionDetonations(reaction.LogEntries).Should().Equal(
             new MinaDetonationDto(enemy.Id.Value, "miniature"));
-        (oldEnemy - enemy.CurrentVitality).Should().Be(mina.EffectiveAttackPower);
+        (oldEnemy - enemy.CurrentVitality).Should().Be(mina.EffectiveMagicAttack);
         (oldMina - mina.CurrentVitality).Should().Be(MinaCombatKit.Percent(enemy.EffectiveAttackPower, 75));
         (oldAlly - ally.CurrentVitality).Should().Be(enemy.EffectiveAttackPower);
         MinaCombatKit.Find(enemy, MinaCombatKit.MiniatureMark).Should().BeNull();
@@ -269,7 +297,7 @@ public sealed class MinaCombatKitTests
         if (final) keys.Add("mina.final");
         var mina = Combatant.Create(CombatantId.New(), "ally.mina", "Mina", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 100, 0, MinaCombatKit.Skills(keys),
-            attackPower: 20, defense: 10, speed: 20, maxMana: 100, sourceDefinitionKey: "character.mina");
+            attackPower: 20, defense: 10, speed: 20, maxMana: 100, magicAttack: 27, sourceDefinitionKey: "character.mina");
         var ally = Combatant.Create(CombatantId.New(), "ally.test", "Allié", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 100, 0, attackPower: 10, defense: 10, speed: 12, maxMana: 100);
         var enemy = Combatant.CreateEnemy("enemy.primary", "Cible", "Guard", 300,

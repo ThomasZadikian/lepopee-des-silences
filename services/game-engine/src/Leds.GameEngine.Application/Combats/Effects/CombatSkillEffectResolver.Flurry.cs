@@ -25,7 +25,7 @@ public sealed partial class CombatSkillEffectResolver
         {
             var hitLog = new List<CombatLogEntryDto>();
             ResolveDamage(combat, actor, skill, [target], hitLog, [], allowCounterGuard: false, out _,
-                damageMultiplier: TacticalCombat.FlurryDamageFraction, strikeIndex: hit, variationOverride: 1.0);
+                damageMultiplier: TacticalCombat.FlurryDamageFraction, strikeIndex: hit);
 
             var finalHit = hit == TacticalCombat.FlurryHitCount || target.IsDefeated || actor.IsDefeated;
             if (finalHit && payment.IsLethal && !actor.IsDefeated)
@@ -57,7 +57,7 @@ public sealed partial class CombatSkillEffectResolver
     {
         var attackType = ResolveSkillAttackType(PreviewTypeProfile, combat, actor, skill);
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
-        var power = ResolveDamagePower(combat, actor, target, skill, variationRoll: 1.0);
+        var power = ResolveDamagePower(combat, actor, target, skill);
         var outcome = DamageCalculator.Calculate(power, attackType, defender, critChance: 0, critRoll: 1, minimumDamage: 0);
         outcome = ApplyEquipmentDamageReduction(outcome, target, attackType);
         var health = target.CurrentVitality;

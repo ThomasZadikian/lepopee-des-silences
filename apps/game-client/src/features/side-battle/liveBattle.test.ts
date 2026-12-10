@@ -96,6 +96,37 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(api).toHaveBeenCalledWith('run', 'action.basic.attack', 'e1', false, 'ally1');
   });
 
+  it('describes native magical Attaque with its server-provided damage channel', () => {
+    const snapshot = state();
+    snapshot.allies[0]!.basicAttack = { damage: 31, category: 'Magic', legalTargetIds: ['e1'] };
+    const command = liveCommands(snapshot).find(candidate => candidate.key === 'action.basic.attack');
+    expect(command?.description).toContain('31 dégâts bruts. Attaque magique gratuite');
+    expect(command?.description).not.toContain('physique');
+  });
+
+  it('offers native Garde at zero mana, with no picker and no duplicate learned version', async () => {
+    const snapshot = state();
+    const hero = snapshot.allies[0]!;
+    hero.combatant.mana = 0;
+    hero.basicGuard = {
+      ...attack, key: 'action.basic.guard', displayName: 'Garde', skillType: 'Guard', effectType: 'Guard',
+      targetingType: 'Self', effectiveManaCost: 0, legalTargetIds: ['ally1'],
+    };
+    hero.combatant.skills = [{ ...hero.basicGuard, key: 'skill.basic.guard' }];
+    const guards = liveCommands(snapshot).filter(command => command.label === 'Garde');
+    expect(guards).toHaveLength(1);
+    expect(guards[0]).toMatchObject({
+      key: 'skill:action.basic.guard', needsTarget: false, manaCost: 0, disabled: false,
+      requiresVitalityConfirmation: false, targetIds: ['ally1'],
+    });
+
+    const api = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(snapshot));
+    useTacticalCombatStore().setCombat(snapshot);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    await ui.apply('skill:action.basic.guard');
+    expect(api).toHaveBeenCalledWith('run', 'action.basic.guard', 'ally1', false, 'ally1');
+  });
+
   it('publishes the two legal sides of Compassion and grays out enemies beyond its actual range', async () => {
     const snapshot = state();
     snapshot.allies[0]!.combatant.skills = [{

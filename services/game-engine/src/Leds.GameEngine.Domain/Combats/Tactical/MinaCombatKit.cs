@@ -31,8 +31,8 @@ public static class MinaCombatKit
         if (skill.Key == StandProud)
         {
             List<string> rules = [skill.Tags.Contains("mina.the-world.1")
-                ? "Inflige des dégâts physiques à un ennemi à portée normale. Dégâts +15 %."
-                : "Inflige des dégâts physiques à un ennemi, quel que soit son rang."];
+                ? "Inflige des dégâts magiques à un ennemi à portée normale. Dégâts +15 %."
+                : "Inflige des dégâts magiques à un ennemi, quel que soit son rang."];
             if (skill.Tags.Contains("mina.killer-queen.1")) rules.Add("Pose une bombe qui explose après 3 tours et inflige 50 % des dégâts du coup initial.");
             if (skill.Tags.Contains("mina.killer-queen.2")) rules.Add("L’explosion pose une bombe sur les autres ennemis du même rang et des rangs adjacents. Après 2 tours, elle inflige 25 % des dégâts de l’explosion d’origine et ne se propage pas.");
             if (skill.Tags.Contains("mina.killer-queen.3")) rules.Add("Sur une cible déjà porteuse d’une bombe, en ajoute une qui explose en même temps et inflige les mêmes dégâts.");
@@ -48,7 +48,7 @@ public static class MinaCombatKit
                 + (skill.Tags.Contains("mina.killer-queen.5") ? " Après l’explosion, la cible subit tous les 3 tours 25 % des dégâts de l’explosion, jusqu’à la fin du combat." : ""),
             TheWorld => "Fait passer le prochain tour de chaque ennemi. Stand Proud ignore les rangs jusqu’à la fin du prochain tour de Mina."
                 + (skill.Tags.Contains("mina.the-world.5") ? " Chaque coup infligé à un ennemi dont le temps est figé ajoute 5 % de dégâts subis pendant 2 tours." : ""),
-            Restoration => "Inflige des dégâts physiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
+            Restoration => "Inflige des dégâts magiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
                 + (skill.Tags.Contains("mina.crazy-diamond.5") ? " Déplace la cible au rang avant à l’impact." : ""),
             GoldExperience => "Jusqu’à la fin du combat, un allié récupère 5 % de ses PV maximum par tour, ou un ennemi subit 2 % de ses PV maximum en dégâts par tour. Cumulable. Si Mina a moins de 10 % de ses PV maximum, protège Mina à la place : annule les dégâts de la prochaine attaque qui la touche, même en zone, et renvoie 10 % de ces dégâts à l’attaquant.",
             _ => null
@@ -75,7 +75,7 @@ public static class MinaCombatKit
         [
             CombatantSkill.Create(StandProud, "Stand Proud", "Damage", diamondHeal ? "AllyOrEnemy" : "SingleEnemy",
                 "Damage", 12, 0, 18, tags: [world ? "melee" : "ranged", .. talentKeys],
-                tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
+                category: "Magic", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
         ];
         if (talentKeys.Contains("mina.killer-queen.4"))
             result.Add(CombatantSkill.Create(Miniature, "Stand Proud miniature", "Debuff", "SingleEnemy",
@@ -85,7 +85,7 @@ public static class MinaCombatKit
                 "MinaTheWorld", 25, 0, 0, tags: talentKeys, category: "Magic", cooldown: 5, emotionalRegister: "Folie"));
         if (talentKeys.Contains("mina.crazy-diamond.4"))
             result.Add(CombatantSkill.Create(Restoration, "Restauration", "Damage", "SingleEnemy",
-                "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
+                "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], category: "Magic", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
         if (talentKeys.Contains("mina.final"))
             result.Add(CombatantSkill.Create(GoldExperience, "Gold expérience", "Buff", "AllyOrEnemy",
                 "MinaGoldExperience", 25, 0, 0, category: "Magic", cooldown: 4, emotionalRegister: "Folie"));
@@ -137,7 +137,7 @@ public static class MinaCombatKit
         if (talentKeys.Contains("mina.crazy-diamond.1"))
             return
             [
-                new("mina.diamond.attack", "Crazy Diamond : Attaque", CombatStat.AttackPower, 25),
+                new("mina.diamond.attack", "Crazy Diamond : Attaque magique", CombatStat.MagicAttack, 25),
                 new("mina.diamond.speed", "Crazy Diamond : Vitesse", CombatStat.Speed, 15),
             ];
         return [];
