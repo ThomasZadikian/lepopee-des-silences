@@ -20,8 +20,6 @@ La géométrie d’une pièce nommée est un repère. Ne permute pas ses meubles
 
 Dans le Hall, les deux modes utilisent la même définition procédurale du décor, avec une autre caméra en combat. Garde un axe au sol libre pour les poses et les animations. Masque au rendu ce qui obstrue la vue si nécessaire, plutôt que de déplacer l’architecture. Si une interaction a des effets dans les deux modes, stocke-la sur l’instance de pièce côté moteur, pas seulement sur une mesh. Les bougies en sont le cas existant : l’état est partagé, mais n’a pas d’effet tactique. La réutilisation de la fabrique n’implique ni un renderer persistant, ni un gain de mémoire GPU déjà mesuré.
 
-Le Hall sert de pilote au [décor hybride](decors-du-hall.md) : les surfaces statiques se dessinent pixel par pixel, les unités et les éléments animés gardent leur génération habituelle. Le mobilier doit être dimensionné par rapport à une figurine humaine, non à la hauteur des piliers.
-
 Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. L’Île des développeurs est la seconde référence commune : une terrasse hors canon, en pierre claire et ouverte sur la mer. Elle reprend la profondeur du Hall sans en copier le mobilier. Les seuils lisibles et l’aire de combat dégagée priment également sur le décor.
 
 Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).

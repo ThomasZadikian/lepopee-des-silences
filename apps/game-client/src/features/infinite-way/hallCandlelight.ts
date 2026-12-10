@@ -49,15 +49,13 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
     scene.add(sprite);
     return sprite;
   }
-  const size = new Vector3();
-  const wallScale = wallPins[0]?.getWorldScale(size).y ?? 1;
-  const flames = pins.map(pin => ({ pin, ratio: Math.max(.45, Math.min(1, pin.getWorldScale(size).y / wallScale)),
-    halo: sprite(0xfc8932, true, 'halo'), body: sprite(0xffbb60, false, 'flamme'), core: sprite(0xfff1b6, true, 'cœur') }));
+  const flames = pins.map(pin => ({ pin, halo: sprite(0xfc8932, true, 'halo'), body: sprite(0xffbb60, false, 'flamme'),
+    core: sprite(0xfff1b6, true, 'cœur') }));
   return {
     scene,
     spill,
     update(time: number, motion: boolean, lit = true) {
-      for (const [index, { pin, ratio, halo, body, core }] of flames.entries()) {
+      for (const [index, { pin, halo, body, core }] of flames.entries()) {
         halo.visible = body.visible = core.visible = lit;
         const { intensity, drift } = candleBreath(time, index, motion);
         pin.getWorldPosition(center);
@@ -66,15 +64,15 @@ export function makeHallCandlelight(pins: readonly Object3D[], wallPins: readonl
         body.position.copy(center);
         core.position.copy(center);
         const rise = intensity - 1;
-        halo.position.x += drift * .55 * ratio;
-        halo.position.y += rise * .087 * ratio;
-        body.position.x += drift * ratio;
-        body.position.y += rise * .106 * ratio;
-        core.position.x += drift * .48 * ratio;
-        core.position.y += (-.028 + rise * .054) * ratio;
-        halo.scale.set((.73 + .24 * rise) * ratio, (.65 + .32 * rise) * ratio, 1);
-        body.scale.set((.105 + .02 * rise) * ratio, .285 * intensity * ratio, 1);
-        core.scale.set(.052 * ratio, .123 * intensity * ratio, 1);
+        halo.position.x += drift * .55;
+        halo.position.y += rise * .087;
+        body.position.x += drift;
+        body.position.y += rise * .106;
+        core.position.x += drift * .48;
+        core.position.y += -.028 + rise * .054;
+        halo.scale.set(.73 + .24 * rise, .65 + .32 * rise, 1);
+        body.scale.set(.105 + .02 * rise, .285 * intensity, 1);
+        core.scale.set(.052, .123 * intensity, 1);
         body.material.rotation = -drift * 5.3;
         core.material.rotation = -drift * 3;
         halo.material.opacity = .34 * intensity;

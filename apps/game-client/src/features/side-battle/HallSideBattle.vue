@@ -765,7 +765,7 @@ onBeforeUnmount(() => {
         <path d="M0 0H1200V310H0Z" fill="#204b5a" />
         <path d="M0 308H1200V650H0Z" fill="#306070" />
         <path d="M0 330H1200M0 422H1200M0 525H1200M0 610H1200" fill="none" stroke="#538584" />
-        <path d="M0 425L1200 447V516L0 550Z" fill="#75425d" stroke="#b48b6a" stroke-width="4" />
+        <path d="M0 372L1200 404V545L0 605Z" fill="#75425d" stroke="#b48b6a" stroke-width="4" />
         <path v-for="panel in [145,415,685,955]" :key="panel"
           :d="`M${panel} 66h200v196h-200z M${panel+18} 83h164v162h-164z`"
           fill="none" stroke="#897c60" stroke-width="3" />
