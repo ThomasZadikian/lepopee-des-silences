@@ -13,7 +13,7 @@
 - La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
 - Les événements de nœud s’ouvrent au-dessus du plateau assombri ; le plateau reste visible mais les choix du prochain chemin ne doivent pas se superposer à une résolution active. Un combat bascule à l’écran de combat, une sortie change de salle.
 
-Une sortie confirmée qui crée une nouvelle instance de salle (même un retour dans un nouveau Hall) joue la vidéo universelle de 4,6 s avant l’annonce de loi et météo. Les choix dans la même salle, une sortie refusée et la reprise d’une sauvegarde ne jouent pas cette vidéo. Échap ou **Passer la transition** révèle la nouvelle salle sans annuler le passage. Sans animations, en mode mouvements réduits ou si la vidéo ne peut pas être lue, la traversée continue directement.
+Une sortie confirmée qui crée une nouvelle instance de salle (même un retour dans un nouveau Hall) joue la vidéo universelle en anime 2D (4,6 s, 60 images/s) avant l’annonce de loi et météo. Les choix dans la même salle, une sortie refusée et la reprise d’une sauvegarde ne jouent pas cette vidéo. Échap ou **Passer la transition** révèle la nouvelle salle sans annuler le passage. Sans animations, en mode mouvements réduits ou si la vidéo ne peut pas être lue, la traversée continue directement.
 
 ## Ce que les événements exécutent
 
