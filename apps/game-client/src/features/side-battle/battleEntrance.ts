@@ -8,6 +8,7 @@ const warningTiming = {
   rare: { priority: 2, extraMs: 350 },
   epic: { priority: 3, extraMs: 750 },
   legendary: { priority: 4, extraMs: 950 },
+  chromatic: { priority: 5, extraMs: 1250 },
 } as const;
 type EntranceRarity = keyof typeof warningTiming;
 type EntranceHighlight = { id: string; rarity: EntranceRarity };

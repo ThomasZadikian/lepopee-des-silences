@@ -11,7 +11,7 @@ namespace Leds.Catalog.Domain.Items;
 /// </summary>
 public static class ItemRarityCatalog
 {
-    public const string Version = "item-rarities-1.1.0";
+    public const string Version = "item-rarities-1.2.0";
 
     private static readonly IReadOnlyList<ItemRarityDefinition> Definitions = BuildDefinitions();
 
@@ -20,10 +20,11 @@ public static class ItemRarityCatalog
         (string Code, string DisplayName, string Glyph, string Color, ItemRarity Value)[] raw =
         [
             ("common", "Commun", "○", "#a6acb7", ItemRarity.Common),
-            ("uncommon", "Non commun", "◇", "#f8fafc", ItemRarity.Uncommon),
+            ("uncommon", "Non commun", "◇", "#82d9a1", ItemRarity.Uncommon),
             ("rare", "Rare", "◈", "#78b7ff", ItemRarity.Rare),
             ("epic", "Épique", "❖", "#c7a2ff", ItemRarity.Epic),
             ("legendary", "Légendaire", "✶", "#ffae67", ItemRarity.Legendary),
+            ("chromatic", "Chromatique", "✷", "#f9d6ff", ItemRarity.Chromatic),
             ("unique", "Unique", "✺", "#f29bb2", ItemRarity.Unique)
         ];
 

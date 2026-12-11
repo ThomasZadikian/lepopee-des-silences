@@ -39,7 +39,7 @@ public sealed class CombatResolutionServiceTests
     }
 
     private static (Run Run, TacticalCombat Combat) CreateReadyCombat(
-        NodeEventType eventType, bool journalEnabled = false, Combatant? enemy = null)
+        NodeEventType eventType, bool journalEnabled = false, Combatant? enemy = null, Combatant? secondEnemy = null)
     {
         Run run;
         if (journalEnabled)
@@ -63,7 +63,8 @@ public sealed class CombatResolutionServiceTests
 
         var ally = Combatant.CreateAlly("player.self", "Hero", "Fighter", 100, 0, []);
         enemy ??= Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 80, []);
-        var combat = TestTacticalCombatHelper.Create(run.Id, RoomId.New(), NodeId.New(), [ally], [enemy]);
+        var enemies = secondEnemy is null ? new[] { enemy } : new[] { enemy, secondEnemy };
+        var combat = TestTacticalCombatHelper.Create(run.Id, RoomId.New(), NodeId.New(), [ally], enemies);
 
         run.StartTacticalCombat(combat);
 
@@ -209,6 +210,50 @@ public sealed class CombatResolutionServiceTests
         offer.Choices.Should().ContainSingle().Which.PayloadKey.Should().Be("combat:continue");
     }
 
+    [Theory]
+    [InlineData(0, 2, 0)]
+    [InlineData(19, 1, 1)]
+    public async Task CampaignVictoryGrantsOneChromaticShardPerDefeatedInstanceWithoutDuplication(
+        int shardsAlreadyHeld, int shardBonusInBag, int shardBonusOnGround)
+    {
+        const string shardKey = "item.palace-chromatic-shard";
+        var first = Combatant.CreateEnemy("enemy.sentinel", "Sentinelle", "Guard", 80, rarity: "Chromatic");
+        var second = Combatant.CreateEnemy("enemy.sentinel", "Sentinelle", "Guard", 80, rarity: "Chromatic");
+        var (run, combat) = CreateReadyCombat(NodeEventType.Combat, enemy: first, secondEnemy: second);
+        var shard = new CatalogItemDefinitionSnapshot(shardKey, "v1",
+            "Éclat chromatique", "", null, "Consumable", "HallUpgrade", "Chromatic",
+            "NotUsable", "RuntimeRunOnly", "Additive", 20, false, false);
+        if (shardsAlreadyHeld > 0)
+        {
+            run.AddRunItem(CatalogRunItemMapper.Create(shard, shardsAlreadyHeld));
+            // No spare Besace slot for a second shard stack.
+            for (var index = 1; index < run.RunItemCapacity; index++)
+                run.AddRunItem(RunItem.Create($"item.test-{index}", "Objet d’essai", "", RunItemType.Passive,
+                    RunItemRarity.Common, 1, RunItemEffectType.None, 0));
+        }
+        var catalog = new Mock<ICatalogContentGateway>();
+        catalog.Setup(gateway => gateway.GetItemDefinitionByKeyAsync(shardKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(shard));
+        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(),
+            Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>(), catalog.Object);
+
+        foreach (var enemy in combat.Enemies) enemy.ApplyVitalityDamage(enemy.CurrentVitality);
+        combat.CompleteIfAllEnemiesDefeated();
+        var offer = (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow))!;
+        var stored = RunPersistenceMapper.ToRewardOfferEntity(offer, run.Id.Value);
+        var dto = RewardOfferDto.FromDomain(RunPersistenceMapper.ToRewardOfferDomain(stored));
+
+        dto.BonusLoot.Should().ContainSingle().Which.Should().Be(
+            new BonusLootEntryDto(shardKey, shard.DisplayName, shard.Rarity, shardBonusInBag, shardBonusOnGround, "Sentinelle"));
+        run.RunItems.Where(item => item.DefinitionKey == shardKey).Sum(item => item.Quantity)
+            .Should().Be(shardsAlreadyHeld + shardBonusInBag);
+        run.GroundItems.Where(item => item.DefinitionKey == shardKey).Sum(item => item.Quantity).Should().Be(shardBonusOnGround);
+        offer.PalaceShardsAwarded.Should().Be(60);
+        offer.Choices.Should().ContainSingle().Which.PayloadKey.Should().Be("combat:continue");
+        (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow)).Should().BeNull();
+        catalog.Verify(gateway => gateway.GetItemDefinitionByKeyAsync(shardKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public void ReopeningClassicRunIgnoresPersistedTacticalDanger()
     {
@@ -240,7 +285,7 @@ public sealed class CombatResolutionServiceTests
         TestGameEngineFactory.EnterNode(run, roomWithTargetNode.TargetNode);
 
         var ally = Combatant.CreateAlly("player.self", "Hero", "Fighter", 100, 0, []);
-        var enemy = Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 80, []);
+        var enemy = Combatant.CreateEnemy("enemy.sentinel", "Sentinel", "Guard", 80, [], rarity: "Chromatic");
         var combat = TestTacticalCombatHelper.Create(run.Id, RoomId.New(), NodeId.New(), [ally], [enemy]);
         run.StartTacticalCombat(combat);
         enemy.ApplyVitalityDamage(enemy.CurrentVitality);

@@ -55,7 +55,7 @@ public static class DeveloperCombatTraining
         foreach (var enemy in enemies)
         {
             if (enemy is null || enemy.Level is < 1 or > 7 ||
-                enemy.Rarity is not ("Common" or "Uncommon" or "Rare" or "Epic" or "Legendary"))
+                enemy.Rarity is not ("Common" or "Uncommon" or "Rare" or "Epic" or "Legendary" or Combatant.ChromaticRarity))
                 return "Chaque ennemi doit avoir un niveau de 1 à 7 et une rareté valide.";
 
             if (enemy.Kind == "boss")

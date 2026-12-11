@@ -20,7 +20,7 @@ public static class CombatPalaceShardPayout
             "uncommon" => (6, 9),
             "rare" => (11, 15),
             "epic" => (17, 22),
-            "legendary" => (30, 30),
+            "legendary" or "chromatic" => (30, 30),
             _ => (2, 5), // Unranked older enemies follow the common tier.
         };
 

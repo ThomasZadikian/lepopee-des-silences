@@ -76,17 +76,27 @@ L’inné est gratuit : un personnage n’ayant que l’inné est niveau 1, sans
 La rareté de l’ennemi est indépendante de son niveau. Les bonus sont **additifs sur la base**, pas multipliés entre eux, et ne changent ni les coûts, ni les recharges, ni les règles des sorts.
 
 En traversée normale, il n’y a qu’un nœud **Combat** hors boss. La rareté est
-affichée sur chaque ennemi et indépendante du danger de la rencontre. Le tirage
-de salle donne 9 % de chance d’avoir un Légendaire, jamais 9 % par ennemi.
+affichée sur chaque ennemi et indépendante du danger de la rencontre. Chaque
+adversaire ordinaire a son propre tirage, stable pour la graine, la traversée,
+le nœud et sa place dans la composition. Reprendre le nœud ou consulter son
+aperçu ne relance aucun tirage. Le Majordome reste Rare avec ses deux
+accompagnateurs Communs ; boss et atelier gardent leur fonctionnement dédié.
 Les anciens libellés de rencontre Rare/Élite ne créent plus ni groupe ni prime distincte.
 
-| Rareté de l’ennemi | Bonus |
-| --- | ---: |
-| Commun | +0 % |
-| Non commun | +15 % |
-| Rare | +25 % |
-| Épique | +40 % |
-| Légendaire | +55 % |
+| Rareté de l’ennemi | Chance par adversaire ordinaire | Bonus de statistiques |
+| --- | ---: | ---: |
+| Commun | 64,7 % | +0 % |
+| Non commun | 22 % | +15 % |
+| Rare | 9 % | +25 % |
+| Épique | 3 % | +40 % |
+| Légendaire | 1,2 % | +55 % |
+| Chromatique | 0,1 % | +90 % |
+
+Le bonus Chromatique vaut **+55 points (Légendaire) + 35 points**, avant les
+bonus de talents et de salles. En victoire normale, chaque Chromatique vaincu
+donne ses 30 Éclats du Palais et un **Éclat chromatique** garanti. Ce dernier
+apparaît dans le **Butin bonus**, dans la Besace si possible ou au sol en cas de
+manque de place. Fuite, défaite et entraînement ne donnent pas cette récompense.
 
 Exemple : un boss épique avec six points de talent commence à 200 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
 ## Courbe des dégâts directs

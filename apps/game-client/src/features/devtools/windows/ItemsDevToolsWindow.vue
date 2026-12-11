@@ -72,7 +72,7 @@ const quantityInputId = useId();
             >
               <span class="devtools-catalog-cell__name">{{ item.displayName }}</span>
               <span class="devtools-catalog-cell__meta">
-                <span class="devtools-item-rarity" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
+                <span class="devtools-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(item.rarity).code" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
                   {{ itemRarityMeta(item.rarity).label }}
                 </span> · {{ item.category }}
               </span>
@@ -84,7 +84,7 @@ const quantityInputId = useId();
           <h3 class="devtools-catalog-sheet__name">{{ selectedItem.displayName }}</h3>
           <p class="devtools-catalog-sheet__desc">{{ selectedItem.description }}</p>
           <div class="devtools-catalog-sheet__facts">
-            <span class="devtools-catalog-fact devtools-item-rarity" :style="{ '--item-rarity-color': itemRarityMeta(selectedItem.rarity).color }">
+            <span class="devtools-catalog-fact devtools-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(selectedItem.rarity).code" :style="{ '--item-rarity-color': itemRarityMeta(selectedItem.rarity).color }">
               {{ itemRarityMeta(selectedItem.rarity).label }}
             </span>
             <span class="devtools-catalog-fact">{{ selectedItem.category }}</span>

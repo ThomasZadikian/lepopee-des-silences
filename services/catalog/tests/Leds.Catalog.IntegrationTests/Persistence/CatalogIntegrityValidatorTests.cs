@@ -239,16 +239,25 @@ public sealed class CatalogIntegrityValidatorTests
         fear.EmotionalRegister.Should().Be("Effroi");
         fear.BasePower.Should().Be(16);
         var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
-        items.Should().HaveCount(67);
+        items.Should().HaveCount(112);
         var tea = items.Single(item => item.Key == "item.hall.butler-tea");
         tea.EffectRunType.Should().Be("HealAndManaRestorePercent");
         tea.EffectValue.Should().Be(35);
         tea.IsUsableInCombat.Should().BeTrue();
         tea.IsUsableOutsideCombat.Should().BeTrue();
         tea.Lifecycle.Should().Be("RuntimeRunOnly");
-        items.Where(item => item.FlavorTag == "HallStarter").Should().HaveCount(65)
+        items.Where(item => item.FlavorTag == "HallStarter").Should().HaveCount(109)
             .And.OnlyContain(item => item.Status == "Active" && item.Lifecycle == "RuntimeRunOnly"
                 && item.MaxStack == 1 && item.UsageMode == "Equip");
+        var chromatic = items.Single(item => item.Key == "item.palace-chromatic-shard");
+        chromatic.Rarity.Should().Be("Chromatic");
+        chromatic.IsUsableOutsideCombat.Should().BeFalse();
+        chromatic.IsUsableInCombat.Should().BeFalse();
+        var variants = items.Where(item => item.Rarity == "Chromatic" && item.FlavorTag == "HallStarter").ToArray();
+        variants.Should().HaveCount(44);
+        variants.Should().NotContain(item => item.Key == "item.palace-starter.casque.chromatic.defense");
+        variants.Single(item => item.Key == "item.palace-starter.casque.chromatic.magicattack")
+            .Description.Should().Be("+15 de défense physique. +5 d’attaque magique.");
         var shard = items.Single(item => item.Key == "item.palace-forge-shard");
         shard.IsUsableOutsideCombat.Should().BeFalse();
         shard.MaxStack.Should().Be(100);
@@ -264,7 +273,7 @@ public sealed class CatalogIntegrityValidatorTests
             .Description.Should().Be("+30 d’attaque physique.");
         items.Single(item => item.Key == "item.palace-starter.bague.legendary")
             .Description.Should().Be("+24 de vitalité maximale.");
-        items.Where(item => item.Category == "Weapon").Should().HaveCount(20)
+        items.Where(item => item.Category == "Weapon").Should().HaveCount(32)
             .And.OnlyContain(item => item.AllowedSlotsJson == "[\"MainWeapon\"]");
         items.Single(item => item.Key == "item.palace-starter.jambiere").EquipmentEffectsJson.Should().Contain("Evasion");
         items.Single(item => item.Key == "item.palace-starter.pied").EquipmentEffectsJson.Should().Contain("StartingGuard");

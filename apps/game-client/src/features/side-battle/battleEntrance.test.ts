@@ -13,8 +13,10 @@ describe('battle introduction', () => {
       { id: 'epic', side: 'enemy', hp: 100, rarity: 'Epic' },
       { id: 'first', side: 'enemy', hp: 100, rarity: 'Legendary' },
       { id: 'tie', side: 'enemy', hp: 100, rarity: 'Legendary' },
+      { id: 'prismatic', side: 'enemy', hp: 100, rarity: 'Chromatic' },
     ] as const;
-    expect(entranceHighlight(line)).toEqual({ id: 'first', rarity: 'legendary' });
+    expect(entranceHighlight(line)).toEqual({ id: 'prismatic', rarity: 'chromatic' });
+    expect(entranceHighlight(line.slice(0, -1))).toEqual({ id: 'first', rarity: 'legendary' });
     expect(entranceHighlight(line.slice(0, 6))).toEqual({ id: 'epic', rarity: 'epic' });
     expect(entranceHighlight(line.slice(0, 5))).toEqual({ id: 'rare', rarity: 'rare' });
     expect(entranceHighlight(line.slice(0, 4))).toEqual({ id: 'uncommon', rarity: 'uncommon' });
@@ -23,7 +25,7 @@ describe('battle introduction', () => {
 
   it('keeps a readable static glimpse but reserves the extra beat for an exceptional enemy', () => {
     expect(presentationDuration(true)).toBe(entranceDuration);
-    const tiers = ['uncommon', 'rare', 'epic', 'legendary'] as const;
+    const tiers = ['uncommon', 'rare', 'epic', 'legendary', 'chromatic'] as const;
     const animated = tiers.map(tier => presentationDuration(true, tier));
     expect(animated[0]).toBeGreaterThan(entranceDuration);
     expect(animated[2]).toBeGreaterThan(entranceDuration + 360);

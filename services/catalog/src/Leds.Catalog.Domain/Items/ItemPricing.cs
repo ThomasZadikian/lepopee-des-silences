@@ -10,6 +10,7 @@ public static class ItemPricing
         ItemRarity.Epic => 500,
         ItemRarity.Legendary => 750,
         ItemRarity.Unique => 1000,
+        ItemRarity.Chromatic => 0, // These authored rewards and forge outcomes are never shop stock.
         _ => throw new ArgumentOutOfRangeException(nameof(rarity), rarity, "Unknown item rarity.")
     };
 

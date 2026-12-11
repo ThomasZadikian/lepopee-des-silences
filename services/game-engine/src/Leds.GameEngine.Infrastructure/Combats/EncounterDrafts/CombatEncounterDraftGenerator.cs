@@ -258,7 +258,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         IReadOnlyCollection<CatalogEnemyDefinition> selected) =>
         selected.FirstOrDefault()?.Key == TacticalCombat.ButlerKey
             ? selected.Select(enemy => enemy.Key == TacticalCombat.ButlerKey ? "Rare" : "Common").ToArray()
-            : CampaignRoomRarity.Assign(seed, context.RunId, context.RoomId, selected.Count);
+            : CampaignRoomRarity.Assign(seed, context.RunId, context.NodeId, selected.Count);
 
     private static int ScaleStat(int baseValue, double multiplier) =>
         Math.Abs(multiplier - 1.0) < 1e-12 ? baseValue : (int)Math.Ceiling(baseValue * multiplier);

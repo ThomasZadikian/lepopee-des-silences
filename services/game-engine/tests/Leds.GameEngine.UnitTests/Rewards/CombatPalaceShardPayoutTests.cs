@@ -12,6 +12,7 @@ public sealed class CombatPalaceShardPayoutTests
     [InlineData("Rare", 11, 15)]
     [InlineData("Epic", 17, 22)]
     [InlineData("Legendary", 30, 30)]
+    [InlineData("Chromatic", 30, 30)]
     [InlineData(null, 2, 5)]
     public void DefeatedEnemyUsesItsActualRarityAndTheWholeInclusiveRange(string? rarity, int min, int max)
     {

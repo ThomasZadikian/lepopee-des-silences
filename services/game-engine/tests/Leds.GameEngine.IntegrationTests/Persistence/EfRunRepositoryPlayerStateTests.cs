@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Abstractions;
 using FluentAssertions;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
@@ -110,6 +111,10 @@ public sealed class EfRunRepositoryPlayerStateTests : IDisposable
             RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.None, 0, DateTime.UnixEpoch, maxStack: 20);
         var shard = RunItem.Rehydrate(RunItemId.New(), RunItem.PalaceForgeShardKey, "Éclat", "",
             RunItemType.Consumable, RunItemRarity.Common, 97, RunItemEffectType.None, 0, DateTime.UnixEpoch, maxStack: 100);
+        var chromaticOrigin = new RunItemOrigin(RunItemOriginKind.Combat, "Hall du Palais", "Le Veilleur");
+        var chromatic = RunItem.Rehydrate(RunItemId.New(), RunItem.PalaceChromaticShardKey, "Éclat chromatique", "",
+            RunItemType.Consumable, RunItemRarity.Chromatic, 2, RunItemEffectType.None, 0, DateTime.UnixEpoch,
+            maxStack: 20, origin: chromaticOrigin);
         string[] definitions = ["character.player.self", "character.mina", "character.thomas", "character.mane"];
         var heroes = definitions.Select((key, index) =>
         {
@@ -125,6 +130,10 @@ public sealed class EfRunRepositoryPlayerStateTests : IDisposable
         original.AddRunItem(cape);
         original.AddRunItem(potion);
         original.AddRunItem(shard);
+        original.AddRunItem(chromatic);
+        original.AddRunItem(RunItem.Rehydrate(RunItemId.New(), RunItem.PalaceChromaticShardKey, "Éclat chromatique", "",
+            RunItemType.Consumable, RunItemRarity.Chromatic, 20, RunItemEffectType.None, 0, DateTime.UnixEpoch,
+            maxStack: 20, origin: chromaticOrigin));
         original.Abandon(DateTimeOffset.UtcNow);
         await _repository.AddAsync(original, default);
         await _repository.AddAsync(CreateTestRun(playerId, RunMode.DeveloperSandbox), default);
@@ -138,6 +147,8 @@ public sealed class EfRunRepositoryPlayerStateTests : IDisposable
         wardrobe.Members.Single(member => member.DefinitionKey == "character.mina").Assignments
             .Should().ContainSingle(entry => entry.RunItemId == helmet.Id.Value && entry.Position == "Head");
         wardrobe.Reserve!.Quantity.Should().Be(97);
+        wardrobe.ChromaticReserves.Should().BeEquivalentTo([
+            new PalaceForgeReserve(2, chromaticOrigin), new PalaceForgeReserve(20, chromaticOrigin)]);
     }
 
     private static Run CreateTestRun(Guid? playerId = null, RunMode mode = RunMode.Normal)

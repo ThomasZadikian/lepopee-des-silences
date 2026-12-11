@@ -1577,11 +1577,7 @@ public sealed class Run
         if (origin is not null)
             item.RecordOrigin(origin);
         item.CollectFromGround();
-        var existing = _runItems.FirstOrDefault(i =>
-            i.DefinitionKey == item.DefinitionKey &&
-            i.Type == item.Type &&
-            !i.IsOnGround &&
-            i.EffectiveMaxStack > 1);
+        var existing = FindInventoryStackFor(item);
 
         if (existing is not null)
         {
@@ -1612,6 +1608,11 @@ public sealed class Run
             || upgraded.IsOnGround)
             throw new DomainException("The upgrade must preserve ownership and advance exactly one rarity.");
 
+        var expectedMaterial = upgraded.Rarity == RunItemRarity.Chromatic
+            ? RunItem.PalaceChromaticShardKey : RunItem.PalaceForgeShardKey;
+        if (!string.Equals(materialKey, expectedMaterial, StringComparison.Ordinal))
+            throw new DomainException("The selected material does not match the upgrade tier.");
+
         var material = RunItems.FirstOrDefault(item => item.DefinitionKey == materialKey
             && item.Type == RunItemType.Consumable && item.Quantity > 0)
             ?? throw new DomainException("No upgrade material is available.");
@@ -1630,11 +1631,7 @@ public sealed class Run
         ArgumentNullException.ThrowIfNull(item);
 
         item.CollectFromGround();
-        var existing = _runItems.FirstOrDefault(i =>
-            i.DefinitionKey == item.DefinitionKey &&
-            i.Type == item.Type &&
-            !i.IsOnGround &&
-            i.EffectiveMaxStack > 1);
+        var existing = FindInventoryStackFor(item);
 
         if (existing is not null)
         {
@@ -1656,13 +1653,17 @@ public sealed class Run
         return true;
     }
 
+    private RunItem? FindInventoryStackFor(RunItem incoming) =>
+        _runItems.FirstOrDefault(item =>
+            !item.IsOnGround && item.DefinitionKey == incoming.DefinitionKey
+            && item.Type == incoming.Type && item.EffectiveMaxStack > 1
+            // Chromatic shards may overflow into independently carried stacks.
+            // Legacy items retain their single-stack capacity semantics.
+            && (incoming.DefinitionKey != RunItem.PalaceChromaticShardKey || item.CanAddQuantity(incoming.Quantity)));
+
     private bool TryCollectGroundItem(RunItem groundItem)
     {
-        var stack = _runItems.FirstOrDefault(item =>
-            !item.IsOnGround
-            && item.DefinitionKey == groundItem.DefinitionKey
-            && item.Type == groundItem.Type
-            && item.EffectiveMaxStack > 1);
+        var stack = FindInventoryStackFor(groundItem);
 
         if (stack is not null)
         {
@@ -2291,7 +2292,8 @@ public sealed class Run
             && PlayerSnapshot.Characters.All(character => character.EquipmentBaseline is not null);
         _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value)
             && !(hasHallWardrobe && !item.IsOnGround
-                && (item.IsPalaceWardrobeEquipment || item.DefinitionKey == RunItem.PalaceForgeShardKey)));
+                && (item.IsPalaceWardrobeEquipment
+                || item.DefinitionKey is RunItem.PalaceForgeShardKey or RunItem.PalaceChromaticShardKey)));
 
         var snapshotModifierIds = snapshot.RunModifierIds.ToHashSet();
         // The Lantern belongs to the whole traversal, not the room economy.

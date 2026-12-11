@@ -24,7 +24,8 @@ public interface IRunRepository
 
 // Only equipment and forge materials cross a normal Hall traversal boundary.
 public sealed record PalaceWardrobeSnapshot(IReadOnlyCollection<RunItem> Items,
-    IReadOnlyCollection<PalaceWardrobeMember> Members, PalaceForgeReserve? Reserve);
+    IReadOnlyCollection<PalaceWardrobeMember> Members, PalaceForgeReserve? Reserve,
+    IReadOnlyCollection<PalaceForgeReserve>? ChromaticReserves = null);
 
 public sealed record PalaceWardrobeMember(string DefinitionKey, IReadOnlyCollection<RunEquipmentAssignment> Assignments);
 

@@ -82,10 +82,10 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
                 var rewardOffer = await CreateRewardOfferAsync(run, combat, combatNode, cancellationToken);
                 run.SetPendingRewardOffer(rewardOffer.Id);
-                if (run.Mode == RunMode.Normal && combat.Enemies.Any(TacticalCombat.IsHallButler))
-                    rewardOffer.RecordBonusLoot(await GrantHallButlerLootAsync(run, cancellationToken));
                 if (run.Mode == RunMode.Normal)
                 {
+                    var bonusLoot = await GrantGuaranteedLootAsync(run, combat.Enemies, cancellationToken);
+                    if (bonusLoot.Count > 0) rewardOffer.RecordBonusLoot(bonusLoot);
                     var amount = CombatPalaceShardPayout.Calculate(run.Seed, run.Id.Value, combat.Enemies);
                     if (amount > 0)
                     {
@@ -116,35 +116,56 @@ public sealed class CombatResolutionService : ICombatResolutionService
         }
     }
 
-    private async Task<IReadOnlyCollection<BonusLootEntry>> GrantHallButlerLootAsync(Run run, CancellationToken ct)
+    private async Task<IReadOnlyCollection<BonusLootEntry>> GrantGuaranteedLootAsync(
+        Run run, IReadOnlyCollection<Combatant> enemies, CancellationToken ct)
     {
-        if (_catalog is null) throw new InvalidOperationException("Catalog is required for Hall rewards.");
-        var shards = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceForgeShardKey, ct);
-        var tea = await _catalog.GetItemDefinitionByKeyAsync(TacticalCombat.ButlerTeaItem, ct);
-        if (!shards.IsSuccess || !tea.IsSuccess)
-            throw new InvalidOperationException("The Majordome’s authored rewards are missing from Catalog.");
-        var origin = new RunItemOrigin(RunItemOriginKind.Combat, run.CurrentRoom.CatalogBinding?.DisplayName,
-            "Le Majordome");
-        // Grant each crystal independently, so a partially full stack can still collect one.
-        RunItem[] items =
-        [
-            CatalogRunItemMapper.Create(shards.Value, 1), CatalogRunItemMapper.Create(shards.Value, 1),
-            CatalogRunItemMapper.Create(tea.Value, 1)
-        ];
-        // The first drop may become the bag stack and grow when later drops merge
-        // into it. Capture the individual quantities before applying the grants.
-        var grants = items.Select(item => (item.Id, item.DefinitionKey, item.DisplayName, item.Rarity, item.Quantity)).ToArray();
-        run.DropCombatLootOnGround(items, origin);
+        var defeated = enemies.Where(enemy => enemy.IsDefeated).DistinctBy(enemy => enemy.Id).ToArray();
+        var hasButler = defeated.Any(TacticalCombat.IsHallButler);
+        var chromatic = defeated.Where(enemy => string.Equals(enemy.Rarity,
+            Combatant.ChromaticRarity, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (!hasButler && chromatic.Length == 0) return [];
+        if (_catalog is null) throw new InvalidOperationException("Catalog is required for guaranteed encounter rewards.");
+
+        var grants = new List<(RunItem Item, RunItemOrigin Origin)>();
+        var roomName = run.CurrentRoom.CatalogBinding?.DisplayName;
+        if (hasButler)
+        {
+            var shards = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceForgeShardKey, ct);
+            var tea = await _catalog.GetItemDefinitionByKeyAsync(TacticalCombat.ButlerTeaItem, ct);
+            if (!shards.IsSuccess || !tea.IsSuccess)
+                throw new InvalidOperationException("The Majordome’s authored rewards are missing from Catalog.");
+            var origin = new RunItemOrigin(RunItemOriginKind.Combat, roomName, "Le Majordome");
+            // Individual grants let a partly full stack collect one piece.
+            grants.Add((CatalogRunItemMapper.Create(shards.Value, 1), origin));
+            grants.Add((CatalogRunItemMapper.Create(shards.Value, 1), origin));
+            grants.Add((CatalogRunItemMapper.Create(tea.Value, 1), origin));
+        }
+        if (chromatic.Length > 0)
+        {
+            var shard = await _catalog.GetItemDefinitionByKeyAsync(RunItem.PalaceChromaticShardKey, ct);
+            if (!shard.IsSuccess)
+                throw new InvalidOperationException("The guaranteed chromatic shard is missing from Catalog.");
+            foreach (var enemy in chromatic)
+                grants.Add((CatalogRunItemMapper.Create(shard.Value, 1),
+                    new RunItemOrigin(RunItemOriginKind.Combat, roomName, enemy.DisplayName)));
+        }
+
+        // A drop can become the inventory stack and grow when subsequent drops
+        // merge. Capture each grant's original quantity before placing it.
+        var awarded = grants.Select(grant => (grant.Item.Id, grant.Item.DefinitionKey,
+            grant.Item.DisplayName, grant.Item.Rarity, grant.Item.Quantity, grant.Origin.ActorName)).ToArray();
+        foreach (var (item, origin) in grants)
+            run.DropCombatLootOnGround([item], origin);
 
         // A drop merged into an existing stack has no separate instance in the bag.
-        // Only IDs still present on the ground represent pieces not collected at victory.
+        // Only IDs still present on the ground were not collected at victory.
         var leftOnGround = run.GroundItems.Select(item => item.Id).ToHashSet();
-        return grants.GroupBy(item => new { item.DefinitionKey, item.DisplayName, item.Rarity })
+        return awarded.GroupBy(item => new { item.DefinitionKey, item.DisplayName, item.Rarity, item.ActorName })
             .Select(group => new BonusLootEntry(
                 group.Key.DefinitionKey, group.Key.DisplayName, group.Key.Rarity.ToString(),
                 group.Where(item => !leftOnGround.Contains(item.Id)).Sum(item => item.Quantity),
                 group.Where(item => leftOnGround.Contains(item.Id)).Sum(item => item.Quantity),
-                origin.ActorName)).ToArray();
+                group.Key.ActorName)).ToArray();
     }
 
     private async Task<RewardOffer> CreateRewardOfferAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)

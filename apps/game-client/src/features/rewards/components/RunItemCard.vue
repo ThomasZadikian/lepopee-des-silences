@@ -59,6 +59,7 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   <article
     class="ric"
     :class="{ 'ric--compact': compact }"
+    :data-item-rarity="rarity.code"
     :style="{ '--item-rarity-color': rarity.color }"
   >
     <!-- Header row -->
@@ -67,7 +68,7 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
         <span class="ric__name">{{ item.displayName }}</span>
         <span v-if="item.quantity > 1" class="ric__qty">×{{ item.quantity }}</span>
       </div>
-      <span class="ric__rarity">{{ rarity.label }}</span>
+      <span class="ric__rarity rarity-prism-label" :data-item-rarity="rarity.code">{{ rarity.label }}</span>
     </div>
 
     <!-- Type -->
@@ -107,6 +108,10 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   gap: 7px;
 }
 
+.ric[data-item-rarity="chromatic"] {
+  border-left-color: transparent;
+  background: linear-gradient(#242633,#1d202d) padding-box, var(--item-rarity-prism) border-box;
+}
 .ric--compact { padding: 9px 11px; gap: 4px; }
 
 .ric__head {

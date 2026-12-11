@@ -32,6 +32,15 @@ public static class CatalogHallStarterEquipmentBootstrap
     private static readonly int[] WeaponBonuses = [5, 10, 15, 20, 30];
     private const string UpgradeMaterialKey = "item.palace-forge-shard";
     private const int UpgradeMaterialStack = 100;
+    private const string ChromaticMaterialKey = "item.palace-chromatic-shard";
+    private const int ChromaticBonus = 5;
+    private static readonly (string Stat, string Description)[] ChromaticStats =
+    [
+        ("AttackPower", "+5 d’attaque physique."),
+        ("Defense", "+5 de défense physique."),
+        ("MagicAttack", "+5 d’attaque magique."),
+        ("MagicDefense", "+5 de défense magique.")
+    ];
     private const string UpgradeMaterialDescription =
         "Améliore d’un cran une pièce du Palais équipée. À utiliser dans Tenue permanente, entre deux combats.";
 
@@ -50,27 +59,17 @@ public static class CatalogHallStarterEquipmentBootstrap
                 if (existing.Contains(key))
                     continue;
 
-                var bonus = piece.Slot == "MainWeapon" ? WeaponBonuses[tier]
-                    : piece.Stat == "Evasion" ? tier + 1
-                    : piece.Bonus + PieceBonuses[tier] - 1;
-                var description = piece.Description.Replace($"+{piece.Bonus}", $"+{bonus}", StringComparison.Ordinal);
-                if (piece.Stat == "Evasion" && bonus > 1)
-                    description = description.Replace(" point ", " points ", StringComparison.Ordinal);
-                context.ItemDefinitions.Add(new ItemDefinitionEntity
-                {
-                    Id = Guid.NewGuid(), Key = key, Name = piece.Name, DisplayName = piece.Name,
-                    Description = description,
-                    Version = "hall-starter-1", Status = "Active",
-                    Category = piece.Slot == "MainWeapon" ? "Weapon" : "Equipment",
-                    FlavorTag = "HallStarter", Rarity = rarity, UsageMode = "Equip",
-                    Lifecycle = "RuntimeRunOnly", StackPolicy = "None", MaxStack = 1,
-                    AllowedSlotsJson = JsonSerializer.Serialize(new[] { piece.Slot }),
-                    EquipmentEffectsJson = JsonSerializer.Serialize(new[]
-                    {
-                        new ItemEquipmentEffect(ItemEquipmentEffectKind.StatBonus, piece.Stat, bonus)
-                    }),
-                    CreatedAtUtc = now, UpdatedAtUtc = now
-                });
+                context.ItemDefinitions.Add(CreatePiece(piece, key, rarity, tier, now));
+            }
+
+            foreach (var secondary in ChromaticStats.Where(secondary => secondary.Stat != piece.Stat))
+            {
+                var key = Prefix + piece.Slug + ".chromatic." + secondary.Stat.ToLowerInvariant();
+                if (existing.Contains(key))
+                    continue;
+
+                var variant = CreatePiece(piece, key, "Chromatic", Rarities.Length - 1, now, secondary);
+                context.ItemDefinitions.Add(variant);
             }
         }
         var existingShard = await context.ItemDefinitions.SingleOrDefaultAsync(item => item.Key == UpgradeMaterialKey, ct);
@@ -93,6 +92,18 @@ public static class CatalogHallStarterEquipmentBootstrap
             existingShard.Description = UpgradeMaterialDescription;
             existingShard.UpdatedAtUtc = now;
         }
+        if (!await context.ItemDefinitions.AnyAsync(item => item.Key == ChromaticMaterialKey, ct))
+            context.ItemDefinitions.Add(new ItemDefinitionEntity
+            {
+                Id = Guid.NewGuid(), Key = ChromaticMaterialKey, Name = "Éclat chromatique",
+                DisplayName = "Éclat chromatique",
+                Description = "À la forge, rend chromatique une pièce légendaire du Palais et ajoute +5 à une seconde caractéristique de combat.",
+                Version = "hall-chromatic-1", Status = "Active", Category = "Consumable",
+                FlavorTag = "HallChromaticUpgrade", Rarity = "Chromatic", UsageMode = "NotUsable",
+                Lifecycle = "RuntimeRunOnly", StackPolicy = "Additive", MaxStack = 20,
+                IsUsableInCombat = false, IsUsableOutsideCombat = false, SelectionGroup = "HallChromaticExclusive",
+                CreatedAtUtc = now, UpdatedAtUtc = now
+            });
         const string teaKey = "item.hall.butler-tea";
         if (!await context.ItemDefinitions.AnyAsync(item => item.Key == teaKey, ct))
             context.ItemDefinitions.Add(new ItemDefinitionEntity
@@ -107,5 +118,34 @@ public static class CatalogHallStarterEquipmentBootstrap
                 CreatedAtUtc = now, UpdatedAtUtc = now,
             });
         await context.SaveChangesAsync(ct);
+    }
+
+    private static ItemDefinitionEntity CreatePiece(
+        (string Slug, string Name, string Slot, string Stat, int Bonus, string Description) piece,
+        string key, string rarity, int tier, DateTime now, (string Stat, string Description)? secondary = null)
+    {
+        var bonus = piece.Slot == "MainWeapon" ? WeaponBonuses[tier]
+            : piece.Stat == "Evasion" ? tier + 1
+            : piece.Bonus + PieceBonuses[tier] - 1;
+        var description = piece.Description.Replace($"+{piece.Bonus}", $"+{bonus}", StringComparison.Ordinal);
+        if (piece.Stat == "Evasion" && bonus > 1)
+            description = description.Replace(" point ", " points ", StringComparison.Ordinal);
+        var effects = new List<ItemEquipmentEffect> { new(ItemEquipmentEffectKind.StatBonus, piece.Stat, bonus) };
+        if (secondary is { } extra)
+        {
+            description += " " + extra.Description;
+            effects.Add(new(ItemEquipmentEffectKind.StatBonus, extra.Stat, ChromaticBonus));
+        }
+        return new ItemDefinitionEntity
+        {
+            Id = Guid.NewGuid(), Key = key, Name = piece.Name, DisplayName = piece.Name, Description = description,
+            Version = secondary.HasValue ? "hall-chromatic-1" : "hall-starter-1", Status = "Active",
+            Category = piece.Slot == "MainWeapon" ? "Weapon" : "Equipment",
+            FlavorTag = "HallStarter", Rarity = rarity, UsageMode = "Equip",
+            Lifecycle = "RuntimeRunOnly", StackPolicy = "None", MaxStack = 1,
+            AllowedSlotsJson = JsonSerializer.Serialize(new[] { piece.Slot }),
+            EquipmentEffectsJson = JsonSerializer.Serialize(effects),
+            CreatedAtUtc = now, UpdatedAtUtc = now
+        };
     }
 }

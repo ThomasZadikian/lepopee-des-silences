@@ -2,6 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { shallowReactive } from 'vue';
+import { useItemVocabulary } from '../../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../../item-vocabulary/testFixtures';
 import type { RunDto, RunItemDto, RunPartyMemberDto } from '../../types/runTypes';
 import RunEquipmentTab from './RunEquipmentTab.vue';
 import { allowedEquipmentPositions } from './runEquipment';
@@ -57,5 +59,55 @@ describe('RunEquipmentTab', () => {
     expect(wrapper.get('[data-equipment-slot=Hand]').text()).toContain('Vide');
     expect(wrapper.findAll('[data-equipment-slot]')).toHaveLength(10);
     expect(wrapper.text()).toContain('Arme de départ');
+  });
+
+  it("uses only a chromatic shard on legendary gear, confirms the irreversible roll, and displays the actual bonus", async () => {
+    useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+    const legendaryKey = 'item.palace-starter.head.legendary';
+    const chromaticKey = 'item.palace-starter.head.chromatic.magicdefense';
+    const assignment = { itemId: 'helme', definitionKey: legendaryKey, position: 'Head', isProfileItem: false, origin: { kind: 'Starter' } };
+    const member: RunPartyMemberDto = {
+      id: 'hero-2', displayName: 'Mina', definitionKey: 'mina', currentVitality: 10, maxVitality: 12,
+      guard: 0, mana: 2, charge: 0, isActive: false, isDefeated: false, skills: [], equipmentLoadout: [assignment],
+    };
+    const original = { id: 'run-1', party: { members: [member] } } as RunDto;
+    const store = shallowReactive({ currentRun: original, shouldShowCombatScene: false });
+    mocks.useRunStore.mockReturnValue(store);
+    const primary = { kind: 'StatBonus', statKind: 'Defense', amount: 15 };
+    const secondary = { kind: 'StatBonus', statKind: 'MagicDefense', amount: 5 };
+    mocks.catalogue.mockResolvedValue({
+      items: [
+        { key: legendaryKey, displayName: 'Heaume du Palais', description: '+15 Défense', rarity: 'Legendary', equipmentEffects: [primary] },
+        { key: chromaticKey, displayName: 'Heaume du Palais', description: '+15 Défense et +5 Défense magique',
+          rarity: 'Chromatic', equipmentEffects: [primary, secondary] },
+      ],
+    });
+    mocks.change.mockClear();
+    mocks.change.mockResolvedValue({
+      run: { ...original, party: { members: [{ ...member, equipmentLoadout: [{ ...assignment, definitionKey: chromaticKey }] }] } },
+    });
+    const forge = { definitionKey: 'item.palace-forge-shard', quantity: 3 } as RunItemDto;
+    const chromatic = { definitionKey: 'item.palace-chromatic-shard', quantity: 1 } as RunItemDto;
+    const wrapper = mount(RunEquipmentTab, { props: { runId: 'run-1', member, items: [forge] } });
+    await flushPromises();
+
+    const button = (label: string) => wrapper.findAll('button').find((entry) => entry.text() === label);
+    expect(button('Passer en chromatique')?.attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('seconde caractéristique aléatoire');
+    expect(wrapper.text()).not.toContain('Bonus chromatique obtenu');
+
+    await wrapper.setProps({ items: [forge, chromatic] });
+    await button('Passer en chromatique')!.trigger('click');
+    expect(mocks.change).not.toHaveBeenCalled();
+    await button('Annuler')!.trigger('click');
+    expect(button('Dépenser 1 éclat chromatique')).toBeUndefined();
+    await button('Passer en chromatique')!.trigger('click');
+    await button('Dépenser 1 éclat chromatique')!.trigger('click');
+    await flushPromises();
+
+    expect(mocks.change).toHaveBeenCalledExactlyOnceWith('run-1', 'hero-2', 'Head', 'helme', legendaryKey);
+    expect(wrapper.get('[data-equipment-slot=Head]').attributes('data-item-rarity')).toBe('chromatic');
+    expect(wrapper.text()).toContain('Bonus chromatique obtenu : +5 Défense magique');
+    expect(button('Passer en chromatique')).toBeUndefined();
   });
 });

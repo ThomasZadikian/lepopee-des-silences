@@ -7,6 +7,7 @@ public sealed class RunItem
     public const int CanonicalConsumableStackLimit = 20;
     public const string PalaceForgeShardKey = "item.palace-forge-shard";
     public const int PalaceForgeShardStackLimit = 100;
+    public const string PalaceChromaticShardKey = "item.palace-chromatic-shard";
 
     private RunItem(
         RunItemId id,

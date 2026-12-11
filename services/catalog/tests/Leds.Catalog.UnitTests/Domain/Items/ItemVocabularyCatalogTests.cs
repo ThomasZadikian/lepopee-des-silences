@@ -30,7 +30,7 @@ public sealed class ItemVocabularyCatalogTests
     [Fact]
     public void ItemRarityCatalog_ShouldExposeEveryDefinitionAndStableCodes()
     {
-        ItemRarityCatalog.All.Should().HaveCount(6);
+        ItemRarityCatalog.All.Should().HaveCount(7);
         foreach (var definition in ItemRarityCatalog.All)
         {
             ItemRarityCatalog.CodeOf(definition.Value).Should().Be(definition.Code);

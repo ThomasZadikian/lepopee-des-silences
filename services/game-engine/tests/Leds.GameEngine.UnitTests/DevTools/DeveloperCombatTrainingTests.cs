@@ -74,6 +74,21 @@ public sealed class DeveloperCombatTrainingTests
     }
 
     [Fact]
+    public void WorkshopAcceptsChromaticAndPersistsTheScaledEnemyInCombat()
+    {
+        var setup = new DeveloperTrainingSetup([new("dummy", 1, "Chromatic")]);
+        DeveloperCombatTraining.ValidationError(setup).Should().BeNull();
+        var run = DeveloperCombatTraining.Create(PlayerId, "Test", OwnedPorteur(),
+            DeveloperCombatTraining.ConfigurationScenario, Now, setup: setup);
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
+        var enemy = reloaded.Enemies.Single();
+
+        enemy.Rarity.Should().Be("Chromatic");
+        enemy.RarityStatBonusPercent.Should().Be(90);
+        enemy.MaxVitality.Should().Be(124);
+    }
+
+    [Fact]
     public void RejectsUnrecognizedOrInconsistentEncounterRecipes()
     {
         DeveloperCombatTraining.ValidationError(new([])).Should().NotBeNull();

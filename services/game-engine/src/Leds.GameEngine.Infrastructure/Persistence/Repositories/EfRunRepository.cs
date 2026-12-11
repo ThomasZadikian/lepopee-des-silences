@@ -144,7 +144,8 @@ public sealed class EfRunRepository : IRunRepository
                 Items = run.InventoryItems.Where(item => item.GroundRoomId == null && item.Quantity > 0
                     && (item.Type == nameof(RunItemType.Equipment) || item.Type == nameof(RunItemType.Weapon)
                         || (item.Type == nameof(RunItemType.Relic) && item.UsageMode == "Equip")
-                        || item.DefinitionKey == RunItem.PalaceForgeShardKey)).ToList()
+                        || item.DefinitionKey == RunItem.PalaceForgeShardKey
+                        || item.DefinitionKey == RunItem.PalaceChromaticShardKey)).ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (previous is null) return null;
@@ -157,14 +158,20 @@ public sealed class EfRunRepository : IRunRepository
         if (members.Length != Run.MaxPartySize || members.Any(member => member.Assignments is null))
             return null;
 
-        var items = previous.Items.Where(item => item.DefinitionKey != RunItem.PalaceForgeShardKey)
+        var items = previous.Items.Where(item =>
+                item.DefinitionKey is not (RunItem.PalaceForgeShardKey or RunItem.PalaceChromaticShardKey))
             .ToDictionary(item => item.Id, item => RunPersistenceMapper.ToDomainRunItem(item));
+        PalaceForgeReserve ToReserve(RunItemEntity material) =>
+            new(material.Quantity, RunPersistenceMapper.ToDomainRunItem(material).Origin);
         var reserve = previous.Items.SingleOrDefault(item => item.DefinitionKey == RunItem.PalaceForgeShardKey);
+        var chromatic = previous.Items
+            .Where(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey)
+            .Select(ToReserve).ToArray();
         return new PalaceWardrobeSnapshot(items.Values.ToArray(), members.Select(member =>
             new PalaceWardrobeMember(member.DefinitionKey, member.Assignments!
                 .Where(slot => slot.SourceOwnedItemInstanceId is null && items.ContainsKey(slot.RunItemId))
                 .ToArray())).ToArray(),
-            reserve is null ? null : new PalaceForgeReserve(reserve.Quantity, RunPersistenceMapper.ToDomainRunItem(reserve).Origin));
+            reserve is null ? null : ToReserve(reserve), chromatic);
     }
 
     public async Task UpdateAsync(Run run, CancellationToken cancellationToken)

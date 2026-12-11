@@ -1,33 +1,28 @@
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 
-/// <summary>Assigns individual rarities without multiplying the Legendary chance by enemy count.</summary>
+/// <summary>One independent, stable rarity roll per enemy slot of a campaign node.</summary>
 public static class CampaignRoomRarity
 {
-    private static readonly string[] Rarities = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+    private const int StreamStart = 8100;
+    private static readonly string[] Rarities = ["Common", "Uncommon", "Rare", "Epic", "Legendary", Combatant.ChromaticRarity];
 
-    public static string[] Assign(string seed, Guid runId, Guid roomId, int count)
-    {
-        if (count < 1) return [];
-        // Seeded by the room, not the node: crossing or reopening a combat cannot reroll the ceiling.
-        decimal Sample(int offset) => DeterministicSampler.NextUnitInterval(seed, runId, roomId, 8100 + offset);
-        var ceiling = Grade(Sample(0));
-        var highlightedSlot = Math.Min(count - 1, (int)(Sample(1) * count));
-        return Enumerable.Range(0, count).Select(i => Rarities[i == highlightedSlot
-            ? ceiling
-            : Math.Min(Math.Min(ceiling, 3), Grade(Sample(2 + i)))])
+    public static string[] Assign(string seed, Guid runId, Guid nodeId, int count) =>
+        count < 1 ? [] : Enumerable.Range(0, count)
+            .Select(slot => Rarities[Grade(DeterministicSampler.NextUnitInterval(seed, runId, nodeId, StreamStart + slot))])
             .ToArray();
-    }
 
     public static int Priority(string rarity) => Array.IndexOf(Rarities, rarity);
 
     private static int Grade(decimal roll) => roll switch
     {
-        < .09m => 4,
-        < .19m => 3,
-        < .35m => 2,
-        < .60m => 1,
-        _ => 0,
+        < .001m => 5, // 0.1% Chromatic
+        < .013m => 4, // 1.2% Legendary
+        < .043m => 3, // 3% Epic
+        < .133m => 2, // 9% Rare
+        < .353m => 1, // 22% Uncommon
+        _ => 0,       // 64.7% Common
     };
 }

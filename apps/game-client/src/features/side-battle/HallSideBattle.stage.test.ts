@@ -76,6 +76,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     ['Rare', 'rare', 'Rare'],
     ['Epic', 'epic', 'Épique'],
     ['Legendary', 'legendary', 'Légendaire'],
+    ['Chromatic', 'chromatic', 'Chromatique'],
   ])('announces %s once and presents a static screen warning with animations disabled', async (rarity, code, label) => {
     const { view, battle, presenting } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
@@ -95,6 +96,23 @@ describe('ciblage et inspection directement dans la scène', () => {
     presenting.value = false;
     await flushPromises();
     expect(view.find('.encounter-rarity-warning').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('keeps a noninteractive chromatic aura on the living enemy even beyond the entrance', async () => {
+    const { battle, view } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      ['watcher', 'pilgrim'].includes(fighter.id) ? { ...fighter, rarity: 'Chromatic' } : fighter) };
+    await flushPromises();
+
+    const aura = view.get('[data-chromatic-aura="watcher"]');
+    expect(aura.attributes('aria-hidden')).toBe('true');
+    expect(view.get('[data-fighter-id="watcher"] [data-rarity="chromatic"]').text()).toBe('Chromatique');
+    expect(view.findAll('[data-chromatic-aura]')).toHaveLength(1);
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'watcher' ? { ...fighter, hp: 0 } : fighter) };
+    await flushPromises();
+    expect(view.find('[data-chromatic-aura]').exists()).toBe(false);
     view.unmount();
   });
 

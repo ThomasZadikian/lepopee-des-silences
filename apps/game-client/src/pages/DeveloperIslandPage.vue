@@ -28,7 +28,7 @@ const dummyLevels: DummyLevel[] = [1, 2, 3, 4, 5, 6, 7];
 const rarities: Array<{ value: TrainingRarity; label: string }> = [
   { value: 'Common', label: 'Commun' }, { value: 'Uncommon', label: 'Non commun' },
   { value: 'Rare', label: 'Rare' }, { value: 'Epic', label: 'Épique' },
-  { value: 'Legendary', label: 'Légendaire' },
+  { value: 'Legendary', label: 'Légendaire' }, { value: 'Chromatic', label: 'Chromatique' },
 ];
 const branches: Record<WorkshopEnemyKind, Array<{ value: WorkshopEnemyBranch; label: string }>> = {
   dummy: [{ value: 'effroi', label: 'Effroi' }, { value: 'rupture', label: 'Rupture' }, { value: 'deni', label: 'Déni' }],

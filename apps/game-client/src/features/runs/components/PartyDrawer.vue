@@ -206,7 +206,7 @@ function sourceLabel(s: string): string {
         <ul class="party-drawer__list">
           <li v-for="item in items" :key="item.id" class="party-drawer__item">
             <div class="party-drawer__item-top">
-              <span class="pd-chip pd-chip--rarity" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
+              <span class="pd-chip pd-chip--rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(item.rarity).code" :style="{ '--item-rarity-color': itemRarityMeta(item.rarity).color }">
                 {{ itemRarityMeta(item.rarity).label }}
               </span>
               <span class="party-drawer__item-name">{{ item.displayName }}</span>

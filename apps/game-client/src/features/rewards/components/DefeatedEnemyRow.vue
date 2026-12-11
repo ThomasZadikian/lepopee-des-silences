@@ -114,7 +114,7 @@ useClickOutside(popoverRef, close, {
             <li v-for="entry in enemy.lootEntries" :key="entry.itemKey" class="del-pop__loot-entry">
               <span class="del-pop__loot-name">{{ entry.itemDisplayName }}</span>
               <span class="del-pop__loot-right">
-                <span class="del-pop__loot-rarity" :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
+                <span class="del-pop__loot-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(entry.rarity).code" :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
                   {{ itemRarityMeta(entry.rarity).label }}
                 </span>
                 <span class="del-pop__loot-pct">{{ entry.dropPercent }}%</span>

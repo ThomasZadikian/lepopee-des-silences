@@ -27,9 +27,10 @@ sont conservés. Une base déjà peuplée n’est pas purgée : les anciennes d�
 
 ## Rareté et acquisition
 
-Les cinq rangs des futurs objets sont Commun (gris), Non commun (blanc),
-Rare (bleu), Épique (violet), Légendaire (orange). Le libellé accompagne la
-couleur. Ne plus attribuer `Unique` au nouveau contenu. La provenance est une
+Les raretés d’objet utilisées sont Commun (gris), Non commun (vert), Rare
+(bleu), Épique (violet), Légendaire (orange) et Chromatique (arc-en-ciel).
+Le libellé accompagne la couleur. Ne plus attribuer `Unique` au nouveau
+contenu. La provenance est une
 donnée d’acquisition, pas une déduction faite à partir du nom de la fiche.
 Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 

@@ -447,7 +447,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -538,7 +538,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -589,7 +589,7 @@ async function syncRun() {
           <span class="imk-item-card__icon" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, equippedAssignment(item)?.position ?? undefined) }}</span>
           <div class="imk-row__info">
             <span class="imk-row__name">{{ itemDisplayName(item.itemDefinitionKey) }}</span>
-            <small class="imk-item-rarity" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">
+            <small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">
               {{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}
             </small>
             <small>Provenance : {{ permanentOriginLabel(item) }}</small>

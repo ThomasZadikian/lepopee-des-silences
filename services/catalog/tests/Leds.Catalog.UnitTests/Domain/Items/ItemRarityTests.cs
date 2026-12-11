@@ -7,10 +7,11 @@ public sealed class ItemRarityTests
 {
     [Theory]
     [InlineData(ItemRarity.Common, "Commun", "#a6acb7")]
-    [InlineData(ItemRarity.Uncommon, "Non commun", "#f8fafc")]
+    [InlineData(ItemRarity.Uncommon, "Non commun", "#82d9a1")]
     [InlineData(ItemRarity.Rare, "Rare", "#78b7ff")]
     [InlineData(ItemRarity.Epic, "Épique", "#c7a2ff")]
     [InlineData(ItemRarity.Legendary, "Légendaire", "#ffae67")]
+    [InlineData(ItemRarity.Chromatic, "Chromatique", "#f9d6ff")]
     public void Catalog_ShouldExposeTheAgreedPalette(ItemRarity rarity, string label, string color)
     {
         var entry = ItemRarityCatalog.All.Single(definition => definition.Value == rarity);
@@ -27,12 +28,13 @@ public sealed class ItemRarityTests
         ((int)ItemRarity.Epic).Should().Be(3);
         ((int)ItemRarity.Legendary).Should().Be(4);
         ((int)ItemRarity.Unique).Should().Be(5);
+        ((int)ItemRarity.Chromatic).Should().Be(6);
     }
 
     [Fact]
-    public void ShouldHaveSixValues()
+    public void ShouldHaveSevenValues()
     {
-        Enum.GetValues<ItemRarity>().Should().HaveCount(6);
+        Enum.GetValues<ItemRarity>().Should().HaveCount(7);
     }
 
     [Fact]

@@ -269,6 +269,16 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.findAll('.rop-card')).toHaveLength(baseOffer.choices?.length ?? 0);
   });
 
+  it('marks a guaranteed Chromatic shard in the bonus section with its prism', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      bonusLoot: [{ itemKey: 'item.palace-chromatic-shard', itemDisplayName: 'Éclat chromatique', rarity: 'Chromatic',
+        inBag: 1, onGround: 0, sourceEnemyDisplayName: 'Veilleur' }],
+    });
+    const prism = wrapper.get('[aria-label="Butin bonus"] .rarity-prism-label[data-item-rarity="chromatic"]');
+    expect(prism.text()).toContain('Éclat chromatique ×1');
+  });
+
   it('does not announce bonus loot when the offer has no guaranteed grant', () => {
     expect(mountPanel({ ...baseOffer, bonusLoot: [] }).find('.rop-bonus').exists()).toBe(false);
   });

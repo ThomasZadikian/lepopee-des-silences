@@ -27,6 +27,7 @@ const rarityLabels = new Map([
   ['rare', 'Rare'],
   ['epic', 'Épique'],
   ['legendary', 'Légendaire'],
+  ['chromatic', 'Chromatique'],
 ]);
 
 const combatant = computed(() => props.enemy.combatant);
@@ -340,14 +341,14 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   color:#fff1cd;
   font-size:.65rem;
 }
-.dossier-tag[data-rarity='rare'] {
-  border-color:#c49ce9;
-  color:#efd9ff;
-  background:#473754;
-}
-.dossier-tag[data-rarity='epic'], .dossier-tag[data-rarity='legendary'] {
-  border-color:#ffcf80;
-  color:#ffdfaa;
+.dossier-tag[data-rarity='uncommon'] { border-color:#72d595; color:#d5ffe2; background:#1b3d2c }
+.dossier-tag[data-rarity='rare'] { border-color:#81bae9; color:#d5ecff; background:#173951 }
+.dossier-tag[data-rarity='epic'] { border-color:#c49ce9; color:#efd9ff; background:#473754 }
+.dossier-tag[data-rarity='legendary'] { border-color:#ffcf80; color:#ffdfaa }
+.dossier-tag[data-rarity='chromatic'] {
+  border-color:transparent; color:#fff9ee;
+  background:linear-gradient(#251935,#251935) padding-box,
+    linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db) border-box;
 }
 .dossier-body {
   display:grid;

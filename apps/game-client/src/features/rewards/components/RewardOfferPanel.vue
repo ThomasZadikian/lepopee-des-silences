@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ChipBadge from '@/shared/components/ChipBadge.vue'
-import { itemRarityMeta, type TypeColorMeta } from '@/shared/theme/typeColors'
+import { itemRarityMeta, type ItemRarityMeta } from '@/shared/theme/typeColors'
 import { computed, ref, watch } from 'vue'
 import DefeatedEnemyList from './DefeatedEnemyList.vue'
 import type { RewardOfferDto } from '../types/rewardTypes'
@@ -54,7 +54,7 @@ type NormalizedCard = {
   id: string
   label: string
   description: string
-  rarity: TypeColorMeta | null
+  rarity: ItemRarityMeta | null
   rewardType: string | undefined
   sourceEnemyDisplayName: string | null | undefined
   palaceShardCost: number
@@ -187,7 +187,7 @@ const confirmBtnClass = 'es-btn--mint'
         <ul class="rop-bonus__list">
           <li v-for="entry in bonusLoot" :key="entry.itemKey"
               :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
-            <span class="rop-bonus__name">{{ entry.itemDisplayName }} <strong>×{{ entry.inBag + entry.onGround }}</strong></span>
+            <span class="rop-bonus__name rarity-prism-label" :data-item-rarity="itemRarityMeta(entry.rarity).code">{{ entry.itemDisplayName }} <strong>×{{ entry.inBag + entry.onGround }}</strong></span>
             <span class="rop-bonus__placement">
               {{ [entry.sourceEnemyDisplayName, entry.inBag ? `${entry.inBag} dans la besace` : '',
                 entry.onGround ? `${entry.onGround} au sol à la victoire` : ''].filter(Boolean).join(' · ') }}
@@ -219,7 +219,7 @@ const confirmBtnClass = 'es-btn--mint'
           @click="selectCard(card.id)"
         >
           <div class="rop-card__top">
-            <span v-if="card.rarity" class="rop-card__rarity">{{ card.rarity.label }}</span>
+            <span v-if="card.rarity" class="rop-card__rarity rarity-prism-label" :data-item-rarity="card.rarity.code">{{ card.rarity.label }}</span>
             <ChipBadge v-else :tone="['MemoryFragment', 'StatBonus', 'TemporaryItem'].includes(card.rewardType ?? '') ? 'mint' : null">
               {{ rewardTypeLabel(card.rewardType) }}
             </ChipBadge>

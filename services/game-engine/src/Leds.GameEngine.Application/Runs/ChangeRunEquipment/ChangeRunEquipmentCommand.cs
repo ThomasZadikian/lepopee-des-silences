@@ -50,6 +50,8 @@ public sealed class ChangeRunEquipmentCommandHandler(
 
         var next = member.EquipmentLoadout.Where(entry => !Matches(entry.Position, position)).ToList();
         RunItem? itemToUpgrade = null;
+        CatalogItemDefinitionSnapshot? legendaryDefinition = null;
+        string? upgradeMaterial = null;
         if (isUpgrade)
         {
             if (previous is null || previous.SourceOwnedItemInstanceId.HasValue || previous.RunItemId != command.ItemId
@@ -57,10 +59,19 @@ public sealed class ChangeRunEquipmentCommandHandler(
                 throw new ConflictException("Cette pièce a changé. Vérifie sa rareté avant de réessayer.");
             itemToUpgrade = run.OwnedRunItems.SingleOrDefault(item => item.Id.Value == previous.RunItemId)
                 ?? throw new ConflictException("Cette pièce n’appartient pas à la traversée.");
-            var nextKey = PalaceEquipmentUpgrade.NextKey(itemToUpgrade);
-            if (!run.RunItems.Any(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey && item.Quantity > 0))
-                throw new ConflictException("Il te manque un éclat de forge du Palais.");
-            next.Add(previous with { ItemDefinitionKey = nextKey });
+            PalaceEquipmentUpgrade.Validate(itemToUpgrade);
+            upgradeMaterial = PalaceEquipmentUpgrade.Material(itemToUpgrade);
+            if (!run.RunItems.Any(item => item.DefinitionKey == upgradeMaterial && item.Quantity > 0))
+                throw new ConflictException(upgradeMaterial == RunItem.PalaceChromaticShardKey
+                    ? "Il te manque un éclat chromatique." : "Il te manque un éclat de forge du Palais.");
+            if (itemToUpgrade.Rarity == RunItemRarity.Legendary)
+            {
+                var published = await catalog.GetItemDefinitionByKeyAsync(itemToUpgrade.DefinitionKey, ct);
+                if (!published.IsSuccess)
+                    throw new ConflictException("La pièce légendaire d’origine n’est pas publiée.");
+                legendaryDefinition = published.Value;
+            }
+            next.Add(previous with { ItemDefinitionKey = PalaceEquipmentUpgrade.NextKey(itemToUpgrade, legendaryDefinition) });
         }
         else if (command.ItemId is { } requestedItem)
         {
@@ -103,7 +114,7 @@ public sealed class ChangeRunEquipmentCommandHandler(
                 throw new ConflictException("Cet objet n’est pas compatible avec cet emplacement.");
 
             if (itemToUpgrade is not null)
-                upgradedItem = PalaceEquipmentUpgrade.CreateUpgrade(itemToUpgrade, definition);
+                upgradedItem = PalaceEquipmentUpgrade.CreateUpgrade(itemToUpgrade, definition, legendaryDefinition);
 
             if (definition.ProficiencyTags is { Count: > 0 } tags)
             {
@@ -158,8 +169,8 @@ public sealed class ChangeRunEquipmentCommandHandler(
         var finalSkills = retained.Where(skill => !Matches(skill.SkillDefinitionKey, "skill.basic.strike"))
             .Concat(rebuilt).ToArray();
 
-        if (upgradedItem is not null)
-            run.UpgradeOwnedEquipment(upgradedItem, PalaceEquipmentUpgrade.MaterialKey);
+        if (upgradedItem is not null && upgradeMaterial is not null)
+            run.UpgradeOwnedEquipment(upgradedItem, upgradeMaterial);
 
         member.SetEquipmentBaseline(baseline);
         member.SetEquipmentEvasion(effective.Evasion);

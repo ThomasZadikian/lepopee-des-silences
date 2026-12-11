@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { itemRarityMeta } from '../../../../shared/theme/typeColors';
 import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 import { itemsApi } from '../../../party/api/itemsApi';
 import type { ItemDefinitionView } from '../../../party/types/itemTypes';
@@ -16,6 +16,10 @@ const definitions = ref<ItemDefinitionView[]>([]);
 const catalogError = ref(false);
 const filter = ref('');
 const selectedPosition = ref<EquipmentPosition>('Head');
+const pendingChromaticItemId = ref<string | null>(null);
+const chromaticTrigger = ref<HTMLButtonElement>();
+const chromaticCancel = ref<HTMLButtonElement>();
+const upgradeOutcome = ref<HTMLElement>();
 const columns: EquipmentPosition[][] = [
   ['Head', 'Neck', 'Cape', 'Wrist', 'Hand'], ['Legs', 'Feet', 'Ring1', 'Relic', 'MainWeapon'],
 ];
@@ -55,15 +59,32 @@ function getSlot(pos: EquipmentPosition) {
   const definition = entry && definitionsByKey.value.get(entry.definitionKey);
   return { pos, entry, definition, rarity: itemRarityMeta(definition?.rarity) };
 }
-const shardCount = computed(() => props.items
-  .filter(item => item.definitionKey === 'item.palace-forge-shard')
-  .reduce((sum, item) => sum + item.quantity, 0));
+const forgeShardKey = 'item.palace-forge-shard';
+const chromaticShardKey = 'item.palace-chromatic-shard';
+const chromaticRarity = computed(() => itemRarityMeta('Chromatic'));
+function materialCount(key: string) {
+  return props.items.filter(item => item.definitionKey === key).reduce((sum, item) => sum + item.quantity, 0);
+}
+const shardCount = computed(() => materialCount(forgeShardKey));
+const chromaticShardCount = computed(() => materialCount(chromaticShardKey));
+const legendarySuffix = '.legendary';
+const chromaticSeparator = '.chromatic.';
+const statNames: Readonly<Record<string, string>> = {
+  AttackPower: 'Attaque', Defense: 'Défense', MagicAttack: 'Attaque magique', MagicDefense: 'Défense magique',
+};
+function chromaticBonus(variant: ItemDefinitionView, legendary: ItemDefinitionView) {
+  const legendaryStats = new Set(legendary.equipmentEffects?.map(effect => effect.statKind));
+  return variant.equipmentEffects?.find(effect => effect.statKind && statNames[effect.statKind]
+    && !legendaryStats.has(effect.statKind) && effect.amount === 5);
+}
+function isPalaceStarter(entry: NonNullable<ReturnType<typeof getSlot>['entry']>, definition: ItemDefinitionView) {
+  return !entry.isProfileItem && entry.origin?.kind === 'Starter' && definition.key.startsWith('item.palace-starter.');
+}
 const tierSuffixes = ['', '.uncommon', '.rare', '.epic', '.legendary'];
 const tiers = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 const upgrades = computed(() => new Map(assignments.value.flatMap(entry => {
   const definition = definitionsByKey.value.get(entry.definitionKey);
-  if (!definition || entry.isProfileItem || entry.origin?.kind !== 'Starter'
-    || !definition.key.startsWith('item.palace-starter.')) return [];
+  if (!definition || !isPalaceStarter(entry, definition)) return [];
   const tier = tiers.indexOf(definition.rarity ?? '');
   if (tier < 0 || tier >= tiers.length - 1) return [];
   const suffix = tierSuffixes[tier]!;
@@ -81,7 +102,51 @@ const selected = computed(() => compatibleOptions.value.find(option => option.it
 const locked = computed(() => store.shouldShowCombatScene);
 const equipped = computed(() => getSlot(selectedPosition.value));
 const nextTier = computed(() => equipped.value.entry && upgrades.value.get(equipped.value.entry.itemId));
-watch(selectedPosition, () => { filter.value = ''; });
+const possibleChromaticStats = computed(() => {
+  const { entry, definition } = equipped.value;
+  if (!entry || !definition || !isPalaceStarter(entry, definition)
+    || definition.rarity?.toLowerCase() !== 'legendary' || !definition.key.endsWith(legendarySuffix)) return [];
+  const variantPrefix = definition.key.slice(0, -legendarySuffix.length) + chromaticSeparator;
+  return [...new Set(definitions.value.flatMap(variant => {
+    if (!variant.key.startsWith(variantPrefix) || variant.rarity?.toLowerCase() !== 'chromatic') return [];
+    const secondary = chromaticBonus(variant, definition);
+    return secondary?.statKind ? [statNames[secondary.statKind]!] : [];
+  }))];
+});
+const revealedChromaticBonus = computed(() => {
+  const variant = equipped.value.definition;
+  if (!variant || variant.rarity?.toLowerCase() !== 'chromatic') return '';
+  const familyEnd = variant.key.lastIndexOf(chromaticSeparator);
+  if (familyEnd < 0) return '';
+  const family = variant.key.slice(0, familyEnd);
+  const baseline = definitionsByKey.value.get(family + legendarySuffix);
+  const bonus = baseline && chromaticBonus(variant, baseline);
+  return bonus?.statKind ? `+${bonus.amount} ${statNames[bonus.statKind]}` : '';
+});
+watch([selectedPosition, () => props.member.id], () => {
+  filter.value = '';
+  pendingChromaticItemId.value = null;
+});
+async function openChromaticUpgrade(itemId: string) {
+  pendingChromaticItemId.value = itemId;
+  await nextTick();
+  chromaticCancel.value?.focus();
+}
+async function cancelChromaticUpgrade() {
+  pendingChromaticItemId.value = null;
+  await nextTick();
+  chromaticTrigger.value?.focus();
+}
+async function confirmChromaticUpgrade() {
+  const entry = equipped.value.entry;
+  if (!entry || pendingChromaticItemId.value !== entry.itemId
+    || locked.value || !chromaticShardCount.value || !possibleChromaticStats.value.length) return;
+  if (await change(props.runId, props.member.id, entry.position, entry.itemId, entry.definitionKey)) {
+    pendingChromaticItemId.value = null;
+    await nextTick();
+    upgradeOutcome.value?.focus();
+  }
+}
 
 async function equip() {
   if (!selected.value || locked.value) return;
@@ -94,7 +159,10 @@ async function equip() {
   <section class="run-equipment" aria-label="Tenue permanente">
     <header class="run-equipment__header">
       <div><small>Vestiaire du Palais</small><h3>Tenue permanente</h3></div>
-      <span class="run-equipment__reserve">◆ {{ shardCount }} éclat{{ shardCount === 1 ? '' : 's' }} de forge</span>
+      <div class="run-equipment__materials">
+        <span class="run-equipment__reserve">◆ {{ shardCount }} éclat{{ shardCount === 1 ? '' : 's' }} de forge</span>
+        <span class="run-equipment__reserve" data-item-rarity="chromatic">✷ {{ chromaticShardCount }} éclat{{ chromaticShardCount === 1 ? '' : 's' }} chromatique{{ chromaticShardCount === 1 ? '' : 's' }}</span>
+      </div>
     </header>
     <div class="run-equipment__layout">
       <div class="run-equipment__stage">
@@ -119,7 +187,7 @@ async function equip() {
         <div v-for="(side, index) in layout" :key="index" class="run-equipment__slots"
           :class="index === 0 ? 'run-equipment__slots--left' : 'run-equipment__slots--right'">
           <button v-for="slot in side" :key="slot.pos" type="button" class="run-equipment__slot"
-            :data-equipment-slot="slot.pos" :aria-pressed="selectedPosition === slot.pos"
+            :data-equipment-slot="slot.pos" :data-item-rarity="slot.rarity.code" :aria-pressed="selectedPosition === slot.pos"
             :style="{ '--rarity': slot.entry ? slot.rarity.color : '#73655a' }"
             @click="selectedPosition = slot.pos">
             <svg class="run-equipment__icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -144,13 +212,19 @@ async function equip() {
         <h4>{{ equipped.definition?.displayName ?? equipped.entry?.definitionKey ?? 'Emplacement vide' }}</h4>
         <template v-if="equipped.entry">
           <div class="run-equipment__compare">
-            <div class="run-equipment__tier" :style="{ '--rarity': equipped.rarity.color }">
+            <div class="run-equipment__tier" :data-item-rarity="equipped.rarity.code" :style="{ '--rarity': equipped.rarity.color }">
               <small>Actuel · {{ equipped.rarity.label }}</small>
               <strong>{{ equipped.definition?.description ?? 'Caractéristiques indisponibles' }}</strong>
+              <span v-if="revealedChromaticBonus" ref="upgradeOutcome" class="run-equipment__outcome" role="status" tabindex="-1">Bonus chromatique obtenu : {{ revealedChromaticBonus }}</span>
             </div>
             <div v-if="nextTier" class="run-equipment__tier" :style="{ '--rarity': itemRarityMeta(nextTier.rarity).color }">
               <small>Après · {{ itemRarityMeta(nextTier.rarity).label }}</small>
               <strong>{{ nextTier.description }}</strong>
+            </div>
+            <div v-if="possibleChromaticStats.length" class="run-equipment__tier" data-item-rarity="chromatic"
+              :style="{ '--rarity': chromaticRarity.color }">
+              <small>Après · {{ chromaticRarity.label }}</small>
+              <strong>Bonus légendaire conservé. +5 à une seconde caractéristique aléatoire : {{ possibleChromaticStats.join(' · ') }}.</strong>
             </div>
           </div>
           <small v-if="equipped.entry.isProfileItem">Équipement du profil</small>
@@ -158,9 +232,22 @@ async function equip() {
           <div class="run-equipment__actions">
             <button v-if="nextTier" type="button" class="run-equipment__upgrade" :disabled="busy || locked || !shardCount"
               @click="change(runId, member.id, equipped.entry.position, equipped.entry.itemId, equipped.entry.definitionKey)">Améliorer</button>
-            <span v-if="nextTier">1 éclat</span>
+            <span v-if="nextTier">1 éclat de forge</span>
+            <template v-if="possibleChromaticStats.length">
+              <button ref="chromaticTrigger" type="button" class="run-equipment__upgrade" data-item-rarity="chromatic"
+                v-if="pendingChromaticItemId !== equipped.entry.itemId" :disabled="busy || locked || !chromaticShardCount"
+                @click="openChromaticUpgrade(equipped.entry.itemId)">Passer en chromatique</button>
+              <span v-if="!chromaticShardCount">Nécessite 1 éclat chromatique.</span>
+            </template>
             <button v-if="!equipped.entry.isProfileItem" type="button" :disabled="busy || locked"
               @click="change(runId, member.id, selectedPosition, null)">Retirer</button>
+          </div>
+          <div v-if="possibleChromaticStats.length && pendingChromaticItemId === equipped.entry.itemId"
+            class="run-equipment__confirmation" role="group" aria-label="Confirmer l’amélioration chromatique">
+            <p>Le bonus sera tiré à l’amélioration. L’éclat sera consommé.</p>
+            <button type="button" class="run-equipment__upgrade" data-item-rarity="chromatic"
+              :disabled="busy || locked || !chromaticShardCount" @click="confirmChromaticUpgrade">Dépenser 1 éclat chromatique</button>
+            <button ref="chromaticCancel" type="button" :disabled="busy" @click="cancelChromaticUpgrade">Annuler</button>
           </div>
         </template>
         <form class="run-equipment__form" @submit.prevent="equip">
@@ -174,7 +261,7 @@ async function equip() {
                 <option v-for="option in compatibleOptions" :key="option.item.id" :value="option.item.id">{{ option.item.displayName }}</option>
               </select>
             </label>
-            <p v-if="selected">{{ itemRarityMeta(selected.item.rarity).label }} · {{ selected.item.description }}</p>
+            <p v-if="selected"><span class="rarity-prism-label" :data-item-rarity="itemRarityMeta(selected.item.rarity).code">{{ itemRarityMeta(selected.item.rarity).label }}</span> · {{ selected.item.description }}</p>
             <small v-if="selected">Provenance : {{ itemOriginLabel(selected.item.origin) }}</small>
             <button type="submit" :disabled="!selected || busy || locked">Équiper</button>
           </template>
@@ -196,6 +283,7 @@ async function equip() {
 .run-equipment__header { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; align-items:center;
   padding-bottom:.75rem; border-bottom:1px solid #725636; }
 .run-equipment__header small { text-transform:uppercase; letter-spacing:.12em; color:#e4bd7d; }
+.run-equipment__materials { display:flex; flex-wrap:wrap; gap:.4rem; }
 .run-equipment__reserve { border:1px solid #8a6743; padding:.35rem .65rem; border-radius:.3rem; color:#b5e7ff; }
 .run-equipment__layout { display:grid; grid-template-columns:minmax(0, 1.7fr) minmax(17rem, 1fr); gap:.8rem; }
 .run-equipment__stage { display:grid; position:relative; isolation:isolate; min-width:0;
@@ -228,6 +316,14 @@ async function equip() {
 .run-equipment button:disabled { opacity:.55; }
 .run-equipment :is(button,select):focus-visible { outline:2px solid #fbda8e; outline-offset:2px; }
 .run-equipment button.run-equipment__upgrade { color:#241b0e; background:#eac484; font-weight:700; }
+.run-equipment :is(.run-equipment__reserve,.run-equipment__slot,.run-equipment__tier,.run-equipment__upgrade)[data-item-rarity="chromatic"] {
+  border-color:transparent;
+  background:linear-gradient(#1b202c,#1b202c) padding-box, var(--item-rarity-prism) border-box;
+  color:#fff0d6;
+}
+.run-equipment__outcome { font-weight:700; color:#f9d6ff; }
+.run-equipment__confirmation { display:flex; flex-wrap:wrap; gap:.4rem; padding:.45rem; border:1px solid #aa91b5; border-radius:.3rem; }
+.run-equipment__confirmation p { flex:0 0 100%; }
 .run-equipment select { color:#fff0d6; background:#252a37; width:100%; }
 @media (max-width: 860px) { .run-equipment__layout { grid-template-columns:1fr; } }
 </style>

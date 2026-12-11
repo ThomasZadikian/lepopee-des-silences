@@ -53,13 +53,68 @@ public sealed class ChangeRunEquipmentCommandHandlerTests
             current = next;
         }
         var capped = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, current);
-        await capped.Should().ThrowAsync<ConflictException>().WithMessage("*légendaire*");
+        await capped.Should().ThrowAsync<ConflictException>().WithMessage("*chromatique*");
 
         shard.Quantity.Should().Be(1);
         var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(fixture.Run));
         reloaded.RunItems.Should().ContainSingle(item => item.Id == shard.Id && item.Quantity == 1);
         reloaded.OwnedRunItems.Should().ContainSingle(item => item.Id == helm.Id
             && item.Rarity == RunItemRarity.Legendary && item.Origin == origin);
+    }
+
+    [Fact]
+    public async Task ChromaticRefinementSpendsItsOwnShardAndKeepsOneSecondaryStatAfterReload()
+    {
+        const string family = "item.palace-starter.casque";
+        const string legendary = family + ".legendary";
+        var fixture = new Fixture();
+        var origin = new RunItemOrigin(RunItemOriginKind.Starter, "Hall du Palais");
+        CatalogItemEquipmentEffect[] primary = [new("StatBonus", "Defense", 15, null, null)];
+        var helm = fixture.Give(legendary, "Head", primary, origin: origin, rarity: RunItemRarity.Legendary);
+        fixture.SetDefinition(fixture.Define(legendary, "Head", primary)
+            with { FlavorTag = "HallStarter", Rarity = "Legendary" });
+        await fixture.Apply(fixture.Hero, "Head", helm.Id.Value);
+        fixture.Run.Defense.Should().Be(21);
+        var attack = fixture.Hero.StatBlock.AttackPower;
+        var magicAttack = fixture.Hero.StatBlock.MagicAttack;
+        var magicDefense = fixture.Hero.StatBlock.MagicDefense;
+
+        foreach (var stat in new[] { "AttackPower", "MagicAttack", "MagicDefense" })
+        {
+            var key = family + ".chromatic." + stat.ToLowerInvariant();
+            fixture.SetDefinition(fixture.Define(key, "Head", [.. primary, new("StatBonus", stat, 5, null, null)])
+                with { FlavorTag = "HallStarter", Rarity = "Chromatic" });
+        }
+
+        var forge = RunItem.Create(RunItem.PalaceForgeShardKey, "Forge", "", RunItemType.Consumable, RunItemRarity.Common,
+            1, RunItemEffectType.None, 0, isUsableOutsideCombat: false);
+        fixture.Run.AddRunItem(forge);
+        var missing = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, legendary);
+        await missing.Should().ThrowAsync<ConflictException>().WithMessage("*manque un éclat chromatique*");
+
+        var shard = RunItem.Create("item.palace-chromatic-shard", "Éclat chromatique", "", RunItemType.Consumable,
+            RunItemRarity.Legendary, 2, RunItemEffectType.None, 0, isUsableOutsideCombat: false);
+        fixture.Run.AddRunItem(shard);
+        await fixture.Apply(fixture.Hero, "Head", helm.Id.Value, legendary);
+        var upgraded = fixture.Run.OwnedRunItems.Single(item => item.Id == helm.Id);
+        upgraded.Rarity.ToString().Should().Be("Chromatic");
+        upgraded.Origin.Should().Be(origin);
+        upgraded.DefinitionKey.Should().StartWith(family + ".chromatic.");
+        fixture.Run.Defense.Should().Be(21);
+        new[] { fixture.Hero.StatBlock.AttackPower - attack, fixture.Hero.StatBlock.MagicAttack - magicAttack,
+            fixture.Hero.StatBlock.MagicDefense - magicDefense }.Order().Should().Equal(0, 0, 5);
+        forge.Quantity.Should().Be(1);
+        shard.Quantity.Should().Be(1);
+        await missing.Should().ThrowAsync<ConflictException>().WithMessage("*a changé*");
+        var capped = () => fixture.Apply(fixture.Hero, "Head", helm.Id.Value, upgraded.DefinitionKey);
+        await capped.Should().ThrowAsync<ConflictException>().WithMessage("*déjà chromatique*");
+        shard.Quantity.Should().Be(1);
+
+        var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(fixture.Run));
+        reloaded.OwnedRunItems.Should().ContainSingle(item => item.Id == helm.Id
+            && item.DefinitionKey == upgraded.DefinitionKey && item.Rarity.ToString() == "Chromatic");
+        reloaded.PlayerSnapshot!.Characters.First().EquipmentLoadout.Should()
+            .ContainSingle(entry => entry.ItemDefinitionKey == upgraded.DefinitionKey && entry.Origin == origin);
     }
 
     [Fact]
@@ -215,10 +270,11 @@ public sealed class ChangeRunEquipmentCommandHandlerTests
                 .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(item));
 
         public RunItem Give(string key, string slot, IReadOnlyCollection<CatalogItemEquipmentEffect>? effects = null,
-            string category = "Equipment", int? basicPower = null, RunItemOrigin? origin = null)
+            string category = "Equipment", int? basicPower = null, RunItemOrigin? origin = null,
+            RunItemRarity rarity = RunItemRarity.Common)
         {
             SetDefinition(Define(key, slot, effects) with { Category = category, BasicAttackPower = basicPower });
-            var item = RunItem.Create(key, key, key, RunItemType.Equipment, RunItemRarity.Common, 1, RunItemEffectType.None, 0, category: category);
+            var item = RunItem.Create(key, key, key, RunItemType.Equipment, rarity, 1, RunItemEffectType.None, 0, category: category);
             Run.AddRunItem(item, origin);
             return item;
         }

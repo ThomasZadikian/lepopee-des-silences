@@ -6,6 +6,7 @@ namespace Leds.GameEngine.Domain.Combats;
 
 public sealed class Combatant
 {
+    public const string ChromaticRarity = "Chromatic";
     public const string LastBastionStatusKey = "talent.porteur.dernier-rempart";
     public const int LastBastionDefensePercent = 25;
     public const int LastBastionDamageReductionPercent = 20;
@@ -82,6 +83,7 @@ public sealed class Combatant
         "rare" => 25,
         "epic" => 40,
         "legendary" => 55,
+        "chromatic" => 90,
         _ => 0,
     };
     public EmotionalType NaturalEmotionalType { get; }

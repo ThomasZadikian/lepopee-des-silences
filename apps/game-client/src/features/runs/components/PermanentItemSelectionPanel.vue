@@ -58,7 +58,8 @@ function confirmSelection() {
         <div class="pis-card__head">
           <h3 class="pis-card__name">{{ candidate.displayName }}</h3>
           <span
-            class="pis-chip"
+            class="pis-chip rarity-prism-label"
+            :data-item-rarity="itemRarityMeta(candidate.rarity).code"
             :style="{ '--item-rarity-color': itemRarityMeta(candidate.rarity).color }"
           >
             {{ itemRarityMeta(candidate.rarity).label }}

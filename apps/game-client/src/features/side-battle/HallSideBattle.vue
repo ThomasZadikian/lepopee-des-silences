@@ -55,7 +55,8 @@ const rarityDetails = {
   uncommon: { label: 'Non commun', description: 'Les ennemis non communs sont moins fréquents que les ennemis communs.' },
   rare: { label: 'Rare', description: 'Les ennemis rares sont peu fréquents et souvent plus puissants que les autres.' },
   epic: { label: 'Épique', description: 'Les ennemis épiques sont rares et souvent plus puissants que les autres.' },
-  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont les plus rares et souvent les plus puissants.' },
+  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont très rares et possèdent un bonus de 55 % sur leurs caractéristiques de base.' },
+  chromatic: { label: 'Chromatique', description: 'Un ennemi chromatique bénéficie de +90 % sur ses caractéristiques de base. Vaincu en traversée, il donne un Éclat chromatique.' },
 } as const;
 function danger(fighter: Fighter) {
   const code = fighter.rarity?.trim().toLowerCase();
@@ -878,6 +879,8 @@ onBeforeUnmount(() => {
         <line v-for="lead in frameLeaders" :key="lead.id" :x1="lead.x" :y1="lead.y" :x2="lead.to.x" :y2="lead.to.y" />
       </svg>
       <template v-for="fighter in sceneFighters" :key="fighter.id">
+        <span v-if="fighter.hp > 0 && points[fighter.id] && danger(fighter)?.code === 'chromatic'"
+          class="chromatic-aura" :data-chromatic-aura="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true" />
         <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id)].filter(Boolean).join(' · ')"
@@ -1270,10 +1273,12 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter-rarity {
   left:-5px; color:#f5dcff; background:#4a265e; border-color:#c498e7; pointer-events:auto; cursor:help;
 }
-.fighter-rarity[data-rarity='uncommon'] { background:#37404c; color:#f4f5f7; border-color:#cdd8dd }
+.fighter-rarity[data-rarity='uncommon'] { background:#1b3d2c; color:#d5ffe2; border-color:#72d595 }
 .fighter-rarity[data-rarity='rare'] { background:#173951; color:#d5ecff; border-color:#81bae9 }
 .fighter-rarity[data-rarity='legendary'] { background:#5a371e; color:#fff0c8; border-color:#ffb36b }
-.fighter-rarity:is(:hover,:focus-visible) { background:#623681; border-color:#f5dcff }
+.fighter-rarity[data-rarity='chromatic'] { color:#fff9ee; border-color:transparent;
+  background:linear-gradient(#251935,#251935) padding-box, var(--chromatic-spectrum) border-box }
+.fighter-rarity:is(:hover,:focus-visible) { filter:brightness(1.24) }
 .rarity-description {
   position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
@@ -1357,10 +1362,15 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   transform:translate(-50%,-87%);
   background:radial-gradient(ellipse at 50% 88%,var(--halo),transparent 71%);
 }
-.side-battle [data-featured='uncommon'] { --intro-accent:#f4f6fb; --intro-tint:#dfe9ff }
+.side-battle {
+  --chromatic-spectrum:linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db);
+  --chromatic-wheel:conic-gradient(from 25deg,#fba785,#fff098,#9ef6ab,#7fdffd,#ac9eff,#ff9dcc,#fba785);
+}
+.side-battle [data-featured='uncommon'] { --intro-accent:#c9fadb; --intro-tint:#68d795 }
 .side-battle [data-featured='rare'] { --intro-accent:#b9e3ff; --intro-tint:#57b9ff }
 .side-battle [data-featured='epic'] { --intro-accent:#e0bbff; --intro-tint:#b67dff }
 .side-battle [data-featured='legendary'] { --intro-accent:#ffc47b; --intro-tint:#ff9e4f }
+.side-battle [data-featured='chromatic'] { --intro-accent:#fff0d6; --intro-tint:#d9b8ff }
 .entrance-halo[data-featured] { --halo:color-mix(in srgb,var(--intro-tint) 62%,transparent) }
 @media (prefers-reduced-motion:no-preference) {
   .side-battle:not(.still) .entrance-halo { animation:entrance-light 1.15s ease-out both }
@@ -1390,6 +1400,14 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   content:""; position:absolute; inset:clamp(7px,1vw,16px);
   border:1px solid color-mix(in srgb,var(--intro-accent) 32%,transparent);
   clip-path:polygon(0 0,10% 0,10% 13%,90% 13%,90% 0,100% 0,100% 100%,90% 100%,90% 87%,10% 87%,10% 100%,0 100%);
+}
+.encounter-intro[data-featured='chromatic'] .encounter-rarity-warning {
+  background:var(--chromatic-wheel);
+  mask-image:radial-gradient(ellipse at center,transparent 58%,#0002 77%,#0008 91%,#000 100%);
+}
+.encounter-intro[data-featured='chromatic'] .encounter-title strong {
+  background:var(--chromatic-spectrum); background-clip:text; color:transparent;
+  text-shadow:none; filter:drop-shadow(0 2px 6px #000);
 }
 @media (prefers-reduced-motion:no-preference) {
   .side-battle:not(.still) .encounter-rarity-warning { animation:rarity-warning-pulse 1.24s ease-in-out both }
@@ -1600,6 +1618,26 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .enemy-options .scanning { border-color:#f7a495; background:#623747; color:#fff4dd }
 .enemy-options .locked { border-color:#ffd785; background:#6d4348; color:#fff0c2; font-weight:800 }
 .enemy-choice { margin:7px 2px 0; color:#ffe4b2; font-size:11px; min-height:2em }
+.chromatic-aura {
+  position:absolute; z-index:1; pointer-events:none; transform:translateX(-50%);
+  isolation:isolate; overflow:visible; opacity:.83;
+}
+.chromatic-aura::before,.chromatic-aura::after { content:""; position:absolute; background:var(--chromatic-wheel) }
+.chromatic-aura::before {
+  inset:-12% -24% -6%;
+  mask-image:radial-gradient(ellipse,transparent 32%,#0004 48%,#000c 64%,#0003 77%,transparent 90%);
+}
+.chromatic-aura::after {
+  inset:auto -17% -8%; height:24%;
+  mask-image:radial-gradient(ellipse,transparent 33%,#000 48%,#000a 58%,transparent 74%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) .chromatic-aura::before { animation:chromatic-breathe 3.2s ease-in-out infinite alternate }
+}
+@keyframes chromatic-breathe {
+  from { opacity:.55; transform:scale(.94) }
+  to { opacity:.96; transform:scale(1.06) }
+}
 .turn-aura { position:absolute; z-index:1; pointer-events:none; transform:translateX(-50%); opacity:.5;
   background:radial-gradient(ellipse,#adffef4d 0%,#8fead529 36%,transparent 73%); mix-blend-mode:screen }
 .turn-aura.enemy-light { background:radial-gradient(ellipse,#ff956452 0%,#ffc58629 38%,transparent 73%) }

@@ -46,14 +46,16 @@ describe('RunItemCard', () => {
 
   it.each([
     ['Common', 'Commun', '#a6acb7'],
-    ['Uncommon', 'Non commun', '#f8fafc'],
+    ['Uncommon', 'Non commun', '#82d9a1'],
     ['Rare', 'Rare', '#78b7ff'],
     ['Epic', 'Épique', '#c7a2ff'],
     ['Legendary', 'Légendaire', '#ffae67'],
+    ['Chromatic', 'Chromatique', '#f9d6ff'],
     ['Unique', 'Unique', '#f29bb2'],
   ])('renders the Catalog rarity name and accent for %s', (rarity, label, color) => {
     const wrapper = mountCard({ ...baseItem, rarity });
     expect(wrapper.get('.ric__rarity').text()).toBe(label);
+    expect(wrapper.attributes('data-item-rarity')).toBe(rarity.toLowerCase());
     expect(wrapper.element.style.getPropertyValue('--item-rarity-color')).toBe(color);
   });
 

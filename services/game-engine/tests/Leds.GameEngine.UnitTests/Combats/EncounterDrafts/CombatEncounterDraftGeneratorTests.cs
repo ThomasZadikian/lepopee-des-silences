@@ -171,9 +171,10 @@ public sealed class CombatEncounterDraftGeneratorTests
     }
 
     [Theory]
-    [InlineData("Rare")]
-    [InlineData("Common")]
-    public async Task GenerateAsync_ShouldPreserveCatalogRarityThroughCombatPersistence(string rarity)
+    [InlineData("Rare", 25)]
+    [InlineData("Common", 0)]
+    [InlineData("Chromatic", 90)]
+    public async Task GenerateAsync_ShouldPreserveCatalogRarityThroughCombatPersistence(string rarity, int expectedPercent)
     {
         var definition = FragmentDoute with { Rarity = rarity };
         var generator = CreateGenerator(CreateGatewayWithSkills([definition]), CreatePolicyThatReturns([definition]));
@@ -190,7 +191,6 @@ public sealed class CombatEncounterDraftGeneratorTests
         var enemy = roster.Enemies.Single();
         var ordinary = factory.BuildRoster(CombatId.New(),
             draft with { Enemies = [draft.Enemies.Single() with { Rarity = null }] }).Enemies.Single();
-        var expectedPercent = rarity == "Rare" ? 25 : 0;
         int Boosted(int value) => (int)Math.Round(value * (1m + expectedPercent / 100m), MidpointRounding.AwayFromZero);
         enemy.MaxVitality.Should().Be(Boosted(ordinary.MaxVitality));
         enemy.EffectiveAttackPower.Should().Be(Boosted(ordinary.EffectiveAttackPower));
@@ -203,6 +203,27 @@ public sealed class CombatEncounterDraftGeneratorTests
         dto.Rarity.Should().Be(rarity);
         dto.RarityStatBonusPercent.Should().Be(expectedPercent);
         dto.MaxVitality.Should().Be(enemy.MaxVitality);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_OrdinaryNodesOfTheSameRoomCanHaveDifferentEnemyRarity()
+    {
+        var gateway = CreateGatewayWithSkills([FragmentDoute]);
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([FragmentDoute]);
+        var generator = CreateGenerator(gateway);
+        var context = DefaultContext with
+        {
+            RunId = Guid.Parse("00000000-0000-0000-0000-00000000002a"),
+            RoomId = Guid.Parse("00000000-0000-0000-0000-000000000063"),
+            NodeId = Guid.Parse("00000000-0000-0000-0000-0000000002ca"),
+            InfiniteWayEncounterSeed = "chromatic-node",
+        };
+
+        (await generator.GenerateAsync(context)).Enemies.Single().Rarity.Should().Be("Chromatic");
+        (await generator.GenerateAsync(context)).Enemies.Single().Rarity.Should().Be("Chromatic");
+        var ordinaryNode = context with { NodeId = Guid.Parse("00000000-0000-0000-0000-000000000064") };
+        (await generator.GenerateAsync(ordinaryNode)).Enemies.Single().Rarity.Should().Be("Common");
     }
 
     [Fact]

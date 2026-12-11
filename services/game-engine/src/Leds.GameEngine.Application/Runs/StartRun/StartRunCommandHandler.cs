@@ -118,6 +118,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
 
         RunItem? hallForgeReserve = null;
         RunItemOrigin? forgeReserveOrigin = null;
+        var hallChromaticReserves = new List<(RunItem Item, RunItemOrigin? Origin)>();
         IReadOnlyCollection<RunItem> carriedEquipment = [];
         IReadOnlyDictionary<Guid, HallStartingEquipment.Loadout> hallLoadouts =
             new Dictionary<Guid, HallStartingEquipment.Loadout>();
@@ -139,6 +140,16 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 hallForgeReserve = CatalogRunItemMapper.Create(shard, reserve);
                 forgeReserveOrigin = previous?.Reserve?.Origin
                     ?? new RunItemOrigin(RunItemOriginKind.Starter, hall.DisplayName);
+            }
+
+            if (previous?.ChromaticReserves is { Count: > 0 } chromatic)
+            {
+                var chromaticShard = items.SingleOrDefault(item => item.Key == RunItem.PalaceChromaticShardKey);
+                if (chromaticShard is not { Category: "Consumable", IsPermanentEligible: false,
+                        IsUsableInCombat: false, IsUsableOutsideCombat: false, MaxStack: RunItem.CanonicalConsumableStackLimit })
+                    throw new InvalidOperationException("The Hall Chromatic material is not published by Catalog.");
+                hallChromaticReserves.AddRange(chromatic.Select(stack =>
+                    (CatalogRunItemMapper.Create(chromaticShard, stack.Quantity), stack.Origin)));
             }
         }
 
@@ -393,6 +404,8 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             run.AddRunItem(item);
         if (hallForgeReserve is not null)
             run.AddRunItem(hallForgeReserve, forgeReserveOrigin);
+        foreach (var (item, origin) in hallChromaticReserves)
+            run.AddRunItem(item, origin);
 
         run.CaptureRoomEntryState();
         await _runRepository.AddAsync(run, cancellationToken);

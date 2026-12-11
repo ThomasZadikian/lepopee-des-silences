@@ -54,7 +54,7 @@ function leave() {
             <small class="ground-choice__meta">
               <span v-if="candidate.quantity > 1">×{{ candidate.quantity }} ·</span>
               <span class="ground-choice__rarity" aria-hidden="true"
-                :style="{ backgroundColor: itemRarityMeta(candidate.rarity).color }" />
+                :style="{ background: itemRarityMeta(candidate.rarity).code === 'chromatic' ? 'var(--item-rarity-prism)' : itemRarityMeta(candidate.rarity).color }" />
               {{ itemRarityMeta(candidate.rarity).label }}
             </small>
           </button>

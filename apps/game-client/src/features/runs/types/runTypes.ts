@@ -10,7 +10,7 @@ export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area' | 
   | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart'
   | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart' | DummyTalentScenario;
 
-export type TrainingRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+export type TrainingRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary' | 'Chromatic';
 export type WorkshopEnemyKind = 'dummy' | 'boss' | 'plateau' | 'sentinel';
 export type WorkshopEnemyBranch = DummyBranch | 'service' | 'casse' | 'interrompu' | 'bastion' | 'sommation' | 'verdict';
 export interface DeveloperTrainingEnemy {

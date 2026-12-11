@@ -23,10 +23,11 @@ public sealed class StartRunCommandHandlerTests
     [InlineData(RunMode.Normal, "room.halldentree", 100)]
     [InlineData(RunMode.Normal, "room.halldentree", 99, true)]
     [InlineData(RunMode.Normal, "room.halldentree", 0, true)]
+    [InlineData(RunMode.Normal, "room.halldentree", 27, true, 2)]
     [InlineData(RunMode.Normal, "room.other", 0)]
     [InlineData(RunMode.DeveloperSandbox, "room.halldentree", 0)]
     public async Task StartingForgeReserveIsOneStackForTheCanonicalHallRunOnly(
-        RunMode mode, string roomKey, int expectedReserve, bool returning = false)
+        RunMode mode, string roomKey, int expectedReserve, bool returning = false, int chromaticReserve = 0)
     {
         var playerId = Guid.NewGuid();
         var room = TestGameEngineFactory.CreateThresholdRoom();
@@ -62,14 +63,19 @@ public sealed class StartRunCommandHandlerTests
             "HallUpgrade", "Common", "NotUsable", "RuntimeRunOnly", "Additive", 100, false, false));
         catalog.Setup(gateway => gateway.ListActiveItemDefinitionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(definitions);
 
-        var upgradedKey = "item.palace-starter.casque.uncommon";
+        var chromatic = chromaticReserve > 0;
+        var shardOrigin = new RunItemOrigin(RunItemOriginKind.Combat, "Hall du Palais", "Le Veilleur");
+        definitions.Add(new(RunItem.PalaceChromaticShardKey, "1", "Éclat chromatique", "", null, "Consumable",
+            "HallChromaticUpgrade", "Chromatic", "NotUsable", "RuntimeRunOnly", "Additive", 20, false, false));
+        var upgradedKey = chromatic ? "item.palace-starter.casque.chromatic.magicattack" : "item.palace-starter.casque.uncommon";
         var priorHelmet = RunItem.Rehydrate(RunItemId.New(), upgradedKey, "casque", "",
-            RunItemType.Equipment, RunItemRarity.Uncommon, 1, RunItemEffectType.None, 0,
+            RunItemType.Equipment, chromatic ? RunItemRarity.Chromatic : RunItemRarity.Uncommon, 1, RunItemEffectType.None, 0,
             DateTime.UnixEpoch, origin: new(RunItemOriginKind.Starter, "Hall du Palais"));
         if (returning)
         {
-            definitions.Add(definitions[0] with { Key = upgradedKey, Rarity = "Uncommon",
-                EquipmentEffects = [new("StatBonus", "Defense", 3, null, null)] });
+            definitions.Add(definitions[0] with { Key = upgradedKey, Rarity = chromatic ? "Chromatic" : "Uncommon",
+                EquipmentEffects = chromatic ? [new("StatBonus", "Defense", 15, null, null),
+                    new("StatBonus", "MagicAttack", 5, null, null)] : [new("StatBonus", "Defense", 3, null, null)] });
         }
 
         Run? saved = null;
@@ -81,7 +87,8 @@ public sealed class StartRunCommandHandlerTests
             repository.Setup(repo => repo.GetLastPalaceWardrobeAsync(playerId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new PalaceWardrobeSnapshot([priorHelmet],
                     [new("character.mina", [new(priorHelmet.Id.Value, null, upgradedKey, "Head")])],
-                    expectedReserve == 0 ? null : new PalaceForgeReserve(expectedReserve, new(RunItemOriginKind.Starter, "Hall du Palais"))));
+                    expectedReserve == 0 ? null : new PalaceForgeReserve(expectedReserve, new(RunItemOriginKind.Starter, "Hall du Palais")),
+                    chromatic ? [new(RunItem.CanonicalConsumableStackLimit, shardOrigin), new(chromaticReserve, shardOrigin)] : null));
         }
 
         var handler = new StartRunCommandHandler(generator.Object, repository.Object, player.Object,
@@ -98,6 +105,8 @@ public sealed class StartRunCommandHandlerTests
             saved.OwnedRunItems.Should().ContainSingle(item => item.Id.Value == assignment.RunItemId);
             saved.OwnedRunItems.Should().NotContain(item => item.DefinitionKey == "item.palace-starter.casque");
             saved.PlayerSnapshot.Characters.First().EquipmentLoadout.Should().BeEmpty();
+            mina.StatBlock.Defense.Should().Be(chromatic ? 21 : 9);
+            mina.StatBlock.MagicAttack.Should().Be(members[1].Stats.MagicAttack + (chromatic ? 5 : 0));
         }
         else if (mode != RunMode.Normal)
         {
@@ -111,12 +120,20 @@ public sealed class StartRunCommandHandlerTests
         }
         else
         {
-            var shard = saved!.RunItems.Should().ContainSingle().Which;
+            var shard = saved!.RunItems.Should().ContainSingle(item => item.DefinitionKey == RunItem.PalaceForgeShardKey).Which;
             shard.DefinitionKey.Should().Be(RunItem.PalaceForgeShardKey);
             shard.Quantity.Should().Be(expectedReserve);
             shard.Origin.Should().Be(new RunItemOrigin(RunItemOriginKind.Starter, "Hall du Palais"));
-            created.Run.InventoryItems.Should().ContainSingle().Which.Quantity.Should().Be(expectedReserve);
+            created.Run.InventoryItems.Should().ContainSingle(item => item.DefinitionKey == RunItem.PalaceForgeShardKey)
+                .Which.Quantity.Should().Be(expectedReserve);
         }
+
+        if (chromatic)
+            saved!.RunItems.Where(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey
+                    && item.Origin == shardOrigin).Select(item => item.Quantity)
+                .Should().BeEquivalentTo([RunItem.CanonicalConsumableStackLimit, chromaticReserve]);
+        else
+            created.Run.InventoryItems.Should().NotContain(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey);
     }
 
     [Fact]

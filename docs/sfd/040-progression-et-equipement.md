@@ -30,7 +30,7 @@ Les bonus des armes se cumulent avec les pièces communes. Ils ne transforment p
 
 La première traversée normale du Hall reçoit **100 Éclats de forge du Palais** dans une seule pile de la Besace. Une nouvelle traversée conserve le solde de la réserve ; une reprise ou un abandon ne recrée pas d’éclats. La sortie d’un Hall avec au moins un combat résolu ajoute un éclat quand la pile a de la place ; une pile neuve est plafonnée à 100. L’Île des développeurs ne reçoit pas cette dotation ni ce gain de sortie. C’est une réserve commune qui n’entre pas dans la collection du profil.
 
-Dans **Carnet → Équipe → Équipement → Tenue permanente**, le prochain palier d’une pièce portée indique sa rareté et son futur bonus. **Améliorer** consomme un éclat et avance l’exemplaire d’un seul palier. L’instance, l’emplacement, le porteur et la provenance sont conservés. Une pièce légendaire, un objet importé du profil Player ou une pièce d’une autre famille ne sont pas éligibles ; aucun changement en combat. Le moteur vérifie l’ancien palier avant de consommer l’éclat pour éviter une seconde amélioration en cas de requête répétée.
+Dans **Carnet → Équipe → Équipement → Tenue permanente**, le prochain palier d’une pièce portée indique sa rareté et son futur bonus. **Améliorer** consomme un éclat et avance l’exemplaire d’un seul palier. L’instance, l’emplacement, le porteur et la provenance sont conservés. Les éclats de forge ordinaires s’arrêtent au Légendaire. Un objet importé du profil Player ou une pièce d’une autre famille ne sont pas éligibles ; aucun changement en combat. Le moteur vérifie l’ancien palier avant de consommer l’éclat pour éviter une seconde amélioration en cas de requête répétée.
 
 | Rareté | Pièce standard | Esquive (points) | Arme | Vitalité / mana max |
 | --- | ---: | ---: | ---: | ---: |
@@ -41,6 +41,12 @@ Dans **Carnet → Équipe → Équipement → Tenue permanente**, le prochain pa
 | Légendaire | +15 | +5 | +30 | +24 |
 
 La Bague et le Bijou conservent leurs +10 communs ; chaque palier leur ajoute le même écart par rapport au commun qu’aux pièces standards. Un passage au non commun n’abaisse donc jamais un maximum. Les bonus d’équipement sont appliqués avant le bonus de caractéristiques des talents ; l’esquive reste un score en points, sans multiplicateur de talent. Un maximum augmenté ne soigne pas le porteur.
+
+### Palier chromatique
+
+Une victoire contre un monstre **Chromatique** donne un **Éclat chromatique** dans le Butin bonus. Hors combat, le Vestiaire dépense un Éclat chromatique sur une pièce légendaire portée du Palais. Il ne prélève pas d’éclat de forge ordinaire. Le palier Chromatique conserve le bonus légendaire et ajoute exactement **+5** à une seconde caractéristique tirée au sort : attaque physique, défense physique, attaque magique ou défense magique. Si le bonus principal concerne déjà l’une de ces quatre valeurs, elle est exclue du tirage. Ce bonus est acquis avec la pièce et n’est pas relancé à la reprise. La pièce ne peut pas être améliorée une seconde fois.
+
+Les Éclats chromatiques ramassés (sans dotation initiale) et le bonus de la pièce suivent la Tenue permanente entre les traversées normales du Hall, indépendamment de la réserve de forge ordinaire. Les éclats restés au sol ne sont pas repris.
 
 ### Repère d’équilibrage : premier Hall, niveau 7
 
@@ -75,7 +81,7 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 3. **Remplacement et retrait.** L’objet équipé quitte la Besace. S’il remplace un objet de la traversée, l’objet précédent revient dans la Besace. Retirer un objet depuis **Tenue permanente** le rend à la Besace si une place est libre et restaure la tenue du profil à cet emplacement si un équipement permanent y avait été importé. Le kit du Hall, lui, rejoint simplement la Besace. Les statistiques, le contrat d’attaque de l’arme principale et les sorts des équipements s’appliquent aux combats suivants. Les PV et le mana actuels ne remontent pas ; ils sont plafonnés au nouveau maximum. Après un changement dans la tenue de traversée, la tenue permanente ne l’écrase pas.
 
 4. La **Besace** présente les objets détenus et les actions prises en charge (utiliser, lire un texte narratif, équiper ou transvaser). L’ancien système d’apprentissage par des grimoires n’est plus disponible. Les sorts jouables viennent de la classe, des talents et des effets d’équipement pris en charge.
-5. Hors équipement et réserve de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Tous les achats utilisent les Éclats du Palais ; les Éclats de forge ne servent qu’à améliorer l’équipement.
+5. Hors équipement et réserves de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Tous les achats utilisent les Éclats du Palais ; les Éclats de forge et les Éclats chromatiques ne servent qu’à améliorer l’équipement.
 
 ## Vérification fonctionnelle
 

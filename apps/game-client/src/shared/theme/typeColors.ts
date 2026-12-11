@@ -13,6 +13,7 @@
 import { useItemVocabulary } from '../../features/item-vocabulary/store';
 
 export type TypeColorMeta = { label: string; glyph: string; color: string };
+export type ItemRarityMeta = TypeColorMeta & { code?: string };
 
 const FALLBACK_ITEM_TYPE_META: TypeColorMeta = {
   label: 'Objet',
@@ -26,10 +27,10 @@ export function itemTypeMeta(category: string | undefined | null): TypeColorMeta
   return { label: definition.displayName, glyph: definition.glyph, color: definition.color };
 }
 
-export function itemRarityMeta(rarity: string | undefined | null): TypeColorMeta {
+export function itemRarityMeta(rarity: string | undefined | null): ItemRarityMeta {
   const definition = useItemVocabulary().itemRarityOf(rarity);
   if (!definition) return FALLBACK_ITEM_TYPE_META;
-  return { label: definition.displayName, glyph: definition.glyph, color: definition.color };
+  return { code: definition.code, label: definition.displayName, glyph: definition.glyph, color: definition.color };
 }
 
 export function itemEffectTypeMeta(effectType: string | undefined | null): TypeColorMeta {

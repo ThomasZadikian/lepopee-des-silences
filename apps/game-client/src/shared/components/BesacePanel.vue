@@ -226,7 +226,7 @@ const consumeCharacterId = useId();
               <span class="bp-cell__name">{{ item.displayName }}</span>
               <span v-if="item.quantity > 1" class="bp-cell__qty">×{{ item.quantity }}</span>
             </div>
-            <span class="bp-cell__rarity" :style="{ color: rarityColor(item.rarity) }">{{ rarityLabel(item.rarity) }}</span>
+            <span class="bp-cell__rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(item.rarity).code" :style="{ color: rarityColor(item.rarity) }">{{ rarityLabel(item.rarity) }}</span>
           </button>
         </div>
       </div>
@@ -235,7 +235,7 @@ const consumeCharacterId = useId();
     <div v-if="selectedItem" class="bp-sheet">
       <div class="bp-sheet__head">
         <span class="bp-sheet__name">{{ selectedItem.displayName }}</span>
-        <span class="bp-sheet__rarity" :style="{ color: rarityColor(selectedItem.rarity) }">{{ rarityLabel(selectedItem.rarity) }}</span>
+        <span class="bp-sheet__rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(selectedItem.rarity).code" :style="{ color: rarityColor(selectedItem.rarity) }">{{ rarityLabel(selectedItem.rarity) }}</span>
         <span v-if="selectedItem.quantity > 1" class="bp-sheet__qty">×{{ selectedItem.quantity }}</span>
       </div>
       <span class="bp-sheet__type" :style="{ color: itemTypeMeta(selectedItem.type).color }">
