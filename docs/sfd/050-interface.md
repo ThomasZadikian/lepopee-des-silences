@@ -19,7 +19,7 @@
 
 ### Le Comptoir
 
-Le plateau courant reste visible sous un voile noir à 65 %, sans flou et sans interaction. La marchande occupe la gauche avec son portrait en pied détouré ; la diagonale dorée et le titre reprennent les annonces de combat. À droite, la conversation donne trois réponses et les onglets **Acheter**, **Vendre** et **Discuter** restent accessibles. La liste et la fiche détaillée sont côte à côte ; le solde est visible, la sélection d’un article ne lance pas l’échange. Échap ou **Reprendre la run** permet de partir sans transaction. Les onglets et les boutons restent accessibles au clavier, même sans animation.
+La carriole à gauche du repère **Entrée** ouvre le Comptoir sans sélection de nœud. Le plateau courant reste visible sous un voile noir à 65 %, sans flou et sans interaction. La marchande occupe la gauche avec son portrait en pied détouré ; la diagonale dorée et le titre reprennent les annonces de combat. À droite, la conversation donne trois réponses et les onglets **Acheter**, **Vendre** et **Discuter** restent accessibles. La liste et la fiche détaillée sont côte à côte ; le solde est visible, la sélection d’un article ne lance pas l’échange. Échap ou **Reprendre la run** permet de partir sans transaction. Les onglets et les boutons restent accessibles au clavier, même sans animation.
 
 ## Repères dans l’arène
 

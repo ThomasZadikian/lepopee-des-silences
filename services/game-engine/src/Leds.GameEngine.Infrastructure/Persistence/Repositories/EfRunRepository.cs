@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -174,7 +175,13 @@ public sealed class EfRunRepository : IRunRepository
             reserve is null ? null : ToReserve(reserve), chromatic);
     }
 
-    public async Task UpdateAsync(Run run, CancellationToken cancellationToken)
+    public Task UpdateAsync(Run run, CancellationToken cancellationToken) =>
+        SaveAsync(run, null, cancellationToken);
+
+    public Task UpdateWithRewardAsync(Run run, RewardOffer offer, CancellationToken cancellationToken) =>
+        SaveAsync(run, offer, cancellationToken);
+
+    private async Task SaveAsync(Run run, RewardOffer? offer, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
@@ -240,6 +247,11 @@ public sealed class EfRunRepository : IRunRepository
         entity.Revision = nextRevision;
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (offer is not null)
+        {
+            _dbContext.RewardOffers.Add(RunPersistenceMapper.ToRewardOfferEntity(offer, runId));
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         run.AcceptPersistedRevision(nextRevision);
     }
@@ -281,6 +293,7 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.MaxNodeDepth = incomingRoom.MaxNodeDepth;
             existingRoom.CurrentNodeId = incomingRoom.CurrentNodeId;
             existingRoom.HallSconcesExtinguished = incomingRoom.HallSconcesExtinguished;
+            existingRoom.EntranceMerchantTraded = incomingRoom.EntranceMerchantTraded;
 
             UpdateNodes(existingRoom, incomingRoom);
         }

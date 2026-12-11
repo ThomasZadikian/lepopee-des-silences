@@ -49,10 +49,8 @@ public static class InfiniteWayRoomGraph
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
-            // The Hall opens only its first and last counters. All other
-            // authored peaceful events remain dormant in the normal run.
-            var hallCounter = eventType == NodeEventType.Merchant && row is 0 or 4;
-            eventType = isHall && !hallCounter
+            // The normal-run entrance counter is an interaction, not a graph node.
+            eventType = isHall || (!training && eventType == NodeEventType.Merchant)
                 ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
             var risk = !training && MapNode.IsCombatFlavored(eventType) ? 0
                 : eventType == NodeEventType.RoomBoss ? 85
@@ -129,10 +127,8 @@ public static class InfiniteWayRoomGraph
             var landing = new List<MapNode>
             {
                 Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id]),
-                Event(NodeEventType.Rest, 4, 3, isHall ? [gallery[2].Id] : [gallery[2].Id, gallery[3].Id]),
-                Event(NodeEventType.Merchant, 4, 7, isHall
-                    ? [gallery[0].Id, gallery[1].Id, gallery[2].Id, gallery[3].Id]
-                    : [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
+                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id]),
+                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
                 Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
             };
             depthExtension.AddRange(gallery);

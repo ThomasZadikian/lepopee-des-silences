@@ -26,6 +26,7 @@ public sealed class RoomEntity
     public bool CatalogIsUnique { get; set; }
 
     public bool HallSconcesExtinguished { get; set; }
+    public bool EntranceMerchantTraded { get; set; }
 
     public Guid? CurrentNodeId { get; set; }
 

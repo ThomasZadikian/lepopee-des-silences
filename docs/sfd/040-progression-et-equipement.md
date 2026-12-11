@@ -85,9 +85,9 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 
 ## Marchand du Hall
 
-- Le Comptoir propose une seule transaction par visite. Le stock utilise les articles publiés du Catalog et inclut le Reste de thé du Hall s’il est disponible. Pas de butin gratuit de secours. Les prix d’achat existants par rareté sont conservés.
+- Le Comptoir propose une seule transaction par pièce en campagne. Fermer sans échange ne consomme rien : on peut rouvrir le Comptoir tant qu’on reste à l’entrée. Le stock utilise les articles publiés du Catalog et inclut le Reste de thé du Hall s’il est disponible. Pas de butin gratuit de secours. Les prix d’achat existants par rareté sont conservés.
 - Seuls les consommables de traversée utilisables, effectivement dans la Besace, sont repris. Ni pièces d’équipement, ni matériaux d’amélioration, ni objets au sol. Le tarif de cette première version est de 10 % du prix d’achat de la rareté. La vente retire une unité de la pile, inscrit l’échange au journal et crédite les Éclats du Palais au compte via le même mécanisme différé et idempotent que les victoires. Pas de revente créditée en mode test.
-- Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement ; un achat ou une vente réussi ne peut pas être répété sur la même visite.
+- Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement ; un achat ou une vente réussi ne peut pas être répété dans la même pièce.
 
 ## Vérification fonctionnelle
 

@@ -121,11 +121,17 @@ public sealed class SelectRewardCommandHandler
                 run.PlayerId, selectedChoice.PalaceShardCost, cancellationToken))
             throw new DomainException("Fonds insuffisants pour cet achat.");
 
+        if (merchantPurchase && rewardOffer.Source == RewardSource.EntranceMerchant)
+            run.RecordEntranceMerchantTrade();
+
         RunItemId? groundItemId = null;
         if (!combatLoot && itemDefinition is { IsPermanentEligible: true })
         {
             var ownerId = run.PlayerSnapshot!.Characters.First().CharacterId;
-            if (run.GetRewardItemOrigin(selectedChoice, combatReward: false) is { } origin)
+            var origin = merchantPurchase
+                ? new RunItemOrigin(RunItemOriginKind.Merchant, run.CurrentRoom.CatalogBinding?.DisplayName)
+                : run.GetRewardItemOrigin(selectedChoice, combatReward: false);
+            if (origin is not null)
                 await _playerProfileGateway.AddPermanentItemsWithOriginAsync(
                     run.PlayerId, ownerId, [itemDefinition.Key], run.Id.Value, origin, cancellationToken);
             else
@@ -134,7 +140,7 @@ public sealed class SelectRewardCommandHandler
         }
         else if (purchasedItem is not null)
         {
-            run.AddPurchasedMerchantItem(purchasedItem, selectedChoice);
+            run.AddPurchasedMerchantItem(purchasedItem);
         }
         else if (combatLoot)
         {
@@ -198,6 +204,8 @@ public sealed class SelectRewardCommandHandler
 
         var outbox = _outboxWriter ?? throw new InvalidOperationException("La caisse du marchand est indisponible.");
         var price = run.SellMerchantItem(new RunItemId(itemId), quotedPrice);
+        if (rewardOffer.Source == RewardSource.EntranceMerchant)
+            run.RecordEntranceMerchantTrade();
         rewardOffer.SelectChoice(choice.Id);
         run.ClearPendingRewardOffer();
         run.AppendJournalEntry($"Vendu : {choice.Label} (+{price} Éclats du Palais).");

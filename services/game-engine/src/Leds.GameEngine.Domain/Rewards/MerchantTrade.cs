@@ -6,7 +6,7 @@ public static class MerchantTrade
 {
     public const string Exit = "decline:merchant";
 
-    public static bool IsMerchant(RewardOffer offer) => offer.Source == RewardSource.NodeEvent
+    public static bool IsMerchant(RewardOffer offer) => offer.Source is RewardSource.NodeEvent or RewardSource.EntranceMerchant
         && offer.Choices.Any(choice => choice.RewardType == RewardType.Decline && choice.PayloadKey == Exit);
 
     public static int SalePrice(RunItem item) =>

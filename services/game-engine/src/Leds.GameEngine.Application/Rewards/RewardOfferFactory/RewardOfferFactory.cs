@@ -153,7 +153,8 @@ public sealed class RewardOfferFactory
         string runSeed, Guid runId, Guid nodeId,
         CancellationToken cancellationToken = default,
         IReadOnlyCollection<RunItem>? saleItems = null,
-        bool isHall = false)
+        bool isHall = false,
+        bool atEntrance = false)
     {
         var templateResult = await _catalogContentGateway.GetRewardTemplateByKeyAsync(
             ItemRewardTemplateKey, cancellationToken);
@@ -196,7 +197,7 @@ public sealed class RewardOfferFactory
 
         choices.Add(RewardChoice.Create(RewardType.Decline, "Reprendre la run",
             "Aucun échange, aucun éclat dépensé.", MerchantTrade.Exit));
-        return RewardOffer.Create(RewardSource.NodeEvent, choices);
+        return RewardOffer.Create(atEntrance ? RewardSource.EntranceMerchant : RewardSource.NodeEvent, choices);
     }
 
     private static RewardChoice BuildMerchantRewardChoiceFromOption(CatalogRewardTemplateOptionSnapshot option)

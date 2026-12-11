@@ -17,6 +17,7 @@ vi.mock('../api/runApi', () => ({
     resetDeveloperSandbox: vi.fn(),
     getRun: vi.fn(),
     getOpenRun: vi.fn(),
+    openEntranceMerchant: vi.fn(),
     resolveCurrentEvent: vi.fn(),
     progressRun: vi.fn(),
     confirmRoomExit: vi.fn(),
@@ -502,6 +503,28 @@ describe('useRunStore actions', () => {
     expect(store.resumableRun).toBeNull();
     expect(store.runActionError).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it('opens and closes the entrance counter without progressing the graph', async () => {
+    const store = useRunStore();
+    const run = { id: 'run-1', status: 'Active',
+      currentRoom: { id: 'room-1', state: 'Active', canOpenEntranceMerchant: true },
+    } as RunDto;
+    const offer = { id: 'offer-1', source: 'EntranceMerchant', isMerchant: true, choices: [] };
+    store.currentRun = run;
+    vi.mocked(runApi.openEntranceMerchant).mockResolvedValue({
+      run: { ...run, pendingRewardOfferId: offer.id }, rewardOffer: offer,
+    });
+    vi.mocked(rewardApi.selectReward).mockResolvedValue({ run });
+    vi.mocked(runApi.progressRun).mockClear();
+
+    await store.openEntranceMerchant();
+    expect(runApi.openEntranceMerchant).toHaveBeenCalledWith('run-1', 'room-1');
+    expect(store.gameplayPhase).toBe('Reward');
+    await store.selectReward('close-counter');
+    expect(runApi.progressRun).not.toHaveBeenCalled();
+    expect(store.currentRun?.currentRoom).toEqual(run.currentRoom);
+    expect(store.gameplayPhase).toBe('Map');
   });
 
   it('selectReward surfaces the specific bag-full message when the run bag is full', async () => {

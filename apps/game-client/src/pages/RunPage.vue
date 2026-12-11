@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isDeveloperRunMode } from '../features/runs/types/runTypes';
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
@@ -219,6 +219,10 @@ async function selectMerchantChoice(id: string) {
   const choice = merchantOffer.value?.choices?.find(option => option.id === id);
   if (!choice) return;
   await runStore.selectReward(id);
+  if (choice.rewardType === 'Decline' && !runStore.error) {
+    await nextTick();
+    board.value?.focusMerchant();
+  }
   if (runStore.error || choice.rewardType === 'Decline') return;
   merchantReceipt.value = choice.rewardType === 'MerchantSale'
     ? `Vendu : ${choice.label} · +${choice.palaceShardSalePrice} Éclats du Palais`
@@ -359,6 +363,8 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             <InfiniteWayRunBoard
               ref="board"
               :show-menu-controls="false"
+              :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
+              @open-merchant="runStore.openEntranceMerchant"
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"

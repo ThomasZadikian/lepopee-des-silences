@@ -89,6 +89,10 @@ public sealed class Room
     public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
     public bool HallSconcesExtinguished { get; private set; }
 
+    public bool EntranceMerchantTraded { get; private set; }
+
+    internal void RecordEntranceMerchantTrade() => EntranceMerchantTraded = true;
+
     public void SetHallSconces(bool extinguished)
     {
         if (!IsEntranceHall)
@@ -284,12 +288,14 @@ public sealed class Room
         IEnumerable<MapNode> nodes,
         NodeId? currentNodeId,
         IEnumerable<LocalRuleState>? localRuleStates = null,
-        bool hallSconcesExtinguished = false)
+        bool hallSconcesExtinguished = false,
+        bool entranceMerchantTraded = false)
     {
         var room = new Room(id, depth, roomType, palaceState, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
         room._currentNodeId = currentNodeId;
         room.HallSconcesExtinguished = hallSconcesExtinguished;
+        room.EntranceMerchantTraded = entranceMerchantTraded;
         return room;
     }
 

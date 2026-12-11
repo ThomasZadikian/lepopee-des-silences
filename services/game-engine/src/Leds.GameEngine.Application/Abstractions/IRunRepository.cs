@@ -19,6 +19,8 @@ public interface IRunRepository
     Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(Guid playerId, CancellationToken cancellationToken);
 
     Task UpdateAsync(Run run, CancellationToken cancellationToken);
+
+    Task UpdateWithRewardAsync(Run run, Domain.Rewards.RewardOffer offer, CancellationToken cancellationToken);
 }
 
 

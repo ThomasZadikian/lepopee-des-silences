@@ -6,5 +6,6 @@ public enum RewardSource
     Combat = 2,
     Elite = 3,
     RoomBoss = 4,
-    Rare = 5
+    Rare = 5,
+    EntranceMerchant = 6
 }

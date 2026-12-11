@@ -67,6 +67,21 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('opens the optional carriole without choosing a node and hides it away from the entrance', async () => {
+    const entrance = { ...room([memory]), canOpenEntranceMerchant: true };
+    const view = mount(InfiniteWayRunBoard, { props: { room: entrance, busy: false } });
+    const cart = '[aria-label="Ouvrir le Comptoir du marchand"]';
+    await view.get(cart).trigger('click');
+    expect(view.emitted('openMerchant')).toHaveLength(1);
+    expect(view.emitted('enter')).toBeUndefined();
+    expect(view.findAll('.reachable button')).toHaveLength(1);
+    await view.setProps({ busy: true });
+    expect(view.get(cart).attributes('disabled')).toBeDefined();
+    await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]), busy: false });
+    expect(view.find(cart).exists()).toBe(false);
+    view.unmount();
+  });
+
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await flushPromises();

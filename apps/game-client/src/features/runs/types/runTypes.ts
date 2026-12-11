@@ -127,6 +127,7 @@ export type RoomDto = {
   catalogNarrative?: string | null;
   groundItems: GroundItemDto[];
   hallSconcesExtinguished?: boolean;
+  canOpenEntranceMerchant?: boolean;
 };
 
 export type RunDto = {

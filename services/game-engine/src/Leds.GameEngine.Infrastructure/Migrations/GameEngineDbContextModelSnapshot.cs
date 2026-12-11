@@ -1622,6 +1622,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("enemy_pool_key");
 
+                    b.Property<bool>("EntranceMerchantTraded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("entrance_merchant_traded");
+
                     b.Property<bool>("HallSconcesExtinguished")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

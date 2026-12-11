@@ -1,5 +1,7 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
 
+import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
+
 import type {
   ConfirmPermanentItemSelectionResponse,
   DeveloperTrainingScenario,
@@ -10,6 +12,7 @@ import type {
   GetPermanentItemCandidatesResponse,
   ResolveCurrentEventResponse,
   RunResponse,
+  RunDto,
   StartRunResponse,
   SwapGroundItemResponse,
 } from '../types/runTypes';
@@ -50,6 +53,12 @@ export const runApi = {
 
   getHallEncounterPreviews(runId: string, roomId: string) {
     return gameEngineApi.get<HallEncounterPreviewsResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/encounter-previews`);
+  },
+
+  openEntranceMerchant(runId: string, roomId: string) {
+    return gameEngineApi.post<{ run: RunDto; rewardOffer: RewardOfferDto }>(
+      `/api/v2/runs/${runId}/rooms/${roomId}/entrance-merchant`,
+    );
   },
 
   getOpenRun(playerId: string) {

@@ -1027,6 +1027,9 @@ public sealed class Run
     public void SelectNode(Guid nodeId)
     {
         EnsureActive();
+        if (IsAtRoomEntrance && HasPendingRewardOffer)
+            throw new DomainException("Ferme le Comptoir avant de choisir un chemin.");
+
 
         var id = new NodeId(nodeId);
         if (CurrentRoom.GetNode(id).EventType == NodeEventType.Exit)
@@ -2683,15 +2686,36 @@ public sealed class Run
         _activeCurse = null;
     }
 
+    private bool IsAtRoomEntrance => Status == RunStatus.Active && Mode == RunMode.Normal
+        && !HasActiveCombat && CurrentRoom.State == RoomState.Active
+        && CurrentRoom.CatalogBinding is not null && CurrentRoom.CurrentNodeId is null;
+
+    public bool CanOpenEntranceMerchant => IsAtRoomEntrance && !HasPendingRewardOffer
+        && !CurrentRoom.EntranceMerchantTraded
+        && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Merchant);
+
+    public void OpenEntranceMerchant(RewardOfferId offerId)
+    {
+        if (!CanOpenEntranceMerchant)
+            throw new DomainException("Le Comptoir n’est accessible qu’à l’entrée de la pièce.");
+        SetPendingRewardOffer(offerId);
+    }
+
+    public void RecordEntranceMerchantTrade()
+    {
+        if (!IsAtRoomEntrance || !HasPendingRewardOffer || CurrentRoom.EntranceMerchantTraded)
+            throw new DomainException("Le Comptoir n’est plus disponible.");
+        CurrentRoom.RecordEntranceMerchantTrade();
+    }
+
     public bool CanReceiveMerchantItem(RunItem item) =>
         FindInventoryStackFor(item) is { } stack
             ? stack.CanAddQuantity(item.Quantity)
             : RunItems.Count < RunItemCapacity;
 
-    public void AddPurchasedMerchantItem(RunItem item, RewardChoice choice)
+    public void AddPurchasedMerchantItem(RunItem item)
     {
-        if (GetRewardItemOrigin(choice, combatReward: false) is { } origin)
-            item.RecordOrigin(origin);
+        item.RecordOrigin(new RunItemOrigin(RunItemOriginKind.Merchant, CurrentRoom.CatalogBinding?.DisplayName));
         if (!TryAddRunItem(item))
             throw new DomainException("La besace n’a plus de place pour cet article.");
     }
@@ -2699,8 +2723,8 @@ public sealed class Run
     public int SellMerchantItem(RunItemId id, int expectedPrice)
     {
         if (Status != RunStatus.Active || Mode != RunMode.Normal || HasActiveCombat || !HasPendingRewardOffer
-            || CurrentRoom.CurrentNodeId is not { } nodeId
-            || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)
+            || (!IsAtRoomEntrance && (CurrentRoom.CurrentNodeId is not { } nodeId
+                || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)))
             throw new DomainException("La revente nécessite un marchand dans une traversée normale.");
 
         var item = RunItems.SingleOrDefault(item => item.Id == id);

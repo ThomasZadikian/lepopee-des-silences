@@ -37,7 +37,7 @@ public sealed class InfiniteWayRunGraphTests
                 Assert.Equal(2, room.AvailableNodes.Count);
                 Assert.All(room.AvailableNodes, child =>
                 {
-                    Assert.True(child.EventType == NodeEventType.Combat || row == 4 && child.EventType == NodeEventType.Merchant);
+                    Assert.True(child.EventType == NodeEventType.Combat);
                     Assert.Equal(row, child.Row);
                     Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
                 });
@@ -62,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndTwoOptionalMerchantsWithoutLeakingOtherEvents(bool hasBoss)
+    public void HallHasSixLayersWithoutMerchantNodesOrOtherPeacefulEvents(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -93,36 +93,45 @@ public sealed class InfiniteWayRunGraphTests
             }
         }
 
-        var merchants = room.Nodes.Where(node => node.EventType == NodeEventType.Merchant)
-            .OrderBy(node => node.Row).ToArray();
-        Assert.Equal(new[] { 0, 4 }, merchants.Select(node => node.Row));
-        Assert.Contains(merchants[0], room.AvailableNodes);
-        Assert.All(rows[3], previous => Assert.Contains(previous.Id, merchants[1].ParentNodeIds));
-        Assert.Equal(5, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
-        var exit = Assert.Single(rows[^1]);
-        var allPaths = RoutesTo(exit).ToArray();
-        Assert.Contains(allPaths, path => path.All(node => node.EventType != NodeEventType.Merchant));
-        Assert.Contains(allPaths, path => merchants.All(path.Contains));
+        Assert.DoesNotContain(room.Nodes, node => node.EventType == NodeEventType.Merchant);
+        Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
+    }
 
-        IEnumerable<MapNode[]> RoutesTo(MapNode node)
-        {
-            if (node.ParentNodeIds.Count == 0)
-                return [[node]];
+    [Fact]
+    public void EntranceCounterDoesNotSelectANodeAndCannotBeOpenedAfterLeavingOrTrading()
+    {
+        var room = Create();
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var run = Run.StartNew(Guid.NewGuid(), "counter", Room.InfiniteWayLayout,
+            "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var openings = room.AvailableNodes.Select(node => node.Id).ToArray();
+        var offer = Leds.GameEngine.Domain.Rewards.RewardOfferId.New();
+        Assert.True(run.CanOpenEntranceMerchant);
+        run.OpenEntranceMerchant(offer);
 
-            return node.ParentNodeIds.SelectMany(parent => RoutesTo(room.GetNode(parent)))
-                .Select(path => path.Append(node).ToArray());
-        }
-        Assert.All(room.Nodes, node => Assert.Contains(node.EventType,
-            new[] { NodeEventType.Combat, NodeEventType.Merchant, NodeEventType.Exit }));
+        Assert.Equal(offer, run.PendingRewardOfferId);
+        Assert.Null(room.CurrentNodeId);
+        Assert.Equal(openings, room.AvailableNodes.Select(node => node.Id));
+        Assert.False(run.CanOpenEntranceMerchant);
+        Assert.Throws<DomainException>(() => run.SelectNode(openings[0].Value));
+        run.ClearPendingRewardOffer();
 
-        Assert.All(room.Nodes.Where(node => node.EventType == NodeEventType.Combat), node =>
-        {
-            Assert.Null(node.CombatRiskTier);
-            Assert.Equal(0, node.RiskLevel);
-        });
-        Assert.All(rows[^1], exit => Assert.Equal(NodeEventType.Exit, exit.EventType));
-        Assert.Equal(Room.HallCatalogKey, Assert.Single(rows[^1]).ExitDestinationRoomKey);
-        Assert.Null(room.BossProfile);
+        Assert.True(run.CanOpenEntranceMerchant);
+        run.OpenEntranceMerchant(offer);
+        run.RecordEntranceMerchantTrade();
+        run.ClearPendingRewardOffer();
+        Assert.False(run.CanOpenEntranceMerchant);
+        Assert.Equal(openings, room.AvailableNodes.Select(node => node.Id));
+
+        var next = Create(1);
+        next.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        while (room.AvailableNodes.First().EventType != NodeEventType.Exit)
+            SelectFirst(room);
+        run.ConfirmRoomExit(room.AvailableNodes.Single().Id, next);
+        Assert.True(run.CanOpenEntranceMerchant);
+        run.SelectNode(next.AvailableNodes.First().Id.Value);
+        Assert.False(run.CanOpenEntranceMerchant);
+        Assert.Throws<DomainException>(() => run.OpenEntranceMerchant(offer));
     }
 
     [Fact]

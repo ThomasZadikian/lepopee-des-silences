@@ -80,7 +80,8 @@ public sealed record RunDto(
                 .Where(indicator => !indicator.IsExpired)
                 .Select(PalacePublicIndicatorDto.FromDomain)
                 .ToArray();
-        var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems);
+        var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems)
+            with { CanOpenEntranceMerchant = run.CanOpenEntranceMerchant };
 
         return new RunDto(
             run.Id.Value,

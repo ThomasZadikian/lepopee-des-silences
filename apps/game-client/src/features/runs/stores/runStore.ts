@@ -575,9 +575,21 @@ export const useRunStore = defineStore('run', () => {
   // Rewards
   // -------------------------------------------------------------------------
 
+  async function openEntranceMerchant() {
+    const run = currentRun.value;
+    if (!run?.currentRoom.canOpenEntranceMerchant || gameplayPhase.value !== 'Map' || isLoading.value) return;
+    await execute(async () => {
+      const response = await runApi.openEntranceMerchant(run.id, run.currentRoom.id);
+      if (currentRun.value?.id !== run.id) return;
+      currentRun.value = response.run;
+      pendingRewardOffer.value = response.rewardOffer;
+    });
+  }
+
   async function selectReward(optionId: string) {
     if (!currentRun.value || !pendingRewardOffer.value) return;
 
+    const entranceVisit = pendingRewardOffer.value.source === 'EntranceMerchant';
     await execute(async () => {
       const selectResponse = await rewardApi.selectReward(currentRun.value!.id, {
         choiceId: optionId,
@@ -601,7 +613,7 @@ export const useRunStore = defineStore('run', () => {
       // Le serveur a bien attribué la récompense, mais elle reste au sol si la
       // Besace ne pouvait pas la prendre. Ouvre l'échange une fois de retour sur la carte.
       const groundItemId = unwrapGroundRewardId(selectResponse);
-      await progressRunInlineIfReady();
+      if (!entranceVisit) await progressRunInlineIfReady();
       if (groundItemId) inspectInfiniteWayGroundItem(groundItemId);
     });
   }
@@ -967,6 +979,7 @@ export const useRunStore = defineStore('run', () => {
     progressRun,
     loadPendingReward,
     selectReward,
+    openEntranceMerchant,
     handleCombatCompleted,
     handleCombatFailed,
     handleCombatEscaped,

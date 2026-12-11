@@ -62,6 +62,9 @@ public sealed class StubRunRepository : IRunRepository
         return Task.CompletedTask;
     }
 
+    public Task UpdateWithRewardAsync(Run run, Leds.GameEngine.Domain.Rewards.RewardOffer offer,
+        CancellationToken cancellationToken) => UpdateAsync(run, cancellationToken);
+
     public Task UpdateActiveCombatStateAsync(Run run, CancellationToken cancellationToken)
     {
         _runs[run.Id.Value] = run;

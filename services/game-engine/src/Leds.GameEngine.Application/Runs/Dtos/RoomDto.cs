@@ -21,7 +21,8 @@ public sealed record RoomDto(
     string? CatalogName = null,
     string? CatalogNarrative = null,
     IReadOnlyCollection<GroundItemDto>? GroundItems = null,
-    bool HallSconcesExtinguished = false)
+    bool HallSconcesExtinguished = false,
+    bool CanOpenEntranceMerchant = false)
 {
     public static RoomDto FromDomain(
         Room room,
