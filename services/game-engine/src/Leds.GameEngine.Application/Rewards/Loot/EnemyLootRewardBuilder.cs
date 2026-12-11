@@ -9,13 +9,9 @@ using Leds.GameEngine.Domain.Selection;
 namespace Leds.GameEngine.Application.Rewards.Loot;
 
 /// <summary>
-/// Rolls a combat's enemy-specific loot tables into a set of reward choices.
-/// Each enemy present in the fight contributes 1-3 items rolled independently
-/// against its own table's drop percentages; results are combined, capped at
-/// <see cref="MaxLootCount"/>, and padded from the generic fallback pool up to
-/// <see cref="MinLootCount"/> when the enemies present didn't roll enough on
-/// their own. All randomness goes through <see cref="DeterministicSampler"/> so
-/// a run stays replayable from its seed.
+/// Rolls enemy-specific loot independently against authored drop chances.
+/// The legacy path pads short rolls; the campaign accepts an empty result.
+/// All randomness goes through <see cref="DeterministicSampler"/>.
 /// </summary>
 public sealed class EnemyLootRewardBuilder
 {
@@ -40,7 +36,8 @@ public sealed class EnemyLootRewardBuilder
         IReadOnlyCollection<Combatant> enemies,
         double lootChanceBonusPercent = 0,
         CancellationToken cancellationToken = default,
-        double lootMultiplier = 1.0)
+        double lootMultiplier = 1.0,
+        bool authoredOnly = false)
     {
         var rolled = new List<RolledLoot>();
         var step = 0;
@@ -54,7 +51,7 @@ public sealed class EnemyLootRewardBuilder
             }
 
             var hits = RollIndependent(table.Entries, runSeed, runId, combatId, ref step, lootChanceBonusPercent, lootMultiplier);
-            hits = ClampCount(hits, table.Entries, MinPerEnemy, MaxPerEnemy, runSeed, runId, combatId, ref step);
+            hits = ClampCount(hits, table.Entries, authoredOnly ? 0 : MinPerEnemy, MaxPerEnemy, runSeed, runId, combatId, ref step);
 
             rolled.AddRange(hits.Select(itemKey => new RolledLoot(itemKey, enemy.SourceKey, enemy.DisplayName)));
         }
@@ -64,7 +61,7 @@ public sealed class EnemyLootRewardBuilder
             rolled = TrimToUniformRandom(rolled, MaxLootCount, runSeed, runId, combatId, ref step);
         }
 
-        if (rolled.Count < MinLootCount)
+        if (!authoredOnly && rolled.Count < MinLootCount)
         {
             rolled = await PadFromFallbackAsync(rolled, runSeed, runId, combatId, step, lootChanceBonusPercent, cancellationToken, lootMultiplier);
         }

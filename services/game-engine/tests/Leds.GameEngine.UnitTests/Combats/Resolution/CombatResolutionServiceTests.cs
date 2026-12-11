@@ -13,6 +13,7 @@ using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -105,9 +106,54 @@ public sealed class CombatResolutionServiceTests
         offer!.CombatScaling!.DifficultyMultiplier.Should().Be(1.0);
         offer.CombatScaling.LootMultiplier.Should().Be(1.0);
         offer.CombatScaling.ReputationMultiplier.Should().Be(1.0);
-        offer.Choices.First().Description.Should().Contain("10 PV");
+        var next = offer.Choices.Should().ContainSingle().Which;
+        next.RewardType.Should().Be(RewardType.Decline);
+        next.PayloadKey.Should().Be("combat:continue");
+        run.PendingRewardOfferId.Should().Be(offer.Id);
+        run.RunItems.Should().BeEmpty();
+        run.GroundItems.Should().BeEmpty();
         gateway.Verify(g => g.AwardCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public async Task CampaignVictoryUsesOnlyActuallyRolledEnemyLoot(int dropPercent)
+    {
+        var (run, combat) = CreateCompletedCombat(NodeEventType.Combat);
+        var enemy = combat.Enemies.Single();
+        const string itemKey = "item.hall.authored-test";
+        var item = new CatalogItemDefinitionSnapshot(itemKey, "v1",
+            "Butin prévu", "Un objet défini pour cet ennemi.", null, "Consumable", "", "Common", "Both", "RuntimeRunOnly",
+            "Additive", 10, true, true, EffectValue: 15, EffectRunType: "Heal");
+        var catalog = new Mock<ICatalogContentGateway>();
+        catalog.Setup(gateway => gateway.GetEnemyLootTableByKeyAsync(enemy.SourceKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CatalogEnemyLootTable("loot.hall", enemy.SourceKey, "", "", "v1", [new(itemKey, dropPercent)]));
+        catalog.Setup(gateway => gateway.GetActiveGenericLootPoolAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CatalogGenericLootPool("loot.generic.fallback", "", "", "v1", [new(itemKey, 100)]));
+        catalog.Setup(gateway => gateway.GetItemDefinitionByKeyAsync(itemKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(item));
+        var service = new CombatResolutionService(
+            new RewardOfferFactory(new CombatRiskProfileResolver(), catalog.Object, new EnemyLootRewardBuilder(catalog.Object)),
+            new GroundLootBuilder(catalog.Object), Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(),
+            Mock.Of<ILogger<CombatResolutionService>>());
+
+        var offer = (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow))!;
+
+        var choice = offer.Choices.Should().ContainSingle().Which;
+        if (dropPercent == 100)
+        {
+            choice.PayloadKey.Should().StartWith($"item:{itemKey}:");
+            choice.SourceEnemyKey.Should().Be(enemy.SourceKey);
+        }
+        else
+        {
+            choice.PayloadKey.Should().Be("combat:continue");
+        }
+        catalog.Verify(gateway => gateway.GetActiveGenericLootPoolAsync(It.IsAny<CancellationToken>()), Times.Never);
+        run.RunItems.Should().BeEmpty();
+        run.GroundItems.Should().BeEmpty();
     }
 
     [Theory]
@@ -152,7 +198,7 @@ public sealed class CombatResolutionServiceTests
         run.GroundItems.Where(item => item.DefinitionKey == shard.Key).Sum(item => item.Quantity).Should().Be(shardBonusOnGround);
         run.RunItems.Single(item => item.DefinitionKey == tea.Key).Quantity.Should().Be(1);
         run.RunItems.Single(item => item.DefinitionKey == tea.Key).Origin!.ActorName.Should().Be("Le Majordome");
-        offer.Choices.Should().NotContain(choice => choice.PayloadKey.Contains(shard.Key) || choice.PayloadKey.Contains(tea.Key));
+        offer.Choices.Should().ContainSingle().Which.PayloadKey.Should().Be("combat:continue");
     }
 
     [Fact]

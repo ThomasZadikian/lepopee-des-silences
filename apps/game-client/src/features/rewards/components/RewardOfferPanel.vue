@@ -104,6 +104,22 @@ const hasAnyCost = computed(() =>
 const selectedId = ref<string | null>(null)
 const taken = ref(false)
 
+// The engine sends a no-op acknowledgement so a victory with no selectable
+// loot is still resumable without presenting "Continuer" as a reward card.
+const continueChoice = computed(() => {
+  const choices = props.offer.choices ?? []
+  const choice = choices[0]
+  return normalizedCards.value.length === 1 && choice?.rewardType === 'Decline'
+    && choice.payloadKey === 'combat:continue' ? choice : null
+})
+
+function continueAfterVictory() {
+  const choice = continueChoice.value
+  if (!choice || isExpiredOrSelected.value || props.isLoading || taken.value) return
+  taken.value = true
+  emit('selectReward', choice.id)
+}
+
 const chosen = computed<NormalizedCard | null>(() =>
   selectedId.value != null
     ? normalizedCards.value.find(c => c.id === selectedId.value) ?? null
@@ -167,12 +183,12 @@ const confirmBtnClass = 'es-btn--mint'
             <span class="rop-currency__value">{{ himLitShardCount }}</span> Éclats de Him'Lit
           </span>
         </div>
-        <h2 class="rop-title">{{ offer.title ?? 'Le Palais reconnaît ta traversée' }}</h2>
+        <h2 class="rop-title">{{ offer.title ?? (continueChoice ? 'Victoire' : 'Le Palais reconnaît ta traversée') }}</h2>
       </div>
 
       <section v-if="bonusLoot.length" class="rop-bonus" aria-label="Butin bonus">
         <h3 class="rop-bonus__title">Butin bonus</h3>
-        <p>Obtenu à la victoire, indépendamment de la récompense choisie.</p>
+        <p>{{ continueChoice ? "Obtenu à la victoire." : "Obtenu à la victoire, indépendamment de la récompense choisie." }}</p>
         <ul class="rop-bonus__list">
           <li v-for="entry in bonusLoot" :key="entry.itemKey"
               :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
@@ -186,7 +202,10 @@ const confirmBtnClass = 'es-btn--mint'
       </section>
 
       <!-- Cartes -->
-      <div v-if="normalizedCards.length === 0" class="rop-empty">
+      <template v-if="continueChoice">
+        <p v-if="!bonusLoot.length" class="rop-empty">Aucun butin pour ce combat.</p>
+      </template>
+      <div v-else-if="normalizedCards.length === 0" class="rop-empty">
         Aucune récompense disponible.
       </div>
 
@@ -222,7 +241,11 @@ const confirmBtnClass = 'es-btn--mint'
 
       <!-- Footer actions -->
       <div v-if="!isExpiredOrSelected" class="rop-footer">
-        <button
+        <button v-if="continueChoice" type="button" class="es-btn es-btn--lg es-btn--mint"
+          :disabled="isLoading || taken" @click="continueAfterVictory">
+          Continuer
+        </button>
+        <button v-else
           :class="['es-btn', 'es-btn--lg', confirmBtnClass]"
           :disabled="selectedId == null || isLoading"
           :style="{

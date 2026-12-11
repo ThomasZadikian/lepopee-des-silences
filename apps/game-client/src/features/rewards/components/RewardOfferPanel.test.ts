@@ -84,6 +84,31 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.text()).toContain('Aucune récompense disponible');
   });
 
+  it('lets a victory with no selectable loot continue in one click', async () => {
+    const offer: RewardOfferDto = {
+      ...baseOffer, source: 'Combat',
+      choices: [{ id: 'next', rewardType: 'Decline', label: 'Continuer', description: '', payloadKey: 'combat:continue' }],
+    };
+    const wrapper = mountPanel(offer);
+    expect(wrapper.text()).toContain('Aucun butin pour ce combat.');
+    expect(wrapper.findAll('.rop-card')).toHaveLength(0);
+    const button = wrapper.get('button');
+    expect(button.text()).toBe('Continuer');
+    await button.trigger('click');
+    expect(wrapper.emitted('selectReward')).toEqual([['next']]);
+  });
+
+  it('shows guaranteed loot without asking the player to choose it', () => {
+    const wrapper = mountPanel({
+      ...baseOffer, source: 'Combat',
+      choices: [{ id: 'next', rewardType: 'Decline', label: 'Continuer', description: '', payloadKey: 'combat:continue' }],
+      bonusLoot: [{ itemKey: 'tea', itemDisplayName: 'Reste de thé', rarity: 'Rare', inBag: 1, onGround: 0 }],
+    });
+    expect(wrapper.get('[aria-label="Butin bonus"]').text()).toContain('Reste de thé');
+    expect(wrapper.text()).not.toContain('Aucun butin');
+    expect(wrapper.findAll('.rop-card')).toHaveLength(0);
+  });
+
   it('renders one card per choice', () => {
     const wrapper = mountPanel(baseOffer);
     expect(wrapper.findAll('.rop-card').length).toBe(2);

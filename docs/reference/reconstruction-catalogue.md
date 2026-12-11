@@ -48,3 +48,13 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
   caractéristiques de base aux nouveaux ennemis, sans cumul supplémentaire
   lors d’une reprise. **Attaque** fonctionne sans équipement ni sort attribué.
   Aucun PNJ rencontré sur le graphe. Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est équipé en commun à l’ouverture d’une nouvelle traversée normale ; ses paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.
+
+### Butin des combats normaux
+
+Un combat ne propose que les objets effectivement tirés dans les tables de ses
+ennemis, sans minimum forcé, complément de la table générique ni soin ou baume
+de secours. Il ne génère pas non plus de butin générique au sol. Une victoire
+sans choix de butin revient au parcours via **Continuer**, sans attribuer de
+récompense supplémentaire. Les gains garantis d’une rencontre restent distincts :
+le [Majordome](../sfd/120-majordome-du-hall.md) conserve ses deux Éclats de forge
+et son Reste de thé, affichés sous **Butin bonus**.

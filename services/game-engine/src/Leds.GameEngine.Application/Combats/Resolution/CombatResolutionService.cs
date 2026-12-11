@@ -89,7 +89,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 {
                     await AwardCombatEclatsAsync(run, rewardOffer, cancellationToken);
                 }
-                await DropCombatLootOnGroundAsync(run, combat, combatNode, cancellationToken);
+                // Campaign loot comes from encounter definitions, not the old generic ground pool.
+                if (run.Mode != RunMode.Normal)
+                    await DropCombatLootOnGroundAsync(run, combat, combatNode, cancellationToken);
                 return rewardOffer;
 
             case CombatStatus.Failed:
@@ -161,7 +163,8 @@ public sealed class CombatResolutionService : ICombatResolutionService
             run.Id.Value,
             combat.Id.Value,
             cancellationToken,
-            run.RunModifiers);
+            run.RunModifiers,
+            authoredOnly: run.Mode == RunMode.Normal);
     }
 
     // Must never block or fail combat resolution: the reward offer always ships

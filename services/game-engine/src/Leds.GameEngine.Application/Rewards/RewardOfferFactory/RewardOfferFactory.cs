@@ -60,9 +60,9 @@ public sealed class RewardOfferFactory
     /// tables of the enemies actually present in the fight (see <see cref="EnemyLootRewardBuilder"/>),
     /// instead of the hardcoded per-tier heal choices <see cref="CreateCombatRewardOffer"/> uses.
     /// The player still picks exactly one choice from the offer, same as any other reward —
-    /// only how the candidate pool is generated changes. Falls back to the hardcoded tier
-    /// choices if the enemies present yielded no loot at all (e.g. catalog unreachable, or
-    /// none of them have a loot table configured yet).
+    /// only how the candidate pool is generated changes. With authored-only campaign loot,
+    /// an empty roll gets only a no-op acknowledgement so its victory summary is resumable.
+    /// The non-campaign path retains the legacy fallback.
     /// </summary>
     public async Task<RewardOffer> CreateCombatRewardOfferAsync(
         RewardSource source,
@@ -73,7 +73,8 @@ public sealed class RewardOfferFactory
         Guid runId,
         Guid combatId,
         CancellationToken cancellationToken = default,
-        IReadOnlyCollection<RunModifier>? runModifiers = null)
+        IReadOnlyCollection<RunModifier>? runModifiers = null,
+        bool authoredOnly = false)
     {
         var scaling = _riskProfileResolver.Resolve(eventType, riskLevel);
 
@@ -85,17 +86,19 @@ public sealed class RewardOfferFactory
             .Sum(m => m.Value) ?? 0;
 
         var choices = await _enemyLootRewardBuilder.BuildAsync(
-            runSeed, runId, combatId, enemies, lootChanceBonusPercent, cancellationToken, scaling.LootMultiplier);
+            runSeed, runId, combatId, enemies, lootChanceBonusPercent, cancellationToken, scaling.LootMultiplier, authoredOnly);
 
         if (choices.Count == 0)
         {
-            choices = source switch
-            {
-                RewardSource.RoomBoss => CreateBossRewardChoices(riskLevel, scaling.DifficultyMultiplier),
-                RewardSource.Elite => CreateEliteRewardChoices(riskLevel, scaling.DifficultyMultiplier),
-                RewardSource.Rare => CreateRareRewardChoices(riskLevel, scaling.DifficultyMultiplier),
-                _ => CreateCombatRewardChoices(riskLevel, scaling.DifficultyMultiplier)
-            };
+            choices = authoredOnly
+                ? [RewardChoice.Create(RewardType.Decline, "Continuer", "Reprendre la traversée.", "combat:continue")]
+                : source switch
+                {
+                    RewardSource.RoomBoss => CreateBossRewardChoices(riskLevel, scaling.DifficultyMultiplier),
+                    RewardSource.Elite => CreateEliteRewardChoices(riskLevel, scaling.DifficultyMultiplier),
+                    RewardSource.Rare => CreateRareRewardChoices(riskLevel, scaling.DifficultyMultiplier),
+                    _ => CreateCombatRewardChoices(riskLevel, scaling.DifficultyMultiplier)
+                };
         }
 
         var defeatedEnemies = await _enemyLootRewardBuilder.BuildDefeatedEnemySummariesAsync(enemies, cancellationToken);
