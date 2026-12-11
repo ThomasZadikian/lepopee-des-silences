@@ -1,130 +1,51 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
 import MerchantPanel from './MerchantPanel.vue';
-import type { EventOutcomeDto } from '../types/eventTypes';
+import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
-vi.mock('../types/eventTypes', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    getOutcomeChoices: vi.fn((outcome) => outcome.choices ?? []),
-  };
-});
+const decline = { id: 'exit', rewardType: 'Decline', label: 'Refuser', description: '', payloadKey: 'decline:merchant' };
+const potion = { id: 'buy', rewardType: 'TemporaryItem', label: 'Potion', description: 'Rend 20 PV.', palaceShardCost: 150, rarity: 'Common' };
+const tea = { id: 'sell', rewardType: 'MerchantSale', label: 'Reste de thé', description: 'Rend 35 % des PV et du mana.', palaceShardSalePrice: 75, rarity: 'Common' };
+const offer = { id: 'offer', choices: [decline, potion, tea] } satisfies RewardOfferDto;
+const open = (props: Partial<{ offer: RewardOfferDto; balance: number | null; busy: boolean }> = {}) =>
+  mount(MerchantPanel, { props: { offer, balance: 180, busy: false, ...props } });
+const button = (wrapper: ReturnType<typeof open>, text: string) => wrapper.findAll('button').find(b => b.text().startsWith(text))!;
 
-function mountPanel(outcome: EventOutcomeDto, isLoading = false) {
-  return mount(MerchantPanel, {
-    props: { outcome, isLoading },
-    global: {
-      stubs: {
-        SigilIcon: { template: '<svg />' },
-        ChipBadge: { template: '<span><slot /></span>' },
-      },
-    },
-  });
-}
-
-describe('MerchantPanel', () => {
-  const baseOutcome: EventOutcomeDto = {
-    id: 'outcome-1',
-    title: 'Le Marchand',
-    description: 'Un marchand vous propose ses marchandises.',
-    choices: [
-      { id: 'item-1', label: 'Potion', description: 'Une potion de soin', isEnabled: true },
-      { id: 'item-2', label: 'Épée', description: 'Une lame ancienne', isEnabled: true },
-    ],
-  };
-
-  it('renders without crashing', () => {
-    const wrapper = mountPanel(baseOutcome);
-    expect(wrapper.exists()).toBe(true);
+describe('Comptoir du Hall', () => {
+  it('ouvre le dialogue et présente un achat sans le confirmer sur la sélection', async () => {
+    const wrapper = open();
+    expect(wrapper.text()).toContain('Avant de reprendre la route');
+    await button(wrapper, 'Montre-moi').trigger('click');
+    expect(wrapper.text()).toContain('Rend 20 PV.');
+    expect(wrapper.emitted('select')).toBeUndefined();
+    await button(wrapper, 'Acheter 1').trigger('click');
+    expect(wrapper.emitted('select')).toEqual([['buy']]);
   });
 
-  it('displays the merchant title', () => {
-    const wrapper = mountPanel(baseOutcome);
-    expect(wrapper.text()).toContain('Le Marchand');
+  it('bloque un achat trop cher et affiche la description', async () => {
+    const wrapper = open({ balance: 149 });
+    await button(wrapper, 'Acheter').trigger('click');
+    expect(wrapper.text()).toContain('Solde insuffisant');
+    expect(button(wrapper, 'Acheter 1').attributes('disabled')).toBeDefined();
   });
 
-  it('displays the description', () => {
-    const wrapper = mountPanel(baseOutcome);
-    expect(wrapper.text()).toContain('Un marchand vous propose ses marchandises.');
+  it('distingue la revente de l’achat et ne vend qu’après confirmation', async () => {
+    const wrapper = open();
+    await button(wrapper, 'Vendre').trigger('click');
+    expect(wrapper.text()).toContain('Reste de thé');
+    expect(wrapper.text()).not.toContain('Potion');
+    await button(wrapper, 'Vendre 1').trigger('click');
+    expect(wrapper.emitted('select')).toEqual([['sell']]);
   });
 
-  it('renders items grid when choices exist', () => {
-    const wrapper = mountPanel(baseOutcome);
-    expect(wrapper.findAll('.mrc-item').length).toBe(2);
+  it('affiche les onglets vides et quitte sans achat via Échap', async () => {
+    const wrapper = open({ offer: { id: 'empty', choices: [decline] } });
+    await button(wrapper, 'Acheter').trigger('click');
+    expect(wrapper.text()).toContain('Aucun article en stock');
+    await button(wrapper, 'Vendre').trigger('click');
+    expect(wrapper.text()).toContain('Aucun objet à revendre');
+    await wrapper.find('[role=dialog]').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.emitted('select')).toEqual([['exit']]);
   });
-
-  it('shows empty state when no choices', () => {
-    const outcome = { ...baseOutcome, choices: [] };
-    const wrapper = mountPanel(outcome);
-    expect(wrapper.text()).toContain("Le marchand n'a rien à proposer.");
-  });
-
-  it('selects an item on click', async () => {
-    const wrapper = mountPanel(baseOutcome);
-    await wrapper.find('.mrc-item').trigger('click');
-    expect(wrapper.find('.mrc-item--sel').exists()).toBe(true);
-  });
-
-  it('emits selectChoice when confirm is clicked with selection', async () => {
-    const wrapper = mountPanel(baseOutcome);
-    await wrapper.find('.mrc-item').trigger('click');
-    const confirmBtn = wrapper.findAll('.es-btn').find((b) => b.text().includes('Acquérir'));
-    if (confirmBtn) await confirmBtn.trigger('click');
-    expect(wrapper.emitted('selectChoice')).toBeDefined();
-    expect(wrapper.emitted('selectChoice')![0][0]).toBe('item-1');
-  });
-
-  it('emits continue when decline is clicked', async () => {
-    const wrapper = mountPanel(baseOutcome);
-    const declineBtn = wrapper.findAll('.es-btn').find((b) => b.text().includes('Passer'));
-    if (declineBtn) await declineBtn.trigger('click');
-    expect(wrapper.emitted('continue')).toHaveLength(1);
-  });
-
-  it('disables buttons when isLoading is true', () => {
-    const wrapper = mountPanel(baseOutcome, true);
-    const buttons = wrapper.findAll('button');
-    const disabledButtons = buttons.filter((b) => (b.element as HTMLButtonElement).disabled);
-    expect(disabledButtons.length).toBeGreaterThan(0);
-  });
-
-  it('disables confirm button when no item is selected', () => {
-    const wrapper = mountPanel(baseOutcome);
-    const confirmBtn = wrapper.findAll('.es-btn').find((b) => b.text().includes('Acquérir'));
-    expect(confirmBtn).toBeDefined();
-  });
-
-  it('does not select disabled items', async () => {
-    const outcome = {
-      ...baseOutcome,
-      choices: [{ id: 'item-1', label: 'Potion', description: '', isEnabled: false }],
-    };
-    const wrapper = mountPanel(outcome);
-    await wrapper.find('.mrc-item').trigger('click');
-    expect(wrapper.find('.mrc-item--sel').exists()).toBe(false);
-  });
-
-  it('shows unavailable badge for disabled items', () => {
-    const outcome = {
-      ...baseOutcome,
-      choices: [{ id: 'item-1', label: 'Potion', description: '', isEnabled: false }],
-    };
-    const wrapper = mountPanel(outcome);
-    expect(wrapper.text()).toContain('Indisponible');
-  });
-
-  it('uses fallback title when title is absent', () => {
-    const outcome = { ...baseOutcome, title: undefined };
-    const wrapper = mountPanel(outcome);
-    expect(wrapper.text()).toContain('Le Marchand vous attend');
-  });
-
-  it('hides description when not provided', () => {
-    const outcome = { ...baseOutcome, description: undefined };
-    const wrapper = mountPanel(outcome);
-    expect(wrapper.text()).not.toContain('Un marchand');
-  });
-
 });

@@ -148,47 +148,54 @@ public sealed class RewardOfferFactory
         return option.PayloadKey ?? $"heal:{option.BaseAmount}";
     }
 
-    /// <summary>
-    /// Creates a real merchant purchase offer: a handful of catalog items sampled
-    /// deterministically from the same authored pool item nodes draw from
-    /// ("reward.item.default"), each priced by its rarity tier (see
-    /// <see cref="ItemPricing"/>), plus an always-free "Refuser" choice so the
-    /// player is never forced into buying something to leave the node — affordability
-    /// is checked and the currencies are actually deducted in SelectRewardCommandHandler,
-    /// not here (this factory only builds the offer, it never touches player state).
-    /// Falls back to the small hardcoded free heal/guard items (no cost) if the
-    /// catalog template is unreachable or empty, same safety net as item nodes.
-    /// </summary>
+    /// <summary>One purchase, sale, or departure; the offer persists on reload.</summary>
     public async Task<RewardOffer> CreateMerchantRewardOfferAsync(
-        int riskLevel,
-        string runSeed,
-        Guid runId,
-        Guid nodeId,
-        CancellationToken cancellationToken = default)
+        string runSeed, Guid runId, Guid nodeId,
+        CancellationToken cancellationToken = default,
+        IReadOnlyCollection<RunItem>? saleItems = null,
+        bool isHall = false)
     {
         var templateResult = await _catalogContentGateway.GetRewardTemplateByKeyAsync(
             ItemRewardTemplateKey, cancellationToken);
 
-        List<RewardChoice> choices;
-        if (templateResult is null || templateResult.IsFailure || templateResult.Value.Options.Count == 0)
-        {
-            choices = CreateMerchantRewardChoices(riskLevel);
-        }
-        else
+        var choices = new List<RewardChoice>();
+        if (templateResult is { IsSuccess: true } && templateResult.Value.Options.Count > 0)
         {
             var template = templateResult.Value;
-            var sampled = SampleOptionsDeterministically(
-                template.Options, template.MaxChoices, runSeed, runId, nodeId, rerollNonce: 0);
-
-            choices = sampled.Select(BuildMerchantRewardChoiceFromOption).ToList();
+            var stock = template.Options.Where(option => option.PayloadType == "Item"
+                && option.PayloadKey is not RunItem.PalaceForgeShardKey
+                && option.PayloadKey is not RunItem.PalaceChromaticShardKey
+                && !string.Equals(option.ItemRarity, "Chromatic", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (stock.Length > 0)
+                choices.AddRange(SampleOptionsDeterministically(stock, template.MaxChoices,
+                    runSeed, runId, nodeId, rerollNonce: 0).Select(BuildMerchantRewardChoiceFromOption));
         }
 
-        choices.Add(RewardChoice.Create(
-            RewardType.Decline,
-            "Refuser",
-            "Tu quittes le marchand les mains vides. Rien n'est prélevé.",
-            "decline:merchant"));
+        // Sell the already authored Hall consumable; do not make up a backup pool.
+        const string teaKey = Domain.Combats.Tactical.TacticalCombat.ButlerTeaItem;
+        if (isHall && !choices.Any(choice => choice.PayloadKey.StartsWith($"item:{teaKey}:", StringComparison.Ordinal)))
+        {
+            var teaResult = await _catalogContentGateway.GetItemDefinitionByKeyAsync(teaKey, cancellationToken);
+            if (teaResult is { IsSuccess: true })
+            {
+                var tea = teaResult.Value;
+                choices.Add(RewardChoice.Create(RewardType.TemporaryItem, tea.DisplayName, tea.Description,
+                    $"item:{tea.Key}:{tea.DisplayName}:{tea.Description}:Consumable:{tea.Rarity}:HealAndManaRestorePercent:{tea.EffectValue}",
+                    palaceShardCost: ItemPricing.ForRarity(tea.Rarity)));
+            }
+        }
 
+        foreach (var item in saleItems ?? [])
+        {
+            var price = MerchantTrade.SalePrice(item);
+            if (price > 0)
+                choices.Add(RewardChoice.Create(RewardType.MerchantSale, item.DisplayName,
+                    string.IsNullOrWhiteSpace(item.Description) ? "Consommable de traversée." : item.Description,
+                    $"sell:{item.Id.Value:D}:{item.Rarity}:{price}"));
+        }
+
+        choices.Add(RewardChoice.Create(RewardType.Decline, "Reprendre la run",
+            "Aucun échange, aucun éclat dépensé.", MerchantTrade.Exit));
         return RewardOffer.Create(RewardSource.NodeEvent, choices);
     }
 
@@ -419,29 +426,4 @@ public sealed class RewardOfferFactory
         return choices;
     }
 
-    private List<RewardChoice> CreateMerchantRewardChoices(int riskLevel)
-    {
-        var baseHeal = riskLevel / 5 + 12;
-
-        return new List<RewardChoice>
-        {
-            RewardChoice.Create(
-                RewardType.TemporaryItem,
-                "Baume de mémoire",
-                "Restaure une partie de la vitalité.",
-                "item:item.consumable.minor-heal:Baume de mémoire:Restaure une partie de la vitalité.:Consumable:Common:Heal:15"),
-
-            RewardChoice.Create(
-                RewardType.TemporaryItem,
-                "Éclat de garde",
-                "Offre une protection temporaire.",
-                "item:item.consumable.guard-shard:Éclat de garde:Offre une protection temporaire.:Consumable:Uncommon:Guard:8"),
-
-            RewardChoice.Create(
-                RewardType.Heal,
-                "Soin du marchand",
-                $"Récupère {baseHeal} PV.",
-                $"heal:{baseHeal}")
-        };
-    }
 }

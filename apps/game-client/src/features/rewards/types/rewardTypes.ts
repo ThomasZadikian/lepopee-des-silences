@@ -22,6 +22,7 @@ export type RewardChoiceDto = {
   sourceEnemyDisplayName?: string | null;
   /** Non-zero only for merchant purchase choices. */
   palaceShardCost?: number;
+  palaceShardSalePrice?: number;
 };
 
 export type RewardOptionDto = {
@@ -73,6 +74,7 @@ export type RewardOfferDto = {
   defeatedEnemies?: DefeatedEnemySummaryDto[];
   bonusLoot?: BonusLootEntryDto[];
   palaceShardsAwarded?: number;
+  isMerchant?: boolean;
   runId?: string;
   status?: string;
   title?: string;

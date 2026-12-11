@@ -1,9 +1,11 @@
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Rewards.Dtos;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.SelectReward;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rewards;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -54,6 +56,8 @@ public sealed class RewardsController : ControllerBase
             return NotFound(new { message = "Pending reward offer was not found." });
         }
 
+        if (MerchantTrade.IsMerchant(rewardOffer) && RequesterPlayerId() != run.PlayerId)
+            return NotFound();
         return Ok(RewardOfferDto.FromDomain(rewardOffer));
     }
 
@@ -68,13 +72,16 @@ public sealed class RewardsController : ControllerBase
     {
         var command = new SelectRewardCommand(
             runId,
-            request.ChoiceId);
+            request.ChoiceId, RequesterPlayerId());
 
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }
 
+    private Guid? RequesterPlayerId() =>
+        Guid.TryParse(User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id : null;
 }
 
 public sealed record SelectRewardRequest(

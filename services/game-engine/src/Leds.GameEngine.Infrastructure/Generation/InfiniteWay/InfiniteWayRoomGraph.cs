@@ -49,9 +49,10 @@ public static class InfiniteWayRoomGraph
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
-            // The first campaign slice is deliberately combat-only. Keep the authored
-            // graph (including its convergences) independent of the content placed on it.
-            eventType = isHall ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
+            // Keep the combat route and its convergences. Only the optional landing
+            // counter is reopened; the other authored peaceful events remain dormant.
+            eventType = isHall && !(row == 4 && eventType == NodeEventType.Merchant)
+                ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
             var risk = !training && MapNode.IsCombatFlavored(eventType) ? 0
                 : eventType == NodeEventType.RoomBoss ? 85
                 : eventType == NodeEventType.Combat && depth == 0 ? 14

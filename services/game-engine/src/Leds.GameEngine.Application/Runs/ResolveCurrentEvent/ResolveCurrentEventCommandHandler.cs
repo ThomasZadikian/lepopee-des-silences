@@ -263,11 +263,9 @@ public sealed class ResolveCurrentEventCommandHandler
         else if (selectedNode.EventType == NodeEventType.Merchant)
         {
             var merchantRewardOffer = await _rewardOfferFactory.CreateMerchantRewardOfferAsync(
-                selectedNode.RiskLevel,
-                run.Seed,
-                run.Id.Value,
-                selectedNode.Id.Value,
-                cancellationToken);
+                run.Seed, run.Id.Value, selectedNode.Id.Value, cancellationToken,
+                saleItems: run.Mode == RunMode.Normal ? run.RunItems : null,
+                isHall: room.CatalogBinding?.Key == Room.HallCatalogKey);
 
             run.SetPendingRewardOffer(merchantRewardOffer.Id);
             pendingRewardOffer = merchantRewardOffer;

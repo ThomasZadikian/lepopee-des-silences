@@ -16,6 +16,11 @@
 | Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
 | Île des développeurs | Parcours de test distinct du jeu normal. Le bouton **DevTools** reste près de **Session** sur la carte. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
 
+
+### Le Comptoir
+
+Le plateau courant reste visible sous un voile noir à 65 %, sans flou et sans interaction. La marchande occupe la gauche avec son portrait en pied détouré ; la diagonale dorée et le titre reprennent les annonces de combat. À droite, la conversation donne trois réponses et les onglets **Acheter**, **Vendre** et **Discuter** restent accessibles. La liste et la fiche détaillée sont côte à côte ; le solde est visible, la sélection d’un article ne lance pas l’échange. Échap ou **Reprendre la run** permet de partir sans transaction. Les onglets et les boutons restent accessibles au clavier, même sans animation.
+
 ## Repères dans l’arène
 
 - L’initiative est une colonne fine à gauche du décor, derrière le reste de l’interface. Les portraits montrent le visage illustré des héros qui en disposent, ou le visage cadré dans la silhouette procédurale, avec le nom au-dessus et un contour doré pour l’unité active. Les unités absentes de l’initiative du moteur n’occupent pas de place dans la colonne. Sur une fenêtre assez large, le menu d’action garde la colonne libre, y compris au tour d’un allié à l’arrière. Le panneau se place au niveau du cadre de l’unité active, ou juste à côté si une figurine gêne. Les sous-menus restent reliés au panneau précédent : ils se déploient latéralement quand c’est possible et se replient au-dessus ou en dessous pour éviter les combattants et les cibles.

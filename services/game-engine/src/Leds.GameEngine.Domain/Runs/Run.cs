@@ -2683,6 +2683,38 @@ public sealed class Run
         _activeCurse = null;
     }
 
+    public bool CanReceiveMerchantItem(RunItem item) =>
+        FindInventoryStackFor(item) is { } stack
+            ? stack.CanAddQuantity(item.Quantity)
+            : RunItems.Count < RunItemCapacity;
+
+    public void AddPurchasedMerchantItem(RunItem item, RewardChoice choice)
+    {
+        if (GetRewardItemOrigin(choice, combatReward: false) is { } origin)
+            item.RecordOrigin(origin);
+        if (!TryAddRunItem(item))
+            throw new DomainException("La besace n’a plus de place pour cet article.");
+    }
+
+    public int SellMerchantItem(RunItemId id, int expectedPrice)
+    {
+        if (Status != RunStatus.Active || Mode != RunMode.Normal || HasActiveCombat || !HasPendingRewardOffer
+            || CurrentRoom.CurrentNodeId is not { } nodeId
+            || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)
+            throw new DomainException("La revente nécessite un marchand dans une traversée normale.");
+
+        var item = RunItems.SingleOrDefault(item => item.Id == id);
+        if (item is null || MerchantTrade.SalePrice(item) is not > 0)
+            throw new DomainException("Cet objet ne peut plus être vendu.");
+
+        var price = MerchantTrade.SalePrice(item);
+        if (price != expectedPrice)
+            throw new DomainException("Le prix de cet objet a changé.");
+        item.ConsumeOne();
+        if (item.Quantity == 0) _runItems.Remove(item);
+        return price;
+    }
+
     /// <summary>"Loi des Poches Cousues" (law.poches-cousues) out-of-combat consumable bonus, in percent.</summary>
     private const int ConsumablesRestrictedBonusPercent = 25;
 

@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Dtos;
 using Leds.GameEngine.Application.Rewards.Ports;
@@ -22,17 +23,20 @@ public sealed class SelectRewardCommandHandler
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IPlayerProfileGateway _playerProfileGateway;
+    private readonly IOutboxWriter? _outboxWriter;
 
     public SelectRewardCommandHandler(
         IRunRepository runRepository,
         IRewardOfferRepository rewardOfferRepository,
         ICatalogContentGateway catalogContentGateway,
-        IPlayerProfileGateway playerProfileGateway)
+        IPlayerProfileGateway playerProfileGateway,
+        IOutboxWriter? outboxWriter = null)
     {
         _runRepository = runRepository;
         _rewardOfferRepository = rewardOfferRepository;
         _catalogContentGateway = catalogContentGateway;
         _playerProfileGateway = playerProfileGateway;
+        _outboxWriter = outboxWriter;
     }
 
     public async Task<SelectRewardResponse> Handle(
@@ -67,19 +71,18 @@ public sealed class SelectRewardCommandHandler
             throw new DomainException("Only a pending reward offer can be selected.");
         }
 
+        var isMerchant = MerchantTrade.IsMerchant(rewardOffer);
+        if (isMerchant && request.RequesterPlayerId != run.PlayerId)
+            throw new NotFoundException("RewardOffer", rewardOffer.Id.Value);
+
         var choiceId = new RewardChoiceId(request.ChoiceId);
 
         // Resolve the choice first (validates it exists in the offer) before mutating state.
         var selectedChoice = rewardOffer.Choices.SingleOrDefault(choice => choice.Id == choiceId)
             ?? throw new DomainException("Reward choice was not found in the offer.");
 
-        // Persist the Palace-shard debit before granting a merchant purchase.
-        if (selectedChoice.PalaceShardCost > 0
-            && !await _playerProfileGateway.TrySpendCurrencyAsync(
-                run.PlayerId, selectedChoice.PalaceShardCost, cancellationToken))
-        {
-            throw new DomainException("Fonds insuffisants pour cet achat.");
-        }
+        if (selectedChoice.RewardType == RewardType.MerchantSale)
+            return await SellAsync(run, rewardOffer, selectedChoice, cancellationToken);
 
         // A selected combat drop belongs to this traversal, even if it is eligible for
         // the permanent backpack later. Non-combat offers keep their existing direct grant.
@@ -99,6 +102,25 @@ public sealed class SelectRewardCommandHandler
             }
         }
 
+        var merchantPurchase = isMerchant && selectedChoice.RewardType == RewardType.TemporaryItem;
+        RunItem? purchasedItem = null;
+        if (merchantPurchase)
+        {
+            if (itemDefinition is null)
+                throw new DomainException("Cet article n’est plus disponible au Catalogue.");
+            if (!itemDefinition.IsPermanentEligible)
+            {
+                purchasedItem = CatalogRunItemMapper.Create(itemDefinition, quantity: 1, sourceRewardOptionId: choiceId.Value);
+                if (!run.CanReceiveMerchantItem(purchasedItem))
+                    throw new DomainException("La besace n’a plus de place pour cet article.");
+            }
+        }
+
+        if (selectedChoice.PalaceShardCost > 0
+            && !await _playerProfileGateway.TrySpendCurrencyAsync(
+                run.PlayerId, selectedChoice.PalaceShardCost, cancellationToken))
+            throw new DomainException("Fonds insuffisants pour cet achat.");
+
         RunItemId? groundItemId = null;
         if (!combatLoot && itemDefinition is { IsPermanentEligible: true })
         {
@@ -109,6 +131,10 @@ public sealed class SelectRewardCommandHandler
             else
                 await _playerProfileGateway.AddPermanentItemsAsync(
                     run.PlayerId, ownerId, [itemDefinition.Key], run.Id.Value, cancellationToken);
+        }
+        else if (purchasedItem is not null)
+        {
+            run.AddPurchasedMerchantItem(purchasedItem, selectedChoice);
         }
         else if (combatLoot)
         {
@@ -159,6 +185,29 @@ public sealed class SelectRewardCommandHandler
             RunDto.FromDomain(run),
             RewardOfferDto.FromDomain(rewardOffer),
             groundItemId?.Value);
+    }
+
+    private async Task<SelectRewardResponse> SellAsync(
+        Run run, RewardOffer rewardOffer, RewardChoice choice, CancellationToken cancellationToken)
+    {
+        var segments = choice.PayloadKey.Split(':', StringSplitOptions.TrimEntries);
+        if (!MerchantTrade.IsMerchant(rewardOffer) || segments.Length != 4
+            || segments[0] != "sell" || !Guid.TryParse(segments[1], out var itemId)
+            || !int.TryParse(segments[3], out var quotedPrice))
+            throw new DomainException("Cette offre de revente n’est pas valide.");
+
+        var outbox = _outboxWriter ?? throw new InvalidOperationException("La caisse du marchand est indisponible.");
+        var price = run.SellMerchantItem(new RunItemId(itemId), quotedPrice);
+        rewardOffer.SelectChoice(choice.Id);
+        run.ClearPendingRewardOffer();
+        run.AppendJournalEntry($"Vendu : {choice.Label} (+{price} Éclats du Palais).");
+
+        // UpdateAsync replaces the persisted run graph and consumes the offer via its
+        // foreign key. Stage the credit in the same transaction as the inventory change.
+        await outbox.WriteAsync(new MerchantSalePalaceShardsIntegrationEvent(
+            rewardOffer.Id.Value, run.Id.Value, run.PlayerId, price), cancellationToken);
+        await _runRepository.UpdateAsync(run, cancellationToken);
+        return new SelectRewardResponse(RunDto.FromDomain(run), RewardOfferDto.FromDomain(rewardOffer));
     }
 
     private static string? ParseItemDefinitionKey(string payloadKey)

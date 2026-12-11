@@ -206,9 +206,26 @@ const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.valu
 const devToolsRunId = computed(() =>
   devToolsAuthorized.value && runStore.currentRun?.status === 'Active' ? runStore.currentRun.id : null,
 );
-const eventOutcomeOverlaySize = computed(() =>
-  runStore.lastOutcome?.resolutionKind === 'TradeOffered' ? 'wide' : 'card',
-);
+const merchantOffer = computed(() => {
+  const offer = runStore.pendingRewardOffer;
+  return runStore.gameplayPhase === 'Reward' && offer
+    && (offer.isMerchant || offer.choices?.some(choice => choice.payloadKey === 'decline:merchant'))
+    ? offer : null;
+});
+
+const merchantReceipt = ref<string | null>(null);
+let merchantReceiptTimer: ReturnType<typeof setTimeout> | null = null;
+async function selectMerchantChoice(id: string) {
+  const choice = merchantOffer.value?.choices?.find(option => option.id === id);
+  if (!choice) return;
+  await runStore.selectReward(id);
+  if (runStore.error || choice.rewardType === 'Decline') return;
+  merchantReceipt.value = choice.rewardType === 'MerchantSale'
+    ? `Vendu : ${choice.label} · +${choice.palaceShardSalePrice} Éclats du Palais`
+    : `Acheté : ${choice.label}`;
+  if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
+  merchantReceiptTimer = setTimeout(() => { merchantReceipt.value = null; }, 4800);
+}
 
 watch(isNodeOverlayPhase, (active) => {
   if (active) closeBook();
@@ -231,6 +248,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
+  if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
 });
 
 // Keeps the currency shown on a reward/merchant offer accurate — including right
@@ -323,7 +341,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
 <template>
   <GameShellLayout
-    :hide-session-menu="!!runStore.currentRoom && (isMapPhase || (isCombatPhase && !!tacticalCombatStore.combat))"
+    :hide-session-menu="!!runStore.currentRoom && (isMapPhase || !!merchantOffer || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
       <div
@@ -335,7 +353,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
+        <div class="phase-map" :inert="!!merchantOffer" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
           <!-- Map canvas -->
           <div class="phase-map__canvas">
             <InfiniteWayRunBoard
@@ -367,8 +385,8 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </InfiniteWayRunBoard>
           </div>
           <Transition name="fade">
-            <p v-if="runStore.groundPickupNotice" class="ground-pickup-notice">
-              {{ runStore.groundPickupNotice }}
+            <p v-if="runStore.groundPickupNotice || merchantReceipt" class="ground-pickup-notice" role="status">
+              {{ runStore.groundPickupNotice || merchantReceipt }}
             </p>
           </Transition>
           <Teleport to="body">
@@ -479,23 +497,25 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
           />
         </NodeOverlay>
 
-        <!-- Marchand, Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
+        <Teleport to="body">
+          <NodeOverlay v-if="merchantOffer" size="merchant" :motion="graphMotion">
+            <MerchantPanel :offer="merchantOffer" :busy="runStore.isLoading" :error="runStore.error"
+              :balance="playerStore.profile?.progression.palaceShardCount ?? null"
+              :room-name="runStore.currentRoom?.catalogName ?? undefined"
+              @select="selectMerchantChoice" />
+          </NodeOverlay>
+        </Teleport>
+
+        <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay
-          v-else-if="runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome"
-          :size="eventOutcomeOverlaySize"
+          v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome"
+          size="card"
         >
           <LawResolutionPanel
             v-if="runStore.lastOutcome.resolutionKind === 'PalaceLawOffered'"
             :outcome="runStore.lastOutcome"
             :is-loading="runStore.isLoading"
             :active-laws="runStore.currentRun.activePalaceLaws"
-            @continue="runStore.continueAfterOutcome"
-            @select-choice="handleSelectChoice"
-          />
-          <MerchantPanel
-            v-else-if="runStore.lastOutcome.resolutionKind === 'TradeOffered'"
-            :outcome="runStore.lastOutcome"
-            :is-loading="runStore.isLoading"
             @continue="runStore.continueAfterOutcome"
             @select-choice="handleSelectChoice"
           />
@@ -510,7 +530,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
         <!-- Suite de Marchand/Loi/Malédiction/Repos/Souvenir — forme C, écho -->
         <NodeOverlay
-          v-else-if="runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
+          v-else-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
           size="echo"
         >
           <EventChoiceResultPanel
@@ -521,7 +541,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         </NodeOverlay>
 
         <!-- Objet — forme B, résolution (grille de récompenses) -->
-        <NodeOverlay v-else-if="runStore.gameplayPhase === 'Reward'" size="wide">
+        <NodeOverlay v-else-if="runStore.gameplayPhase === 'Reward' && !merchantOffer" size="wide">
           <RewardOfferPanel
             v-if="runStore.pendingRewardOffer"
             :offer="runStore.pendingRewardOffer"

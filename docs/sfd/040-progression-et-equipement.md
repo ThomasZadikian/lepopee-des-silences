@@ -83,6 +83,12 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 4. La **Besace** présente les objets détenus et les actions prises en charge (utiliser, lire un texte narratif, équiper ou transvaser). L’ancien système d’apprentissage par des grimoires n’est plus disponible. Les sorts jouables viennent de la classe, des talents et des effets d’équipement pris en charge.
 5. Hors équipement et réserves de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Tous les achats utilisent les Éclats du Palais ; les Éclats de forge et les Éclats chromatiques ne servent qu’à améliorer l’équipement.
 
+## Marchand du Hall
+
+- Le Comptoir propose une seule transaction par visite. Le stock utilise les articles publiés du Catalog et inclut le Reste de thé du Hall s’il est disponible. Pas de butin gratuit de secours. Les prix d’achat existants par rareté sont conservés.
+- Seuls les consommables de traversée utilisables, effectivement dans la Besace, sont repris. Ni pièces d’équipement, ni matériaux d’amélioration, ni objets au sol. Le tarif de cette première version est de 10 % du prix d’achat de la rareté. La vente retire une unité de la pile, inscrit l’échange au journal et crédite les Éclats du Palais au compte via le même mécanisme différé et idempotent que les victoires. Pas de revente créditée en mode test.
+- Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement ; un achat ou une vente réussi ne peut pas être répété sur la même visite.
+
 ## Vérification fonctionnelle
 
 - Comparer deux exemplaires pour un emplacement, lire les variations, annuler, vérifier que le personnage n’a pas changé, puis confirmer et recharger l’écran.

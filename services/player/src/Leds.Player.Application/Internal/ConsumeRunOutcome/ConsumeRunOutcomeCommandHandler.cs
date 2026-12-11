@@ -37,7 +37,17 @@ public sealed class ConsumeRunOutcomeCommandHandler
         CancellationToken cancellationToken)
     {
         if (request.EventType == "CombatVictoryPalaceShardsIntegrationEvent")
-            return await ApplyCombatPalaceShardsAsync(request, now, cancellationToken);
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<CombatPalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.CombatId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
+        if (request.EventType == "MerchantSalePalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<MerchantSalePalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.OfferId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
 
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
 
@@ -78,27 +88,28 @@ public sealed class ConsumeRunOutcomeCommandHandler
         return new ConsumeRunOutcomeResponse(true, null);
     }
 
-    private async Task<ConsumeRunOutcomeResponse> ApplyCombatPalaceShardsAsync(
-        ConsumeRunOutcomeCommand request, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<ConsumeRunOutcomeResponse> ApplyPalaceShardsAsync(
+        ConsumeRunOutcomeCommand request, Guid? creditId, Guid? ownerId, int? amount,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var payload = System.Text.Json.JsonSerializer.Deserialize<CombatPalaceShardPayload>(request.PayloadJson);
-        if (payload is null || payload.Amount <= 0 || payload.PlayerId == Guid.Empty
-            || payload.CombatId == Guid.Empty || payload.CombatId != request.EventId)
-            return new(false, "Invalid combat Palace-shard payout.");
+        if (creditId is not { } id || id == Guid.Empty || id != request.EventId
+            || ownerId is not { } owner || owner == Guid.Empty || amount is not > 0)
+            return new(false, "Invalid Palace-shard payout.");
 
-        var playerId = new PlayerId(payload.PlayerId);
+        var playerId = new PlayerId(owner);
         var profile = await _processedEvents.LockPlayerAsync(playerId, cancellationToken)
             ? await _profileRepository.GetByIdAsync(playerId, cancellationToken)
             : null;
         if (profile is null)
-            return new(false, $"Player '{payload.PlayerId}' not found.");
+            return new(false, $"Player '{owner}' not found.");
 
-        profile.Progression.AwardCurrency(payload.Amount);
+        profile.Progression.AwardCurrency(amount.Value);
         profile.Touch(now);
         await _profileRepository.SaveAsync(profile, cancellationToken);
         return new(true, null);
     }
 
+    private sealed record MerchantSalePalaceShardPayload(Guid OfferId, Guid PlayerId, int Amount);
     private sealed record CombatPalaceShardPayload(Guid CombatId, Guid PlayerId, int Amount);
 }
 

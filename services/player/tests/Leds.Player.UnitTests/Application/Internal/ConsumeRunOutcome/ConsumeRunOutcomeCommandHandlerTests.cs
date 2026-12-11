@@ -57,14 +57,20 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
         _profileRepository.Verify(pr => pr.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task CombatVictoryPalaceShardsCreditsAccountExactlyOnceWithoutChangingRunCounters()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PalaceShardCreditIsAppliedExactlyOnceWithoutChangingRunCounters(bool isMerchant)
     {
         var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
         var combatId = Guid.NewGuid();
-        const string eventType = "CombatVictoryPalaceShardsIntegrationEvent";
+        var eventType = isMerchant ? "MerchantSalePalaceShardsIntegrationEvent" : "CombatVictoryPalaceShardsIntegrationEvent";
+        var idField = isMerchant ? "OfferId" : "CombatId";
         var command = new ConsumeRunOutcomeCommand(combatId, eventType, "v1", DateTime.UtcNow,
-            System.Text.Json.JsonSerializer.Serialize(new { CombatId = combatId, PlayerId = profile.Id.Value, Amount = 30 }));
+            System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                [idField] = combatId, ["PlayerId"] = profile.Id.Value, ["Amount"] = 30,
+            }));
         _profileRepository.Setup(repository => repository.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
         var processed = new HashSet<Guid>();

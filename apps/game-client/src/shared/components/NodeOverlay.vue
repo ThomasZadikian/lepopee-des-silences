@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   /** Controls the stage's max width — echo (confirmation) < card (default resolution) < wide (grids) < dialogue (full-bleed, positions itself). */
-  size?: 'echo' | 'card' | 'wide' | 'dialogue';
-}>(), { size: 'card' });
+  size?: 'echo' | 'card' | 'wide' | 'dialogue' | 'merchant';
+  motion?: boolean;
+}>(), { size: 'card', motion: true });
 
 // L'assombrissement de la carte se joue d'abord, seul — le contenu du nœud (dialogue,
 // carte de résolution...) n'apparaît, et ne démarre (typewriter, timers...), qu'une fois
@@ -12,15 +13,21 @@ withDefaults(defineProps<{
 const BACKDROP_MS = 400;
 const contentReady = ref(false);
 
+let timer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
-  setTimeout(() => { contentReady.value = true; }, BACKDROP_MS);
+  if (!props.motion || matchReducedMotion()) contentReady.value = true;
+  else timer = setTimeout(() => { contentReady.value = true; }, BACKDROP_MS);
 });
+onBeforeUnmount(() => clearTimeout(timer));
+function matchReducedMotion() {
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
 </script>
 
 <template>
-  <div class="node-overlay" role="presentation">
+  <div class="node-overlay" :class="{ 'node-overlay--merchant': size === 'merchant', 'node-overlay--still': !motion }" role="presentation">
     <div class="node-overlay__backdrop" aria-hidden="true" />
-    <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' }]">
+    <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' && size !== 'merchant' }]">
       <slot />
     </div>
   </div>
@@ -52,6 +59,12 @@ onMounted(() => {
   animation: node-overlay-rise 0.4s cubic-bezier(0.5, 0, 0.5, 1);
 }
 
+.node-overlay--merchant .node-overlay__backdrop {
+  background: rgb(0 0 0 / 65%);
+  backdrop-filter: none;
+}
+.node-overlay__stage--merchant { max-height: 100%; overflow: visible; }
+.node-overlay--still .node-overlay__backdrop, .node-overlay--still .node-overlay__stage { animation: none; }
 .node-overlay__stage--echo { width: min(420px, 92vw); }
 .node-overlay__stage--card { width: min(640px, 92vw); }
 .node-overlay__stage--wide { width: min(900px, 94vw); }

@@ -47,8 +47,12 @@ public sealed class EfOutboxWriter : IEfOutboxWriter, IOutboxWriter
         var typeName = typeof(T).Name;
         var entity = new OutboxMessageEntity
         {
-            Id = integrationEvent is CombatVictoryPalaceShardsIntegrationEvent award
-                ? award.CombatId : Guid.NewGuid(),
+            Id = integrationEvent switch
+            {
+                CombatVictoryPalaceShardsIntegrationEvent award => award.CombatId,
+                MerchantSalePalaceShardsIntegrationEvent sale => sale.OfferId,
+                _ => Guid.NewGuid(),
+            },
             Type = typeName,
             EventVersion = "v1",
             Destination = "player-service",

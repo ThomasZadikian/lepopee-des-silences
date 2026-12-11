@@ -1,3 +1,7 @@
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Selection;
+using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
@@ -33,7 +37,7 @@ public sealed class InfiniteWayRunGraphTests
                 Assert.Equal(2, room.AvailableNodes.Count);
                 Assert.All(room.AvailableNodes, child =>
                 {
-                    Assert.Equal(NodeEventType.Combat, child.EventType);
+                    Assert.True(child.EventType == NodeEventType.Combat || row == 4 && child.EventType == NodeEventType.Merchant);
                     Assert.Equal(row, child.Row);
                     Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
                 });
@@ -58,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndNeverLeaksBossOrNonCombatContent(bool hasBoss)
+    public void HallHasSixLayersAndAnOptionalMerchantWithoutLeakingOtherEvents(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -82,9 +86,17 @@ public sealed class InfiniteWayRunGraphTests
                 var successors = rows[row + 1].Where(node => node.ParentNodeIds.Contains(parent.Id)).ToArray();
                 var finalRow = row == rows.Length - 2;
                 Assert.Equal(finalRow ? 1 : 2, successors.Length);
-                Assert.All(successors, node => Assert.Equal(finalRow ? NodeEventType.Exit : NodeEventType.Combat, node.EventType));
+                if (finalRow)
+                    Assert.All(successors, node => Assert.Equal(NodeEventType.Exit, node.EventType));
+                else
+                    Assert.Contains(successors, node => node.EventType == NodeEventType.Combat);
             }
         }
+
+        var merchant = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Merchant);
+        Assert.Equal(4, merchant.Row);
+        Assert.All(room.Nodes, node => Assert.Contains(node.EventType,
+            new[] { NodeEventType.Combat, NodeEventType.Merchant, NodeEventType.Exit }));
 
         Assert.All(room.Nodes.Where(node => node.EventType == NodeEventType.Combat), node =>
         {
@@ -94,6 +106,26 @@ public sealed class InfiniteWayRunGraphTests
         Assert.All(rows[^1], exit => Assert.Equal(NodeEventType.Exit, exit.EventType));
         Assert.Equal(Room.HallCatalogKey, Assert.Single(rows[^1]).ExitDestinationRoomKey);
         Assert.Null(room.BossProfile);
+    }
+
+    [Fact]
+    public void TheOptionalCounterCannotReplaceTheRequiredButlerEncounter()
+    {
+        var room = Create();
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        Run? run = null;
+        for (var candidate = 0; candidate < 100; candidate++)
+        {
+            run = Run.StartNew(Guid.NewGuid(), $"butler-counter-{candidate}", Room.InfiniteWayLayout,
+                "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+            if (DeterministicSampler.NextUnitInterval(run.Seed, run.Id.Value, room.Id.Value, 3100) >= 0.8m)
+                break;
+            run = null;
+        }
+
+        Assert.NotNull(run);
+        Assert.False(HallEncounterPlacement.IsButlerRow(run, room, 4));
+        Assert.Single(Enumerable.Range(0, 4), row => HallEncounterPlacement.IsButlerRow(run, room, row));
     }
 
     [Theory]

@@ -7,7 +7,7 @@
 ## Choisir un chemin
 
 - Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
-- Version de test du Hall : les voies se séparent puis se rejoignent sur cinq rangées de **6, 5, 3, 4 et 4** nœuds, tous des **Combats**. Le chemin ouvre cinq rencontres et se termine sur une seule porte, **Retour au Hall**. Sur les quatre rencontres ordinaires, le moteur tire chaque rareté par ennemi et par nœud ; l’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle. Le rang spécial du Majordome conserve sa composition fixe. PNJ, Objet, Marchand, Repos, Souvenir et boss du Hall ne sont pas inclus dans ce parcours temporaire.
+- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** nœuds, puis la porte **Retour au Hall**. À la dernière rangée, un nœud **Marchand** facultatif mène au même retour ; un chemin de combat reste disponible. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe et ne peut pas être remplacée par une visite chez le marchand. Objet, Repos, Souvenir et Présence ne sont pas réactivés par le Comptoir. Une carte déjà générée ne change pas ; le Comptoir apparaît à la prochaine instance du Hall.
 - Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat.
 - La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
 - Les événements de nœud s’ouvrent au-dessus du plateau assombri ; le plateau reste visible mais les choix du prochain chemin ne doivent pas se superposer à une résolution active. Un combat bascule à l’écran de combat, une sortie change de salle.
@@ -18,7 +18,7 @@
 | --- | --- |
 | Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Le Majordome ne se trouve pas dans la boucle de test actuelle. Une silhouette d’aperçu n’est pas systématiquement une garantie d’identité pour les autres rencontres. |
 | Objet | Génère une offre à résoudre ; la sélection et la contrainte de place sont traitées par le moteur, pas par l’icône du nœud. |
-| Marchand | Ouvre une offre marchande construite par le moteur. |
+| Marchand | Ouvre le Comptoir au-dessus du graphe. Acheter un article, revendre un consommable éligible ou partir termine la visite ; discuter ne la termine pas. |
 | Souvenir | Affiche l’écho narratif résolu ; ne pas le confondre avec une quête scénarisée qui en ouvrirait une autre. |
 | Repos | Résultat narratif « Respiration du Palais ». Le résolveur et la branche actuelle de résolution n’appliquent pas de récupération de ressources démontrée pour ce nœud, malgré le texte de l’écran. |
 | Malédiction / Loi | Choix réel pour les événements prévus par leur résolveur ; distinguer la loi du Palais active ou révélée à l’entrée du Hall d’un embranchement toujours présent dans la topologie. |

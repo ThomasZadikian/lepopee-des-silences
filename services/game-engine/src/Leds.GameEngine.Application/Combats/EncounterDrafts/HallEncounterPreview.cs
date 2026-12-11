@@ -18,7 +18,10 @@ public static class HallEncounterPlacement
     public static bool IsButlerRow(Run run, Room room, int row)
     {
         if (!room.IsEntranceHall) return false;
-        var rows = room.Nodes.Where(node => node.EventType == NodeEventType.Combat)
+        var optionalRows = room.Nodes.Where(node => node.EventType == NodeEventType.Merchant)
+            .Select(node => node.Row).ToHashSet();
+        // Keep the intended encounter on a combat row everyone traverses.
+        var rows = room.Nodes.Where(node => node.EventType == NodeEventType.Combat && !optionalRows.Contains(node.Row))
             .Select(node => node.Row).Distinct().Order().ToArray();
         if (rows.Length == 0) return false;
         var roll = DeterministicSampler.NextUnitInterval(run.Seed, run.Id.Value, room.Id.Value, 3100);

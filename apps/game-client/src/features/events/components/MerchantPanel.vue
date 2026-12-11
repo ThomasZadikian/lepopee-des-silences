@@ -1,267 +1,221 @@
 <script setup lang="ts">
-import ChipBadge from '@/shared/components/ChipBadge.vue'
-import SigilIcon from '@/shared/components/SigilIcon.vue'
-import { computed, ref } from 'vue'
-import type { EventOutcomeDto } from '../types/eventTypes'
-import { getOutcomeChoices } from '../types/eventTypes'
+import { computed, nextTick, onMounted, ref } from 'vue';
+import portrait from '@/assets/npc-portraits/marchande-du-hall.webp';
+import SigilIcon from '@/shared/components/SigilIcon.vue';
+import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
-// ── Props & Emits ─────────────────────────────────────────────────────────
 const props = defineProps<{
-  outcome: EventOutcomeDto
-  isLoading: boolean
-}>()
+  offer: RewardOfferDto;
+  balance: number | null;
+  busy: boolean;
+  error?: string | null;
+  roomName?: string;
+}>();
+const emit = defineEmits<{ select: [choiceId: string] }>();
 
-const emit = defineEmits<{
-  continue: []
-  selectChoice: [choiceId: string]
-}>()
-
-// ── State ─────────────────────────────────────────────────────────────────
-const selectedId = ref<string | null>(null)
-
-// ── Computed ──────────────────────────────────────────────────────────────
-const choices = computed(() => getOutcomeChoices(props.outcome))
-const hasChoices = computed(() => choices.value.length > 0)
-
-// ── Actions ───────────────────────────────────────────────────────────────
-function selectItem(id: string) {
-  selectedId.value = id
+const panel = ref<HTMLElement | null>(null);
+type View = 'Acheter' | 'Vendre' | 'Discuter';
+const tabs: View[] = ['Acheter', 'Vendre', 'Discuter'];
+const view = ref<View>('Discuter');
+const selectedId = ref<string | null>(null);
+const knowsHall = ref(false);
+const exit = computed(() => props.offer.choices?.find(o => o.payloadKey === 'decline:merchant'));
+const options = computed(() => (props.offer.choices ?? []).filter(o =>
+  view.value === 'Vendre' ? o.rewardType === 'MerchantSale'
+    : view.value === 'Acheter' && ['TemporaryItem', 'Heal'].includes(o.rewardType),
+));
+const selected = computed(() => options.value.find(o => o.id === selectedId.value) ?? options.value[0]);
+const price = computed(() => (view.value === 'Vendre'
+  ? selected.value?.palaceShardSalePrice : selected.value?.palaceShardCost) ?? 0);
+const needsBalance = computed(() => view.value === 'Acheter' && price.value > 0);
+const canAfford = computed(() => !needsBalance.value || (props.balance !== null && props.balance >= price.value));
+const rarityLabels: Record<string, string> = {
+  Common: 'Commun', Uncommon: 'Non commun', Rare: 'Rare', Epic: 'Épique', Legendary: 'Légendaire', Chromatic: 'Chromatique',
+};
+function rarityLabel(rarity?: string | null) { return rarity ? rarityLabels[rarity] ?? '' : ''; }
+async function show(tab: View) {
+  view.value = tab;
+  selectedId.value = null;
+  await nextTick();
+  panel.value?.querySelector<HTMLButtonElement>('.merchant__tabs button[aria-pressed=true]')?.focus();
 }
-
-function confirm() {
-  if (selectedId.value) {
-    emit('selectChoice', selectedId.value)
-  } else {
-    emit('continue')
+function leave() {
+  if (!props.busy && exit.value) emit('select', exit.value.id);
+}
+function trade() {
+  if (!props.busy && selected.value && canAfford.value) emit('select', selected.value.id);
+}
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    leave();
+  } else if (event.key === 'Tab') {
+    const buttons = panel.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const first = buttons?.[0];
+    const last = buttons?.[buttons.length - 1];
+    if (first && last && (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
   }
 }
-
-function decline() {
-  emit('continue')
-}
+onMounted(() => panel.value?.focus());
 </script>
 
 <template>
-  <div class="mrc-root">
-    <div class="mrc-content">
-
-      <!-- ── Header ── -->
-      <div class="mrc-header">
-        <div class="mrc-header__sigil">
-          <SigilIcon kind="marchand" :size="32" :stroke-width="1.2" style="color: var(--mint-dim)" />
+  <div ref="panel" class="merchant" tabindex="-1" role="dialog" aria-modal="true"
+    aria-label="Le Comptoir" @keydown="onKeydown">
+    <i class="merchant__frame" aria-hidden="true" />
+    <i class="merchant__axis" aria-hidden="true" />
+    <aside class="merchant__portrait">
+      <span class="merchant__room"><small>◇ &nbsp; Infinite Way</small>{{ roomName || 'Le Palais' }}</span>
+      <img :src="portrait" alt="" />
+      <span class="merchant__name"><small>Rencontre · Marchand</small>La marchande du Palais</span>
+    </aside>
+    <div class="merchant__right">
+      <header class="merchant__heading">
+        <small>◆ &nbsp; Commerce du Palais</small>
+        <h2>Le Comptoir</h2>
+        <div class="merchant__balance" aria-label="Solde en Éclats du Palais">
+          <b>◆ &nbsp;{{ balance ?? '…' }}</b><span>Éclats du Palais</span>
         </div>
-        <div class="mrc-header__text">
-          <span class="es-kicker" style="color: var(--mint-dim); display: block; margin-bottom: 6px">Marchand du Palais</span>
-          <h2 class="es-h2" style="font-size: 30px; color: var(--ink)">
-            {{ outcome.title ?? 'Le Marchand vous attend' }}
-          </h2>
+      </header>
+      <div class="merchant__body">
+        <nav class="merchant__tabs" aria-label="Services du marchand">
+          <button v-for="tab in tabs" :key="tab" type="button" :aria-pressed="view === tab"
+            :disabled="busy" @click="show(tab)">{{ tab }}</button>
+        </nav>
+
+        <div v-if="view === 'Discuter'" class="merchant__talk">
+          <blockquote><small>La marchande du Palais</small>
+            {{ knowsHall ? '« Le Hall a ses habitudes : certains soirs, même les portes semblent écouter. »'
+              : '« Avant de reprendre la route, dis-moi : tu cherches quelque chose ou tu veux te délester ? »' }}
+          </blockquote>
+          <button type="button" :disabled="busy" @click="show('Acheter')">
+            Montre-moi ce que tu as. <span>Acheter →</span>
+          </button>
+          <button type="button" :disabled="busy" @click="show('Vendre')">
+            J’ai quelques objets à te proposer. <span>Vendre →</span>
+          </button>
+          <button v-if="!knowsHall" type="button" :disabled="busy" @click="knowsHall = true">
+            Qu’est-ce qu’on raconte dans le Hall ? <span>Discuter →</span>
+          </button>
+          <button v-else type="button" :disabled="busy" @click="knowsHall = false">Revenir à la conversation.</button>
         </div>
-        <ChipBadge tone="mint">TradeOffered</ChipBadge>
-      </div>
 
-      <!-- Description -->
-      <p
-        v-if="outcome.description"
-        class="es-body"
-        style="color: var(--ink-3); font-style: italic; max-width: 640px; margin: 0 0 4px"
-      >
-        {{ outcome.description }}
-      </p>
-
-      <!-- Separator -->
-      <div class="mrc-separator">
-        <span class="mrc-separator__label">Que souhaitez-vous acquérir ?</span>
-      </div>
-
-      <!-- ── Items grid or empty state ── -->
-      <div v-if="hasChoices" class="mrc-grid">
-        <button
-          v-for="choice in choices"
-          :key="choice.id"
-          type="button"
-          :class="['mrc-item', selectedId === choice.id && 'mrc-item--sel', !choice.isEnabled && 'mrc-item--disabled']"
-          :disabled="!choice.isEnabled"
-          @click="selectItem(choice.id)"
-        >
-          <div class="mrc-item__top">
-            <span class="mrc-item__name">{{ choice.label }}</span>
-            <span v-if="selectedId === choice.id" class="mrc-item__pick">✓</span>
-          </div>
-          <p v-if="choice.description" class="mrc-item__desc">{{ choice.description }}</p>
-          <span v-if="!choice.isEnabled" class="mrc-item__unavail">Indisponible</span>
-        </button>
-      </div>
-
-      <!-- Empty state -->
-      <div v-else class="mrc-empty">
-        <SigilIcon kind="marchand" :size="42" :stroke-width="0.9" style="color: var(--ink-4); margin-bottom: 14px" />
-        <p class="es-body" style="color: var(--ink-4); text-align: center">Le marchand n'a rien à proposer.</p>
-      </div>
-
-      <!-- ── Footer ── -->
-      <div class="mrc-footer">
-        <button
-          class="es-btn es-btn--ghost es-btn--lg"
-          :disabled="isLoading"
-          @click="decline"
-        >
-          Passer
-        </button>
-        <button
-          class="es-btn es-btn--mint es-btn--lg"
-          :disabled="!selectedId || isLoading"
-          :style="{ opacity: !selectedId ? 0.4 : 1, minWidth: '180px' }"
-          @click="confirm"
-        >
-          Acquérir →
-        </button>
+        <div v-else-if="selected" class="merchant__columns">
+          <ul class="merchant__list" :aria-label="view === 'Acheter' ? 'Stock' : 'Objets de la besace'">
+            <li v-for="option in options" :key="option.id">
+              <button type="button" :disabled="busy" :aria-pressed="option.id === selected.id"
+                @click="selectedId = option.id">
+                <span class="merchant__icon" aria-hidden="true">
+                  <SigilIcon kind="marchand" :size="21" :stroke-width="1.25" />
+                </span>
+                <span>{{ option.label }}<small :data-rarity="option.rarity">{{ rarityLabel(option.rarity) }}</small></span>
+                <b>{{ view === 'Vendre' ? '+' : '' }}{{ (view === 'Vendre' ? option.palaceShardSalePrice : option.palaceShardCost) ?? 0 }} ◆</b>
+              </button>
+            </li>
+          </ul>
+          <section class="merchant__detail" aria-label="Détail de l’article">
+            <small :data-rarity="selected.rarity">{{ rarityLabel(selected.rarity) }}</small>
+            <h3>{{ selected.label }}</h3>
+            <p>{{ selected.description }}</p>
+            <p v-if="!canAfford" class="merchant__note">{{ balance === null ? 'Solde en cours de chargement.' : 'Solde insuffisant.' }}</p>
+            <button type="button" class="merchant__confirm" :disabled="busy || !canAfford" @click="trade">
+              {{ view }} {{ selected.rewardType === 'Heal' ? 'le soin' : '1' }} · {{ view === 'Vendre' ? '+' : '' }}{{ price }} ◆
+            </button>
+          </section>
+        </div>
+        <p v-else class="merchant__empty">{{ view === 'Acheter' ? 'Aucun article en stock.' : 'Aucun objet à revendre.' }}</p>
+        <p v-if="error" role="alert" class="merchant__error">{{ error }}</p>
+        <footer>
+          <span>Un échange possible par visite.</span>
+          <button type="button" :disabled="busy || !exit" @click="leave"><kbd>Échap</kbd> Reprendre la run</button>
+        </footer>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* ── Root ── */
-.mrc-root {
-  position: relative;
-  width: 100%;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-family: var(--font);
-  -webkit-font-smoothing: antialiased;
+.merchant {
+  --gold: #efc88d;
+  --mist: #c0ced4;
+  --edge: #e6b97569;
+  --serif: var(--font-display, Georgia, serif);
+  position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(190px, 32%) minmax(0, 1fr);
+  gap: clamp(18px, 4vw, 65px); width: min(94vw, 1460px); height: min(92dvh, 880px); max-height: 100%;
+  padding: clamp(18px, 3vw, 42px); color: #f7eddb; outline: none;
+  background: radial-gradient(ellipse 32% 67% at 17% 56%, #aa753924, transparent 96%);
+  text-shadow: 0 2px 6px #0008;
 }
-
-/* ── Content layout ── */
-.mrc-content {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 32px 40px;
-  gap: 16px;
-}
-
-/* ── Header ── */
-.mrc-header {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 18px;
-  flex: 0 0 auto;
-}
-
-.mrc-header__sigil {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--panel-2);
-  border: 1px solid var(--mint-dim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.mrc-header__text {
-  flex: 1;
-}
-
-/* ── Separator ── */
-.mrc-separator {
-  padding: 10px 0;
-  border-top: 1px solid var(--line-soft);
-  border-bottom: 1px solid var(--line-soft);
-  flex: 0 0 auto;
-}
-
-.mrc-separator__label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-4);
-}
-
-/* ── Items grid — cartes compactes, un popup pas un écran ── */
-.mrc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 200px));
-  gap: 12px;
-  justify-content: center;
-  align-content: start;
-  max-height: 52vh;
-  overflow-y: auto;
-}
-
-/* ── Single item card ── */
-.mrc-item {
-  all: unset;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-
-.mrc-item:hover:not(.mrc-item--disabled) { border-color: var(--mint-dim); }
-.mrc-item--sel { border-color: var(--mint-dim); background: var(--panel); }
-.mrc-item--disabled { opacity: 0.4; cursor: not-allowed; }
-
-.mrc-item__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mrc-item__name {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 15px;
-  color: var(--ink);
-}
-
-.mrc-item__pick { color: var(--mint-dim); font-size: 13px; }
-
-.mrc-item__desc {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--ink-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.mrc-item__unavail {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-5);
-}
-
-/* ── Empty state ── */
-.mrc-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ── Footer ── */
-.mrc-footer {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
+.merchant__frame, .merchant__axis { pointer-events: none; position: absolute; z-index: -1; }
+.merchant__frame { inset: 0; border: 1px solid #d5ab6745; }
+.merchant__frame::before, .merchant__frame::after { content: ''; position: absolute; width: 52px; height: 34px; border: solid var(--edge); }
+.merchant__frame::before { top:-1px;left:-1px;border-width:2px 0 0 2px }
+.merchant__frame::after { bottom:-1px;right:-1px;border-width:0 2px 2px 0 }
+.merchant__axis { left: 33%; top: 4%; height: 92%; width: 1px; rotate: 9deg;
+  background: linear-gradient(transparent, var(--gold), transparent); box-shadow: 7px 0 #e7b77b35; }
+.merchant__portrait { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
+.merchant__room, .merchant__name { font: 1.3rem var(--serif); color: #fff0d2; }
+.merchant__name { text-align: center; padding-top: 9px; font-size: clamp(18px, 2.2vw, 33px); font-style: italic;
+  border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, var(--edge), transparent) 1;
+  background: linear-gradient(90deg,transparent,#0b141ce8,transparent); }
+.merchant__portrait img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center bottom;
+  filter: drop-shadow(0 10px 12px #020508cc) drop-shadow(0 0 16px #f4c27835); }
+.merchant small { display: block; color: var(--gold); font: 600 .68rem/1.35 system-ui,sans-serif;
+  letter-spacing: .15em; text-transform: uppercase; }
+.merchant__room small,.merchant__name small { margin-bottom: 4px; }
+.merchant__right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.merchant__heading { position: relative; flex: none; isolation: isolate; padding: 14px clamp(14px, 2vw, 28px); margin-bottom: 11px; }
+.merchant__heading::before { content:''; position:absolute; z-index:-1; inset:0 8px; transform:skewX(-11deg);
+  background:linear-gradient(90deg,#0b131fed,#101b26ec 65%,#121a249c); border-block:1px solid var(--edge) }
+.merchant__heading h2 { font: italic clamp(30px, 4vw, 60px)/1.07 var(--serif); margin: 4px 140px 0 0; color:#fff0d2 }
+.merchant__balance { position:absolute; top:50%; right:30px; translate: 0 -50%; text-align:right; }
+.merchant__balance b { display:block; font: 24px var(--serif); color: var(--gold); }
+.merchant__balance span { font-size: .73rem; color: var(--mist); }
+.merchant__body { min-height: 0; overflow: auto; padding: clamp(13px, 2vw, 24px); border: 1px solid var(--edge);
+  background: linear-gradient(122deg,#0c1721fa,#0a121df1);
+  box-shadow: 0 20px 56px #0007; }
+.merchant__tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid #e8ba7540; padding-bottom:10px; margin-bottom:16px; }
+.merchant button { font:inherit; font-size:.9rem; color:inherit; border:1px solid #8396a06b;
+  background:#1b2b35df; cursor:pointer; padding:8px 12px; }
+.merchant button:focus-visible { outline:2px solid #ffe6aa; outline-offset:2px; }
+.merchant button:hover:not(:disabled), .merchant button[aria-pressed=true] {
+  border-color:#e4b978; background:#74552e61; color:#ffe7b5; }
+.merchant button:disabled { cursor:not-allowed; opacity:.65; }
+.merchant__tabs button { background:none; border-color:transparent; }
+.merchant__tabs button[aria-pressed=true]::before { content:'◆'; color:var(--gold); margin-right:6px; font-size:.67rem; }
+.merchant__talk button { width:100%; min-height:44px; margin-bottom:7px; text-align:left; display:flex; justify-content:space-between; gap:8px; }
+.merchant__talk button span { color:var(--gold); flex:none; }
+.merchant__talk blockquote { margin:0 0 14px; padding:12px 16px; border-left:2px solid var(--gold);
+  background:linear-gradient(90deg,#825f3134,transparent); font:italic clamp(18px,2.1vw,27px)/1.33 var(--serif); }
+.merchant__talk blockquote small { margin-bottom:6px; }
+.merchant__columns { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+.merchant__list { list-style:none; margin:0; padding:0 4px 0 2px; display:grid; align-content:start; gap:7px; max-height:37dvh; overflow:auto; }
+.merchant__list button { display:grid; grid-template-columns:33px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; text-align:left; }
+.merchant__list button b { white-space:nowrap; color:var(--gold); font-size:.8rem; }
+.merchant__list small { letter-spacing:.07em; font-size:.61rem; }
+.merchant__icon { display:grid; place-items:center; border:1px solid var(--edge); color:var(--gold); height:33px; background:#ac824c29; }
+.merchant__detail { min-height:200px; padding:15px; border:1px solid var(--edge); display:flex; flex-direction:column; gap:8px;
+  background:radial-gradient(ellipse at 82% 15%,#7bc6bd18, transparent 70%),#0d1620; }
+.merchant__detail h3 { margin:0; font:clamp(20px,2vw,30px) var(--serif); color:#fff0d2; }
+.merchant__detail p { flex:1; margin:0; font-size:.88rem; color:#dce7ea; }
+.merchant__detail .merchant__note { flex:0; color:#ffd2af; }
+.merchant__detail .merchant__confirm { margin-top:auto; color:#191b20; background:linear-gradient(100deg,#ffe4aa,#d8ab65);
+  text-shadow:none; border-color:#ffe7b5; font-weight:700; }
+.merchant__detail .merchant__confirm:hover:not(:disabled) { background:#ffdf9a; color:#191b20; }
+.merchant__empty, .merchant__error { margin:18px 0; color:var(--mist); }
+.merchant__error { color:#ffd1c1; }
+.merchant footer { display:flex; justify-content:space-between; align-items:center; gap:7px; margin-top:14px; color:var(--mist); font-size:.75rem; }
+.merchant footer button { font-size:.75rem; }
+.merchant kbd { border:1px solid var(--edge); color:var(--gold); padding:1px 5px; margin-right:3px; }
+.merchant small[data-rarity="Common"] { color:#d1d9e0 } .merchant small[data-rarity="Uncommon"] { color:#a3ebbc }
+.merchant small[data-rarity="Rare"] { color:#a6ddff } .merchant small[data-rarity="Epic"] { color:#d9b2ff }
+.merchant small[data-rarity="Legendary"] { color:#ffc180 } .merchant small[data-rarity="Chromatic"] { color:#ffbfe9 }
+@media (max-width: 900px) {
+  .merchant { grid-template-columns:minmax(115px,25%) minmax(0,1fr); gap:16px; }
+  .merchant__axis { left:26%; }
 }
 </style>

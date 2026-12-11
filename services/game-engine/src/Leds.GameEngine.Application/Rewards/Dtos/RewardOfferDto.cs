@@ -14,7 +14,8 @@ public sealed record RewardOfferDto(
     CombatScalingDto? CombatScaling,
     IReadOnlyCollection<DefeatedEnemySummaryDto> DefeatedEnemies,
     IReadOnlyCollection<BonusLootEntryDto> BonusLoot,
-    int PalaceShardsAwarded = 0)
+    int PalaceShardsAwarded = 0,
+    bool IsMerchant = false)
 {
     public static RewardOfferDto FromDomain(RewardOffer offer)
     {
@@ -26,7 +27,7 @@ public sealed record RewardOfferDto(
             offer.SelectedChoiceId?.Value,
             offer.CombatScaling is { } s ? CombatScalingDto.FromDomain(s) : null,
             offer.DefeatedEnemies.Select(DefeatedEnemySummaryDto.FromDomain).ToArray(),
-            offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray(), offer.PalaceShardsAwarded);
+            offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray(), offer.PalaceShardsAwarded, MerchantTrade.IsMerchant(offer));
     }
 }
 
@@ -73,10 +74,12 @@ public sealed record RewardChoiceDto(
     string PayloadKey,
     string? SourceEnemyDisplayName,
     int PalaceShardCost = 0,
-    string? Rarity = null)
+    string? Rarity = null,
+    int PalaceShardSalePrice = 0)
 {
     public static RewardChoiceDto FromDomain(RewardChoice choice)
     {
+        var sale = choice.RewardType == RewardTypeCode.MerchantSale ? choice.PayloadKey.Split(':') : [];
         return new RewardChoiceDto(
             choice.Id.Value,
             choice.RewardType.ToString(),
@@ -85,7 +88,8 @@ public sealed record RewardChoiceDto(
             choice.PayloadKey,
             choice.SourceEnemyDisplayName,
             choice.PalaceShardCost,
-            ResolveItemRarity(choice));
+            sale.Length == 4 ? sale[2] : ResolveItemRarity(choice),
+            sale.Length == 4 && int.TryParse(sale[3], out var price) ? price : 0);
     }
 
     private static string? ResolveItemRarity(RewardChoice choice)

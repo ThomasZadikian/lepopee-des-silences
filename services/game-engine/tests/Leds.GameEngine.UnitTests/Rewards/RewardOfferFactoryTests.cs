@@ -537,7 +537,7 @@ public sealed class RewardOfferFactoryTests
         var gateway = CreateGatewayWithItemPool(options, maxChoices: 2);
 
         var offer = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
+            runSeed: "seed-merchant", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
 
         offer.Choices.Should().HaveCount(3, because: "2 sampled items + the always-free Refuser choice");
 
@@ -552,17 +552,14 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateMerchantRewardOfferAsync_ShouldFallBackToFreeHardcodedChoices_WhenCatalogPoolIsUnavailable()
+    public async Task CreateMerchantRewardOfferAsync_ShouldNotInventStock_WhenCatalogPoolIsUnavailable()
     {
         // CreateFactory() with no gateway hits the unconfigured Mock.Of<ICatalogContentGateway>()
         // default, mirroring how the item-node fallback is exercised above.
         var offer = await CreateFactory().CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-fallback", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
+            runSeed: "seed-merchant-fallback", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
 
-        offer.Choices.Should().Contain(c => c.RewardType == RewardType.Decline);
-        offer.Choices.Where(c => c.RewardType != RewardType.Decline)
-            .Should().OnlyContain(c => c.PalaceShardCost == 0,
-            because: "the hardcoded fallback pool predates real pricing and stays free.");
+        offer.Choices.Should().ContainSingle().Which.RewardType.Should().Be(RewardType.Decline);
     }
 
     [Fact]
@@ -574,9 +571,9 @@ public sealed class RewardOfferFactoryTests
         var nodeId = Guid.NewGuid();
 
         var first = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
+            runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
         var second = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
+            runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
 
         first.Choices.Select(c => c.PayloadKey).Should().Equal(second.Choices.Select(c => c.PayloadKey));
     }

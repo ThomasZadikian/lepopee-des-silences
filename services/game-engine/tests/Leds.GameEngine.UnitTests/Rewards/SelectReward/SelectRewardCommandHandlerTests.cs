@@ -387,12 +387,13 @@ public sealed class SelectRewardCommandHandlerTests
         var rewardRepository = new Mock<IRewardOfferRepository>();
         rewardRepository.Setup(repo => repo.GetByIdAsync(offer.Id, CancellationToken.None)).ReturnsAsync(offer);
 
-        // Item enrichment (post-purchase) looks up the catalog definition; not the focus
-        // of these tests, so make it a clean miss rather than an unconfigured-mock NRE.
         var catalogGateway = new Mock<ICatalogContentGateway>();
         catalogGateway
-            .Setup(g => g.GetItemDefinitionByKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Failure(Error.Create("not_found", "not found")));
+            .Setup(g => g.GetItemDefinitionByKeyAsync("item.consumable.minor-heal", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(new CatalogItemDefinitionSnapshot(
+                "item.consumable.minor-heal", "1", "Baume de mémoire", "Rend 15 PV.", null,
+                "Consumable", "Heal", "Common", "Both", "RuntimeRunOnly", "Additive", 20, true, true,
+                EffectValue: 15, EffectRunType: "Heal")));
 
         return new SelectRewardCommandHandler(
             runRepository.Object, rewardRepository.Object, catalogGateway.Object, playerProfileGateway);
@@ -409,7 +410,7 @@ public sealed class SelectRewardCommandHandlerTests
         var handler = CreateHandler(run, offer, playerProfileGateway);
 
         await handler.Handle(
-            new SelectRewardCommand(run.Id.Value, purchaseChoice.Id.Value),
+            new SelectRewardCommand(run.Id.Value, purchaseChoice.Id.Value, run.PlayerId),
             CancellationToken.None);
 
         playerProfileGateway.SpentCurrencyAttempts.Should().ContainSingle()
@@ -430,7 +431,7 @@ public sealed class SelectRewardCommandHandlerTests
         var handler = CreateHandler(run, offer, playerProfileGateway);
 
         var act = () => handler.Handle(
-            new SelectRewardCommand(run.Id.Value, purchaseChoice.Id.Value),
+            new SelectRewardCommand(run.Id.Value, purchaseChoice.Id.Value, run.PlayerId),
             CancellationToken.None);
 
         await act.Should()
@@ -567,7 +568,7 @@ public sealed class SelectRewardCommandHandlerTests
         var handler = CreateHandler(run, offer, playerProfileGateway);
 
         var response = await handler.Handle(
-            new SelectRewardCommand(run.Id.Value, declineChoice.Id.Value),
+            new SelectRewardCommand(run.Id.Value, declineChoice.Id.Value, run.PlayerId),
             CancellationToken.None);
 
         playerProfileGateway.SpentCurrencyAttempts.Should().BeEmpty();
