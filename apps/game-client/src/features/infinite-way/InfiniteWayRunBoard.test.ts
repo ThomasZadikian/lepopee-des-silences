@@ -82,17 +82,19 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('puts all Hall decisions in a separate carnet and lights only the selected destination in the scenery', async () => {
+  it('places the Hall choices on the scene and previews exactly two legal continuations without moving', async () => {
     const fight = node('fight', 'Combat', 0, []);
-    const final = { ...exit, parentNodeIds: ['fight'] };
-    const view = mount(InfiniteWayRunBoard, { props: { room: room([fight], [fight, final]), busy: false } });
+    const left = node('left', 'Combat', 1, ['fight']);
+    const right = { ...left, id: 'right', lane: 2 };
+    const final = { ...exit, row: 2, parentNodeIds: ['left', 'right'] };
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([fight], [fight, left, right, final]), busy: false } });
     await flushPromises();
-    const panel = view.get('[aria-label="Carnet des chemins"]');
-    expect(view.get('.graph').find('.paths, .point').exists()).toBe(false);
-    const button = panel.get('.reachable button');
+    expect(view.find('.route-carnet').exists()).toBe(false);
+    const button = view.get('.graph .reachable button');
     await button.trigger('focus');
-    expect(panel.findAll('.previewed').map(link => link.attributes('data-route'))).toEqual(['start:fight', 'fight:end']);
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ highlight: expect.objectContaining({ id: 'fight', row: 0 }) }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({
+      reachable: ['fight'], preview: ['left', 'right'], hovered: 'fight',
+    }));
     expect(view.emitted('enter')).toBeUndefined();
     await button.trigger('click');
     expect(view.emitted('enter')).toEqual([['fight']]);
@@ -108,7 +110,7 @@ describe('Infinite Way run board', () => {
     expect(view.emitted('enter')).toEqual([['m']]);
     await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]) });
     expect(view.get('.reachable button').text()).toContain('Couloirs');
-    expect(view.findAll('.walked')).toHaveLength(1);
+    expect(view.findAll('.point.visited').map(point => point.text())).toEqual(['◇ Entrée', '▤ Mémoire']);
     await view.get('.reachable button').trigger('click');
     expect(view.emitted('exit')).toEqual([['end']]);
     view.unmount();
@@ -157,6 +159,8 @@ describe('Infinite Way run board', () => {
     const nodes = [memory, rest, object, combat, decoy, door];
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory, rest], nodes), busy: false } });
     await flushPromises();
+    loseContext();
+    await view.vm.$nextTick();
     expect(view.get('.route-preview').text()).toContain('2 choix accessibles');
     expect(view.findAll('.previewed')).toHaveLength(0);
     const restButton = view.findAll('.reachable button')[1]!;
@@ -235,7 +239,7 @@ describe('Infinite Way run board', () => {
     expect(view.get('.graph').classes()).toContain('advancing');
     expect(button.attributes('aria-disabled')).toBe('true');
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ suspend: true }));
-    expect(view.findAll('.previewed')).toHaveLength(2);
+    expect(view.findAll('.point.foreshadowed')).toHaveLength(1);
     expect(view.emitted('enter')).toBeUndefined();
     await button.trigger('click');
     await view.get('.advance-scene').trigger('transitionend', { propertyName: 'transform' });
@@ -261,7 +265,7 @@ describe('Infinite Way run board', () => {
     vi.useFakeTimers();
     const view = mount(InfiniteWayRunBoard, { props: { room: room([exit]), busy: false } });
     const toggle = view.get('.tools button[aria-pressed]');
-    expect(view.get('.route-carnet .door-point').attributes('style')).toContain('top: 10%');
+    expect(view.get('.graph .door-point').attributes('style')).toContain('top: 41%');
     await toggle.trigger('click');
     await view.get('.reachable button').trigger('click');
     await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 80);

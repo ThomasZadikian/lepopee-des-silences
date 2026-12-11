@@ -5,17 +5,19 @@ import {
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 import type { HallDoorAnchor } from './hallDecor';
-import { createHallProjectionArt, type HallDestination } from './hallProjectionArt';
+import { createHallProjectionArt } from './hallProjectionArt';
+import type { HallFloorPoint } from './hallFloorLayout';
+import type { HallMedallion } from './hallFloorMedallions';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
 
 export type HallPosition = { id: string; x: number; y: number; asset?: string; miniatureScale?: number; door?: boolean };
 
-export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[] }) {
+export function createHallBoard(host: HTMLElement, positions: HallPosition[], onContextLoss: () => void, theme?: string, options?: { hall?: boolean; island?: boolean; doors?: HallDoorAnchor[]; floor?: readonly HallFloorPoint[] }) {
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
   const doors = options?.doors ?? positions.filter(pos => pos.door);
   const backdrop = options?.island ? createIslandProjectionArt(doors)
-    : options?.hall ? createHallProjectionArt(doors) : undefined;
+    : options?.hall ? createHallProjectionArt(doors, options.floor) : undefined;
   const depth = !!backdrop;
   if (depth) renderer.autoClear = false;
   renderer.setClearColor(depth ? '#122a41' : '#100f1a');
@@ -360,10 +362,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, highlight }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; highlight?: HallDestination;
+    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, visited, encounters }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; visited?: readonly string[]; encounters?: readonly HallMedallion[];
     }) {
-      if (backdrop && 'setHighlight' in backdrop) backdrop.setHighlight(highlight);
+      if (backdrop && 'setTrail' in backdrop) backdrop.setTrail({ current, reachable, visited, hovered, preview, encounters });
       candlesLit = !sconcesExtinguished;
       focus = current;
       available = new Set(reachable);

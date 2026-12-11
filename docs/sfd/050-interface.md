@@ -6,7 +6,7 @@
 
 ## Parcours et hiérarchie des menus
 
-Dans le Hall, **Carnet des chemins** est la carte permanente à droite de la vue d’exploration (distincte du menu Carnet). Navigation souris et clavier ; la fiche de survol reste sous les deux vues, sans recouvrir le décor. Le carnet latéral ne s’affiche pas en combat.
+Dans le Hall, les **Médaillons vivants** sont cliquables sur le plateau lui-même. Au clavier, le focus présente la même rencontre et les mêmes deux suites qu’à la souris. La fiche reste sous la scène ; les médaillons ne se retrouvent pas dans l’interface de combat.
 
 | Surface | Rôle |
 | --- | --- |

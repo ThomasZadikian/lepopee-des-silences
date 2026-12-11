@@ -8,15 +8,14 @@ import { applyCelLighting } from '../../shared/graphics/celLighting';
 import { HALL_VANISHING_POINT } from './hallPerspective';
 import { HALL_DECOR_ASPECT, type HallDoorAnchor } from './hallDecor';
 export type { HallDoorAnchor } from './hallDecor';
-const cameraHeight = 5.05;
-const cameraDepth = 14.2;
+import { HALL_CAMERA } from './hallFloorLayout';
 const rearDoorDepth = -12.43;
 
 /** Keep all parallel tracks on the Hall's central axis; do not tilt verticals. */
 export function frameHallInterior(camera: PerspectiveCamera, width: number, height: number) {
-  camera.position.set(0, cameraHeight, cameraDepth);
+  camera.position.set(0, HALL_CAMERA.height, HALL_CAMERA.depth);
   camera.rotation.set(0, 0, 0);
-  camera.fov = 42;
+  camera.fov = HALL_CAMERA.fov;
   camera.setViewOffset(width, height,
     width * (.5 - HALL_VANISHING_POINT.x / 100), height * (.5 - HALL_VANISHING_POINT.y / 100),
     width, height);

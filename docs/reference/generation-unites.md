@@ -55,7 +55,7 @@ Pour les rencontres à risque déclaré, une bande fixe `MinRisk`, `MaxRisk`, `M
 
 Les clés d'alliés inconnues prennent `porteur`, les clés d'ennemis inconnues prennent `unknown-enemy` (par exemple Copiste Aveugle ou Page Inachevée dans le registre actuel). Ce secours garde le combat lisible mais ne vaut pas un modèle dédié. La liste de référence est [battleArtRegistry.ts](../../apps/game-client/src/features/side-battle/battleArtRegistry.ts).
 
-Sur le plateau du Hall, un nœud de combat réutilise la silhouette de l’ennemi le plus rare de sa rencontre, y compris le Majordome. L’ancienne miniature de dialogue et le marchand restent distincts des profils combattants. L’Île utilise ses figurines d’essai et une Gardienne du Phare propre à l’exploration. Voir [hallProjectionArt.ts](../../apps/game-client/src/features/infinite-way/hallProjectionArt.ts) et [islandProjectionArt.ts](../../apps/game-client/src/features/infinite-way/islandProjectionArt.ts).
+Sur le sol du Hall, un médaillon de combat accessible réutilise la silhouette procédurale de l’ennemi le plus rare de sa rencontre, y compris le Majordome. Les deux suites au survol restent des sceaux ; sans aperçu serveur, ne devine jamais l’adversaire. L’ancienne miniature de dialogue et le marchand restent distincts des profils combattants. L’Île utilise ses figurines d’essai et une Gardienne du Phare propre à l’exploration. Voir [hallProjectionArt.ts](../../apps/game-client/src/features/infinite-way/hallProjectionArt.ts) et [islandProjectionArt.ts](../../apps/game-client/src/features/infinite-way/islandProjectionArt.ts).
 
 ## 3. Fabrication du visuel procédural
 

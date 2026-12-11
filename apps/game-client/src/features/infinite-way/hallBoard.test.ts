@@ -5,7 +5,7 @@ import { createHallBoard, type HallPosition } from './hallBoard';
 
 const backdrop = vi.hoisted(() => ({
   figure: vi.fn(),
-  setHighlight: vi.fn(),
+  setTrail: vi.fn(),
   render: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn(),
@@ -100,9 +100,8 @@ describe('plateau de projection Infinite Way', () => {
     expect(backdrop.figure).not.toHaveBeenCalled();
     expect(anchors()).toHaveLength(0);
 
-    const highlight = { id: 'rest', row: 1, x: 50, lastRow: 5 };
-    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', highlight, motion: true });
-    expect(backdrop.setHighlight).toHaveBeenLastCalledWith(highlight);
+    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', motion: true });
+    expect(backdrop.setTrail).toHaveBeenLastCalledWith(expect.objectContaining({ hovered: 'rest', preview: ['comb'] }));
     const old = renderer.render.mock.calls.length;
     nextFrame(100);
     nextFrame(105);
@@ -113,7 +112,7 @@ describe('plateau de projection Infinite Way', () => {
     expect(frames.size).toBe(0);
     expect(renderer.render).toHaveBeenCalledTimes(old + 1);
     board.update({ current: 'rest', reachable: ['merchant'], motion: false });
-    expect(backdrop.setHighlight).toHaveBeenLastCalledWith(undefined);
+    expect(backdrop.setTrail).toHaveBeenLastCalledWith(expect.objectContaining({ hovered: undefined }));
     expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false, true);
     expect(renderer.target?.children.find(child => child instanceof Points)?.visible).toBe(false);
     expect(frames.size).toBe(0);

@@ -7,6 +7,7 @@ import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
+import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
 import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
 import IslandScenerySvg from './IslandScenerySvg.vue';
@@ -79,6 +80,8 @@ function display(node: NodeDto) {
 const encountersByNode = computed(() => new Map(props.encounterPreviews?.map(item => [item.nodeId, item])));
 const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy')];
 
+const hallFloor = computed(() => isHall.value ? hallFloorLayout(props.room.nodes) : []);
+const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
   const maximum = lastRow.value;
@@ -87,12 +90,16 @@ const plotted = computed(() => {
     if (!rows.has(node.row)) rows.set(node.row, []);
     rows.get(node.row)?.push(node);
   }
-  return [usesPerspective.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
+  const groundStart = floorById.value.get(start.id);
+  return [groundStart ? { ...start, ...projectHallFloor(groundStart, canvasAspect.value) }
+    : usesPerspective.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
     nodes.sort((a, b) => a.lane - b.lane).map((node, slot): Plotted => {
       const [name, glyph, asset] = display(node);
       const encounter = isHall.value && asset === 'combat-marker' ? encountersByNode.value.get(node.id) : undefined;
-      const position = usesPerspective.value
-        ? projectHallStop(slot, nodes.length, row, maximum)
+      const floor = floorById.value.get(node.id);
+      const position = floor && node.type !== 'Exit'
+        ? { ...projectHallFloor(floor, canvasAspect.value), miniatureScale: 1 - .5 * row / Math.max(1, maximum) }
+        : usesPerspective.value ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = usesPerspective.value && node.type === 'Exit';
       return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }),
@@ -139,40 +146,10 @@ const previewPoint = computed(() => {
   return usesPerspective.value && (!props.busy || advance.value) && id && reachable.value.has(id)
     ? plotted.value.find(point => point.id === id) : undefined;
 });
-const carnetPoints = computed(() => {
-  if (!isHall.value) return plotted.value;
-  const rows = new Map<number, number>();
-  for (const point of plotted.value)
-    if (point.node) rows.set(point.node.row, (rows.get(point.node.row) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return plotted.value.map(point => {
-    if (!point.node) return { ...point, x: 50, y: 92 };
-    const row = point.node.row, slot = seen.get(row) ?? 0;
-    seen.set(row, slot + 1);
-    const count = rows.get(row) ?? 1;
-    return { ...point, x: 50 + (slot - (count - 1) / 2) * 15,
-      y: 92 - 82 * (row + 1) / (lastRow.value + 1) };
-  });
-});
-const carnetIndex = computed(() => new Map(carnetPoints.value.map(point => [point.id, point])));
-const highlight = computed(() => {
-  const point = previewPoint.value;
-  if (!isHall.value || !point?.node) return undefined;
-  return { id: point.id, row: point.node.row, x: point.x, lastRow: lastRow.value,
-    ...(point.door && { door: true }) };
-});
-const fallbackLight = computed(() => {
-  const p = highlight.value;
-  if (!p) return undefined;
-  const progress = p.row / Math.max(1, p.lastRow);
-  return p.door ? { x: previewPoint.value!.x, y: HALL_DOOR_THRESHOLD_Y, rx: 2.8 }
-    : { x: 50 + (p.x - 50) * .44, y: 82 - 35 * progress, rx: 3 - 1.4 * progress };
-});
 function routeLine(from: Plotted, to: Plotted) {
-  if (isIsland.value) return hallRoutePath(from, to);
-  const a = carnetIndex.value.get(from.id) ?? from, b = carnetIndex.value.get(to.id) ?? to;
-  const mid = (a.y + b.y) / 2;
-  return `M ${a.x} ${a.y} C ${a.x} ${mid}, ${b.x} ${mid}, ${b.x} ${b.y}`;
+  if (usesPerspective.value) return hallRoutePath(from, to);
+  const mid = (from.y + to.y) / 2;
+  return `M ${from.x} ${from.y} C ${from.x} ${mid}, ${to.x} ${mid}, ${to.x} ${to.y}`;
 }
 const previewSteps = computed(() => ancestry.value.filter(edge => edge.from.id === previewPoint.value?.id)
   .map(edge => edge.to));
@@ -199,7 +176,7 @@ function updateScene() {
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }),
-    ...(isHall.value && { highlight: highlight.value }) });
+    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews }) });
 }
 async function replaceScene() {
   const token = ++generation;
@@ -208,7 +185,7 @@ async function replaceScene() {
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
-    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value });
+    scene = build(canvas.value, plotted.value, () => { renderer.value = 'flat'; }, props.room.theme, { hall: isHall.value, island: isIsland.value, doors: canonicalDoors.value, floor: hallFloor.value });
     renderer.value = 'three';
     updateScene();
   } catch (error) { if (import.meta.env.DEV) console.debug('Projection Infinite Way indisponible', error); }
@@ -256,7 +233,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished], updateScene);
+watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews], updateScene);
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -337,8 +314,6 @@ onBeforeUnmount(() => {
             <circle v-for="x in [32, 45, 55, 68]" :key="x" :cx="x" cy="33" r=".7" />
           </g>
           <path class="aisle" d="M 39 51 H 61 L 80 100 H 20 Z" vector-effect="non-scaling-stroke" />
-          <ellipse v-if="fallbackLight" class="flat-route-beacon" :cx="fallbackLight.x" :cy="fallbackLight.y"
-            :rx="fallbackLight.rx" ry="1.1" />
           <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
             M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
         </svg>
@@ -353,31 +328,29 @@ onBeforeUnmount(() => {
         <RoomClimateEffects :climate="room.activeClimate ?? room.climate" :motion="motion" />
         <EntranceMerchantCart v-if="(room.canOpenEntranceMerchant || entranceMerchantOpen) && !advance && current === 'start'"
           ref="merchantCart" class="entrance-caravan"
-          :style="{ top: `${plotted[0]?.y ?? 90}%` }"
+          :style="{ top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
           :busy="busy" @open="emit('openMerchant')" />
       </div>
-    </div>
-    <aside class="route-layer" :class="{ 'route-carnet': isHall, 'route-overlay': !isHall, surveying: previewPoint }"
-      :aria-label="isHall ? 'Carnet des chemins' : 'Chemins de la pièce'" :data-renderer="renderer">
-      <div v-if="isHall" class="carnet-heading">
-        <span>Infinite Way</span>
-        <strong>Carnet des chemins</strong>
-        <small>Du seuil à la porte</small>
-      </div>
+    <aside class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall, surveying: previewPoint }"
+      :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
       <div class="route-chart">
-        <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg v-if="!isHall || renderer === 'flat'" class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <template v-for="{ key, from, to } in ancestry" :key="key">
             <path :class="pathClass(from, to)" :data-route="key"
               :d="routeLine(from, to)"
               pathLength="1" vector-effect="non-scaling-stroke" />
           </template>
         </svg>
-        <div v-for="point in carnetPoints" :key="point.id" class="point"
+        <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
             foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
-          :data-encounter-enemy="point.encounter?.enemyKey" :data-encounter-rarity="point.encounter?.rarity"
-          :style="{ left: `${point.x}%`, top: `${point.y}%` }">
-          <svg v-if="point.encounter && (isHall || renderer === 'flat')" class="encounter-miniature"
+          :data-encounter-enemy="(!isHall || reachable.has(point.id)) ? point.encounter?.enemyKey : undefined"
+          :data-encounter-rarity="(!isHall || reachable.has(point.id)) ? point.encounter?.rarity : undefined"
+          :style="{ left: `${point.x}%`, top: `${point.y}%`,
+            '--seal-color': reachable.has(point.id) && point.encounter ? itemRarityMeta(point.encounter.rarity).color : undefined }">
+          <span v-if="isHall && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
+            class="floor-seal" aria-hidden="true" />
+          <svg v-if="renderer === 'flat' && point.encounter && (!isHall || reachable.has(point.id))" class="encounter-miniature"
             :viewBox="miniatureFor(point.encounter.enemyKey)?.viewBox.join(' ')"
             :style="{ '--miniature-scale': point.miniatureScale ?? 1 }" aria-hidden="true">
             <path v-for="layer in miniatureFor(point.encounter.enemyKey)?.layers" :key="layer.name"
@@ -400,6 +373,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </aside>
+    </div>
     </div>
     <div v-if="usesPerspective" :id="previewId" class="route-preview" aria-live="polite">
       <template v-if="previewPoint">
@@ -445,42 +419,31 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .point button:focus-visible,.tools button:focus-visible{outline:2px solid #fff3cc;outline-offset:3px}.reading{margin:0;color:#d4c3df;font-size:11px}.still *{animation:none!important}
 @media(max-width:850px){.point button,.locked{font-size:10px;min-width:45px;padding:3px 4px}.point small{display:none}.tools button{font-size:11px}}
 
-/* Decorative view and navigable map never overlap in the Hall. */
+/* The Hall's native hit areas follow their world-space medallions. The only
+   screen-space trails in the Hall belong to the no-WebGL fallback. */
 .board-layout{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
-.route-overlay{position:absolute;inset:1px;pointer-events:none;overflow:hidden;border-radius:12px}
+.route-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:12px}
 .route-chart{position:relative;height:100%;min-height:0}
 .route-overlay .point button{pointer-events:auto}
 .depth-way .route-overlay .route-chart{transform-origin:var(--vanishing-x) var(--vanishing-y);
   transform:translateX(var(--camera-drift)) scale(var(--camera-scale))}
 .depth-way:not(.still) .route-overlay .route-chart{transition:transform var(--advance-duration) cubic-bezier(.35,.03,.22,1)}
-.hall-way .board-layout{grid-template-columns:minmax(0,1fr) clamp(220px,25%,330px);gap:10px}
-.route-carnet{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;padding:12px 10px 6px;
-  border:1px solid #a87b53;border-radius:5px 13px 10px 5px;
-  background:radial-gradient(ellipse at 42% 0%,#57322e 0,#352633 55%,#211c2b 100%);
-  box-shadow:inset 0 0 0 4px #251925,inset 0 0 0 5px #cd9a6249,0 6px 20px #11101b80}
-.carnet-heading{display:grid;justify-items:center;gap:2px;text-align:center;padding:0 6px 8px;
-  color:#e7bc84;border-bottom:1px solid #b17c4d70}
-.carnet-heading span{font-size:9px;letter-spacing:.24em;text-transform:uppercase}
-.carnet-heading strong{font:clamp(16px,1.55vw,24px)/1.1 Georgia,serif;color:#ffebbe}
-.carnet-heading small{font-size:10px;color:#dfc4a5}
-.hall-way .route-carnet .paths path{stroke:#ccab86;opacity:.34;stroke-width:1}
-.hall-way .route-carnet .paths .lit{stroke:#f2c685;opacity:.94;stroke-width:1.75}
-.hall-way .route-carnet .paths .walked,.hall-way .route-carnet .paths .previewed{stroke:#ffe09a;opacity:1;stroke-width:2.1}
-.hall-way .route-carnet .point button,.hall-way .route-carnet .locked{display:grid;place-items:center;
-  min-width:0;width:clamp(24px,2.4vw,32px);height:clamp(24px,2.4vw,32px);box-sizing:border-box;padding:0;
-  border-radius:50%;background:#302638;color:#ffe4ae;border:1px solid #b89263;box-shadow:none}
-.hall-way .route-carnet .inspected button,.hall-way .route-carnet .point button:hover{background:#e2af68;color:#231824;border-color:#ffe8b9}
-.hall-way .route-carnet .visited .locked,.hall-way .route-carnet .active .locked{border-color:#f9d99b;background:#584031}
-.hall-way .route-carnet .foreshadowed .locked{border-color:#ffe0a2;background:#44314a}
-.route-carnet .point span{margin:0}
-.route-carnet .point-label{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.route-carnet .point:first-of-type .point-label,.route-carnet .point.active .locked .point-label{
-  width:auto;height:auto;clip-path:none;left:50%;bottom:-17px;transform:translateX(-50%);font-size:10px;color:#ffeac1}
-.route-carnet .waypoint{border-color:#af8f6e;background:#3e283c}
-.route-carnet .encounter-miniature{display:none}
-.route-carnet .inspected .encounter-miniature{display:block;bottom:calc(50% + 15px);height:38px;width:25px}
-.flat-route-beacon{fill:#fff0aa;stroke:#eeb05b;opacity:.72}
-
+.hall-way .entrance-caravan{left:10%;transform:translate(-50%,-52%)}
+.hall-floor-routes .point{inset-inline-end:auto;margin:0!important;transform:none;width:0;height:0;overflow:visible}
+.hall-way .hall-floor-routes .point button{position:absolute;left:0;bottom:-13px;transform:translateX(-50%);
+  min-width:0;width:clamp(35px,4.2vw,64px);height:clamp(44px,6.1vw,90px);padding:0;
+  border:0;border-radius:18px;box-shadow:none;background:transparent;color:inherit}
+.hall-way .hall-floor-routes .point button:focus-visible{outline:2px dashed #ffe4a3;outline-offset:0;background:#ffe5a40d}
+.hall-way .hall-floor-routes .door-point button{height:clamp(31px,5vw,62px);bottom:-7px}
+.hall-floor-routes .point button span,.hall-floor-routes .locked,.hall-floor-routes .waypoint{
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;min-width:0;padding:0;overflow:hidden;white-space:nowrap;margin:0}
+.hall-floor-routes .encounter-miniature{bottom:0;inset-block-start:auto;opacity:1;
+  width:calc(40px * var(--miniature-scale));height:calc(63px * var(--miniature-scale));filter:drop-shadow(0 0 3px #1a131f)}
+.hall-floor-routes .floor-seal{position:absolute;left:0;top:0;width:20px;height:10px;border:1.5px solid var(--seal-color,#dbb880);
+  transform:translate(-50%,-50%);border-radius:50%;background:#272131a0;box-shadow:0 0 5px #edc58331}
+.hall-floor-routes :is(.inspected,.foreshadowed) .floor-seal{border-color:#ffe8b1;box-shadow:0 0 8px #f4bc777f}
+.hall-floor-routes .paths path{visibility:hidden}
+.hall-floor-routes .paths :is(.lit,.walked,.previewed){visibility:visible}
 .hall-way{--gold:#ffdf91;--aqua:#9cf3df;color:#fff4db;gap:8px;
   background:radial-gradient(ellipse at 31% 1%,#3b3c44 0,#242834 46%,#171723 100%)}
 .hall-way header{border-color:#bea27566}.hall-way header p{color:#f2d69f}
