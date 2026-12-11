@@ -22,6 +22,7 @@ import TeamHubPage from './TeamHubPage.vue';
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
 import PermanentItemSelectionPanel from '../features/runs/components/PermanentItemSelectionPanel.vue';
+import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import HallSconcesControl from '../features/infinite-way/HallSconcesControl.vue';
@@ -34,7 +35,7 @@ import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { runApi } from '../features/runs/api/runApi';
-import type { HallEncounterPreviewsResponse } from '../features/runs/types/runTypes';
+import type { ActivePalaceLawDto, HallEncounterPreviewsResponse } from '../features/runs/types/runTypes';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
 
@@ -248,6 +249,43 @@ const pendingGroundItem = computed(() => {
   return runStore.currentRun?.currentRoom?.groundItems
     ?.find((item) => item.id === itemId) ?? null;
 });
+const lawArrival = ref<{ roomName: string; laws: ActivePalaceLawDto[] } | null>(null);
+type LawEntry = { roomId: string; keys: string[] };
+let lastLawEntry: (LawEntry & { runId: string }) | undefined;
+
+watch(() => [
+  runStore.currentRun?.id, runStore.currentRun?.currentRoom.id,
+  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id,
+] as const, ([runId, roomId, phase, loading, confirming, pickup]) => {
+  const run = runStore.currentRun;
+  if (!runId || !roomId || !run || phase !== 'Map') {
+    lawArrival.value = null;
+    return;
+  }
+  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup) return;
+  const key = `leds.laws-at-entry.${runId}`;
+  let previous: LawEntry | undefined = lastLawEntry?.runId === runId ? lastLawEntry : undefined;
+  if (!previous) {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(key) ?? 'null') as LawEntry | null;
+      if (stored && Array.isArray(stored.keys)) previous = stored;
+    } catch { /* same-page tracking still prevents repeats */ }
+  }
+  if (previous?.roomId === roomId) return;
+
+  const active = run.activePalaceLaws ?? [];
+  const keys = active.map(law => law.lawId ?? law.key);
+  lastLawEntry = { runId, roomId, keys };
+  try { sessionStorage.setItem(key, JSON.stringify({ roomId, keys })); } catch { /* optional storage */ }
+
+  // Returning from combat, or loading an already explored room, is not an arrival.
+  const alreadyExplored = run.currentRoom.nodes.some(node =>
+    !node.isInitial && (node.state === 'Selected' || node.state === 'Resolved'));
+  const laws = alreadyExplored ? [] : active.filter(law => !previous?.keys.includes(law.lawId ?? law.key));
+  if (laws.length) closeBook();
+  lawArrival.value = laws.length ? { roomName: run.currentRoom.catalogName || 'Entrée de salle', laws } : null;
+}, { immediate: true });
+
 const dropCandidates = computed(() => {
   const run = runStore.currentRun;
   const equippedIds = new Set(run?.party?.members.flatMap(member =>
@@ -302,7 +340,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               ref="board"
               :show-menu-controls="false"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem"
+              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem || !!lawArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
@@ -332,6 +370,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </p>
           </Transition>
           <Teleport to="body">
+            <LawArrivalCard v-if="lawArrival" v-bind="lawArrival" :motion="graphMotion" @dismiss="lawArrival = null" />
             <GroundPickupDialog v-if="pendingGroundItem"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"

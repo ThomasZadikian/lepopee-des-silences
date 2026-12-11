@@ -55,6 +55,7 @@ export type NodeDto = {
 };
 
 export type ActivePalaceLawDto = {
+  lawId?: string;
   key: string;
   version: string;
   displayName: string;

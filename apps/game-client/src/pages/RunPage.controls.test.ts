@@ -92,6 +92,59 @@ describe('RunPage session and test controls', () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it('announces new laws on arrival, not a carried law or a refresh of the same room', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const law = {
+      key: 'law.duel', displayName: 'Loi du Duel', description: '+20 % en monocible ; −20 % en zone.',
+      rarity: 'Rare', polarity: 'DoubleTranchant', domains: ['Combat'], version: '1',
+    };
+    const arrival = (roomId: string, laws = [law]) => {
+      store.currentRun = {
+        ...store.currentRun!, currentRoom: { ...currentRoom, id: roomId }, activePalaceLaws: laws,
+      };
+    };
+    try {
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      arrival('law-controls-room-2');
+      await flushPromises();
+      expect(view.get('.law-arrival').text()).toContain(law.description);
+      expect(view.get('.law-arrival').text()).toContain('Loi du Duel');
+      await view.get('.law-arrival').trigger('cancel');
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      arrival('law-controls-room-2');
+      await flushPromises();
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      arrival('law-controls-room-3');
+      await flushPromises();
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      arrival('law-controls-room-4', [law, { ...law, key: 'law.tapis-propre', displayName: 'Loi du Tapis Propre' }]);
+      await flushPromises();
+      expect(view.get('.law-arrival').text()).toContain('Loi du Tapis Propre');
+      expect(view.get('.law-arrival').text()).not.toContain('Loi du Duel');
+    } finally {
+      view.unmount();
+      sessionStorage.clear();
+    }
+  });
+
+  it('does not interrupt a resumed traversal that has already played in this room', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    store.currentRun = {
+      ...store.currentRun!,
+      currentRoom: { ...currentRoom, id: 'ongoing', nodes: [{ id: 'played', state: 'Resolved', isInitial: false }] } as RunDto['currentRoom'],
+      activePalaceLaws: [{
+        key: 'law.duel', displayName: 'Loi du Duel', description: 'Effet', rarity: 'Rare',
+        polarity: 'DoubleTranchant', version: '1', domains: ['Combat'],
+      }],
+    };
+    await flushPromises();
+    expect(view.find('.law-arrival').exists()).toBe(false);
+    view.unmount();
+    sessionStorage.clear();
+  });
+
   it('keeps only the session control without the old status bar on a normal run', async () => {
     const view = mountRun('Normal');
     await view.get('.map-controls ' + session).trigger('click');

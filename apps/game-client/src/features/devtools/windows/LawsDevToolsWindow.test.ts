@@ -55,6 +55,21 @@ describe('LawsDevToolsWindow', () => {
     expect(wrapper.findAll('button').find((b) => b.text().includes('Activer cette loi'))).toBeUndefined();
   });
 
+  it('previews the announcement without activating a law even with an empty catalogue', async () => {
+    const wrapper = mount(LawsDevToolsWindow, {
+      props: { disabled: false, isLoading: false, allLaws: [] },
+      global: { stubs: { teleport: true } },
+    });
+    const button = wrapper.findAll('button').find(b => b.text() === 'Aperçu de l’annonce')!;
+    await button.trigger('click');
+    expect(wrapper.get('.law-arrival').text()).toContain('sans effet en jeu');
+    expect(wrapper.get('.law-arrival').text()).toContain('Loi du Duel');
+    expect(wrapper.emitted('activateLaw')).toBeUndefined();
+    await wrapper.get('.law-arrival button').trigger('click');
+    expect(wrapper.find('.law-arrival').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('emits clearLaws on confirm', async () => {
     const wrapper = mountWindow();
     const originalConfirm = globalThis.window.confirm;

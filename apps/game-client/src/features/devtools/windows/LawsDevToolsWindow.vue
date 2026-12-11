@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId, computed, ref } from 'vue';
+import LawArrivalCard from '../../palace-laws/LawArrivalCard.vue';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 
 const props = defineProps<{
@@ -41,6 +42,14 @@ function confirmAndClearLaws() {
   if (window.confirm('Confirmer clear laws ?')) emit('clearLaws');
 }
 
+const previewLaw = ref<{ key: string; displayName: string; description: string }>();
+function previewArrival() {
+  const law = selectedLaw.value;
+  previewLaw.value = law
+    ? { key: law.key, displayName: law.name, description: law.description }
+    : { key: 'preview', displayName: 'Loi du Duel', description: '+20 % de dégâts en monocible ; −20 % pour les attaques de zone, pour les deux camps.' };
+}
+
 const searchInputId = useId();
 </script>
 
@@ -55,6 +64,11 @@ const searchInputId = useId();
       <button class="devtools-btn devtools-btn--danger" :disabled="props.disabled || props.isLoading" @click="confirmAndClearLaws">
         Effacer toutes les lois
       </button>
+
+      <button class="devtools-btn" type="button" @click="previewArrival">Aperçu de l’annonce</button>
+      <Teleport to="body">
+        <LawArrivalCard v-if="previewLaw" :laws="[previewLaw]" room-name="Aperçu" preview @dismiss="previewLaw = undefined" />
+      </Teleport>
 
       <div class="devtools-catalog-layout">
         <div>
