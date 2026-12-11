@@ -38,9 +38,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     scene.background = new Color(islandPalette.sky);
     scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
   }
+  if (hall) {
+    scene.background = new Color('#221f2a');
+    scene.fog = new Fog('#372e3e', 29, 68);
+  }
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
-  const ambient = new AmbientLight('#cfebed', candlesLit ? 1.25 : .78);
+  const ambient = new AmbientLight(hall ? '#d9deef' : '#cfebed', candlesLit ? 1.25 : .78);
   hall?.setCandlesLit(candlesLit);
   const figures = new Map<string, Rig>();
   const tone = createFigureTone();
@@ -61,7 +65,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(hall?.group ?? island?.group ?? art.hall(), ambient);
-  const key = new DirectionalLight('#fff0c4', 2.25);
+  const key = new DirectionalLight(hall ? '#ffe4be' : '#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);

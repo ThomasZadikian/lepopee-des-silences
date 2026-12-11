@@ -5,6 +5,7 @@ import { createHallBoard, type HallPosition } from './hallBoard';
 
 const backdrop = vi.hoisted(() => ({
   figure: vi.fn(),
+  setHighlight: vi.fn(),
   render: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn(),
@@ -19,6 +20,7 @@ const renderer = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 vi.mock('./hallProjectionArt', () => ({ createHallProjectionArt: () => backdrop }));
+vi.mock('./islandProjectionArt', () => ({ createIslandProjectionArt: () => backdrop }));
 vi.mock('three', async importOriginal => {
   const three = await importOriginal<typeof import('three')>();
   class MockRenderer {
@@ -90,18 +92,17 @@ describe('plateau de projection Infinite Way', () => {
   }
   const anchors = () => renderer.target?.children.filter(child => child instanceof Group) ?? [];
 
-  it('shares the Hall door with the backdrop and shows only reachable or previewed node miniatures', () => {
-    backdrop.figure.mockImplementation(asset => asset === 'majordome' ? new Group() : undefined);
+  it('shows no Hall node overlays and forwards only the hovered destination to the backdrop', () => {
     board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
     expect(host.querySelector('canvas')).not.toBeNull();
     expect(renderer.setSize).toHaveBeenLastCalledWith(1366, 575, false);
     expect(backdrop.resize).toHaveBeenCalledTimes(1);
-    expect(backdrop.figure).toHaveBeenCalledWith('majordome');
-    expect(backdrop.figure).not.toHaveBeenCalledWith('exit');
-    expect(anchors()).toHaveLength(7);
+    expect(backdrop.figure).not.toHaveBeenCalled();
+    expect(anchors()).toHaveLength(0);
 
-    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', motion: true });
-    expect(anchors().map(anchor => anchor.children[0]?.visible)).toEqual([true, true, false, false, false, true, false]);
+    const highlight = { id: 'rest', row: 1, x: 50, lastRow: 5 };
+    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', highlight, motion: true });
+    expect(backdrop.setHighlight).toHaveBeenLastCalledWith(highlight);
     const old = renderer.render.mock.calls.length;
     nextFrame(100);
     nextFrame(105);
@@ -112,14 +113,14 @@ describe('plateau de projection Infinite Way', () => {
     expect(frames.size).toBe(0);
     expect(renderer.render).toHaveBeenCalledTimes(old + 1);
     board.update({ current: 'rest', reachable: ['merchant'], motion: false });
-    expect(anchors().map(anchor => anchor.children[0]?.visible)).toEqual([false, true, true, false, false, false, false]);
+    expect(backdrop.setHighlight).toHaveBeenLastCalledWith(undefined);
     expect(backdrop.render).toHaveBeenLastCalledWith(expect.anything(), 0, false, true);
     expect(renderer.target?.children.find(child => child instanceof Points)?.visible).toBe(false);
     expect(frames.size).toBe(0);
   });
 
-  it('animates the detail of visible props and drifts the motes in a single fixed buffer', () => {
-    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { hall: true });
+  it('animates the detail of visible props and drifts the motes in a single fixed buffer on the island', () => {
+    board = createHallBoard(host, positions, vi.fn(), 'Seuil', { island: true });
     const page = renderer.target!.getObjectByName('page')!;
     const vapor = renderer.target!.getObjectByName('vapeur-1')!;
     const lid = renderer.target!.getObjectByName('couvercle')!;

@@ -774,13 +774,13 @@ onBeforeUnmount(() => {
         aria-hidden="true" />
       <svg v-if="!hasScene && sharedHall" class="palace-fallback hall-side-fallback"
         viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d="M0 0H1200V310H0Z" fill="#204b5a" />
-        <path d="M0 308H1200V650H0Z" fill="#306070" />
-        <path d="M0 330H1200M0 422H1200M0 525H1200M0 610H1200" fill="none" stroke="#538584" />
-        <path d="M0 372L1200 404V545L0 605Z" fill="#75425d" stroke="#b48b6a" stroke-width="4" />
+        <path d="M0 0H1200V310H0Z" fill="#3e3644" />
+        <path d="M0 308H1200V650H0Z" fill="#726562" />
+        <path d="M0 330H1200M0 422H1200M0 525H1200M0 610H1200" fill="none" stroke="#94807b" />
+        <path d="M0 372L1200 404V545L0 605Z" fill="#673344" stroke="#c09564" stroke-width="4" />
         <path v-for="panel in [145,415,685,955]" :key="panel"
           :d="`M${panel} 66h200v196h-200z M${panel+18} 83h164v162h-164z`"
-          fill="none" stroke="#897c60" stroke-width="3" />
+          fill="none" stroke="#a78463" stroke-width="3" />
         <g v-for="post in [74,1060]" :key="post">
           <path :d="`M${post} 0v337`" stroke="#bcaf94" stroke-width="21" />
           <path :d="`M${post-20} 337h40v15h-40z`" fill="#947d58" />
@@ -1172,6 +1172,7 @@ onBeforeUnmount(() => {
   overflow:auto; color:var(--pale); color-scheme:dark; background:#07485b; font:14px/1.35 system-ui;
 }
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
+.stage[data-room-art='shared-hall']{background:#24212f}
 .stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }

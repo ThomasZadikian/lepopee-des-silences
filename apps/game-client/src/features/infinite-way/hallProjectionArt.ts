@@ -1,7 +1,7 @@
 import {
-  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, Fog,
-  Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, OrthographicCamera,
-  PerspectiveCamera, PlaneGeometry, Scene, UnsignedIntType, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
+  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, Fog,
+  Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, CircleGeometry,
+  PerspectiveCamera, PlaneGeometry, Scene, UnsignedIntType, Vector3, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
 } from 'three';
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
@@ -23,21 +23,23 @@ export function hallCombatFigure(asset: string) {
 }
 
 /**
- * The furnished Hall is projected once per viewport size: the animated map
- * only redraws the combat miniatures and the cached backdrop.
+ * Cache the furnished Hall. Only resizing, candle state or changing the
+ * destination light requires repainting the geometry.
  */
+export type HallDestination = { id: string; row: number; x: number; lastRow: number; door?: boolean };
+
 export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
-  const combatArt = makeConstellationArt();
+  let combatArt: ReturnType<typeof makeConstellationArt> | undefined;
   const background = new Scene();
-  background.background = new Color('#143447');
-  background.fog = new Fog('#326670', 23, 46);
+  background.background = new Color('#211e28');
+  background.fog = new Fog('#38323e', 26, 54);
   const hall = createHallInterior(doors);
   const candlelight = makeHallCandlelight(hall.candlePins, hall.wallCandlePins);
-  const ambient = new AmbientLight('#d5e9ec', 1.06);
+  const ambient = new AmbientLight('#d8def1', .85);
   background.add(hall.group, ambient);
-  const key = new DirectionalLight('#ffe9bc', 1.43);
+  const key = new DirectionalLight('#ffe0af', 1.64);
   key.position.set(-5, 6, 6);
-  const rim = new DirectionalLight('#f89189', .5);
+  const rim = new DirectionalLight('#869ac9', .45);
   rim.position.set(3, 5, -4);
   background.add(key, rim);
   const camera = new PerspectiveCamera(38, 1, .1, 80);
@@ -112,10 +114,41 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
   function figure(asset: string) {
     const id = hallCombatFigure(asset);
     if (!id) return asset === 'majordome' || asset === 'marchand' ? npc(asset) : undefined;
-    const silhouette = combatArt.figure(id);
+    const silhouette = (combatArt ??= makeConstellationArt()).figure(id);
     silhouette.scale.setScalar(Math.min(.36, .95 / battleFigureMetrics(id, 'enemy').head));
     silhouette.rotation.y = .10;
     return silhouette;
+  }
+
+  const beaconGeometry = new RingGeometry(.43, .49, 40);
+  const beaconMaterial = new MeshBasicMaterial({ color: '#ffd181', side: DoubleSide });
+  const seal = new Mesh(beaconGeometry, beaconMaterial);
+  const poolGeometry = new CircleGeometry(.61, 40);
+  const poolMaterial = new MeshBasicMaterial({ color: '#ffd078', side: DoubleSide, transparent: true,
+    opacity: .20, depthWrite: false });
+  const pool = new Mesh(poolGeometry, poolMaterial);
+  const beacon = new Group();
+  beacon.name = 'Seuil éclairé';
+  seal.rotation.x = pool.rotation.x = -Math.PI / 2;
+  pool.position.y = -.002;
+  beacon.add(seal, pool);
+  beacon.visible = false;
+  hall.group.add(beacon);
+  let destination: HallDestination | undefined;
+  let destinationDirty = false;
+
+  function setHighlight(next?: HallDestination) {
+    if (destination?.id === next?.id && destination?.x === next?.x) return;
+    destination = next;
+    destinationDirty = true;
+    beacon.visible = !!next;
+    if (!next) return;
+    const portal = next.door ? hall.group.getObjectByName(next.id) : undefined;
+    if (portal) beacon.position.copy(portal.position).add(new Vector3(0, .027, .23));
+    else {
+      const t = next.row / Math.max(1, next.lastRow);
+      beacon.position.set((next.x - 50) * .096, .039, 3.40 - 12 * t);
+    }
   }
 
   let surfaceWidth = 0, surfaceHeight = 0, candlesLit = true;
@@ -132,6 +165,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
 
   return {
     figure,
+    setHighlight,
     resize(renderer: WebGLRenderer, width: number, height: number) {
       surfaceWidth = width;
       surfaceHeight = height;
@@ -143,10 +177,11 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
       lightSurface.bake(renderer, width, height);
     },
     render(renderer: WebGLRenderer, time: number, motion: boolean, lit = true) {
-      if (lit !== candlesLit) {
+      if (lit !== candlesLit || destinationDirty) {
         candlesLit = lit;
-        ambient.intensity = lit ? 1.06 : .74;
+        ambient.intensity = lit ? .85 : .58;
         hall.setCandlesLit(lit);
+        destinationDirty = false;
         paintBackdrop(renderer);
       }
       candlelight.update(time, motion, lit);
@@ -158,9 +193,13 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = []) {
       renderer.clearDepth();
     },
     dispose() {
+      beaconGeometry.dispose();
+      beaconMaterial.dispose();
+      poolGeometry.dispose();
+      poolMaterial.dispose();
       candlelight.dispose();
       hall.dispose();
-      combatArt.dispose();
+      combatArt?.dispose();
       buffer.dispose();
       geometry.dispose();
       lightSurface.dispose();

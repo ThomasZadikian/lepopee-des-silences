@@ -6,6 +6,8 @@
 
 ## Parcours et hiérarchie des menus
 
+Dans le Hall, **Carnet des chemins** est la carte permanente à droite de la vue d’exploration (distincte du menu Carnet). Navigation souris et clavier ; la fiche de survol reste sous les deux vues, sans recouvrir le décor. Le carnet latéral ne s’affiche pas en combat.
+
 | Surface | Rôle |
 | --- | --- |
 | Accès, choix du personnage, compte | Écrans autonomes dans la DA commune ; la session (accès au compte et sortie de session) n’est pas rangée dans les actions de traversée. |

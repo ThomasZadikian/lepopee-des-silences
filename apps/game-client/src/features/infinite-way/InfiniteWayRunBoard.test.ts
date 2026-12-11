@@ -82,6 +82,23 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('puts all Hall decisions in a separate carnet and lights only the selected destination in the scenery', async () => {
+    const fight = node('fight', 'Combat', 0, []);
+    const final = { ...exit, parentNodeIds: ['fight'] };
+    const view = mount(InfiniteWayRunBoard, { props: { room: room([fight], [fight, final]), busy: false } });
+    await flushPromises();
+    const panel = view.get('[aria-label="Carnet des chemins"]');
+    expect(view.get('.graph').find('.paths, .point').exists()).toBe(false);
+    const button = panel.get('.reachable button');
+    await button.trigger('focus');
+    expect(panel.findAll('.previewed').map(link => link.attributes('data-route'))).toEqual(['start:fight', 'fight:end']);
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ highlight: expect.objectContaining({ id: 'fight', row: 0 }) }));
+    expect(view.emitted('enter')).toBeUndefined();
+    await button.trigger('click');
+    expect(view.emitted('enter')).toEqual([['fight']]);
+    view.unmount();
+  });
+
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await flushPromises();
@@ -244,7 +261,7 @@ describe('Infinite Way run board', () => {
     vi.useFakeTimers();
     const view = mount(InfiniteWayRunBoard, { props: { room: room([exit]), busy: false } });
     const toggle = view.get('.tools button[aria-pressed]');
-    expect(view.get('.door-point').attributes('style')).toContain('top: 41%');
+    expect(view.get('.route-carnet .door-point').attributes('style')).toContain('top: 10%');
     await toggle.trigger('click');
     await view.get('.reachable button').trigger('click');
     await vi.advanceTimersByTimeAsync(HALL_ADVANCE_MS + 80);

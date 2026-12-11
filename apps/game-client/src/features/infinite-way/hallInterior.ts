@@ -35,7 +35,7 @@ type Part = 'box' | 'rod' | 'cone' | 'bowl' | 'orb' | 'ring';
 
 export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) {
   const hall = new Group();
-  hall.name = 'Hall · salon du seuil';
+  hall.name = 'Hall · Galerie des Veilles';
   const geometry: Record<Part, BufferGeometry> = {
     box: new BoxGeometry(),
     rod: new CylinderGeometry(.48, .5, 1, 10),
@@ -62,21 +62,21 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     group.add(mesh);
     return mesh;
   }
-  const ivory = '#c9c6a9', highlightedIvory = '#e9d8b2', brass = '#bd9659', gold = '#e1be77';
-  const jade = '#256871', teal = '#2c6067', shadow = '#164053', deep = '#123448';
-  const wine = '#783853', warm = '#a65368', carpetDark = '#3e263c';
+  const ivory = '#bdb49d', highlightedIvory = '#e4d1ac', brass = '#ac7a49', gold = '#d7ac67';
+  const jade = '#3e434c', shadow = '#34303a', deep = '#282536';
+  const wine = '#692d43', warm = '#9b5356', carpetDark = '#402334';
 
   // Floor grid and rug run along true room-space parallels and visibly converge.
   const floor = new Group();
   floor.name = 'Dalles et tapis du seuil';
   hall.add(floor);
   part(floor, 'box', shadow, [0, -.18, .4], [23.9, .34, 29]);
-  const tiling = [teal, '#3c7c80', '#4b8888', '#316874'];
+  const tiling = ['#7a6963', '#665b5b', '#84726a', '#5a5159'];
   const batches = tiling.map((): Matrix4[] => []);
-  for (let x = -7; x <= 7; x++) {
-    for (let z = -8; z <= 9; z++) {
-      const index = (x + (z % 2 + 2) % 2 + 8) % 4;
-      batches[index]!.push(new Matrix4().makeScale(1.57, .025, 1.57).setPosition(x * 1.6, -.002, z * 1.6));
+  for (let x = -12; x <= 12; x++) {
+    for (let z = -13; z <= 14; z++) {
+      const index = (x + (z % 2 + 2) % 2 + 12) % 4;
+      batches[index]!.push(new Matrix4().makeScale(0.978, .025, 0.978).setPosition(x, -.014, z));
     }
   }
   batches.forEach((batch, index) => {
@@ -88,42 +88,45 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   const rug = new Group();
   rug.name = 'Tapis bordeaux';
   floor.add(rug);
-  part(rug, 'box', carpetDark, [0, .026, 2.85], [4.78, .032, 21.7]);
-  part(rug, 'box', wine, [0, .046, 2.85], [4.36, .025, 21.42]);
+  part(rug, 'box', carpetDark, [0, .003, 2.85], [4.78, .009, 21.7]);
+  part(rug, 'box', wine, [0, .009, 2.85], [4.36, .007, 21.42]);
   for (const sign of [-1, 1]) {
-    part(rug, 'box', brass, [sign * 2.22, .06, 2.85], [.065, .012, 21.44]);
-    part(rug, 'box', warm, [sign * 1.93, .06, 2.85], [.081, .012, 21.44]);
+    part(rug, 'box', brass, [sign * 2.22, .014, 2.85], [.065, .004, 21.44]);
+    part(rug, 'box', warm, [sign * 1.93, .014, 2.85], [.081, .004, 21.44]);
     for (let z = -7.5; z < 13; z += .43) {
-      part(rug, 'box', gold, [sign * 2.0, .065, z], [.09, .013, .09]).rotation.y = Math.PI / 4;
+      part(rug, 'box', gold, [sign * 2.0, .017, z], [.09, .013, .09]).rotation.y = Math.PI / 4;
     }
   }
   for (let z = -6.1; z < 13; z += 2.3) {
-    part(rug, 'box', warm, [0, .067, z], [1.32, .012, 1.32]).rotation.y = Math.PI / 4;
-    part(rug, 'box', carpetDark, [0, .076, z], [1.11, .012, 1.11]).rotation.y = Math.PI / 4;
-    part(rug, 'box', '#c78385', [0, .085, z], [.54, .011, .54]).rotation.y = Math.PI / 4;
-    part(rug, 'box', gold, [0, .091, z], [.23, .008, .23]).rotation.y = Math.PI / 4;
+    part(rug, 'box', warm, [0, .018, z], [1.32, .012, 1.32]).rotation.y = Math.PI / 4;
+    part(rug, 'box', carpetDark, [0, .022, z], [1.11, .012, 1.11]).rotation.y = Math.PI / 4;
+    part(rug, 'box', '#c78385', [0, .026, z], [.54, .011, .54]).rotation.y = Math.PI / 4;
+    part(rug, 'box', gold, [0, .030, z], [.23, .008, .23]).rotation.y = Math.PI / 4;
     for (const sign of [-1, 1]) {
-      part(rug, 'box', warm, [sign * 1.28, .065, z], [.32, .011, .32]).rotation.y = Math.PI / 4;
-      part(rug, 'box', brass, [sign * 1.28, .075, z], [.115, .01, .115]).rotation.y = Math.PI / 4;
+      part(rug, 'box', warm, [sign * 1.28, .017, z], [.32, .011, .32]).rotation.y = Math.PI / 4;
+      part(rug, 'box', brass, [sign * 1.28, .024, z], [.115, .01, .115]).rotation.y = Math.PI / 4;
     }
   }
 
   const shell = new Group();
   shell.name = 'Boiseries et murs';
   hall.add(shell);
-  part(shell, 'box', '#26606c', [0, 4.77, -13.1], [21, 9.54, .25]);
-  part(shell, 'box', deep, [0, 9.62, .2], [21, .22, 27]);
+  part(shell, 'box', '#55515a', [0, 4.77, -13.1], [21, 9.54, .25]);
+  const roof = new Group();
+  roof.name = 'Plafond de la Galerie';
+  shell.add(roof);
+  part(roof, 'box', deep, [0, 9.62, .2], [21, .22, 27]);
   part(shell, 'box', shadow, [0, .55, -12.88], [21, 1.1, .2]);
   part(shell, 'box', brass, [0, 1.12, -12.73], [21, .057, .11]);
   part(shell, 'box', jade, [0, 6.54, -12.82], [21, .085, .19]);
   part(shell, 'box', gold, [0, 6.61, -12.72], [21, .034, .10]);
-  const cutaway: Group[] = [];
+  const cutaway = [roof];
   for (const sign of [-1, 1]) {
     const wall = new Group();
     shell.add(wall);
     if (sign > 0) cutaway.push(wall);
     const edge = sign * 10.1;
-    part(wall, 'box', sign > 0 ? '#3d777a' : '#2c606c', [edge, 4.78, -.2], [.22, 9.56, 27.1]);
+    part(wall, 'box', sign > 0 ? '#686069' : '#494852', [edge, 4.78, -.2], [.22, 9.56, 27.1]);
     part(wall, 'box', deep, [edge * .982, .62, -.2], [.24, 1.26, 27.1]);
     part(wall, 'box', brass, [edge * .971, 1.24, -.2], [.11, .064, 27.1]);
     part(wall, 'box', jade, [edge * .980, 4.63, -.2], [.23, .13, 27.1]);
@@ -132,14 +135,19 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     for (const z of [-8.7, -2.63, 3.44]) {
       part(wall, 'box', deep, [edge * .980, 2.92, z], [.25, 2.58, 4.84]);
       part(wall, 'box', brass, [edge * .963, 2.91, z], [.06, 2.45, 4.63]);
-      part(wall, 'box', teal, [edge * .949, 2.91, z], [.035, 2.22, 4.34]);
-      part(wall, 'box', shadow, [edge * .944, 2.91, z], [.045, 2.07, 4.10]);
+      part(wall, 'box', '#4d3236', [edge * .949, 2.91, z], [.035, 2.22, 4.34]);
+      part(wall, 'box', '#634247', [edge * .944, 2.91, z], [.045, 2.07, 4.10]);
+      for (const delta of [-1.76, 1.76])
+        part(wall, 'box', '#72544f', [edge * .94, 2.90, z + delta], [.033, 1.94, .08]);
+      part(wall, 'box', '#69323f', [edge * .94, 5.41, z], [.08, 2.21, 1.18]);
+      part(wall, 'box', brass, [edge * .934, 6.51, z], [.18, .082, 1.43]);
+      part(wall, 'box', brass, [edge * .932, 4.32, z], [.025, .065, 1.16]);
       const inlay = part(wall, 'ring', brass, [edge * .94, 2.91, z], [.92, .92, .85]);
       inlay.rotation.set(0, Math.PI / 2, Math.PI / 4);
     }
     for (const x of [3.77, 7.41]) {
       part(shell, 'box', shadow, [sign * x, 3.74, -12.85], [1.48, 4.66, .22]);
-      part(shell, 'box', '#356f76', [sign * x, 3.74, -12.711], [1.38, 4.47, .12]);
+      part(shell, 'box', '#413c52', [sign * x, 3.74, -12.711], [1.38, 4.47, .12]);
       part(shell, 'box', brass, [sign * x, 3.74, -12.632], [1.20, .06, .05]);
     }
   }
@@ -149,7 +157,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   hall.add(pillars);
   for (const z of [1.35, -6.00]) {
     for (const sign of [-1, 1]) {
-      const x = sign * (z > 0 ? 5.8 : 8.31);
+      const x = sign * 8.31;
       const column = new Group();
       column.name = 'Pilier';
       if (sign > 0) cutaway.push(column);
@@ -171,11 +179,53 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     }
   }
 
+  const vault = new Group();
+  vault.name = 'Arcs de la Galerie';
+  hall.add(vault);
+  function vaultRib(inset: number, thickness: number, color: string) {
+    const form = new Shape();
+    const span = 8.32 - inset, spring = 5.9, rise = 3.38 - inset;
+    for (let i = 0; i <= 28; i++) {
+      const t = Math.PI * i / 28;
+      const x = span * Math.cos(t), y = spring + rise * Math.sin(t);
+      if (i === 0) form.moveTo(x, y); else form.lineTo(x, y);
+    }
+    for (let i = 28; i >= 0; i--) {
+      const t = Math.PI * i / 28;
+      form.lineTo((span - thickness) * Math.cos(t), spring + (rise - thickness) * Math.sin(t));
+    }
+    form.closePath();
+    const shape = new ShapeGeometry(form);
+    supplemental.push(shape);
+    for (const z of [1.35, -6.00, -12.56]) {
+      const rib = new Mesh(shape, paint(color));
+      rib.position.z = z + (inset > 0 ? .045 : 0);
+      vault.add(rib);
+    }
+  }
+  vaultRib(0, .39, '#a78d72');
+  vaultRib(.24, .085, highlightedIvory);
+  // Narrow, faceted screens and brass mullions lend detail without a texture asset.
+  for (const x of [-7.41, -3.77, 3.77, 7.41]) {
+    const panel = new Group();
+    panel.position.set(x, 2.66, -12.55);
+    shell.add(panel);
+    part(panel, 'box', '#202b45', [0, 1.15, 0], [1.21, 3.66, .045]);
+    for (const side of [-1, 1]) {
+      part(panel, 'box', '#82705e', [side * .62, 1.15, .026], [.047, 3.71, .06]);
+      for (let j = 0; j < 5; j++) {
+        const pane = part(panel, 'box', j % 2 ? '#4a5368' : '#3f4967', [side * .30, -.15 + j * .65, .025], [.42, .42, .03]);
+        pane.rotation.z = Math.PI / 4;
+      }
+    }
+    part(panel, 'box', brass, [0, 1.16, .054], [.034, 3.69, .04]);
+  }
+
   const stairs = new Group();
   stairs.name = 'Escalier du fond';
   hall.add(stairs);
   const stairLevels = Array.from({ length: 7 }, (_, index) => {
-    const z = -8.9 - .48 * index;
+    const z = -9.48 - .392 * index;
     return {
       stone: part(stairs, 'box', ivory, [0, 0, z - .25], [1, 1, .59]),
       carpet: part(stairs, 'box', wine, [0, 0, z - .25], [2.26, .02, .534]),
@@ -210,11 +260,11 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
       form.position.z = z;
       portal.add(form);
     }
-    part(portal, 'box', wine, [0, 1.05, -.062], [2.54, 2.09, .07]);
+    part(portal, 'box', '#5d3d2c', [0, 1.05, -.062], [2.54, 2.09, .07]);
     part(portal, 'box', brass, [0, 1.03, -.018], [.026, 2.04, .016]);
     for (const sign of [-1, 1]) {
-      part(portal, 'box', '#ac6470', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
-      part(portal, 'box', '#602f46', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
+      part(portal, 'box', '#956944', [sign * .62, 1.07, -.014], [1.05, 1.82, .038]);
+      part(portal, 'box', '#594031', [sign * .62, 1.10, .016], [.91, 1.68, .027]);
       part(portal, 'box', brass, [sign * .62, .60, .036], [.77, .027, .025]);
       part(portal, 'ring', gold, [sign * .17, 1.02, .052], [.17, .17, .15], .12);
     }
@@ -277,18 +327,31 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     candleLights.push(glow);
   }
 
+  // The profile camera sees the long gallery wall. Its sconces provide the
+  // same warm anchor as the portal lights without washing over the arena.
+  for (const z of [-8.7, -2.63, 3.44]) {
+    part(decor, 'box', brass, [-9.47, 2.81, z], [.09, .53, .28]);
+    part(decor, 'box', '#986741', [-9.30, 2.62, z], [.38, .08, .39]);
+    candle(decor, [-9.17, 2.65, z], .27);
+    const glow = new PointLight('#ffc18b', 6.4, 4.3, 2);
+    glow.position.set(-8.98, 3.09, z);
+    decor.add(glow);
+    candleLights.push(glow);
+  }
+
   const salon = new Group();
   salon.name = 'Salon de thé';
   hall.add(salon);
-  const wood = '#4f3d41', woodLight = '#75484c', velvet = '#9b5268';
+  const wood = '#3e2930', woodLight = '#795041', velvet = '#8b394d';
   const table = new Group();
   table.name = 'Grande table';
-  table.position.set(-4.50, 0, -2.40);
+  table.position.set(-8.38, 0, -2.40);
+  table.scale.setScalar(.62);
   salon.add(table);
   part(table, 'rod', wood, [0, .66, 0], [.23, 1.13, .23]);
   part(table, 'rod', woodLight, [0, .11, 0], [.83, .12, .83]);
   part(table, 'rod', brass, [0, 1.21, 0], [1.86, .115, 1.86]);
-  part(table, 'rod', woodLight, [0, 1.285, 0], [1.88, .085, 1.88]);
+  part(table, 'rod', woodLight, [0, 1.285, 0], [1.88, .085, 1.88]).name = 'Plateau de table';
   part(table, 'box', '#c9b297', [0, 1.332, .05], [.47, .021, 1.61]).rotation.y = .3;
   part(table, 'orb', '#e8d8a3', [.18, 1.54, -.11], [.41, .32, .40]);
   part(table, 'rod', brass, [.18, 1.706, -.11], [.078, .041, .075]);
@@ -303,7 +366,8 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
 
   const sideTable = new Group();
   sideTable.name = 'Guéridon';
-  sideTable.position.set(4.78, 0, -2.14);
+  sideTable.position.set(8.27, 0, -2.14);
+  sideTable.scale.setScalar(.76);
   salon.add(sideTable);
   part(sideTable, 'rod', wood, [0, .91, 0], [.91, .095, .91]);
   part(sideTable, 'rod', woodLight, [0, .47, 0], [.20, .84, .20]);
@@ -315,6 +379,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
     const seat = new Group();
     seat.name = 'Fauteuil';
     seat.position.set(x, 0, z);
+    seat.scale.setScalar(.60);
     // The cushion opens toward the table (+Z in local space).
     seat.rotation.y = Math.atan2(facing.position.x - x, facing.position.z - z);
     salon.add(seat);
@@ -322,7 +387,7 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
       part(seat, 'rod', wood, [a, .31, b], [.11, .62, .11]);
     }
     part(seat, 'box', wood, [0, .655, 0], [.98, .21, .92]);
-    part(seat, 'box', tint, [0, .79, .04], [.88, .17, .78]);
+    part(seat, 'box', tint, [0, .79, .04], [.88, .17, .78]).name = 'Assise';
     part(seat, 'box', woodLight, [0, 1.22, -.45], [.99, .96, .18]).rotation.x = .085;
     part(seat, 'box', tint, [0, 1.21, -.335], [.83, .82, .13]).rotation.x = .085;
     for (const side of [-.44, .44]) {
@@ -332,10 +397,10 @@ export function createHallInterior(exitAnchors: readonly HallDoorAnchor[] = []) 
   }
   // The furniture is clear of the main aisle and pillar plinths. Stagger the
   // two chairs per table so their silhouettes don't stack from the entrance.
-  chair(-3.35, -.55, table, velvet);
-  chair(-6.30, -4.05, table, velvet);
-  chair(4.03, -.56, sideTable, '#47767f');
-  chair(6.26, -2.91, sideTable, '#47767f');
+  chair(-8.1, -1.02, table, velvet);
+  chair(-8.2, -4.18, table, velvet);
+  chair(8.1, -.72, sideTable, '#465966');
+  chair(8.3, -4.12, sideTable, '#465966');
 
   const layoutCamera = new PerspectiveCamera();
   frameHallInterior(layoutCamera, HALL_DECOR_ASPECT, 1);

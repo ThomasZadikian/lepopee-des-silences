@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
 import type { HallDoorAnchor } from './hallDecor';
-import { createHallProjectionArt } from './hallProjectionArt';
+import { createHallProjectionArt, type HallDestination } from './hallProjectionArt';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
 
@@ -110,7 +110,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
     color: '#f5ead0', emissive: '#e5c4a4', emissiveIntensity: .35, transparent: true, opacity: .43, depthWrite: false,
   }) : undefined;
   if (steamPaint) materials.add(steamPaint);
-  for (const pos of positions) {
+  for (const pos of options?.hall ? [] : positions) {
     if (depth && pos.door) continue;
     const anchor = new Group();
     anchor.name = pos.id;
@@ -360,9 +360,10 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean;
+    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, highlight }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; highlight?: HallDestination;
     }) {
+      if (backdrop && 'setHighlight' in backdrop) backdrop.setHighlight(highlight);
       candlesLit = !sconcesExtinguished;
       focus = current;
       available = new Set(reachable);

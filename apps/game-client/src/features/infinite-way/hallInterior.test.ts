@@ -88,6 +88,19 @@ describe('Hall intérieur', () => {
     } finally { art.dispose(); }
   });
 
+  it('keeps the dining surface and seating at human-scale heights on the shared floor', () => {
+    const art = createHallInterior();
+    try {
+      art.group.updateMatrixWorld(true);
+      const table = new Box3().setFromObject(art.group.getObjectByName('Plateau de table')!);
+      const seat = new Box3().setFromObject(art.group.getObjectByName('Assise')!);
+      expect(table.max.y).toBeGreaterThan(.70);
+      expect(table.max.y).toBeLessThan(.88);
+      expect(seat.max.y).toBeGreaterThan(.42);
+      expect(seat.max.y).toBeLessThan(.56);
+    } finally { art.dispose(); }
+  });
+
   it('creates a single decorated room, with four pillars flanking its central axis', () => {
     const art = createHallInterior([{ id: 'exit', x: 50, y: 41 }]);
     try {
