@@ -1,7 +1,6 @@
 using FluentAssertions;
 using System.Net;
 using System.Net.Http.Json;
-using System.Numerics;
 
 namespace Leds.Catalog.IntegrationTests.PalaceLaws;
 
@@ -88,6 +87,23 @@ public sealed class PalaceLawDefinitionEndpointTests
         body.Should().Contain("Palace law definition key is required.");
     }
 
+    [Theory]
+    [InlineData("law.duel", "EnableDuelDamageAsymmetry", 1)]
+    [InlineData("law.curee", "EnableLowHpDamageAmplification", 1)]
+    [InlineData("law.ecriture", "EnableDotDurationExtension", 2)]
+    [InlineData("law.sablier", "EnableTurnOrderReverse", 1)]
+    public async Task CampaignStartupPublishesGlobalRoomScopedLaws(string key, string effectType, int value)
+    {
+        using var response = await _client.GetAsync($"/api/v2/catalog/palace-laws/{key}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var payload = await response.Content.ReadFromJsonAsync<GetPalaceLawDefinitionResponse>();
+        var definition = payload!.Definition!;
+        definition.Status.Should().Be("Active");
+        definition.RoomKey.Should().BeNull();
+        definition.Effects.Should().ContainSingle(effect =>
+            effect.EffectType == effectType && effect.Value == value && effect.Duration == "UntilRoomEnds");
+    }
+
     private sealed record ListPalaceLawDefinitionsResponse(
         IReadOnlyCollection<PalaceLawDefinitionDto> Definitions);
 
@@ -103,5 +119,9 @@ public sealed class PalaceLawDefinitionEndpointTests
         string Status,
         string Visibility,
         int Priority,
-        IReadOnlyCollection<string> ImpactDomains);
+        IReadOnlyCollection<string> ImpactDomains,
+        string? RoomKey,
+        IReadOnlyCollection<LawEffectDto> Effects);
+
+    private sealed record LawEffectDto(string EffectType, decimal Value, string Duration);
 }

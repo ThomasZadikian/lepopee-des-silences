@@ -207,7 +207,13 @@ public static class RunPersistenceMapper
             entity.SnapshotSpeed = snapshot.Speed;
             entity.SnapshotMemoryFragments = JsonSerializer.Serialize(snapshot.MemoryFragments);
             entity.SnapshotActivePalaceLaws = JsonSerializer.Serialize(
-                snapshot.ActivePalaceLaws.Select(l => new { l.LawId.Value, l.Key, l.Name, l.Version, Domains = l.Domains.Select(d => d.ToString()) }));
+                snapshot.ActivePalaceLaws.Select(law => new SnapshotLawDto(
+                    law.LawId.Value.ToString(),
+                    law.Key, law.Name, law.Version,
+                    law.Domains.Select(domain => domain.ToString()).ToArray(),
+                    law.DisplayName, law.Description, law.Duration, law.AppliedAtUtc,
+                    law.ExpiresAtRoomId, law.ConsumedAtUtc, law.Rarity, law.Polarity,
+                    law.IsMajeure, law.RoomKey, law.IsCumulExempt)));
             entity.SnapshotRunItemIds = snapshot.RunItemIds is not null
                 ? JsonSerializer.Serialize(snapshot.RunItemIds)
                 : null;
@@ -713,7 +719,10 @@ public static class RunPersistenceMapper
             l.Key,
             l.Name,
             l.Version,
-            l.Domains.Select(d => Enum.Parse<PalaceLawDomain>(d.Trim())).ToArray()
+            l.Domains.Select(d => Enum.Parse<PalaceLawDomain>(d.Trim())).ToArray(),
+            l.DisplayName, l.Description, l.Duration, l.AppliedAtUtc,
+            l.ExpiresAtRoomId, l.ConsumedAtUtc, l.Rarity ?? "Commun", l.Polarity ?? "Neutre",
+            l.IsMajeure, l.RoomKey, l.IsCumulExempt
         )).ToArray();
     }
 
@@ -1116,7 +1125,18 @@ public static class RunPersistenceMapper
         string Key,
         string Name,
         string Version,
-        string[] Domains);
+        string[] Domains,
+        string? DisplayName = null,
+        string? Description = null,
+        string? Duration = null,
+        DateTime? AppliedAtUtc = null,
+        Guid? ExpiresAtRoomId = null,
+        DateTime? ConsumedAtUtc = null,
+        string? Rarity = null,
+        string? Polarity = null,
+        bool IsMajeure = false,
+        string? RoomKey = null,
+        bool IsCumulExempt = false);
 
     private static (RunStatus Status, RunOutcome? Outcome) NormalizeLifecycle(
         string persistedStatus,

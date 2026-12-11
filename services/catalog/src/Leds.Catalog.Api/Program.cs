@@ -47,7 +47,10 @@ using (var scope = app.Services.CreateScope())
 
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
     if (runsEnabled)
+    {
+        await CatalogCampaignLawsBootstrap.ApplyAsync(dbContext);
         await integrityValidator.ValidateAsync(hallCombatLoop: hallCombatLoop);
+    }
     else
     {
         await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(dbContext);

@@ -6,6 +6,7 @@ using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Domain.Selection;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Moq;
 
@@ -178,6 +179,68 @@ public sealed class AmbientPalaceLawPromulgatorTests
 
         run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == "law-a");
         run.LastPromulgationFloorIndex.Should().Be(run.FloorIndex);
+    }
+
+    [Theory]
+    [InlineData(RunMode.DeveloperSandbox)]
+    [InlineData(RunMode.DeveloperCombatTraining)]
+    public async Task CampaignLawsAreNotDrawnInDeveloperModes(RunMode mode)
+    {
+        var run = TestGameEngineFactory.CreateRun(mode: mode);
+        var gateway = CreateGateway(CreateLaw("law.duel"));
+        var sut = new AmbientPalaceLawPromulgator(gateway.Object, new DeterministicWeightedSelector());
+
+        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+
+        run.ActivePalaceLaws.Should().BeEmpty();
+        gateway.Verify(g => g.ListActivePalaceLawDefinitionsAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void RoomLawExpiresAtTheExitAndCanBeAppliedAgain()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var duel = PalaceLaw.Create("law.duel", "Loi du Duel", "1", [PalaceLawDomain.Combat],
+            [PalaceLawEffect.Create(RunModifierType.DuelDamageAsymmetry, 1, RunModifierDuration.UntilRoomEnds)]);
+        var lasting = PalaceLaw.Create("law.lasting", "Loi durable", "1", [PalaceLawDomain.Combat],
+            [PalaceLawEffect.Create(RunModifierType.DefenseBonus, 1, RunModifierDuration.UntilRunEnds)]);
+        AdvanceRooms(run, 2);
+        var originalRoom = run.CurrentRoom.Id.Value;
+        run.PromulgateLaw(duel).Should().BeTrue();
+        run.PromulgateLaw(lasting).Should().BeTrue();
+
+        run.ActivePalaceLaws.Single(law => law.Key == duel.Key).ExpiresAtRoomId.Should().Be(originalRoom);
+
+        AdvanceToNextRoom(run);
+
+        run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == lasting.Key);
+        run.GetActiveModifiers(RunModifierType.DuelDamageAsymmetry).Should().BeEmpty();
+        run.GetActiveModifiers(RunModifierType.DefenseBonus).Should().ContainSingle();
+
+        run.PromulgateLaw(duel).Should().BeTrue();
+        run.GetActiveModifiers(RunModifierType.DuelDamageAsymmetry).Should()
+            .ContainSingle(modifier => modifier.ExpiresAtRoomId == run.CurrentRoom.Id.Value);
+    }
+
+    [Fact]
+    public void RewindingAPersistedRoomKeepsItsEntryLawAndMechanicalModifier()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var duel = PalaceLaw.Create("law.duel", "Loi du Duel", "1", [PalaceLawDomain.Combat],
+            [PalaceLawEffect.Create(RunModifierType.DuelDamageAsymmetry, 1, RunModifierDuration.UntilRoomEnds)],
+            description: "Puissance des techniques monocibles augmentée.");
+        run.PromulgateLaw(duel);
+        run.CaptureRoomEntryState();
+
+        run = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        run.ExitMidRoom(DateTimeOffset.UtcNow);
+        run.Resume();
+
+        var law = run.ActivePalaceLaws.Should().ContainSingle().Subject;
+        law.Key.Should().Be(duel.Key);
+        law.Description.Should().Be(duel.Description);
+        law.ExpiresAtRoomId.Should().Be(run.CurrentRoom.Id.Value);
+        run.GetActiveModifiers(RunModifierType.DuelDamageAsymmetry).Should().ContainSingle();
     }
 
     private static void AdvanceRooms(Run run, int count)

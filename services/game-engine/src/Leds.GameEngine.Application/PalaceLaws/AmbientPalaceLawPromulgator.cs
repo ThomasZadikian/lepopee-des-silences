@@ -52,6 +52,12 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
         Room nextRoom,
         CancellationToken cancellationToken = default)
     {
+        // A controlled workshop encounter must not inherit random campaign rules.
+        if (run.Mode != RunMode.Normal)
+        {
+            return;
+        }
+
         var isGuaranteed = run.LastPromulgationFloorIndex != run.FloorIndex;
 
         if (!isGuaranteed && !RolledForRandomPromulgation(run, nextRoom.Id.Value))

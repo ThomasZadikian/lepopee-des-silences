@@ -1091,6 +1091,7 @@ public sealed class Run
         // done before the floor-end sweep below so a resumed UntilFloorEnds modifier can
         // still be correctly consumed if this same transition also crosses a floor boundary.
         ResumeSuspendedSevereLawModifiers();
+        ExpireRoomLawEffects(CurrentRoomId.Value);
 
         // Run sans fin : aucune profondeur maximale. Reaching authored content never changes
         // the Run lifecycle; only an explicit terminal outcome resolves it.
@@ -2139,6 +2140,25 @@ public sealed class Run
         return amount;
     }
 
+    /// <summary>Records the entry state after the campaign has promulgated the room’s law.</summary>
+    public void CaptureRoomEntryState()
+    {
+        EnsureActive();
+        _roomSnapshot = CreateSnapshot();
+    }
+
+    private void ExpireRoomLawEffects(Guid roomId)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var modifier in _runModifiers.Where(modifier =>
+            modifier.SourceType == "PalaceLaw" && modifier.ExpiresAtRoomId == roomId && !modifier.IsConsumed))
+        {
+            modifier.Consume(now);
+        }
+
+        _activePalaceLaws.RemoveAll(law => law.ExpiresAtRoomId == roomId);
+    }
+
     private RunSnapshot CreateSnapshot() => new(
         CurrentHp,
         Attack,
@@ -2280,7 +2300,7 @@ public sealed class Run
             PickForgottenSkill();
         }
 
-        _activePalaceLaws.Add(ActivePalaceLaw.From(law));
+        _activePalaceLaws.Add(ActivePalaceLaw.From(law, CurrentRoomId.Value));
 
         // Apply each mechanical effect of the law as a RunModifier.
         foreach (var effect in law.Effects)

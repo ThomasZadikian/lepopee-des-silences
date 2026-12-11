@@ -60,3 +60,13 @@ n’intervient plus dans la composition, la puissance des ennemis, leur IA,
 les récompenses ni les monnaies de combat. Le survol conserve l’aperçu du
 chemin et des suites immédiates ; la Lanterne du seuil et son ancien aperçu
 de difficulté ne sont plus proposés.
+
+
+## Lois ambiantes d’une traversée
+
+- En traversée normale, le moteur tire une loi à l’entrée du premier Hall et à la première salle de chaque étage (dix salles par étage), dès qu’une définition éligible est disponible. Les autres entrées ont 20 % de chance de déclencher un tirage. Le tirage n’est pas déclenché par un nœud, un combat ou un rechargement. L’Île des développeurs et l’atelier ne reçoivent pas de loi aléatoire.
+- Le Catalog publie pour toutes les salles normales un premier groupe de quatre lois de combat : **Duel** (puissance monocible/tout un camp), **Curée** (dégâts des techniques sur les cibles déjà sous 25 % des PV), **Écriture** (+2 tours aux dégâts sur la durée à durée limitée des techniques) et **Sablier renversé** (vitesses de départ inversées). Leur effet concerne les deux camps. Ces lois ne fixent aucun climat.
+- Une loi de ce groupe agit dans tous les combats de la salle et expire à la sortie, avec son effet et son affichage. Un même nom peut revenir lors d’un nouveau tirage. La règle est conservée à la reprise de la salle. L’annonce et sa relecture sont décrites dans la [SFD Interface](050-interface.md).
+- Les lois retirées ne sont pas republiées. Ce premier groupe n’active ni le reste du catalogue historique, ni les lois liées à des salles précises.
+
+Références : [publication Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogCampaignLawsBootstrap.cs), [tirage en traversée](../../services/game-engine/src/Leds.GameEngine.Application/PalaceLaws/AmbientPalaceLawPromulgator.cs).

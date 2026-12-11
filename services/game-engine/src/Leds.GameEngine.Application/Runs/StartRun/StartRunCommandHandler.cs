@@ -393,6 +393,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         if (hallForgeReserve is not null)
             run.AddRunItem(hallForgeReserve, forgeReserveOrigin);
 
+        run.CaptureRoomEntryState();
         await _runRepository.AddAsync(run, cancellationToken);
 
         return new StartRunResponse(RunDto.FromDomain(run));

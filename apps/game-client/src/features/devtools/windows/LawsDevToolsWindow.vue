@@ -47,7 +47,7 @@ function previewArrival() {
   const law = selectedLaw.value;
   previewLaw.value = law
     ? { key: law.key, displayName: law.name, description: law.description }
-    : { key: 'preview', displayName: 'Loi du Duel', description: '+20 % de dégâts en monocible ; −20 % pour les attaques de zone, pour les deux camps.' };
+    : { key: 'preview', displayName: 'Loi du Duel', description: 'Pour les deux camps : les techniques de dégâts gagnent 20 % de puissance en monocible et en perdent 20 % si elles visent tout un camp. L’attaque de base est inchangée.' };
 }
 
 const searchInputId = useId();

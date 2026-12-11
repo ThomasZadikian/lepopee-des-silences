@@ -63,6 +63,7 @@ export type ActivePalaceLawDto = {
   rarity: string;
   polarity: string;
   domains: string[];
+  duration?: string | null;
 };
 
 export type PalacePublicIndicatorDto = {

@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 
 defineProps<{
-  laws: ReadonlyArray<{ key: string; displayName: string; description: string }>;
+  laws: ReadonlyArray<{ key: string; displayName: string; description: string; duration?: string | null }>;
   roomName: string;
   motion?: boolean;
   preview?: boolean;
@@ -40,6 +40,7 @@ onBeforeUnmount(() => {
         <section v-for="law in laws" :key="law.key" class="law-arrival__effect">
           <h3>{{ law.displayName || law.key }}</h3>
           <p v-if="law.description">{{ law.description }}</p>
+          <p v-if="law.duration === 'UntilRoomEnds'" class="law-arrival__duration">Dure jusqu’à la sortie de cette salle.</p>
         </section>
         <footer>
           <small v-if="!preview">À retrouver dans Carnet → Lois</small>
@@ -81,6 +82,7 @@ onBeforeUnmount(() => {
 .law-arrival__effect { padding:.65rem 0 0; border-top:1px solid #f4d09742; overflow-wrap:anywhere; }
 .law-arrival__effect h3 { font:600 clamp(1.08rem,2vw,1.45rem)/1.2 Georgia,serif; color:var(--law-gold); }
 .law-arrival__effect p { color:#f3e7d4; font:400 .94rem/1.5 system-ui; margin-top:.4rem; white-space:pre-line; }
+.law-arrival__effect .law-arrival__duration { color:var(--law-gold); font-size:.78rem; }
 .law-arrival footer { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:.4rem; }
 .law-arrival small { color:#ddd1bc; font:400 .75rem system-ui; }
 .law-arrival button {

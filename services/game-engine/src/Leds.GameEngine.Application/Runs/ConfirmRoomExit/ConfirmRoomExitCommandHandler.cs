@@ -93,6 +93,7 @@ public sealed class ConfirmRoomExitCommandHandler
                     new RunItemOrigin(RunItemOriginKind.Exploration, hall.DisplayName));
         }
 
+        run.CaptureRoomEntryState();
         await _runRepository.UpdateAsync(run, cancellationToken);
 
         return new ConfirmRoomExitResponse(RunDto.FromDomain(run));

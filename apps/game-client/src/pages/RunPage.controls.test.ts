@@ -96,7 +96,8 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal');
     const store = useRunStore();
     const law = {
-      key: 'law.duel', displayName: 'Loi du Duel', description: '+20 % en monocible ; −20 % en zone.',
+      key: 'law.duel', displayName: 'Loi du Duel', description: '+20 % de puissance en monocible ; −20 % pour tout un camp.',
+      duration: 'UntilRoomEnds',
       rarity: 'Rare', polarity: 'DoubleTranchant', domains: ['Combat'], version: '1',
     };
     const arrival = (roomId: string, laws = [law]) => {
@@ -110,6 +111,7 @@ describe('RunPage session and test controls', () => {
       await flushPromises();
       expect(view.get('.law-arrival').text()).toContain(law.description);
       expect(view.get('.law-arrival').text()).toContain('Loi du Duel');
+      expect(view.get('.law-arrival').text()).toContain('Dure jusqu’à la sortie de cette salle.');
       await view.get('.law-arrival').trigger('cancel');
       expect(view.find('.law-arrival').exists()).toBe(false);
       arrival('law-controls-room-2');
