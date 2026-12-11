@@ -47,7 +47,8 @@ public sealed partial class TacticalCombat : ICombatContext
         bool canFlee = false,
         RiskTier riskTier = RiskTier.Calme,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool turnOrderReversed = false)
     {
         Id = id;
         RunId = runId;
@@ -73,6 +74,7 @@ public sealed partial class TacticalCombat : ICombatContext
                 pair => pair.Value.ToHashSet(StringComparer.OrdinalIgnoreCase));
         Status = CombatStatus.Active;
         RoundNumber = 1;
+        TurnOrderReversed = turnOrderReversed;
 
         RebuildInitiativeOrder();
     }
@@ -99,6 +101,8 @@ public sealed partial class TacticalCombat : ICombatContext
     /// <summary>
     /// L'ordre d'action du round, du plus rapide au plus lent, affiché par le client.
     /// </summary>
+    public bool TurnOrderReversed { get; }
+
     public IReadOnlyList<Guid> InitiativeOrder => _initiativeOrder.AsReadOnly();
     public IReadOnlySet<string> UsedOnceSkillKeys => _usedOnceSkillKeys;
 
@@ -199,16 +203,18 @@ public sealed partial class TacticalCombat : ICombatContext
     //  Déroulé 
 
     /// <summary>
-    /// Recalcule l'ordre d'initiative : Vitesse effective décroissante, égalités tranchées par
+    /// Recalcule l'ordre d'initiative : Vitesse effective décroissante (croissante sous
+    /// Sablier renversé), égalités tranchées par
     /// nom pour que l'ordre reste déterministe d'une exécution à l'autre. Les combattants à
     /// terre en sortent.
     /// </summary>
     public void RebuildInitiativeOrder()
     {
-        _initiativeOrder = AllCombatants
-            .Where(c => !c.IsDefeated)
-            .OrderByDescending(c => c.EffectiveSpeed)
-            .ThenBy(c => c.DisplayName, StringComparer.Ordinal)
+        var living = AllCombatants.Where(combatant => !combatant.IsDefeated);
+        var ordered = TurnOrderReversed
+            ? living.OrderBy(combatant => combatant.EffectiveSpeed)
+            : living.OrderByDescending(combatant => combatant.EffectiveSpeed);
+        _initiativeOrder = ordered.ThenBy(c => c.DisplayName, StringComparer.Ordinal)
             .ThenBy(c => c.Id.Value)
             .Select(c => c.Id.Value)
             .ToList();
@@ -874,7 +880,8 @@ public sealed partial class TacticalCombat : ICombatContext
         bool allySupportGranted = false,
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
         IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null,
-        bool talentTechniquesOnly = false)
+        bool talentTechniquesOnly = false,
+        bool turnOrderReversed = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -907,7 +914,8 @@ public sealed partial class TacticalCombat : ICombatContext
             canFlee: canFlee,
             riskTier: riskTier,
             equippedItemKeys: equippedItemKeys,
-            emotionalAffinityMatrix: emotionalAffinityMatrix)
+            emotionalAffinityMatrix: emotionalAffinityMatrix,
+            turnOrderReversed: turnOrderReversed)
         {
             HitCounterDoubleDamageEnabled = hitCounterDoubleDamageEnabled,
             FirstHitCriticalEnabled = firstHitCriticalEnabled,
@@ -1013,7 +1021,8 @@ public sealed partial class TacticalCombat : ICombatContext
         Guid? counterGuardProtectorId = null,
         Guid? counterGuardProtectedId = null,
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
-        IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null)
+        IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null,
+        bool turnOrderReversed = false)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -1027,7 +1036,8 @@ public sealed partial class TacticalCombat : ICombatContext
             canFlee,
             riskTier,
             equippedItemKeys,
-            emotionalAffinityMatrix)
+            emotionalAffinityMatrix,
+            turnOrderReversed)
         {
             Status = status,
             RoundNumber = roundNumber,

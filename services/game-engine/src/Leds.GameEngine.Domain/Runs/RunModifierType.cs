@@ -22,6 +22,7 @@ public enum RunModifierType
     // Ajoutés en fin de liste uniquement : les valeurs sont sérialisées par nom (voir
     // RunModifierEntity.Type), mais on évite quand même de réordonner par prudence.
     TurnOrderLock = 16,
+    /// <summary>Sablier renversé: ascending effective speed, with no speed stat change.</summary>
     TurnOrderReverse = 17,
 
     /// <summary>"Loi de la Curée" (law.curee) — +15% damage taken while below 25% max
@@ -50,7 +51,7 @@ public enum RunModifierType
     /// <summary>"Loi de la Destinée" (law.destinee) — every combatant, both sides, receives
     /// the exact "Une destinée cruelle" bundle (canon.skill.destinee-cruelle) for the room:
     /// +20% Attack/Defense/Speed/Focus and a 10%-max-HP DoT with no end.
-    /// Applied once at CombatFactory time (like TurnOrderReverse) — no Combat-level flag
+    /// Applied once at CombatFactory time — no Combat-level flag
     /// needed since nothing has to be checked live during the fight.</summary>
     CruelDestinyForEveryone = 26,
 

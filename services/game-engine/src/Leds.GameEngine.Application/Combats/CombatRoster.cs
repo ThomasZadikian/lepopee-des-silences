@@ -24,4 +24,5 @@ public sealed record CombatRoster(
     bool ThirdCupHealCorruptionEnabled,
     bool PresentationsEnabled,
     bool MiroirEnabled,
-    string? ForgottenSkillKey);
+    string? ForgottenSkillKey,
+    bool TurnOrderReversed = false);

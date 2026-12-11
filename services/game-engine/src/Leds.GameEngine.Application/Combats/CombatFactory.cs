@@ -425,10 +425,7 @@ public sealed class CombatFactory : ICombatFactory
             })
             .ToArray();
 
-        if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed))
-        {
-            ApplyTurnOrderReversal(allies.Concat(enemies));
-        }
+        var turnOrderReversed = activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed);
 
         if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed))
         {
@@ -467,44 +464,8 @@ public sealed class CombatFactory : ICombatFactory
             thirdCupHealCorruptionEnabled,
             false,
             miroirEnabled,
-            null);
-    }
-
-    /// <summary>
-    /// "Loi du Sablier Renversé" (law.sablier, Durée: Salle) — "les combattants les plus
-    /// lents agissent en premier, les plus rapides en dernier."
-    /// Mirrors every combatant's base Speed around the roster's [min, max] range via a
-    /// flat Speed StatModifier, producing a genuinely reversed initiative order. Re-derived
-    /// fresh for every combat in the room for as long as the law's RunModifier
-    /// (UntilRoomEnds) stays unconsumed — same pattern as RoomClimate/AttackTypeOverride.
-    /// </summary>
-    private static void ApplyTurnOrderReversal(IEnumerable<Combatant> combatants)
-    {
-        var roster = combatants.ToArray();
-        if (roster.Length == 0)
-            return;
-
-        var minSpeed = roster.Min(c => c.BaseStatSnapshot.Speed);
-        var maxSpeed = roster.Max(c => c.BaseStatSnapshot.Speed);
-
-        foreach (var combatant in roster)
-        {
-            var invertedSpeed = minSpeed + maxSpeed - combatant.BaseStatSnapshot.Speed;
-            var delta = invertedSpeed - combatant.BaseStatSnapshot.Speed;
-
-            if (delta == 0)
-                continue;
-
-            combatant.ApplyStatusEffect(CombatStatusEffect.Create(
-                key: "law-sablier-renverse:speed",
-                displayName: "Sablier renversé",
-                kind: StatusEffectKind.StatModifier,
-                currentTick: 0,
-                durationTicks: 0,
-                magnitude: delta,
-                stat: CombatStat.Speed,
-                isPermanent: true));
-        }
+            null,
+            turnOrderReversed);
     }
 
     /// <summary>

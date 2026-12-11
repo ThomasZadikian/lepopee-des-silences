@@ -516,6 +516,10 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("turn_number");
 
+                    b.Property<bool>("TurnOrderReversed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("turn_order_reversed");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");

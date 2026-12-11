@@ -33,15 +33,10 @@ public sealed class CombatFactoryDeepBranchCoverageTests
     [Fact]
     public void InitiativeLawHelpers_ShouldHandleEmptyUniformAndMixedRosters()
     {
-        Invoke("ApplyTurnOrderReversal", (object)Array.Empty<Combatant>());
         Invoke("ApplyStrictInitiativeOrder", (object)Array.Empty<Combatant>());
         Invoke("ApplyCruelDestinyToEveryone", (object)Array.Empty<Combatant>());
         var uniform = new[] { CombatantWithSpeed("a", 10), CombatantWithSpeed("b", 10) };
-        Invoke("ApplyTurnOrderReversal", (object)uniform);
         Invoke("ApplyStrictInitiativeOrder", (object)uniform);
-        var reversed = new[] { CombatantWithSpeed("slow", 5), CombatantWithSpeed("middle", 10), CombatantWithSpeed("fast", 15) };
-        Invoke("ApplyTurnOrderReversal", (object)reversed);
-        reversed[0].EffectiveSpeed.Should().BeGreaterThan(reversed[2].EffectiveSpeed);
         var flattened = new[] { CombatantWithSpeed("slow-flat", 5), CombatantWithSpeed("middle-flat", 10), CombatantWithSpeed("fast-flat", 15) };
         Invoke("ApplyStrictInitiativeOrder", (object)flattened);
         flattened.Select(c => c.EffectiveSpeed).Distinct().Should().ContainSingle();

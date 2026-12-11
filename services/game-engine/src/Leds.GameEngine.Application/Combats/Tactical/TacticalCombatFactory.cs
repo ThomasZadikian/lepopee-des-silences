@@ -100,7 +100,8 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             Events.HallAllySupport.Granted(run),
             counterGuardTalents: porteurTalents,
             heroKits: heroKits,
-            talentTechniquesOnly: true);
+            talentTechniquesOnly: true,
+            turnOrderReversed: roster.TurnOrderReversed);
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

@@ -98,6 +98,7 @@ public static class TacticalCombatPersistenceMapper
             LowHpDamageAmplificationEnabled = combat.LowHpDamageAmplificationEnabled,
             DotDurationExtensionTicks = combat.DotDurationExtensionTicks,
             DuelDamageAsymmetryEnabled = combat.DuelDamageAsymmetryEnabled,
+            TurnOrderReversed = combat.TurnOrderReversed,
             DotMagnitudeBonus = combat.DotMagnitudeBonus,
             HealingBlocked = combat.HealingBlocked,
             PostDeathBasicAttackOnlyEnabled = combat.PostDeathBasicAttackOnlyEnabled,
@@ -245,7 +246,8 @@ public static class TacticalCombatPersistenceMapper
             counterGuardProtectorId: ParseCounterGuardId(storedKeys, CounterGuardWardPrefix),
             counterGuardProtectedId: ParseCounterGuardId(storedKeys, CounterGuardFocusPrefix),
             counterGuardTalents: ParseCounterGuardTalents(storedKeys),
-            counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys));
+            counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys),
+            turnOrderReversed: entity.TurnOrderReversed);
     }
 
     private static CounterGuardTalents ParseCounterGuardTalents(IReadOnlyCollection<string> keys)

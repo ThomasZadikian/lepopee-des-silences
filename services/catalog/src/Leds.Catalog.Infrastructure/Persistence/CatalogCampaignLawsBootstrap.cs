@@ -7,6 +7,8 @@ namespace Leds.Catalog.Infrastructure.Persistence;
 public static class CatalogCampaignLawsBootstrap
 {
     private const string Version = "campaign-laws-1";
+    private const string SablierVersion = "campaign-laws-2";
+    private const string SablierKey = "law.sablier";
     private const string Duration = "UntilRoomEnds";
 
     private sealed record Law(string Key, string Name, string Description, string Effect, int Value = 1);
@@ -22,8 +24,8 @@ public static class CatalogCampaignLawsBootstrap
         new("law.ecriture", "Loi de l’Écriture",
             "Pour les deux camps : les dégâts sur la durée à durée limitée appliqués par les techniques durent deux tours de plus.",
             "EnableDotDurationExtension", 2),
-        new("law.sablier", "Loi du Sablier renversé",
-            "Au début de chaque combat, les vitesses de départ des deux camps sont inversées : les plus lents jouent en premier.",
+        new(SablierKey, "Loi du Sablier renversé",
+            "À chaque round, les combattants les plus lents jouent en premier, dans les deux camps. La loi ne modifie pas leur Vitesse.",
             "EnableTurnOrderReverse"),
     ];
 
@@ -31,10 +33,22 @@ public static class CatalogCampaignLawsBootstrap
     {
         var keys = Laws.Select(law => law.Key).ToArray();
         var existing = await context.PalaceLawDefinitions.Where(law => keys.Contains(law.Key))
-            .Select(law => law.Key).ToListAsync(ct);
+            .ToDictionaryAsync(law => law.Key, ct);
         var now = DateTime.UtcNow;
-        foreach (var law in Laws.Where(law => !existing.Contains(law.Key)))
+        foreach (var law in Laws)
         {
+            var version = law.Key == SablierKey ? SablierVersion : Version;
+            if (existing.TryGetValue(law.Key, out var stored))
+            {
+                if (law.Key == SablierKey && stored.Version == Version)
+                {
+                    stored.Description = law.Description;
+                    stored.Version = version;
+                    stored.UpdatedAtUtc = now;
+                }
+                continue;
+            }
+
             var effects = new EffectSetEntity
             {
                 Id = Guid.NewGuid(), Key = $"{law.Key}.campaign-effects", DisplayName = law.Name,
@@ -52,7 +66,7 @@ public static class CatalogCampaignLawsBootstrap
             context.PalaceLawDefinitions.Add(new PalaceLawDefinitionEntity
             {
                 Id = Guid.NewGuid(), Key = law.Key, Name = law.Name, DisplayName = law.Name,
-                Description = law.Description, Version = Version, Status = "Active",
+                Description = law.Description, Version = version, Status = "Active",
                 Visibility = "Visible", Scope = "Room", Duration = Duration,
                 ImpactDomainsJson = """["Combat"]""", Polarity = "DoubleTranchant",
                 EffectSet = effects, CreatedAtUtc = now, UpdatedAtUtc = now,
