@@ -32,6 +32,7 @@ import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
+import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { runApi } from '../features/runs/api/runApi';
@@ -44,6 +45,12 @@ const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(true);
+const roomPassage = ref<'pending' | 'playing' | null>(null);
+const motionForPassage = () => graphMotion.value
+  && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+watch(graphMotion, (enabled) => {
+  if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
+});
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
   hallEncounterPreviews.value = undefined;
@@ -195,6 +202,27 @@ function openChapter(chapter: Chapter) {
 }
 function closeBook() { bookChapter.value = null; }
 
+async function handleRoomExit(nodeId: string) {
+  const from = runStore.currentRun;
+  if (!from || roomPassage.value || runStore.isConfirmingRoomExit) return;
+  const routeId = route.params.runId;
+  const animate = motionForPassage();
+  closeBook();
+  // Defer the destination's arrival card until the confirmed passage has finished.
+  roomPassage.value = 'pending';
+  try {
+    await runStore.confirmRoomExit(nodeId);
+    const to = runStore.currentRun;
+    if (animate && motionForPassage() && route.params.runId === routeId && !runStore.error
+      && to?.id === from.id && to.status === 'Active' && to.currentRoom.id !== from.currentRoom.id
+      && runStore.gameplayPhase === 'Map') {
+      roomPassage.value = 'playing';
+    }
+  } finally {
+    if (roomPassage.value === 'pending') roomPassage.value = null;
+  }
+}
+
 // ── Node resolution overlay ─────────────────────────────────────────────────
 // Present (NPC), Marchand, Loi, Malédiction, Repos, Objet, Souvenir no longer replace the
 // map — it stays mounted underneath, darkened and blocked, while the resolution appears as
@@ -277,14 +305,14 @@ let lastLawEntry: (LawEntry & { runId: string }) | undefined;
 
 watch(() => [
   runStore.currentRun?.id, runStore.currentRun?.currentRoom.id,
-  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id,
-] as const, ([runId, roomId, phase, loading, confirming, pickup]) => {
+  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value,
+] as const, ([runId, roomId, phase, loading, confirming, pickup, passage]) => {
   const run = runStore.currentRun;
   if (!runId || !roomId || !run || phase !== 'Map') {
     roomArrival.value = null;
     return;
   }
-  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup) return;
+  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup || passage) return;
   const key = `leds.laws-at-entry.${runId}`;
   let previous: LawEntry | undefined = lastLawEntry?.runId === runId ? lastLawEntry : undefined;
   if (!previous) {
@@ -340,7 +368,10 @@ onMounted(() => {
   void loadRunFromRoute();
   void loadDevToolsAccess();
 });
-watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
+watch(() => route.params.runId, async () => {
+  roomPassage.value = null;
+  await loadRunFromRoute();
+});
 </script>
 
 <template>
@@ -357,7 +388,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="!!merchantOffer" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
+        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
           <!-- Map canvas -->
           <div class="phase-map__canvas">
             <InfiniteWayRunBoard
@@ -366,12 +397,12 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
               @enter="runStore.enterNode"
-              @exit="runStore.confirmRoomExit"
+              @exit="handleRoomExit"
               @laws="openChapter('laws')"
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
@@ -396,8 +427,9 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </p>
           </Transition>
           <Teleport to="body">
-            <LawArrivalCard v-if="roomArrival" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
-            <GroundPickupDialog v-if="pendingGroundItem"
+            <RoomPassage v-if="roomPassage === 'playing'" @finish="roomPassage = null" />
+            <LawArrivalCard v-if="roomArrival && !roomPassage" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
+            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"
               @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />

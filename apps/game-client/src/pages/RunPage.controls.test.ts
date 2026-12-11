@@ -72,7 +72,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -91,6 +91,53 @@ describe('RunPage session and test controls', () => {
     vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', 'true');
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    try {
+      expect(view.find('.room-passage').exists()).toBe(false);
+      for (const [id, event] of [['cinema-next-hall', 'ended'], ['cinema-third-hall', 'cancel']]) {
+        exit.mockResolvedValueOnce({ run: {
+          ...store.currentRun!, currentRoom: { ...currentRoom, id, activeClimate: 'Rain' },
+        } } as Awaited<ReturnType<typeof runApi.confirmRoomExit>>);
+        await view.get('[data-test="room-exit"]').trigger('click');
+        await flushPromises();
+        expect(view.find('.room-passage video').exists()).toBe(true);
+        expect(view.find('.law-arrival').exists()).toBe(false);
+        await (event === 'ended' ? view.get('.room-passage video') : view.get('.room-passage')).trigger(event!);
+        expect(view.find('.room-passage').exists()).toBe(false);
+        expect(view.get('.law-arrival').text()).toContain('Météo du Palais');
+        await view.get('.law-arrival').trigger('cancel');
+      }
+      expect(exit).toHaveBeenCalledTimes(2);
+      expect(play).toHaveBeenCalledTimes(2);
+    } finally { view.unmount(); exit.mockRestore(); play.mockRestore(); pause.mockRestore(); }
+  });
+
+  it('does not play when the server rejects the exit or when animations are off', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    try {
+      exit.mockRejectedValueOnce(new Error('Sortie indisponible'));
+      await view.get('[data-test="room-exit"]').trigger('click');
+      await flushPromises();
+      expect(view.find('.room-passage').exists()).toBe(false);
+      expect(store.error).toBe('Sortie indisponible');
+      await view.get('[data-test="disable-motion"]').trigger('click');
+      exit.mockResolvedValueOnce({ run: {
+        ...store.currentRun!, currentRoom: { ...currentRoom, id: 'cinema-no-motion', activeClimate: 'Rain' },
+      } } as Awaited<ReturnType<typeof runApi.confirmRoomExit>>);
+      await view.get('[data-test="room-exit"]').trigger('click');
+      await flushPromises();
+      expect(view.find('.room-passage').exists()).toBe(false);
+      expect(view.find('.law-arrival').exists()).toBe(true);
+    } finally { view.unmount(); exit.mockRestore(); }
+  });
 
   it('announces new laws on arrival, not a carried law or a refresh of the same room', async () => {
     const view = mountRun('Normal');
