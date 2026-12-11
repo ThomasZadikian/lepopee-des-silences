@@ -150,6 +150,9 @@ public static class CatalogCampaignLawsBootstrap
             entity.RoomKey = law.RoomKey;
             entity.IsCumulExempt = law.RoomKey is not null;
             entity.ExclusionKeysJson = law.Excludes is null ? "[]" : JsonSerializer.Serialize(new[] { law.Excludes });
+            // A tracked law with a new, client-assigned effect-set ID does not imply
+            // an INSERT. Register the whole new set before linking the existing law.
+            context.EffectSets.Add(effects);
             entity.EffectSet = effects;
             entity.UpdatedAtUtc = now;
             if (stored is null) context.PalaceLawDefinitions.Add(entity);
