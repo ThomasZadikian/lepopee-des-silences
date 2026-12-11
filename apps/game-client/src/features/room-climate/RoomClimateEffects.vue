@@ -51,8 +51,11 @@ function particleStyle(index: number, seconds: number, spread: number): Particle
   <div v-if="profile" class="rce-root"
     :class="[`rce-root--${profile.modifier}`, { 'rce-root--still': !motion }]"
     :data-climate-effect="kind" :data-weather-layer="surface" aria-hidden="true">
-    <span v-if="kind === 'Heatwave'" class="rce-sun" />
-    <span v-if="kind === 'Heatwave'" class="rce-heat-shimmer" />
+    <template v-if="kind === 'Heatwave'">
+      <span class="rce-heat-beams" />
+      <span class="rce-heat-shimmer" />
+      <span class="rce-heat-reflection" />
+    </template>
     <span v-if="kind === 'Accalmie'" class="rce-light-rays" />
 
     <svg v-if="kind === 'Orage'" class="rce-storm-fork" viewBox="0 0 120 160" fill="none">
@@ -135,21 +138,39 @@ function particleStyle(index: number, seconds: number, spread: number): Particle
   animation-timing-function: cubic-bezier(.36,.03,.77,.53);
 }
 
-/* Heat: amber reflections and slow convection, rather than a global blur. */
-.rce-root--heatwave { --weather-light: radial-gradient(73% 80% at 87% 14%, #ffad5058, transparent 66%); }
-.rce-sun {
+/* Canicule is a shaft of sunlight breaking across the room, not a sun icon.
+   Only opacity and transforms move; there is no blur of the scene or the HUD. */
+.rce-root--heatwave {
+  --weather-light: linear-gradient(155deg, #ed9e3b36, #ffa94d15 41%, transparent 68%),
+    linear-gradient(0deg, #e87c2827, transparent 41%);
+}
+.rce-heat-beams {
   position: absolute;
-  inset: -18% -13% 13% 33%;
-  background: radial-gradient(ellipse at 68% 32%, #ffce8160, transparent 49%);
-  animation: rce-gentle-pulse 9s ease-in-out infinite;
+  inset: -8% -18% 0 -12%;
+  background:
+    linear-gradient(123deg, transparent 21%, #ffe6ae54 27%, #ffcd7a38 31%, transparent 37%),
+    linear-gradient(125deg, transparent 39%, #ffda8b40 44%, #ffc26f22 48%, transparent 53%),
+    linear-gradient(128deg, transparent 58%, #ffd99629 64%, transparent 71%);
+  mask-image: linear-gradient(180deg, #000 8%, #000b 57%, transparent 98%);
+  opacity: .73;
+  animation: rce-heat-light 10s ease-in-out infinite alternate;
 }
 .rce-heat-shimmer {
   position: absolute;
-  inset: 37% -9% -8%;
-  opacity: .35;
-  background: repeating-linear-gradient(3deg, transparent 0 27px, #ffcc6629 32px 38px, transparent 43px 67px);
-  mask-image: radial-gradient(66% 80% at 80% 75%, #000, transparent 85%);
-  animation: rce-heat-wave 7s ease-in-out infinite alternate;
+  inset: 44% -12% -10%;
+  background: repeating-linear-gradient(3deg, transparent 0 24px, #ffbf5036 30px, #ffe2a324 34px, transparent 45px 67px);
+  mask-image: radial-gradient(68% 71% at 51% 64%, #000, transparent 88%);
+  opacity: .46;
+  animation: rce-heat-wave 6s ease-in-out -.8s infinite alternate;
+}
+.rce-heat-reflection {
+  position: absolute;
+  inset: 55% -8% -10%;
+  background:
+    radial-gradient(ellipse at 42% 60%, #ffc56850, #ff9a3830 25%, transparent 58%),
+    radial-gradient(ellipse at 72% 45%, #ffd6933a, transparent 38%);
+  opacity: .54;
+  animation: rce-heat-reflection 8s ease-in-out -2.5s infinite alternate;
 }
 .rce-heat-mote, .rce-calm-mote {
   width: calc(4px * var(--scale));
@@ -162,6 +183,11 @@ function particleStyle(index: number, seconds: number, spread: number): Particle
   animation-direction: alternate;
 }
 .rce-root--heatwave { --mote: #ffce7abb; }
+.rce-heat-mote {
+  top: calc(44% + var(--y) * .5);
+  animation-name: rce-heat-rise;
+  animation-direction: normal;
+}
 .rce-root--accalmie {
   --weather-light: radial-gradient(62% 74% at 51% -3%, #fff8dc54, #eff4ce14 49%, transparent 76%);
   --mote: #fff6cfdb;
@@ -300,9 +326,23 @@ function particleStyle(index: number, seconds: number, spread: number): Particle
   from { transform: translate3d(-13%,7%,0) scale(.93); opacity: .43; }
   to { transform: translate3d(26%,-6%,0) scale(1.16); opacity: .83; }
 }
+@keyframes rce-heat-light {
+  from { transform: translate3d(-6%, -2%, 0) skewX(-5deg); opacity: .48; }
+  to { transform: translate3d(9%, 2%, 0) skewX(8deg); opacity: .94; }
+}
 @keyframes rce-heat-wave {
-  from { transform: translate3d(-4%,0,0) skewX(-5deg); opacity: .19; }
-  to { transform: translate3d(3%,-8%,0) skewX(6deg); opacity: .46; }
+  from { transform: translate3d(-5%, 6%, 0) skewX(-6deg); opacity: .28; }
+  to { transform: translate3d(6%, -11%, 0) skewX(7deg); opacity: .69; }
+}
+@keyframes rce-heat-reflection {
+  from { transform: translate3d(-9%, 1%, 0) scaleX(.9); opacity: .4; }
+  to { transform: translate3d(5%, -3%, 0) scaleX(1.09); opacity: .68; }
+}
+@keyframes rce-heat-rise {
+  0% { transform: translate3d(-11px, 9px, 0); opacity: 0; }
+  24% { opacity: .73; }
+  60% { transform: translate3d(9px, -38px, 0); opacity: .47; }
+  100% { transform: translate3d(24px, -88px, 0); opacity: 0; }
 }
 @keyframes rce-gentle-pulse {
   0%, 100% { opacity: .67; transform: scale(.97); }

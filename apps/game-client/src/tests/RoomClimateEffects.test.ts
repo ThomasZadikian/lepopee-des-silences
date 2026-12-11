@@ -19,15 +19,22 @@ describe('RoomClimateEffects', () => {
     expect(wrapper.findAll('.rce-rain-drop').length).toBe(42);
   });
 
-  it('renders heatwave atmosphere from DTO type', () => {
+  it.each(['exploration', 'combat'] as const)('renders the same heatwave atmosphere in %s, even without motion', async (surface) => {
     const wrapper = mount(RoomClimateEffects, {
-      props: { climate: { type: 'Heatwave', displayName: 'Canicule' } },
+      props: { climate: { type: 'Heatwave', displayName: 'Canicule' }, surface },
     });
 
-    expect(wrapper.find('[data-climate-effect="Heatwave"]').exists()).toBe(true);
-    expect(wrapper.find('.rce-root--heatwave').exists()).toBe(true);
-    expect(wrapper.find('.rce-sun').exists()).toBe(true);
-    expect(wrapper.find('.rce-heat-shimmer').exists()).toBe(true);
+    const heatwave = wrapper.get('[data-climate-effect="Heatwave"]');
+    expect(heatwave.attributes('data-weather-layer')).toBe(surface);
+    expect(heatwave.classes()).toContain('rce-root--heatwave');
+    expect(heatwave.classes()).not.toContain('rce-root--still');
+
+    await wrapper.setProps({ motion: false });
+    expect(heatwave.classes()).toContain('rce-root--still');
+    expect(heatwave.find('.rce-heat-beams').exists()).toBe(true);
+    expect(heatwave.find('.rce-heat-shimmer').exists()).toBe(true);
+    expect(heatwave.find('.rce-heat-reflection').exists()).toBe(true);
+    expect(heatwave.findAll('.rce-heat-mote')).toHaveLength(15);
   });
 
   it('renders grey and hail variants without exposing gameplay coefficients', () => {

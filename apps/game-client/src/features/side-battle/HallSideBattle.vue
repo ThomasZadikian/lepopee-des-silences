@@ -25,7 +25,7 @@ import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnch
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
-import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn, type Rect } from './menuPlacement';
+import { actionMenuAnchor, placeActionMenuDeck, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveBattle';
 import { targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
@@ -410,7 +410,8 @@ const frameLeaders = computed(() => {
   });
 });
 const actorPoint = computed(() => actor.value && points.value[actor.value.id]);
-const menuPositions = shallowRef<ReturnType<typeof placeActionMenu>[]>([]);
+type MenuPosition = ReturnType<typeof placeActionMenuDeck>[number];
+const menuPositions = shallowRef<MenuPosition[]>([]);
 let menuObserver: ResizeObserver | undefined;
 function positionMenu() {
   const root = dialog.value;
@@ -450,22 +451,11 @@ function positionMenu() {
   }
   const activeStatus = statusBox(active.id);
   const actorBox = actionMenuAnchor(sprite(point), activeStatus);
-  const rootPosition = placeActionMenu(actorBox, bounds,
-    { width: panel.offsetWidth, height: panel.offsetHeight }, obstacles, active.side === 'enemy', activeStatus);
-  const positions = [rootPosition];
-  function panelRect(position: ReturnType<typeof placeActionMenu>, element: HTMLElement): Rect {
-    return { left: position.left, top: position.top, right: position.left + element.offsetWidth,
-      bottom: position.top + element.offsetHeight };
-  }
-  const ancestors: [Rect, ...Rect[]] = [panelRect(rootPosition, panel)];
-  for (const child of [submenuBar.value, targetBar.value]) {
-    if (!child?.offsetWidth) continue;
-    const position = placeActionMenuBranch(ancestors, bounds,
-      { width: child.offsetWidth, height: child.offsetHeight }, [actorBox, ...obstacles]);
-    positions.push(position);
-    ancestors.push(panelRect(position, child));
-  }
-  menuPositions.value = positions;
+  const childSizes = [submenuBar.value, targetBar.value].flatMap(element => element?.offsetWidth
+    ? [{ width: element.offsetWidth, height: element.offsetHeight }] : []);
+  menuPositions.value = placeActionMenuDeck(actorBox, bounds,
+    [{ width: panel.offsetWidth, height: panel.offsetHeight }, ...childSizes],
+    obstacles, active.side === 'enemy', activeStatus);
 }
 function menuStyle(depth: number) {
   const pos = menuPositions.value[depth];
@@ -474,6 +464,7 @@ function menuStyle(depth: number) {
     '--menu-depth': depth,
     '--actor-x': `${point?.x ?? 50}%`, '--actor-y': `${point?.y ?? 42}%`,
     ...(pos && { left: `${pos.left}px`, top: `${pos.top}px`, '--link-y': `${pos.linkY}px` }),
+    ...(pos && 'linkX' in pos && { '--link-x': `${pos.linkX}px` }),
   };
 }
 watch([points, framePositions, liveKey, actionPage, actor], positionMenu, { flush: 'post' });
@@ -1028,8 +1019,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="entering" class="encounter-intro" :data-featured="featuredEntrance?.rarity">
+      <div v-if="featuredEntrance" class="encounter-rarity-warning" aria-hidden="true" />
       <div class="encounter-title" role="status" aria-live="polite">
-        <span>{{ featuredEntranceEnemy ? 'Présence remarquée' : 'Rencontre' }}</span>
+        <span>{{ featuredEntranceEnemy ? 'Présence détectée' : 'Rencontre' }}</span>
         <strong>{{ featuredEntranceEnemy ? danger(featuredEntranceEnemy)?.label : (sharedHall ? 'Le Hall retient son souffle' : (roomName || 'Mise en place du combat')) }}</strong>
       </div>
       <button type="button" class="skip-entrance" data-skip-entrance autofocus @click="skipEntrance">Passer l’intro</button>
@@ -1116,7 +1108,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-if="actor.side === 'ally' && actionPage !== 'general'" ref="submenuBar" class="turn-menu menu-branch carnet-paper"
-        :data-menu-level="actionPage" :style="menuStyle(1)"
+        :data-menu-level="actionPage" :data-menu-direction="menuPositions[1]?.align" :style="menuStyle(1)"
         :class="{ 'menu-ancestor': choiceOpen, 'menu-left': menuPositions[1]?.align === 'left' }">
         <h3 class="branch-heading">{{ actionPageTitle }}</h3>
         <div :inert="choiceOpen || undefined">
@@ -1134,7 +1126,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-if="actor.side === 'ally' && choiceOpen && selectedLive" ref="targetBar" class="turn-menu menu-branch carnet-paper"
-        data-menu-level="choice" :style="menuStyle(actionPage === 'general' ? 1 : 2)"
+        data-menu-level="choice" :data-menu-direction="menuPositions[actionPage === 'general' ? 1 : 2]?.align" :style="menuStyle(actionPage === 'general' ? 1 : 2)"
         :class="{ 'menu-left': menuPositions[actionPage === 'general' ? 1 : 2]?.align === 'left' }">
         <h3 class="branch-heading" :data-spell-register="chosenRegister?.code" :style="{ '--spell-tint': chosenRegister?.color }">
           <span v-if="chosenRegister" aria-hidden="true">{{ chosenRegister.glyph }}</span>
@@ -1365,12 +1357,15 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   transform:translate(-50%,-87%);
   background:radial-gradient(ellipse at 50% 88%,var(--halo),transparent 71%);
 }
-.encounter-intro[data-featured='epic'],.entrance-enemy[data-featured='epic'] { --intro-accent:#e0bbff }
-.encounter-intro[data-featured='legendary'],.entrance-enemy[data-featured='legendary'] { --intro-accent:#ffc47b }
-.entrance-halo[data-featured='epic'] { --halo:#b67dff9c }
-.entrance-halo[data-featured='legendary'] { --halo:#ffb65c9c }
-.side-battle:not(.still) .entrance-halo { animation:entrance-light 1.15s ease-out both }
-.side-battle:not(.still) .entrance-halo[data-featured] { animation:entrance-light 1.42s ease-in-out both }
+.side-battle [data-featured='uncommon'] { --intro-accent:#f4f6fb; --intro-tint:#dfe9ff }
+.side-battle [data-featured='rare'] { --intro-accent:#b9e3ff; --intro-tint:#57b9ff }
+.side-battle [data-featured='epic'] { --intro-accent:#e0bbff; --intro-tint:#b67dff }
+.side-battle [data-featured='legendary'] { --intro-accent:#ffc47b; --intro-tint:#ff9e4f }
+.entrance-halo[data-featured] { --halo:color-mix(in srgb,var(--intro-tint) 62%,transparent) }
+@media (prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) .entrance-halo { animation:entrance-light 1.15s ease-out both }
+  .side-battle:not(.still) .entrance-halo[data-featured] { animation:entrance-light 1.22s ease-in-out both }
+}
 @keyframes entrance-light {
   0% { opacity:.28 } 32% { opacity:.82 } 44% { opacity:.64 } 74%,100% { opacity:1 }
 }
@@ -1384,10 +1379,42 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .encounter-intro {
   position:absolute; inset:0; z-index:8; pointer-events:none; color:var(--intro-accent,#fadcaa);
 }
+.encounter-rarity-warning {
+  position:absolute; inset:0; pointer-events:none; opacity:.72;
+  background:
+    linear-gradient(90deg, color-mix(in srgb,var(--intro-tint) 22%,transparent),transparent 13% 87%,color-mix(in srgb,var(--intro-tint) 22%,transparent)),
+    linear-gradient(180deg,color-mix(in srgb,var(--intro-tint) 18%,transparent),transparent 17% 83%,color-mix(in srgb,var(--intro-tint) 15%,transparent));
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--intro-accent) 48%,transparent);
+}
+.encounter-rarity-warning::before {
+  content:""; position:absolute; inset:clamp(7px,1vw,16px);
+  border:1px solid color-mix(in srgb,var(--intro-accent) 32%,transparent);
+  clip-path:polygon(0 0,10% 0,10% 13%,90% 13%,90% 0,100% 0,100% 100%,90% 100%,90% 87%,10% 87%,10% 100%,0 100%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) .encounter-rarity-warning { animation:rarity-warning-pulse 1.24s ease-in-out both }
+}
+@keyframes rarity-warning-pulse {
+  0% { opacity:.22 }
+  27% { opacity:1 }
+  52% { opacity:.38 }
+  79% { opacity:.92 }
+  100% { opacity:.72 }
+}
 .encounter-title {
   position:absolute; top:clamp(75px,16vh,155px); left:50%; transform:translateX(-50%);
   display:grid; justify-items:center; gap:4px; width:max-content; max-width:88vw; text-align:center;
   text-shadow:0 2px 6px #000,0 1px 14px #000;
+}
+.encounter-intro[data-featured] .encounter-title {
+  isolation:isolate; padding:10px clamp(22px,6vw,84px) 13px;
+}
+.encounter-intro[data-featured] .encounter-title::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:
+    linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--intro-accent) 52%,transparent) 50%,transparent 96%) top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--intro-accent) 52%,transparent) 50%,transparent 96%) bottom/100% 1px no-repeat,
+    linear-gradient(90deg,transparent,#101127ef 26% 74%,transparent);
 }
 .encounter-title span { font:700 10px/1.2 system-ui; text-transform:uppercase; letter-spacing:.33em }
 .encounter-title strong { font:600 clamp(21px,3.8vw,42px)/1.08 Georgia,serif }
@@ -1524,6 +1551,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .branch-heading { margin:2px 6px 6px; font-size:14px; font-weight:850; line-height:1.2; overflow-wrap:anywhere; }
 .turn-menu.menu-branch .targets { margin-top:0; }
 .turn-menu.menu-left::before { left:auto; right:-9px }
+.turn-menu:is([data-menu-direction="above"],[data-menu-direction="below"])::before { left:var(--link-x,26px); width:1px; height:9px; top:-9px }
+.turn-menu[data-menu-direction="above"]::before { top:auto; bottom:-9px }
 .turn-menu.enemy-turn {
   --frame:var(--coral); --surface:#201a30f5; border-color:#af766f; border-top-color:var(--frame);
 }

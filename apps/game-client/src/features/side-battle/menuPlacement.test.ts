@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, reserveInitiativeColumn } from './menuPlacement';
+import { actionMenuAnchor, placeActionMenu, placeActionMenuBranch, placeActionMenuDeck, reserveInitiativeColumn } from './menuPlacement';
 
 const actor = { left: 320, right: 370, top: 355, bottom: 420 };
 const area = { left: 12, right: 980, top: 110, bottom: 670 };
@@ -83,6 +83,39 @@ describe('cascade de panneaux du combat', () => {
     const enemy = { left: 448, right: 980, top: 110, bottom: 670 };
     const position = placeActionMenuBranch([parent], area, size, [enemy]);
     expect(position).toMatchObject({ left: 51, top: 294, align: 'left' });
+  });
+
+  it('folds down next to Thomas rather than dropping the techniques to a remote column', () => {
+    const viewport = { left: 98, top: 100, right: 752, bottom: 688 };
+    const actions = { left: 143, right: 349, top: 172, bottom: 436 };
+    const friendlyFrames = [
+      { left: 388, right: 608, top: 92, bottom: 352 },
+      { left: 359, right: 510, top: 338, bottom: 475 },
+      { left: 610, right: 746, top: 464, bottom: 642 },
+    ];
+    const techniques = placeActionMenuBranch([actions], viewport, { width: 204, height: 106 }, friendlyFrames);
+    expect(techniques).toMatchObject({ left: actions.left, top: actions.bottom + 9, align: 'below' });
+    const pane = { left: techniques.left, right: techniques.left + 204, top: techniques.top, bottom: techniques.top + 106 };
+    const aiming = placeActionMenuBranch([actions, pane], viewport, { width: 204, height: 105 }, friendlyFrames);
+    expect(aiming).toMatchObject({ left: pane.right + 9, align: 'right' });
+    expect(aiming.top + 9).toBeLessThan(pane.bottom);
+  });
+
+  it('adjusts the whole deck slightly when the first two panels otherwise detach', () => {
+    const viewport = { left: 98, top: 98, right: 1108, bottom: 750 };
+    const thomas = { left: 335, right: 384, top: 177, bottom: 318 };
+    const sizes = [{ width: 150, height: 263 }, { width: 180, height: 117 }, { width: 180, height: 118 }] as const;
+    const obstacles = [
+      { left: 100, right: 320, top: 105, bottom: 515 },
+      { left: 545, right: 745, top: 100, bottom: 468 },
+      { left: 346, right: 521, top: 456, bottom: 649 },
+      { left: 815, right: 985, top: 550, bottom: 752 },
+    ];
+    const [closed] = placeActionMenuDeck(thomas, viewport, [sizes[0]], obstacles, false, thomas);
+    const [open, techniques, aiming] = placeActionMenuDeck(thomas, viewport, [...sizes], obstacles, false, thomas);
+    expect(open).toMatchObject({ left: closed.left, top: closed.top + 16 });
+    expect(techniques).toMatchObject({ left: open.left + sizes[0].width + 9, align: 'right' });
+    expect(aiming).toMatchObject({ left: techniques!.left, top: techniques!.top + sizes[1].height + 9, align: 'below' });
   });
 
   it('keeps panels on screen in short, narrow viewports without erasing the ancestor', () => {

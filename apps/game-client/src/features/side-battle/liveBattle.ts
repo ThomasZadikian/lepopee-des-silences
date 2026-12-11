@@ -665,7 +665,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         presenting.value = true;
         const motion = motionEnabled();
         entranceStartedAt.value = motion ? performance.now() : null;
-        const delay = wait(presentationDuration(motion, entranceHighlight(before.fighters) !== null));
+        const delay = wait(presentationDuration(motion, entranceHighlight(before.fighters)?.rarity));
         stopEntrance = cancelWait;
         await delay;
         if (cancelled) return;

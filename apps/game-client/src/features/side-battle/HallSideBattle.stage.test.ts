@@ -34,6 +34,7 @@ const enemy = (id: string, name: string) => ({
 
 function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
+  const presenting = ref(false);
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
   const talentStageCues = ref<TalentStageCue[]>([]);
@@ -45,7 +46,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   }[] } | null>(null);
   const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
-    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null),
+    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting,
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), enemyThreats, impactFeedback, poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
@@ -58,7 +59,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
+  return { view, battle, presenting, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
 }
 
 beforeEach(() => {
@@ -70,6 +71,42 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it.each([
+    ['Uncommon', 'uncommon', 'Non commun'],
+    ['Rare', 'rare', 'Rare'],
+    ['Epic', 'epic', 'Épique'],
+    ['Legendary', 'legendary', 'Légendaire'],
+  ])('announces %s once and presents a static screen warning with animations disabled', async (rarity, code, label) => {
+    const { view, battle, presenting } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
+      fighter.id === 'watcher' ? { ...fighter, rarity } : fighter) };
+    presenting.value = true;
+    await flushPromises();
+
+    const alert = view.get('.encounter-intro');
+    expect(alert.attributes('data-featured')).toBe(code);
+    expect(alert.get('[role="status"]').text()).toContain(label);
+    expect(alert.get('.encounter-rarity-warning').attributes('aria-hidden')).toBe('true');
+    expect(view.get('.side-battle').classes()).toContain('still');
+    expect(view.findAll('.entrance-enemy')).toHaveLength(3);
+    expect(view.findAll('.entrance-enemy[data-featured]')).toHaveLength(1);
+    expect(view.get('[data-entrance-enemy="watcher"]').attributes('data-featured')).toBe(code);
+
+    presenting.value = false;
+    await flushPromises();
+    expect(view.find('.encounter-rarity-warning').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('uses the ordinary introduction without a warning for common enemies', async () => {
+    const { view, presenting } = sceneFixture();
+    presenting.value = true;
+    await flushPromises();
+    expect(view.get('.encounter-intro [role="status"]').text()).toContain('Rencontre');
+    expect(view.find('.encounter-rarity-warning').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('shows the room weather inside the battle stage even with animations off', async () => {
     const { view } = sceneFixture();
     await view.setProps({ room: {
