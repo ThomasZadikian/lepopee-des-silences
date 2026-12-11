@@ -7,7 +7,7 @@
 ## Choisir un chemin
 
 - Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
-- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** nœuds, puis la porte **Retour au Hall**. À la dernière rangée, un nœud **Marchand** facultatif mène au même retour ; un chemin de combat reste disponible. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe et ne peut pas être remplacée par une visite chez le marchand. Objet, Repos, Souvenir et Présence ne sont pas réactivés par le Comptoir. Une carte déjà générée ne change pas ; le Comptoir apparaît à la prochaine instance du Hall.
+- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** nœuds, puis la porte **Retour au Hall**. Le **Marchand** est facultatif à deux moments : à l’entrée (un des six départs) et à la dernière rangée (accessible depuis chaque branche). Les deux visites sont indépendantes ; à l’entrée comme à la fin, on peut prendre un chemin de combat à la place. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe et ne peut pas être remplacée par une visite chez le marchand. Objet, Repos, Souvenir et Présence ne sont pas réactivés par le Comptoir. Une carte déjà générée ne change pas ; les deux Comptoirs apparaissent à la prochaine instance du Hall.
 - Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat.
 - La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
 - Les événements de nœud s’ouvrent au-dessus du plateau assombri ; le plateau reste visible mais les choix du prochain chemin ne doivent pas se superposer à une résolution active. Un combat bascule à l’écran de combat, une sortie change de salle.
@@ -41,8 +41,8 @@ La terrasse de l’Île est une salle hors canon réservée au parcours d’essa
 
 ## Vérification fonctionnelle
 
-1. Dans une campagne locale ouverte pour le test, compter six départs de type Combat et vérifier le survol sans activation.
-2. Résoudre cinq combats et leurs récompenses, confirmer **Retour au Hall**, puis comparer une deuxième instance : le bonus ennemi est +2 %, sans changement d’univers ni de run. Recharger et contrôler que le bonus ne change pas.
+1. Dans une campagne locale ouverte pour le test, compter cinq départs de type Combat et un départ de type Marchand et vérifier le survol sans activation.
+2. Vérifier qu’on peut visiter les deux Comptoirs ou faire cinq combats, confirmer **Retour au Hall**, puis comparer une deuxième instance : le bonus ennemi est +2 %, sans changement d’univers ni de run. Recharger et contrôler que le bonus ne change pas.
 3. Vérifier la lisibilité et la persistance des appliques dans la même instance, puis sa remise à l’état initial au passage de la porte.
 4. Dans l’Île, lancer les deux adversaires de la [SFD-100](100-adversaires-atelier-du-hall.md), contrôler les branches, le rang annoncé par le Sceau et l’action Attaque même sans sort choisi.
 

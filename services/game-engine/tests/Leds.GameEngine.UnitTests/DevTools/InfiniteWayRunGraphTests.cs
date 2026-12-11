@@ -62,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndAnOptionalMerchantWithoutLeakingOtherEvents(bool hasBoss)
+    public void HallHasSixLayersAndTwoOptionalMerchantsWithoutLeakingOtherEvents(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -93,8 +93,25 @@ public sealed class InfiniteWayRunGraphTests
             }
         }
 
-        var merchant = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Merchant);
-        Assert.Equal(4, merchant.Row);
+        var merchants = room.Nodes.Where(node => node.EventType == NodeEventType.Merchant)
+            .OrderBy(node => node.Row).ToArray();
+        Assert.Equal(new[] { 0, 4 }, merchants.Select(node => node.Row));
+        Assert.Contains(merchants[0], room.AvailableNodes);
+        Assert.All(rows[3], previous => Assert.Contains(previous.Id, merchants[1].ParentNodeIds));
+        Assert.Equal(5, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
+        var exit = Assert.Single(rows[^1]);
+        var allPaths = RoutesTo(exit).ToArray();
+        Assert.Contains(allPaths, path => path.All(node => node.EventType != NodeEventType.Merchant));
+        Assert.Contains(allPaths, path => merchants.All(path.Contains));
+
+        IEnumerable<MapNode[]> RoutesTo(MapNode node)
+        {
+            if (node.ParentNodeIds.Count == 0)
+                return [[node]];
+
+            return node.ParentNodeIds.SelectMany(parent => RoutesTo(room.GetNode(parent)))
+                .Select(path => path.Append(node).ToArray());
+        }
         Assert.All(room.Nodes, node => Assert.Contains(node.EventType,
             new[] { NodeEventType.Combat, NodeEventType.Merchant, NodeEventType.Exit }));
 
@@ -124,8 +141,9 @@ public sealed class InfiniteWayRunGraphTests
         }
 
         Assert.NotNull(run);
+        Assert.False(HallEncounterPlacement.IsButlerRow(run, room, 0));
         Assert.False(HallEncounterPlacement.IsButlerRow(run, room, 4));
-        Assert.Single(Enumerable.Range(0, 4), row => HallEncounterPlacement.IsButlerRow(run, room, row));
+        Assert.Single(Enumerable.Range(1, 3), row => HallEncounterPlacement.IsButlerRow(run, room, row));
     }
 
     [Theory]
