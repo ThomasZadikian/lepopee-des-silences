@@ -465,7 +465,9 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .depth-way .point button,.depth-way .locked{max-width:clamp(115px,14vw,188px);
   background:linear-gradient(155deg,#14394cf5,#09263cf5);border:1px solid #79c3b9;color:#e0fff3;
   box-shadow:0 4px 11px #06182592;padding:5px 9px;border-radius:4px 9px 5px 5px;font-weight:650;font-size:12px}
-.depth-way .point button:hover,.depth-way .inspected button{color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
+/* Hall highlights are painted on the floor; never fill its invisible hitboxes. */
+.depth-way:not(.hall-way) .point button:hover,.depth-way:not(.hall-way) .inspected button{
+  color:#ffe8a3;background:#16394a;border-color:#ffe8a3}
 .depth-way .door-point button,.depth-way .door-point.foreshadowed .locked{
   background:linear-gradient(155deg,#253d45,#102937);color:#fae3aa;border-color:#c49b62}
 .depth-way [data-renderer="three"] .point.door-point{margin-top:0}
