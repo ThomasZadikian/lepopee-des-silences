@@ -1,16 +1,15 @@
 import type { Fighter } from './battle';
-import { entranceDuration } from './poses';
 
 type EntranceFighter = Pick<Fighter, 'id' | 'side' | 'hp' | 'rarity'>;
 
 const warningTiming = {
-  uncommon: { priority: 1, extraMs: 200 },
-  rare: { priority: 2, extraMs: 350 },
-  epic: { priority: 3, extraMs: 750 },
-  legendary: { priority: 4, extraMs: 950 },
-  chromatic: { priority: 5, extraMs: 1250 },
+  uncommon: { priority: 1, ms: 1300 },
+  rare: { priority: 2, ms: 1450 },
+  epic: { priority: 3, ms: 1850 },
+  legendary: { priority: 4, ms: 2050 },
+  chromatic: { priority: 5, ms: 2350 },
 } as const;
-type EntranceRarity = keyof typeof warningTiming;
+export type EntranceRarity = keyof typeof warningTiming;
 type EntranceHighlight = { id: string; rarity: EntranceRarity };
 
 function isEntranceRarity(value: string | undefined): value is EntranceRarity {
@@ -30,7 +29,12 @@ export function entranceHighlight(fighters: readonly EntranceFighter[]): Entranc
   return selected;
 }
 
-export function presentationDuration(motion: boolean, rarity?: EntranceRarity) {
-  if (!motion) return rarity ? 760 : 580;
-  return entranceDuration + (rarity ? warningTiming[rarity].extraMs : 0);
+export type OpeningPhase = 'faceoff' | 'rarity';
+
+export function faceoffDuration(motion: boolean) {
+  return motion ? 3000 : 580;
+}
+
+export function rarityDuration(motion: boolean, rarity?: EntranceRarity) {
+  return rarity ? (motion ? warningTiming[rarity].ms : 600) : 0;
 }

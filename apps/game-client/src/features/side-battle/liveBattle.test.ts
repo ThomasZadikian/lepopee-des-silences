@@ -14,9 +14,9 @@ import type {
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
 import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
-import { presentationDuration } from './battleEntrance';
+import { faceoffDuration, rarityDuration } from './battleEntrance';
 import { talentStageLead } from './talentStageEffects';
-import { actionDuration, castLeadMs, entranceDuration, motionContactMs, motionDuration, motionTiming } from './poses';
+import { actionDuration, castLeadMs, motionContactMs, motionDuration, motionTiming } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
   key: 'strike', displayName: 'Frappe', skillType: 'Damage', targetingType: 'SingleEnemy',
@@ -1116,7 +1116,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.busy.value).toBe(true);
     await ui.apply('skill:strike', 'e2');
     expect(strike).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(entranceDuration);
+    await vi.advanceTimersByTimeAsync(faceoffDuration(true));
     expect(ui.entranceStartedAt.value).toBeNull();
     expect(ui.busy.value).toBe(false);
     await ui.apply('skill:strike', 'e2');
@@ -1133,20 +1133,40 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(reopened.busy.value).toBe(false);
   });
 
-  it('keeps commands locked throughout an uncommon entrance warning', async () => {
+  it('holds a three-second face-off before the rare warning and before the first enemy turn', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
-    const saved = state();
-    saved.enemies[0]!.combatant.rarity = 'Uncommon';
-    store.setCombat(saved);
-    store.playOpening([], saved);
-    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
-    await vi.advanceTimersByTimeAsync(entranceDuration);
-    expect(ui.presenting.value).toBe(true);
+    const after = state();
+    after.enemies[0]!.combatant.rarity = 'Rare';
+    after.allies[0]!.combatant.currentVitality = 0;
+    after.allies[0]!.combatant.status = 'Defeated';
+    after.enemies.push(unit('reinforcement', 'Enemy', 'front', 2));
+    store.setCombat(after);
+    store.playOpening([
+      event({ kind: 'Turn', actorId: 'e1', impacts: [] }),
+      event({ actorId: 'e1', targetId: 'ally1', impacts: [{ combatantId: 'ally1', vitalityDelta: 10 }] }),
+      event({ actorId: 'e1', spawnedId: 'reinforcement', impacts: [] }),
+    ], after);
+
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
+    expect(ui.openingPhase.value).toBe('faceoff');
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.hp).toBe(10);
+    expect(ui.battle.value.fighters.some(fighter => fighter.id === 'reinforcement')).toBe(false);
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(ui.openingPhase.value).toBe('faceoff');
+    expect(ui.turnPresentation.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.openingPhase.value).toBe('rarity');
     expect(ui.busy.value).toBe(true);
-    await vi.advanceTimersByTimeAsync(presentationDuration(true, 'uncommon') - entranceDuration);
-    expect(ui.presenting.value).toBe(false);
-    expect(ui.busy.value).toBe(false);
+    expect(ui.enemyPreview.value).toBeNull();
+
+    ui.skipPresentation();
+    await nextTick();
+    expect(ui.openingPhase.value).toBeNull();
+    expect(ui.turnPresentation.value?.id).toBe('e1');
+    ui.skipTurnPresentation();
+    await nextTick();
+    expect(ui.enemyPreview.value?.phase).toBe('menu');
   });
 
   it('keeps a short, skippable static presentation in reduced motion', async () => {
@@ -1161,7 +1181,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.entranceStartedAt.value).toBeNull();
     expect(ui.presenting.value).toBe(true);
     expect(ui.busy.value).toBe(true);
-    await vi.advanceTimersByTimeAsync(presentationDuration(false, 'legendary') - 1);
+    await vi.advanceTimersByTimeAsync((faceoffDuration(false) + rarityDuration(false, 'legendary')) - 1);
     expect(ui.presenting.value).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.presenting.value).toBe(false);
@@ -1255,7 +1275,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await store.playOpening(events, saved);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     expect(ui.enemyPreview.value).toBeNull();
-    await vi.advanceTimersByTimeAsync(presentationDuration(false));
+    await vi.advanceTimersByTimeAsync(faceoffDuration(false));
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', label: 'Se déplace : Milieu', phase: 'locked' });
     expect(ui.battle.value.fighters.find(f => f.id === 'e2')?.rank).toBe('back');
     expect(ui.battle.value.fighters.find(f => f.id === 'ally1')?.hp).toBe(10);
@@ -1282,7 +1302,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await nextTick();
     expect(ui.entranceStartedAt.value).not.toBeNull();
     expect(ui.enemyPreview.value).toBeNull();
-    await vi.advanceTimersByTimeAsync(entranceDuration);
+    await vi.advanceTimersByTimeAsync(faceoffDuration(true));
     expect(ui.enemyPreview.value?.phase).toBe('menu');
     await vi.advanceTimersByTimeAsync(600);
     expect(ui.enemyPreview.value).toMatchObject({
@@ -1552,7 +1572,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     const fighter = (id: string) => ui.battle.value.fighters.find(unit => unit.id === id);
     expect(fighter('e1')).toMatchObject({ hp: 10, guard: 0 });
     expect(fighter('e2')?.rank).toBe('back');
-    await vi.advanceTimersByTimeAsync(presentationDuration(false) + 600 + 650 + 900 + castLeadMs);
+    await vi.advanceTimersByTimeAsync(faceoffDuration(false) + 600 + 650 + 900 + castLeadMs);
     expect(fighter('e1')).toMatchObject({ hp: 10, guard: 8 });
     expect(ui.impactFeedback.value?.targets[0]?.labels).toEqual([{ kind: 'guard', text: '+8 garde' }]);
     await vi.advanceTimersByTimeAsync(1400 + 160);

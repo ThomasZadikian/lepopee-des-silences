@@ -10,6 +10,7 @@ import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
 import BattleTurnCard from './BattleTurnCard.vue';
+import BattleOpeningCard from './BattleOpeningCard.vue';
 import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
@@ -107,10 +108,16 @@ watch(turnCard, (next, previous) => {
   else if (previous) dialog.value?.focus();
 });
 const entering = computed(() => live.presenting?.value === true || live.entranceStartedAt.value !== null);
-const entranceEnemies = computed(() => entering.value
-  ? battle.value.fighters.filter(unit => unit.side === 'enemy' && unit.hp > 0) : []);
-const featuredEntrance = computed(() => entranceHighlight(entranceEnemies.value));
-const featuredEntranceEnemy = computed(() => entranceEnemies.value.find(unit => unit.id === featuredEntrance.value?.id));
+const openingPhase = computed(() => live.openingPhase?.value ?? 'faceoff');
+const openingHighlight = computed(() => entering.value ? entranceHighlight(battle.value.fighters) : null);
+const openingFeatured = computed(() => {
+  const highlight = openingHighlight.value;
+  const fighter = battle.value.fighters.find(unit => unit.id === highlight?.id);
+  if (!fighter || !highlight) return undefined;
+  const label = danger(fighter)?.label;
+  if (!label) return undefined;
+  return { fighter, rarity: highlight.rarity, label, name: journalFighterName(battle.value.fighters, fighter.id) ?? fighter.name };
+});
 function skipEntrance() {
   const skipFocused = document.activeElement?.hasAttribute('data-skip-entrance');
   live.skipPresentation?.();
@@ -696,8 +703,8 @@ function releaseScene() {
   hasScene.value = false;
 }
 
-watch([battle, motionEnabled, live.entranceStartedAt, livePose], ([state, motion, startedAt, cue]) => {
-  try { scene?.update(state, motion, startedAt, cue); } catch { releaseScene(); }
+watch([battle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
+  try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
@@ -734,7 +741,7 @@ onMounted(async () => {
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
-    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value);
+    scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
     hasScene.value = true;
@@ -840,24 +847,6 @@ onBeforeUnmount(() => {
             <path class="joint-gesture" d="m53 47 23-5 5 21-23 6z" fill="#41235e" stroke="#ffe0bd" stroke-width="2.5"/>
           </template>
         </svg>
-      </template>
-      <Transition name="entrance-veil" :css="motionEnabled">
-        <div v-if="entering" class="encounter-veil" :data-featured="featuredEntrance?.rarity" aria-hidden="true">
-          <span v-for="enemy in entranceEnemies" :key="enemy.id" class="entrance-halo"
-            :data-featured="enemy.id === featuredEntrance?.id ? featuredEntrance?.rarity : undefined"
-            :style="{ left: `${points[enemy.id]?.groundX ?? 68}%`, top: `${points[enemy.id]?.feet ?? 63}%` }" />
-        </div>
-      </Transition>
-      <template v-if="entering">
-        <div v-for="enemy in entranceEnemies" :key="`entrance-${enemy.id}`" :data-entrance-enemy="enemy.id"
-          :data-featured="enemy.id === featuredEntrance?.id ? featuredEntrance?.rarity : undefined"
-          class="fighter entrance-enemy" :ref="element => registerFrame(enemy.id, element)" :style="frameStyle(enemy)">
-          <strong>{{ journalFighterName(battle.fighters, enemy.id) }}</strong>
-          <span class="entrance-enemy-meta">
-            <template v-if="enemy.level != null">Niv. {{ enemy.level }} · </template>{{ rankLabels[enemy.rank] }}
-            <template v-if="danger(enemy)"> · {{ danger(enemy)?.label }}</template>
-          </span>
-        </div>
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
@@ -1021,21 +1010,16 @@ onBeforeUnmount(() => {
       <strong>{{ live.summonCue.value }}</strong>
     </div>
 
-    <div v-if="entering" class="encounter-intro" :data-featured="featuredEntrance?.rarity">
-      <div v-if="featuredEntrance" class="encounter-rarity-warning" aria-hidden="true" />
-      <div class="encounter-title" role="status" aria-live="polite">
-        <span>{{ featuredEntranceEnemy ? 'Présence détectée' : 'Rencontre' }}</span>
-        <strong>{{ featuredEntranceEnemy ? danger(featuredEntranceEnemy)?.label : (sharedHall ? 'Le Hall retient son souffle' : (roomName || 'Mise en place du combat')) }}</strong>
-      </div>
-      <button type="button" class="skip-entrance" data-skip-entrance autofocus @click="skipEntrance">Passer l’intro</button>
-    </div>
+    <BattleOpeningCard v-if="entering" :phase="openingPhase" :fighters="battle.fighters"
+      :featured="openingFeatured" :motion="motionEnabled"
+      :room-name="roomName || (sharedHall ? 'Hall du Palais' : 'Le Palais')" @skip="skipEntrance" />
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
     <BattleTurnCard v-if="turnCard && !entering && !verdict" :key="turnCard.id" :fighter="turnCard"
       :name="journalFighterName(battle.fighters, turnCard.id) ?? turnCard.name" :duration="turnPresentationMs" @skip="live.skipTurnPresentation()" />
 
-    <header class="top" :inert="!!turnCard || undefined">
+    <header class="top" :inert="(entering || !!turnCard) || undefined">
       <div class="title"><p>INFINITE WAY · COMBAT</p><h2 id="side-battle-title">{{ roomName || 'Les Gardiens du Hall' }}</h2></div>
       <div v-if="!verdict" ref="controlMenu" class="battle-menu" @keydown.esc.stop.prevent="closeControls(true)">
         <button ref="controlToggle" class="battle-menu-toggle" type="button" :autofocus="!entering" :aria-controls="controlsId"
@@ -1160,7 +1144,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
-    <div class="hud" :inert="!!turnCard || undefined">
+    <div class="hud" :inert="(entering || !!turnCard) || undefined">
       <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
         <strong class="result" role="status">{{ live.koHandoff?.value
           ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
@@ -1351,95 +1335,11 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 @keyframes formation-steps {
   0%,100% { rotate:0deg; } 22% { rotate:-8deg; } 45% { rotate:11deg; } 68% { rotate:-9deg; } 84% { rotate:5deg; }
 }
-.encounter-veil {
-  position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden;
-  background:radial-gradient(ellipse at 68% 57%, #02090f12 0 20%, #07101f72 55%, #070c18dd 100%);
-}
-.entrance-veil-leave-active { transition:opacity 220ms ease-out }
-.entrance-veil-leave-to { opacity:0 }
-.entrance-halo {
-  --halo:#f6cb8052; position:absolute; width:clamp(115px,16vw,245px); height:clamp(110px,22vh,220px);
-  transform:translate(-50%,-87%);
-  background:radial-gradient(ellipse at 50% 88%,var(--halo),transparent 71%);
-}
 .side-battle {
   --chromatic-spectrum:linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db);
   --chromatic-wheel:conic-gradient(from 25deg,#fba785,#fff098,#9ef6ab,#7fdffd,#ac9eff,#ff9dcc,#fba785);
 }
-.side-battle [data-featured='uncommon'] { --intro-accent:#c9fadb; --intro-tint:#68d795 }
-.side-battle [data-featured='rare'] { --intro-accent:#b9e3ff; --intro-tint:#57b9ff }
-.side-battle [data-featured='epic'] { --intro-accent:#e0bbff; --intro-tint:#b67dff }
-.side-battle [data-featured='legendary'] { --intro-accent:#ffc47b; --intro-tint:#ff9e4f }
-.side-battle [data-featured='chromatic'] { --intro-accent:#fff0d6; --intro-tint:#d9b8ff }
-.entrance-halo[data-featured] { --halo:color-mix(in srgb,var(--intro-tint) 62%,transparent) }
-@media (prefers-reduced-motion:no-preference) {
-  .side-battle:not(.still) .entrance-halo { animation:entrance-light 1.15s ease-out both }
-  .side-battle:not(.still) .entrance-halo[data-featured] { animation:entrance-light 1.22s ease-in-out both }
-}
-@keyframes entrance-light {
-  0% { opacity:.28 } 32% { opacity:.82 } 44% { opacity:.64 } 74%,100% { opacity:1 }
-}
-.entrance-enemy {
-  z-index:4; width:max-content; max-width:clamp(115px,15vw,220px); text-wrap:balance;
-  padding:6px 11px; border:1px solid var(--intro-accent,#b8cca2); border-radius:4px;
-  background:linear-gradient(155deg,#211f2cf5,#101622ed); box-shadow:0 6px 18px #080810c4;
-}
-.entrance-enemy strong { display:block; font-size:clamp(13px,1.3vw,17px) }
-.entrance-enemy-meta { display:block; color:var(--intro-accent,#dfd2b8); font-size:11px }
-.encounter-intro {
-  position:absolute; inset:0; z-index:8; pointer-events:none; color:var(--intro-accent,#fadcaa);
-}
-.encounter-rarity-warning {
-  position:absolute; inset:0; pointer-events:none; opacity:.72;
-  background:
-    linear-gradient(90deg, color-mix(in srgb,var(--intro-tint) 22%,transparent),transparent 13% 87%,color-mix(in srgb,var(--intro-tint) 22%,transparent)),
-    linear-gradient(180deg,color-mix(in srgb,var(--intro-tint) 18%,transparent),transparent 17% 83%,color-mix(in srgb,var(--intro-tint) 15%,transparent));
-  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--intro-accent) 48%,transparent);
-}
-.encounter-rarity-warning::before {
-  content:""; position:absolute; inset:clamp(7px,1vw,16px);
-  border:1px solid color-mix(in srgb,var(--intro-accent) 32%,transparent);
-  clip-path:polygon(0 0,10% 0,10% 13%,90% 13%,90% 0,100% 0,100% 100%,90% 100%,90% 87%,10% 87%,10% 100%,0 100%);
-}
-.encounter-intro[data-featured='chromatic'] .encounter-rarity-warning {
-  background:var(--chromatic-wheel);
-  mask-image:radial-gradient(ellipse at center,transparent 58%,#0002 77%,#0008 91%,#000 100%);
-}
-.encounter-intro[data-featured='chromatic'] .encounter-title strong {
-  background:var(--chromatic-spectrum); background-clip:text; color:transparent;
-  text-shadow:none; filter:drop-shadow(0 2px 6px #000);
-}
-@media (prefers-reduced-motion:no-preference) {
-  .side-battle:not(.still) .encounter-rarity-warning { animation:rarity-warning-pulse 1.24s ease-in-out both }
-}
-@keyframes rarity-warning-pulse {
-  0% { opacity:.22 }
-  27% { opacity:1 }
-  52% { opacity:.38 }
-  79% { opacity:.92 }
-  100% { opacity:.72 }
-}
-.encounter-title {
-  position:absolute; top:clamp(75px,16vh,155px); left:50%; transform:translateX(-50%);
-  display:grid; justify-items:center; gap:4px; width:max-content; max-width:88vw; text-align:center;
-  text-shadow:0 2px 6px #000,0 1px 14px #000;
-}
-.encounter-intro[data-featured] .encounter-title {
-  isolation:isolate; padding:10px clamp(22px,6vw,84px) 13px;
-}
-.encounter-intro[data-featured] .encounter-title::before {
-  content:""; position:absolute; inset:0; z-index:-1;
-  background:
-    linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--intro-accent) 52%,transparent) 50%,transparent 96%) top/100% 1px no-repeat,
-    linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--intro-accent) 52%,transparent) 50%,transparent 96%) bottom/100% 1px no-repeat,
-    linear-gradient(90deg,transparent,#101127ef 26% 74%,transparent);
-}
-.encounter-title span { font:700 10px/1.2 system-ui; text-transform:uppercase; letter-spacing:.33em }
-.encounter-title strong { font:600 clamp(21px,3.8vw,42px)/1.08 Georgia,serif }
-.skip-entrance {
-  position:absolute; bottom:max(22px,6vh); left:50%; transform:translateX(-50%); pointer-events:auto;
-  color:#ffeacd; background:#141927; border:1px solid #ae9171; border-radius:4px; padding:6px 14px;
-}
+.side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette,.chromatic-aura) { visibility:hidden; }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
 .side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 3.2s ease-in-out infinite }

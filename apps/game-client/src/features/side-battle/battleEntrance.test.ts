@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entranceDuration } from './poses';
-import { entranceHighlight, presentationDuration } from './battleEntrance';
+import { entranceHighlight, faceoffDuration, rarityDuration } from './battleEntrance';
 
 describe('battle introduction', () => {
   it('gives the single most dangerous enemy priority, never an ally or a fallen enemy', () => {
@@ -23,14 +22,14 @@ describe('battle introduction', () => {
     expect(entranceHighlight(line.slice(0, 3))).toBeNull();
   });
 
-  it('keeps a readable static glimpse but reserves the extra beat for an exceptional enemy', () => {
-    expect(presentationDuration(true)).toBe(entranceDuration);
+  it('reserves the warning time for non-common enemies after the three-second face-off', () => {
+    expect(faceoffDuration(true)).toBe(3000);
+    expect(faceoffDuration(false)).toBe(580);
+    expect(rarityDuration(true)).toBe(0);
     const tiers = ['uncommon', 'rare', 'epic', 'legendary', 'chromatic'] as const;
-    const animated = tiers.map(tier => presentationDuration(true, tier));
-    expect(animated[0]).toBeGreaterThan(entranceDuration);
-    expect(animated[2]).toBeGreaterThan(entranceDuration + 360);
+    const animated = tiers.map(tier => rarityDuration(true, tier));
+    expect(animated[1]).toBe(1450);
     expect(animated.every((duration, i) => i === 0 || duration > animated[i - 1]!)).toBe(true);
-    expect(tiers.every(tier => presentationDuration(false, tier) > presentationDuration(false)
-      && presentationDuration(false, tier) < entranceDuration)).toBe(true);
+    expect(tiers.every(tier => rarityDuration(false, tier) === 600)).toBe(true);
   });
 });

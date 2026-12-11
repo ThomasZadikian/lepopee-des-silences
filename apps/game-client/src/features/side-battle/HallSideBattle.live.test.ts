@@ -39,6 +39,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   ]);
   const entranceStartedAt = ref<number | null>(null);
   const presenting = ref(false);
+  const openingPhase = ref<'faceoff' | 'rarity'>('faceoff');
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const enemyThreats = ref<ReturnType<typeof useLiveSideBattle>['enemyThreats']['value']>(null);
@@ -46,12 +47,12 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, entranceStartedAt, presenting, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal };
+  return { view, battle, commands, busy, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -271,8 +272,8 @@ describe('combat de profil dans une traversée', () => {
     entranceStartedAt.value = 12;
     await flushPromises();
     expect(view.get('dialog').attributes('data-entering')).toBe('true');
-    expect(view.get('.encounter-title').text()).toContain('Hall réel');
-    expect(view.findAll('[data-entrance-enemy]')).toHaveLength(2);
+    expect(view.get('.opening-heading').text()).toContain('Hall réel');
+    expect(view.findAll('[data-side=enemy] [data-opening-unit]')).toHaveLength(2);
     expect(view.find('.turn-menu').exists()).toBe(false);
     expect(view.findAll('.silhouette.arriving')).toHaveLength(3);
     await view.get('dialog').trigger('keydown', { key: '4' });
@@ -285,17 +286,21 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('announces the legendary enemy without replacing the other cards or using motion', async () => {
-    const {view, battle, presenting} = liveSetup();
+  it('shows only the highest rarity portrait after the static face-off', async () => {
+    const {view, battle, presenting, openingPhase} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
       ...fighter, level: 2, rarity: fighter.id === front ? 'Legendary' : 'Common',
     })) };
     presenting.value = true;
     await flushPromises();
 
+    expect(view.get('.encounter-intro').attributes('data-opening-phase')).toBe('faceoff');
+    expect(view.findAll('[data-opening-unit]')).toHaveLength(3);
+    openingPhase.value = 'rarity';
+    await flushPromises();
+
     expect(view.get('.encounter-intro').attributes('data-featured')).toBe('legendary');
-    expect(view.get(`[data-entrance-enemy="${front}"]`).text()).toContain('Légendaire');
-    expect(view.get(`[data-entrance-enemy="${back}"]`).text()).toContain('Niv. 2');
+    expect(view.get('.opening-focus-copy').text()).toContain('Présence légendaire');
     expect(view.findAll('.silhouette.arriving')).toHaveLength(0);
     expect(view.find('.turn-menu').exists()).toBe(false);
     await view.get('[data-skip-entrance]').trigger('click');

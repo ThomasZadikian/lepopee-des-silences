@@ -4,6 +4,7 @@ import { ref, shallowRef } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HallSideBattle from './HallSideBattle.vue';
 import type { BattlePose } from './battle';
+import type { OpeningPhase } from './battleEntrance';
 import type { TalentStageCue } from './talentStageEffects';
 import { makeBattleFixture } from './battle.fixture';
 import type { ImpactQuality } from './battleImpactPresentation';
@@ -35,6 +36,7 @@ const enemy = (id: string, name: string) => ({
 function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const presenting = ref(false);
+  const openingPhase = ref<OpeningPhase>('faceoff');
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
   const talentStageCues = ref<TalentStageCue[]>([]);
@@ -46,7 +48,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   }[] } | null>(null);
   const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
-    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting,
+    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting, openingPhase,
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), enemyThreats, impactFeedback, poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
@@ -59,7 +61,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, presenting, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
+  return { view, battle, presenting, openingPhase, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
 }
 
 beforeEach(() => {
@@ -78,20 +80,25 @@ describe('ciblage et inspection directement dans la scène', () => {
     ['Legendary', 'legendary', 'Légendaire'],
     ['Chromatic', 'chromatic', 'Chromatique'],
   ])('announces %s once and presents a static screen warning with animations disabled', async (rarity, code, label) => {
-    const { view, battle, presenting } = sceneFixture();
+    const { view, battle, presenting, openingPhase } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
       fighter.id === 'watcher' ? { ...fighter, rarity } : fighter) };
     presenting.value = true;
     await flushPromises();
 
     const alert = view.get('.encounter-intro');
+    expect(alert.attributes('data-opening-phase')).toBe('faceoff');
+    expect(alert.findAll('[data-opening-unit]')).toHaveLength(7);
+    expect(alert.find('.encounter-rarity-warning').exists()).toBe(false);
+    openingPhase.value = 'rarity';
+    await flushPromises();
+
     expect(alert.attributes('data-featured')).toBe(code);
-    expect(alert.get('[role="status"]').text()).toContain(label);
+    expect(alert.get('[role="status"]').text()).toContain(label.toLowerCase());
     expect(alert.get('.encounter-rarity-warning').attributes('aria-hidden')).toBe('true');
-    expect(view.get('.side-battle').classes()).toContain('still');
-    expect(view.findAll('.entrance-enemy')).toHaveLength(3);
-    expect(view.findAll('.entrance-enemy[data-featured]')).toHaveLength(1);
-    expect(view.get('[data-entrance-enemy="watcher"]').attributes('data-featured')).toBe(code);
+    expect(alert.classes()).toContain('still');
+    expect(alert.get('.opening-focus-portrait').find('svg, img').exists()).toBe(true);
+    expect(alert.findAll('.opening-focus-portrait')).toHaveLength(1);
 
     presenting.value = false;
     await flushPromises();
@@ -120,7 +127,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     const { view, presenting } = sceneFixture();
     presenting.value = true;
     await flushPromises();
-    expect(view.get('.encounter-intro [role="status"]').text()).toContain('Rencontre');
+    expect(view.get('.encounter-intro [role="status"]').text()).toContain('Début du combat');
     expect(view.find('.encounter-rarity-warning').exists()).toBe(false);
     view.unmount();
   });

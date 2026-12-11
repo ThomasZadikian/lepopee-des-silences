@@ -57,6 +57,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean; previousFighter?: Fighter } | undefined;
   let idle = false;
   let openingAt: number | null = null;
+  let portraitsCoverStage = false;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
   scene.add(hall?.group ?? island?.group ?? art.hall(), ambient);
@@ -179,7 +180,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening, fighter.figure) : undefined;
       const retired = isRetiredEnemy(fighters, fighter);
-      rig.root.visible = rig.shadow.visible = !retired;
+      rig.root.visible = rig.shadow.visible = !retired && !portraitsCoverStage;
       rig.root.scale.setScalar(pos.scale);
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
@@ -223,12 +224,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (action && now < action.start + motionCueDuration(action.action) || idle || entering || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
-  function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null) {
+  function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null, hideSubjects = false) {
     cancelAnimationFrame(frame);
     const last = battle.last;
     const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
     const previousFighter = last?.action === 'move' ? fighters.find(f => f.id === last.actor) : undefined;
     fighters = battle.fighters;
+    portraitsCoverStage = hideSubjects;
     openingAt = motion ? startEntranceAt : null;
     idle = motion && battle.outcome === 'active';
     for (const fighter of fighters) {
@@ -275,7 +277,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     pose(now, motion);
     render();
     lastRender = now;
-    if (idle || action || openingAt !== null || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
+    // The full-screen portraits cover our actors. Keep a single decor frame
+    // instead of competing with the CSS entrance on slow GPUs.
+    if (!portraitsCoverStage && (idle || action || openingAt !== null || counterGuard.moving(now)))
+      frame = requestAnimationFrame(tick);
   }
 
   function setUnavailable(ids: readonly string[]) {
