@@ -7,7 +7,7 @@ using Leds.GameEngine.Application.Rewards.Dtos;
 using Leds.SharedBuildingBlocks.Results;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Resolution;
-using Leds.GameEngine.Application.Players.Ports;
+using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Domain.Combats;
@@ -97,23 +97,31 @@ public sealed class CombatResolutionServiceTests
     public async Task CampaignVictoryIgnoresPersistedDangerTier(RiskTier oldTier)
     {
         var (run, combat) = CreateCompletedCombatWithRiskTier(oldTier);
-        var gateway = new Mock<IPlayerProfileGateway>();
-        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(), gateway.Object,
-            Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
+        var outbox = new Mock<IOutboxWriter>();
+        var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(),
+            outbox.Object, Mock.Of<ILogger<CombatResolutionService>>());
 
         var offer = await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 
         offer!.CombatScaling!.DifficultyMultiplier.Should().Be(1.0);
         offer.CombatScaling.LootMultiplier.Should().Be(1.0);
-        offer.CombatScaling.ReputationMultiplier.Should().Be(1.0);
         var next = offer.Choices.Should().ContainSingle().Which;
         next.RewardType.Should().Be(RewardType.Decline);
         next.PayloadKey.Should().Be("combat:continue");
         run.PendingRewardOfferId.Should().Be(offer.Id);
         run.RunItems.Should().BeEmpty();
         run.GroundItems.Should().BeEmpty();
-        gateway.Verify(g => g.AwardCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        gateway.Verify(g => g.AwardHimLitCurrencyAsync(run.PlayerId, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        offer.PalaceShardsAwarded.Should().BeInRange(2, 5);
+        outbox.Verify(w => w.WriteAsync(It.Is<CombatVictoryPalaceShardsIntegrationEvent>(
+            e => e.CombatId == combat.Id.Value && e.RunId == run.Id.Value && e.PlayerId == run.PlayerId
+                && e.Amount == offer.PalaceShardsAwarded), It.IsAny<CancellationToken>()), Times.Once);
+
+        var stored = RunPersistenceMapper.ToRewardOfferEntity(offer, run.Id.Value);
+        RewardOfferDto.FromDomain(RunPersistenceMapper.ToRewardOfferDomain(stored))
+            .PalaceShardsAwarded.Should().Be(offer.PalaceShardsAwarded);
+
+        (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow)).Should().BeNull();
+        outbox.VerifyNoOtherCalls();
     }
 
     [Theory]
@@ -136,7 +144,7 @@ public sealed class CombatResolutionServiceTests
             .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(item));
         var service = new CombatResolutionService(
             new RewardOfferFactory(new CombatRiskProfileResolver(), catalog.Object, new EnemyLootRewardBuilder(catalog.Object)),
-            new GroundLootBuilder(catalog.Object), Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(),
+            new GroundLootBuilder(catalog.Object), Mock.Of<IOutboxWriter>(),
             Mock.Of<ILogger<CombatResolutionService>>());
 
         var offer = (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow))!;
@@ -182,7 +190,7 @@ public sealed class CombatResolutionServiceTests
         butler.ApplyVitalityDamage(butler.CurrentVitality);
         combat.CompleteIfAllEnemiesDefeated();
         var service = new CombatResolutionService(CreateRewardOfferFactory(), CreateGroundLootBuilder(),
-            Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>(),
+            Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>(),
             catalog.Object);
 
         var offer = (await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow))!;
@@ -238,22 +246,15 @@ public sealed class CombatResolutionServiceTests
         enemy.ApplyVitalityDamage(enemy.CurrentVitality);
         combat.CompleteIfAllEnemiesDefeated();
 
-        var gateway = new Mock<IPlayerProfileGateway>();
+        var outbox = new Mock<IOutboxWriter>();
         var service = new CombatResolutionService(
-            CreateRewardOfferFactory(),
-            CreateGroundLootBuilder(),
-            gateway.Object,
-            Mock.Of<IOutboxWriter>(),
-            Mock.Of<ILogger<CombatResolutionService>>());
+            CreateRewardOfferFactory(), CreateGroundLootBuilder(),
+            outbox.Object, Mock.Of<ILogger<CombatResolutionService>>());
 
-        await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
+        var offer = await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 
-        gateway.Verify(
-            g => g.AwardCurrencyAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        gateway.Verify(
-            g => g.AwardHimLitCurrencyAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        offer!.PalaceShardsAwarded.Should().Be(0);
+        outbox.VerifyNoOtherCalls();
     }
 
     /// <summary>
@@ -303,7 +304,7 @@ public sealed class CombatResolutionServiceTests
     {
         var (run, combat) = CreateCompletedCombat(NodeEventType.Combat, journalEnabled: true);
         var service = new CombatResolutionService(
-            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
+            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
 
         await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 
@@ -315,7 +316,7 @@ public sealed class CombatResolutionServiceTests
     {
         var (run, combat) = CreateFailedCombat(NodeEventType.Combat, journalEnabled: true);
         var service = new CombatResolutionService(
-            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
+            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
 
         await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 
@@ -327,7 +328,7 @@ public sealed class CombatResolutionServiceTests
     {
         var (run, combat) = CreateCompletedCombat(NodeEventType.Combat, journalEnabled: false);
         var service = new CombatResolutionService(
-            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IPlayerProfileGateway>(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
+            CreateRewardOfferFactory(), CreateGroundLootBuilder(), Mock.Of<IOutboxWriter>(), Mock.Of<ILogger<CombatResolutionService>>());
 
         await service.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow);
 

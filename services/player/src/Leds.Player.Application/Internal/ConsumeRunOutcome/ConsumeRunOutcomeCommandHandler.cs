@@ -36,6 +36,9 @@ public sealed class ConsumeRunOutcomeCommandHandler
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        if (request.EventType == "CombatVictoryPalaceShardsIntegrationEvent")
+            return await ApplyCombatPalaceShardsAsync(request, now, cancellationToken);
+
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
 
         if (payload is null)
@@ -70,18 +73,33 @@ public sealed class ConsumeRunOutcomeCommandHandler
 
         profile.Touch(now);
 
-        if (payload.NpcReputationScores is { Count: > 0 })
-        {
-            var scores = payload.NpcReputationScores
-                .Select(s => NpcReputationScore.Create(s.NpcKey, s.Score, s.TimesMet, s.CurrentDialogueNodeKey, now))
-                .ToArray();
-            profile.UpsertNpcReputationScores(scores, now);
-        }
-
         await _profileRepository.SaveAsync(profile, cancellationToken);
 
         return new ConsumeRunOutcomeResponse(true, null);
     }
+
+    private async Task<ConsumeRunOutcomeResponse> ApplyCombatPalaceShardsAsync(
+        ConsumeRunOutcomeCommand request, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var payload = System.Text.Json.JsonSerializer.Deserialize<CombatPalaceShardPayload>(request.PayloadJson);
+        if (payload is null || payload.Amount <= 0 || payload.PlayerId == Guid.Empty
+            || payload.CombatId == Guid.Empty || payload.CombatId != request.EventId)
+            return new(false, "Invalid combat Palace-shard payout.");
+
+        var playerId = new PlayerId(payload.PlayerId);
+        var profile = await _processedEvents.LockPlayerAsync(playerId, cancellationToken)
+            ? await _profileRepository.GetByIdAsync(playerId, cancellationToken)
+            : null;
+        if (profile is null)
+            return new(false, $"Player '{payload.PlayerId}' not found.");
+
+        profile.Progression.AwardCurrency(payload.Amount);
+        profile.Touch(now);
+        await _profileRepository.SaveAsync(profile, cancellationToken);
+        return new(true, null);
+    }
+
+    private sealed record CombatPalaceShardPayload(Guid CombatId, Guid PlayerId, int Amount);
 }
 
 internal sealed record RunOutcomePayload(
@@ -91,11 +109,4 @@ internal sealed record RunOutcomePayload(
     Guid PlayerId,
     string Seed,
     int FinalDepth,
-    string GeneratorVersion,
-    IReadOnlyCollection<NpcReputationSnapshot>? NpcReputationScores = null);
-
-internal sealed record NpcReputationSnapshot(
-    string NpcKey,
-    int Score,
-    int TimesMet,
-    string? CurrentDialogueNodeKey);
+    string GeneratorVersion);

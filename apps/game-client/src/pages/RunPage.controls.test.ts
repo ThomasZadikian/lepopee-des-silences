@@ -141,6 +141,7 @@ describe('RunPage session and test controls', () => {
     const tabs = view.get('[aria-label="Chapitres du carnet"]');
     await tabs.get('button:nth-child(4)').trigger('click');
     expect(view.get('.carnet-spread h2').text()).toBe('Aide & références');
+    expect(view.get('[aria-label="Références"]').text()).not.toContain('Réputation');
     expect(view.get('[aria-label="Pages du chapitre"] button:first-child').attributes('disabled')).toBeDefined();
     await tabs.get('button:nth-child(5)').trigger('click');
     expect(view.get('.carnet-spread h2').text()).toBe('Pause');

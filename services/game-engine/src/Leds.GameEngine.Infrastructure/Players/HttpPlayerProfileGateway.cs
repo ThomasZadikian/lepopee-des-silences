@@ -168,30 +168,6 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         return dto?.Succeeded ?? false;
     }
 
-    public async Task<PlayerProfileView> AwardHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v2/internal/players/{playerId}/him-lit-currency/award", new AwardCurrencyRequestBody(amount), cancellationToken);
-
-        return await ReadProfileAsync(response, playerId, cancellationToken);
-    }
-
-    public async Task<bool> TrySpendHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v2/internal/players/{playerId}/him-lit-currency/spend", new SpendCurrencyRequestBody(amount), cancellationToken);
-
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            throw new NotFoundException("Player", playerId);
-        }
-
-        response.EnsureSuccessStatusCode();
-
-        var dto = await response.Content.ReadFromJsonAsync<SpendCurrencyResponse>(cancellationToken);
-        return dto?.Succeeded ?? false;
-    }
-
     public async Task<bool> HasClaimedNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, CancellationToken cancellationToken)
     {
         var response = await _httpClient.GetAsync(
@@ -217,15 +193,6 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         EnsureSuccess(response, playerId);
     }
 
-    public async Task GrantReputationMilestoneAsync(Guid playerId, string npcKey, string milestoneKey, Guid? sourceRunId, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v2/internal/players/{playerId}/npcs/{npcKey}/reputation-milestones/{milestoneKey}",
-            new SourceRunRequestBody(sourceRunId), cancellationToken);
-
-        EnsureSuccess(response, playerId);
-    }
-
     public async Task<PlayerProfileView> RecruitCompanionAsync(
         Guid playerId, string companionDefinitionKey, string displayName,
         int maxVitality, int attackPower, int defense, int startingGuard,
@@ -243,32 +210,6 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
             cancellationToken);
 
         return await ReadProfileAsync(response, playerId, cancellationToken);
-    }
-
-    public async Task<IReadOnlyCollection<NpcReputationScoreView>> GetNpcReputationScoresAsync(Guid playerId, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.GetAsync($"/api/v2/internal/players/{playerId}/npc-reputation-scores", cancellationToken);
-
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            throw new NotFoundException("Player", playerId);
-
-        response.EnsureSuccessStatusCode();
-
-        var dtos = await response.Content.ReadFromJsonAsync<NpcReputationScoreResponse[]>(cancellationToken);
-        return (dtos ?? []).Select(d => new NpcReputationScoreView(d.NpcKey, d.Score, d.TimesMet, d.CurrentDialogueNodeKey)).ToArray();
-    }
-
-    public async Task UpsertNpcReputationScoresAsync(Guid playerId, Guid sourceRunId, IReadOnlyCollection<NpcReputationScoreView> scores, CancellationToken cancellationToken)
-    {
-        var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v2/internal/players/{playerId}/npc-reputation-scores",
-            new UpsertNpcReputationScoresRequestBody(sourceRunId, scores.Select(s => new NpcReputationScoreRequestItem(s.NpcKey, s.Score, s.TimesMet, s.CurrentDialogueNodeKey)).ToArray()),
-            cancellationToken);
-
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            throw new NotFoundException("Player", playerId);
-
-        response.EnsureSuccessStatusCode();
     }
 
     public async Task<PlayerProfileView> AdvanceMainStoryAsync(
@@ -369,8 +310,7 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
                         c.BaseStats.MagicAttack, c.BaseStats.MagicDefense, c.BaseStats.Movement)))
                 .ToArray(),
             Progression: new PlayerProgressionView(
-                dto.Progression.PalaceShardCount,
-                dto.Progression.HimLitShardCount),
+                dto.Progression.PalaceShardCount),
             PermanentItems: (dto.PermanentItems ?? [])
                 .Select(i => new PlayerPermanentItemView(
                     i.ItemDefinitionKey, i.SourceRunId, i.AcquiredAtUtc,
@@ -492,22 +432,5 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         int Movement = 4);
 
     private sealed record PlayerProgressionResponse(
-        int PalaceShardCount = 0,
-        int HimLitShardCount = 0);
-
-    private sealed record NpcReputationScoreResponse(
-        string NpcKey,
-        int Score,
-        int TimesMet,
-        string? CurrentDialogueNodeKey);
-
-    private sealed record UpsertNpcReputationScoresRequestBody(
-        Guid SourceRunId,
-        IReadOnlyCollection<NpcReputationScoreRequestItem> Scores);
-
-    private sealed record NpcReputationScoreRequestItem(
-        string NpcKey,
-        int Score,
-        int TimesMet,
-        string? CurrentDialogueNodeKey);
+        int PalaceShardCount = 0);
 }

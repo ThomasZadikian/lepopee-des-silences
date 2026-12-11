@@ -6,12 +6,10 @@ using Leds.Player.Application.Players.ClaimNpcOffering;
 using Leds.Player.Application.Players.ClearPermanentItemContent;
 using Leds.Player.Application.Players.CreatePlayerProfile;
 using Leds.Player.Application.Players.EquipItem;
-using Leds.Player.Application.Players.GrantNpcReputationMilestone;
 using Leds.Player.Application.Players.HasClaimedNpcOffering;
 using Leds.Player.Application.Players.RecruitCompanion;
 using Leds.Player.Application.Players.SetPermanentItemContent;
 using Leds.Player.Application.Players.SpendCurrency;
-using Leds.Player.Application.Players.SpendHimLitCurrency;
 using Leds.Player.Application.Players.UnequipItem;
 using Leds.Player.Domain.Players;
 using Moq;
@@ -85,20 +83,6 @@ public sealed class PlayerCommandHandlerTests
         response.PermanentUnlocks.Should().ContainSingle(u =>
             u.UnlockKey == "npc.hitomi:offer.skill" && u.UnlockType == "npc-offering");
         repository.Verify(r => r.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task GrantNpcReputationMilestone_ShouldGrantPermanentUnlockAndPersist()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-        var repository = RepositoryFor(profile);
-        var handler = new GrantNpcReputationMilestoneCommandHandler(repository.Object, TimeProvider.System);
-
-        var response = await handler.Handle(
-            new GrantNpcReputationMilestoneCommand(profile.Id.Value, "npc.hitomi", "trust-earned", null), CancellationToken.None);
-
-        response.PermanentUnlocks.Should().ContainSingle(
-            u => u.UnlockKey == "npc.hitomi:trust-earned" && u.UnlockType == "npc-reputation-milestone");
     }
 
     [Fact]
@@ -260,36 +244,6 @@ public sealed class PlayerCommandHandlerTests
 
         response.Succeeded.Should().BeFalse();
         response.Profile.Progression.PalaceShardCount.Should().Be(10);
-        repository.Verify(r => r.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task SpendHimLitCurrency_ShouldDecrementAndPersist_WhenAffordable()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-        profile.AwardHimLitCurrency(DateTimeOffset.UtcNow, 100);
-        var repository = RepositoryFor(profile);
-        var handler = new SpendHimLitCurrencyCommandHandler(repository.Object, TimeProvider.System);
-
-        var response = await handler.Handle(new SpendHimLitCurrencyCommand(profile.Id.Value, 30), CancellationToken.None);
-
-        response.Succeeded.Should().BeTrue();
-        response.Profile.Progression.HimLitShardCount.Should().Be(70);
-        repository.Verify(r => r.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task SpendHimLitCurrency_ShouldReturnFailureAndNotPersist_WhenInsufficientFunds()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-        profile.AwardHimLitCurrency(DateTimeOffset.UtcNow, 10);
-        var repository = RepositoryFor(profile);
-        var handler = new SpendHimLitCurrencyCommandHandler(repository.Object, TimeProvider.System);
-
-        var response = await handler.Handle(new SpendHimLitCurrencyCommand(profile.Id.Value, 30), CancellationToken.None);
-
-        response.Succeeded.Should().BeFalse();
-        response.Profile.Progression.HimLitShardCount.Should().Be(10);
         repository.Verify(r => r.SaveAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

@@ -36,6 +36,11 @@ describe('Account/Auth route contract', () => {
     expect(route?.path).toBe(path);
   });
 
+  it('no longer exposes the retired reputation page', () => {
+    expect(router.hasRoute('reputation')).toBe(false);
+    expect(router.getRoutes().some(route => route.path.startsWith('/reputation'))).toBe(false);
+  });
+
   it('routes the root through the authenticated character gate', () => {
     const root = router.getRoutes().find((candidate) => candidate.path === '/');
     expect(root?.redirect).toEqual({ name: 'character-selection' });

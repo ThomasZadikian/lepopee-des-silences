@@ -73,7 +73,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             UnspentStatPoints = profile.Progression.UnspentStatPoints,
             TotalStatPointsEarned = profile.Progression.TotalStatPointsEarned,
             PalaceShardCount = profile.Progression.PalaceShardCount,
-            HimLitShardCount = profile.Progression.HimLitShardCount,
             MainStorySequenceKey = profile.MainStoryProgress.SequenceKey,
             MainStorySequenceVersion = profile.MainStoryProgress.SequenceVersion,
             MainStoryStepKey = profile.MainStoryProgress.StepKey,
@@ -121,7 +120,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         existing.UnspentStatPoints = incoming.Progression.UnspentStatPoints;
         existing.TotalStatPointsEarned = incoming.Progression.TotalStatPointsEarned;
         existing.PalaceShardCount = incoming.Progression.PalaceShardCount;
-        existing.HimLitShardCount = incoming.Progression.HimLitShardCount;
         existing.MainStorySequenceKey = incoming.MainStoryProgress.SequenceKey;
         existing.MainStorySequenceVersion = incoming.MainStoryProgress.SequenceVersion;
         existing.MainStoryStepKey = incoming.MainStoryProgress.StepKey;
@@ -396,8 +394,7 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             entity.TotalRunsAbandoned,
             entity.UnspentStatPoints,
             entity.TotalStatPointsEarned,
-            entity.PalaceShardCount,
-            entity.HimLitShardCount);
+            entity.PalaceShardCount);
 
         var mainStoryProgress = MainStoryProgress.Rehydrate(
             entity.MainStorySequenceKey,

@@ -153,7 +153,7 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new Leds.GameEngine.Domain.Combats.CombatRiskProfile(
                 Leds.GameEngine.Domain.Combats.CombatTier.Normal,
                 Leds.GameEngine.Domain.Combats.RiskTier.Tendu,
-                1.0, 1.0, 1.0, 0));
+                1.0, 1.0, 0));
         return new CombatEncounterDraftGenerator(gateway.Object, policy.Object, riskProfileResolver.Object);
     }
 
@@ -421,7 +421,7 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new Leds.GameEngine.Domain.Combats.CombatRiskProfile(
                 Leds.GameEngine.Domain.Combats.CombatTier.Normal,
                 Leds.GameEngine.Domain.Combats.RiskTier.Tendu,
-                1.0, 1.0, 1.0, 0));
+                1.0, 1.0, 0));
 
         var generator = new CombatEncounterDraftGenerator(gateway.Object, policy.Object, riskProfileResolver.Object);
         var draft = await generator.GenerateAsync(DefaultContext);

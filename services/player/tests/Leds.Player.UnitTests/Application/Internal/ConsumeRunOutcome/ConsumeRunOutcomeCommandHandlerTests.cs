@@ -58,6 +58,34 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     }
 
     [Fact]
+    public async Task CombatVictoryPalaceShardsCreditsAccountExactlyOnceWithoutChangingRunCounters()
+    {
+        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
+        var combatId = Guid.NewGuid();
+        const string eventType = "CombatVictoryPalaceShardsIntegrationEvent";
+        var command = new ConsumeRunOutcomeCommand(combatId, eventType, "v1", DateTime.UtcNow,
+            System.Text.Json.JsonSerializer.Serialize(new { CombatId = combatId, PlayerId = profile.Id.Value, Amount = 30 }));
+        _profileRepository.Setup(repository => repository.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var processed = new HashSet<Guid>();
+        _processedEvents.Setup(events => events.ExecuteOnceAsync(
+                combatId, eventType, It.IsAny<DateTime>(),
+                It.IsAny<Func<CancellationToken, Task<ConsumeRunOutcomeResponse>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Guid key, string _, DateTime _, Func<CancellationToken, Task<ConsumeRunOutcomeResponse>> apply,
+                CancellationToken token) => processed.Add(key)
+                ? apply(token)
+                : Task.FromResult(new ConsumeRunOutcomeResponse(true, "Event already processed (idempotent).")));
+
+        (await _handler.Handle(command, CancellationToken.None)).Processed.Should().BeTrue();
+        (await _handler.Handle(command, CancellationToken.None)).Processed.Should().BeTrue();
+
+        profile.Progression.PalaceShardCount.Should().Be(30);
+        profile.Progression.TotalRunsCompleted.Should().Be(0);
+        _profileRepository.Verify(repository => repository.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnInvalidPayload_WhenPayloadJsonIsNull()
     {
         var command = new ConsumeRunOutcomeCommand(
@@ -125,6 +153,27 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
 
         result.Processed.Should().BeFalse();
         result.Reason.Should().Contain("not found");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCountLegacyRunOutcome_WithoutApplyingRetiredReputation()
+    {
+        var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            PlayerId = profile.Id.Value,
+            NpcReputationScores = new[] { new { NpcKey = "npc.hall", Score = 50, TimesMet = 1 } }
+        });
+        var command = new ConsumeRunOutcomeCommand(
+            Guid.NewGuid(), "RunCompletedIntegrationEvent", "1.0", DateTime.UtcNow, payload);
+        _profileRepository.Setup(repo => repo.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.Processed.Should().BeTrue();
+        profile.Progression.TotalRunsCompleted.Should().Be(1);
+        profile.NpcReputationScores.Should().BeEmpty();
     }
 
     [Fact]

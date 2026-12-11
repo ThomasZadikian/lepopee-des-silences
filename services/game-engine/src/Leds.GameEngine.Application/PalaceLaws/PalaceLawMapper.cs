@@ -94,8 +94,6 @@ public static class PalaceLawMapper
                 RunModifierType.RoomTraversalHpDrain, 1, duration),
             EffectType.EnableHitCounterDoubleDamage => PalaceLawEffect.Create(
                 RunModifierType.HitCounterDoubleDamage, 1, duration),
-            EffectType.EnableMirrorCombatCopy => PalaceLawEffect.Create(
-                RunModifierType.MirrorCombatCopy, 1, duration),
             EffectType.EnableFirstHitCritical => PalaceLawEffect.Create(
                 RunModifierType.FirstHitCritical, 1, duration),
             EffectType.EnableLowHpDamageAmplification => PalaceLawEffect.Create(
@@ -108,12 +106,8 @@ public static class PalaceLawMapper
                 RunModifierType.CruelDestinyForEveryone, 1, duration),
             EffectType.EnableAllyHealingBonus => PalaceLawEffect.Create(
                 RunModifierType.AllyHealingBonus, (double)effect.Value, duration),
-            EffectType.EnableReputationChangeDoubled => PalaceLawEffect.Create(
-                RunModifierType.ReputationChangeDoubled, 1, duration),
             EffectType.EnableSilenceDuActive => PalaceLawEffect.Create(
                 RunModifierType.SilenceDuActive, 1, duration),
-            EffectType.EnableWoundHealingBlocked => PalaceLawEffect.Create(
-                RunModifierType.WoundHealingBlocked, 1, duration),
             EffectType.EnableConsumablesRestrictedInCombat => PalaceLawEffect.Create(
                 RunModifierType.ConsumablesRestrictedInCombat, 1, duration),
             EffectType.EnablePostDeathBasicAttackOnly => PalaceLawEffect.Create(
@@ -122,22 +116,19 @@ public static class PalaceLawMapper
                 RunModifierType.TapisPropreEnabled, 1, duration),
             EffectType.EnableThirdCupHealCorruption => PalaceLawEffect.Create(
                 RunModifierType.ThirdCupHealCorruptionEnabled, 1, duration),
-            EffectType.EnableAbondanceExtraChoice => PalaceLawEffect.Create(
-                RunModifierType.AbondanceExtraChoiceEnabled, 1, duration),
-            EffectType.EnablePresentations => PalaceLawEffect.Create(
-                RunModifierType.PresentationsEnabled, 1, duration),
             EffectType.EnableMiroir => PalaceLawEffect.Create(
                 RunModifierType.MiroirEnabled, 1, duration),
-            EffectType.EnableLootChanceBonus => PalaceLawEffect.Create(
-                RunModifierType.LootChanceBonusPercent, (double)effect.Value, duration),
-            EffectType.EnableSkillForgotten => PalaceLawEffect.Create(
-                RunModifierType.SkillForgotten, 1, duration),
-            EffectType.EnableRoomToll => PalaceLawEffect.Create(
-                RunModifierType.RoomTollAmount, (double)effect.Value, duration),
-            EffectType.EnableCurrencyGainBonus => PalaceLawEffect.Create(
-                RunModifierType.CurrencyGainBonusPercent, (double)effect.Value, duration),
-            EffectType.EnableItemNodeReroll => PalaceLawEffect.Create(
-                RunModifierType.ItemNodeRerollCharge, 1, duration),
+            // Kept as readable legacy enum tokens, not as executable law effects.
+            EffectType.EnableMirrorCombatCopy
+                or EffectType.EnableReputationChangeDoubled
+                or EffectType.EnableWoundHealingBlocked
+                or EffectType.EnableAbondanceExtraChoice
+                or EffectType.EnablePresentations
+                or EffectType.EnableLootChanceBonus
+                or EffectType.EnableSkillForgotten
+                or EffectType.EnableRoomToll
+                or EffectType.EnableCurrencyGainBonus
+                or EffectType.EnableItemNodeReroll => null,
             EffectType.EnableSuspendSevereLaws => PalaceLawEffect.Create(
                 RunModifierType.SuspendSevereLaws, 1, duration),
             EffectType.EnableUpcomingRoomNamesReveal => PalaceLawEffect.Create(

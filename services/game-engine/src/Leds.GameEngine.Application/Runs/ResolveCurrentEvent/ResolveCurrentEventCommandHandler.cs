@@ -288,7 +288,6 @@ public sealed class ResolveCurrentEventCommandHandler
                     string.Empty,
                     new[] { "La figure se tient là, silencieuse." },
                     Array.Empty<NodeEventChoiceDto>(),
-                    npcRelationship.AggregateState.ToString(),
                     EncounterActive: false);
 
             if (npcDialogue is not null)

@@ -12,6 +12,7 @@ public sealed class PlayerProfileEntity
     public int UnspentStatPoints { get; set; }
     public int TotalStatPointsEarned { get; set; }
     public int PalaceShardCount { get; set; }
+    // Preserved historical balance for the retired currency. No longer read or updated by gameplay.
     public int HimLitShardCount { get; set; }
     public string? MainStorySequenceKey { get; set; }
     public string? MainStorySequenceVersion { get; set; }

@@ -239,13 +239,10 @@ public sealed class StartRunCommandHandlerTests
                 playerId,
                 "Test Player",
                 [],
-                new PlayerProgressionView(0, 0),
+                new PlayerProgressionView(0),
                 permanentItemKeys
                     .Select(key => new PlayerPermanentItemView(key, null, DateTimeOffset.UtcNow))
                     .ToArray()));
-        gateway
-            .Setup(g => g.GetNpcReputationScoresAsync(playerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<NpcReputationScoreView>());
         return gateway;
     }
 
@@ -1319,95 +1316,6 @@ public sealed class StartRunCommandHandlerTests
 
         capturedRun.CaliceInfiniEnabled.Should().BeTrue();
         capturedRun.CanUseCaliceInfini.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Handle_ShouldSetReputationGainBonus_WhenPlayerOwnsPelucheDeMina()
-    {
-        var playerId = Guid.NewGuid();
-        var now = new DateTimeOffset(2026, 7, 12, 12, 0, 0, TimeSpan.Zero);
-
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
-
-        var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
-        generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
-        generator.Setup(service => service.GenerateSeed()).Returns("seed-test-peluche-mina");
-        generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-peluche-mina", CancellationToken.None)).ReturnsAsync(initialRoom);
-
-        var repository = new Mock<IRunRepository>();
-
-        var playerGateway = new Mock<IPlayerRunSnapshotGateway>();
-        playerGateway
-            .Setup(g => g.GetRunSnapshotAsync(playerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PlayerRunSnapshot(
-                playerId,
-                "Test Player",
-                [new PlayerRunSnapshotCharacter(
-                    Guid.NewGuid(),
-                    "character.player.self",
-                    "Le Porteur",
-                    Stats: new PlayerRunSnapshotCharacterStats(
-                        MaxVitality: 100,
-                        AttackPower: 12,
-                        Defense: 6,
-                        StartingGuard: 0,
-                        Speed: 10,
-                        Initiative: 10,
-                        Focus: 0,
-                        Mana: 0,
-                        Charge: 0),
-                    Skills: [
-                        new PlayerRunSnapshotCharacterSkill(
-                            SkillDefinitionKey: "skill.basic.strike",
-                            DisplayName: "Frappe",
-                            SkillType: "Damage",
-                            TargetingMode: "SingleEnemy",
-                            EffectType: "Damage",
-                            ManaCost: 0,
-                            ChargeCost: 0,
-                            BasePower: 10),
-                        new PlayerRunSnapshotCharacterSkill(
-                            SkillDefinitionKey: "skill.basic.guard",
-                            DisplayName: "Garde",
-                            SkillType: "Defense",
-                            TargetingMode: "Self",
-                            EffectType: "Guard",
-                            ManaCost: 0,
-                            ChargeCost: 0,
-                            BasePower: 5)
-                    ])]));
-
-        var clock = new Mock<IClock>();
-        clock.SetupGet(service => service.UtcNow).Returns(now);
-
-        var catalogGateway = new Mock<ICatalogContentGateway>();
-        var palaceLawPromulgator = new Mock<IAmbientPalaceLawPromulgator>();
-        palaceLawPromulgator
-            .Setup(p => p.PromulgateForRoomTransitionAsync(It.IsAny<Run>(), It.IsAny<Room>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        ConfigurePermanentBehavior(catalogGateway, "canon.item.peluche-mina", "reputation-gain-plus-ten");
-        var playerProfileGateway = CreateProfileGateway(playerId, "canon.item.peluche-mina");
-        var handler = new StartRunCommandHandler(
-            generator.Object,
-            repository.Object,
-            playerGateway.Object,
-            playerProfileGateway.Object,
-            palaceLawPromulgator.Object,
-            CreateSkillMerger(catalogGateway),
-            new PlayerStatMerger(),
-            clock.Object,
-            catalogGateway.Object);
-
-        await handler.Handle(
-            new StartRunCommand(playerId),
-            CancellationToken.None);
-
-        var capturedRun = (Run)repository.Invocations
-            .Single(i => i.Method.Name == nameof(IRunRepository.AddAsync)).Arguments[0];
-
-        capturedRun.ReputationGainBonusPercent.Should().Be(10);
     }
 
     [Fact]

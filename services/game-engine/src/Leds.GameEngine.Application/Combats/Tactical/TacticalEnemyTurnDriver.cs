@@ -165,16 +165,6 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         // travel with this cast, not surface together when its whole turn queue settles.
         var observed = combat.Allies.Concat(combat.Enemies).ToArray();
         var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
-        if (combat.PresentationsEnabled && !actor.HasActedThisCombat)
-        {
-            log.Add(new CombatLogEntryDto(
-                _clock.UtcNow.UtcDateTime,
-                "ActionForecast",
-                $"{actor.DisplayName} annonce « {action.Skill.DisplayName} » et sa cible.",
-                actorId,
-                action.Skill.Key,
-                [.. action.Targets.Select(target => target.Id.Value)]));
-        }
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
 

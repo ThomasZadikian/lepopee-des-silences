@@ -57,7 +57,6 @@ export type PlayerCharacterView = {
 
 export type PlayerProgressionView = {
   palaceShardCount: number;
-  himLitShardCount?: number;
 };
 
 export type PlayerPermanentItemView = {

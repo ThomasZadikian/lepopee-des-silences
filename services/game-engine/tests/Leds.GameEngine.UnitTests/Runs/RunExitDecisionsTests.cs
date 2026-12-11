@@ -64,7 +64,7 @@ public sealed class RunExitDecisionsTests
         clock.SetupGet(c => c.UtcNow).Returns(DateTimeOffset.UtcNow);
 
         var handler = new SaveAndExitRunCommandHandler(
-            repo.Object, Mock.Of<IPlayerProfileGateway>(), clock.Object, Mock.Of<ILogger<SaveAndExitRunCommandHandler>>());
+            repo.Object, clock.Object);
         return (handler, repo, clock);
     }
 
@@ -396,7 +396,7 @@ public sealed class RunExitDecisionsTests
         clock.SetupGet(c => c.UtcNow).Returns(now);
 
         var handler = new SaveAndExitRunCommandHandler(
-            repo.Object, Mock.Of<IPlayerProfileGateway>(), clock.Object, Mock.Of<ILogger<SaveAndExitRunCommandHandler>>());
+            repo.Object, clock.Object);
         var response = await handler.Handle(
             new SaveAndExitRunCommand(run.Id.Value),
             CancellationToken.None);

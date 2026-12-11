@@ -75,8 +75,7 @@ public sealed record PlayerCharacterStatsView(
     int Movement = 4);
 
 public sealed record PlayerProgressionView(
-    int PalaceShardCount = 0,
-    int HimLitShardCount = 0);
+    int PalaceShardCount = 0);
 
 public sealed record EquipmentResourceContextView(int? CurrentVitality = null, int? CurrentMana = null);
 

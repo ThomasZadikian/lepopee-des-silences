@@ -302,7 +302,7 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateItemRewardOffer_ShouldReturnFourChoices_WhenAbondanceIsActive()
+    public async Task CreateItemRewardOffer_ShouldIgnoreRetiredAbondance()
     {
         var modifier = RunModifier.Create(
             RunModifierType.AbondanceExtraChoiceEnabled, 1, RunModifierDuration.UntilFloorEnds, "PalaceLaw", "law-abondance-test");
@@ -310,7 +310,7 @@ public sealed class RewardOfferFactoryTests
         var offer = await CreateFactory().CreateItemRewardOfferAsync(
             "default", riskLevel: 25, [modifier], "seed", Guid.NewGuid(), Guid.NewGuid());
 
-        offer.Choices.Should().HaveCount(4);
+        offer.Choices.Should().HaveCount(3);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class RewardOfferFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task CreateCombatRewardOfferAsync_ShouldIncreaseLowProbabilityItemDropRate_WhenLootChanceBonusModifierIsActive()
+    public async Task CreateCombatRewardOfferAsync_ShouldIgnoreRetiredInvitation()
     {
         var enemy = Combatant.CreateEnemy("enemy.forest.chimere-serpentaire", "Chimere Serpentaire", "Beast", 20);
         var runId = Guid.NewGuid();
@@ -363,8 +363,7 @@ public sealed class RewardOfferFactoryTests
             if (boosted.Choices.Any(c => c.PayloadKey.Contains("venin-cristallise"))) boostedHits++;
         }
 
-        boostedHits.Should().BeGreaterThan(baselineHits,
-            "an active LootChanceBonusPercent modifier should reach the loot builder and increase drop rates");
+        boostedHits.Should().Be(baselineHits);
     }
 
     [Fact]
@@ -509,7 +508,7 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateItemRewardOfferAsync_ShouldSampleFourChoices_WhenAbondanceIsActive_AgainstTheCatalogPool()
+    public async Task CreateItemRewardOfferAsync_ShouldIgnoreRetiredAbondanceWithACatalogTemplate_AgainstTheCatalogPool()
     {
         var options = Enumerable.Range(1, 6).Select(i => CreateOption($"opt-{i}")).ToList();
         var gateway = CreateGatewayWithItemPool(options, maxChoices: 3);
@@ -519,7 +518,7 @@ public sealed class RewardOfferFactoryTests
         var offer = await CreateFactory(gateway.Object).CreateItemRewardOfferAsync(
             "default", riskLevel: 25, [modifier], "seed-chandelle-abondance", Guid.NewGuid(), Guid.NewGuid());
 
-        offer.Choices.Should().HaveCount(4);
+        offer.Choices.Should().HaveCount(3);
     }
 
     // -----------------------------------------------------------------------
@@ -544,15 +543,12 @@ public sealed class RewardOfferFactoryTests
 
         var commonChoice = offer.Choices.Single(c => c.PayloadKey.Contains("common-item"));
         commonChoice.PalaceShardCost.Should().Be(150);
-        commonChoice.HimLitShardCost.Should().Be(0);
 
         var epicChoice = offer.Choices.Single(c => c.PayloadKey.Contains("epic-item"));
         epicChoice.PalaceShardCost.Should().Be(500);
-        epicChoice.HimLitShardCost.Should().Be(25);
 
         var declineChoice = offer.Choices.Single(c => c.RewardType == RewardType.Decline);
         declineChoice.PalaceShardCost.Should().Be(0);
-        declineChoice.HimLitShardCost.Should().Be(0);
     }
 
     [Fact]
@@ -565,7 +561,7 @@ public sealed class RewardOfferFactoryTests
 
         offer.Choices.Should().Contain(c => c.RewardType == RewardType.Decline);
         offer.Choices.Where(c => c.RewardType != RewardType.Decline)
-            .Should().OnlyContain(c => c.PalaceShardCost == 0 && c.HimLitShardCost == 0,
+            .Should().OnlyContain(c => c.PalaceShardCost == 0,
             because: "the hardcoded fallback pool predates real pricing and stays free.");
     }
 

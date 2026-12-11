@@ -37,7 +37,6 @@ public sealed class ItemVocabularyCatalogTests
             ItemRarityCatalog.TryParse(definition.Code, out var parsed).Should().BeTrue();
             parsed.Should().Be(definition.Value);
             definition.PalaceShardCost.Should().BeGreaterThanOrEqualTo(0);
-            definition.HimLitShardCost.Should().BeGreaterThanOrEqualTo(0);
         }
     }
 

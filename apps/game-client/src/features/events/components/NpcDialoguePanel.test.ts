@@ -24,11 +24,10 @@ describe('NpcDialoguePanel', () => {
     encounterActive: true,
     nodeKey: 'npc-1',
     speaker: 'L\'Ombre',
-    aggregateState: 'latent',
     lines: ['Bienvenue dans le Palais.', 'Tu cherches quelque chose, n\'est-ce pas ?'],
     choices: [
-      { choiceId: 'c1', label: 'Oui, je cherche la vérité.' },
-      { choiceId: 'c2', label: 'Non, je me suis perdu.' },
+      { choiceId: 'c1', label: 'Oui, je cherche la vérité.', consequencePreview: '' },
+      { choiceId: 'c2', label: 'Non, je me suis perdu.', consequencePreview: '' },
     ],
   };
 
@@ -104,20 +103,9 @@ describe('NpcDialoguePanel', () => {
   });
 
   it('displays echoes when provided', () => {
-    const echoes = [{ text: 'Un écho du passé.' }];
+    const echoes = [{ speaker: 'L’Ombre', text: 'Un écho du passé.' }];
     const wrapper = mountPanel(baseDialogue, echoes);
     expect(wrapper.text()).toContain('Un écho du passé.');
-  });
-
-  it('applies bad mood styling for rompu state', () => {
-    const dialogue = { ...baseDialogue, aggregateState: 'rompu' };
-    const wrapper = mountPanel(dialogue);
-    expect(wrapper.find('.mood-rompu').exists()).toBe(true);
-  });
-
-  it('applies warm mood for latent state', () => {
-    const wrapper = mountPanel(baseDialogue);
-    expect(wrapper.find('.mood-latent').exists()).toBe(true);
   });
 
   it('uses fallback speaker when dialogue is null', () => {

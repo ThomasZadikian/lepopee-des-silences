@@ -78,15 +78,8 @@ public sealed class RewardOfferFactory
     {
         var scaling = _riskProfileResolver.Resolve(eventType, riskLevel);
 
-        // "Loi de l'Invitation" (law.invitation): combat loot item drop chances are
-        // boosted. The SFD's matching "+10% Éclats" half is a documented gap — see
-        // RunModifierType.LootChanceBonusPercent.
-        var lootChanceBonusPercent = runModifiers?
-            .Where(m => m.Type == RunModifierType.LootChanceBonusPercent && !m.IsConsumed)
-            .Sum(m => m.Value) ?? 0;
-
         var choices = await _enemyLootRewardBuilder.BuildAsync(
-            runSeed, runId, combatId, enemies, lootChanceBonusPercent, cancellationToken, scaling.LootMultiplier, authoredOnly);
+            runSeed, runId, combatId, enemies, cancellationToken: cancellationToken, lootMultiplier: scaling.LootMultiplier, authoredOnly: authoredOnly);
 
         if (choices.Count == 0)
         {
@@ -201,15 +194,14 @@ public sealed class RewardOfferFactory
 
     private static RewardChoice BuildMerchantRewardChoiceFromOption(CatalogRewardTemplateOptionSnapshot option)
     {
-        var (palaceShardCost, himLitShardCost) = ItemPricing.ForRarity(option.ItemRarity);
+        var palaceShardCost = ItemPricing.ForRarity(option.ItemRarity);
 
         return RewardChoice.Create(
             RewardType.TemporaryItem,
             option.Label,
             option.Description,
             BuildPayloadKey(option),
-            palaceShardCost: palaceShardCost,
-            himLitShardCost: himLitShardCost);
+            palaceShardCost: palaceShardCost);
     }
 
     /// <summary>Catalog key for the item-node reward pool. "Loi de la Chandelle"
@@ -237,21 +229,17 @@ public sealed class RewardOfferFactory
         int rerollNonce = 0,
         CancellationToken cancellationToken = default)
     {
-        // "Loi de l'Abondance" (law.abondance): item nodes propose a 4th choice.
-        var extraChoiceEnabled = runModifiers?
-            .Any(m => m.Type == RunModifierType.AbondanceExtraChoiceEnabled && !m.IsConsumed) ?? false;
-
         var templateResult = await _catalogContentGateway.GetRewardTemplateByKeyAsync(
             ItemRewardTemplateKey, cancellationToken);
 
         if (templateResult is null || templateResult.IsFailure || templateResult.Value.Options.Count == 0)
         {
-            var fallbackChoices = CreateItemRewardChoices(rewardProfile, riskLevel, extraChoiceEnabled);
+            var fallbackChoices = CreateItemRewardChoices(rewardProfile, riskLevel);
             return RewardOffer.Create(RewardSource.NodeEvent, fallbackChoices);
         }
 
         var template = templateResult.Value;
-        var desiredCount = extraChoiceEnabled ? template.MaxChoices + 1 : template.MaxChoices;
+        var desiredCount = template.MaxChoices;
         var sampled = SampleOptionsDeterministically(
             template.Options, desiredCount, runSeed, runId, nodeId, rerollNonce);
 
@@ -400,7 +388,7 @@ public sealed class RewardOfferFactory
     }
 
     private List<RewardChoice> CreateItemRewardChoices(
-        string rewardProfile, int riskLevel, bool extraChoiceEnabled = false)
+        string rewardProfile, int riskLevel)
     {
         // Memory rooms give a guard shard + a heal option — thematically aligned with
         // the exploration / knowledge flavour of the Memory biome.
@@ -427,18 +415,6 @@ public sealed class RewardOfferFactory
                 $"Récupère {baseHeal} PV.",
                 $"heal:{baseHeal}")
         };
-
-        // "Loi de l'Abondance": a 4th choice. Documented simplification — the SFD's "un
-        // nœud sur deux est vide à l'ouverture" half is not modeled, so this node always
-        // gets the extra choice while the law is active, never a zero-choice node.
-        if (extraChoiceEnabled)
-        {
-            choices.Add(RewardChoice.Create(
-                RewardType.TemporaryItem,
-                "Surplus du Palais",
-                "Le Palais offre un quatrième choix — un nœud sur deux le regrettera.",
-                "item:item.consumable.minor-heal:Surplus du Palais:Le Palais offre un quatrième choix — un nœud sur deux le regrettera.:Consumable:Common:Heal:15"));
-        }
 
         return choices;
     }

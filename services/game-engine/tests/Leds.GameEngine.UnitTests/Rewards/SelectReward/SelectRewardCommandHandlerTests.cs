@@ -355,7 +355,7 @@ public sealed class SelectRewardCommandHandlerTests
     // ── Merchant purchase (choices with a real currency cost) ──────────────────
 
     private static (Run run, RewardOffer offer, RewardChoice purchaseChoice, RewardChoice declineChoice)
-        CreateRunWithMerchantOffer(int palaceShardCost, int himLitShardCost)
+        CreateRunWithMerchantOffer(int palaceShardCost)
     {
         var run = TestGameEngineFactory.CreateRun();
 
@@ -364,8 +364,7 @@ public sealed class SelectRewardCommandHandlerTests
             "Baume de mémoire",
             "Restaure une partie de la vitalité.",
             "item:item.consumable.minor-heal:Baume de mémoire:Restaure une partie de la vitalité.:Consumable:Common:Heal:15",
-            palaceShardCost: palaceShardCost,
-            himLitShardCost: himLitShardCost);
+            palaceShardCost: palaceShardCost);
 
         var declineChoice = RewardChoice.Create(
             RewardType.Decline,
@@ -400,13 +399,12 @@ public sealed class SelectRewardCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldGrantItemAndDeductBothCurrencies_WhenPurchaseIsAffordable()
+    public async Task Handle_ShouldGrantItemAndDeductOnlyPalaceShards_WhenPurchaseIsAffordable()
     {
-        var (run, offer, purchaseChoice, _) = CreateRunWithMerchantOffer(palaceShardCost: 500, himLitShardCost: 25);
+        var (run, offer, purchaseChoice, _) = CreateRunWithMerchantOffer(palaceShardCost: 500);
 
         var playerProfileGateway = new StubPlayerProfileGateway();
         playerProfileGateway.SeedCurrencyBalance(run.PlayerId, 500);
-        playerProfileGateway.SeedHimLitCurrencyBalance(run.PlayerId, 25);
 
         var handler = CreateHandler(run, offer, playerProfileGateway);
 
@@ -416,8 +414,6 @@ public sealed class SelectRewardCommandHandlerTests
 
         playerProfileGateway.SpentCurrencyAttempts.Should().ContainSingle()
             .Which.Should().Be((run.PlayerId, 500, true));
-        playerProfileGateway.SpentHimLitCurrencyAttempts.Should().ContainSingle()
-            .Which.Should().Be((run.PlayerId, 25, true));
         run.RunItems.Should().ContainSingle(i => i.DefinitionKey == "item.consumable.minor-heal");
         offer.State.Should().Be(RewardOfferState.Selected);
         run.HasPendingRewardOffer.Should().BeFalse();
@@ -426,46 +422,10 @@ public sealed class SelectRewardCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldThrowAndLeaveOfferPending_WhenPalaceShardsAreInsufficient()
     {
-        var (run, offer, purchaseChoice, _) = CreateRunWithMerchantOffer(palaceShardCost: 500, himLitShardCost: 25);
+        var (run, offer, purchaseChoice, _) = CreateRunWithMerchantOffer(palaceShardCost: 500);
 
         var playerProfileGateway = new StubPlayerProfileGateway();
         playerProfileGateway.SeedCurrencyBalance(run.PlayerId, 100);
-        playerProfileGateway.SeedHimLitCurrencyBalance(run.PlayerId, 25);
-
-        var handler = CreateHandler(run, offer, playerProfileGateway);
-
-        var act = () => handler.Handle(
-            new SelectRewardCommand(run.Id.Value, purchaseChoice.Id.Value),
-            CancellationToken.None);
-
-        await act.Should()
-            .ThrowAsync<DomainException>()
-            .WithMessage("Fonds insuffisants pour cet achat.");
-
-        playerProfileGateway.SpentCurrencyAttempts.Should().BeEmpty(
-            because: "the pre-check must reject before any spend is attempted");
-        playerProfileGateway.SpentHimLitCurrencyAttempts.Should().BeEmpty();
-        run.RunItems.Should().BeEmpty();
-        offer.State.Should().Be(RewardOfferState.Pending,
-            because: "a failed purchase must leave the offer selectable again");
-        run.HasPendingRewardOffer.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Handle_ShouldRefundPalaceShards_WhenHimLitSpendFailsDespitePassingPreCheck()
-    {
-        // The player-service balance read at pre-check time says the purchase is
-        // affordable, but the actual Him'Lit spend call fails anyway (e.g. a concurrent
-        // spend elsewhere, or any other transient player-service failure) — the Palace
-        // shards already spent for this purchase must be handed back rather than lost.
-        var (run, offer, purchaseChoice, _) = CreateRunWithMerchantOffer(palaceShardCost: 500, himLitShardCost: 25);
-
-        var playerProfileGateway = new StubPlayerProfileGateway
-        {
-            ForceHimLitSpendFailure = true
-        };
-        playerProfileGateway.SeedCurrencyBalance(run.PlayerId, 500);
-        playerProfileGateway.SeedHimLitCurrencyBalance(run.PlayerId, 25);
 
         var handler = CreateHandler(run, offer, playerProfileGateway);
 
@@ -478,13 +438,12 @@ public sealed class SelectRewardCommandHandlerTests
             .WithMessage("Fonds insuffisants pour cet achat.");
 
         playerProfileGateway.SpentCurrencyAttempts.Should().ContainSingle()
-            .Which.Should().Be((run.PlayerId, 500, true));
-        playerProfileGateway.SpentHimLitCurrencyAttempts.Should().ContainSingle()
-            .Which.Should().Be((run.PlayerId, 25, false));
-        playerProfileGateway.AwardedCurrency.Should().ContainSingle()
-            .Which.Should().Be((run.PlayerId, 500), because: "the failed purchase must refund the Palace shards already spent");
+            .Which.Should().Be((run.PlayerId, 500, false));
+        playerProfileGateway.AwardedCurrency.Should().BeEmpty();
         run.RunItems.Should().BeEmpty();
-        offer.State.Should().Be(RewardOfferState.Pending);
+        offer.State.Should().Be(RewardOfferState.Pending,
+            because: "a failed purchase must leave the offer selectable again");
+        run.HasPendingRewardOffer.Should().BeTrue();
     }
 
     [Theory]
@@ -600,7 +559,7 @@ public sealed class SelectRewardCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldApplyDeclineAsNoOp_WithoutTouchingCurrency()
     {
-        var (run, offer, _, declineChoice) = CreateRunWithMerchantOffer(palaceShardCost: 500, himLitShardCost: 25);
+        var (run, offer, _, declineChoice) = CreateRunWithMerchantOffer(palaceShardCost: 500);
 
         var playerProfileGateway = new StubPlayerProfileGateway();
         // No balance seeded at all — declining must never touch the currency gateway.
@@ -612,7 +571,6 @@ public sealed class SelectRewardCommandHandlerTests
             CancellationToken.None);
 
         playerProfileGateway.SpentCurrencyAttempts.Should().BeEmpty();
-        playerProfileGateway.SpentHimLitCurrencyAttempts.Should().BeEmpty();
         run.RunItems.Should().BeEmpty();
         response.Run.PendingRewardOfferId.Should().BeNull();
         offer.State.Should().Be(RewardOfferState.Selected);

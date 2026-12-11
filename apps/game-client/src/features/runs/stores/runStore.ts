@@ -72,10 +72,6 @@ export const useRunStore = defineStore('run', () => {
 
   const isConfirmingRoomExit = ref(false);
 
-  type ReputationEffect = { id: number; amount: number; npcName: string };
-  const reputationEffects = ref<ReputationEffect[]>([]);
-  let reputationEffectSeq = 0;
-
   const permanentItemCandidates = ref<PermanentItemCandidateDto[]>([]);
   const isPermanentItemSelectionResolved = ref(false);
   const isLoadingPermanentItemCandidates = ref(false);
@@ -370,21 +366,6 @@ export const useRunStore = defineStore('run', () => {
       updated = true;
     });
     return updated;
-  }
-
-  function pushReputationEffects(
-    effects?: { kind: string; amount: number; label: string }[] | null,
-  ) {
-    if (!effects) return;
-    for (const effect of effects) {
-      if (effect.kind !== 'reputation' || effect.amount === 0) continue;
-      reputationEffectSeq += 1;
-      reputationEffects.value.push({ id: reputationEffectSeq, amount: effect.amount, npcName: effect.label });
-    }
-  }
-
-  function dismissReputationEffect(id: number) {
-    reputationEffects.value = reputationEffects.value.filter((e) => e.id !== id);
   }
 
   async function refreshPendingRewardIfNeeded() {
@@ -838,7 +819,6 @@ export const useRunStore = defineStore('run', () => {
     error.value = null;
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
-    reputationEffects.value = [];
   }
 
   function clearForLogout() {
@@ -895,7 +875,6 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = choiceResult;
       lastOutcome.value = null;
-      pushReputationEffects(choiceResult?.appliedEffects);
 
       await refreshPendingRewardIfNeeded();
     });
@@ -926,7 +905,6 @@ export const useRunStore = defineStore('run', () => {
       }
 
       npcDialogueEchoes.value = choiceResult?.narrativeFragments ?? [];
-      pushReputationEffects(choiceResult?.appliedEffects);
 
       if (dialogue) {
         npcDialogue.value = dialogue;
@@ -981,8 +959,6 @@ export const useRunStore = defineStore('run', () => {
     permanentItemCandidates,
     isPermanentItemSelectionResolved,
     isLoadingPermanentItemCandidates,
-    reputationEffects,
-    dismissReputationEffect,
 
     startRun,
     findDeveloperSandbox,

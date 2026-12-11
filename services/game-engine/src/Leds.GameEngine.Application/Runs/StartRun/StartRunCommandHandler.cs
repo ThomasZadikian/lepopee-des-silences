@@ -89,7 +89,6 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
 
         var journalEnabled = permanentBehaviors.Contains("run-journal");
         var lawDenialEnabled = permanentBehaviors.Contains("deny-palace-law");
-        var reputationGainBonusPercent = permanentBehaviors.Contains("reputation-gain-plus-ten") ? 10 : 0;
         var himLitProtectionEnabled = permanentBehaviors.Contains("himlit-protection");
         var caliceInfiniEnabled = permanentBehaviors.Contains("infinite-chalice");
 
@@ -259,7 +258,6 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             guardBonusPercent: effectiveStats.GuardBonusPercent,
             journalEnabled: journalEnabled,
             lawDenialEnabled: lawDenialEnabled,
-            reputationGainBonusPercent: reputationGainBonusPercent,
             himLitProtectionEnabled: himLitProtectionEnabled,
             healingBonusPercent: healingBonusPercent,
             caliceInfiniEnabled: caliceInfiniEnabled,
@@ -394,19 +392,6 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             run.AddRunItem(item);
         if (hallForgeReserve is not null)
             run.AddRunItem(hallForgeReserve, forgeReserveOrigin);
-
-        var savedScores = await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
-        foreach (var score in savedScores)
-        {
-            var relationship = Domain.Npcs.NpcRelationship.Rehydrate(
-                score.NpcKey,
-                score.Score,
-                woundStates: new Dictionary<string, Domain.Npcs.WoundState>(),
-                flags: [],
-                score.TimesMet,
-                score.CurrentDialogueNodeKey);
-            run.RehydrateNpcRelationship(relationship);
-        }
 
         await _runRepository.AddAsync(run, cancellationToken);
 

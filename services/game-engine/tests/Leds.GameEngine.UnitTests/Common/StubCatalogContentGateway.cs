@@ -52,8 +52,8 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     public CatalogItemRarityCatalog ItemRarityCatalog { get; set; } =
         new("item-rarities-test-1.0.0",
         [
-            new("common", "Commune", "○", "gray", 150, 0),
-            new("legendary", "Légendaire", "✶", "gold", 750, 50)
+            new("common", "Commune", "○", "gray", 150),
+            new("legendary", "Légendaire", "✶", "gold", 750)
         ]);
 
     public Task<CatalogItemRarityCatalog> GetItemRarityCatalogAsync(
@@ -1467,10 +1467,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     public Task<IReadOnlyCollection<CatalogRoomThemeAffinity>> ListRoomThemeAffinitiesAsync(
     CancellationToken cancellationToken = default)
     => Task.FromResult<IReadOnlyCollection<CatalogRoomThemeAffinity>>([]);
-
-    public Task<IReadOnlyCollection<CatalogNpcReputationAffinity>> ListNpcReputationAffinitiesAsync(
-    CancellationToken cancellationToken = default)
-    => Task.FromResult<IReadOnlyCollection<CatalogNpcReputationAffinity>>([]);
 
     public Task<IReadOnlyCollection<CatalogRoomTypeDefinition>> ListRoomTypeDefinitionsAsync(
     CancellationToken cancellationToken = default)

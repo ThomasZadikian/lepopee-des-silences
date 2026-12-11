@@ -510,7 +510,6 @@ public static class RunPersistenceMapper
             lawDenialEnabled: entity.LawDenialEnabled,
             lawDenialLastUsedRoomIndex: entity.LawDenialLastUsedRoomIndex,
             lastPromulgationFloorIndex: entity.LastPromulgationFloorIndex,
-            forgottenSkillKey: entity.ForgottenSkillKey,
             activeTacticalCombat: activeTacticalCombat,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
             suspendedSevereLawModifierIds: string.IsNullOrWhiteSpace(entity.SuspendedSevereLawModifierIdsJson)
@@ -881,6 +880,7 @@ public static class RunPersistenceMapper
             State = offer.State.ToString(),
             DefeatedEnemiesJson = SerializeDefeatedEnemies(offer.DefeatedEnemies),
             BonusLootJson = offer.BonusLoot.Count == 0 ? null : JsonSerializer.Serialize(offer.BonusLoot),
+            PalaceShardsAwarded = offer.PalaceShardsAwarded,
             CreatedAtUtc = DateTime.UtcNow,
             SelectedAtUtc = null,
             Options = offer.Choices.Select((choice, index) => new RewardOptionEntity
@@ -894,7 +894,6 @@ public static class RunPersistenceMapper
                 SourceEnemyKey = choice.SourceEnemyKey,
                 SourceEnemyDisplayName = choice.SourceEnemyDisplayName,
                 PalaceShardCost = choice.PalaceShardCost,
-                HimLitShardCost = choice.HimLitShardCost,
                 IsSelected = false,
                 SelectionOrder = index
             }).ToList()
@@ -923,7 +922,8 @@ public static class RunPersistenceMapper
             state,
             selectedChoiceId,
             DeserializeDefeatedEnemies(entity.DefeatedEnemiesJson),
-            entity.BonusLootJson is { } json ? JsonSerializer.Deserialize<BonusLootEntry[]>(json) : null);
+            entity.BonusLootJson is { } json ? JsonSerializer.Deserialize<BonusLootEntry[]>(json) : null,
+            entity.PalaceShardsAwarded);
     }
 
     private sealed record DefeatedEnemyLootEntrySnapshot(
@@ -983,8 +983,7 @@ public static class RunPersistenceMapper
             entity.PayloadKey ?? string.Empty,
             entity.SourceEnemyKey,
             entity.SourceEnemyDisplayName,
-            entity.PalaceShardCost,
-            entity.HimLitShardCost);
+            entity.PalaceShardCost);
     }
     private static readonly JsonSerializerOptions NpcJsonOptions = new()
     {

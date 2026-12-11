@@ -12,13 +12,13 @@ const props = withDefaults(
     errorMessage?: string | null
     /** The player's current currency balance — shown only when at least one card has a cost (merchant offers). */
     palaceShardCount?: number
-    himLitShardCount?: number
   }>(),
-  { palaceShardCount: 0, himLitShardCount: 0 },
+  { palaceShardCount: 0 },
 )
 
 const defeatedEnemies = computed(() => props.offer.defeatedEnemies ?? [])
 const bonusLoot = computed(() => props.offer.bonusLoot ?? [])
+const palaceShardsAwarded = computed(() => props.offer.palaceShardsAwarded ?? 0)
 
 const emit = defineEmits<{
   selectReward: [choiceId: string]
@@ -58,7 +58,6 @@ type NormalizedCard = {
   rewardType: string | undefined
   sourceEnemyDisplayName: string | null | undefined
   palaceShardCost: number
-  himLitShardCost: number
 }
 
 const normalizedCards = computed<NormalizedCard[]>(() => {
@@ -73,7 +72,6 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       rewardType: c.rewardType,
       sourceEnemyDisplayName: c.sourceEnemyDisplayName,
       palaceShardCost: c.palaceShardCost ?? 0,
-      himLitShardCost: c.himLitShardCost ?? 0,
     })
   }
 
@@ -89,7 +87,6 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       rewardType: o.rewardType ?? o.type,
       sourceEnemyDisplayName: null,
       palaceShardCost: 0,
-      himLitShardCost: 0,
     })
   }
 
@@ -97,7 +94,7 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
 })
 
 const hasAnyCost = computed(() =>
-  normalizedCards.value.some(c => c.palaceShardCost > 0 || c.himLitShardCost > 0),
+  normalizedCards.value.some(c => c.palaceShardCost > 0),
 )
 
 // ── UI state ──────────────────────────────────────────────────────────────
@@ -145,11 +142,7 @@ watch(() => props.errorMessage, (message) => {
 })
 
 function costLabel(card: NormalizedCard): string | null {
-  if (card.palaceShardCost <= 0 && card.himLitShardCost <= 0) return null
-  const parts: string[] = []
-  if (card.palaceShardCost > 0) parts.push(`${card.palaceShardCost} Éclats du Palais`)
-  if (card.himLitShardCost > 0) parts.push(`${card.himLitShardCost} Éclats de Him'Lit`)
-  return parts.join(' · ')
+  return card.palaceShardCost > 0 ? `${card.palaceShardCost} Éclats du Palais` : null
 }
 
 function rewardTypeLabel(rewardType?: string): string {
@@ -179,12 +172,14 @@ const confirmBtnClass = 'es-btn--mint'
           </span>
           <span v-if="hasAnyCost" class="rop-currency">
             <span class="rop-currency__value">{{ palaceShardCount }}</span> Éclats du Palais
-            <span class="rop-currency__sep">·</span>
-            <span class="rop-currency__value">{{ himLitShardCount }}</span> Éclats de Him'Lit
           </span>
         </div>
         <h2 class="rop-title">{{ offer.title ?? (continueChoice ? 'Victoire' : 'Le Palais reconnaît ta traversée') }}</h2>
       </div>
+
+      <p v-if="palaceShardsAwarded > 0" class="rop-palace-shards">
+        Éclats du Palais · +{{ palaceShardsAwarded }}
+      </p>
 
       <section v-if="bonusLoot.length" class="rop-bonus" aria-label="Butin bonus">
         <h3 class="rop-bonus__title">Butin bonus</h3>
@@ -344,7 +339,6 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 2px 9px;
 }
 
-.rop-currency__sep { margin: 0 4px; opacity: 0.5; }
 .rop-currency__value { color: var(--ink-2); }
 
 .rop-title {
@@ -363,6 +357,15 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 24px;
 }
 
+.rop-palace-shards {
+  align-self: center;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 13px;
+}
 .rop-bonus {
   border: 1px solid var(--line);
   background: var(--panel-2);

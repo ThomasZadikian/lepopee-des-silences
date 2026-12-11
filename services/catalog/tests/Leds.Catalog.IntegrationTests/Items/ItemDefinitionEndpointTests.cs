@@ -108,27 +108,27 @@ public sealed class ItemDefinitionEndpointTests
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldExposeFixedRarityCost_ForUniqueItem()
     {
-        // fixture.item.ledger is seeded with Rarity="Unique" → 1000 Éclats du Palais + 75 Éclats de Him'Lit.
+        // fixture.item.ledger is seeded with Rarity="Unique" → 1000 Éclats du Palais.
         var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.ledger");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
         payload.Definition!.PalaceShardCost.Should().Be(1000);
-        payload.Definition.HimLitShardCost.Should().Be(75);
+        var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        body.GetProperty("definition").TryGetProperty("himLitShardCost", out _).Should().BeFalse();
     }
 
     [Fact]
     public async Task GetItemDefinitionByKey_ShouldExposeFixedRarityCost_ForRareItem()
     {
-        // fixture.item.journal is seeded with Rarity="Rare" → 350 Éclats du Palais, no Him'Lit.
+        // fixture.item.journal is seeded with Rarity="Rare" → 350 Éclats du Palais.
         var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.journal");
         var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
 
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
         payload.Definition!.PalaceShardCost.Should().Be(350);
-        payload.Definition.HimLitShardCost.Should().Be(0);
     }
 
     private sealed record ListActiveItemDefinitionsResponse(IReadOnlyCollection<ItemDefinitionResponseDto> Definitions);
@@ -141,5 +141,5 @@ public sealed class ItemDefinitionEndpointTests
         int MaxStack, bool IsUsableInCombat, bool IsUsableOutsideCombat, string Status,
         bool IsPermanentEligible, IReadOnlyCollection<object> EquipmentEffects,
         bool IsContainer, int? ContainerCapacity, bool IsLiquid,
-        int PalaceShardCost, int HimLitShardCost);
+        int PalaceShardCost);
 }

@@ -1404,6 +1404,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("decimal(10,4)")
                         .HasColumnName("difficulty_multiplier");
 
+                    b.Property<int>("PalaceShardsAwarded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("palace_shards_awarded");
+
                     b.Property<decimal?>("RewardPowerMultiplier")
                         .HasColumnType("decimal(10,4)")
                         .HasColumnName("reward_power_multiplier");

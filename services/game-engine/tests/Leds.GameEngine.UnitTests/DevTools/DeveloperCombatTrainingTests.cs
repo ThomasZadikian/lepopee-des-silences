@@ -199,9 +199,8 @@ public sealed class DeveloperCombatTrainingTests
         else
             combat.FailIfAllAlliesDefeated();
 
-        var playerGateway = new Mock<IPlayerProfileGateway>(MockBehavior.Strict);
         var outbox = new Mock<IOutboxWriter>(MockBehavior.Strict);
-        var resolution = new CombatResolutionService(null!, null!, playerGateway.Object, outbox.Object,
+        var resolution = new CombatResolutionService(null!, null!, outbox.Object,
             NullLogger<CombatResolutionService>.Instance);
 
         (await resolution.ApplyOutcomeAsync(run, combat, Now)).Should().BeNull();
@@ -210,7 +209,6 @@ public sealed class DeveloperCombatTrainingTests
         run.PendingRewardOfferId.Should().BeNull();
         run.RunItems.Should().BeEmpty();
         run.GroundItems.Should().BeEmpty();
-        playerGateway.VerifyNoOtherCalls();
         outbox.VerifyNoOtherCalls();
     }
 

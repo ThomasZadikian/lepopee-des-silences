@@ -35,7 +35,7 @@ function mountPanel(
   offer: RewardOfferDto,
   isLoading = false,
   errorMessage: string | null = null,
-  currency?: { palaceShardCount?: number; himLitShardCount?: number },
+  currency?: { palaceShardCount?: number },
 ) {
   return mount(RewardOfferPanel, {
     props: { offer, isLoading, errorMessage, ...currency },
@@ -245,6 +245,12 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.findAll('.rop-card__source').length).toBe(3);
   });
 
+  it('shows the victory account currency even when no object dropped', () => {
+    const wrapper = mountPanel({ ...baseOffer, palaceShardsAwarded: 32, bonusLoot: [] });
+    expect(wrapper.text()).toContain('Éclats du Palais · +32');
+    expect(wrapper.find('[aria-label="Butin bonus"]').exists()).toBe(false);
+  });
+
   it('shows guaranteed bonus loot separately from the selectable rewards', () => {
     const wrapper = mountPanel({
       ...baseOffer,
@@ -306,7 +312,7 @@ describe('RewardOfferPanel', () => {
         label: 'Objet du marchand',
         description: 'Un objet à vendre.',
         palaceShardCost: 500,
-        himLitShardCost: 25,
+        ...{ himLitShardCost: 25 }, // Legacy payload: this field no longer affects the price.
       },
       {
         id: 'c-decline',
@@ -320,7 +326,7 @@ describe('RewardOfferPanel', () => {
   it('shows the price on a merchant choice with a cost', () => {
     const wrapper = mountPanel(merchantOffer);
     expect(wrapper.text()).toContain('500 Éclats du Palais');
-    expect(wrapper.text()).toContain("25 Éclats de Him'Lit");
+    expect(wrapper.text()).not.toContain("Him\'Lit");
   });
 
   it('does not show a price on a free choice', () => {
@@ -355,14 +361,14 @@ describe('RewardOfferPanel', () => {
   // ── Player currency display (only relevant when the offer has a cost) ──
 
   it('shows the player\'s current currency balance when the offer has a cost', () => {
-    const wrapper = mountPanel(merchantOffer, false, null, { palaceShardCount: 340, himLitShardCount: 12 });
+    const wrapper = mountPanel(merchantOffer, false, null, { palaceShardCount: 340 });
     expect(wrapper.find('.rop-currency').exists()).toBe(true);
     expect(wrapper.text()).toContain('340');
-    expect(wrapper.text()).toContain('12');
+    expect(wrapper.find('.rop-currency').text()).toBe('340 Éclats du Palais');
   });
 
   it('hides the currency balance when no choice in the offer has a cost', () => {
-    const wrapper = mountPanel(baseOffer, false, null, { palaceShardCount: 340, himLitShardCount: 12 });
+    const wrapper = mountPanel(baseOffer, false, null, { palaceShardCount: 340 });
     expect(wrapper.find('.rop-currency').exists()).toBe(false);
   });
 

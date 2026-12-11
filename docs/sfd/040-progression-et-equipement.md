@@ -59,7 +59,7 @@ Ce n’est pas une simulation de l’IA : l’ordre des tours, les rangs, les te
 | Donnée | Autorité | Présentation |
 | --- | --- | --- |
 | Définitions d’objets, armes et sorts | Catalog : identité, type, métadonnées et effets, rareté, éligibilité à la conservation. | Fiches et descriptions dans l’interface. |
-| Personnage et inventaire permanent | Player : possessions, monnaies du profil, équipement par personnage, sorts et progression permanente. | Équipe, Statistiques, Équipement. |
+| Personnage et inventaire permanent | Player : possessions, Éclats du Palais du profil, équipement par personnage, sorts et progression permanente. | Équipe, Statistiques, Équipement. |
 | Partie active et objets de traversée | Game Engine : groupe, ressources courantes, objets, effets, offres, instantané du profil utilisé pour le combat. | État de l’équipe, Besace, offres de nœud, récompenses. |
 
 À l’ouverture d’une traversée, le Game Engine construit l’état initial à partir du profil Player. En cours de traversée, les échanges passent par des opérations explicites : les interfaces de profil ne pilotent pas directement une fiche de combattant déjà engagée.
@@ -75,7 +75,7 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 3. **Remplacement et retrait.** L’objet équipé quitte la Besace. S’il remplace un objet de la traversée, l’objet précédent revient dans la Besace. Retirer un objet depuis **Tenue permanente** le rend à la Besace si une place est libre et restaure la tenue du profil à cet emplacement si un équipement permanent y avait été importé. Le kit du Hall, lui, rejoint simplement la Besace. Les statistiques, le contrat d’attaque de l’arme principale et les sorts des équipements s’appliquent aux combats suivants. Les PV et le mana actuels ne remontent pas ; ils sont plafonnés au nouveau maximum. Après un changement dans la tenue de traversée, la tenue permanente ne l’écrase pas.
 
 4. La **Besace** présente les objets détenus et les actions prises en charge (utiliser, lire un texte narratif, équiper ou transvaser). L’ancien système d’apprentissage par des grimoires n’est plus disponible. Les sorts jouables viennent de la classe, des talents et des effets d’équipement pris en charge.
-5. Hors équipement et réserve de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Les coûts sont en monnaies attendues par l’offre, pas déduits d’un libellé de rareté.
+5. Hors équipement et réserve de forge du Hall, les objets ordinaires ne deviennent pas permanents par simple apparition dans la Besace. L’objet choisi après un combat rejoint la Besace. Si elle ne peut pas le recevoir, il reste au sol dans la salle et le jeu propose de l’échanger contre un objet détenu ou de le laisser. Les objets de combat éligibles à la conservation peuvent ensuite être gardés ou équipés via le parcours de conservation, sans attribution permanente automatique. Hors combat, une offre réglée peut ajouter directement dans Player un objet éligible. Tous les achats utilisent les Éclats du Palais ; les Éclats de forge ne servent qu’à améliorer l’équipement.
 
 ## Vérification fonctionnelle
 
@@ -100,3 +100,11 @@ Le Grimoire et les sorts hors talents sont décommissionnés : il n’y a plus d
 
 - Le sélecteur de Statistiques et d’Équipement affiche toute l’équipe de la traversée. Un compagnon limité à la traversée reste sélectionnable pour consulter son état et équiper ses objets ; le vestiaire du Hall réassocie les héros par définition Catalogue à la traversée suivante. Un compagnon recruté via une offre de PNJ rejoint le profil et participe aux prochaines traversées selon la composition de départ.
 - La Besace propose un destinataire vivant pour les baumes et consommables de mana compatibles. Les PV et le mana sont modifiés sur ce membre uniquement, puis conservés pour le prochain combat. Un objet de charge de traversée cible le protagoniste ; un objet de réanimation se joue en combat sur un allié K.O.
+
+### Éclats du Palais à la victoire
+
+En traversée normale, chaque adversaire effectivement vaincu donne des **Éclats du Palais** à la victoire :
+commun 2–5, non commun 6–9, rare 11–15, épique 17–22, légendaire 30.
+Les adversaires de même espèce sont comptés individuellement. Les tirages sont déterministes pour le combat ;
+le bilan affiche le total, puis la monnaie est créditée automatiquement au compte. Aucun crédit en cas de
+fuite, de défaite, ou en atelier. Cette monnaie n'est ni un objet de besace ni un Éclat de forge du Palais.

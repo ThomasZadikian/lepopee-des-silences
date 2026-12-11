@@ -23,6 +23,7 @@ public sealed class RewardOfferEntityConfiguration : IEntityTypeConfiguration<Re
         builder.Property(o => o.CatalogRewardTemplateVersion).HasColumnName("catalog_reward_template_version").HasMaxLength(32);
         builder.Property(o => o.DefeatedEnemiesJson).HasColumnName("defeated_enemies_json");
         builder.Property(o => o.BonusLootJson).HasColumnName("bonus_loot_json");
+        builder.Property(o => o.PalaceShardsAwarded).HasColumnName("palace_shards_awarded").HasDefaultValue(0);
         builder.Property(o => o.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
         builder.Property(o => o.SelectedAtUtc).HasColumnName("selected_at_utc");
 

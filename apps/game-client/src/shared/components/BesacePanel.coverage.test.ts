@@ -101,8 +101,8 @@ describe('BesacePanel coverage margin', () => {
     vi.mocked(itemsApi.listActive).mockResolvedValue({
       items: [
         { key: 'weapon', readablePages: [], palaceShardCost: 4, himLitShardCost: 2 },
-        { key: 'book', readablePages: ['p1', 'p2'], palaceShardCost: null, himLitShardCost: null },
-        { key: 'free', readablePages: null, palaceShardCost: 0, himLitShardCost: 0 },
+        { key: 'book', readablePages: ['p1', 'p2'], palaceShardCost: null },
+        { key: 'free', readablePages: null, palaceShardCost: 0 },
       ],
     } as any);
     const items = [
@@ -127,7 +127,8 @@ describe('BesacePanel coverage margin', () => {
     expect(wrapper.text()).toContain('Zone : Même rang');
     expect(wrapper.find('.bp-sheet__origin').text()).toBe('Provenance : Hall du Palais · Sentinelle du seuil');
     expect(wrapper.text()).not.toContain('ligne de vue');
-    expect(wrapper.text()).toContain("4 éclats · 2 éclats de Him'Lit");
+    expect(wrapper.find('.bp-sheet__value').text()).toContain('4 éclats du Palais');
+    expect(wrapper.find('.bp-sheet__value').text()).not.toContain("Him'Lit");
 
     await findCell(wrapper, 'Accessoire').trigger('click');
     expect(wrapper.text()).toContain('NarrativeFragment');

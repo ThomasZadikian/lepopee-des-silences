@@ -27,5 +27,4 @@ export type ItemDefinitionView = {
   containerCapacity?: number | null;
   isLiquid?: boolean;
   palaceShardCost?: number;
-  himLitShardCost?: number;
 };

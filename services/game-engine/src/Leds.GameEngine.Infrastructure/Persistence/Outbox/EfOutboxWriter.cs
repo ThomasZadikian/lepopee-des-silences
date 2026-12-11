@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using System.Text.Json;
@@ -46,7 +47,8 @@ public sealed class EfOutboxWriter : IEfOutboxWriter, IOutboxWriter
         var typeName = typeof(T).Name;
         var entity = new OutboxMessageEntity
         {
-            Id = Guid.NewGuid(),
+            Id = integrationEvent is CombatVictoryPalaceShardsIntegrationEvent award
+                ? award.CombatId : Guid.NewGuid(),
             Type = typeName,
             EventVersion = "v1",
             Destination = "player-service",

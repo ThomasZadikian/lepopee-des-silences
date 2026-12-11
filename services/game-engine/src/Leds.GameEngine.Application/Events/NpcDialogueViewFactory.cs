@@ -21,7 +21,6 @@ public static class NpcDialogueViewFactory
                 string.Empty,
                 new[] { "La figure se tient là, silencieuse." },
                 Array.Empty<NodeEventChoiceDto>(),
-                relationship.AggregateState.ToString(),
                 EncounterActive: false);
         }
 
@@ -36,7 +35,6 @@ public static class NpcDialogueViewFactory
                 nodeKey,
                 new[] { "La figure se tient là, silencieuse." },
                 Array.Empty<NodeEventChoiceDto>(),
-                relationship.AggregateState.ToString(),
                 EncounterActive: false);
         }
 
@@ -45,21 +43,12 @@ public static class NpcDialogueViewFactory
             .Select(c => new NodeEventChoiceDto(c.Key, c.Label, string.Empty))
             .ToArray();
 
-        // The same node reads differently depending on the fracture state (Q6b: felt, not named).
-        var lines = relationship.AggregateState switch
-        {
-            WoundState.Rompu => node.RupturedLines ?? node.Lines,
-            WoundState.Tendu => node.TenseLines ?? node.Lines,
-            _ => node.Lines
-        };
-
         return new NpcDialogueViewDto(
             npc.Key,
             node.Speaker,
             nodeKey,
-            lines.ToArray(),
+            node.Lines.ToArray(),
             choices,
-            relationship.AggregateState.ToString(),
             EncounterActive: true);
     }
 
@@ -78,23 +67,6 @@ public static class NpcDialogueViewFactory
 
                 case "FlagAbsent":
                     if (requirement.FlagKey is not null && relationship.HasFlag(requirement.FlagKey)) return false;
-                    break;
-
-                case "WoundStateAtLeast":
-                    if (requirement.WoundKey is null ||
-                        !Enum.TryParse<WoundState>(requirement.RequiredWoundState, ignoreCase: true, out var required) ||
-                        relationship.GetWoundState(requirement.WoundKey) < required)
-                    {
-                        return false;
-                    }
-                    break;
-
-                case "RelationshipScoreAtLeast":
-                    if (requirement.RequiredRelationshipScore is not int minScore ||
-                        relationship.RelationshipScore < minScore)
-                    {
-                        return false;
-                    }
                     break;
 
                 case "PlayerStatsBalanced":

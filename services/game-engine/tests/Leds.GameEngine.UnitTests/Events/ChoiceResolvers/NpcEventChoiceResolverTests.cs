@@ -116,16 +116,17 @@ public sealed class NpcEventChoiceResolverTests
     public async Task ResolveAsync_ShouldNotRegrantMajorOffering_WhenAlreadyClaimed()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
-        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-reputation");
+        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-currency");
         var playerProfileGateway = new StubPlayerProfileGateway();
-        playerProfileGateway.SeedClaimedOffering(run.PlayerId, OfferingGiverKey, "offer.reputation");
+        playerProfileGateway.SeedClaimedOffering(run.PlayerId, OfferingGiverKey, "offer.currency.gated");
         var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
 
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
         result.NarrativeFragments.Should().ContainSingle(f => f.Text.Contains("déjà"));
-        playerProfileGateway.UnlockedSkills.Should().BeEmpty();
+        playerProfileGateway.AwardedCurrency.Should().BeEmpty();
+        playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
     }
 
     [Fact]
@@ -159,10 +160,9 @@ public sealed class NpcEventChoiceResolverTests
             .ContainSingle(a => a.PlayerId == run.PlayerId && a.Amount == 100);
     }
 
-    // "Loi du Prêteur" (law.preteur): currency gains from NPC offerings are boosted
-    // while the law is active.
+    // A legacy Prêteur modifier must no longer change the authored reward.
     [Fact]
-    public async Task ResolveAsync_ShouldBoostAwardedCurrency_WhenPreteurIsActive()
+    public async Task ResolveAsync_ShouldNotBoostAwardedCurrency_WhenLegacyPreteurModifierIsPresent()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         run.AddRunModifier(RunModifier.Create(
@@ -176,7 +176,7 @@ public sealed class NpcEventChoiceResolverTests
 
         result.Accepted.Should().BeTrue();
         playerProfileGateway.AwardedCurrency.Should()
-            .ContainSingle(a => a.PlayerId == run.PlayerId && a.Amount == 150);
+            .ContainSingle(a => a.PlayerId == run.PlayerId && a.Amount == 100);
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class NpcEventChoiceResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_ShouldPersistReputationMilestone_WhenMilestoneChoiceIsTaken()
+    public async Task ResolveAsync_ShouldPreserveLocalFlags_WhenRetiredMilestoneChoiceIsTaken()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-milestone");
@@ -231,13 +231,11 @@ public sealed class NpcEventChoiceResolverTests
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        playerProfileGateway.GrantedMilestones.Should().ContainSingle(
-            m => m.NpcKey == OfferingGiverKey && m.MilestoneKey == "trust-earned");
         run.GetNpcRelationship(OfferingGiverKey)!.HasFlag("trust-earned").Should().BeTrue();
     }
 
     [Fact]
-    public async Task ResolveAsync_ShouldNotGrantOffering_WhenRelationshipScoreBelowRequiredThreshold()
+    public async Task ResolveAsync_ShouldGrantOrdinaryOffering_WithoutRetiredReputationThreshold()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-currency");
@@ -247,9 +245,8 @@ public sealed class NpcEventChoiceResolverTests
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        result.NarrativeFragments.Should().ContainSingle(f => f.Text.Contains("Rien ne se produit"));
-        playerProfileGateway.AwardedCurrency.Should().BeEmpty();
-        playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
+        playerProfileGateway.AwardedCurrency.Should().ContainSingle(award => award.PlayerId == run.PlayerId && award.Amount == 25);
+        playerProfileGateway.ClaimedOfferings.Should().ContainSingle(c => c.NpcKey == OfferingGiverKey && c.OfferingKey == "offer.currency.gated");
     }
 
     [Fact]
@@ -301,21 +298,18 @@ public sealed class NpcEventChoiceResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_ShouldBoostOtherNpcRelationship_WhenReputationBoostOfferingIsTaken()
+    public async Task ResolveAsync_ShouldIgnoreRetiredReputationOffering_WithoutClaimingIt()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-reputation");
-        var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), new StubPlayerProfileGateway());
+        var playerProfileGateway = new StubPlayerProfileGateway();
+        var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
 
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        run.GetNpcRelationship("npc.other").Should().NotBeNull();
-        run.GetNpcRelationship("npc.other")!.RelationshipScore.Should().Be(250);
-        // The ReputationBoost offering adjusts npc.other's score, not the offering giver's —
-        // it never redirects the active encounter to npc.other. The encounter with the
-        // offering giver still ends normally afterward (every stub dialogue choice here has
-        // a null NextNodeKey), so ActiveNpcKey clears to null like any other completed choice.
+        run.GetNpcRelationship("npc.other").Should().BeNull();
+        playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
         run.ActiveNpcKey.Should().BeNull();
     }
 
@@ -336,20 +330,4 @@ public sealed class NpcEventChoiceResolverTests
                 && c.SkillKeys.Contains("skill.basic.guard"));
     }
 
-    [Fact]
-    public async Task ResolveAsync_ShouldGrantOffering_WhenRelationshipScoreMeetsRequiredThreshold()
-    {
-        var (run, node) = CreateRunWithActiveOfferingGiver();
-        run.GetNpcRelationship(OfferingGiverKey)!.AdjustScore(5);
-        var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-gated-currency");
-        var playerProfileGateway = new StubPlayerProfileGateway();
-        var sut = new NpcEventChoiceResolver(new StubCatalogContentGateway(), playerProfileGateway);
-
-        var result = await sut.ResolveAsync(context);
-
-        result.Accepted.Should().BeTrue();
-        playerProfileGateway.AwardedCurrency.Should().ContainSingle(award => award.PlayerId == run.PlayerId && award.Amount == 25);
-        playerProfileGateway.ClaimedOfferings.Should().ContainSingle(
-            c => c.NpcKey == OfferingGiverKey && c.OfferingKey == "offer.currency.gated");
-    }
 }

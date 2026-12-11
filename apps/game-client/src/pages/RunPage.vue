@@ -15,7 +15,6 @@ import EventChoiceResultPanel from '../features/events/components/EventChoiceRes
 import EventOutcomePanel from '../features/events/components/EventOutcomePanel.vue';
 import MerchantPanel from '../features/events/components/MerchantPanel.vue';
 import NpcDialoguePanel from '../features/events/components/NpcDialoguePanel.vue';
-import ReputationEffectPopup from '../features/events/components/ReputationEffectPopup.vue';
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
 import CarnetDialog from '../shared/components/CarnetDialog.vue';
 import CarnetSpread from '../shared/components/CarnetSpread.vue';
@@ -294,13 +293,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
         aria-hidden="true"
       />
 
-      <Teleport to="body">
-        <ReputationEffectPopup
-          :effects="runStore.reputationEffects"
-          @dismiss="runStore.dismissReputationEffect"
-        />
-      </Teleport>
-
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
         <div class="phase-map" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
@@ -396,7 +388,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
                     <RouterLink class="es-btn" :to="{ name: 'tutoriel' }">Tutoriel</RouterLink>
                     <RouterLink class="es-btn" :to="{ name: 'statuts' }">Statuts</RouterLink>
                     <RouterLink class="es-btn" :to="{ name: 'manifestations' }">Manifestations</RouterLink>
-                    <RouterLink class="es-btn" :to="{ name: 'reputation', params: { runId: runStore.currentRun.id } }">Réputation</RouterLink>
                   </nav>
                   <p v-if="!journalEnabled">Le Journal de traversée nécessite l’objet permanent Carnet de bord.</p>
                 </template>
@@ -496,7 +487,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             :is-loading="runStore.isLoading"
             :error-message="runStore.error"
             :palace-shard-count="playerStore.profile?.progression.palaceShardCount ?? 0"
-            :him-lit-shard-count="playerStore.profile?.progression.himLitShardCount ?? 0"
             @select-reward="runStore.selectReward"
           />
           <section v-else class="phase-center carnet-paper">

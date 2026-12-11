@@ -51,20 +51,9 @@ public interface IPlayerProfileGateway
     /// an expected outcome for callers like "Loi de l'Impôt du Seuil".</summary>
     Task<bool> TrySpendCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken);
 
-    /// <summary>Awards a flat amount of the player's second persistent currency
-    /// ("Éclats de Him'Lit") — earned only from Périlleux/Fatal-tier combat victories.
-    /// Mirrors AwardCurrencyAsync exactly (separate currency, not a generalized type).</summary>
-    Task<PlayerProfileView> AwardHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken);
-
-    /// <summary>Spends "Éclats de Him'Lit" if the player can afford it. Mirrors
-    /// TrySpendCurrencyAsync exactly.</summary>
-    Task<bool> TrySpendHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken);
-
     Task<bool> HasClaimedNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, CancellationToken cancellationToken);
 
     Task ClaimNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, Guid? sourceRunId, CancellationToken cancellationToken);
-
-    Task GrantReputationMilestoneAsync(Guid playerId, string npcKey, string milestoneKey, Guid? sourceRunId, CancellationToken cancellationToken);
 
     /// <summary>Recruits an NPC as a permanent companion — added to the player's roster
     /// for life, fights alongside the protagonist in every future run.</summary>
@@ -76,20 +65,10 @@ public interface IPlayerProfileGateway
         CancellationToken cancellationToken,
         int magicAttack = 0, int magicDefense = 0);
 
-    Task<IReadOnlyCollection<NpcReputationScoreView>> GetNpcReputationScoresAsync(Guid playerId, CancellationToken cancellationToken);
-
-    Task UpsertNpcReputationScoresAsync(Guid playerId, Guid sourceRunId, IReadOnlyCollection<NpcReputationScoreView> scores, CancellationToken cancellationToken);
-
     Task<PlayerProfileView> AdvanceMainStoryAsync(Guid playerId, MainStoryAdvanceView progress, CancellationToken cancellationToken);
 
     Task<PlayerProfileView> UnlockDifficultyLevelAsync(Guid playerId, int level, CancellationToken cancellationToken);
 }
-
-public sealed record NpcReputationScoreView(
-    string NpcKey,
-    int Score,
-    int TimesMet,
-    string? CurrentDialogueNodeKey);
 
 public sealed record MainStoryAdvanceView(
     string SequenceKey,

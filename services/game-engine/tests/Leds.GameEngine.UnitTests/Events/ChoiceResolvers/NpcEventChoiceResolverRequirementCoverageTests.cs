@@ -55,43 +55,6 @@ public sealed class NpcEventChoiceResolverRequirementCoverageTests
     }
 
     [Fact]
-    public void RequirementsMet_ShouldCoverWoundThresholdValidation()
-    {
-        var run = CreateRunWithStats(10, 10, 10, 10);
-        var relationship = NpcRelationship.Begin("npc.test", null);
-
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: null, state: "Tendu")], relationship, run)
-            .Should().BeFalse();
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: "w", state: "not-a-state")], relationship, run)
-            .Should().BeFalse();
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: "w", state: "Tendu")], relationship, run)
-            .Should().BeFalse();
-
-        relationship.SetWoundState("w", WoundState.Tendu, canRevert: false);
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: "w", state: "Tendu")], relationship, run)
-            .Should().BeTrue();
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: "w", state: "Latent")], relationship, run)
-            .Should().BeTrue();
-        InvokeRequirements([Requirement("WoundStateAtLeast", woundKey: "w", state: "Rompu")], relationship, run)
-            .Should().BeFalse();
-    }
-
-    [Fact]
-    public void RequirementsMet_ShouldCoverRelationshipScoreThresholds()
-    {
-        var run = CreateRunWithStats(10, 10, 10, 10);
-        var relationship = NpcRelationship.Begin("npc.test", null);
-
-        InvokeRequirements([Requirement("RelationshipScoreAtLeast")], relationship, run).Should().BeFalse();
-        InvokeRequirements([Requirement("RelationshipScoreAtLeast", score: 1)], relationship, run).Should().BeFalse();
-        InvokeRequirements([Requirement("RelationshipScoreAtLeast", score: 0)], relationship, run).Should().BeTrue();
-
-        relationship.AdjustScore(5);
-        InvokeRequirements([Requirement("RelationshipScoreAtLeast", score: 5)], relationship, run).Should().BeTrue();
-        InvokeRequirements([Requirement("RelationshipScoreAtLeast", score: 6)], relationship, run).Should().BeFalse();
-    }
-
-    [Fact]
     public void RequirementsMet_ShouldCoverContainerRequirement()
     {
         var run = CreateRunWithStats(10, 10, 10, 10);

@@ -17,8 +17,6 @@ public sealed class CombatFactory : ICombatFactory
     private const int EnemyVitalityBase = 40;
     private const int VitalityPerDifficulty = 50;
 
-    /// <summary>"Loi du Reflet" — the mirrored enemy copy's stats, as a fraction of the original.</summary>
-    private const double MirrorCombatCopyStatMultiplier = 0.6;
 
     /// <summary>Base Mana design rule: every combatant's Mana is 85% of its (scaled)
     /// MaxVitality — see PlayerCharacterStatBlock.CreateDefaultPorteur for the
@@ -94,12 +92,6 @@ public sealed class CombatFactory : ICombatFactory
         var speedMultiplier = 1.0 + activeModifiers
             .Where(m => m.Type == RunModifierType.SpeedBonus && !m.IsConsumed)
             .Sum(m => m.Value);
-        // "Loi de l'Impôt du Seuil" (law.impot-seuil) insolvency penalty: stacking -2%
-        // team max HP per unpaid room toll this floor. Applied to every Player-side
-        // combatant (protagonist AND companions) — "l'équipe" in the SFD text.
-        var maxVitalityMultiplier = 1.0 - activeModifiers
-            .Where(m => m.Type == RunModifierType.MaxHpReductionPercent && !m.IsConsumed)
-            .Sum(m => m.Value) / 100.0;
         var activeClimate = ResolveActiveClimate(draft.RoomId, activeModifiers);
 
         // "Loi des Visites Terminées" (law.visites-terminees, liée à room.hopital): "les
@@ -124,10 +116,6 @@ public sealed class CombatFactory : ICombatFactory
         // "Loi de la Troisième Tasse" (law.troisieme-tasse): same ambient-drawn convention.
         var thirdCupHealCorruptionEnabled = activeModifiers
             .Any(m => m.Type == RunModifierType.ThirdCupHealCorruptionEnabled && !m.IsConsumed);
-
-        // "Loi des Présentations" (law.presentations): same ambient-drawn convention.
-        var presentationsEnabled = activeModifiers
-            .Any(m => m.Type == RunModifierType.PresentationsEnabled && !m.IsConsumed);
 
         // "Loi du Miroir" (law.miroir): same ambient-drawn convention.
         var miroirEnabled = activeModifiers
@@ -189,8 +177,7 @@ public sealed class CombatFactory : ICombatFactory
                         ?? GetDefaultAllySkills(attackPowerMultiplier, skillEffects);
 
                     var maxVitality = AdjustConditionalScalarStat(
-                        Math.Max(1, (int)Math.Round(
-                            (playerState?.MaxVitality ?? 100) * maxVitalityMultiplier)),
+                        Math.Max(1, playerState?.MaxVitality ?? 100),
                         "MaxVitality", roomTheme, activeClimate, effectiveConditionalEffects,
                         minimum: 1);
                     var currentVitality = Math.Min(playerState?.CurrentVitality ?? maxVitality, maxVitality);
@@ -270,8 +257,7 @@ public sealed class CombatFactory : ICombatFactory
                     : GetDefaultAllySkills(attackPowerMultiplier, skillEffects);
 
                 var companionMaxVitality = AdjustConditionalScalarStat(
-                    Math.Max(1, (int)Math.Round(
-                        (ally.MaxVitality > 0 ? ally.MaxVitality : 100) * maxVitalityMultiplier)),
+                    ally.MaxVitality > 0 ? ally.MaxVitality : 100,
                     "MaxVitality", roomTheme, activeClimate, effectiveConditionalEffects,
                     minimum: 1);
                 var companionMana = AdjustConditionalScalarStat(
@@ -341,86 +327,6 @@ public sealed class CombatFactory : ICombatFactory
         }
 
         var (bossVitalityMultiplier, bossPowerMultiplier, bossGuardBonus) = EncounterBonus(draft.EncounterType);
-
-        // "Loi du Reflet" (law.reflet): "reflète votre propre équipe dans le camp
-        // adverse" — the next combat's entire enemy side is replaced by a mirror of
-        // the PLAYER's own team (same skills, 60% stats), not by clones of the room's
-        // actual enemies. AI copying "vos trois derniers combats" is simplified to the
-        // mirrored combatant's own (i.e. the ally's) default skill rotation, since no
-        // combat-history tracking exists (documented simplification).
-        var isMirrorCombatCopyActive = activeModifiers.Any(m => m.Type == RunModifierType.MirrorCombatCopy && !m.IsConsumed);
-
-        if (isMirrorCombatCopyActive)
-        {
-            var mirroredEnemies = allies
-                .Select(ally => Combatant.Create(
-                    CombatantId.New(),
-                    sourceKey: $"reflet.{ally.SourceKey}",
-                    displayName: $"Reflet de {ally.DisplayName}",
-                    side: CombatantSide.Enemy,
-                    archetype: ally.Archetype,
-                    maxVitality: Math.Max(1, (int)Math.Round(ally.MaxVitality * MirrorCombatCopyStatMultiplier)),
-                    currentVitality: Math.Max(1, (int)Math.Round(ally.MaxVitality * MirrorCombatCopyStatMultiplier)),
-                    guard: 0,
-                    baseGuard: 0,
-                    mana: ally.Mana,
-                    charge: 0,
-                    skills: ally.Skills,
-                    attackPower: (int)Math.Round(ally.BaseStatSnapshot.AttackPower * MirrorCombatCopyStatMultiplier),
-                    defense: (int)Math.Round(ally.BaseStatSnapshot.Defense * MirrorCombatCopyStatMultiplier),
-                    speed: Math.Max(1, (int)Math.Round(ally.BaseStatSnapshot.Speed * MirrorCombatCopyStatMultiplier)),
-                    focus: (int)Math.Round(ally.BaseStatSnapshot.Focus * MirrorCombatCopyStatMultiplier),
-                    maxMana: ally.MaxMana,
-                    magicAttack: (int)Math.Round(ally.BaseStatSnapshot.MagicAttack * MirrorCombatCopyStatMultiplier),
-                    magicDefense: (int)Math.Round(ally.BaseStatSnapshot.MagicDefense * MirrorCombatCopyStatMultiplier),
-                    naturalEmotionalType: ally.NaturalEmotionalType,
-                    sourceDefinitionKey: ally.SourceDefinitionKey))
-                .ToArray();
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed))
-            {
-                ApplyTurnOrderReversal(allies.Concat(mirroredEnemies));
-            }
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed))
-            {
-                ApplyStrictInitiativeOrder(allies.Concat(mirroredEnemies));
-            }
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.CruelDestinyForEveryone && !m.IsConsumed))
-            {
-                ApplyCruelDestinyToEveryone(allies.Concat(mirroredEnemies));
-            }
-
-            ApplyClimateStatBundle(activeClimate, allies.Concat(mirroredEnemies));
-            ApplyAllyHealingBonus(activeModifiers, allies);
-            ApplySilenceDuBundle(activeModifiers, allies.Concat(mirroredEnemies));
-
-            var mirrorHitCounterDoubleDamageEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.HitCounterDoubleDamage && !m.IsConsumed);
-            var mirrorFirstHitCriticalEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.FirstHitCritical && !m.IsConsumed);
-            var mirrorLowHpDamageAmplificationEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.DamageAmplificationBelowHpThreshold && !m.IsConsumed);
-
-            return new CombatRoster(
-                allies,
-                mirroredEnemies,
-                mirrorHitCounterDoubleDamageEnabled,
-                mirrorFirstHitCriticalEnabled,
-                mirrorLowHpDamageAmplificationEnabled,
-                ComputeDotDurationExtensionTicks(activeModifiers),
-                ComputeDuelDamageAsymmetryEnabled(activeModifiers),
-                dotMagnitudeBonus,
-                healingBlocked,
-                falaiseWindEnabled,
-                postDeathBasicAttackOnlyEnabled,
-                tapisPropreEnabled,
-                thirdCupHealCorruptionEnabled,
-                presentationsEnabled,
-                miroirEnabled,
-                forgottenSkillKey);
-        }
 
         var enemies = draft.Enemies
             .SelectMany(enemy =>
@@ -559,9 +465,9 @@ public sealed class CombatFactory : ICombatFactory
             postDeathBasicAttackOnlyEnabled,
             tapisPropreEnabled,
             thirdCupHealCorruptionEnabled,
-            presentationsEnabled,
+            false,
             miroirEnabled,
-            forgottenSkillKey);
+            null);
     }
 
     /// <summary>

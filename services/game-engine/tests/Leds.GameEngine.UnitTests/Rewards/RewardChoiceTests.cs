@@ -119,37 +119,32 @@ public sealed class RewardChoiceTests
     }
 
     [Fact]
-    public void Create_ShouldDefaultCurrencyCosts_ToZero()
+    public void Create_ShouldDefaultPalaceShardCost_ToZero()
     {
         var choice = RewardChoice.Create(RewardType.Heal, "Soin", "Restaure 15 PV.", "heal:15");
 
         choice.PalaceShardCost.Should().Be(0);
-        choice.HimLitShardCost.Should().Be(0);
     }
 
     [Fact]
-    public void Create_ShouldCarryCurrencyCosts_WhenProvided()
+    public void Create_ShouldCarryPalaceShardCost_WhenProvided()
     {
         var choice = RewardChoice.Create(
             RewardType.TemporaryItem,
             "Objet du marchand",
             "Un objet à vendre.",
             "item:item.consumable.marchand:...",
-            palaceShardCost: 500,
-            himLitShardCost: 25);
+            palaceShardCost: 500);
 
         choice.PalaceShardCost.Should().Be(500);
-        choice.HimLitShardCost.Should().Be(25);
     }
 
-    [Theory]
-    [InlineData(-1, 0)]
-    [InlineData(0, -1)]
-    public void Create_ShouldThrow_WhenEitherCostIsNegative(int palaceShardCost, int himLitShardCost)
+    [Fact]
+    public void Create_ShouldThrow_WhenPalaceShardCostIsNegative()
     {
         var act = () => RewardChoice.Create(
             RewardType.TemporaryItem, "Label", "Desc", "payload",
-            palaceShardCost: palaceShardCost, himLitShardCost: himLitShardCost);
+            palaceShardCost: -1);
 
         act.Should().Throw<DomainException>().WithMessage("Reward choice cost cannot be negative.");
     }

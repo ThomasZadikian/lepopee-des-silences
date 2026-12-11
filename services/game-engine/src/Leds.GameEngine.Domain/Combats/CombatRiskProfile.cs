@@ -11,12 +11,10 @@ namespace Leds.GameEngine.Domain.Combats;
 /// <param name="RiskTier">The node's combat danger tier (Calme..Fatal).</param>
 /// <param name="DifficultyMultiplier">Base stat multiplier applied to every enemy in the encounter.</param>
 /// <param name="LootMultiplier">Multiplies each loot entry's drop percent, capped at 100%.</param>
-/// <param name="ReputationMultiplier">Multiplies reputation gain from resolving this combat.</param>
 /// <param name="EclatsBaseAmount">Flat Éclats du Palais granted on combat resolution.</param>
 public sealed record CombatRiskProfile(
     CombatTier Tier,
     RiskTier RiskTier,
     double DifficultyMultiplier,
     double LootMultiplier,
-    double ReputationMultiplier,
     int EclatsBaseAmount);

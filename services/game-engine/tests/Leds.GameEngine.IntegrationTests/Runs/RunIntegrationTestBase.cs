@@ -255,7 +255,7 @@ public abstract class RunIntegrationTestBase
         if (rewardOffer?.SelectedChoiceId is null && rewardOffer?.Choices.Count > 0)
         {
             var affordableChoice = rewardOffer.Choices.FirstOrDefault(choice =>
-                choice.PalaceShardCost == 0 && choice.HimLitShardCost == 0);
+                choice.PalaceShardCost == 0);
             affordableChoice.Should().NotBeNull(
                 because: "every generated offer must expose a free reward or decline choice");
 

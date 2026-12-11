@@ -92,15 +92,6 @@ public sealed class CombatRiskProfileResolverTests
     }
 
     [Theory]
-    [InlineData(1, 1.00)]
-    [InlineData(5, 1.50)]
-    public void Resolve_ShouldComputeReputationMultiplier_FromRiskTier(int riskLevel, double expected)
-    {
-        var profile = CreateSut().Resolve(NodeEventType.Rare, riskLevel);
-        profile.ReputationMultiplier.Should().BeApproximately(expected, 0.001);
-    }
-
-    [Theory]
     [InlineData(1, 0)]
     [InlineData(2, 1)]
     [InlineData(3, 2)]
@@ -135,7 +126,6 @@ public sealed class CombatRiskProfileResolverTests
         profile.RiskTier.Should().Be(RiskTier.Unrated);
         profile.DifficultyMultiplier.Should().Be(1);
         profile.LootMultiplier.Should().Be(1);
-        profile.ReputationMultiplier.Should().Be(1);
         profile.EclatsBaseAmount.Should().Be(0);
     }
 

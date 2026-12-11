@@ -38,10 +38,10 @@ public sealed class NpcDialogueViewFactoryCoverageTests
     }
 
     [Theory]
-    [InlineData(WoundState.Latent, "base")]
-    [InlineData(WoundState.Tendu, "tense")]
-    [InlineData(WoundState.Rompu, "ruptured")]
-    public void Build_ShouldSelectLinesFromAggregateWoundState(WoundState state, string expected)
+    [InlineData(WoundState.Latent)]
+    [InlineData(WoundState.Tendu)]
+    [InlineData(WoundState.Rompu)]
+    public void Build_ShouldUseBaseLines_RegardlessOfLegacyWoundState(WoundState state)
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
         var relationship = NpcRelationship.Rehydrate(
@@ -53,7 +53,7 @@ public sealed class NpcDialogueViewFactoryCoverageTests
 
         var result = NpcDialogueViewFactory.Build(npc, relationship, run);
 
-        result!.Lines.Should().ContainSingle(expected);
+        result!.Lines.Should().ContainSingle("base");
         result.EncounterActive.Should().BeTrue();
     }
 
@@ -82,7 +82,7 @@ public sealed class NpcDialogueViewFactoryCoverageTests
     }
 
     [Fact]
-    public void Build_ShouldFilterWoundAndRelationshipScoreRequirements()
+    public void Build_ShouldIgnoreRetiredWoundAndRelationshipScoreRequirements()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
         var relationship = NpcRelationship.Rehydrate(
@@ -104,7 +104,7 @@ public sealed class NpcDialogueViewFactoryCoverageTests
 
         var result = NpcDialogueViewFactory.Build(npc, relationship, run);
 
-        result!.Choices.Select(x => x.ChoiceId).Should().BeEquivalentTo(["wound-ok", "score-ok"]);
+        result!.Choices.Select(x => x.ChoiceId).Should().BeEquivalentTo(choices.Select(c => c.Key));
     }
 
     [Fact]

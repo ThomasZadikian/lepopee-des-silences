@@ -30,9 +30,9 @@ public static class ItemRarityCatalog
         return raw
             .Select(r =>
             {
-                var (palaceShardCost, himLitShardCost) = ItemPricing.ForRarity(r.Value);
+                var palaceShardCost = ItemPricing.ForRarity(r.Value);
                 return new ItemRarityDefinition(
-                    r.Code, r.DisplayName, r.Glyph, r.Color, r.Value, palaceShardCost, himLitShardCost);
+                    r.Code, r.DisplayName, r.Glyph, r.Color, r.Value, palaceShardCost);
             })
             .ToArray();
     }
@@ -87,5 +87,4 @@ public sealed record ItemRarityDefinition(
     string Glyph,
     string Color,
     ItemRarity Value,
-    int PalaceShardCost,
-    int HimLitShardCost);
+    int PalaceShardCost);

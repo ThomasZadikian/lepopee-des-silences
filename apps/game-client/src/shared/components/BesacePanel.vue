@@ -29,7 +29,7 @@ const selectedItemId = ref<string | null>(null);
 const isLoading = ref(false);
 const error = ref<string | null>(null);
 const readablePagesByKey = ref<Record<string, string[]>>({});
-const costByKey = ref<Record<string, { palaceShardCost: number; himLitShardCost: number }>>({});
+const costByKey = ref<Record<string, number>>({});
 const isReaderOpen = ref(false);
 const selectedCharacterId = ref('');
 const selectedEquipmentPosition = ref<EquipmentPosition | ''>('');
@@ -42,16 +42,13 @@ onMounted(async () => {
     const { items: catalogItems } = await itemsApi.listActive();
     const byKey: Record<string, string[]> = {};
     const equipSlots: Record<string, string[]> = {};
-    const costs: Record<string, { palaceShardCost: number; himLitShardCost: number }> = {};
+    const costs: Record<string, number> = {};
     for (const item of catalogItems) {
       if (item.readablePages && item.readablePages.length > 0) {
         byKey[item.key] = item.readablePages;
       }
       equipSlots[item.key] = item.allowedSlots ?? [];
-      costs[item.key] = {
-        palaceShardCost: item.palaceShardCost ?? 0,
-        himLitShardCost: item.himLitShardCost ?? 0,
-      };
+      costs[item.key] = item.palaceShardCost ?? 0;
     }
     readablePagesByKey.value = byKey;
     costByKey.value = costs;
@@ -98,12 +95,8 @@ function effectLabel(item: RunItemDto): string | undefined {
 }
 
 function valueLabel(definitionKey: string): string | undefined {
-  const cost = costByKey.value[definitionKey];
-  if (!cost) return undefined;
-  const parts: string[] = [];
-  if (cost.palaceShardCost > 0) parts.push(`${cost.palaceShardCost} éclats`);
-  if (cost.himLitShardCost > 0) parts.push(`${cost.himLitShardCost} éclats de Him'Lit`);
-  return parts.length ? parts.join(' · ') : undefined;
+  const cost = costByKey.value[definitionKey] ?? 0;
+  return cost > 0 ? `${cost} éclats du Palais` : undefined;
 }
 
 const groups = computed(() => {

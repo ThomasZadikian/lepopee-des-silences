@@ -16,7 +16,7 @@ const allItems: ItemDefinitionView[] = [
     category: 'Consumable', flavorTag: 'Consumable', rarity: 'Common', effectRunType: 'HealPercent', effectValue: 25,
   },
   {
-    key: 'item.sceau-invite', displayName: "Sceau de l'invité reconnu", description: 'Accorde de la réputation.',
+    key: 'item.sceau-invite', displayName: "Sceau de l'invité reconnu", description: 'Souvenir d’une visite au Palais.',
     category: 'Relic', flavorTag: 'Trophée', rarity: 'Epic', effectRunType: null, effectValue: 0,
   },
 ];

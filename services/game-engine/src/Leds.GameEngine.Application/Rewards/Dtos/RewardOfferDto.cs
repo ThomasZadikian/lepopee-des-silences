@@ -13,7 +13,8 @@ public sealed record RewardOfferDto(
     Guid? SelectedChoiceId,
     CombatScalingDto? CombatScaling,
     IReadOnlyCollection<DefeatedEnemySummaryDto> DefeatedEnemies,
-    IReadOnlyCollection<BonusLootEntryDto> BonusLoot)
+    IReadOnlyCollection<BonusLootEntryDto> BonusLoot,
+    int PalaceShardsAwarded = 0)
 {
     public static RewardOfferDto FromDomain(RewardOffer offer)
     {
@@ -25,7 +26,7 @@ public sealed record RewardOfferDto(
             offer.SelectedChoiceId?.Value,
             offer.CombatScaling is { } s ? CombatScalingDto.FromDomain(s) : null,
             offer.DefeatedEnemies.Select(DefeatedEnemySummaryDto.FromDomain).ToArray(),
-            offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray());
+            offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray(), offer.PalaceShardsAwarded);
     }
 }
 
@@ -72,7 +73,6 @@ public sealed record RewardChoiceDto(
     string PayloadKey,
     string? SourceEnemyDisplayName,
     int PalaceShardCost = 0,
-    int HimLitShardCost = 0,
     string? Rarity = null)
 {
     public static RewardChoiceDto FromDomain(RewardChoice choice)
@@ -85,7 +85,6 @@ public sealed record RewardChoiceDto(
             choice.PayloadKey,
             choice.SourceEnemyDisplayName,
             choice.PalaceShardCost,
-            choice.HimLitShardCost,
             ResolveItemRarity(choice));
     }
 
@@ -115,7 +114,6 @@ public sealed record CombatScalingDto(
     string RiskTier,
     double DifficultyMultiplier,
     double LootMultiplier,
-    double ReputationMultiplier,
     int EclatsBaseAmount)
 {
     public static CombatScalingDto FromDomain(CombatRiskProfile profile) =>
@@ -124,6 +122,5 @@ public sealed record CombatScalingDto(
             profile.RiskTier.ToString(),
             profile.DifficultyMultiplier,
             profile.LootMultiplier,
-            profile.ReputationMultiplier,
             profile.EclatsBaseAmount);
 }

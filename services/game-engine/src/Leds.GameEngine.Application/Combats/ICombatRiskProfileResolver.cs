@@ -7,7 +7,7 @@ namespace Leds.GameEngine.Application.Combats;
 /// Centralizes the risk-scaling tables for combat encounters.
 /// Given a node event type and its combat risk tier, produces a
 /// <see cref="CombatRiskProfile"/> that carries the multipliers used by
-/// the combat difficulty system and by loot/reputation/currency rewards.
+/// the combat difficulty system and by loot/currency rewards.
 /// </summary>
 public interface ICombatRiskProfileResolver
 {

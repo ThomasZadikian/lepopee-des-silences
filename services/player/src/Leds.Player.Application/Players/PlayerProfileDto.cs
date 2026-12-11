@@ -190,8 +190,7 @@ public sealed record PlayerProgressionDto(
     int TotalRunsCompleted,
     int TotalRunsFailed,
     int TotalRunsAbandoned,
-    int PalaceShardCount,
-    int HimLitShardCount)
+    int PalaceShardCount)
 {
     public static PlayerProgressionDto FromDomain(PlayerProgression progression)
     {
@@ -200,7 +199,6 @@ public sealed record PlayerProgressionDto(
             progression.TotalRunsCompleted,
             progression.TotalRunsFailed,
             progression.TotalRunsAbandoned,
-            progression.PalaceShardCount,
-            progression.HimLitShardCount);
+            progression.PalaceShardCount);
     }
 }

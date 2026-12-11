@@ -332,7 +332,6 @@ export type NpcDialogueViewDto = {
   nodeKey: string;
   lines: string[];
   choices: NpcDialogueChoiceDto[];
-  aggregateState: string;
   encounterActive: boolean;
 };
 

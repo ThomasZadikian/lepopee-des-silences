@@ -510,92 +510,6 @@ public sealed class Run
 
     public void EndNpcEncounter() => _activeNpcKey = null;
 
-    /// <summary>
-    /// Adjusts (creating if needed) the relationship score with an NPC OTHER than the
-    /// one currently active — e.g. Araran's legendary offering vouching for the player
-    /// with Tovma and Mané. Unlike <see cref="BeginOrResumeNpcEncounter"/>, this never
-    /// changes <c>ActiveNpcKey</c> and does not count as a meeting.
-    /// </summary>
-    public void AdjustNpcRelationshipScore(string npcKey, int delta)
-    {
-        if (!_npcRelationships.TryGetValue(npcKey, out var relationship))
-        {
-            relationship = NpcRelationship.Begin(npcKey, entryNodeKey: null);
-            _npcRelationships[npcKey] = relationship;
-        }
-
-        relationship.AdjustScore(ScaleReputationGain(delta, npcKey));
-    }
-
-    /// <summary>
-    /// Threshold (on the OTHER npc's relationship score) above/below which a narrative
-    /// pair-modifier in <see cref="ScaleReputationGain"/> kicks in — reuses the same
-    /// "rare" tier value as every NpcOffering's rare-gift gate, for a consistent read on
-    /// "this other relationship is clearly established" either way.
-    /// </summary>
-    private const int NarrativePairAffinityThreshold = 250;
-
-    /// <summary>
-    /// Applies <see cref="ReputationGainBonusPercent"/> plus a handful of authored,
-    /// NPC-pair-specific modifiers to a relationship-score delta — social dynamics
-    /// between NPCs that indirectly color how easily the player can win one of them over:
-    /// <list type="bullet">
-    /// <item>Homoncule → Forgeron: his proudest creation being liked makes HIM warm to the
-    /// player faster (+20%, one-directional).</item>
-    /// <item>Homoncule &lt;-&gt; Enfant: they despise each other, so being close to one makes
-    /// the other harder to win over (-30%, mutual).</item>
-    /// <item>Iris: "juge à travers les yeux d'Ethan" — if Ethan has come to dislike the
-    /// player, Iris struggles to like them too (-30%).</item>
-    /// <item>Araran / Tovma / Mané: a mirrored trio — falling out with any one of the
-    /// three makes the other two harder to win over (-30% each).</item>
-    /// </list>
-    /// Only the base bonus and NPC-pair modifiers above are scoped to POSITIVE gains —
-    /// negative deltas (e.g. transgressions) normally pass through unchanged, EXCEPT
-    /// under "Loi du Nom Retenu" (RunModifierType.ReputationChangeDoubled), which doubles
-    /// gains AND losses alike for the floor. NpcRelationship.AdjustScore already floors
-    /// Elise's score against any decrease, so doubling a penalty destined for her is a
-    /// no-op there, matching the law's own carve-out for her.
-    /// </summary>
-    public int ScaleReputationGain(int delta, string? targetNpcKey = null)
-    {
-        var doubled = GetActiveModifiers(RunModifierType.ReputationChangeDoubled).Count > 0;
-
-        if (delta <= 0)
-        {
-            return doubled ? delta * 2 : delta;
-        }
-
-        var percent = ReputationGainBonusPercent;
-        percent += NarrativePairModifierPercent(targetNpcKey);
-
-        var scaled = percent == 0 ? delta : (int)Math.Round(delta * (100 + percent) / 100.0);
-        return doubled ? scaled * 2 : scaled;
-    }
-
-    private int NarrativePairModifierPercent(string? targetNpcKey)
-    {
-        if (string.IsNullOrWhiteSpace(targetNpcKey))
-        {
-            return 0;
-        }
-
-        int OtherScore(string npcKey) => GetNpcRelationship(npcKey)?.RelationshipScore ?? 0;
-        bool Likes(string npcKey) => OtherScore(npcKey) >= NarrativePairAffinityThreshold;
-        bool Dislikes(string npcKey) => OtherScore(npcKey) < 0;
-
-        return targetNpcKey.ToLowerInvariant() switch
-        {
-            "npc.forgeron" => Likes("npc.homoncule") ? 20 : 0,
-            "npc.homoncule" => Likes("npc.enfant") ? -30 : 0,
-            "npc.enfant" => Likes("npc.homoncule") ? -30 : 0,
-            "npc.iris" => Dislikes("npc.ethan") ? -30 : 0,
-            "npc.araran" => Dislikes("npc.tovma") || Dislikes("npc.mane") ? -30 : 0,
-            "npc.tovma" => Dislikes("npc.araran") || Dislikes("npc.mane") ? -30 : 0,
-            "npc.mane" => Dislikes("npc.araran") || Dislikes("npc.tovma") ? -30 : 0,
-            _ => 0
-        };
-    }
-
     /// <summary>Rehydration hook for persistence (Wave 5).</summary>
     public void RehydrateNpcRelationship(NpcRelationship relationship)
     {
@@ -2084,21 +1998,13 @@ public sealed class Run
         }
     }
 
-    /// <summary>"Loi du Prêteur" floor-end clawback: the fraction of the player's total
-    /// currency the Palais reclaims (SFD: "25% du total détenu — intérêts compris").</summary>
-    public const double PreteurClawbackFraction = 0.25;
-
     /// <summary>
     /// Consumes all unconsumed modifiers whose duration is <see cref="RunModifierDuration.UntilFloorEnds"/>.
     /// Called automatically from <see cref="MoveToNextRoom"/> whenever <see cref="FloorIndex"/> changes.
-    /// Signals which payouts are due — the caller (an Application-layer handler) must
-    /// then perform them via the player-profile gateway, since that I/O is a
-    /// gateway/Application concern the Domain layer cannot reach.
     /// </summary>
     public FloorEndModifierConsumptionResult ConsumeFloorEndModifiers()
     {
         var now = DateTime.UtcNow;
-        var preteurClawbackDue = false;
 
         foreach (var modifier in _runModifiers
             .Where(m => m.Duration == RunModifierDuration.UntilFloorEnds && !m.IsConsumed))
@@ -2107,18 +2013,11 @@ public sealed class Run
             {
                 ForgottenSkillKey = null;
             }
-            else if (modifier.Type == RunModifierType.CurrencyGainBonusPercent)
-            {
-                // "Loi du Prêteur" (law.preteur): the currency-gain-bonus modifier
-                // doubles as this law's "active" marker — its floor-end consumption
-                // signals that the 25% clawback is due.
-                preteurClawbackDue = true;
-            }
 
             modifier.Consume(now);
         }
 
-        return new FloorEndModifierConsumptionResult(preteurClawbackDue);
+        return FloorEndModifierConsumptionResult.None;
     }
 
     private static RunItem CreateRunItemFromPayload(string payloadKey)
@@ -2364,6 +2263,9 @@ public sealed class Run
         if (Status == RunStatus.Resolved)
             throw new DomainException("Cannot activate a palace law on a closed run.");
 
+        if (RetiredPalaceLaws.Contains(law.Key))
+            return;
+
         // Idempotent — same law key cannot be active twice.
         if (_activePalaceLaws.Any(activeLaw => activeLaw.Key == law.Key))
             return;
@@ -2518,53 +2420,6 @@ public sealed class Run
         ForgottenSkillKey = eligible[index];
     }
 
-    /// <summary>"Loi de l'Impôt du Seuil" insolvency penalty: -2% team max HP for the
-    /// rest of the floor, per unpaid room toll (cumulable — see
-    /// RunModifierType.MaxHpReductionPercent).</summary>
-    public const int RoomTollInsolvencyMaxHpReductionPercent = 2;
-
-    /// <summary>
-    /// "Loi de l'Impôt du Seuil" (law.impot-seuil): applied by the Application-layer
-    /// handler when a room-toll payment fails (see MoveToNextRoomCommandHandler /
-    /// IPlayerProfileGateway.TrySpendCurrencyAsync). Stacks across unpaid rooms within
-    /// the same floor; cleared like any other UntilFloorEnds modifier at floor end.
-    /// </summary>
-    public void ApplyRoomTollInsolvencyDebuff()
-    {
-        AddRunModifier(RunModifier.Create(
-            RunModifierType.MaxHpReductionPercent,
-            RoomTollInsolvencyMaxHpReductionPercent,
-            RunModifierDuration.UntilFloorEnds,
-            sourceType: "PalaceLaw",
-            sourceKey: "law.impot-seuil"));
-    }
-
-    /// <summary>
-    /// "Loi de la Chandelle" (law.chandelle): consumes one free item-node reroll charge,
-    /// if any is available. Unlike most UntilFloorEnds modifiers (swept in bulk at floor
-    /// end), a charge is consumed one at a time, on demand, by
-    /// RerollItemRewardOfferCommandHandler. Returns false when no charge remains.
-    /// </summary>
-    public bool TryConsumeItemNodeRerollCharge()
-    {
-        var charge = _runModifiers.FirstOrDefault(m =>
-            m.Type == RunModifierType.ItemNodeRerollCharge && !m.IsConsumed);
-
-        if (charge is null)
-        {
-            return false;
-        }
-
-        charge.Consume(DateTime.UtcNow);
-        return true;
-    }
-
-    /// <summary>Number of "Loi de la Chandelle" reroll charges already consumed this
-    /// floor — used as the deterministic nonce so consecutive rerolls of the same item
-    /// node draw different results (see RewardOfferFactory.CreateItemRewardChoices).</summary>
-    public int ConsumedItemNodeRerollCount =>
-        _runModifiers.Count(m => m.Type == RunModifierType.ItemNodeRerollCharge && m.IsConsumed);
-
     /// <summary>
     /// Single entry point for ambient law promulgation (irréfusabilité — Compendium des Lois
     /// du Palais). Applies the Chapitre VIII majeure exclusivity (at most one active) and the
@@ -2584,6 +2439,9 @@ public sealed class Run
 
         if (Status == RunStatus.Resolved)
             throw new DomainException("Cannot promulgate a palace law on a closed run.");
+
+        if (RetiredPalaceLaws.Contains(law.Key))
+            return false;
 
         if (_activePalaceLaws.Any(activeLaw => activeLaw.Key == law.Key))
             return true;
@@ -3038,7 +2896,7 @@ public sealed class Run
         run._preSuspendStatus = preSuspendStatus;
         run._memoryFragments.AddRange(memoryFragments);
         run._journalEntries.AddRange(journalEntries ?? []);
-        run._activePalaceLaws.AddRange(activePalaceLaws);
+        run._activePalaceLaws.AddRange(activePalaceLaws.Where(law => !RetiredPalaceLaws.Contains(law.Key)));
         run._activeCurse = activeCurse;
 
         if (snapshot is not null)
@@ -3049,7 +2907,7 @@ public sealed class Run
                 snapshot.Defense,
                 snapshot.Speed,
                 snapshot.MemoryFragments,
-                snapshot.ActivePalaceLaws,
+                snapshot.ActivePalaceLaws.Where(law => !RetiredPalaceLaws.Contains(law.Key)).ToArray(),
                 snapshot.RunItemIds ?? [],
                 snapshot.RunModifierIds ?? []);
         }
@@ -3064,7 +2922,7 @@ public sealed class Run
 
         if (runModifiers is not null)
         {
-            run._runModifiers.AddRange(runModifiers);
+            run._runModifiers.AddRange(runModifiers.Where(modifier => !RetiredPalaceLaws.Contains(modifier.SourceKey)));
         }
 
         if (suspendedSevereLawModifierIds is not null)
@@ -3093,9 +2951,7 @@ public sealed class Run
         Guid[]? RunModifierIds = null);
 
     /// <summary>
-    /// Signals which floor-end currency operation an Application-layer handler must perform via
-    /// the player-profile gateway after a room transition crosses a floor boundary. See
-    /// <see cref="ConsumeFloorEndModifiers"/>/<see cref="MoveToNextRoom"/>.
+    /// Legacy result shape for callers of the transition. No currency is deducted at floor end.
     /// </summary>
     public readonly record struct FloorEndModifierConsumptionResult(bool PreteurClawbackDue)
     {

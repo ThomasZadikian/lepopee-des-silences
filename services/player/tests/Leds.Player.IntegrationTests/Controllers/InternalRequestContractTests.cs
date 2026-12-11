@@ -13,10 +13,7 @@ public sealed class InternalRequestContractTests
     {
         AssertRequired(new AwardCurrencyRequest(10), "amount");
         AssertRequired(new SpendCurrencyRequest(10), "amount");
-        AssertRequired(new AwardHimLitCurrencyRequest(10), "amount");
-        AssertRequired(new SpendHimLitCurrencyRequest(10), "amount");
         AssertRequired(new AddPermanentItemsRequest(Id, ["item-1"], null), "characterId");
-        AssertRequired(new UpsertNpcReputationScoresRequest(Id, []), "sourceRunId");
         AssertRequired(new RunOutcomeRequest(Id, "RunFailedIntegrationEvent", "v1",
             DateTime.UnixEpoch, "{}"), "eventId", "occurredAtUtc");
     }

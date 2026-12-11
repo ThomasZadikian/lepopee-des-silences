@@ -18,8 +18,6 @@ namespace Leds.GameEngine.UnitTests.Events.ChoiceResolvers;
 public sealed class NpcEventChoiceResolverDeepBranchCoverageTests
 {
     private static readonly MethodInfo IsAvailableMethod = PrivateStatic("IsAvailable");
-    private static readonly MethodInfo EvaluateTransgressionsMethod = PrivateStatic("EvaluateTransgressions");
-    private static readonly MethodInfo RefreshWoundsMethod = PrivateStatic("RefreshWounds");
     private static readonly MethodInfo ApplyRewardCurseEffectMethod =
         typeof(NpcEventChoiceResolver).GetMethod("ApplyRewardCurseEffectAsync", BindingFlags.NonPublic | BindingFlags.Instance)
         ?? throw new InvalidOperationException("ApplyRewardCurseEffectAsync was not found.");
@@ -52,59 +50,6 @@ public sealed class NpcEventChoiceResolverDeepBranchCoverageTests
 
         typeof(Run).GetProperty(nameof(Run.MaxHp))!.SetValue(run, 0);
         Available(Entry([Gate("MaxVitalityRatioPercent", 0)]), run).Should().BeTrue();
-    }
-
-    [Fact]
-    public void EvaluateTransgressions_ShouldHandleNullMissingTriggeredAndAlreadyArmedCases()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        var relationship = NpcRelationship.Begin("npc.test", null);
-
-        Invoke(EvaluateTransgressionsMethod, Npc(wounds: null), run, relationship);
-        relationship.RelationshipScore.Should().Be(0);
-
-        var wound = new CatalogNpcWound(
-            "wound.test", "Rupture", "Irreversible", -1, -5,
-            [new CatalogNpcTransgression("wound.test", "flag.break", -3)], null);
-        var npc = Npc([wound]);
-
-        Invoke(EvaluateTransgressionsMethod, npc, run, relationship);
-        relationship.RelationshipScore.Should().Be(0);
-
-        relationship.SetFlag("flag.break");
-        Invoke(EvaluateTransgressionsMethod, npc, run, relationship);
-        relationship.RelationshipScore.Should().Be(-3);
-        relationship.GetWoundState("wound.test").Should().Be(WoundState.Rompu);
-        relationship.HasFlag("__armed:wound.test:flag.break").Should().BeTrue();
-
-        Invoke(EvaluateTransgressionsMethod, npc, run, relationship);
-        relationship.RelationshipScore.Should().Be(-3,
-            "the armed marker must prevent applying the same transgression twice");
-    }
-
-    [Fact]
-    public void RefreshWounds_ShouldCoverNullReversibleAndIrreversibleWounds()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        var relationship = NpcRelationship.Begin("npc.test", null);
-
-        Invoke(RefreshWoundsMethod, Npc(wounds: null), run, relationship);
-
-        var reversible = new CatalogNpcWound(
-            "wound.reversible", "Rupture", "SoothableByScore", 1, -3, [], null);
-        var irreversible = new CatalogNpcWound(
-            "wound.irreversible", "Rupture", "Irreversible", 1, -3, [], null);
-        var npc = Npc([reversible, irreversible]);
-
-        relationship.AdjustScore(-5);
-        Invoke(RefreshWoundsMethod, npc, run, relationship);
-        relationship.GetWoundState("wound.reversible").Should().Be(WoundState.Rompu);
-        relationship.GetWoundState("wound.irreversible").Should().Be(WoundState.Rompu);
-
-        relationship.AdjustScore(10);
-        Invoke(RefreshWoundsMethod, npc, run, relationship);
-        relationship.GetWoundState("wound.reversible").Should().NotBe(WoundState.Rompu);
-        relationship.GetWoundState("wound.irreversible").Should().Be(WoundState.Rompu);
     }
 
     [Fact]

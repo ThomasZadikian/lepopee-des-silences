@@ -228,7 +228,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var definitionResult = await _catalogContentGateway.GetPalaceLawDefinitionByKeyAsync(
             lawKey.Trim(), cancellationToken);
 
-        if (definitionResult.IsFailure)
+        if (definitionResult.IsFailure || RetiredPalaceLaws.Contains(definitionResult.Value.Key))
             throw new NotFoundException($"Palace law definition '{lawKey}' was not found.");
 
         run.ActivatePalaceLaw(PalaceLawMapper.CreatePalaceLaw(definitionResult.Value));

@@ -248,6 +248,10 @@ public sealed partial class SideBattleTests
         var repository = RepositoryWith(run);
         var rewards = new Mock<IRewardOfferRepository>();
         var outbox = new Mock<IOutboxWriter>(MockBehavior.Strict);
+        outbox.Setup(writer => writer.WriteAsync(
+                It.Is<CombatVictoryPalaceShardsIntegrationEvent>(ev => ev.CombatId == combat.Id.Value
+                    && ev.PlayerId == run.PlayerId && ev.Amount >= 2 && ev.Amount <= 5),
+                It.IsAny<CancellationToken>())).Returns(Task.CompletedTask).Verifiable();
         var handler = new UseTacticalSkillCommandHandler(repository, effects.Object,
             RealResolutionService(outbox.Object), rewards.Object, Mock.Of<IClock>(), driver.Object);
 
@@ -266,6 +270,7 @@ public sealed partial class SideBattleTests
             It.Is<RewardOffer>(offer => offer.Id == run.PendingRewardOfferId), It.IsAny<CancellationToken>()), Times.Once);
         Mock.Get(repository).Verify(repo => repo.UpdateAsync(run, It.IsAny<CancellationToken>()), Times.Once);
         driver.VerifyNoOtherCalls();
+        outbox.Verify();
         outbox.VerifyNoOtherCalls();
     }
 
@@ -405,5 +410,5 @@ public sealed partial class SideBattleTests
         new RewardOfferFactory(new CombatRiskProfileResolver(), Mock.Of<ICatalogContentGateway>(),
             new EnemyLootRewardBuilder(Mock.Of<ICatalogContentGateway>())),
         new GroundLootBuilder(Mock.Of<ICatalogContentGateway>()),
-        Mock.Of<IPlayerProfileGateway>(), outbox, Mock.Of<ILogger<CombatResolutionService>>());
+        outbox, Mock.Of<ILogger<CombatResolutionService>>());
 }

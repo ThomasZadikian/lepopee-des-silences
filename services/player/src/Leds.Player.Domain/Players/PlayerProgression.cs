@@ -11,8 +11,7 @@ public sealed class PlayerProgression
         int totalRunsAbandoned,
         int unspentStatPoints,
         int totalStatPointsEarned,
-        int palaceShardCount,
-        int himLitShardCount)
+        int palaceShardCount)
     {
         TotalRunsStarted = totalRunsStarted;
         TotalRunsCompleted = totalRunsCompleted;
@@ -21,7 +20,6 @@ public sealed class PlayerProgression
         UnspentStatPoints = unspentStatPoints;
         TotalStatPointsEarned = totalStatPointsEarned;
         PalaceShardCount = palaceShardCount;
-        HimLitShardCount = himLitShardCount;
     }
 
     public int TotalRunsStarted { get; private set; }
@@ -35,22 +33,12 @@ public sealed class PlayerProgression
 
     /// <summary>
     /// "Éclats du Palais" — the player's persistent currency (John's rare offering).
-    /// Pure counter for now: no spend mechanism exists yet.
     /// </summary>
     public int PalaceShardCount { get; private set; }
 
-    /// <summary>
-    /// "Éclats de Him'Lit" — a second persistent currency, earned only from combats at
-    /// the Périlleux (1/enemy defeated) and Fatal (2/enemy defeated) danger tiers.
-    /// Mirrors PalaceShardCount's plumbing exactly (see AwardHimLitCurrency/
-    /// TrySpendHimLitCurrency) rather than generalizing into a multi-currency type, to
-    /// avoid touching every existing PalaceShardCount call site.
-    /// </summary>
-    public int HimLitShardCount { get; private set; }
-
     public static PlayerProgression CreateDefault()
     {
-        return new PlayerProgression(0, 0, 0, 0, 0, 0, 0, 0);
+        return new PlayerProgression(0, 0, 0, 0, 0, 0, 0);
     }
 
     public void IncrementRunsStarted() => TotalRunsStarted++;
@@ -69,15 +57,13 @@ public sealed class PlayerProgression
         int totalRunsAbandoned = 0,
         int unspentStatPoints = 0,
         int totalStatPointsEarned = 0,
-        int palaceShardCount = 0,
-        int himLitShardCount = 0)
+        int palaceShardCount = 0)
     {
-        return new PlayerProgression(totalRunsStarted, totalRunsCompleted, totalRunsFailed, totalRunsAbandoned, unspentStatPoints, totalStatPointsEarned, palaceShardCount, himLitShardCount);
+        return new PlayerProgression(totalRunsStarted, totalRunsCompleted, totalRunsFailed, totalRunsAbandoned, unspentStatPoints, totalStatPointsEarned, palaceShardCount);
     }
 
     /// <summary>
     /// Awards "Éclats du Palais", the player's persistent currency (John's rare offering).
-    /// Pure counter for now: no spend mechanism exists yet.
     /// </summary>
     public void AwardCurrency(int amount)
     {
@@ -104,30 +90,4 @@ public sealed class PlayerProgression
         return true;
     }
 
-    /// <summary>
-    /// Awards "Éclats de Him'Lit". Mirrors AwardCurrency exactly.
-    /// </summary>
-    public void AwardHimLitCurrency(int amount)
-    {
-        if (amount <= 0)
-            throw new DomainException("Currency amount must be positive.");
-
-        HimLitShardCount += amount;
-    }
-
-    /// <summary>
-    /// Spends "Éclats de Him'Lit" if the player can afford it. Mirrors TrySpendCurrency
-    /// exactly — returns false rather than throwing on insufficient funds.
-    /// </summary>
-    public bool TrySpendHimLitCurrency(int amount)
-    {
-        if (amount <= 0)
-            throw new DomainException("Currency amount must be positive.");
-
-        if (HimLitShardCount < amount)
-            return false;
-
-        HimLitShardCount -= amount;
-        return true;
-    }
 }

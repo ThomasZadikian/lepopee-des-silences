@@ -35,17 +35,6 @@ public sealed class CombatRiskProfileResolver : ICombatRiskProfileResolver
             [RiskTier.Fatal] = 1.75,
         };
 
-    // BALANCE KNOB — multiplies reputation gain from resolving this combat.
-    private static readonly IReadOnlyDictionary<RiskTier, double> ReputationMultiplierByTier =
-        new Dictionary<RiskTier, double>
-        {
-            [RiskTier.Calme] = 1.00,
-            [RiskTier.Tendu] = 1.10,
-            [RiskTier.Dangereux] = 1.20,
-            [RiskTier.Perilleux] = 1.35,
-            [RiskTier.Fatal] = 1.50,
-        };
-
     // BALANCE KNOB — flat Éclats du Palais granted on combat resolution.
     private static readonly IReadOnlyDictionary<RiskTier, int> EclatsBaseAmountByTier =
         new Dictionary<RiskTier, int>
@@ -67,7 +56,7 @@ public sealed class CombatRiskProfileResolver : ICombatRiskProfileResolver
         }
 
         if (riskLevel == (int)RiskTier.Unrated)
-            return new CombatRiskProfile(ToCombatTier(eventType), RiskTier.Unrated, 1, 1, 1, 0);
+            return new CombatRiskProfile(ToCombatTier(eventType), RiskTier.Unrated, 1, 1, 0);
 
         if (riskLevel < 1 || riskLevel > 5)
         {
@@ -83,7 +72,6 @@ public sealed class CombatRiskProfileResolver : ICombatRiskProfileResolver
             RiskTier: tier,
             DifficultyMultiplier: DifficultyMultiplierByTier[tier],
             LootMultiplier: LootMultiplierByTier[tier],
-            ReputationMultiplier: ReputationMultiplierByTier[tier],
             EclatsBaseAmount: EclatsBaseAmountByTier[tier]);
     }
 

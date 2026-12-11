@@ -12,7 +12,6 @@ using Leds.GameEngine.Application.Runs.GetPermanentItemCandidates;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
 using Leds.GameEngine.Application.Runs.GetRunInventory;
-using Leds.GameEngine.Application.Runs.GetRunReputation;
 using Leds.GameEngine.Application.Runs.GetUpcomingRooms;
 using Leds.GameEngine.Application.Runs.SwapGroundItem;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
@@ -328,19 +327,6 @@ public sealed class RunsController : ControllerBase
     {
         var command = new EmptyRunItemContainerCommand(runId, containerItemId);
         var response = await _sender.Send(command, cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpGet("{runId:guid}/reputation")]
-    [ProducesResponseType(typeof(GetRunReputationResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<GetRunReputationResponse>> GetRunReputation(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var query = new GetRunReputationQuery(runId);
-        var response = await _sender.Send(query, cancellationToken);
-
         return Ok(response);
     }
 

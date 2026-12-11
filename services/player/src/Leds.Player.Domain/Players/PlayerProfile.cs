@@ -386,21 +386,6 @@ public sealed class PlayerProfile
         return succeeded;
     }
 
-    public void AwardHimLitCurrency(DateTimeOffset now, int amount)
-    {
-        Progression.AwardHimLitCurrency(amount);
-        Touch(now);
-    }
-
-    public bool TrySpendHimLitCurrency(DateTimeOffset now, int amount)
-    {
-        var succeeded = Progression.TrySpendHimLitCurrency(amount);
-        if (succeeded)
-            Touch(now);
-
-        return succeeded;
-    }
-
     public static PlayerProfile Rehydrate(
         PlayerId id,
         string displayName,

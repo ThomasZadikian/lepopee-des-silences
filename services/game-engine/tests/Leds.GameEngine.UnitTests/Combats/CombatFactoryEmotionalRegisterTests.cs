@@ -10,7 +10,7 @@ namespace Leds.GameEngine.UnitTests.Combats;
 public sealed class CombatFactoryEmotionalRegisterTests
 {
     [Fact]
-    public void Mirror_should_keep_the_copied_units_natural_register()
+    public void Retired_mirror_should_not_replace_the_real_enemy_or_its_register()
     {
         var characterId = Guid.NewGuid();
         var draft = new CombatEncounterDraft(
@@ -32,9 +32,9 @@ public sealed class CombatFactoryEmotionalRegisterTests
             CombatId.New(), draft, runModifiers: [mirror]);
 
         roster.Enemies.Should().ContainSingle();
-        roster.Enemies.Single().NaturalEmotionalType.Should().Be(EmotionalType.Memoire);
-        roster.Enemies.Single().SourceKey.Should().Be("reflet.character.player.self");
-        roster.Enemies.Single().SourceDefinitionKey.Should().Be("character.player.self");
+        roster.Enemies.Single().NaturalEmotionalType.Should().Be(EmotionalType.Effroi);
+        roster.Enemies.Single().SourceKey.Should().Be("enemy.unused");
+        roster.Enemies.Single().SourceDefinitionKey.Should().Be("enemy.unused");
         roster.Enemies.Single().CharacterInstanceId.Should().BeNull();
     }
 }

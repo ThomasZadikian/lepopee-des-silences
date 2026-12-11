@@ -60,8 +60,6 @@ const plainModifierLabels: Record<string, string> = {
   MirrorCombatCopy: 'Un double de combat apparaît',
   SuspendSevereLaws: 'Lois sévères suspendues',
   CruelDestinyForEveryone: 'Une destinée cruelle touche les deux camps',
-  ReputationChangeDoubled: 'Variations de réputation doublées',
-  WoundHealingBlocked: 'Certains liens ne peuvent pas être réparés',
   SilenceDuActive: 'Silence dû : coups physiques renforcés et sorts plus coûteux',
   PostDeathBasicAttackOnly: 'Après un K.O., le prochain combattant ne peut que faire une attaque de base',
   AbondanceExtraChoiceEnabled: 'Un choix de récompense supplémentaire',

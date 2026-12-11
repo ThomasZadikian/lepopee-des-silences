@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
@@ -90,8 +91,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             Require(definition.DisplayName, $"item rarity '{definition.Code}' display name"),
             Require(definition.Glyph, $"item rarity '{definition.Code}' glyph"),
             Require(definition.Color, $"item rarity '{definition.Code}' color"),
-            definition.PalaceShardCost,
-            definition.HimLitShardCost)).ToArray();
+            definition.PalaceShardCost)).ToArray();
 
         if (definitions.Select(d => d.Code).Distinct(StringComparer.OrdinalIgnoreCase).Count() != definitions.Length)
         {
@@ -233,6 +233,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
 
         return wrapper?.Definitions?
             .Select(MapToPalaceLawDefinitionSnapshot)
+            .Where(definition => !RetiredPalaceLaws.Contains(definition.Key))
             .Where(definition => string.Equals(definition.Status, "Active", StringComparison.OrdinalIgnoreCase))
             .OrderBy(definition => definition.Priority)
             .ThenBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase)
@@ -320,6 +321,10 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
                 "catalog.palace_law_key_required",
                 "Palace law definition key is required."));
         }
+
+        if (RetiredPalaceLaws.Contains(key))
+            return Result<PalaceLawDefinitionSnapshot>.Failure(Error.Create(
+                "catalog.palace_law_definition_not_found", $"Palace law definition '{key}' was not found."));
 
         var encodedKey = Uri.EscapeDataString(key.Trim());
         var url = $"/api/v2/catalog/palace-laws/{encodedKey}";
@@ -1197,7 +1202,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             source.BasicAttackPower,
             source.BasicAttackCategory,
             source.PalaceShardCost,
-            source.HimLitShardCost,
             source.AllowedSlots,
             source.UniqueEquipGroup,
             source.ProficiencyTags);
@@ -1318,22 +1322,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
 
     private sealed record CatalogRoomThemeAffinityHttpResponse(
         Guid Id, string ThemeFrom, string ThemeTo, decimal Weight);
-
-    public async Task<IReadOnlyCollection<CatalogNpcReputationAffinity>> ListNpcReputationAffinitiesAsync(
-        CancellationToken cancellationToken = default)
-    {
-        const string url = "/api/v2/catalog/npc-reputation-affinities";
-        var wrapper = await GetJsonOrNullAsync<ListNpcReputationAffinitiesHttpResponse>(url, cancellationToken);
-        return wrapper?.Affinities?
-            .Select(a => new CatalogNpcReputationAffinity(a.NpcKeyFrom, a.NpcKeyTo, a.Weight))
-            .ToArray() ?? [];
-    }
-
-    private sealed record ListNpcReputationAffinitiesHttpResponse(
-        IReadOnlyCollection<CatalogNpcReputationAffinityHttpResponse>? Affinities);
-
-    private sealed record CatalogNpcReputationAffinityHttpResponse(
-        Guid Id, string NpcKeyFrom, string NpcKeyTo, decimal Weight);
 
     public async Task<IReadOnlyCollection<CatalogRoomTypeDefinition>> ListRoomTypeDefinitionsAsync(
     CancellationToken cancellationToken = default)
@@ -1634,7 +1622,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         int? BasicAttackPower = null,
         string? BasicAttackCategory = null,
         int PalaceShardCost = 0,
-        int HimLitShardCost = 0,
         IReadOnlyCollection<string>? AllowedSlots = null,
         string? UniqueEquipGroup = null,
         IReadOnlyCollection<string>? ProficiencyTags = null);
@@ -1908,8 +1895,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string DisplayName,
         string Glyph,
         string Color,
-        int PalaceShardCost,
-        int HimLitShardCost);
+        int PalaceShardCost);
 
     private sealed record CharacterCombatDefinitionsHttpResponse(
         IReadOnlyCollection<CharacterCombatDefinitionHttpResponse>? Definitions);

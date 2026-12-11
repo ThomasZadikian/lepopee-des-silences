@@ -16,13 +16,6 @@ const emit = defineEmits<{
   continue: [];
 }>();
 
-// Felt, never named (mystery preserved).
-const mood = computed(() => {
-  const s = (props.dialogue?.aggregateState ?? '').toLowerCase();
-  if (s === 'rompu') return 'rompu';
-  if (s === 'tendu') return 'tendu';
-  return 'latent';
-});
 const speaker = computed(() => props.dialogue?.speaker ?? 'Une présence');
 // A speaker is identified by the Catalogue, never by display name.
 const illustratedHero = computed(() => {
@@ -121,23 +114,6 @@ function pick(choiceId: string) {
 
 const canAdvance = computed(() => typing.value || lineIndex.value < lines.value.length - 1);
 
-// ── Reaction on consequence (kept minimal — no full-screen wash) ────────────
-const shakeKey = ref(0);
-const flashKind = ref<'none' | 'warm' | 'bad'>('none');
-const flashKey = ref(0);
-
-function react() {
-  if (!props.echoes?.length) return;
-  if (mood.value === 'rompu') {
-    shakeKey.value++;
-    flashKind.value = 'bad';
-  } else {
-    flashKind.value = 'warm';
-  }
-  flashKey.value++;
-  setTimeout(() => { flashKind.value = 'none'; }, 620);
-}
-
 watch(() => props.dialogue, (dialogue) => {
   if (!dialogue) return;
   // Une nouvelle rencontre (PNJ différent, ou reprise après une rencontre déjà refermée)
@@ -149,7 +125,6 @@ watch(() => props.dialogue, (dialogue) => {
   }
   startNode();
 }, { immediate: true });
-watch(() => props.echoes, (e) => { if (e && e.length) react(); });
 watch(() => props.ended, (v) => { if (v) showChoices.value = false; });
 
 function onKey(e: KeyboardEvent) {
@@ -163,7 +138,7 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 </script>
 
 <template>
-  <div class="npc-root" :class="['mood-' + mood, { 'npc-shake': shakeKey }]" :key="shakeKey">
+  <div class="npc-root">
     <!-- The figure -->
     <div class="npc-figure">
       <PalaceWardrobePortrait v-if="illustratedHero" :key="illustratedHero" :definition-key="illustratedHero" class="npc-hero-portrait" />
@@ -215,7 +190,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
             v-for="(echo, i) in echoes"
             :key="'echo-' + i"
             class="npc-echo"
-            :class="mood === 'rompu' ? 'bad' : 'warm'"
             :style="{ animationDelay: (i * 90) + 'ms' }"
           >{{ echo.text }}</p>
         </div>
@@ -260,8 +234,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
       </div>
     </div>
 
-    <!-- Reaction flash (kept minimal — a brief tint, not a wash) -->
-    <div class="npc-flash" :class="['k-' + flashKind]" :key="'flash-' + flashKey" />
   </div>
 </template>
 
@@ -270,12 +242,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
   position: relative; width: 100%; height: 100%; overflow: hidden;
   color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased;
 }
-.npc-root.npc-shake { animation: npcShake .5s; }
-@keyframes npcShake {
-  0%,100% { transform: translate(0,0); } 20% { transform: translate(-6px,3px); }
-  40% { transform: translate(5px,-4px); } 60% { transform: translate(-4px,-2px); } 80% { transform: translate(4px,3px); }
-}
-
 /* Figure — asset du PNJ, un peu à gauche du centre */
 .npc-figure { position: absolute; top: 6vh; left: 30%; transform: translateX(-50%); width: 280px; height: 60vh; z-index: 2; display: flex; flex-direction: column; align-items: center; }
 .npc-figure svg { width: 100%; height: 100%; overflow: visible; }
@@ -284,14 +250,10 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
   fill: url(#npcFigGrad); stroke: var(--mint-dim); stroke-width: 1; opacity: .85;
   animation: npcSway 7s ease-in-out infinite; transform-origin: center bottom;
 }
-.mood-rompu .npc-silhouette { stroke: var(--danger-dim); }
 @keyframes npcSway { 0%,100% { transform: rotate(-.6deg) translateY(0); } 50% { transform: rotate(.6deg) translateY(-6px); } }
 .npc-mask { fill: none; stroke: var(--mint-dim); stroke-width: 1.4; opacity: .9; animation: npcBreathe 4s ease-in-out infinite; }
-.mood-rompu .npc-mask { stroke: var(--danger-dim); }
 @keyframes npcBreathe { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
 .npc-eyes { fill: var(--mint-dim); }
-.mood-rompu .npc-eyes { fill: var(--danger-dim); animation: npcFlicker .14s steps(2) infinite; }
-@keyframes npcFlicker { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
 
 .npc-figure__name {
   margin-top: 8px;
@@ -324,7 +286,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-bubble--player { align-self: flex-end; text-align: right; max-width: 82%; }
 
 .npc-bubble__speaker { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--mint-dim); opacity: .85; margin-bottom: 6px; }
-.mood-rompu .npc-bubble__speaker { color: var(--danger-dim); }
 .npc-bubble--player .npc-bubble__speaker { color: var(--ink-4); }
 
 .npc-bubble__text {
@@ -335,11 +296,9 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-bubble--player .npc-bubble__text { color: var(--ink-2); font-size: 14px; background: rgba(12, 13, 18, 0.4); }
 
 .npc-caret { display: inline-block; width: .5ch; color: var(--mint-dim); animation: npcBlink 1s steps(1) infinite; }
-.mood-rompu .npc-caret { color: var(--danger-dim); }
 @keyframes npcBlink { 50% { opacity: 0; } }
 .npc-echoes { margin-top: 6px; }
 .npc-echo { margin: 0 0 6px; padding-left: 12px; border-left: 2px solid var(--mint-dim); color: var(--ink-3); font-size: 13px; line-height: 1.55; opacity: 0; animation: npcRise .5s ease forwards; }
-.npc-echo.bad { border-color: var(--danger-dim); color: var(--ink-2); }
 .npc-cont { align-self: flex-end; border: 0; background: transparent; padding: .2rem; cursor: pointer; color: var(--ink-4); font-size: 12px; animation: npcBob 1.4s ease-in-out infinite; }
 @keyframes npcBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 
@@ -372,12 +331,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-exit__l { font-family: var(--font-display); font-size: 15px; font-style: italic; }
 .npc-exit__a { color: var(--ink-4); transition: transform .16s ease; }
 .npc-exit:hover:not(:disabled) .npc-exit__a { transform: translateX(5px); color: var(--mint-dim); }
-
-/* Reaction flash — brief tint tied to a consequence, not an ambient wash */
-.npc-flash { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; }
-.npc-flash.k-warm { background: radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--mint), transparent 55%), transparent 60%); animation: npcFlash .6s ease; }
-.npc-flash.k-bad { background: radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--danger), transparent 45%), transparent 60%); animation: npcFlash .6s ease; }
-@keyframes npcFlash { 0% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .npc-cont { animation: none; }

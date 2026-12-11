@@ -5,7 +5,6 @@ import AccountPage from '../../pages/AccountPage.vue';
 import CharacterSelectionPage from '../../pages/CharacterSelectionPage.vue';
 import DeveloperIslandPage from '../../pages/DeveloperIslandPage.vue';
 import ManifestationsPage from '../../pages/ManifestationsPage.vue';
-import ReputationPage from '../../pages/ReputationPage.vue';
 import RunPage from '../../pages/RunPage.vue';
 import StatutsPage from '../../pages/StatutsPage.vue';
 import TeamHubPage from '../../pages/TeamHubPage.vue';
@@ -104,12 +103,6 @@ export const router = createRouter({
       path: '/manifestations',
       name: 'manifestations',
       component: ManifestationsPage,
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/reputation/:runId?',
-      name: 'reputation',
-      component: ReputationPage,
       meta: { requiresAuth: true },
     },
     {

@@ -4,7 +4,6 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.IntegrationEvents;
 using Leds.GameEngine.Application.DevTools;
-using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Runs;
@@ -26,7 +25,6 @@ public sealed class CombatResolutionService : ICombatResolutionService
 {
     private readonly RewardOfferFactory _rewardOfferFactory;
     private readonly GroundLootBuilder _groundLootBuilder;
-    private readonly IPlayerProfileGateway _playerProfileGateway;
     private readonly IOutboxWriter _outboxWriter;
     private readonly ILogger<CombatResolutionService> _logger;
     private readonly ICatalogContentGateway? _catalog;
@@ -34,13 +32,11 @@ public sealed class CombatResolutionService : ICombatResolutionService
     public CombatResolutionService(
         RewardOfferFactory rewardOfferFactory,
         GroundLootBuilder groundLootBuilder,
-        IPlayerProfileGateway playerProfileGateway,
         IOutboxWriter outboxWriter,
         ILogger<CombatResolutionService> logger, ICatalogContentGateway? catalog = null)
     {
         _rewardOfferFactory = rewardOfferFactory;
         _groundLootBuilder = groundLootBuilder;
-        _playerProfileGateway = playerProfileGateway;
         _outboxWriter = outboxWriter;
         _logger = logger;
         _catalog = catalog;
@@ -52,6 +48,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
+        if (combat.Status == CombatStatus.Completed && run.ActiveCombatId != combat.Id)
+            return null; // Already settled, or not this run's active fight.
+
         if (combat.Status is CombatStatus.Completed or CombatStatus.Failed)
         {
             run.CapturePartyResources(combat.Allies);
@@ -85,9 +84,17 @@ public sealed class CombatResolutionService : ICombatResolutionService
                 run.SetPendingRewardOffer(rewardOffer.Id);
                 if (run.Mode == RunMode.Normal && combat.Enemies.Any(TacticalCombat.IsHallButler))
                     rewardOffer.RecordBonusLoot(await GrantHallButlerLootAsync(run, cancellationToken));
-                if (run.Mode != RunMode.DeveloperSandbox)
+                if (run.Mode == RunMode.Normal)
                 {
-                    await AwardCombatEclatsAsync(run, rewardOffer, cancellationToken);
+                    var amount = CombatPalaceShardPayout.Calculate(run.Seed, run.Id.Value, combat.Enemies);
+                    if (amount > 0)
+                    {
+                        rewardOffer.RecordPalaceShardAward(amount);
+                        // Staged on the same EF context and committed with the run's revision.
+                        // A failed/concurrent victory cannot publish an independent credit.
+                        await _outboxWriter.WriteAsync(new CombatVictoryPalaceShardsIntegrationEvent(
+                            combat.Id.Value, run.Id.Value, run.PlayerId, amount), cancellationToken);
+                    }
                 }
                 // Campaign loot comes from encounter definitions, not the old generic ground pool.
                 if (run.Mode != RunMode.Normal)
@@ -167,33 +174,12 @@ public sealed class CombatResolutionService : ICombatResolutionService
             authoredOnly: run.Mode == RunMode.Normal);
     }
 
-    // Must never block or fail combat resolution: the reward offer always ships
-    // even if the Player Service is unreachable.
-    private async Task AwardCombatEclatsAsync(Run run, RewardOffer rewardOffer, CancellationToken cancellationToken)
-    {
-        var amount = rewardOffer.CombatScaling?.EclatsBaseAmount ?? 0;
-        if (amount <= 0)
-        {
-            return;
-        }
-
-        try
-        {
-            await _playerProfileGateway.AwardCurrencyAsync(run.PlayerId, amount, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to award combat Éclats for player {PlayerId}", run.PlayerId);
-        }
-    }
-
     /// <summary>
     /// Modèle Hadès (ambiance) : un petit butin secondaire tombe visiblement au sol à
     /// nœud du combat en plus de l'offre de récompense à choix, jamais à sa place (voir
     /// GroundLootBuilder, qui tire d'un pool distinct). Sans nœud de combat, le butin
     /// secondaire est omis et la récompense principale reste inchangée. Ne doit jamais bloquer ni
-    /// faire échouer la résolution du combat : même posture non-bloquante que
-    /// AwardCombatEclatsAsync.
+    /// faire échouer la résolution du combat.
     /// </summary>
     private async Task DropCombatLootOnGroundAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)
     {

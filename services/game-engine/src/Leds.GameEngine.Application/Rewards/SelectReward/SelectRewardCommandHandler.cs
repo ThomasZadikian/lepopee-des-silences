@@ -73,13 +73,12 @@ public sealed class SelectRewardCommandHandler
         var selectedChoice = rewardOffer.Choices.SingleOrDefault(choice => choice.Id == choiceId)
             ?? throw new DomainException("Reward choice was not found in the offer.");
 
-        // Merchant purchase: this choice has a real cost (in one or both Palace
-        // currencies) — check affordability and actually spend before granting
-        // anything. Every other reward source (item nodes, combat loot, rest heal
-        // choices) leaves both costs at zero and skips this branch entirely.
-        if (selectedChoice.PalaceShardCost > 0 || selectedChoice.HimLitShardCost > 0)
+        // Persist the Palace-shard debit before granting a merchant purchase.
+        if (selectedChoice.PalaceShardCost > 0
+            && !await _playerProfileGateway.TrySpendCurrencyAsync(
+                run.PlayerId, selectedChoice.PalaceShardCost, cancellationToken))
         {
-            await SpendForPurchaseAsync(run.PlayerId, selectedChoice, cancellationToken);
+            throw new DomainException("Fonds insuffisants pour cet achat.");
         }
 
         // A selected combat drop belongs to this traversal, even if it is eligible for
@@ -171,53 +170,4 @@ public sealed class SelectRewardCommandHandler
             : null;
     }
 
-    /// <summary>
-    /// Checks the player can afford both currency costs of a merchant purchase, then
-    /// actually deducts them. Reads the balance up front so an unaffordable purchase
-    /// fails cleanly (no spend attempted, offer stays pending — the player can pick a
-    /// cheaper item or "Refuser") instead of leaving a half-paid transaction. The two
-    /// TrySpend calls are not atomic with each other (separate player-service round
-    /// trips), so if the Him'Lit leg fails despite the pre-check — a concurrent spend
-    /// elsewhere, most plausibly — the Palace shards already spent are refunded and the
-    /// purchase is rejected rather than silently granting a partially-paid item.
-    /// </summary>
-    private async Task SpendForPurchaseAsync(
-        Guid playerId, RewardChoice choice, CancellationToken cancellationToken)
-    {
-        var profile = await _playerProfileGateway.GetProfileAsync(playerId, cancellationToken);
-
-        if (profile.Progression.PalaceShardCount < choice.PalaceShardCost
-            || profile.Progression.HimLitShardCount < choice.HimLitShardCost)
-        {
-            throw new DomainException("Fonds insuffisants pour cet achat.");
-        }
-
-        if (choice.PalaceShardCost > 0)
-        {
-            var paidPalace = await _playerProfileGateway.TrySpendCurrencyAsync(
-                playerId, choice.PalaceShardCost, cancellationToken);
-
-            if (!paidPalace)
-            {
-                throw new DomainException("Fonds insuffisants pour cet achat.");
-            }
-        }
-
-        if (choice.HimLitShardCost > 0)
-        {
-            var paidHimLit = await _playerProfileGateway.TrySpendHimLitCurrencyAsync(
-                playerId, choice.HimLitShardCost, cancellationToken);
-
-            if (!paidHimLit)
-            {
-                if (choice.PalaceShardCost > 0)
-                {
-                    await _playerProfileGateway.AwardCurrencyAsync(
-                        playerId, choice.PalaceShardCost, cancellationToken);
-                }
-
-                throw new DomainException("Fonds insuffisants pour cet achat.");
-            }
-        }
-    }
 }

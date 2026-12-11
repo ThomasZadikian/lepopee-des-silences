@@ -81,7 +81,7 @@ public sealed class CombatEncounterDraftGeneratorGroupSizeTests
         var riskProfileResolver = new Mock<ICombatRiskProfileResolver>();
         riskProfileResolver
             .Setup(r => r.Resolve(It.IsAny<Leds.GameEngine.Domain.Nodes.NodeEventType>(), It.IsAny<int>()))
-            .Returns(new CombatRiskProfile(CombatTier.Normal, RiskTier.Tendu, 1.0, 1.0, 1.0, 0));
+            .Returns(new CombatRiskProfile(CombatTier.Normal, RiskTier.Tendu, 1.0, 1.0, 0));
 
         return new CombatEncounterDraftGenerator(gateway.Object, policy.Object, riskProfileResolver.Object);
     }

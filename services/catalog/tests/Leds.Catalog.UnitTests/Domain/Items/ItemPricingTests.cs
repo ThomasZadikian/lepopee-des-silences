@@ -6,32 +6,30 @@ namespace Leds.Catalog.UnitTests.Domain.Items;
 public sealed class ItemPricingTests
 {
     [Theory]
-    [InlineData(ItemRarity.Common, 150, 0)]
-    [InlineData(ItemRarity.Uncommon, 250, 0)]
-    [InlineData(ItemRarity.Rare, 350, 0)]
-    [InlineData(ItemRarity.Epic, 500, 25)]
-    [InlineData(ItemRarity.Legendary, 750, 50)]
-    [InlineData(ItemRarity.Unique, 1000, 75)]
+    [InlineData(ItemRarity.Common, 150)]
+    [InlineData(ItemRarity.Uncommon, 250)]
+    [InlineData(ItemRarity.Rare, 350)]
+    [InlineData(ItemRarity.Epic, 500)]
+    [InlineData(ItemRarity.Legendary, 750)]
+    [InlineData(ItemRarity.Unique, 1000)]
     public void ForRarity_ShouldReturnFixedCost_ForEachTier(
-        ItemRarity rarity, int expectedPalaceShardCost, int expectedHimLitShardCost)
+        ItemRarity rarity, int expectedPalaceShardCost)
     {
-        var (palaceShardCost, himLitShardCost) = ItemPricing.ForRarity(rarity);
+        var palaceShardCost = ItemPricing.ForRarity(rarity);
 
         palaceShardCost.Should().Be(expectedPalaceShardCost);
-        himLitShardCost.Should().Be(expectedHimLitShardCost);
     }
 
     [Theory]
-    [InlineData("common", 150, 0)]
-    [InlineData("UNIQUE", 1000, 75)]
-    [InlineData("Legendary", 750, 50)]
+    [InlineData("common", 150)]
+    [InlineData("UNIQUE", 1000)]
+    [InlineData("Legendary", 750)]
     public void ForRarity_ShouldParseStringCaseInsensitively(
-        string rarity, int expectedPalaceShardCost, int expectedHimLitShardCost)
+        string rarity, int expectedPalaceShardCost)
     {
-        var (palaceShardCost, himLitShardCost) = ItemPricing.ForRarity(rarity);
+        var palaceShardCost = ItemPricing.ForRarity(rarity);
 
         palaceShardCost.Should().Be(expectedPalaceShardCost);
-        himLitShardCost.Should().Be(expectedHimLitShardCost);
     }
 
     [Fact]

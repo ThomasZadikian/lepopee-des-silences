@@ -234,10 +234,10 @@ public static class TacticalCombatPersistenceMapper
             ParseBooleanMap(entity.TacticalLastMagicCsv),
             ParseGuidList(entity.TacticalCannotReviveCsv),
             entity.FalaiseWindEnabled,
-            entity.PresentationsEnabled,
+            false, // Retired Palace law; never restore its combat flag.
             entity.MiroirEnabled,
             entity.HasMirrorTriggered,
-            entity.ForgottenSkillKey,
+            null, // Retired Palace law; never restore a forgotten skill.
             emotionalAffinityMatrix,
             allySupportGranted: storedKeys.Contains(SupportGranted),
             allySupportUsed: storedKeys.Contains(SupportUsed),

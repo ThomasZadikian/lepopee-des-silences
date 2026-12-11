@@ -58,3 +58,17 @@ sans choix de butin revient au parcours via **Continuer**, sans attribuer de
 récompense supplémentaire. Les gains garantis d’une rencontre restent distincts :
 le [Majordome](../sfd/120-majordome-du-hall.md) conserve ses deux Éclats de forge
 et son Reste de thé, affichés sous **Butin bonus**.
+
+### Règles et achats
+
+Les lois **Présentations, Reflet, Oubli partiel, Nom retenu, Témoin, Abondance,
+Invitation, Impôt du Seuil, Prêteur, Chandelle et Sanctuaire** ne sont plus
+publiées, tirées ni activées. Les climats et les autres lois ne sont pas
+modifiés. Les dialogues conservent leurs choix et leur progression, sans
+score de réputation ni blessures relationnelles des PNJ.
+
+Le bilan de victoire affiche séparément les **Éclats du Palais** gagnés par
+ennemi vaincu. Il s’agit du seul solde d’achat, crédité au compte sans passer
+par la Besace. Les Éclats de forge du Palais restent réservés aux améliorations.
+Aucun autre solde n’est utilisé, et aucun achat n’exige les anciens Éclats
+de Him’Lit. Voir le [barème des victoires](../sfd/040-progression-et-equipement.md#éclats-du-palais-à-la-victoire).

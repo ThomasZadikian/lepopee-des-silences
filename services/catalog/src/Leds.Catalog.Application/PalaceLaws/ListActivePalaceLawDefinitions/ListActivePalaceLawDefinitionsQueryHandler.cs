@@ -22,13 +22,14 @@ public sealed class ListActivePalaceLawDefinitionsQueryHandler
         if (_readStore is IPalaceLawDefinitionDtoReadStore dtoReadStore)
         {
             var dtoDefinitions = await dtoReadStore.ListActiveDtosAsync(cancellationToken);
-            return new ListActivePalaceLawDefinitionsResponse(dtoDefinitions.ToArray());
+            return new ListActivePalaceLawDefinitionsResponse(dtoDefinitions.Where(definition => !RetiredPalaceLaws.Contains(definition.Key)).ToArray());
         }
 
         var definitions = await _readStore.ListActiveAsync(cancellationToken);
 
         return new ListActivePalaceLawDefinitionsResponse(
             definitions
+                .Where(definition => !RetiredPalaceLaws.Contains(definition.Key.Value))
                 .Select(PalaceLawDefinitionDto.FromDomain)
                 .ToArray());
     }

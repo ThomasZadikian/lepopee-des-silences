@@ -3,7 +3,6 @@ using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.PalaceLaws;
-using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Domain.Common;
@@ -28,7 +27,6 @@ public sealed class ConfirmRoomExitCommandHandler
     private readonly IRunGenerator _runGenerator;
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
-    private readonly IPlayerProfileGateway _playerProfileGateway;
     private readonly IClock? _clock;
 
     public ConfirmRoomExitCommandHandler(
@@ -36,14 +34,12 @@ public sealed class ConfirmRoomExitCommandHandler
         IRunGenerator runGenerator,
         ICatalogContentGateway catalogContentGateway,
         IAmbientPalaceLawPromulgator palaceLawPromulgator,
-        IPlayerProfileGateway playerProfileGateway,
         IClock? clock = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
         _catalogContentGateway = catalogContentGateway;
         _palaceLawPromulgator = palaceLawPromulgator;
-        _playerProfileGateway = playerProfileGateway;
         _clock = clock;
     }
 
@@ -74,45 +70,11 @@ public sealed class ConfirmRoomExitCommandHandler
 
         var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
 
-        var floorEndResult = run.ConfirmRoomExit(exitNode.Id, nextRoom);
-
-        // "Loi du Prêteur" (law.preteur): the floor just ended while the currency-gain
-        // bonus was still active — the Palais claws back a fraction of the current
-        // total, interest included.
-        if (floorEndResult.PreteurClawbackDue)
-        {
-            var profile = await _playerProfileGateway.GetProfileAsync(run.PlayerId, cancellationToken);
-            var clawbackAmount = (int)Math.Floor(
-                profile.Progression.PalaceShardCount * Run.PreteurClawbackFraction);
-
-            if (clawbackAmount > 0)
-            {
-                await _playerProfileGateway.TrySpendCurrencyAsync(run.PlayerId, clawbackAmount, cancellationToken);
-            }
-        }
+        run.ConfirmRoomExit(exitNode.Id, nextRoom);
 
         // Ambient promulgation ("irréfusabilité") replaces the old player-chosen "Loi" map
         // node: a law may now be promulgated automatically on entering the new room.
         await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, nextRoom, cancellationToken);
-
-        // "Loi de l'Impôt du Seuil" (law.impot-seuil): a toll is charged at the entry of
-        // the new room, once the room's promulgated law state above is finalized.
-        // Insolvency applies a stacking max-HP debuff instead of blocking the transition
-        // (the SFD's "le Palais prélève en nature").
-        var roomTollAmount = (int)run.RunModifiers
-            .Where(m => m.Type == RunModifierType.RoomTollAmount && !m.IsConsumed)
-            .Sum(m => m.Value);
-
-        if (roomTollAmount > 0)
-        {
-            var paid = await _playerProfileGateway.TrySpendCurrencyAsync(
-                run.PlayerId, roomTollAmount, cancellationToken);
-
-            if (!paid)
-            {
-                run.ApplyRoomTollInsolvencyDebuff();
-            }
-        }
 
         // Dévoration: chip HP away when the room just left had no combat resolution at all.
         if (!HasResolvedCombatNode(leftRoom))

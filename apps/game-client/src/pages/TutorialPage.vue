@@ -51,15 +51,6 @@ const sections: TutorialSection[] = [
     ],
   },
   {
-    title: 'Réputation et blessures des habitants du Palais',
-    color: 'var(--mint-dim)',
-    paragraphs: [
-      "Chaque choix fait à un PNJ ajuste un score de relation propre à cette rencontre. Ce score, en franchissant certains seuils, fait basculer l'état de ses blessures : Latent, Tendu, puis Rompu.",
-      "Certaines blessures se referment si l'on répare le lien (réversibles) ; d'autres restent ouvertes pour le reste de la traversée une fois rompues (irréversibles).",
-      "Les dons majeurs — objets rares, sorts légendaires — ne sont offerts qu'une seule fois par joueur, et seulement au-delà d'un certain score de relation. La page Réputation récapitule où vous en êtes avec chacun.",
-    ],
-  },
-  {
     title: 'Catégories de sorts — Physique et Magique',
     color: 'var(--mint-dim)',
     paragraphs: [

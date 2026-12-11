@@ -50,7 +50,6 @@ public sealed class ListActiveItemDefinitionsQueryHandler
                 d.BasicAttackPower,
                 d.BasicAttackCategory,
                 d.PalaceShardCost,
-                d.HimLitShardCost,
                 d.AllowedSlots ?? [],
                 d.UniqueEquipGroup,
                 d.ProficiencyTags ?? [])).ToArray());

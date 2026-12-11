@@ -165,43 +165,19 @@ public sealed class AmbientPalaceLawPromulgatorTests
         run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == "law-deep");
     }
 
-    // ---------------------------------------------------------------------------
-    // "Loi du Sanctuaire" (room.meditation) — no promulgation while in that room.
-    // ---------------------------------------------------------------------------
-
     [Fact]
-    public async Task PromulgateForRoomTransitionAsync_ShouldNotPromulgate_WhenNextRoomIsTheSanctuary()
+    public async Task MeditationNoLongerBlocksPromulgationAndRetiredLawsAreNotDrawn()
     {
         var run = TestGameEngineFactory.CreateRun();
-        var sut = CreateSut(CreateLaw("law-a"));
-
-        var sanctuary = TestGameEngineFactory.CreateThresholdRoom(depth: 1);
-        sanctuary.AttachCatalogBinding(new CatalogRoomBinding(
+        var sut = CreateSut(CreateLaw("law.sanctuaire"), CreateLaw("law-a"));
+        var room = TestGameEngineFactory.CreateThresholdRoom(depth: 1);
+        room.AttachCatalogBinding(new CatalogRoomBinding(
             "room.meditation", "Salle de méditation", null, null, null, null, null, IsUnique: false));
 
-        await sut.PromulgateForRoomTransitionAsync(run, sanctuary);
-
-        run.ActivePalaceLaws.Should().BeEmpty(
-            because: "Loi du Sanctuaire refuses ANY promulgation while in room.meditation.");
-        run.LastPromulgationFloorIndex.Should().NotBe(run.FloorIndex,
-            because: "skipping the sanctuary must not consume the floor's still-pending guaranteed promulgation.");
-    }
-
-    [Fact]
-    public async Task PromulgateForRoomTransitionAsync_ShouldResumeGuaranteedPromulgation_AfterLeavingTheSanctuary()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        var sut = CreateSut(CreateLaw("law-a"));
-
-        var sanctuary = TestGameEngineFactory.CreateThresholdRoom(depth: 1);
-        sanctuary.AttachCatalogBinding(new CatalogRoomBinding(
-            "room.meditation", "Salle de méditation", null, null, null, null, null, IsUnique: false));
-        await sut.PromulgateForRoomTransitionAsync(run, sanctuary);
-
-        var nextRoom = TestGameEngineFactory.CreateThresholdRoom(depth: 1);
-        await sut.PromulgateForRoomTransitionAsync(run, nextRoom);
+        await sut.PromulgateForRoomTransitionAsync(run, room);
 
         run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == "law-a");
+        run.LastPromulgationFloorIndex.Should().Be(run.FloorIndex);
     }
 
     private static void AdvanceRooms(Run run, int count)

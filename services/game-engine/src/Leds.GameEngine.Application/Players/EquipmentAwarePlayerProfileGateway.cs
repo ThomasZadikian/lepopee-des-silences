@@ -99,20 +99,11 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
     public Task<bool> TrySpendCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
         => _inner.TrySpendCurrencyAsync(playerId, amount, cancellationToken);
 
-    public async Task<PlayerProfileView> AwardHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-        => await EnrichAsync(await _inner.AwardHimLitCurrencyAsync(playerId, amount, cancellationToken), cancellationToken);
-
-    public Task<bool> TrySpendHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-        => _inner.TrySpendHimLitCurrencyAsync(playerId, amount, cancellationToken);
-
     public Task<bool> HasClaimedNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, CancellationToken cancellationToken)
         => _inner.HasClaimedNpcOfferingAsync(playerId, npcKey, offeringKey, cancellationToken);
 
     public Task ClaimNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, Guid? sourceRunId, CancellationToken cancellationToken)
         => _inner.ClaimNpcOfferingAsync(playerId, npcKey, offeringKey, sourceRunId, cancellationToken);
-
-    public Task GrantReputationMilestoneAsync(Guid playerId, string npcKey, string milestoneKey, Guid? sourceRunId, CancellationToken cancellationToken)
-        => _inner.GrantReputationMilestoneAsync(playerId, npcKey, milestoneKey, sourceRunId, cancellationToken);
 
     public async Task<PlayerProfileView> RecruitCompanionAsync(
         Guid playerId, string companionDefinitionKey, string displayName,
@@ -128,13 +119,6 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
                 cancellationToken,
                 magicAttack, magicDefense),
             cancellationToken);
-
-    public Task<IReadOnlyCollection<NpcReputationScoreView>> GetNpcReputationScoresAsync(Guid playerId, CancellationToken cancellationToken)
-        => _inner.GetNpcReputationScoresAsync(playerId, cancellationToken);
-
-    public Task UpsertNpcReputationScoresAsync(
-        Guid playerId, Guid sourceRunId, IReadOnlyCollection<NpcReputationScoreView> scores, CancellationToken cancellationToken)
-        => _inner.UpsertNpcReputationScoresAsync(playerId, sourceRunId, scores, cancellationToken);
 
     public async Task<PlayerProfileView> AdvanceMainStoryAsync(
         Guid playerId, MainStoryAdvanceView progress, CancellationToken cancellationToken)
