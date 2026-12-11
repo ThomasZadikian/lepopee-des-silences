@@ -7,6 +7,7 @@ import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
+import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
 import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
@@ -25,7 +26,6 @@ const labels: Record<string, [string, string, string]> = {
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
 };
 type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto; encounter?: HallEncounterPreview };
-const motionKey = 'leds.infinite-way.hall.motion';
 const motion = ref(true);
 const isHall = computed(() => props.room.catalogRoomKey === HALL_ROOM_KEY);
 const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey));
@@ -198,7 +198,7 @@ defineExpose({ focusMerchant: () => merchantCart.value?.focus(), toggleMotion })
 function toggleMotion() {
   motion.value = !motion.value;
   manual = true;
-  try { localStorage.setItem(motionKey, motion.value ? 'on' : 'off'); } catch { /* current page only */ }
+  try { localStorage.setItem(HALL_MOTION_STORAGE_KEY, motion.value ? 'on' : 'off'); } catch { /* current page only */ }
 }
 function clearAdvance() {
   clearTimeout(advanceTimer);
@@ -250,7 +250,7 @@ watch([current, () => props.busy], ([now, busy], [, wasBusy]) => {
 onMounted(() => {
   preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   try {
-    const stored = localStorage.getItem(motionKey);
+    const stored = localStorage.getItem(HALL_MOTION_STORAGE_KEY);
     if (stored === 'on' || stored === 'off') { manual = true; motion.value = stored === 'on'; }
   } catch { /* honour fallback below */ }
   osMotion();

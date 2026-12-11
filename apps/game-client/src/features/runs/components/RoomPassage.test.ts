@@ -48,4 +48,38 @@ describe('RoomPassage', () => {
       } finally { view.unmount(); }
     }
   });
+  it('plays the Palace film past 6.5 seconds and releases on natural completion', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const view = mount(RoomPassage, { props: { variant: 'opening' } });
+    try {
+      const media = view.get('video');
+      expect(media.attributes('src')).toContain('palace-opening.mp4');
+      await media.trigger('playing');
+      for (let second = 1; second <= 21; second++) {
+        vi.advanceTimersByTime(1000);
+        media.element.currentTime = second;
+        await media.trigger('timeupdate');
+        expect(view.emitted('finish')).toBeUndefined();
+      }
+      await media.trigger('ended');
+      expect(view.emitted('finish')).toHaveLength(1);
+    } finally { view.unmount(); }
+  });
+
+  it('releases the opening if playback freezes even with repeated timeupdate events', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const view = mount(RoomPassage, { props: { variant: 'opening' } });
+    try {
+      const media = view.get('video');
+      await media.trigger('playing');
+      vi.advanceTimersByTime(4999);
+      await media.trigger('timeupdate');
+      expect(view.emitted('finish')).toBeUndefined();
+      vi.advanceTimersByTime(1);
+      expect(view.emitted('finish')).toHaveLength(1);
+    } finally { view.unmount(); }
+  });
+
 });

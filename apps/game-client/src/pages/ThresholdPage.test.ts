@@ -43,6 +43,9 @@ vi.mock('../features/runs/stores/runStore', () => ({
 describe('ThresholdPage tactical-only flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    localStorage.clear();
     getAvailability.mockResolvedValue({ enabled: true, message: null });
     runStore.resumableRun = null;
     runStore.currentRun = null;
@@ -54,6 +57,7 @@ describe('ThresholdPage tactical-only flow', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
@@ -66,12 +70,16 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(document.body.textContent).not.toContain('Tempo');
     expect(document.body.querySelector('input[value="Atb"]')).toBeNull();
     expect(runStore.startRun).toHaveBeenCalledWith();
+    expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
+    expect(router.push).not.toHaveBeenCalled();
+    document.body.querySelector('video')!.dispatchEvent(new Event('ended'));
+    await flushPromises();
     expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
   });
 
   it('opens the Hall loop without showing the preparation for other rooms', async () => {
     getAvailability.mockResolvedValue({ enabled: true, hallCombatLoop: true, message: null });
-    const view = mount(ThresholdPage);
+    const view = mount(ThresholdPage, { attachTo: document.body });
     await flushPromises();
 
     expect(view.text()).toContain('Hall du Palais · Traversée de combat en boucle');
@@ -79,6 +87,10 @@ describe('ThresholdPage tactical-only flow', () => {
     await view.findAll('.threshold-link')[1].trigger('click');
     await flushPromises();
     expect(runStore.startRun).toHaveBeenCalledWith();
+    expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
+    expect(router.push).not.toHaveBeenCalled();
+    document.body.querySelector('video')!.dispatchEvent(new Event('ended'));
+    await flushPromises();
     expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
   });
 
@@ -91,6 +103,42 @@ describe('ThresholdPage tactical-only flow', () => {
     await flushPromises();
     expect(runStore.startRun).toHaveBeenCalledWith();
     view.unmount();
+  });
+
+  it('does not open the film if creation fails', async () => {
+    runStore.startRun.mockResolvedValueOnce(undefined);
+    const view = mount(ThresholdPage, { attachTo: document.body });
+    await flushPromises();
+    await view.findAll('.threshold-link')[1].trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('video')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it.each(['game setting', 'OS preference'])('respects disabled motion from the %s', async (source) => {
+    if (source === 'game setting') localStorage.setItem('leds.infinite-way.hall.motion', 'off');
+    else vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    try {
+      const view = mount(ThresholdPage, { attachTo: document.body });
+      await flushPromises();
+      await view.findAll('.threshold-link')[1].trigger('click');
+      await flushPromises();
+      expect(document.body.querySelector('video')).toBeNull();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
+      view.unmount();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('cancels the pending introduction if the player leaves the page', async () => {
+    const view = mount(ThresholdPage, { attachTo: document.body });
+    await flushPromises();
+    await view.findAll('.threshold-link')[1].trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('video')).not.toBeNull();
+    view.unmount();
+    expect(document.body.querySelector('video')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('only offers normal traversal entry points at the threshold', () => {
@@ -142,6 +190,7 @@ describe('ThresholdPage tactical-only flow', () => {
     await flushPromises();
     expect(runStore.startRun).not.toHaveBeenCalled();
 
+    expect(document.body.querySelector('video')).toBeNull();
     expect(runStore.loadRun).toHaveBeenCalledWith('run-recovered');
     expect(router.push).toHaveBeenCalledWith('/run/run-recovered');
   });
@@ -164,5 +213,10 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).toHaveBeenCalledWith();
     expect(runStore.abandonResumableRun.mock.invocationCallOrder[0])
       .toBeLessThan(runStore.startRun.mock.invocationCallOrder[0]);
+    expect(router.push).not.toHaveBeenCalled();
+    document.body.querySelector<HTMLButtonElement>('dialog button')!.click();
+    await flushPromises();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
+    wrapper.unmount();
   });
 });

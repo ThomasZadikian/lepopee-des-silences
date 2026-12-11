@@ -26,6 +26,8 @@ Player est propriétaire du compte, des personnages et de leur état permanent. 
 4. **Abandonner la traversée…** est une action destructrice distincte, protégée par une confirmation dans l’interface. Ne pas la présenter comme une suspension ou une déconnexion.
 5. Les sauvegardes des anciens modes ne constituent pas une exigence de compatibilité. Ne pas promettre la reprise d’une sauvegarde TRPG ni recommander une remise à zéro pour un problème de connexion.
 
+Une fois la **nouvelle traversée normale** créée par le moteur, le Seuil joue **L’Ouverture du Palais** (V2, 21,25 s), y compris après confirmation de l’abandon d’une ancienne traversée. Une reprise, un rechargement, l’Île des développeurs ou une création refusée ne déclenchent pas le film. Sa fin naturelle, **Passer l’introduction** ou Échap ouvrent la salle d’entrée ; l’annonce de loi et météo ne se montre qu’ensuite. Avec les animations désactivées, une préférence de mouvements réduits ou un problème de lecture, la traversée reste accessible. Le [passage entre deux salles](020-exploration-et-evenements.md) reste une vidéo distincte.
+
 ## Accès de développement
 
 - Les **DevTools** accompagnent la traversée active en exploration et en combat, qu’elle parte du Seuil (mode normal) ou de l’Île. Il faut une compilation de développement avec les outils activés et un compte Developer ou Administrator. Chaque commande serveur vérifie aussi l’environnement Development, le jeton local et le propriétaire de la traversée. Une mutation est refusée si la traversée est suspendue ou résolue.

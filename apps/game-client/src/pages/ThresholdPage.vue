@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { GAME_TITLE } from '../shared/config/branding';
 import CarnetSpread from '../shared/components/CarnetSpread.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { clearSelectedCharacter } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
+import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
+import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -33,6 +35,9 @@ onMounted(async () => {
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
+const openingRunId = ref<string | null>(null);
+let active = true;
+onBeforeUnmount(() => { active = false; });
 function startTransition(label: string) {
   transitionLabel.value = label;
   isTransitioning.value = true;
@@ -40,7 +45,7 @@ function startTransition(label: string) {
 
 async function resumeRun() {
   const run = resumableRun.value;
-  if (!traversalsEnabled.value || !run) return;
+  if (!traversalsEnabled.value || !run || isTransitioning.value) return;
   startTransition('Vous reprenez votre traversée…');
   try {
     await runStore.loadRun(run.id);
@@ -50,16 +55,30 @@ async function resumeRun() {
   }
 }
 
+async function finishOpening() {
+  const runId = openingRunId.value;
+  if (!runId) return;
+  openingRunId.value = null;
+  try {
+    if (active && runStore.currentRun?.id === runId) await router.push(`/run/${runId}`);
+  } finally {
+    isTransitioning.value = false;
+  }
+}
+
 async function startRun() {
-  if (!traversalsEnabled.value) return;
   startTransition('Vous franchissez le seuil…');
   try {
     await runStore.startRun();
     const runId = runStore.currentRun?.id;
-    if (!runId) return;
-    await router.push(`/run/${runId}`);
+    if (!active || !runId) return;
+    if (allowsPalaceCinematic()) {
+      openingRunId.value = runId;
+    } else {
+      await router.push(`/run/${runId}`);
+    }
   } finally {
-    isTransitioning.value = false;
+    if (!openingRunId.value) isTransitioning.value = false;
   }
 }
 
@@ -68,7 +87,7 @@ function onClickReprendre() {
 }
 
 function onClickNouvelle() {
-  if (!traversalsEnabled.value) return;
+  if (!traversalsEnabled.value || isTransitioning.value) return;
   if (hasResumable.value) {
     showConfirm.value = true;
     return;
@@ -82,7 +101,7 @@ async function changeCharacter() {
 }
 
 async function confirmAbandon() {
-  if (!traversalsEnabled.value) return;
+  if (!traversalsEnabled.value || isTransitioning.value) return;
   showConfirm.value = false;
   startTransition('Le Palais referme l’ancienne traversée…');
   const abandoned = await runStore.abandonResumableRun();
@@ -91,7 +110,7 @@ async function confirmAbandon() {
     return;
   }
 
-  await startRun();
+  if (active) await startRun();
 }
 
 /** Constante du monde du Palais (structure fixe à 27 salles) — pas une donnée de run. */
@@ -99,7 +118,7 @@ const TOTAL_ROOMS = 27;
 </script>
 
 <template>
-  <main class="threshold-screen carnet-page">
+  <main class="threshold-screen carnet-page" :inert="!!openingRunId">
     <LivingWalls veins motes />
     <SessionMenu />
 
@@ -189,10 +208,11 @@ const TOTAL_ROOMS = 27;
     <!-- ── Transition plein écran ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
-        <div v-if="isTransitioning" class="threshold-transition">
+        <div v-if="isTransitioning && !openingRunId" class="threshold-transition">
           <span class="threshold-transition__label">{{ transitionLabel }}</span>
         </div>
       </Transition>
+      <RoomPassage v-if="openingRunId" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
 </template>
