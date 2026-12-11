@@ -104,6 +104,30 @@ public sealed class PalaceLawDefinitionEndpointTests
             effect.EffectType == effectType && effect.Value == value && effect.Duration == "UntilRoomEnds");
     }
 
+    [Fact]
+    public async Task CampaignPublishesTheCompleteRetainedSetWithOnlyTwoRoomBoundDefinitions()
+    {
+        var response = await _client.GetFromJsonAsync<ListPalaceLawDefinitionsResponse>("/api/v2/catalog/palace-laws");
+        var campaign = response!.Definitions.Where(law => law.Key.StartsWith("law.", StringComparison.Ordinal)).ToArray();
+        campaign.Select(law => law.Key).Should().BeEquivalentTo(new[]
+        {
+            "law.duel", "law.curee", "law.ecriture", "law.sablier", "law.file-indienne", "law.devoration",
+            "law.treizieme-coup", "law.premiere-impression", "law.destinee", "law.pieds-essuyes", "law.silence-du",
+            "law.tapis-propre", "law.troisieme-tasse", "law.poches-cousues", "law.pas-leger", "law.hote-genereux",
+            "law.souvenir-doux", "law.portes-ouvertes", "law.eloge-funebre", "law.miroir", "law.voile",
+            "law.accords", "law.deuil-sec", "law.maree-haute", "law.repit", "law.visites-terminees", "law.falaise",
+        });
+        campaign.Should().OnlyContain(law => law.Status == "Active" && law.Effects.Count > 0);
+        campaign.SelectMany(law => law.Effects).Should().OnlyContain(effect => effect.Duration == "UntilRoomEnds");
+        campaign.Where(law => law.RoomKey is not null).Select(law => (law.Key, law.RoomKey))
+            .Should().BeEquivalentTo(new (string, string?)[]
+            {
+                ("law.visites-terminees", "room.hopital"), ("law.falaise", "room.falaise"),
+            });
+        campaign.Single(law => law.Key == "law.repit").Effects.Select(effect => effect.EffectType)
+            .Should().BeEquivalentTo("ApplyRoomClimate", "EnableSuspendSevereLaws");
+    }
+
     private sealed record ListPalaceLawDefinitionsResponse(
         IReadOnlyCollection<PalaceLawDefinitionDto> Definitions);
 

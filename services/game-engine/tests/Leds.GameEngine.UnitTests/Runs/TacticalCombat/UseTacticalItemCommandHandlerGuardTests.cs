@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Common.Exceptions;
@@ -9,6 +10,7 @@ using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Leds.SharedBuildingBlocks.Time;
@@ -88,6 +90,24 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
         await FluentActions.Awaiting(() => Handler(Repo(rangeRun)).Handle(
                 new UseTacticalItemCommand(rangeRun.Id.Value, heal.Id.Value, rangeRun.RequireActiveTacticalCombat().Enemies.Single().Id.Value), default))
             .Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    public async Task PochesCousuesHidesConsumablesAndRejectsDirectUseWithoutConsumingTheItem()
+    {
+        var run = RunWithCombat();
+        var item = RunItem.Create("item.heal", "Soin", "Test", RunItemType.Consumable,
+            default, 2, RunItemEffectType.Heal, 10);
+        run.AddRunItem(item);
+        CombatItemHelper.GetUsableBattleItems(run).Should().ContainSingle();
+        run.PromulgateLaw(PalaceLaw.Create("law.poches-cousues", "Poches Cousues", "1",
+            [PalaceLawDomain.Combat],
+            [PalaceLawEffect.Create(RunModifierType.ConsumablesRestrictedInCombat, 1, RunModifierDuration.UntilRoomEnds)]));
+
+        CombatItemHelper.GetUsableBattleItems(run).Should().BeEmpty();
+        await FluentActions.Awaiting(() => Handler(Repo(run)).Handle(Command(run.Id.Value, item.Id.Value), default))
+            .Should().ThrowAsync<ConflictException>().WithMessage("*Poches Cousues*");
+        item.Quantity.Should().Be(2);
     }
 
     private static UseTacticalItemCommand Command(Guid runId, Guid? itemId = null) =>

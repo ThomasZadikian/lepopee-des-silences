@@ -17,6 +17,7 @@ public sealed class CombatEntity
     public int DotDurationExtensionTicks { get; set; }
     public bool DuelDamageAsymmetryEnabled { get; set; }
     public bool TurnOrderReversed { get; set; }
+    public bool TurnOrderLocked { get; set; }
     public int DotMagnitudeBonus { get; set; }
     public bool HealingBlocked { get; set; }
     public bool FalaiseWindEnabled { get; set; }

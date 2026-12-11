@@ -1,3 +1,4 @@
+import type { RoomWeatherType } from '../../room-climate/roomClimateDisplay';
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import type { RunDto } from '../../runs/types/runTypes';
 
@@ -44,6 +45,6 @@ export type DevToolsRunPsycheResponse = {
 
 export type PalaceRoomStateKey = 'Neutral' | 'Silent' | 'Painful' | 'Enraged' | 'Violent';
 
-export type RoomClimateKey = 'None' | 'Grey' | 'Rain' | 'Heatwave' | 'Hail';
+export type RoomClimateKey = 'None' | RoomWeatherType;
 
 export type DevToolsStatusKey = 'unknown' | 'available' | 'unavailable';

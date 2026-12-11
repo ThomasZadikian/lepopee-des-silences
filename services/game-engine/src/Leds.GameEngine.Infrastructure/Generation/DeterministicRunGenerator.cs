@@ -338,22 +338,5 @@ public sealed class DeterministicRunGenerator : IRunGenerator
     }
 
     private static string? ResolveActiveClimate(Run run)
-    {
-        var modifier = run.RunModifiers
-            .Where(modifier =>
-                modifier.Type == RunModifierType.RoomClimate &&
-                !modifier.IsConsumed &&
-                modifier.ExpiresAtRoomId == run.CurrentRoomId.Value)
-            .OrderByDescending(modifier => modifier.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => "Grey",
-            2 => "Rain",
-            3 => "Heatwave",
-            4 => "Hail",
-            _ => null
-        };
-    }
+        => RoomWeather.Resolve(run.CurrentRoomId.Value, run.RunModifiers)?.ToString();
 }

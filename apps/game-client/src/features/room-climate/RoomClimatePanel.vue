@@ -12,16 +12,15 @@ const display = computed(() => resolveRoomClimateDisplay(props.climate));
 </script>
 
 <template>
-  <section class="rcp-root" aria-label="Climat de Room">
+  <section class="rcp-root" aria-label="Météo de la salle">
     <div class="rcp-head">
-      <span class="rcp-kicker">Climat de Room</span>
+      <span class="rcp-kicker">Météo de la salle</span>
       <span class="rcp-status" :class="{ 'rcp-status--active': display }">{{ display ? 'Actif' : 'Aucun' }}</span>
     </div>
 
     <div v-if="display" class="rcp-card">
       <div class="rcp-card__head">
         <strong>{{ display.displayName }}</strong>
-        <span v-if="display.type" class="rcp-card__type">{{ display.type }}</span>
       </div>
 
       <p v-if="display.description" class="rcp-card__desc">{{ display.description }}</p>
@@ -35,14 +34,10 @@ const display = computed(() => resolveRoomClimateDisplay(props.climate));
           <dt>Durée</dt>
           <dd>{{ display.duration }}</dd>
         </div>
-        <div v-if="display.roomId">
-          <dt>Room</dt>
-          <dd>{{ display.roomId }}</dd>
-        </div>
       </dl>
     </div>
 
-    <p v-else class="rcp-empty">Aucun climat actif dans cette Room.</p>
+    <p v-else class="rcp-empty">Aucun climat actif dans cette salle.</p>
   </section>
 </template>
 
@@ -94,7 +89,6 @@ const display = computed(() => resolveRoomClimateDisplay(props.climate));
   font-size: 14px;
 }
 
-.rcp-card__type,
 .rcp-meta {
   font-family: var(--font-mono);
   font-size: 10px;

@@ -24,9 +24,28 @@ describe('RoomDevToolsWindow', () => {
     expect(wrapper.emitted('forceClimate')).toEqual([['Rain']]);
   });
 
+  it('previews a weather announcement without forcing the climate', async () => {
+    const wrapper = mountWindow();
+    try {
+      await wrapper.findAll('select')[1]!.setValue('Brume');
+      await wrapper.findAll('button').find((button) => button.text() === 'Aperçu de l’annonce')!.trigger('click');
+      const dialog = document.body.querySelector('dialog.law-arrival')!;
+      expect(dialog.textContent).toContain('Météo du Palais');
+      expect(dialog.textContent).toContain('Brume');
+      expect(dialog.textContent).toContain('sans effet en jeu');
+      expect(wrapper.emitted('forceClimate')).toBeUndefined();
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+      await wrapper.vm.$nextTick();
+      expect(document.body.querySelector('dialog.law-arrival')).toBeNull();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('shows all palace states and climates in their selectors', () => {
     const wrapper = mountWindow();
     expect(wrapper.findAll('select')[0]!.findAll('option')).toHaveLength(5);
-    expect(wrapper.findAll('select')[1]!.findAll('option')).toHaveLength(5);
+    expect(wrapper.findAll('select')[1]!.findAll('option')).toHaveLength(10);
+    expect(wrapper.findAll('select')[1]!.text()).toContain('Pluie de cendres');
   });
 });

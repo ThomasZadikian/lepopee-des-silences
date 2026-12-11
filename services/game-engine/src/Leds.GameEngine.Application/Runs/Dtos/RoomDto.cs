@@ -55,29 +55,7 @@ public sealed record RoomDto(
     private static string? ResolveActiveClimate(
         Room room,
         IReadOnlyCollection<RunModifier> runModifiers)
-    {
-        var modifier = runModifiers
-            .Where(modifier =>
-                modifier.Type == RunModifierType.RoomClimate &&
-                !modifier.IsConsumed &&
-                modifier.ExpiresAtRoomId == room.Id.Value)
-            .OrderByDescending(modifier => modifier.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => "Grey",
-            2 => "Rain",
-            3 => "Heatwave",
-            4 => "Hail",
-            5 => "Brume",
-            6 => "Orage",
-            7 => "PluieDeCendres",
-            8 => "PluieViolacee",
-            9 => "Accalmie",
-            _ => null
-        };
-    }
+        => RoomWeather.Resolve(room.Id.Value, runModifiers)?.ToString();
 }
 
 public sealed record GroundItemDto(

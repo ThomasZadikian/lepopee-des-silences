@@ -291,6 +291,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         // the run: without this, MoveToNextRoomCommandHandler's guaranteed first-floor
         // draw would never fire before the player leaves the Hall (StartRun never used to
         // call the promulgator at all).
+        run.AssignAmbientWeatherForCurrentRoom();
         await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
 
         // Plafond d'équipe (SFD v2, §5) : le porteur et au plus trois compagnons. Le roster

@@ -77,14 +77,14 @@ describe('LawsPopover', () => {
   it('renders the Room climate panel when requested', () => {
     const wrapper = mountPanel(null, 'Rain');
 
-    expect(wrapper.text()).toContain('Climat de Room');
+    expect(wrapper.text()).toContain('Météo de la salle');
     expect(wrapper.text()).toContain('Pluie');
   });
 
   it('renders the Room climate empty state when requested without active climate', () => {
     const wrapper = mountPanel(null, null);
 
-    expect(wrapper.text()).toContain('Aucun climat actif dans cette Room.');
+    expect(wrapper.text()).toContain('Aucun climat actif dans cette salle.');
   });
 
   it('emits close when the close button is clicked', async () => {

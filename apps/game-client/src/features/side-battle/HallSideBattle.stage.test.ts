@@ -70,6 +70,21 @@ beforeEach(() => {
 });
 
 describe('ciblage et inspection directement dans la scène', () => {
+  it('shows the room weather inside the battle stage even with animations off', async () => {
+    const { view } = sceneFixture();
+    await view.setProps({ room: {
+      id: 'hall', catalogRoomKey: 'room.halldentree', depth: 0, theme: 'seuil',
+      roomType: 'Threshold', state: 'Active', currentNodeDepth: 0, maxNodeDepth: 0, totalNodeCount: 0,
+      bossPreview: null, nodes: [], availableNodes: [], activeClimate: 'Brume', climate: 'Rain',
+    } });
+    const layer = view.get('.stage [data-weather-layer="combat"]');
+    expect(layer.attributes('data-climate-effect')).toBe('Brume');
+    expect(layer.attributes('aria-hidden')).toBe('true');
+    expect(layer.classes()).toContain('rce-root--still');
+    expect(view.get('[aria-label="Ordre des tours"]').exists()).toBe(true);
+    view.unmount();
+  });
+
   it('places static noninteractive markers on every unit targeted by an automatic enemy action', async () => {
     const { view, enemyThreats } = sceneFixture();
     enemyThreats.value = { actorId: 'watcher', targetIds: ['pilgrim', 'guardian', 'watcher'] };

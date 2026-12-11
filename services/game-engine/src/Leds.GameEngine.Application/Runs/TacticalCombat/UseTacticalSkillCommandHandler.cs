@@ -6,6 +6,7 @@ using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Resolution;
 using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Runs.Dtos;
@@ -197,27 +198,24 @@ public sealed class UseTacticalSkillCommandHandler
         }
         AppendMutualStrike(combat, actor, targets, directEvents, events, logEntries);
 
-        // The Mirror does not copy system actions or hero-class techniques.
-        if (!isNativeAction && !Leds.GameEngine.Domain.Combats.Tactical.TacticalCombat.IsPorteurTalentSkill(skill.Key)
-            && !Leds.GameEngine.Domain.Combats.Tactical.ManeTalents.IsSkill(skill.Key)
-            && !Leds.GameEngine.Domain.Combats.Tactical.MinaCombatKit.IsClassSkill(skill.Key)
-            && !ThomasTalents.IsSkill(skill.Key)
-            && combat.TryConsumeMirrorTrigger(actor)
+        // A copy must have a legal target before spending the one trigger.
+        if (combat.MiroirEnabled && !combat.HasMirrorTriggered && !isNativeAction
+            && PalaceMirrorRules.OffensiveCopy(skill, actor, targets) is { } mirrorSkill
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
-            var center = SideBattleTargeting.LegalCenters(combat, mirror, skill)
+            var center = SideBattleTargeting.LegalCenters(combat, mirror, mirrorSkill)
                 .OrderBy(candidate => combat.DistanceBetween(mirror.Id.Value, candidate.Id.Value))
                 .ThenBy(candidate => candidate.Id.Value)
                 .FirstOrDefault();
-            var mirrorTargets = SideBattleTargeting.ResolveTargets(combat, mirror, skill, center?.Id.Value);
+            var mirrorTargets = SideBattleTargeting.ResolveTargets(combat, mirror, mirrorSkill, center?.Id.Value);
 
-            if (center is not null && mirrorTargets.Count > 0)
+            if (center is not null && mirrorTargets.Count > 0 && combat.TryConsumeMirrorTrigger(actor))
             {
                 var mirrorBefore = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
                 var mirrorResolution = _effectResolver.Resolve(
                     combat,
                     mirror,
-                    skill.WithoutResourceCosts(),
+                    mirrorSkill,
                     mirrorTargets);
                 var mirrorImpacts = mirrorResolution.PrimaryImpacts ?? TacticalImpactRecorder.Diff(
                     mirrorBefore,
@@ -237,10 +235,10 @@ public sealed class UseTacticalSkillCommandHandler
                     mirror.DisplayName,
                     skill.Key,
                     skill.DisplayName,
-                    skill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
+                    mirrorSkill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
                     mirrorImpacts,
                     allyRedirects: mirrorResolution.AllyRedirects,
-                    visual: TacticalActionVisual.ForSkill(skill)) with
+                    visual: TacticalActionVisual.ForSkill(mirrorSkill)) with
                 {
                     MinaDetonations = TacticalImpactRecorder.ActionDetonations(mirrorResolution.LogEntries),
                 });

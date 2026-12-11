@@ -9,15 +9,15 @@ describe('RoomClimatePanel', () => {
   it('shows an empty state when no climate is active', () => {
     const wrapper = mount(RoomClimatePanel, { props: { climate: null } });
 
-    expect(wrapper.text()).toContain('Aucun climat actif dans cette Room.');
+    expect(wrapper.text()).toContain('Aucun climat actif dans cette salle.');
   });
 
   it('displays an active string climate with public fallback labels', () => {
     const wrapper = mount(RoomClimatePanel, { props: { climate: 'Grey' } });
 
     expect(wrapper.text()).toContain('Grisaille');
-    expect(wrapper.text()).toContain('Une grisaille pèse sur les actions dans cette Room.');
-    expect(wrapper.text()).toContain('Room actuelle uniquement');
+    expect(wrapper.text()).toContain('La puissance de base des techniques ennemies diminue de 10 %.');
+    expect(wrapper.text()).toContain('Salle actuelle uniquement');
   });
 
   it('uses DTO display fields when provided by the server', () => {
@@ -39,7 +39,7 @@ describe('RoomClimatePanel', () => {
     expect(wrapper.text()).toContain('Une pluie publique renvoyée par le serveur.');
     expect(wrapper.text()).toContain('law-tempest-v1');
     expect(wrapper.text()).toContain('Fin de Room');
-    expect(wrapper.text()).toContain('room-1');
+    expect(wrapper.text()).not.toContain('room-1');
   });
 
   it('does not break when optional DTO fields are absent', () => {
@@ -48,7 +48,7 @@ describe('RoomClimatePanel', () => {
     });
 
     expect(wrapper.text()).toContain('Canicule');
-    expect(wrapper.text()).toContain('Room actuelle uniquement');
+    expect(wrapper.text()).toContain('Salle actuelle uniquement');
   });
 
   it('does not expose numeric effect coefficients from fallback mapping', () => {

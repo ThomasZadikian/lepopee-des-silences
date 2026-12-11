@@ -64,10 +64,9 @@ et son Reste de thé, affichés sous **Butin bonus**.
 Les lois **Présentations, Reflet, Oubli partiel, Nom retenu, Témoin, Abondance,
 Invitation, Impôt du Seuil, Prêteur, Chandelle et Sanctuaire** ne sont plus
 publiées, tirées ni activées. Avec `CatalogContent:RunsEnabled=true`, le
-Catalogue publie quatre [lois de campagne](../sfd/020-exploration-et-evenements.md#lois-ambiantes-dune-traversée)
+Catalogue publie les [lois de campagne](../sfd/020-exploration-et-evenements.md#lois-ambiantes-dune-traversée)
 au démarrage sans réinitialiser la base ni écraser les définitions existantes.
-Les climats ne changent pas. Les dialogues conservent leurs choix et leur
-progression sans score de réputation ni blessures relationnelles des PNJ.
+Le moteur tire la météo à l’entrée de chaque salle normale. Les dialogues conservent leurs choix et leur progression sans score de réputation ni blessures relationnelles des PNJ.
 
 Le bilan de victoire affiche séparément les **Éclats du Palais** gagnés par
 ennemi vaincu. Il s’agit du seul solde d’achat, crédité au compte sans passer

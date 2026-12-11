@@ -516,6 +516,10 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("turn_number");
 
+                    b.Property<bool>("TurnOrderLocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("turn_order_locked");
+
                     b.Property<bool>("TurnOrderReversed")
                         .HasColumnType("boolean")
                         .HasColumnName("turn_order_reversed");

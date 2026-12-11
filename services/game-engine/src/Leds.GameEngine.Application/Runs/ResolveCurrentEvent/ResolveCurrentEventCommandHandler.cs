@@ -755,22 +755,5 @@ public sealed class ResolveCurrentEventCommandHandler
     }
 
     private static string? ResolveActiveClimate(Run run, Room room)
-    {
-        var modifier = run.RunModifiers
-            .Where(modifier =>
-                modifier.Type == RunModifierType.RoomClimate &&
-                !modifier.IsConsumed &&
-                modifier.ExpiresAtRoomId == room.Id.Value)
-            .OrderByDescending(modifier => modifier.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => "Grey",
-            2 => "Rain",
-            3 => "Heatwave",
-            4 => "Hail",
-            _ => null
-        };
-    }
+        => RoomWeather.Resolve(room.Id.Value, run.RunModifiers)?.ToString();
 }

@@ -184,4 +184,6 @@ public enum RunModifierType
     // Traversal preparation, not a numerical modifier or a palace law.
     ThresholdLanternCharge = 46,
     ThresholdLanternReveal = 47,
+    HealingBlocked = 48,
+    FalaiseWind = 49,
 }

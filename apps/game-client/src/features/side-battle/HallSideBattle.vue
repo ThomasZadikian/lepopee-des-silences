@@ -32,6 +32,7 @@ import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
 import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
 import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
+import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
 
@@ -802,6 +803,7 @@ onBeforeUnmount(() => {
         <path v-for="(colour,i) in ['#ffe296','#f29680','#d876a6','#a5dccc','#74cdd2','#ffbd97']" :key="colour"
           d="M785 144 L785 46 A98 98 0 0 1 870 95Z" :fill="colour" :transform="`rotate(${i*60} 785 144)`" />
       </svg>
+      <RoomClimateEffects :climate="room?.activeClimate ?? room?.climate" :motion="motionEnabled" surface="combat" />
       <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <line v-for="lane in lanes" :key="lane.side + lane.rank" :data-rank="lane.rank"
           :class="{ 'lane-sealed': lane.side === 'ally' && markedRanks.has(lane.rank), 'lane-safe': lane.side === 'ally' && safeRanks.has(lane.rank) && !markedRanks.has(lane.rank) }"

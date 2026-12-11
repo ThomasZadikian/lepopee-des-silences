@@ -48,7 +48,8 @@ public sealed partial class TacticalCombat : ICombatContext
         RiskTier riskTier = RiskTier.Calme,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null,
         EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
-        bool turnOrderReversed = false)
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
         Id = id;
         RunId = runId;
@@ -75,6 +76,7 @@ public sealed partial class TacticalCombat : ICombatContext
         Status = CombatStatus.Active;
         RoundNumber = 1;
         TurnOrderReversed = turnOrderReversed;
+        TurnOrderLocked = turnOrderLocked;
 
         RebuildInitiativeOrder();
     }
@@ -102,6 +104,7 @@ public sealed partial class TacticalCombat : ICombatContext
     /// L'ordre d'action du round, du plus rapide au plus lent, affiché par le client.
     /// </summary>
     public bool TurnOrderReversed { get; }
+    public bool TurnOrderLocked { get; }
 
     public IReadOnlyList<Guid> InitiativeOrder => _initiativeOrder.AsReadOnly();
     public IReadOnlySet<string> UsedOnceSkillKeys => _usedOnceSkillKeys;
@@ -211,10 +214,12 @@ public sealed partial class TacticalCombat : ICombatContext
     public void RebuildInitiativeOrder()
     {
         var living = AllCombatants.Where(combatant => !combatant.IsDefeated);
-        var ordered = TurnOrderReversed
-            ? living.OrderBy(combatant => combatant.EffectiveSpeed)
-            : living.OrderByDescending(combatant => combatant.EffectiveSpeed);
-        _initiativeOrder = ordered.ThenBy(c => c.DisplayName, StringComparer.Ordinal)
+        // File Indienne ignores speed without modifying it. Sablier remains
+        // a distinct sort direction for a roster that is not ordered by name.
+        _initiativeOrder = living
+            .OrderBy(combatant => TurnOrderLocked ? 0
+                : TurnOrderReversed ? combatant.EffectiveSpeed : -combatant.EffectiveSpeed)
+            .ThenBy(c => c.DisplayName, StringComparer.Ordinal)
             .ThenBy(c => c.Id.Value)
             .Select(c => c.Id.Value)
             .ToList();
@@ -881,7 +886,8 @@ public sealed partial class TacticalCombat : ICombatContext
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
         IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null,
         bool talentTechniquesOnly = false,
-        bool turnOrderReversed = false)
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
@@ -915,7 +921,8 @@ public sealed partial class TacticalCombat : ICombatContext
             riskTier: riskTier,
             equippedItemKeys: equippedItemKeys,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
-            turnOrderReversed: turnOrderReversed)
+            turnOrderReversed: turnOrderReversed,
+            turnOrderLocked: turnOrderLocked)
         {
             HitCounterDoubleDamageEnabled = hitCounterDoubleDamageEnabled,
             FirstHitCriticalEnabled = firstHitCriticalEnabled,
@@ -1022,7 +1029,8 @@ public sealed partial class TacticalCombat : ICombatContext
         Guid? counterGuardProtectedId = null,
         CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
         IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null,
-        bool turnOrderReversed = false)
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
@@ -1037,7 +1045,8 @@ public sealed partial class TacticalCombat : ICombatContext
             riskTier,
             equippedItemKeys,
             emotionalAffinityMatrix,
-            turnOrderReversed)
+            turnOrderReversed,
+            turnOrderLocked)
         {
             Status = status,
             RoundNumber = roundNumber,

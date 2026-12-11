@@ -3,88 +3,69 @@ import { computed } from 'vue';
 import type { CSSProperties } from 'vue';
 
 import type { RoomClimateStateDto } from '../runs/types/runTypes';
-import { resolveRoomClimateDisplay } from './roomClimateDisplay';
 
 type ParticleStyle = CSSProperties & Record<`--${string}`, string>;
+type WeatherParticle = 'rain-drop' | 'hail-stone' | 'heat-mote' | 'grey-wisp'
+  | 'calm-mote' | 'fog-bank' | 'storm-drop' | 'ash-flake' | 'violet-drop';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   climate?: RoomClimateStateDto | null;
-}>();
+  motion?: boolean;
+  surface?: 'exploration' | 'combat';
+}>(), { motion: true, surface: 'exploration' });
 
-const display = computed(() => resolveRoomClimateDisplay(props.climate));
-const knownEffectTypes = new Set(['rain', 'hail', 'heatwave', 'grey']);
-const effectType = computed(() => {
-  const normalized = display.value?.type?.toLowerCase() ?? null;
-  return normalized && knownEffectTypes.has(normalized) ? normalized : null;
+// Presentation only: the Catalog/Game Engine own the condition and combat effects.
+// Both views draw a bounded, deterministic population; no timers or per-frame JS.
+const profiles = {
+  Grey: { modifier: 'grey', particle: 'grey-wisp', count: 9, seconds: 12, spread: 5 },
+  Rain: { modifier: 'rain', particle: 'rain-drop', count: 42, seconds: 1.7, spread: 1.3 },
+  Hail: { modifier: 'hail', particle: 'hail-stone', count: 28, seconds: 1.2, spread: .9 },
+  Heatwave: { modifier: 'heatwave', particle: 'heat-mote', count: 15, seconds: 5.2, spread: 4.1 },
+  Accalmie: { modifier: 'accalmie', particle: 'calm-mote', count: 16, seconds: 8, spread: 4 },
+  Brume: { modifier: 'brume', particle: 'fog-bank', count: 7, seconds: 16, spread: 7 },
+  Orage: { modifier: 'orage', particle: 'storm-drop', count: 36, seconds: 1.15, spread: .85 },
+  PluieDeCendres: { modifier: 'pluie-de-cendres', particle: 'ash-flake', count: 32, seconds: 10, spread: 9 },
+  PluieViolacee: { modifier: 'pluie-violacee', particle: 'violet-drop', count: 32, seconds: 2.8, spread: 1.8 },
+} satisfies Record<string, { modifier: string; particle: WeatherParticle; count: number; seconds: number; spread: number }>;
+
+const kind = computed(() => {
+  const raw = typeof props.climate === 'string' ? props.climate : props.climate?.type ?? props.climate?.key;
+  const normalized = raw?.trim().toLowerCase().replace(/[-_ ]/g, '');
+  return (Object.keys(profiles) as (keyof typeof profiles)[]).find(key => key.toLowerCase() === normalized);
 });
-const effectClass = computed(() => effectType.value ? `rce-root--${effectType.value}` : null);
+const profile = computed(() => kind.value ? profiles[kind.value] : undefined);
 
-const rainDrops = Array.from({ length: 42 }, (_, index) => index);
-const hailStones = Array.from({ length: 28 }, (_, index) => index);
-const heatMotes = Array.from({ length: 18 }, (_, index) => index);
-const greyWisps = Array.from({ length: 9 }, (_, index) => index);
-
-function particleStyle(index: number, count: number, durationBase: number, durationSpread: number): ParticleStyle {
-  const x = (index * 37) % 101;
-  const y = (index * 19) % 101;
-  const delay = -((index * 0.37) % durationBase);
-  const duration = durationBase + ((index * 0.23) % durationSpread);
-
+function particleStyle(index: number, seconds: number, spread: number): ParticleStyle {
+  const duration = seconds + (index * .73 % spread);
   return {
-    '--x': `${x}%`,
-    '--y': `${y}%`,
-    '--delay': `${delay}s`,
+    '--x': `${(index * 37 + 3) % 103}%`,
+    '--y': `${(index * 23 + 5) % 91}%`,
+    '--delay': `${-(index * .631 % duration)}s`,
     '--duration': `${duration}s`,
-    '--scale': `${0.72 + ((index % count) / count) * 0.58}`,
+    '--scale': `${.6 + (index * 19 % 31) / 40}`,
   };
 }
 </script>
 
 <template>
-  <div
-    v-if="display && effectClass"
-    class="rce-root"
-    :class="effectClass"
-    :data-climate-effect="display.type"
-    aria-hidden="true"
-  >
-    <template v-if="effectType === 'rain'">
-      <span
-        v-for="drop in rainDrops"
-        :key="`rain-${drop}`"
-        class="rce-rain-drop"
-        :style="particleStyle(drop, rainDrops.length, 1.8, 1.4)"
-      />
-    </template>
+  <div v-if="profile" class="rce-root"
+    :class="[`rce-root--${profile.modifier}`, { 'rce-root--still': !motion }]"
+    :data-climate-effect="kind" :data-weather-layer="surface" aria-hidden="true">
+    <span v-if="kind === 'Heatwave'" class="rce-sun" />
+    <span v-if="kind === 'Heatwave'" class="rce-heat-shimmer" />
+    <span v-if="kind === 'Accalmie'" class="rce-light-rays" />
 
-    <template v-else-if="effectType === 'hail'">
-      <span
-        v-for="stone in hailStones"
-        :key="`hail-${stone}`"
-        class="rce-hail-stone"
-        :style="particleStyle(stone, hailStones.length, 1.25, 1.1)"
-      />
-    </template>
+    <svg v-if="kind === 'Orage'" class="rce-storm-fork" viewBox="0 0 120 160" fill="none">
+      <path d="M75 5 36 42 65 51 24 105 53 99 32 148M54 68 87 81 83 105 105 123M66 14 95 25 86 43" />
+    </svg>
 
-    <template v-else-if="effectType === 'heatwave'">
-      <span class="rce-sun" />
-      <span class="rce-heat-shimmer" />
-      <span
-        v-for="mote in heatMotes"
-        :key="`heat-${mote}`"
-        class="rce-heat-mote"
-        :style="particleStyle(mote, heatMotes.length, 5.6, 4.2)"
-      />
-    </template>
+    <span v-for="index in profile.count" :key="`${kind}:${index}`"
+      class="rce-particle" :class="`rce-${profile.particle}`"
+      :style="particleStyle(index, profile.seconds, profile.spread)" />
 
-    <template v-else-if="effectType === 'grey'">
-      <span
-        v-for="wisp in greyWisps"
-        :key="`grey-${wisp}`"
-        class="rce-grey-wisp"
-        :style="particleStyle(wisp, greyWisps.length, 9.5, 6.2)"
-      />
-    </template>
+    <span v-for="index in (kind === 'Rain' || kind === 'PluieViolacee' ? 5 : 0)"
+      :key="`ripple:${index}`" class="rce-ripple"
+      :style="particleStyle(index, 2.8, 1.7)" />
   </div>
 </template>
 
@@ -92,180 +73,254 @@ function particleStyle(index: number, count: number, durationBase: number, durat
 .rce-root {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  mix-blend-mode: screen;
+  user-select: none;
+  container-type: size;
   contain: layout paint;
 }
-
-.rce-root::before,
-.rce-root::after {
+.rce-root::before {
   content: '';
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  background: var(--weather-light);
 }
-
-.rce-root--rain::before {
-  background:
-    linear-gradient(180deg, oklch(0.62 0.08 238 / 0.11), transparent 42%),
-    radial-gradient(70% 55% at 30% 0%, oklch(0.66 0.09 238 / 0.18), transparent 64%);
-}
-
-.rce-rain-drop {
+.rce-particle {
   position: absolute;
-  top: -18%;
+  top: var(--y);
   left: var(--x);
+  animation-duration: var(--duration);
+  animation-delay: var(--delay);
+  animation-iteration-count: infinite;
+}
+.rce-rain-drop, .rce-storm-drop, .rce-violet-drop {
   width: 1px;
-  height: calc(34px * var(--scale));
-  border-radius: 999px;
-  background: linear-gradient(180deg, transparent, oklch(0.86 0.06 232 / 0.68));
-  opacity: 0.62;
-  transform: rotate(12deg);
-  animation: rceRainFall var(--duration) linear var(--delay) infinite;
+  height: calc(var(--length) * var(--scale));
+  background: linear-gradient(transparent, var(--drop));
+  transform: rotate(var(--angle));
+  animation-name: rce-fall;
+  animation-timing-function: linear;
 }
 
-.rce-root--hail::before {
-  background:
-    radial-gradient(80% 60% at 50% 0%, oklch(0.72 0.07 230 / 0.13), transparent 62%),
-    linear-gradient(180deg, oklch(0.34 0.04 248 / 0.16), transparent 52%);
+/* Water: silver sheets and small reflections on the floor. */
+.rce-root--rain {
+  --weather-light: linear-gradient(170deg, #90bbdf36, transparent 53%, #71b6d611);
+  --drop: #c1e6ffb0;
+  --length: 37px;
+  --angle: 16deg;
+  --wind: -15cqw;
+  --ring: #b7eeff70;
 }
-
-.rce-root--hail::after {
-  background: linear-gradient(110deg, transparent 0 46%, oklch(0.88 0.04 232 / 0.1) 48%, transparent 51% 100%);
-  animation: rceColdFlash 5.8s ease-in-out infinite;
-}
-
-.rce-hail-stone {
+.rce-ripple {
   position: absolute;
-  top: -12%;
   left: var(--x);
-  width: calc(3px * var(--scale));
-  height: calc(9px * var(--scale));
-  border-radius: 999px;
-  background: oklch(0.92 0.035 231 / 0.72);
-  box-shadow: 0 0 10px oklch(0.84 0.08 228 / 0.24);
-  transform: rotate(24deg);
-  animation: rceHailFall var(--duration) linear var(--delay) infinite;
+  top: calc(64% + var(--y) * .32);
+  width: clamp(12px, 4vw, 52px);
+  height: clamp(4px, .7vw, 12px);
+  border: 1px solid var(--ring);
+  border-radius: 50%;
+  opacity: .44;
+  animation: rce-ripple var(--duration) ease-out var(--delay) infinite;
 }
 
-.rce-root--heatwave {
-  mix-blend-mode: soft-light;
+/* Hail: angular icy grains, with a brief bounce rather than a flash. */
+.rce-root--hail { --weather-light: radial-gradient(75% 68% at 67% 5%, #c0e8ff37, transparent 72%); }
+.rce-hail-stone {
+  width: calc(6px * var(--scale));
+  height: calc(8px * var(--scale));
+  clip-path: polygon(53% 0, 100% 32%, 76% 93%, 27% 100%, 0 44%);
+  background: linear-gradient(150deg, #f8ffffd9 20%, #8ec0dc81 57%, #fff8 64%);
+  animation-name: rce-hail;
+  animation-timing-function: cubic-bezier(.36,.03,.77,.53);
 }
 
-.rce-root--heatwave::before {
-  background:
-    radial-gradient(38% 45% at 78% 16%, oklch(0.78 0.17 70 / 0.27), transparent 68%),
-    radial-gradient(60% 40% at 50% 110%, oklch(0.68 0.16 42 / 0.17), transparent 68%),
-    linear-gradient(180deg, oklch(0.65 0.12 52 / 0.12), transparent 64%);
-}
-
+/* Heat: amber reflections and slow convection, rather than a global blur. */
+.rce-root--heatwave { --weather-light: radial-gradient(73% 80% at 87% 14%, #ffad5058, transparent 66%); }
 .rce-sun {
   position: absolute;
-  top: 5%;
-  right: 9%;
-  width: min(22vw, 230px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, oklch(0.88 0.16 78 / 0.26), oklch(0.68 0.14 54 / 0.1) 48%, transparent 70%);
-  filter: blur(2px);
-  animation: rceSunPulse 6.8s ease-in-out infinite;
+  inset: -18% -13% 13% 33%;
+  background: radial-gradient(ellipse at 68% 32%, #ffce8160, transparent 49%);
+  animation: rce-gentle-pulse 9s ease-in-out infinite;
 }
-
 .rce-heat-shimmer {
   position: absolute;
-  inset: -10% -8%;
-  opacity: 0.22;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 22px,
-    oklch(0.84 0.13 74 / 0.12) 24px 28px,
-    transparent 31px 58px
-  );
-  filter: blur(8px);
-  animation: rceShimmer 7s ease-in-out infinite alternate;
+  inset: 37% -9% -8%;
+  opacity: .35;
+  background: repeating-linear-gradient(3deg, transparent 0 27px, #ffcc6629 32px 38px, transparent 43px 67px);
+  mask-image: radial-gradient(66% 80% at 80% 75%, #000, transparent 85%);
+  animation: rce-heat-wave 7s ease-in-out infinite alternate;
 }
-
-.rce-heat-mote {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: calc(3px * var(--scale));
-  height: calc(3px * var(--scale));
+.rce-heat-mote, .rce-calm-mote {
+  width: calc(4px * var(--scale));
+  height: calc(4px * var(--scale));
   border-radius: 50%;
-  background: oklch(0.84 0.14 72 / 0.52);
-  box-shadow: 0 0 18px oklch(0.78 0.16 62 / 0.32);
-  animation: rceHeatFloat var(--duration) ease-in-out var(--delay) infinite alternate;
+  background: var(--mote);
+  opacity: .5;
+  animation-name: rce-float;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
 }
-
-.rce-root--grey {
-  mix-blend-mode: multiply;
+.rce-root--heatwave { --mote: #ffce7abb; }
+.rce-root--accalmie {
+  --weather-light: radial-gradient(62% 74% at 51% -3%, #fff8dc54, #eff4ce14 49%, transparent 76%);
+  --mote: #fff6cfdb;
 }
-
-.rce-root--grey::before {
-  background:
-    linear-gradient(180deg, oklch(0.5 0.018 250 / 0.19), oklch(0.24 0.02 258 / 0.18)),
-    radial-gradient(80% 80% at 50% 50%, transparent 40%, oklch(0.18 0.02 260 / 0.26));
+.rce-calm-mote {
+  width: calc(9px * var(--scale));
+  height: calc(9px * var(--scale));
+  clip-path: polygon(50% 0, 60% 41%, 100% 50%, 60% 60%, 50% 100%, 41% 60%, 0 50%, 41% 41%);
 }
-
-.rce-grey-wisp {
+.rce-light-rays {
   position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: calc(180px * var(--scale));
-  height: calc(54px * var(--scale));
-  border-radius: 999px;
-  background: radial-gradient(ellipse, oklch(0.72 0.014 250 / 0.16), transparent 68%);
-  filter: blur(14px);
-  animation: rceGreyDrift var(--duration) ease-in-out var(--delay) infinite alternate;
+  inset: -2% -2% 0;
+  background:
+    linear-gradient(106deg, transparent 33%, #fff8dc48 40%, #fff8dc24 46%, transparent 51%),
+    linear-gradient(111deg, transparent 53%, #fff8dc36 57%, #fff8dc24 61%, transparent 67%),
+    linear-gradient(116deg, transparent 68%, #edf3cb22 72%, transparent 77%);
+  mask-image: radial-gradient(82% 115% at 49% 1%, #000, transparent 85%);
+  animation: rce-gentle-pulse 12s ease-in-out infinite;
 }
 
-@keyframes rceRainFall {
-  from { transform: translate3d(0, -16vh, 0) rotate(12deg); }
-  to { transform: translate3d(-10vw, 122vh, 0) rotate(12deg); }
+/* Overcast hangs above the room; mist moves along its floor. */
+.rce-root--grey {
+  --weather-light: linear-gradient(180deg, #34425471, #67737d13 53%, transparent);
+}
+.rce-grey-wisp {
+  top: calc(-10% + var(--y) * .37);
+  left: calc(var(--x) - 16%);
+  width: 44%;
+  height: calc(29% * var(--scale));
+  opacity: .65;
+  background: radial-gradient(ellipse at 45% 60%, #8d9bac78, #7281953d 39%, transparent 70%);
+  animation-name: rce-cloud;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+.rce-root--brume {
+  --weather-light: linear-gradient(0deg, #9fc2cb51, #a9bacd28 29%, transparent 62%);
+}
+.rce-fog-bank {
+  top: calc(55% + var(--y) * .42);
+  left: calc(var(--x) - 29%);
+  width: 59%;
+  height: calc(28% * var(--scale));
+  opacity: .62;
+  background: radial-gradient(ellipse at 45% 66%, #bedfe5a9, #9db8ce61 36%, transparent 72%);
+  animation-name: rce-fog;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
 }
 
-@keyframes rceHailFall {
-  from { transform: translate3d(0, -14vh, 0) rotate(24deg); }
-  to { transform: translate3d(-18vw, 118vh, 0) rotate(24deg); }
+/* Storm: strong rain and a localized, low-frequency electrical glow, not a strobe. */
+.rce-root--orage {
+  --weather-light: radial-gradient(70% 77% at 73% 0%, #7174bc68, #3d466e2c 46%, transparent 74%);
+  --drop: #acbbf4b4;
+  --length: 58px;
+  --angle: 26deg;
+  --wind: -21cqw;
+}
+.rce-storm-fork {
+  position: absolute;
+  top: 1%;
+  right: 12%;
+  width: 19%;
+  height: 48%;
+  opacity: .32;
+  color: #d3dcffab;
+  animation: rce-storm-glow 11s ease-in-out infinite;
+}
+.rce-storm-fork path {
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
-@keyframes rceColdFlash {
-  0%, 72%, 100% { opacity: 0; }
-  76% { opacity: 0.65; }
-  80% { opacity: 0.12; }
+/* Ash swirls in warm smoke; the purple rain leaves violet echoes at ground level. */
+.rce-root--pluie-de-cendres {
+  --weather-light: radial-gradient(69% 90% at 14% 6%, #e2896355, transparent 77%),
+    linear-gradient(0deg, #bf68552d, transparent 55%);
+}
+.rce-ash-flake {
+  width: calc(6px * var(--scale));
+  height: calc(4px * var(--scale));
+  border-radius: 58% 32% 65% 35%;
+  background: linear-gradient(115deg, #edb498c2, #c6896f92);
+  opacity: .7;
+  animation-name: rce-ash;
+  animation-timing-function: ease-in-out;
+}
+.rce-root--pluie-violacee {
+  --weather-light: radial-gradient(80% 75% at 29% 0%, #a88cf851, transparent 78%),
+    linear-gradient(0deg, #7454a535, transparent 44%);
+  --drop: #d8a4ffbf;
+  --length: 28px;
+  --angle: 12deg;
+  --wind: -8cqw;
+  --ring: #dda6f7a3;
+}
+.rce-violet-drop { width: 2px; border-radius: 70%; }
+.rce-root--pluie-violacee .rce-ripple { border-style: dashed; }
+
+.rce-root:not(.rce-root--still) :is(.rce-rain-drop, .rce-storm-drop, .rce-violet-drop, .rce-hail-stone, .rce-ash-flake) {
+  top: -11%;
 }
 
-@keyframes rceSunPulse {
-  0%, 100% { transform: scale(0.96); opacity: 0.72; }
-  50% { transform: scale(1.06); opacity: 1; }
+@keyframes rce-fall {
+  from { transform: translate3d(0, 0, 0) rotate(var(--angle)); }
+  to { transform: translate3d(var(--wind), 115cqh, 0) rotate(var(--angle)); }
+}
+@keyframes rce-hail {
+  0% { transform: translate3d(0, 0, 0) rotate(21deg); }
+  75% { transform: translate3d(-12cqw, 99cqh, 0) rotate(41deg); opacity: .8; }
+  86% { transform: translate3d(-14cqw, 93cqh, 0) rotate(110deg); }
+  100% { transform: translate3d(-15cqw, 103cqh, 0) rotate(225deg); opacity: 0; }
+}
+@keyframes rce-ash {
+  0% { transform: translate3d(0,0,0) rotate(-35deg); opacity: .35; }
+  48% { transform: translate3d(7cqw, 48cqh, 0) rotate(86deg); opacity: .8; }
+  100% { transform: translate3d(3cqw, 112cqh, 0) rotate(169deg); opacity: .35; }
+}
+@keyframes rce-ripple {
+  0% { transform: scale(.2); opacity: 0; }
+  21% { opacity: .57; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes rce-float {
+  from { transform: translate3d(-10px,16px,0); opacity: .2; }
+  to { transform: translate3d(18px,-42px,0); opacity: .76; }
+}
+@keyframes rce-cloud {
+  from { transform: translate3d(-10%,0,0); opacity: .45; }
+  to { transform: translate3d(17%,5%,0); opacity: .74; }
+}
+@keyframes rce-fog {
+  from { transform: translate3d(-13%,7%,0) scale(.93); opacity: .43; }
+  to { transform: translate3d(26%,-6%,0) scale(1.16); opacity: .83; }
+}
+@keyframes rce-heat-wave {
+  from { transform: translate3d(-4%,0,0) skewX(-5deg); opacity: .19; }
+  to { transform: translate3d(3%,-8%,0) skewX(6deg); opacity: .46; }
+}
+@keyframes rce-gentle-pulse {
+  0%, 100% { opacity: .67; transform: scale(.97); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes rce-storm-glow {
+  0%, 47%, 100% { opacity: .08; }
+  52% { opacity: .42; }
+  57% { opacity: .22; }
+  62% { opacity: .51; }
+  80% { opacity: .12; }
 }
 
-@keyframes rceShimmer {
-  from { transform: translate3d(-2%, 0, 0) skewX(-4deg); }
-  to { transform: translate3d(3%, 0, 0) skewX(4deg); }
-}
-
-@keyframes rceHeatFloat {
-  from { transform: translate3d(0, 10px, 0); opacity: 0.16; }
-  to { transform: translate3d(18px, -24px, 0); opacity: 0.72; }
-}
-
-@keyframes rceGreyDrift {
-  from { transform: translate3d(-22px, -8px, 0); opacity: 0.22; }
-  to { transform: translate3d(34px, 16px, 0); opacity: 0.5; }
-}
-
+.rce-root--still > * { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .rce-rain-drop,
-  .rce-hail-stone,
-  .rce-sun,
-  .rce-heat-shimmer,
-  .rce-heat-mote,
-  .rce-grey-wisp,
-  .rce-root--hail::after {
-    animation: none;
+  .rce-root > * { animation: none; }
+  .rce-root:not(.rce-root--still) :is(.rce-rain-drop, .rce-storm-drop, .rce-violet-drop, .rce-hail-stone, .rce-ash-flake) {
+    top: var(--y);
   }
 }
 </style>

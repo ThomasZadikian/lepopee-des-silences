@@ -219,6 +219,31 @@ public sealed class CombatFactoryConditionalEquipmentTests
     }
 
     [Fact]
+    public void CombatAppliesOnlyTheSameEffectiveWeatherThatTheRoomShows()
+    {
+        var draft = CreateDraftWithProtagonist();
+        var modifiers = new[]
+        {
+            RunModifier.Create(RunModifierType.RoomClimate, 6, RunModifierDuration.UntilRoomEnds,
+                "Item", "item.flacon-orage", expiresAtRoomId: draft.RoomId),
+            RunModifier.Create(RunModifierType.RoomClimate, 7, RunModifierDuration.UntilRoomEnds,
+                "PalaceLaw", "law.deuil-sec", expiresAtRoomId: draft.RoomId),
+            RunModifier.Create(RunModifierType.RoomClimate, 5, RunModifierDuration.UntilRoomEnds,
+                "AmbientWeather", "weather.campaign", expiresAtRoomId: draft.RoomId),
+        };
+
+        var roster = new CombatFactory().BuildRoster(CombatId.New(), draft, runModifiers: modifiers);
+
+        foreach (var actor in roster.Allies.Concat(roster.Enemies))
+        {
+            actor.StatusEffects.Should().ContainSingle(effect =>
+                effect.Key == "climat-orage:magic-damage" && effect.Magnitude == 15);
+            actor.StatusEffects.Should().NotContain(effect =>
+                effect.Key.StartsWith("climat-brume:") || effect.Key.StartsWith("climat-pluie-de-cendres:"));
+        }
+    }
+
+    [Fact]
     public void BuildRoster_ShouldNotApplyWeatherConditionalBonus_WhenClimateDiffers()
     {
         var factory = new CombatFactory();

@@ -101,7 +101,8 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             counterGuardTalents: porteurTalents,
             heroKits: heroKits,
             talentTechniquesOnly: true,
-            turnOrderReversed: roster.TurnOrderReversed);
+            turnOrderReversed: roster.TurnOrderReversed,
+            turnOrderLocked: roster.TurnOrderLocked);
     }
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>

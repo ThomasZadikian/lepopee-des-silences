@@ -1058,7 +1058,8 @@ public sealed class Run
     /// are due when this transition just crossed a floor boundary (see
     /// <see cref="ConsumeFloorEndModifiers"/>).
     /// </summary>
-    public FloorEndModifierConsumptionResult ConfirmRoomExit(NodeId exitNodeId, Room nextRoom)
+    public FloorEndModifierConsumptionResult ConfirmRoomExit(
+        NodeId exitNodeId, Room nextRoom, bool applyRoomTraversalDrain = false)
     {
         EnsureActive();
 
@@ -1083,6 +1084,10 @@ public sealed class Run
         CurrentRoom.SelectNode(exitNodeId);
         CurrentRoom.ResolveSelectedNodeEvent();
 
+        // Dévoration belongs to the validated area being left, not whatever is drawn next.
+        if (applyRoomTraversalDrain)
+            OnRoomEnteredWithoutCombat();
+
         var previousFloorIndex = FloorIndex;
         _runItems.RemoveAll(item =>
             item.GroundRoomId == CurrentRoom.Id.Value);
@@ -1092,6 +1097,7 @@ public sealed class Run
         // still be correctly consumed if this same transition also crosses a floor boundary.
         ResumeSuspendedSevereLawModifiers();
         ExpireRoomLawEffects(CurrentRoomId.Value);
+        ConsumeRoomWeather(CurrentRoomId.Value);
 
         // Run sans fin : aucune profondeur maximale. Reaching authored content never changes
         // the Run lifecycle; only an explicit terminal outcome resolves it.
@@ -1882,14 +1888,39 @@ public sealed class Run
     private static bool IsThresholdLanternCharge(RunModifier modifier) =>
         modifier.Type == RunModifierType.ThresholdLanternCharge && modifier.SourceType == ThresholdLanternSource;
 
-    public void ForceWeather(int climateValue, int roomCount, string sourceKey)
+    public void AssignAmbientWeatherForCurrentRoom()
     {
+        if (Mode != RunMode.Normal || _runModifiers.Any(modifier =>
+            RoomWeather.IsInRoom(modifier, CurrentRoomId.Value) && modifier.SourceType == RoomWeather.AmbientSource))
+            return;
+
+        var climate = RoomWeather.Draw(Seed, Id.Value, CurrentRoomId.Value);
+        AddRunModifier(RunModifier.Create(RunModifierType.RoomClimate, (int)climate,
+            RunModifierDuration.UntilRoomEnds, RoomWeather.AmbientSource, "weather.campaign",
+            stackPolicy: "Replace", expiresAtRoomId: CurrentRoomId.Value));
+    }
+
+    public void DebugSetCurrentRoomWeather(RoomClimate? climate)
+    {
+        EnsureWeatherCanChange();
+        SetCurrentRoomWeather(climate.HasValue ? (int)climate.Value : 0,
+            RoomWeather.DevToolsSource, $"devtools.room-climate.{CurrentRoomId.Value}");
+    }
+
+    private void EnsureWeatherCanChange()
+    {
+        EnsureActive();
         if (HasActiveCombat)
             throw new DomainException("Weather cannot be changed during combat.");
+    }
+
+    public void ForceWeather(int climateValue, int roomCount, string sourceKey)
+    {
+        EnsureWeatherCanChange();
         if (climateValue is < 5 or > 9)
             throw new DomainException("Unsupported canonical weather.");
-        if (roomCount <= 0)
-            throw new DomainException("Forced weather duration must be positive.");
+        if (roomCount is < 1 or > 99)
+            throw new DomainException("Forced weather duration must be between 1 and 99 rooms.");
 
         ConsumeActiveModifiers(RunModifierType.ForcedWeatherPlan);
         AddRunModifier(RunModifier.Create(
@@ -1904,12 +1935,8 @@ public sealed class Run
 
     public void RerollCurrentWeather(string sourceKey)
     {
-        var current = _runModifiers
-            .Where(m => m.Type == RunModifierType.RoomClimate
-                && !m.IsConsumed
-                && m.ExpiresAtRoomId == CurrentRoom.Id.Value)
-            .OrderByDescending(m => m.CreatedAtUtc)
-            .FirstOrDefault();
+        EnsureWeatherCanChange();
+        var current = RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers);
         var next = current?.Value switch
         {
             5 => 6,
@@ -1919,7 +1946,7 @@ public sealed class Run
             _ => 5
         };
 
-        ReplaceCurrentRoomWeather(next, sourceKey);
+        SetCurrentRoomWeather(next, RoomWeather.ItemSource, sourceKey);
     }
 
     private void ApplyForcedWeatherPlanToCurrentRoom()
@@ -1934,7 +1961,7 @@ public sealed class Run
         var encoded = (int)Math.Round(plan.Value);
         var climate = encoded / 100;
         var remaining = encoded % 100;
-        ReplaceCurrentRoomWeather(climate, plan.SourceKey);
+        SetCurrentRoomWeather(climate, RoomWeather.ItemSource, plan.SourceKey);
         plan.Consume(DateTime.UtcNow);
 
         if (remaining > 1)
@@ -1949,24 +1976,28 @@ public sealed class Run
         }
     }
 
-    private void ReplaceCurrentRoomWeather(int climateValue, string sourceKey)
+    private void SetCurrentRoomWeather(int climateValue, string sourceType, string sourceKey)
     {
-        foreach (var modifier in _runModifiers.Where(m =>
-            m.Type == RunModifierType.RoomClimate
-            && !m.IsConsumed
-            && m.ExpiresAtRoomId == CurrentRoom.Id.Value))
-        {
-            modifier.Consume(DateTime.UtcNow);
-        }
-
+        ConsumeRoomWeather(CurrentRoomId.Value, sourceType);
         AddRunModifier(RunModifier.Create(
             RunModifierType.RoomClimate,
             climateValue,
             RunModifierDuration.UntilRoomEnds,
-            "Item",
+            sourceType,
             sourceKey,
             stackPolicy: "Replace",
-            expiresAtRoomId: CurrentRoom.Id.Value));
+            expiresAtRoomId: CurrentRoomId.Value));
+    }
+
+    private void ConsumeRoomWeather(Guid roomId, string? sourceType = null)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var modifier in _runModifiers.Where(modifier =>
+            RoomWeather.IsInRoom(modifier, roomId) && !modifier.IsConsumed
+            && (sourceType is null || modifier.SourceType == sourceType)))
+        {
+            modifier.Consume(now);
+        }
     }
 
     private void ConsumeActiveModifiers(RunModifierType type)
@@ -2269,6 +2300,15 @@ public sealed class Run
             && !IsThresholdLanternCharge(mod)
             && !(mod.Type == RunModifierType.ThresholdLanternReveal && mod.SourceType == ThresholdLanternSource));
 
+        var entryWeatherOverrides = _runModifiers
+            .Where(modifier => RoomWeather.IsInRoom(modifier, CurrentRoomId.Value)
+                && modifier.SourceType is RoomWeather.ItemSource or RoomWeather.DevToolsSource)
+            .GroupBy(modifier => modifier.SourceType)
+            .Select(group => group.OrderByDescending(modifier => modifier.CreatedAtUtc)
+                .ThenByDescending(modifier => modifier.Id.Value).First());
+        foreach (var modifier in entryWeatherOverrides)
+            modifier.Unconsume();
+
         CurrentRoom.ResetProgress();
 
         _preSuspendStatus = RunStatus.Active;
@@ -2292,6 +2332,7 @@ public sealed class Run
 
         if (law.Effects.Any(effect => effect.ModifierType == RunModifierType.RoomClimate))
         {
+            EnsureWeatherCanChange();
             ReplaceActiveRoomClimateLaws();
         }
 
@@ -2541,6 +2582,10 @@ public sealed class Run
             throw new DomainException($"No active palace law with key '{lawKey}'.");
         }
 
+        if (RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers) is { SourceType: "PalaceLaw" } weather
+            && weather.SourceKey == lawKey)
+            EnsureWeatherCanChange();
+
         var now = DateTime.UtcNow;
 
         foreach (var modifier in _runModifiers.Where(modifier =>
@@ -2607,6 +2652,9 @@ public sealed class Run
 
     public void DebugClearActivePalaceLaws()
     {
+        if (RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers) is { SourceType: "PalaceLaw" })
+            EnsureWeatherCanChange();
+
         var now = DateTime.UtcNow;
 
         foreach (var modifier in _runModifiers.Where(modifier =>
@@ -2662,16 +2710,20 @@ public sealed class Run
             throw new DomainException(
                 $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
 
+        var effectAmount = GetActiveModifiers(RunModifierType.ConsumablesRestrictedInCombat).Count > 0
+            ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
+            : item.EffectAmount;
+
         if (item.IsButlerTea)
         {
             if (HasPendingRewardOffer) throw new DomainException("Choisis d’abord ta récompense de combat.");
             if (item.IsOnGround) throw new DomainException("Ramasse cet objet avant de l’utiliser.");
             item.ConsumeOne();
             if (PlayerState.CurrentVitality > 0)
-                ApplyItemEffectToPlayerState(item, item.EffectAmount);
+                ApplyItemEffectToPlayerState(item, effectAmount);
             foreach (var member in (PlayerSnapshot?.Characters ?? []).Skip(1).Where(member => member.CurrentVitality > 0))
-                ApplyItemEffectToCompanion(member, item.EffectType, item.EffectAmount);
-            return (item.EffectType, item.EffectAmount, item.Quantity == 0);
+                ApplyItemEffectToCompanion(member, item.EffectType, effectAmount);
+            return (item.EffectType, effectAmount, item.Quantity == 0);
         }
 
         RunCharacterSnapshot? companion = null;
@@ -2691,16 +2743,8 @@ public sealed class Run
             }
         }
 
-        var consumablesRestricted = _runModifiers
-            .Any(m => m.Type == RunModifierType.ConsumablesRestrictedInCombat && !m.IsConsumed);
-
         // ConsumeOne validates a consumable-like type and a positive quantity.
         item.ConsumeOne();
-
-        // Bonus only applies out of combat.
-        var effectAmount = consumablesRestricted
-            ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
-            : item.EffectAmount;
 
         if (companion is not null)
             ApplyItemEffectToCompanion(companion, item.EffectType, effectAmount);

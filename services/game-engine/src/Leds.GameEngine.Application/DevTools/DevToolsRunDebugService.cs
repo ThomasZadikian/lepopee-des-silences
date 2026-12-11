@@ -198,18 +198,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var run = await GetRunAsync(runId, cancellationToken);
         var climateValue = MapClimate(climate);
 
-        ClearCurrentRoomClimate(run);
-
-        if (climateValue is not null)
-        {
-            run.AddRunModifier(RunModifier.Create(
-                RunModifierType.RoomClimate,
-                climateValue.Value,
-                RunModifierDuration.UntilRoomEnds,
-                sourceType: "DevTools",
-                sourceKey: $"devtools.room-climate.{run.CurrentRoomId.Value}",
-                expiresAtRoomId: run.CurrentRoomId.Value));
-        }
+        run.DebugSetCurrentRoomWeather(climateValue.HasValue ? (RoomClimate)(int)climateValue.Value : null);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 
@@ -605,27 +594,20 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             ?? throw new DomainException("This exit no longer leads anywhere.");
     }
 
-    private static void ClearCurrentRoomClimate(Run run)
-    {
-        var now = DateTime.UtcNow;
-        foreach (var modifier in run.RunModifiers.Where(modifier =>
-            modifier.Type == RunModifierType.RoomClimate &&
-            modifier.ExpiresAtRoomId == run.CurrentRoomId.Value &&
-            !modifier.IsConsumed))
-        {
-            modifier.Consume(now);
-        }
-    }
-
     private static double? MapClimate(string? climate)
     {
         return climate?.Trim().ToLowerInvariant() switch
         {
             "none" => null,
-            "grey" => 1,
-            "rain" => 2,
-            "heatwave" => 3,
-            "hail" => 4,
+            "grey" or "grisaille" => (int)RoomClimate.Grey,
+            "rain" or "pluie" => (int)RoomClimate.Rain,
+            "heatwave" or "canicule" => (int)RoomClimate.Heatwave,
+            "hail" or "grêle" or "grele" => (int)RoomClimate.Hail,
+            "brume" => (int)RoomClimate.Brume,
+            "orage" => (int)RoomClimate.Orage,
+            "pluiedecendres" or "pluie-de-cendres" or "pluie de cendres" => (int)RoomClimate.PluieDeCendres,
+            "pluieviolacee" or "pluie-violacee" or "pluie violacée" => (int)RoomClimate.PluieViolacee,
+            "accalmie" => (int)RoomClimate.Accalmie,
             _ => throw new DomainException($"Unsupported room climate '{climate}'.")
         };
     }

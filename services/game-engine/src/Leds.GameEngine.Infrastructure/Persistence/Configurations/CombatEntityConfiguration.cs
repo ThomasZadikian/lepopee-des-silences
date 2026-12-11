@@ -27,6 +27,7 @@ public sealed class CombatEntityConfiguration : IEntityTypeConfiguration<CombatE
         builder.Property(c => c.DotDurationExtensionTicks).HasColumnName("dot_duration_extension_ticks");
         builder.Property(c => c.DuelDamageAsymmetryEnabled).HasColumnName("duel_damage_asymmetry_enabled");
         builder.Property(c => c.TurnOrderReversed).HasColumnName("turn_order_reversed");
+        builder.Property(c => c.TurnOrderLocked).HasColumnName("turn_order_locked");
         builder.Property(c => c.DotMagnitudeBonus).HasColumnName("dot_magnitude_bonus");
         builder.Property(c => c.HealingBlocked).HasColumnName("healing_blocked");
         builder.Property(c => c.FalaiseWindEnabled).HasColumnName("falaise_wind_enabled").HasDefaultValue(false);

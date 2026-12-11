@@ -86,6 +86,9 @@ public sealed class UseTacticalItemCommandHandler
                 cancellationToken);
         }
 
+        if (CombatItemHelper.ConsumablesBlockedByPalaceLaw(run))
+            throw new ConflictException("Loi des Poches Cousues : les consommables sont interdits en combat.");
+
         var item = run.RunItems.FirstOrDefault(i => i.Id.Value == request.ItemId)
             ?? throw new NotFoundException("Run item", request.ItemId);
         if (!item.CanConsumeInCombat || (item.IsButlerTea && item.IsOnGround))
@@ -290,18 +293,18 @@ public sealed class UseTacticalItemCommandHandler
             switch (item.EffectType)
             {
                 case RunItemEffectType.Heal:
-                    Heal(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    Heal(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;
                 case RunItemEffectType.HealPercent:
                 case RunItemEffectType.ConditionalHealOrPoison:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;
                 case RunItemEffectType.HealPercentAndCleanseDot:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.DispelOneStatusStack(e => e.Kind == StatusEffectKind.DamageOverTime);
                     break;
                 case RunItemEffectType.HealPercentAndSilence:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.ApplyStatusEffect(CombatStatusEffect.Create(
                         "item.status.silence",
                         "Silence",
@@ -310,7 +313,7 @@ public sealed class UseTacticalItemCommandHandler
                         CombatTime.TicksPerTurn));
                     break;
                 case RunItemEffectType.HealPercentAndEvasion:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.ApplyStatusEffect(CombatStatusEffect.Create(
                         "item.status.brume-evasion",
                         "Brume d'esquive",
@@ -330,7 +333,7 @@ public sealed class UseTacticalItemCommandHandler
                     target.GainGuard(item.EffectAmount);
                     break;
                 case RunItemEffectType.HealAndManaRestorePercent:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.GainMana(Math.Max(1,
                         (int)Math.Round(target.MaxMana * item.EffectAmount / 100.0,
                             MidpointRounding.AwayFromZero)));
@@ -342,14 +345,17 @@ public sealed class UseTacticalItemCommandHandler
         }
     }
 
-    private static void HealPercent(Combatant target, int percent, int bonusPercent) =>
-        Heal(target, percent, bonusPercent, percentage: true);
+    private static void HealPercent(Domain.Combats.Tactical.TacticalCombat combat, Combatant target, int percent, int bonusPercent) =>
+        Heal(combat, target, percent, bonusPercent, percentage: true);
 
-    private static void Heal(Combatant target, int amount, int bonusPercent, bool percentage = false)
+    private static void Heal(Domain.Combats.Tactical.TacticalCombat combat, Combatant target, int amount, int bonusPercent, bool percentage = false)
     {
+        if (target.CurrentVitality >= target.MaxVitality)
+            return;
+
         var resolved = CombatHealingMath.ForItem(target, amount, bonusPercent, percentage);
-        if (target.CurrentVitality < target.MaxVitality)
-            target.ApplyHeal(resolved);
+        var (heal, _) = combat.ApplyThirdCupRollIfActive(target, resolved);
+        target.ApplyHeal(heal);
     }
 
     private async Task<TacticalCombatResponse> PersistAndRespond(

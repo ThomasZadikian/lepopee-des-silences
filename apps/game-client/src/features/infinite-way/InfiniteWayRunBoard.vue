@@ -9,6 +9,7 @@ import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } f
 import { hallMoteSeeds } from './hallMotes';
 import { isDeveloperIslandRoom } from './islandDecor';
 import IslandScenerySvg from './IslandScenerySvg.vue';
+import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; encounterPreviews?: HallEncounterPreview[] }>(), { showMenuControls: true });
@@ -309,6 +310,7 @@ onBeforeUnmount(() => {
               animationDuration: `${mote.period}s` }" />
         </svg>
         <div class="shade" aria-hidden="true"></div>
+        <RoomClimateEffects :climate="room.activeClimate ?? room.climate" :motion="motion" />
         <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <template v-for="{ key, from, to } in ancestry" :key="key">
             <path :class="pathClass(from, to)" :data-route="key"

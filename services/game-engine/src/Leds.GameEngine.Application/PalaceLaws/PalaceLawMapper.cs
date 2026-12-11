@@ -133,6 +133,10 @@ public static class PalaceLawMapper
                 RunModifierType.SuspendSevereLaws, 1, duration),
             EffectType.EnableUpcomingRoomNamesReveal => PalaceLawEffect.Create(
                 RunModifierType.UpcomingRoomNamesRevealEnabled, 1, duration),
+            EffectType.EnableHealingBlocked => PalaceLawEffect.Create(
+                RunModifierType.HealingBlocked, 1, duration),
+            EffectType.EnableFalaiseWind => PalaceLawEffect.Create(
+                RunModifierType.FalaiseWind, 1, duration),
 
             _ => throw new DomainException($"Palace law effect type '{effect.EffectType}' is not supported by the runtime.")
         };

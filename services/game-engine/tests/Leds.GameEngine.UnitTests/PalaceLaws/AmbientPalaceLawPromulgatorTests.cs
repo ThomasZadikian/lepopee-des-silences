@@ -83,6 +83,35 @@ public sealed class AmbientPalaceLawPromulgatorTests
     }
 
     [Fact]
+    public async Task RoomBoundLawActivatesOnlyAtItsDestinationWithoutSpendingFloorDraw()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var expectedRoomKey = "room.hopital";
+        var bound = CreateLaw("law.visites-terminees", roomKey: expectedRoomKey) with
+        {
+            Effects = [new("EnableHealingBlocked", "Run", 1, "Flat", "UntilRoomEnds", "Additive",
+                null, 0, null, null, null)],
+        };
+        var sut = CreateSut(bound);
+
+        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+        run.ActivePalaceLaws.Should().BeEmpty();
+
+        run.CurrentRoom.AttachCatalogBinding(new CatalogRoomBinding(
+            expectedRoomKey, "Hôpital", null, null, null, null, null, IsUnique: false));
+        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+
+        run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == bound.Key);
+        run.GetActiveModifiers(RunModifierType.HealingBlocked).Should().ContainSingle();
+        run.LastPromulgationFloorIndex.Should().BeNull();
+
+        AdvanceToNextRoom(run);
+        run.ActivePalaceLaws.Should().BeEmpty();
+        run.GetActiveModifiers(RunModifierType.HealingBlocked).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task PromulgateForRoomTransitionAsync_ShouldNotPromulgate_WhenNoCatalogLawsExist()
     {
         var run = TestGameEngineFactory.CreateRun();

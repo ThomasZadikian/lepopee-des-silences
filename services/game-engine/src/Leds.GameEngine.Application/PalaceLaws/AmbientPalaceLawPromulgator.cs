@@ -59,26 +59,38 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
         }
 
         var isGuaranteed = run.LastPromulgationFloorIndex != run.FloorIndex;
-
-        if (!isGuaranteed && !RolledForRandomPromulgation(run, nextRoom.Id.Value))
+        var shouldDraw = isGuaranteed || RolledForRandomPromulgation(run, nextRoom.Id.Value);
+        var roomKey = nextRoom.CatalogBinding?.Key;
+        if (!shouldDraw && string.IsNullOrEmpty(roomKey))
         {
             return;
         }
 
-        var allLaws = await _catalogContentGateway.ListActivePalaceLawDefinitionsAsync(cancellationToken);
-
-        // Chapitre IX "lois liées aux salles" are pinned to a specific room via RoomKey and
-        // sit entirely outside the ambient random draw — they're promulgated by a dedicated
-        // room-entry hook, not yet built (tracked for Phase 4's catalog seed).
-        var activeLawKeys = run.ActivePalaceLaws.Select(law => law.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var pool = allLaws
-            .Where(law => string.IsNullOrEmpty(law.RoomKey))
-            .Where(law => !RetiredPalaceLaws.Contains(law.Key) && !activeLawKeys.Contains(law.Key))
-            // "Promulgation : Profondeur ≥N" — several laws (chapitres VII/VIII notably) are
-            // gated to a minimum/maximum room depth (Run.CurrentDepth), e.g. law.reflet's
-            // "Profondeur ≥3".
+        var eligible = (await _catalogContentGateway.ListActivePalaceLawDefinitionsAsync(cancellationToken))
+            .Where(law => !RetiredPalaceLaws.Contains(law.Key))
             .Where(law => law.MinDepth is null || run.CurrentDepth >= law.MinDepth)
             .Where(law => law.MaxDepth is null || run.CurrentDepth <= law.MaxDepth)
+            .ToArray();
+
+        // A named room's rule is an intrinsic property of that room, not a random draw.
+        // It must not spend the floor's guaranteed ambient slot.
+        if (!string.IsNullOrEmpty(roomKey))
+        {
+            foreach (var bound in eligible.Where(law =>
+                         string.Equals(law.RoomKey, roomKey, StringComparison.OrdinalIgnoreCase)))
+            {
+                run.ActivatePalaceLaw(PalaceLawMapper.CreatePalaceLaw(bound));
+            }
+        }
+
+        if (!shouldDraw)
+        {
+            return;
+        }
+
+        var activeLawKeys = run.ActivePalaceLaws.Select(law => law.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var pool = eligible
+            .Where(law => string.IsNullOrEmpty(law.RoomKey) && !activeLawKeys.Contains(law.Key))
             .ToList();
 
         if (run.ShouldForceCompliantPromulgation)
@@ -140,9 +152,7 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
             ? []
             : pool.Where(law => law.Rarity == drawnTier).ToList();
 
-        // The rarity table above is populated ahead of the catalog seed that will actually
-        // carry those tiers (Phase 4) — until then, fall back to the full pool so the ambient
-        // trigger still functions against whatever laws already exist.
+        // A tier with no eligible law (such as early in a run) falls back to the eligible pool.
         var eligible = lawsInTier.Count > 0 ? lawsInTier : pool;
 
         var lawContext = BuildContext(run, nodeId, $"Law:{attempt}");

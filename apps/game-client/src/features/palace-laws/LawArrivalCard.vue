@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 
-defineProps<{
+const props = defineProps<{
   laws: ReadonlyArray<{ key: string; displayName: string; description: string; duration?: string | null }>;
   roomName: string;
+  weather?: { displayName: string; description: string | null } | null;
   motion?: boolean;
   preview?: boolean;
 }>();
+const heading = computed(() => {
+  if (!props.laws.length) return 'Météo du Palais';
+  if (props.weather) return props.laws.length === 1 ? 'Loi et météo du Palais' : 'Lois et météo du Palais';
+  return props.laws.length === 1 ? 'Loi du Palais' : 'Lois du Palais';
+});
 const emit = defineEmits<{ dismiss: [] }>();
 const titleId = useId();
 const dialog = ref<HTMLDialogElement>();
@@ -24,23 +30,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="law-arrival" :class="{ 'law-arrival--still': motion === false }"
+  <dialog ref="dialog" class="law-arrival" :class="{ 'law-arrival--still': motion === false, 'law-arrival--weather': weather && !laws.length }"
     :aria-labelledby="titleId" @cancel.prevent="emit('dismiss')">
     <div class="law-arrival__panel">
       <svg class="law-arrival__seal" viewBox="0 0 160 160" fill="none" aria-hidden="true">
         <circle cx="80" cy="80" r="63" stroke="currentColor" opacity=".34" />
         <circle cx="80" cy="80" r="51" stroke="currentColor" stroke-dasharray="2 6" opacity=".6" />
         <path d="M80 9 151 80 80 151 9 80Z M80 34 126 80 80 126 34 80Z" stroke="currentColor" opacity=".55" />
-        <path d="M56 59h48v43H56z M65 72h30M65 82h30M65 92h21 M80 43v11m0 53v10" stroke="currentColor" stroke-width="1.5" />
+        <path v-if="laws.length" d="M56 59h48v43H56z M65 72h30M65 82h30M65 92h21 M80 43v11m0 53v10" stroke="currentColor" stroke-width="1.5" />
+        <path v-else d="M58 91h43a11 11 0 0 0 0-22h-3a18 18 0 0 0-34-4 13 13 0 0 0-6 26z m11 8-5 8 m17-8-5 8 m17-8-5 8"
+          stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         <path d="m80 12 3 6-3 6-3-6zm68 68-6 3-6-3 6-3zm-68 68-3-6 3-6 3 6zM12 80l6-3 6 3-6 3z" fill="currentColor" />
       </svg>
       <div class="law-arrival__copy">
         <p class="law-arrival__folio">{{ preview ? 'Aperçu DevTools · sans effet en jeu' : roomName }}</p>
-        <h2 :id="titleId">{{ laws.length === 1 ? 'Loi du Palais' : 'Lois du Palais' }}</h2>
+        <h2 :id="titleId">{{ heading }}</h2>
         <section v-for="law in laws" :key="law.key" class="law-arrival__effect">
           <h3>{{ law.displayName || law.key }}</h3>
           <p v-if="law.description">{{ law.description }}</p>
           <p v-if="law.duration === 'UntilRoomEnds'" class="law-arrival__duration">Dure jusqu’à la sortie de cette salle.</p>
+        </section>
+        <section v-if="weather" class="law-arrival__effect law-arrival__effect--weather">
+          <h3>{{ weather.displayName }}</h3>
+          <p v-if="weather.description">{{ weather.description }}</p>
+          <p class="law-arrival__duration">Climat de cette salle.</p>
         </section>
         <footer>
           <small v-if="!preview">À retrouver dans Carnet → Lois</small>
@@ -58,6 +71,7 @@ onBeforeUnmount(() => {
   width:min(92vw, 760px); max-width:none; max-height:84dvh; overflow:auto;
   color:#fff0d3; background:transparent;
 }
+.law-arrival--weather { --law-gold:#b4dcef; }
 .law-arrival::backdrop {
   background:radial-gradient(ellipse at 38% 51%, #11162360, #060913e6 82%),
     linear-gradient(102deg,#09101cbc,#17152280 48%,#070915c9);
@@ -82,6 +96,7 @@ onBeforeUnmount(() => {
 .law-arrival__effect { padding:.65rem 0 0; border-top:1px solid #f4d09742; overflow-wrap:anywhere; }
 .law-arrival__effect h3 { font:600 clamp(1.08rem,2vw,1.45rem)/1.2 Georgia,serif; color:var(--law-gold); }
 .law-arrival__effect p { color:#f3e7d4; font:400 .94rem/1.5 system-ui; margin-top:.4rem; white-space:pre-line; }
+.law-arrival__effect--weather { --law-gold:#b4dcef; }
 .law-arrival__effect .law-arrival__duration { color:var(--law-gold); font-size:.78rem; }
 .law-arrival footer { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:.4rem; }
 .law-arrival small { color:#ddd1bc; font:400 .75rem system-ui; }

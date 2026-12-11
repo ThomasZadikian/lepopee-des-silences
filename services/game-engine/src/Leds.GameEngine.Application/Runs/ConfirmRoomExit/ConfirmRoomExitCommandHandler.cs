@@ -70,18 +70,15 @@ public sealed class ConfirmRoomExitCommandHandler
 
         var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
 
-        run.ConfirmRoomExit(exitNode.Id, nextRoom);
+        var leftWithoutCombat = !HasResolvedCombatNode(leftRoom);
+        run.ConfirmRoomExit(exitNode.Id, nextRoom, applyRoomTraversalDrain: leftWithoutCombat);
+        run.AssignAmbientWeatherForCurrentRoom();
 
         // Ambient promulgation ("irréfusabilité") replaces the old player-chosen "Loi" map
         // node: a law may now be promulgated automatically on entering the new room.
         await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, nextRoom, cancellationToken);
 
-        // Dévoration: chip HP away when the room just left had no combat resolution at all.
-        if (!HasResolvedCombatNode(leftRoom))
-        {
-            run.OnRoomEnteredWithoutCombat();
-        }
-        else if (run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
+        if (!leftWithoutCombat && run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
             && leftRoom.CatalogBinding is { Key: "room.halldentree" } hall
             && (run.RunItems.FirstOrDefault(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
                 ?.CanAddQuantity(1) ?? true))

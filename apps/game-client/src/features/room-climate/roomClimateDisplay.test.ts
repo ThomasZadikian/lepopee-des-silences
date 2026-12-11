@@ -12,32 +12,32 @@ describe('resolveRoomClimateDisplay', () => {
   });
 
   it('resolves string climate type', () => {
-    const result = resolveRoomClimateDisplay('Grey' as any);
+    const result = resolveRoomClimateDisplay('Grey');
     expect(result).not.toBeNull();
     expect(result!.displayName).toBe('Grisaille');
-    expect(result!.description).toBe('Une grisaille pèse sur les actions dans cette Room.');
+    expect(result!.description).toBe('La puissance de base des techniques ennemies diminue de 10 %.');
   });
 
   it('resolves Rain climate', () => {
-    const result = resolveRoomClimateDisplay('Rain' as any);
+    const result = resolveRoomClimateDisplay('Rain');
     expect(result!.displayName).toBe('Pluie');
-    expect(result!.description).toBe('La pluie accélère le rythme de cette Room.');
+    expect(result!.description).toBe('Chaque allié commence le combat avec 5 points de garde supplémentaires.');
   });
 
   it('resolves Heatwave climate', () => {
-    const result = resolveRoomClimateDisplay('Heatwave' as any);
+    const result = resolveRoomClimateDisplay('Heatwave');
     expect(result!.displayName).toBe('Canicule');
-    expect(result!.description).toBe('La chaleur altère les soins reçus dans cette Room.');
+    expect(result!.description).toBe('La puissance de base des techniques ennemies augmente de 10 %.');
   });
 
   it('resolves Hail climate', () => {
-    const result = resolveRoomClimateDisplay('Hail' as any);
+    const result = resolveRoomClimateDisplay('Hail');
     expect(result!.displayName).toBe('Grêle');
-    expect(result!.description).toBe('La grêle rend les effets persistants plus menaçants dans cette Room.');
+    expect(result!.description).toBe('La grêle anime la salle, sans modifier les règles du combat.');
   });
 
   it('falls back to raw type for unknown string climate', () => {
-    const result = resolveRoomClimateDisplay('Unknown' as any);
+    const result = resolveRoomClimateDisplay('Unknown');
     expect(result!.displayName).toBe('Unknown');
     expect(result!.description).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('resolveRoomClimateDisplay', () => {
     const climate: RoomClimateStateDto = { type: 'Rain' };
     const result = resolveRoomClimateDisplay(climate);
     expect(result!.displayName).toBe('Pluie');
-    expect(result!.description).toBe('La pluie accélère le rythme de cette Room.');
+    expect(result!.description).toBe('Chaque allié commence le combat avec 5 points de garde supplémentaires.');
   });
 
   it('uses type as fallback when no display name', () => {
@@ -88,7 +88,7 @@ describe('resolveRoomClimateDisplay', () => {
   it('sets default duration when no expires fields', () => {
     const climate: RoomClimateStateDto = { type: 'Rain' };
     const result = resolveRoomClimateDisplay(climate);
-    expect(result!.duration).toBe('Room actuelle uniquement');
+    expect(result!.duration).toBe('Salle actuelle uniquement');
   });
 
   it('uses expiresAt when expiresWhen is absent', () => {
@@ -98,7 +98,7 @@ describe('resolveRoomClimateDisplay', () => {
   });
 
   it('does not include numeric effect coefficients', () => {
-    const result = resolveRoomClimateDisplay('Hail' as any);
+    const result = resolveRoomClimateDisplay('Hail');
     expect(result).not.toHaveProperty('powerMultiplier');
     expect(result).not.toHaveProperty('speedMultiplier');
     expect(result).not.toHaveProperty('healingMultiplier');
@@ -106,7 +106,7 @@ describe('resolveRoomClimateDisplay', () => {
   });
 
   it('returns all required fields for string climate', () => {
-    const result = resolveRoomClimateDisplay('Grey' as any);
+    const result = resolveRoomClimateDisplay('Grey');
     expect(result).toHaveProperty('key');
     expect(result).toHaveProperty('type');
     expect(result).toHaveProperty('displayName');

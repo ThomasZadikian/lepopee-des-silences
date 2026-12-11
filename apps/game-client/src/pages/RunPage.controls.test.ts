@@ -130,6 +130,39 @@ describe('RunPage session and test controls', () => {
     }
   });
 
+  it('shows a single entrance card with law and weather, and announces the same weather in a new room', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const law = {
+      key: 'law.duel', displayName: 'Loi du Duel', description: 'Puissance modifiée.',
+      rarity: 'Commun', polarity: 'DoubleTranchant', domains: ['Combat'], version: '1',
+    };
+    const arrival = (roomId: string, activePalaceLaws = [law]) => {
+      store.currentRun = {
+        ...store.currentRun!, currentRoom: { ...currentRoom, id: roomId, activeClimate: 'Rain' }, activePalaceLaws,
+      };
+    };
+    try {
+      arrival('weather-entry-2');
+      await flushPromises();
+      expect(view.findAll('dialog.law-arrival')).toHaveLength(1);
+      expect(view.get('.law-arrival').text()).toContain('Loi du Duel');
+      expect(view.get('.law-arrival').text()).toContain('Pluie');
+      await view.get('.law-arrival').trigger('cancel');
+      arrival('weather-entry-2');
+      await flushPromises();
+      expect(view.find('dialog.law-arrival').exists()).toBe(false);
+      arrival('weather-entry-3', []);
+      await flushPromises();
+      expect(view.get('.law-arrival').text()).toContain('Météo du Palais');
+      expect(view.get('.law-arrival').text()).toContain('Pluie');
+      expect(view.get('.law-arrival').text()).not.toContain('Loi du Duel');
+    } finally {
+      view.unmount();
+      sessionStorage.clear();
+    }
+  });
+
   it('does not interrupt a resumed traversal that has already played in this room', async () => {
     const view = mountRun('Normal');
     const store = useRunStore();

@@ -1,5 +1,6 @@
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.PalaceLaws;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Runs.Dtos;
@@ -66,9 +67,11 @@ public sealed record RunDto(
         IReadOnlyCollection<PalaceIndicator>? palaceIndicators = null,
         IReadOnlyCollection<PalacePublicIndicatorDto>? projectedPalaceIndicators = null)
     {
+        var weather = RoomWeather.ModifierFor(run.CurrentRoomId.Value, run.RunModifiers);
         var activeModifiers = run.RunModifiers
             .Where(m => !m.IsConsumed && m.Type is not RunModifierType.ThresholdLanternCharge
                 and not RunModifierType.ThresholdLanternReveal)
+            .Where(m => m.Type != RunModifierType.RoomClimate || (m.Id == weather?.Id && m.Value > 0))
             .Select(RunModifierDto.FromDomain)
             .ToArray();
 

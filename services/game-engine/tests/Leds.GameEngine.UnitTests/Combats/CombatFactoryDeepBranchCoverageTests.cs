@@ -31,15 +31,9 @@ public sealed class CombatFactoryDeepBranchCoverageTests
     }
 
     [Fact]
-    public void InitiativeLawHelpers_ShouldHandleEmptyUniformAndMixedRosters()
+    public void CruelDestinyShouldHandleEmptyAndPopulatedRosters()
     {
-        Invoke("ApplyStrictInitiativeOrder", (object)Array.Empty<Combatant>());
         Invoke("ApplyCruelDestinyToEveryone", (object)Array.Empty<Combatant>());
-        var uniform = new[] { CombatantWithSpeed("a", 10), CombatantWithSpeed("b", 10) };
-        Invoke("ApplyStrictInitiativeOrder", (object)uniform);
-        var flattened = new[] { CombatantWithSpeed("slow-flat", 5), CombatantWithSpeed("middle-flat", 10), CombatantWithSpeed("fast-flat", 15) };
-        Invoke("ApplyStrictInitiativeOrder", (object)flattened);
-        flattened.Select(c => c.EffectiveSpeed).Distinct().Should().ContainSingle();
         var destined = CombatantWithSpeed("destined", 10);
         Invoke("ApplyCruelDestinyToEveryone", (object)new[] { destined });
         destined.StatusEffects.Should().Contain(effect => effect.Key == "law-destinee:dot");
@@ -261,9 +255,7 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         catch (TargetInvocationException exception) when (exception.InnerException is not null) { throw exception.InnerException; }
     }
 
-    private static Type ClimateType() =>
-        typeof(CombatFactory).GetNestedType("RoomClimate", BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException("RoomClimate enum was not found.");
+    private static Type ClimateType() => typeof(RoomClimate);
 
     private static CatalogItemEquipmentEffect Effect(string kind, string? stat, int? amount, string? condition) =>
         new(kind, stat, amount, null, null, Condition: condition, SourceDefinitionKey: $"test.{Guid.NewGuid():N}");

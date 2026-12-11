@@ -65,8 +65,34 @@ de difficulté ne sont plus proposés.
 ## Lois ambiantes d’une traversée
 
 - En traversée normale, le moteur tire une loi à l’entrée du premier Hall et à la première salle de chaque étage (dix salles par étage), dès qu’une définition éligible est disponible. Les autres entrées ont 20 % de chance de déclencher un tirage. Le tirage n’est pas déclenché par un nœud, un combat ou un rechargement. L’Île des développeurs et l’atelier ne reçoivent pas de loi aléatoire.
-- Le Catalog publie pour toutes les salles normales un premier groupe de quatre lois de combat : **Duel** (puissance monocible/tout un camp), **Curée** (dégâts des techniques sur les cibles déjà sous 25 % des PV), **Écriture** (+2 tours aux dégâts sur la durée à durée limitée des techniques) et **Sablier renversé** (ordre des tours inversé selon la Vitesse effective, sans modifier la statistique). Leur effet concerne les deux camps. Ces lois ne fixent aucun climat.
-- Une loi de ce groupe agit dans tous les combats de la salle et expire à la sortie, avec son effet et son affichage. Un même nom peut revenir lors d’un nouveau tirage. La règle est conservée à la reprise de la salle. L’annonce et sa relecture sont décrites dans la [SFD Interface](050-interface.md).
-- Les lois retirées ne sont pas republiées. Ce premier groupe n’active ni le reste du catalogue historique, ni les lois liées à des salles précises.
+- Les lois de campagne correspondent au répertoire précédemment publié, moins les onze lois retirées. Une loi ambiante occupe une salle, s’applique à ses combats et expire à la sortie, avec son effet et son affichage. Un même nom peut revenir lors d’un nouveau tirage. Les lois fixées par une définition de salle ne sont jamais tirées ailleurs et ne consomment pas le tirage garanti. **Visites terminées** est liée à l’Hôpital et **Falaise** à la Falaise ; aucune n’est forcée dans le Hall.
+- La règle de la salle est conservée à la reprise. L’annonce et sa relecture sont décrites dans la [SFD Interface](050-interface.md). L’atelier et l’Île des développeurs ne reçoivent pas de loi ambiante.
 
-Références : [publication Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogCampaignLawsBootstrap.cs), [tirage en traversée](../../services/game-engine/src/Leds.GameEngine.Application/PalaceLaws/AmbientPalaceLawPromulgator.cs).
+| Périmètre | Lois publiées |
+| --- | --- |
+| Ordre et choix d’action | Sablier renversé, File Indienne, Tapis Propre, Éloge Funèbre, Poches Cousues, Miroir |
+| Attaques et soins | Duel, Curée, Écriture, Treizième Coup, Première Impression, Destinée, Silence Dû, Troisième Tasse, Souvenir Doux |
+| Garde, vitesse et parcours | Pieds Essuyés, Pas Léger, Hôte Généreux, Dévoration, Portes Ouvertes |
+| Météo | Voile, Accords, Deuil Sec, Marée Haute, Répit |
+| Salles nommées | Visites Terminées (Hôpital), Falaise (Falaise) |
+
+### Météo de la salle
+
+- Chaque nouvelle pièce de **traversée normale** reçoit une météo déterministe. Une recharge ou une reprise ne relance pas le tirage, et les combats de la salle utilisent le même état que l’exploration.
+- Lorsqu’un effet remplace la météo ambiante, seul le climat effectif compte. Ordre de priorité : forçage DevTools, objet, loi climatique, tirage ambiant. Le climat de l’Île et de l’atelier n’est pas tiré automatiquement. Le forçage DevTools se fait hors combat et expire avec la salle.
+
+
+| Météo | Tirage ambiant | Effet propre en combat |
+| --- | ---: | --- |
+| Accalmie | 30 % | Aucun modificateur de combat propre. |
+| Grisaille | 12 % | Puissance de base des techniques ennemies −10 %. |
+| Pluie | 12 % | Garde de départ des alliés +5. |
+| Brume | 12 % | Focus de base −25 %, dans les deux camps. |
+| Canicule | 8 % | Puissance de base des techniques ennemies +10 %. |
+| Orage | 8 % | Dégâts des techniques magiques +15 %, dans les deux camps. |
+| Grêle | 6 % | Effet visuel uniquement. |
+| Pluie de cendres | 6 % | Dégâts de feu +25 %, soins produits −25 %, dans les deux camps. |
+| Pluie violacée | 6 % | Nouveaux dégâts périodiques +25 %, dans les deux camps. |
+
+
+Références : [publication Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogCampaignLawsBootstrap.cs), [tirage en traversée](../../services/game-engine/src/Leds.GameEngine.Application/PalaceLaws/AmbientPalaceLawPromulgator.cs), [météo effective](../../services/game-engine/src/Leds.GameEngine.Domain/Rooms/RoomWeather.cs).

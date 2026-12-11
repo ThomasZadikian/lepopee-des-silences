@@ -30,7 +30,7 @@ import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
-import RoomClimateEffects from '../features/room-climate/RoomClimateEffects.vue';
+import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
@@ -249,7 +249,7 @@ const pendingGroundItem = computed(() => {
   return runStore.currentRun?.currentRoom?.groundItems
     ?.find((item) => item.id === itemId) ?? null;
 });
-const lawArrival = ref<{ roomName: string; laws: ActivePalaceLawDto[] } | null>(null);
+const roomArrival = ref<{ roomName: string; laws: ActivePalaceLawDto[]; weather: RoomClimateDisplay | null } | null>(null);
 type LawEntry = { roomId: string; keys: string[] };
 let lastLawEntry: (LawEntry & { runId: string }) | undefined;
 
@@ -259,7 +259,7 @@ watch(() => [
 ] as const, ([runId, roomId, phase, loading, confirming, pickup]) => {
   const run = runStore.currentRun;
   if (!runId || !roomId || !run || phase !== 'Map') {
-    lawArrival.value = null;
+    roomArrival.value = null;
     return;
   }
   if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup) return;
@@ -282,8 +282,11 @@ watch(() => [
   const alreadyExplored = run.currentRoom.nodes.some(node =>
     !node.isInitial && (node.state === 'Selected' || node.state === 'Resolved'));
   const laws = alreadyExplored ? [] : active.filter(law => !previous?.keys.includes(law.lawId ?? law.key));
-  if (laws.length) closeBook();
-  lawArrival.value = laws.length ? { roomName: run.currentRoom.catalogName || 'Entrée de salle', laws } : null;
+  const weather = alreadyExplored ? null : resolveRoomClimateDisplay(activeRoomClimate.value);
+  if (laws.length || weather) closeBook();
+  roomArrival.value = laws.length || weather
+    ? { roomName: run.currentRoom.catalogName || 'Entrée de salle', laws, weather }
+    : null;
 }, { immediate: true });
 
 const dropCandidates = computed(() => {
@@ -323,7 +326,6 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
     :hide-session-menu="!!runStore.currentRoom && (isMapPhase || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
-      <RoomClimateEffects v-if="graphMotion" :climate="activeRoomClimate" />
       <div
         v-if="phaseVeilVisible && graphMotion"
         :key="phaseVeilKey"
@@ -340,7 +342,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
               ref="board"
               :show-menu-controls="false"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem || !!lawArrival"
+              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
@@ -370,7 +372,7 @@ watch(() => route.params.runId, async () => { await loadRunFromRoute(); });
             </p>
           </Transition>
           <Teleport to="body">
-            <LawArrivalCard v-if="lawArrival" v-bind="lawArrival" :motion="graphMotion" @dismiss="lawArrival = null" />
+            <LawArrivalCard v-if="roomArrival" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
             <GroundPickupDialog v-if="pendingGroundItem"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"

@@ -54,7 +54,50 @@ public sealed class SablierLawTests
         resumed.Allies.Single(actor => actor.DisplayName == "Mina").EffectiveSpeed.Should().Be(15);
     }
 
-    private static TacticalCombat CreateBattle(bool underSablier)
+    [Fact]
+    public void FileIndienneOrdersBothCampsByNameAndSurvivesPersistenceWithoutChangingSpeed()
+    {
+        var battle = CreateBattle(underSablier: false, underFileIndienne: true);
+        var resumed = TacticalCombatPersistenceMapper.ToDomain(
+            TacticalCombatPersistenceMapper.ToEntity(battle, battle.RunId.Value),
+            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+        var fighters = resumed.Allies.Concat(resumed.Enemies).ToDictionary(actor => actor.Id.Value);
+        resumed.InitiativeOrder.Select(id => fighters[id].DisplayName).Should().Equal("Mina", "Thomas", "Z-Gardien");
+        resumed.InitiativeOrder.Select(id => fighters[id].EffectiveSpeed).Should().Equal(23, 18, 30);
+        for (var turn = 0; turn < 3; turn++)
+            resumed.AdvanceToNextCombatant();
+        resumed.RoundNumber.Should().Be(2);
+        resumed.InitiativeOrder.Select(id => fighters[id].DisplayName).Should().Equal("Mina", "Thomas", "Z-Gardien");
+    }
+
+    [Theory]
+    [InlineData("room.hopital", RunModifierType.HealingBlocked)]
+    [InlineData("room.falaise", RunModifierType.FalaiseWind)]
+    public void BoundModifiersApplyOnlyToTheirCatalogRoomAndInstance(string boundRoom, RunModifierType effect)
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var room = run.CurrentRoom;
+        var draft = new CombatEncounterDraft(run.Id.Value, room.Id.Value, room.AvailableNodes.First().Id.Value,
+            "Threshold", 0, 1, "Combat",
+            [new("enemy.guard", "Gardien", "", "guard", 1, 1, 3, [], [], [], "Effroi")],
+            [Draft(Member("character.mina", "Mina", 0))], RoomKey: boundRoom);
+        var id = CombatId.New();
+        var factory = new CombatFactory();
+        var modifier = RunModifier.Create(effect, 1, RunModifierDuration.UntilRoomEnds,
+            "PalaceLaw", "test.bound", expiresAtRoomId: room.Id.Value);
+        var local = factory.BuildRoster(id, draft, runModifiers: [modifier]);
+        local.HealingBlocked.Should().Be(effect == RunModifierType.HealingBlocked);
+        local.FalaiseWindEnabled.Should().Be(effect == RunModifierType.FalaiseWind);
+        var otherRoom = factory.BuildRoster(id, draft with { RoomKey = "room.halldentree" }, runModifiers: [modifier]);
+        otherRoom.HealingBlocked.Should().BeFalse();
+        otherRoom.FalaiseWindEnabled.Should().BeFalse();
+        var newInstance = factory.BuildRoster(id, draft with { RoomId = Guid.NewGuid() }, runModifiers: [modifier]);
+        newInstance.HealingBlocked.Should().BeFalse();
+        newInstance.FalaiseWindEnabled.Should().BeFalse();
+    }
+
+    private static TacticalCombat CreateBattle(bool underSablier, bool underFileIndienne = false)
     {
         var run = TestGameEngineFactory.CreateRun();
         var mina = Member("character.mina", "Mina", 5);
@@ -66,11 +109,16 @@ public sealed class SablierLawTests
                 [PalaceLawDomain.Combat],
                 [PalaceLawEffect.Create(RunModifierType.TurnOrderReverse, 1, RunModifierDuration.UntilRoomEnds)]));
 
+        if (underFileIndienne)
+            run.PromulgateLaw(PalaceLaw.Create("law.file-indienne", "File indienne", "1",
+                [PalaceLawDomain.Combat],
+                [PalaceLawEffect.Create(RunModifierType.TurnOrderLock, 1, RunModifierDuration.UntilRoomEnds)]));
+
         var room = run.CurrentRoom;
         var node = room.AvailableNodes.First();
         var draft = new CombatEncounterDraft(run.Id.Value, room.Id.Value, node.Id.Value,
             "Threshold", 0, node.RiskLevel, "Combat",
-            [new("enemy.guard", "Gardien", "", "guard", 1, 1, 3, [], [], [], "Effroi", Speed: 30)],
+            [new("enemy.guard", underFileIndienne ? "Z-Gardien" : "Gardien", "", "guard", 1, 1, 3, [], [], [], "Effroi", Speed: 30)],
             [Draft(mina), Draft(thomas)]);
 
         var id = CombatId.New();

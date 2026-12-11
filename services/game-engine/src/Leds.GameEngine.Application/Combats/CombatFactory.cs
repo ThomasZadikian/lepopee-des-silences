@@ -94,15 +94,13 @@ public sealed class CombatFactory : ICombatFactory
             .Sum(m => m.Value);
         var activeClimate = ResolveActiveClimate(draft.RoomId, activeModifiers);
 
-        // "Loi des Visites Terminées" (law.visites-terminees, liée à room.hopital): "les
-        // sorts de soin sont sans effet dans cette salle" — a room-bound rule (RoomKey),
-        // not a RunModifier/tirage, always active whenever combat happens in that room.
-        var healingBlocked = string.Equals(draft.RoomKey, "room.hopital", StringComparison.OrdinalIgnoreCase);
-
-        // "Loi de la Falaise" (law.falaise, liée à room.falaise): "10% de chance qu'un
-        // combattant aléatoire soit repoussé d'un rang" each turn — same room-bound
-        // convention as healingBlocked above, resolved by Combat.AdvanceTurn.
-        var falaiseWindEnabled = string.Equals(draft.RoomKey, "room.falaise", StringComparison.OrdinalIgnoreCase);
+        // Bound laws are promulgated on entry and cannot be carried into another room.
+        var healingBlocked = string.Equals(draft.RoomKey, "room.hopital", StringComparison.OrdinalIgnoreCase)
+            && activeModifiers.Any(modifier => modifier.Type == RunModifierType.HealingBlocked
+                && modifier.ExpiresAtRoomId == draft.RoomId && !modifier.IsConsumed);
+        var falaiseWindEnabled = string.Equals(draft.RoomKey, "room.falaise", StringComparison.OrdinalIgnoreCase)
+            && activeModifiers.Any(modifier => modifier.Type == RunModifierType.FalaiseWind
+                && modifier.ExpiresAtRoomId == draft.RoomId && !modifier.IsConsumed);
 
         // "Loi de l'Éloge Funèbre" (law.eloge-funebre): a normal ambient-drawn law (not
         // room-bound), baked in from the run's active RunModifiers.
@@ -427,10 +425,7 @@ public sealed class CombatFactory : ICombatFactory
 
         var turnOrderReversed = activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed);
 
-        if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed))
-        {
-            ApplyStrictInitiativeOrder(allies.Concat(enemies));
-        }
+        var turnOrderLocked = activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed);
 
         if (activeModifiers.Any(m => m.Type == RunModifierType.CruelDestinyForEveryone && !m.IsConsumed))
         {
@@ -465,40 +460,8 @@ public sealed class CombatFactory : ICombatFactory
             false,
             miroirEnabled,
             null,
-            turnOrderReversed);
-    }
-
-    /// <summary>
-    /// "Loi de la File Indienne" (law.file-indienne, Durée: Salle) — "aucun combattant
-    /// ne peut agir une seconde fois tant que tous les combattants n'ont pas agi une
-    /// fois." Every combatant's Speed is flattened to the roster's average via a flat
-    /// StatModifier, so the name becomes the stable tie-break.
-    /// </summary>
-    private static void ApplyStrictInitiativeOrder(IEnumerable<Combatant> combatants)
-    {
-        var roster = combatants.ToArray();
-        if (roster.Length == 0)
-            return;
-
-        var averageSpeed = (int)Math.Round(roster.Average(c => c.BaseStatSnapshot.Speed));
-
-        foreach (var combatant in roster)
-        {
-            var delta = averageSpeed - combatant.BaseStatSnapshot.Speed;
-
-            if (delta == 0)
-                continue;
-
-            combatant.ApplyStatusEffect(CombatStatusEffect.Create(
-                key: "law-file-indienne:speed",
-                displayName: "File indienne",
-                kind: StatusEffectKind.StatModifier,
-                currentTick: 0,
-                durationTicks: 0,
-                magnitude: delta,
-                stat: CombatStat.Speed,
-                isPermanent: true));
-        }
+            turnOrderReversed,
+            turnOrderLocked);
     }
 
     /// <summary>"Loi de la Destinée" (law.destinee, Durée: Salle) — "TOUS les combattants
@@ -906,49 +869,7 @@ public sealed class CombatFactory : ICombatFactory
     private static RoomClimate? ResolveActiveClimate(
         Guid roomId,
         IReadOnlyCollection<RunModifier> runModifiers)
-    {
-        var modifier = runModifiers
-            .Where(modifier =>
-                modifier.Type == RunModifierType.RoomClimate &&
-                !modifier.IsConsumed &&
-                modifier.ExpiresAtRoomId == roomId)
-            .OrderByDescending(modifier => modifier.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => RoomClimate.Grey,
-            2 => RoomClimate.Rain,
-            3 => RoomClimate.Heatwave,
-            4 => RoomClimate.Hail,
-            // Chapitre II "Lois climatiques" — the Compendium's actual 5 canonical
-            // climate states (Accalmie/Pluie violacée/Brume/Orage/Pluie de cendres) do
-            // not match the 4 legacy values above (built before the Compendium existed,
-            // never seeded by any catalog content — kept only for the existing test
-            // suite). Added on, not renumbered, per the append-only convention. Accalmie
-            // (law.repit) is not mapped: it needs a Sévère-law-suspension mechanic
-            // (RunModifierType.SuspendSevereLaws) that doesn't exist yet.
-            5 => RoomClimate.Brume,
-            6 => RoomClimate.Orage,
-            7 => RoomClimate.PluieDeCendres,
-            8 => RoomClimate.PluieViolacee,
-            9 => RoomClimate.Accalmie,
-            _ => null
-        };
-    }
-
-    private enum RoomClimate
-    {
-        Grey,
-        Rain,
-        Heatwave,
-        Hail,
-        Brume,
-        Orage,
-        PluieDeCendres,
-        PluieViolacee,
-        Accalmie
-    }
+        => RoomWeather.Resolve(roomId, runModifiers);
 
     private static string NormalizeCombatEffectType(string skillKey, string effectType)
     {

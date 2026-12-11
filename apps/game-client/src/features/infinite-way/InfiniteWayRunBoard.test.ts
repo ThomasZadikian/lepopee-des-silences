@@ -52,6 +52,21 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('shows the authoritative weather inside the map while keeping node choices usable', async () => {
+    const currentRoom = { ...room([memory]), activeClimate: 'Brume', climate: 'Rain' };
+    const view = mount(InfiniteWayRunBoard, { props: { room: currentRoom, busy: false } });
+    await flushPromises();
+    const overlay = view.get('.graph [data-weather-layer="exploration"]');
+    expect(overlay.attributes('data-climate-effect')).toBe('Brume');
+    expect(overlay.classes()).toContain('rce-root--still');
+    await view.get('.reachable button').trigger('click');
+    expect(view.emitted('enter')).toEqual([['m']]);
+
+    await view.setProps({ room: { ...currentRoom, id: 'next', activeClimate: 'Orage' } });
+    expect(view.get('.graph [data-weather-layer="exploration"]').attributes('data-climate-effect')).toBe('Orage');
+    view.unmount();
+  });
+
   it('only emits a visit for an available event and uses the exit command for an open door', async () => {
     const view = mount(InfiniteWayRunBoard, { props: { room: room([memory]), busy: false } });
     await flushPromises();

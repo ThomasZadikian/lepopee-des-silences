@@ -10,26 +10,26 @@ export type RoomClimateDisplay = {
   roomId: string | null;
 };
 
-const TYPE_LABELS: Record<string, { displayName: string; description: string }> = {
+const TYPE_LABELS = {
   Grey: {
     displayName: 'Grisaille',
-    description: 'Une grisaille pèse sur les actions dans cette Room.',
+    description: 'La puissance de base des techniques ennemies diminue de 10 %.',
   },
   Rain: {
     displayName: 'Pluie',
-    description: 'La pluie accélère le rythme de cette Room.',
+    description: 'Chaque allié commence le combat avec 5 points de garde supplémentaires.',
   },
   Heatwave: {
     displayName: 'Canicule',
-    description: 'La chaleur altère les soins reçus dans cette Room.',
+    description: 'La puissance de base des techniques ennemies augmente de 10 %.',
   },
   Hail: {
     displayName: 'Grêle',
-    description: 'La grêle rend les effets persistants plus menaçants dans cette Room.',
+    description: 'La grêle anime la salle, sans modifier les règles du combat.',
   },
   Accalmie: {
     displayName: 'Accalmie',
-    description: 'Le Palais suspend momentanément toute influence météorologique.',
+    description: 'L’Accalmie ne modifie aucune statistique de combat.',
   },
   Brume: {
     displayName: 'Brume',
@@ -37,17 +37,23 @@ const TYPE_LABELS: Record<string, { displayName: string; description: string }> 
   },
   Orage: {
     displayName: 'Orage',
-    description: 'Les dégâts magiques de tous les combattants sont augmentés de 15 %.',
+    description: 'Les techniques magiques des deux camps infligent 15 % de dégâts supplémentaires.',
   },
   PluieDeCendres: {
     displayName: 'Pluie de cendres',
-    description: 'Les dégâts de feu augmentent de 25 %, tandis que les soins diminuent de 25 %.',
+    description: 'Les techniques de feu infligent 25 % de dégâts supplémentaires et les soins produits diminuent de 25 %, dans les deux camps.',
   },
   PluieViolacee: {
     displayName: 'Pluie violacée',
-    description: 'Les dégâts périodiques de tous les combattants sont augmentés de 25 %.',
+    description: 'Les nouveaux effets de dégâts périodiques infligent 25 % de dégâts supplémentaires, dans les deux camps.',
   },
-};
+} satisfies Record<string, { displayName: string; description: string }>;
+
+export type RoomWeatherType = keyof typeof TYPE_LABELS;
+export const roomWeatherTypes = Object.keys(TYPE_LABELS) as RoomWeatherType[];
+function labelsFor(type: string) {
+  return Object.hasOwn(TYPE_LABELS, type) ? TYPE_LABELS[type as RoomWeatherType] : undefined;
+}
 
 export function resolveRoomClimateDisplay(
   climate: RoomClimateStateDto | null | undefined,
@@ -55,20 +61,20 @@ export function resolveRoomClimateDisplay(
   if (!climate) return null;
 
   if (typeof climate === 'string') {
-    const fallback = TYPE_LABELS[climate];
+    const fallback = labelsFor(climate);
     return {
       key: climate,
       type: climate,
       displayName: fallback?.displayName ?? climate,
       description: fallback?.description ?? null,
       source: null,
-      duration: 'Room actuelle uniquement',
+      duration: 'Salle actuelle uniquement',
       roomId: null,
     };
   }
 
   const type = climate.type ?? climate.key ?? null;
-  const fallback = type ? TYPE_LABELS[type] : undefined;
+  const fallback = type ? labelsFor(type) : undefined;
 
   return {
     key: climate.key ?? null,
@@ -76,7 +82,7 @@ export function resolveRoomClimateDisplay(
     displayName: climate.displayName ?? fallback?.displayName ?? type ?? 'Climat actif',
     description: climate.description ?? fallback?.description ?? null,
     source: climate.source ?? null,
-    duration: climate.expiresWhen ?? climate.expiresAt ?? 'Room actuelle uniquement',
+    duration: climate.expiresWhen ?? climate.expiresAt ?? 'Salle actuelle uniquement',
     roomId: climate.roomId ?? null,
   };
 }

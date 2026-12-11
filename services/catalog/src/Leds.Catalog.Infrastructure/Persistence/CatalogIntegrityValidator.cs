@@ -345,7 +345,8 @@ public sealed class CatalogIntegrityValidator
         {
             if (string.IsNullOrWhiteSpace(law.Version) || law.Severity <= 0 || law.BaseWeight <= 0)
                 errors.Add($"Law '{law.Key}': version, positive severity and weight are required.");
-            if (!string.IsNullOrWhiteSpace(law.RoomKey) && !roomKeys.Contains(law.RoomKey))
+            if (!string.IsNullOrWhiteSpace(law.RoomKey) && !roomKeys.Contains(law.RoomKey)
+                && !CatalogCampaignLawsBootstrap.IsReservedRoomBinding(law.Key, law.RoomKey))
                 errors.Add($"Law '{law.Key}': room '{law.RoomKey}' does not exist or is not active.");
             foreach (var missingLaw in Deserialize<string>(errors, $"Law '{law.Key}' ExclusionKeysJson", law.ExclusionKeysJson)
                          .Where(key => !lawKeys.Contains(key)))

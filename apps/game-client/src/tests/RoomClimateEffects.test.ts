@@ -42,6 +42,33 @@ describe('RoomClimateEffects', () => {
     expect(hailWrapper.text()).not.toContain('25%');
   });
 
+  it.each([
+    ['Grey', '.rce-grey-wisp'],
+    ['Rain', '.rce-ripple'],
+    ['Heatwave', '.rce-heat-shimmer'],
+    ['Hail', '.rce-hail-stone'],
+    ['Accalmie', '.rce-light-rays'],
+    ['Brume', '.rce-fog-bank'],
+    ['Orage', '.rce-storm-fork'],
+    ['PluieDeCendres', '.rce-ash-flake'],
+    ['PluieViolacee', '.rce-violet-drop'],
+  ])('renders a distinct decorative effect for %s', (climate, detail) => {
+    const view = mount(RoomClimateEffects, { props: { climate } });
+    expect(view.get('[data-climate-effect]').attributes('aria-hidden')).toBe('true');
+    expect(view.find(detail).exists()).toBe(true);
+    expect(view.findAll('.rce-particle').length).toBeLessThan(48);
+    view.unmount();
+  });
+
+  it('retains the same weather scene when animations are disabled', async () => {
+    const view = mount(RoomClimateEffects, { props: { climate: 'PluieViolacee' } });
+    expect(view.find('.rce-root--still').exists()).toBe(false);
+    await view.setProps({ motion: false });
+    expect(view.get('[data-climate-effect="PluieViolacee"]').classes()).toContain('rce-root--still');
+    expect(view.find('.rce-violet-drop').exists()).toBe(true);
+    view.unmount();
+  });
+
   it('ignores unknown climate types', () => {
     const wrapper = mount(RoomClimateEffects, { props: { climate: 'Fog' } });
 

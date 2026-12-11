@@ -58,19 +58,5 @@ public sealed class RunPsycheEvolver : IRunPsycheEvolver
     }
 
     private static string? ClimateForRoom(Run run, Room room)
-    {
-        var modifier = run.RunModifiers
-            .Where(m => m.Type == RunModifierType.RoomClimate && m.ExpiresAtRoomId == room.Id.Value)
-            .OrderByDescending(m => m.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => "Grey",
-            2 => "Rain",
-            3 => "Heatwave",
-            4 => "Hail",
-            _ => null
-        };
-    }
+        => RoomWeather.Resolve(room.Id.Value, run.RunModifiers)?.ToString();
 }
