@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import type { Fighter } from './battle';
 import { faceoffDuration, rarityDuration, type EntranceRarity, type OpeningPhase } from './battleEntrance';
+import { openingPortraitFit, openingPortraitSize, OPENING_PORTRAIT_OVERLAP } from './fighterVisualScale';
 import TurnActorPortrait from './TurnActorPortrait.vue';
 
 const props = defineProps<{
@@ -27,12 +28,20 @@ const sides = computed(() => [
   { key: 'ally', label: 'Ton équipe', units: allies.value },
   { key: 'enemy', label: 'Adversaires', units: enemies.value },
 ] as const);
+const rosterFit = computed(() => {
+  const { height, width } = openingPortraitFit([allies.value, enemies.value]);
+  return { '--tallest-portrait': height, '--widest-roster': width, '--portrait-overlap': OPENING_PORTRAIT_OVERLAP };
+});
+function portraitStyle(unit: Fighter, index: number) {
+  const { height, width } = openingPortraitSize(unit);
+  return { '--delay': `${110 + 80 * index}ms`, '--rank': ranks[unit.rank], '--portrait-height': height, '--portrait-width': width };
+}
 </script>
 
 <template>
   <div class="encounter-intro" :class="{ still: !motion }" :data-opening-phase="phase" :style="{ '--phase-ms': `${phaseMs}ms` }"
     :data-featured="phase === 'rarity' ? featured?.rarity : undefined">
-    <div v-if="phase === 'faceoff'" class="opening-faceoff">
+    <div v-if="phase === 'faceoff'" class="opening-faceoff" :style="rosterFit">
       <svg class="opening-lines" viewBox="0 0 1024 576" preserveAspectRatio="none" fill="none" aria-hidden="true">
         <path class="opening-spine" d="M578 48 446 532M590 40 458 528" />
         <path d="M35 83V38h57m896 45V38h-57M35 493v45h57m896-45v45h-57" />
@@ -47,9 +56,9 @@ const sides = computed(() => [
       </div>
       <div v-for="group in sides" :key="group.key" class="opening-group" :data-side="group.key"
         role="group" :aria-label="group.label">
-        <ul class="opening-roster" :style="{ '--size': group.units.length }">
+        <ul class="opening-roster">
           <li v-for="(unit, index) in group.units" :key="unit.id" :data-opening-unit="unit.id"
-            :style="{ '--delay': `${110 + 80 * index}ms`, '--rank': ranks[unit.rank] }">
+            :style="portraitStyle(unit, index)">
             <TurnActorPortrait :fighter="unit" />
             <span class="opening-sr">{{ unit.name }}</span>
           </li>
@@ -79,6 +88,7 @@ const sides = computed(() => [
 .encounter-intro { position:absolute; inset:0; z-index:12; overflow:hidden; color:#fff1d6; }
 .opening-faceoff,.opening-rarity { position:absolute; inset:0; isolation:isolate; overflow:hidden; }
 .opening-faceoff {
+  container-type:size;
   background:radial-gradient(ellipse at 18% 55%,#3b91753c,transparent 45%),
     radial-gradient(ellipse at 83% 55%,#7d3c4b50,transparent 47%),
     linear-gradient(180deg,#071019e8 0%,#09182277 26%,#09141a86 54%,#0d1117d9 86%,#090f16ee);
@@ -104,13 +114,14 @@ const sides = computed(() => [
 .opening-group[data-side=enemy] { left:auto; right:4.5%; --slide:60px; --opening-accent:#f1c8b7; }
 .opening-group[data-side=ally] { --slide:-60px; --opening-accent:#b7ebd8; }
 .opening-roster {
-  width:100%; height:100%; padding:0; margin:0; display:flex; align-items:flex-end; justify-content:center;
+  --height-unit:min(calc(52cqh / var(--tallest-portrait)),calc(41cqw / var(--widest-roster)));
+  width:100%; flex:1; min-height:0; padding:0; margin:0; display:flex; align-items:flex-end; justify-content:center;
   list-style:none; user-select:none;
 }
-.opening-roster > li { position:relative; flex:0 0 min(49%,calc(137% / max(1,var(--size)))); min-width:0;
-  height:calc(100% - var(--rank) * 9%); z-index:calc(4 - var(--rank));
+.opening-roster > li { position:relative; flex:0 0 calc(var(--height-unit) * var(--portrait-width)); min-width:0;
+  height:calc(var(--height-unit) * var(--portrait-height)); z-index:calc(4 - var(--rank));
   filter:drop-shadow(0 10px 10px #08080cb5); }
-.opening-roster > li + li { margin-left:calc(-1 * min(13.5%,42% / max(1,var(--size)))); }
+.opening-roster > li + li { margin-left:calc(-1 * var(--portrait-overlap) * var(--height-unit)); }
 .opening-roster :deep(.turn-actor-portrait) { height:100%; }
 .opening-side-label { text-align:center; width:100%; padding-top:clamp(5px,1.15vh,12px); text-shadow:0 2px 6px #000; }
 .opening-sr { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

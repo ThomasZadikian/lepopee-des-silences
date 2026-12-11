@@ -176,7 +176,7 @@ function updateScene() {
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }),
-    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews }) });
+    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews, zoom: advanceStyle.value['--camera-scale'] }) });
 }
 async function replaceScene() {
   const token = ++generation;

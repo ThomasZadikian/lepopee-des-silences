@@ -2,6 +2,7 @@ import type { Battle, Fighter } from './battle';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
+import { enemyLevelScale, fighterVisualHeight } from './fighterVisualScale';
 
 function cameraGeometry(height: number, distanceZ: number) {
   const aim = 1.2;
@@ -15,10 +16,6 @@ const normalEnemyDepth = 3.6;
 const maxEnemyDepth = 7.3;
 const isBoss = (fighter: Fighter) => fighter.side === 'enemy' && fighter.isBoss === true;
 
-function enemyLevelScale(fighter: Fighter) {
-  const level = fighter.level ?? 1;
-  return fighter.side === 'enemy' && Number.isFinite(level) ? 1 + .1 * Math.max(0, level - 1) : 1;
-}
 
 function hasEnlargedEnemy(fighters: readonly Fighter[]) {
   return fighters.some(fighter => isBoss(fighter) || enemyLevelScale(fighter) > 1);
@@ -50,8 +47,7 @@ function enemyFormationDepths(fighters: readonly Fighter[]) {
   for (const [index, fighter] of enemies.entries()) {
     const slot = enemyVisualSlot(fighter.slot ?? index, bossSlot);
     if (slot !== 1 && slot !== 2) continue;
-    const figure = battleFigureMetrics(fighter.figure, fighter.side);
-    const height = figure.scale * figure.head * enemyLevelScale(fighter);
+    const height = fighterVisualHeight(fighter);
     if (slot === 1) foregroundHeight = Math.max(foregroundHeight, height);
     else middleHeight = Math.max(middleHeight, height);
   }
@@ -80,8 +76,8 @@ export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) 
     const { near, far } = enemyFormationDepths(fighters);
     z = slot === 0 ? -far : slot === 1 ? near : 0;
   }
-  const { scale, head, width } = battleFigureMetrics(fighter.figure, fighter.side);
-  return { x, z, scale: scale * enemyLevelScale(fighter), head, width };
+  const { head, width } = battleFigureMetrics(fighter.figure, fighter.side);
+  return { x, z, scale: fighterVisualHeight(fighter) / head, head, width };
 }
 
 function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {

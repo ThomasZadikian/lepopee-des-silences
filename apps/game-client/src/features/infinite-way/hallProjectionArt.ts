@@ -138,12 +138,12 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
   return {
     figure,
     setTrail(state: HallMedallionState) { trailDirty = (medallions?.update(state) ?? false) || trailDirty; },
-    resize(renderer: WebGLRenderer, width: number, height: number) {
+    resize(renderer: WebGLRenderer, width: number, height: number, ratio = 1) {
       surfaceWidth = width;
       surfaceHeight = height;
       frameHallInterior(camera, width, height);
       lightSurface.setCamera(camera);
-      buffer.setSize(width, height);
+      buffer.setSize(Math.max(1, Math.floor(width * ratio)), Math.max(1, Math.floor(height * ratio)));
       paintBackdrop(renderer);
       candlelight.update(0, false, candlesLit);
       lightSurface.bake(renderer, width, height);

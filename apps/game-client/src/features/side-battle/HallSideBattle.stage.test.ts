@@ -123,6 +123,24 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('gives both camps the same portrait sizing and preserves the stone sentinel scale', async () => {
+    const { battle, view, presenting } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters
+      .filter(f => f.side === 'ally' || f.id === 'watcher')
+      .map(f => f.id === 'watcher' ? { ...f, figure: 'sentinelle-seuil', rank: 'back' } : f) };
+    presenting.value = true;
+    await flushPromises();
+
+    const faceoff = view.get<HTMLElement>('.opening-faceoff');
+    const hero = faceoff.get<HTMLElement>('[data-opening-unit="pilgrim"]');
+    const sentinel = faceoff.get<HTMLElement>('[data-opening-unit="watcher"]');
+    const size = (el: HTMLElement) => Number(el.style.getPropertyValue('--portrait-height'));
+    expect(size(sentinel.element)).toBeGreaterThan(1.15 * size(hero.element));
+    expect(Number(faceoff.element.style.getPropertyValue('--tallest-portrait'))).toBe(size(sentinel.element));
+    expect(sentinel.get('img').attributes('src')).toContain('sentinelle-figure');
+    view.unmount();
+  });
+
   it('uses the ordinary introduction without a warning for common enemies', async () => {
     const { view, presenting } = sceneFixture();
     presenting.value = true;
