@@ -188,7 +188,8 @@ public sealed class UseTacticalSkillCommandHandler
                 target.Value,
                 impacts, allyRedirects: resolution.AllyRedirects,
                 visual: leapingStrike ? TacticalActionVisual.Leap
-                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor))));
+                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor)))
+                with { HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding") });
         }
 
         var directEvents = events.ToArray();

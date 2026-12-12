@@ -282,6 +282,10 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.findAll('.capstone-links .lit')).toHaveLength(1);
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: 'talent-serment-rafale' }));
+    await wrapper.get('.heroic-rank-select select').setValue('10');
+    expect(wrapper.text()).toContain('niveau 17');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: 'talent-serment-rafale', heroicRank: 10 }));
     await wrapper.get('[data-talent-node=talent-frenesie]').trigger('click');
     expect(heroic.element.disabled).toBe(true);
     expect(heroic.attributes('aria-pressed')).toBe('false');

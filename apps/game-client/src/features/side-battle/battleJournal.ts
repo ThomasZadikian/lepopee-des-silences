@@ -1,5 +1,6 @@
 import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
 import { criticalHitLabel, hitQuality, impactAffinityLabels, sentinelPendingEffectKey } from './battleImpactPresentation';
+import { heroicGlyphs } from './talentStageEffects';
 import type { Fighter } from './battle';
 
 export type JournalEffect = {
@@ -72,12 +73,20 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
       if (quality?.critical) add(criticalHitLabel);
       for (const effect of impact.appliedEffects ?? [])
         if (effect.key !== sentinelPendingEffectKey) add(`Effet : ${effect.name}`);
+      for (const cue of event.heroicCues ?? []) {
+        const glyph = Object.hasOwn(heroicGlyphs, cue.key) ? heroicGlyphs[cue.key as keyof typeof heroicGlyphs] : undefined;
+        if (glyph && cue.targetId === impact.combatantId) add(glyph.label);
+      }
       if (impact.defeated) add('K.-O.', 'damage');
       const status = impact.periodicEffect;
       const sources = [...new Set(status?.sourceIds.map(name).filter(Boolean))].join(', ');
       return { target: name(impact.combatantId) ?? 'Combattant', effects,
         ...(status && { cause: sources ? `${status.name} · source : ${sources}` : status.name }) };
-    }), ...(event.allyRedirects ?? [])
+    }), ...(event.heroicCues ?? [])
+      .filter(cue => Object.hasOwn(heroicGlyphs, cue.key) && !event.impacts.some(impact => impact.combatantId === cue.targetId))
+      .map(cue => ({ target: name(cue.targetId) ?? 'Combattant',
+        effects: [{ text: heroicGlyphs[cue.key as keyof typeof heroicGlyphs].label, tone: 'note' as const }] })),
+    ...(event.allyRedirects ?? [])
       .filter(redirect => !event.impacts.some(impact => impact.combatantId === redirect.protectorId))
       .map(redirect => ({ target: name(redirect.protectorId) ?? 'Combattant',
         effects: [{ text: redirectText(redirect), tone: 'note' as const }] }))],

@@ -5,15 +5,15 @@ public readonly record struct CombatTalentProgression
 {
     public const int StatPercentPerPoint = 10;
 
-    public CombatTalentProgression(int branchSize, int branchRank, bool finalUnlocked = false, bool heroicUnlocked = false)
+    public CombatTalentProgression(int branchSize, int branchRank, bool finalUnlocked = false, int heroicPoints = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(branchSize);
         ArgumentOutOfRangeException.ThrowIfNegative(branchRank);
         if (branchRank > branchSize || (finalUnlocked && (branchSize == 0 || branchRank != branchSize)))
             throw new ArgumentOutOfRangeException(nameof(branchRank), "Unlock the whole branch before its final talent.");
-        if (heroicUnlocked && !finalUnlocked)
-            throw new ArgumentException("Unlock the final talent before the heroic talent.", nameof(heroicUnlocked));
-        HeroicUnlocked = heroicUnlocked;
+        if (heroicPoints < 0 || (heroicPoints > 0 && !finalUnlocked))
+            throw new ArgumentException("Unlock the final talent before the heroic talents.", nameof(heroicPoints));
+        HeroicPoints = heroicPoints;
         BranchSize = branchSize;
         BranchRank = branchRank;
         FinalUnlocked = finalUnlocked;
@@ -22,9 +22,10 @@ public readonly record struct CombatTalentProgression
     public int BranchSize { get; }
     public int BranchRank { get; }
     public bool FinalUnlocked { get; }
-    public bool HeroicUnlocked { get; }
+    public int HeroicPoints { get; }
+    public bool HeroicUnlocked => HeroicPoints > 0;
     private int StandardPoints => BranchRank + (FinalUnlocked ? 1 : 0);
-    public int Points => StandardPoints + (HeroicUnlocked ? 1 : 0);
+    public int Points => StandardPoints + HeroicPoints;
     public int Level => 1 + Points;
     public int StatBonusPercent => StatPercentPerPoint * StandardPoints;
 

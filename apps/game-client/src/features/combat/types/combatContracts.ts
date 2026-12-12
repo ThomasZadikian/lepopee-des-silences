@@ -245,6 +245,7 @@ export type AllySupportDto = {
 
 export type CounterGuardDto = {
   firmGuard?: boolean;
+  mobileRanks?: string[] | null;
   interposition?: boolean;
   retreat?: boolean;
   elan?: boolean;
@@ -348,6 +349,7 @@ export type TacticalCombatEventDto = {
   automatic?: boolean;
   counterGuardExpired?: boolean;
   secondOpeningExpired?: boolean;
+  heroicCues?: { key: string; targetId: string }[] | null;
   /** Exact caster and advertised ranks after a seal-preparation action. */
   sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
   /** Actual ground impact, including empty ranks with no damage entries. */

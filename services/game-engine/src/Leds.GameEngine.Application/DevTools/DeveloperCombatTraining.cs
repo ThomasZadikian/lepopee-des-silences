@@ -52,6 +52,10 @@ public static class DeveloperCombatTraining
             (!talent.StartsWith("talent-", StringComparison.Ordinal) || !Scenarios.Contains(talent, StringComparer.Ordinal)))
             return "Les talents du Porteur sélectionnés sont inconnus.";
 
+        if (setup.HeroicRank is { } rank && (rank is < 1 or > 10
+            || setup.HeroTalent?.StartsWith("talent-serment-", StringComparison.Ordinal) != true))
+            return "Les talents héroïques nécessitent une branche complète et Frénésie.";
+
         var bossFound = false;
         foreach (var enemy in enemies)
         {
@@ -184,7 +188,7 @@ public static class DeveloperCombatTraining
             "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
-        if (heroic) talents |= CounterGuardTalents.LastOath;
+        if (heroic) talents |= TacticalCombat.HeroicUpgradesForRank(setup?.HeroicRank ?? 1);
         var enemyParty = setup?.Enemies is { } configured
             ? configured.Select((enemy, index) => CreateConfiguredEnemy(enemy!, index, configured.Count)).ToArray()
             : bossScenario

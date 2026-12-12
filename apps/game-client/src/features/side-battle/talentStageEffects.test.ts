@@ -38,3 +38,12 @@ it('anchors the heroic slash to the actual attacker’s rank, not the caster who
     threatenedTargetIds: ['unit', 'escort'],
   })).toEqual({ kind: 'last-oath', anchorId: 'unit', rowIds: ['unit', 'escort'] });
 });
+
+
+it('replays one source-to-ally accent per server-confirmed heroic guard gain', () => {
+  const effects = impactTalentEffects({
+    ...resolve('skill.porteur.last-oath.riposte'),
+    heroicCues: [{ key: 'HeroicUnyielding', targetId: 'ally' }, { key: 'not-an-effect', targetId: 'other' }],
+  });
+  expect(effects).toEqual([{ kind: 'heroic-accent', anchorId: 'ally', sourceId: 'unit', variant: 'HeroicUnyielding' }]);
+});

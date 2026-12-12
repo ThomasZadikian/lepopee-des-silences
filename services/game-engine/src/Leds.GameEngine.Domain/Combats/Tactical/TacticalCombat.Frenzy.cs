@@ -42,6 +42,7 @@ public sealed partial class TacticalCombat
             || !CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy))
             throw new DomainException("Seul le Porteur disposant du talent peut entrer en Frénésie.");
 
+        _usedOnceSkillKeys.Remove(EquipmentTriggerKey(actor.Id.Value, HeroicSecondWindUse));
         actor.ReplaceStatusEffect(CombatStatusEffect.Create(
             FrenzyKey, "Frénésie", StatusEffectKind.StatModifier, StatusClockFor(actor.Id.Value),
             2 * CombatTime.TicksPerTurn + 1, magnitude: 25, stat: CombatStat.None,

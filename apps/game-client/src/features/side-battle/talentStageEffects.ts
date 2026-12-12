@@ -1,11 +1,26 @@
-import { lastOathRiposteKey } from './porteurTalentEffects';
+import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffects';
 import { spellAnimationMs } from './poses';
-import type { MinaDetonationDto, TacticalCombatEventDto } from '../combat/types/combatContracts';
+import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
 type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string }
   | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
 type MinorGlyph = 'compassion-heal' | 'compassion-damage' | 'vengeance' | 'pity' | 'brotherly-love';
-type ImpactEffect = { kind: 'restoration'; anchorId: string }
+export const heroicGlyphs = {
+  HeroicMobile: { color: '#f5cb92', label: 'Garde mobile', path: 'M-34 7Q-7-7 32-3M-34 15Q-2 0 29 4M17-12 33-4 19 6' },
+  HeroicLastBreath: { color: '#ffc297', label: 'Sauvé à 1 PV', path: 'M0-24 19-16v14Q18 15 0 22-18 15-19-2v-14ZM2-20-4-7 5-2-2 9 2 17' },
+  HeroicReprise: { color: '#9cf6df', label: 'Reprise', path: 'M-31-9Q-14-23 0 0M-22 10Q-15-2 0 0M0-18 13-11v8Q12 10 0 17-11 10-13-3v-8Z' },
+  HeroicLanding: { color: '#faffc4', label: 'Atterrissage stable', path: 'M0-21v24m-10-12L0 3 10-9M-21 7 0 12 21 7M-27 14 0 20 27 14' },
+  HeroicFlurry: { color: '#ffbc87', label: 'Garde brisée', path: 'M-21-19-7-4-20 1-10 15M10-20 5-3 19-8 12 13M-7 4 5 15M13-1 27 1' },
+  HeroicAnchor: { color: '#e8b3fb', label: 'Ancrage', path: 'M0-20v37m-10-24h20m-26 3v11l16 10 16-10v-11M-22 19h44' },
+  HeroicSecondWind: { color: '#fdd687', label: 'Frénésie +1 tour', path: 'M-13 12A18 18 0 1 1 16 6m-2-10 3 11 10-6M0-11v19m-9-9H9' },
+  HeroicWave: { color: '#ffb57d', label: 'Repoussé', path: 'M-28 15Q-6-4 24 6M-27 3-11-9 4 2m4-8 12-10 13 13' },
+  HeroicKeptOath: { color: '#fceab0', label: 'Serment intact', path: 'M-29 1Q-16 17-2 0m-9-12 7-5-3 10M-2 0 20-19l4 4L3 5M-10 4l13 11' },
+  HeroicUnyielding: { color: '#fff2b5', label: 'Le rang ne cède pas', path: 'M0-18 13-11v8Q12 10 0 17-12 10-13-3v-8ZM-31-3q8-11 15-5m32 0q7-6 15 5M-27 12l9-4m36 0 9 4' },
+} as const;
+type HeroicGlyph = keyof typeof heroicGlyphs;
+
+type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
+  | { kind: 'restoration'; anchorId: string }
   | { kind: 'bomb'; anchorId: string; variant: MinaDetonationDto['kind'] }
   | { kind: 'glyph'; anchorId: string; variant: MinorGlyph };
 export type TalentStageEffect = CastEffect | ImpactEffect;
@@ -18,6 +33,7 @@ const timing = {
   restoration: { lead: 0, duration: 960 },
   bomb: { lead: 0, duration: 760 },
   glyph: { lead: 0, duration: 590 },
+  'heroic-accent': { lead: 0, duration: 570 },
 } satisfies Record<TalentStageEffect['kind'], { lead: number; duration: number }>;
 
 export const talentStageDuration = (effect: TalentStageEffect) => spellAnimationMs(timing[effect.kind].duration);
@@ -36,6 +52,22 @@ export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | un
 
 export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect[] {
   const effects: ImpactEffect[] = [];
+  for (const cue of event.heroicCues ?? []) {
+    if (Object.hasOwn(heroicGlyphs, cue.key))
+      effects.push({ kind: 'heroic-accent', anchorId: cue.targetId, variant: cue.key as HeroicGlyph,
+        ...(cue.key === 'HeroicUnyielding' && event.targetId ? { sourceId: event.targetId } : {}),
+        ...(cue.key === 'HeroicMobile' && event.previousRank ? { previousRank: event.previousRank } : {}) });
+  }
+  for (const impact of event.impacts) {
+    const before = impact.nonVitalityEffectsBefore ?? [];
+    const after = impact.nonVitalityEffectsAfter ?? [];
+    if (!before.some(effect => effect.key === 'porteur.heroic.anchored')
+      && after.some(effect => effect.key === 'porteur.heroic.anchored'))
+      effects.push({ kind: 'heroic-accent', anchorId: impact.combatantId, variant: 'HeroicAnchor' });
+    const elan = (list: typeof before) => list.find(effect => effect.key === guardResolveEffectKey)?.magnitude ?? 0;
+    if (event.counterGuardExpired && elan(after) - elan(before) === 10)
+      effects.push({ kind: 'heroic-accent', anchorId: impact.combatantId, variant: 'HeroicKeptOath' });
+  }
   const detonated = new Set<string>();
   for (const { targetId, kind } of event.minaDetonations ?? []) {
     const key = `${targetId}:${kind}`;

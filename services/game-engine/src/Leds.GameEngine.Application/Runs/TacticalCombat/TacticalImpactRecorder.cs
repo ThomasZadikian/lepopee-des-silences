@@ -39,6 +39,13 @@ public static class TacticalImpactRecorder
             ["ImmuneHit"] = "Immune",
         };
 
+    internal static IReadOnlyList<HeroicCombatCueDto>? HeroicCues(IEnumerable<CombatLogEntryDto> entries, params string[] kinds)
+    {
+        var cues = entries.Where(eventLog => kinds.Contains(eventLog.Type, StringComparer.Ordinal))
+            .SelectMany(eventLog => eventLog.TargetIds.Select(id => new HeroicCombatCueDto(eventLog.Type, id))).Distinct().ToArray();
+        return cues.Length == 0 ? null : cues;
+    }
+
     /// <summary>
     /// Compare l'état relevé à l'état courant et produit un impact par cible réellement touchée.
     /// Une cible inchangée n'en produit aucun : un chiffre « 0 » qui s'envole au-dessus d'une

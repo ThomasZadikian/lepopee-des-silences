@@ -42,7 +42,9 @@ public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available
     bool Interposition = false, bool Retreat = false, bool Elan = false, bool DelayedRiposte = false,
     bool RearProtection = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null, bool FirmGuard = false);
+    IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null, bool FirmGuard = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? MobileRanks = null);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record SentinelSealDto(Guid CasterId, IReadOnlyList<string> Ranks, string? SafeRank);
@@ -150,7 +152,10 @@ public sealed record TacticalCombatRuntimeDto(
                 ? combat.CounterGuardDelayedWindows.Select(window =>
                     new DelayedRiposteTargetDto(window.ProtectedId, window.TriggerRound)).ToArray()
                 : null,
-            FirmGuard: combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation));
+            FirmGuard: combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation),
+            MobileRanks: reason is null && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.MobileGuard)
+                && !MinaCombatKit.BlocksRankMovement(porteur)
+                ? Enum.GetValues<SideBattleRank>().Select(SideBattleRanks.WireName).ToArray() : null);
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

@@ -5,18 +5,24 @@ namespace Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 public sealed record HeroTalentNode(string Key, string Name, string Description);
 public sealed record HeroTalentBranch(string Name, IReadOnlyList<HeroTalentNode> Talents);
-public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode? Capstone, HeroTalentNode? Heroic = null)
+public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode? Capstone, HeroTalentNode? Heroic = null, IReadOnlyList<HeroTalentNode>? HeroicContinuation = null)
 {
     public IReadOnlyCollection<string> ValidateSelection(IReadOnlyCollection<string>? requested)
     {
-        if (requested is null || requested.Count > 6 + (Heroic is null ? 0 : 1) || requested.Any(string.IsNullOrWhiteSpace))
+        if (requested is null || requested.Count > 6 + (Heroic is null ? 0 : 1 + (HeroicContinuation?.Count ?? 0)) || requested.Any(string.IsNullOrWhiteSpace))
             throw InvalidSelection();
         var keys = requested.ToHashSet(StringComparer.Ordinal);
         if (keys.Count != requested.Count)
             throw InvalidSelection();
         var hasCapstone = Capstone is { } capstone && keys.Remove(capstone.Key);
         var hasHeroic = Heroic is { } heroic && keys.Remove(heroic.Key);
-        if (hasHeroic && !hasCapstone)
+        var heroicPrefix = new List<string>();
+        foreach (var node in HeroicContinuation ?? [])
+        {
+            if (!keys.Remove(node.Key)) break;
+            heroicPrefix.Add(node.Key);
+        }
+        if ((hasHeroic && !hasCapstone) || (heroicPrefix.Count > 0 && !hasHeroic))
             throw InvalidSelection();
         if (keys.Count == 0 && !hasCapstone)
             return [];
@@ -24,14 +30,14 @@ public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTal
         {
             var prefix = branch.Talents.Take(keys.Count).Select(node => node.Key).ToArray();
             if (keys.SetEquals(prefix) && (!hasCapstone || prefix.Length == branch.Talents.Count))
-                return hasHeroic ? [.. prefix, Capstone!.Key, Heroic!.Key]
+                return hasHeroic ? [.. prefix, Capstone!.Key, Heroic!.Key, .. heroicPrefix]
                     : hasCapstone ? [.. prefix, Capstone!.Key] : prefix;
         }
         throw InvalidSelection();
     }
 
     private static ConflictException InvalidSelection() =>
-        new("Choisis les talents d’une seule branche, dans l’ordre. Le talent final nécessite les cinq talents de la branche. Le talent héroïque nécessite le talent final.");
+        new("Choisis les talents d’une seule branche, dans l’ordre. Le talent final nécessite les cinq talents de la branche. Les talents héroïques se suivent dans l’ordre et nécessitent le talent final.");
 }
 
 public static class HeroTalentTrees
@@ -57,6 +63,11 @@ public static class HeroTalentTrees
             if (key == Porteur.Heroic!.Key)
             {
                 upgrades |= CounterGuardTalents.LastOath;
+                continue;
+            }
+            if (Array.FindIndex(Porteur.HeroicContinuation!.ToArray(), node => node.Key == key) is var heroic && heroic >= 0)
+            {
+                upgrades |= (CounterGuardTalents)(1 << (17 + heroic));
                 continue;
             }
             if (key == Porteur.Capstone!.Key)
@@ -163,5 +174,16 @@ public static class HeroTalentTrees
                 ("Dernier rempart", "Augmente les PV max et les deux défenses de 25 % et réduit les dégâts subis de 20 % pendant 5 tours."))
         ],
         new("porteur.final", "Frénésie", "Pendant 2 tours : +25 % de dégâts infligés, +12,5 % de dégâts subis. Contre-garde annule seulement les coups physiques interceptés et double sa riposte immédiate. La magie interceptée est encaissée normalement. Recharge : 5 tours."),
-        new(Domain.Combats.Tactical.TacticalCombat.LastOathTalentKey, Domain.Combats.Tactical.TacticalCombat.LastOathName, Domain.Combats.Tactical.TacticalCombat.LastOathDescription));
+        new(Domain.Combats.Tactical.TacticalCombat.LastOathTalentKey, Domain.Combats.Tactical.TacticalCombat.LastOathName, Domain.Combats.Tactical.TacticalCombat.LastOathDescription),
+        [
+            new("porteur.heroic.2", "Garde mobile", "Contre-garde permet de rester sur place ou de changer de rang dans la même action, sans choisir d’allié."),
+            new("porteur.heroic.3", "Garde du dernier souffle", "Le premier coup intercepté qui mettrait le Porteur K.-O. le laisse à 1 PV. Une fois par combat."),
+            new("porteur.heroic.4", "Reprise", "Une riposte réussie rend 5 points de garde au Porteur. Une fois par réaction, même avec Double riposte."),
+            new("porteur.heroic.5", "Maîtrise de branche", "Effroi : un K.-O. par Bond enlève Exposé. Rupture : le troisième impact de Rafale retire jusqu’à 5 points de garde supplémentaires. Déni : Dernier rempart bloque le premier déplacement forcé pendant son effet."),
+            new("porteur.heroic.6", "Frénésie maîtrisée", "Le malus de Frénésie passe à +5 % de dégâts subis tant qu’une garde est préparée, coup intercepté compris."),
+            new("porteur.heroic.7", "Second souffle", "Intercepter un coup destiné à un allié sous 25 % de ses PV prolonge Frénésie d’un tour. Une fois par Frénésie."),
+            new("porteur.heroic.8", "Onde de rempart", "Dernier serment repousse d’un rang chaque ennemi touché, sauf s’il est déjà à l’Arrière."),
+            new("porteur.heroic.9", "Serment intact", "Si Dernier serment expire sans avoir intercepté de coup, il donne +10 % d’Élan de garde au lieu de +5 %."),
+            new("porteur.heroic.10", "Le rang ne cède pas", "Si l’entaille de Dernier serment met un ennemi K.-O., chaque autre allié vivant gagne 8 points de garde. Une fois par entaille.")
+        ]);
 }

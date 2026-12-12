@@ -21,7 +21,7 @@ import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFrac
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
-import { castTalentEffect, impactTalentEffects, talentStageDuration, talentStageImpactHold,
+import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuration, talentStageImpactHold,
   talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 export const basicAttackKey = 'action.basic.attack';
@@ -49,6 +49,7 @@ export type LiveCommand = {
   register?: string | null;
   spellKind?: string;
   registerChoices?: string[] | null;
+  formationChoices?: Array<'front' | 'middle' | 'back'>;
   cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
   vitalitySacrifice?: number;
@@ -238,8 +239,13 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   ];
   const guard = combat.counterGuard;
   if (guard?.porteurId === actor.combatant.id) {
+    const formationChoices = guard.mobileRanks?.flatMap(rank => {
+      const parsed = asCombatRank(rank);
+      return parsed ? [parsed] : [];
+    });
     const description = [
       counterGuardDescription,
+      formationChoices?.length && 'Garde mobile : tu peux changer de rang dans la même action.',
       guard.firmGuard && firmGuardDescription,
       actor.combatant.statusEffects?.some(effect => effect.key === frenzyEffectKey) && frenzyCounterGuardDescription,
       guard.interposition && 'Interposition : le Porteur prend le rang de l’allié protégé.',
@@ -250,7 +256,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
     ].filter(Boolean).join(' ');
     commands.push({
       key: 'counter-guard', label: 'Contre-garde', description, spellKind: 'Protection réactive',
-      action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false,
+      action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false, formationChoices,
       disabled: !guard.available || actor.hasActed,
       unavailableReason: guard.unavailableReason ?? undefined,
     });
@@ -393,6 +399,10 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
         : status.kind === 'HealOverTime' ? 'Soin sur la durée' : status.name;
       entry.statuses.set(status.key, label);
     }
+  }
+  for (const cue of event.heroicCues ?? []) {
+    const entry = Object.hasOwn(heroicGlyphs, cue.key) ? heroicGlyphs[cue.key as keyof typeof heroicGlyphs] : undefined;
+    if (entry && cue.key !== 'HeroicMobile') feedbackFor(cue.targetId).statuses.set(cue.key, entry.label);
   }
   for (const redirect of event.allyRedirects ?? []) {
     if (redirect.kind === 'BossShield') feedbackFor(redirect.protectedId).statuses.set('boss-shield', 'Bouclier forcé');
@@ -928,7 +938,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       return;
     }
     if (key === 'flee') return store.flee(id, actor.combatant.id);
-    if (key === 'counter-guard') return store.armCounterGuard(id, actor.combatant.id);
+    if (key === 'counter-guard') {
+      const proposed = asCombatRank(targetIdOrRank);
+      if (proposed && command.formationChoices?.includes(proposed) && proposed !== actor.rank)
+        return store.armCounterGuard(id, actor.combatant.id, proposed);
+      return store.armCounterGuard(id, actor.combatant.id);
+    }
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;

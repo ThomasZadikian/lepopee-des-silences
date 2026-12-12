@@ -24,7 +24,16 @@ public enum CounterGuardTalents
     Flurry = 8192,
     LastBastion = 16384,
     Frenzy = 32768,
-    LastOath = 65536,
+    LastOath = 1 << 16,
+    MobileGuard = 1 << 17,
+    LastBreath = 1 << 18,
+    RallyRiposte = 1 << 19,
+    BranchMastery = 1 << 20,
+    TamedFrenzy = 1 << 21,
+    SecondWind = 1 << 22,
+    BulwarkWave = 1 << 23,
+    KeptOath = 1 << 24,
+    UnyieldingLine = 1 << 25,
 }
 
 public sealed partial class TacticalCombat
@@ -61,7 +70,7 @@ public sealed partial class TacticalCombat
     }
 
     /// <summary>Multiplier for incoming combat damage before Guard, including periodic damage.</summary>
-    public decimal CounterGuardDamageMultiplier(Combatant defender)
+    public decimal CounterGuardDamageMultiplier(Combatant defender, bool intercepting = false)
     {
         if (defender.IsDefeated)
             return 1m;
@@ -70,7 +79,7 @@ public sealed partial class TacticalCombat
         if (defender.HasLastBastion)
             multiplier *= 1m - Combatant.LastBastionDamageReductionPercent / 100m;
         if (HasFrenzy(defender))
-            multiplier *= 1.125m;
+            multiplier *= IsFrenzyTamed(defender, intercepting) ? 1.05m : 1.125m;
         if (CounterGuardPorteur == defender)
         {
             if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan)
@@ -141,12 +150,12 @@ public sealed partial class TacticalCombat
     private static int CounterGuardResolvePercent(Combatant actor) =>
         actor.StatusEffects.FirstOrDefault(effect => effect.Key == CounterGuardResolveEffectKey)?.Magnitude ?? 0;
 
-    private void GrantCounterGuardResolve(Combatant porteur)
+    private void GrantCounterGuardResolve(Combatant porteur, int gained = CounterGuardResolvePerCharge)
     {
         porteur.ReplaceStatusEffect(CombatStatusEffect.Create(
             CounterGuardResolveEffectKey, CounterGuardResolveName, StatusEffectKind.StatModifier,
             StatusClockFor(porteur.Id.Value), durationTicks: 0,
-            magnitude: CounterGuardResolvePercent(porteur) + CounterGuardResolvePerCharge, stat: CombatStat.None,
+            magnitude: CounterGuardResolvePercent(porteur) + gained, stat: CombatStat.None,
             isPermanent: true, sourceCombatantId: porteur.Id.Value, sourceActionName: CounterGuardName,
             sourceCasterName: porteur.DisplayName));
     }
@@ -183,11 +192,13 @@ public sealed partial class TacticalCombat
             combatant.RemoveStatusEffect(CounterGuardElanEffectKey);
     }
 
-    private CounterGuardRankChange? ChangeFormationRank(Combatant combatant, SideBattleRank rank)
+    private CounterGuardRankChange? ChangeFormationRank(Combatant combatant, SideBattleRank rank, bool voluntary = false)
     {
         var id = combatant.Id.Value;
         var origin = PositionOf(id);
         if (rank == origin.Rank || (rank != SideBattleRank.Back && ButlerIsRankLocked(combatant))) return null;
+        if (!voluntary && TryBlockForcedRankChange(combatant))
+            return null;
         _positions[id] = origin with { Rank = rank };
         if (origin.Rank == SideBattleRank.Front && IsTrainingBoss(combatant))
             ResetTrainingBossOpening(combatant);
@@ -220,7 +231,7 @@ public sealed partial class TacticalCombat
             const int size = 5;
             var rank = PorteurBranches.Max(branch => BitOperations.PopCount((uint)(CounterGuardUpgrades & branch)));
             var final = rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy);
-            return new(size, rank, final, final && CounterGuardUpgrades.HasFlag(CounterGuardTalents.LastOath));
+            return new(size, rank, final, final ? HeroicPoints : 0);
         }
     }
 
@@ -244,7 +255,7 @@ public sealed partial class TacticalCombat
             ? null : "Aucun autre allié en vie à protéger.";
     }
 
-    public Combatant ArmCounterGuard(Guid actorId, Guid? protectedId = null)
+    public Combatant ArmCounterGuard(Guid actorId, Guid? protectedId = null, SideBattleRank? destination = null)
     {
         if (CounterGuardUnavailableReason(actorId) is { } reason)
             throw new DomainException(reason);
@@ -253,7 +264,12 @@ public sealed partial class TacticalCombat
             throw new DomainException("Contre-garde protège le groupe et ne cible plus un allié.");
 
         var porteur = CounterGuardPorteur!;
-        MarkActiveCombatantActed();
+        if (destination.HasValue && !CounterGuardUpgrades.HasFlag(CounterGuardTalents.MobileGuard))
+            throw new DomainException("Changer de rang avec Contre-garde requiert Garde mobile.");
+        if (destination is { } rank && rank != RankOf(porteur))
+            MoveActiveCombatantToRank(rank);
+        else
+            MarkActiveCombatantActed();
         CounterGuardProtectorId = actorId;
         return porteur;
     }
@@ -303,7 +319,7 @@ public sealed partial class TacticalCombat
         ClearCounterGuard();
         _counterGuardInterceptionPending = true;
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
-            ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
+            ? ChangeFormationRank(protector, RankOf(intendedTarget), voluntary: true) : null;
         return new(protector, CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation), position,
             DamageCancelled: IsCounterGuardPhysical(skill) && HasFrenzy(protector), Heroic: heroic);
     }

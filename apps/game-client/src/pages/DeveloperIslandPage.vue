@@ -19,6 +19,7 @@ const availability = ref<TraversalAvailability | null>(null);
 const trainingMode = computed(() => availability.value?.developerTrainingEnabled === true);
 const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
 const selectedTalents = ref<DeveloperTrainingSetup['heroTalent']>(null);
+const heroicRank = ref(1);
 const talentTree = ref<InstanceType<typeof PorteurTalentTree> | null>(null);
 const launching = ref(false);
 const editingLocked = computed(() => launching.value || confirmingReset.value);
@@ -51,6 +52,7 @@ function setEnemyKind(enemy: DeveloperTrainingEnemy, kind: WorkshopEnemyKind) {
 const activeOpponents = computed(() => opponents.value.slice(0, enemyCount.value));
 const setup = computed<DeveloperTrainingSetup>(() => ({
   heroTalent: selectedTalents.value,
+  ...(selectedTalents.value?.startsWith('talent-serment-') && heroicRank.value > 1 ? { heroicRank: heroicRank.value } : {}),
   reinforcedParty: reinforcedParty.value,
   enemies: activeOpponents.value.map(enemy => ({
     kind: enemy.kind, level: enemy.level, rarity: enemy.rarity,
@@ -129,7 +131,7 @@ async function resetSandbox() {
               <h2 id="workshop-hero">1. Le Porteur</h2>
               <details class="workshop-talents">
                 <summary>Talents · {{ talentTree?.title ?? 'Contre-garde seule' }}</summary>
-                <PorteurTalentTree ref="talentTree" v-model="selectedTalents" :disabled="editingLocked" />
+                <PorteurTalentTree ref="talentTree" v-model="selectedTalents" v-model:heroic-rank="heroicRank" :disabled="editingLocked" />
               </details>
               <label class="workshop-party">
                 <input v-model="reinforcedParty" type="checkbox" :disabled="editingLocked" />

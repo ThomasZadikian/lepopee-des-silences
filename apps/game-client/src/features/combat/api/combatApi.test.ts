@@ -70,6 +70,14 @@ describe('combatApi', () => {
     );
   });
 
+  it('sends a Mobile Guard rank without any ally target', async () => {
+    vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
+    await combatApi.armCounterGuard('run-1', 'actor-1', 'back');
+    expect(gameEngineApi.post).toHaveBeenCalledWith(
+      '/api/v2/runs/run-1/tactical-combat/counter-guard', { actorId: 'actor-1', destinationRank: 'back' },
+    );
+  });
+
   it('does not confirm a sacrifice implicitly', async () => {
     vi.mocked(gameEngineApi.post).mockResolvedValueOnce({});
 

@@ -108,7 +108,9 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<Guid>? ThreatenedTargetIds = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool SecondOpeningExpired = false)
+    bool SecondOpeningExpired = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<HeroicCombatCueDto>? HeroicCues = null)
 {
     public const string TurnKind = "Turn";
     public const string MoveKind = "Move";
@@ -161,6 +163,8 @@ public sealed record AllyRedirectDto(
     bool IsDamageCancelled = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool IsHeroicCounterGuard = false);
+
+public sealed record HeroicCombatCueDto(string Key, Guid TargetId);
 
 public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
 {

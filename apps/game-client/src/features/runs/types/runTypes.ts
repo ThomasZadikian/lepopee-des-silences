@@ -22,6 +22,7 @@ export interface DeveloperTrainingEnemy {
 }
 export interface DeveloperTrainingSetup {
   heroTalent: Extract<DeveloperTrainingScenario, `talent-${string}`> | null;
+  heroicRank?: number;
   reinforcedParty: boolean;
   enemies: DeveloperTrainingEnemy[];
 }
@@ -252,6 +253,7 @@ export type RunTalentTreeDto = {
   branches: { name: string; talents: RunTalentNodeDto[] }[];
   capstone?: RunTalentNodeDto | null;
   heroic?: RunTalentNodeDto | null;
+  heroicContinuation?: RunTalentNodeDto[] | null;
 };
 
 export type RunCombatStat = {

@@ -398,6 +398,8 @@ public sealed partial class TacticalCombat : ICombatContext
         if (ActiveInterception?.ProtectedId == combatantId)
             ActiveInterception = null;
         var counterGuardExpired = CounterGuardProtectorId == combatantId;
+        var keptOathExpired = counterGuardExpired && CounterGuardUpgrades.HasFlag(CounterGuardTalents.KeptOath)
+            && CounterGuardPorteur is { } oathOwner && HasArmedLastOath(oathOwner);
         if (counterGuardExpired)
             ClearCounterGuard();
         var secondOpeningExpired = CounterGuardPorteur?.Id.Value == combatantId
@@ -470,7 +472,7 @@ public sealed partial class TacticalCombat : ICombatContext
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
             ApplySteadfastGuard(combatant);
         if ((counterGuardExpired || secondOpeningExpired) && !combatant.IsDefeated)
-            GrantCounterGuardResolve(combatant);
+            GrantCounterGuardResolve(combatant, keptOathExpired ? 10 : CounterGuardResolvePerCharge);
 
         var periodicAfter = periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null;
 
@@ -685,7 +687,7 @@ public sealed partial class TacticalCombat : ICombatContext
             throw new DomainException("This combatant already occupies this rank.");
 
         MarkActiveCombatantActed();
-        ChangeFormationRank(combatant, rank);
+        ChangeFormationRank(combatant, rank, voluntary: true);
         ApplySentinelSafeMove(combatant, origin.Rank, rank);
         ConsumeBasicAttackRestriction();
     }

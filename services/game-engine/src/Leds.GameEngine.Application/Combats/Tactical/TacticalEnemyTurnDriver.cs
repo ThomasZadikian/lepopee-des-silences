@@ -201,6 +201,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 : TacticalCombat.IsHallButler(actor) && TacticalBasicAttack.Is(action.Skill) ? "staff"
                 : TacticalActionVisual.ForSkill(action.Skill)) with
             {
+                HeroicCues = Runs.TacticalCombat.TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLastBreath", "HeroicSecondWind"),
                 OptionCooldowns = optionCooldowns,
                 ThreatenedTargetIds = threatened.Length > 0 && sealCue is null ? threatened : null,
                 SentinelSeal = sealCue,

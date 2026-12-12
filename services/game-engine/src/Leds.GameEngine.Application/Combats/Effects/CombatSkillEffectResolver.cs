@@ -90,9 +90,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var payment = ConsumeResources(combat, actor, skill);
         if (payment.IsLethal)
             skill = skill.WithPowerMultiplier(1.5);
-        if (combat is TacticalCombat leapBattle
-            && targets.Any(target => SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, target)))
-            leapBattle.ApplyLeapingStrikeExposure(actor);
+        var leapBattle = combat as TacticalCombat;
+        var isLeap = leapBattle is not null
+            && targets.Any(target => SideBattleTargeting.IsLeapingStrike(leapBattle, actor, skill, target));
+        var masteredLeap = isLeap && skill.Key == TacticalCombat.RankWideLeapSkillKey
+            && leapBattle!.HasHeroicBranchMastery(actor, CounterGuardTalents.RankWideLeap);
+        if (isLeap && !masteredLeap)
+            leapBattle!.ApplyLeapingStrikeExposure(actor);
 
         // Gates AppliesToActor status effects (e.g. a self-buff on hit) and, per-target,
         // which targets actually receive a Damage skill's attached status effects (DoT,
@@ -102,6 +106,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         HashSet<Guid>? hitTargetIds = null;
         List<AllyRedirectDto> allyRedirects = [];
 
+        var heroicLeapTargets = masteredLeap ? targets.Where(unit => !unit.IsDefeated).ToArray() : [];
         switch (ResolveEffectType(skill))
         {
             case "ThomasAnalyst" or "ThomasErudition" or "ThomasLink" or "ThomasAlteration" when combat is TacticalCombat thomasBattle:
@@ -232,6 +237,14 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 [actor]));
         }
 
+        if (masteredLeap)
+        {
+            if (heroicLeapTargets.Any(unit => unit.IsDefeated))
+                logEntries.Add(CreateLog("HeroicLanding", "Bond met un ennemi K.-O. : le Porteur ne devient pas Exposé.", actor, skill, [actor]));
+            else
+                leapBattle!.ApplyLeapingStrikeExposure(actor);
+        }
+
         IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
         List<TacticalCombatEventDto> followUp = watcherEvents;
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
@@ -306,11 +319,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier,
         bool doubleImmediateFollowUp = false)
     {
-        var first = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier);
+        var opened = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier, allowRally: true);
+        var first = opened.Result;
         if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || !porteur.CanPerformRiposte)
             return ([first.Event], first.Log);
 
-        var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", doubleImmediateFollowUp ? .50m : .25m);
+        var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte",
+            doubleImmediateFollowUp ? .50m : .25m, allowRally: !opened.Rallied).Result;
         return ([first.Event, second.Event], [.. first.Log, .. second.Log]);
     }
 
@@ -327,21 +342,46 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 porteur, LastOathRiposte, row)
         };
         ResolveDamage(combat, porteur, LastOathRiposte, row, log, [], allowCounterGuard: false, out _, damageMultiplier: 2m);
+        var struck = (combat.CounterGuardUpgrades & (CounterGuardTalents.RallyRiposte | CounterGuardTalents.BulwarkWave)) != 0
+            ? DamagedEnemies(before, fighters, log, combat, row) : [];
+        var rallied = TryRallyRiposte(combat, porteur, LastOathRiposte, struck.Length > 0, log);
+        if (row.Any(enemy => enemy.IsDefeated) && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.UnyieldingLine))
+        {
+            var protectedAllies = combat.Allies.Where(ally => ally != porteur && !ally.IsDefeated).ToArray();
+            foreach (var ally in protectedAllies) ally.GainGuard(8);
+            if (protectedAllies.Length > 0)
+                log.Add(CreateLog("HeroicUnyielding", "Le rang ne cède pas : +8 garde aux autres alliés.", porteur, LastOathRiposte, protectedAllies));
+        }
         var sweep = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, LastOathRiposte.Key,
             LastOathRiposte.DisplayName, attacker.Id.Value, TacticalImpactRecorder.Diff(before, fighters, log, combat),
             visual: TacticalActionVisual.Riposte) with
         {
             ThreatenedTargetIds = [.. row.Select(enemy => enemy.Id.Value)],
-            Automatic = true
+            Automatic = true,
+            HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise", "HeroicUnyielding")
         };
+        var events = new List<TacticalCombatEventDto> { sweep };
+        if (combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.BulwarkWave))
+        {
+            foreach (var enemy in struck)
+                if (combat.PushHeroicEnemy(enemy) is { } move)
+                {
+                    events.Add(TacticalCombatEventDto.Move(move.CombatantId, enemy.DisplayName, move.Rank, move.Previous)
+                        with { Automatic = true, HeroicCues = [new("HeroicWave", enemy.Id.Value)] });
+                    log.Add(CreateLog("HeroicWave", $"{enemy.DisplayName} est repoussé d’un rang.", porteur, LastOathRiposte, [enemy]));
+                }
+        }
         if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || attacker.IsDefeated || !porteur.CanPerformRiposte)
-            return ([sweep], log);
-        var second = ResolveReaction(combat, porteur, attacker, SecondRiposte, "CounterGuardSecondRiposte", .50m);
-        return ([sweep, second.Event], [.. log, .. second.Log]);
+            return (events, log);
+        var second = ResolveReaction(combat, porteur, attacker, SecondRiposte, "CounterGuardSecondRiposte", .50m,
+            allowRally: !rallied).Result;
+        events.Add(second.Event);
+        log.AddRange(second.Log);
+        return (events, log);
     }
 
-    private (TacticalCombatEventDto Event, IReadOnlyList<CombatLogEntryDto> Log) ResolveReaction(
-        TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier)
+    private ((TacticalCombatEventDto Event, IReadOnlyList<CombatLogEntryDto> Log) Result, bool Rallied) ResolveReaction(
+        TacticalCombat combat, Combatant porteur, Combatant enemy, CombatantSkill skill, string logKind, decimal multiplier, bool allowRally)
     {
         var fighters = combat.Allies.Concat(combat.Enemies).ToArray();
         var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: combat);
@@ -353,8 +393,31 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             combat.GrantCollectiveRearProtection();
         // Reactions bypass reach, spend no turn, and cannot start another Counter-guard.
         ResolveDamage(combat, porteur, skill, [enemy], log, [], allowCounterGuard: false, out _, damageMultiplier: multiplier);
-        return (TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, skill.Key, skill.DisplayName,
-            enemy.Id.Value, TacticalImpactRecorder.Diff(before, fighters, log, combat), visual: TacticalActionVisual.Riposte), log);
+        var rallied = allowRally && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RallyRiposte)
+            && TryRallyRiposte(combat, porteur, skill,
+            DamagedEnemies(before, fighters, log, combat, [enemy]).Length > 0, log);
+        var evt = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, skill.Key, skill.DisplayName,
+            enemy.Id.Value, TacticalImpactRecorder.Diff(before, fighters, log, combat), visual: TacticalActionVisual.Riposte)
+            with { HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise") };
+        return ((evt, log), rallied);
+    }
+
+    private static Combatant[] DamagedEnemies(IReadOnlyList<TacticalImpactRecorder.Snapshot> before,
+        IReadOnlyCollection<Combatant> fighters, IReadOnlyList<CombatLogEntryDto> log,
+        TacticalCombat combat, IReadOnlyCollection<Combatant> targets)
+    {
+        var damaged = TacticalImpactRecorder.Diff(before, fighters, log, combat)
+            .Where(hit => hit.VitalityDelta > 0 || hit.GuardAbsorbed > 0).Select(hit => hit.CombatantId).ToHashSet();
+        return targets.Where(enemy => damaged.Contains(enemy.Id.Value)).ToArray();
+    }
+
+    private static bool TryRallyRiposte(TacticalCombat combat, Combatant porteur, CombatantSkill skill, bool dealtDamage, List<CombatLogEntryDto> log)
+    {
+        if (!dealtDamage || porteur.IsDefeated || !combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RallyRiposte))
+            return false;
+        porteur.GainGuard(5);
+        log.Add(CreateLog("HeroicReprise", "Reprise : +5 garde au Porteur.", porteur, skill, [porteur]));
+        return true;
     }
 
     private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
@@ -769,7 +832,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         decimal damageMultiplier = 1m,
         List<Guid>? secondOpeningCandidates = null,
         int strikeIndex = 0,
-        List<TacticalCombatEventDto>? talentEvents = null)
+        List<TacticalCombatEventDto>? talentEvents = null, bool heroicFlurryFinisher = false)
     {
         riposte = null;
         int? counterGuardRedirectIndex = null;
@@ -851,6 +914,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                         ? $"{porteur.DisplayName} annule le coup destiné à {target.DisplayName} grâce à Frénésie."
                         : $"{porteur.DisplayName} encaisse le coup à la place de {target.DisplayName}.",
                     porteur, skill, [target, porteur]));
+                if (counterGuard.TryExtendFrenzyFromInterception(porteur, target))
+                    logEntries.Add(CreateLog("HeroicSecondWind", "Second souffle : Frénésie gagne un tour.", porteur, skill, [porteur]));
                 target = porteur;
                 damageCancelled = reaction.DamageCancelled;
                 riposte = reaction;
@@ -922,7 +987,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var multiplier = basicAttack && battle is not null
                 ? BasicAttackProtectionMultiplier(battle, actor, target, skill, focused, sharingProtector is not null, bossRedirect)
                 : (focused ? .90m : damageMultiplier)
-                * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
+                * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target, riposte?.Protector == target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
                 * TacticalCombat.FlurryOutgoingDamageMultiplier(actor)
@@ -1067,7 +1132,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             }
             var targetCanBrace = battle?.IsEligibleForSteadfastGuard(target) == true;
             ApplyPlateauGuardChip(battle, actor, target, skill);
-            target.ApplyDamage(outcome.FinalAmount);
+            var amount = outcome.FinalAmount;
+            if (riposte?.Protector == target && battle?.TrySaveHeroicLastBreath(target, amount) == true)
+            {
+                amount = target.Guard + target.CurrentVitality - 1;
+                logEntries.Add(CreateLog("HeroicLastBreath", $"{target.DisplayName} est sauvé à 1 PV.", target, skill, [target]));
+            }
+            if (amount > 0) target.ApplyDamage(amount);
+            if (heroicFlurryFinisher && !target.IsDefeated && Math.Min(target.Guard, 5) is > 0 and var chipped)
+            {
+                target.ApplyDamage(chipped);
+                logEntries.Add(CreateLog("HeroicFlurry", $"Maîtrise de Rafale : {chipped} garde supplémentaire retirée.", actor, skill, [target]));
+            }
 
             var absorbed = guardBefore - target.Guard;
             var vitalityDamage = vitalityBefore - target.CurrentVitality;

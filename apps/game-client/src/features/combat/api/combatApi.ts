@@ -31,9 +31,9 @@ export const combatApi = {
     );
   },
 
-  armCounterGuard(runId: string, actorId: string) {
-    return gameEngineApi.post<TacticalCombatResponse, { actorId: string }>(
-      `/api/v2/runs/${runId}/tactical-combat/counter-guard`, { actorId },
+  armCounterGuard(runId: string, actorId: string, destinationRank?: string) {
+    return gameEngineApi.post<TacticalCombatResponse, { actorId: string; destinationRank?: string }>(
+      `/api/v2/runs/${runId}/tactical-combat/counter-guard`, { actorId, ...(destinationRank && { destinationRank }) },
     );
   },
 

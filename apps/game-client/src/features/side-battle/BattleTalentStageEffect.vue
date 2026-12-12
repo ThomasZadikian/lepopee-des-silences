@@ -2,13 +2,14 @@
 import { computed, useId } from 'vue';
 import type { BattleAnchors } from './formation';
 import { spellAnimationMs } from './poses';
-import { talentStageDuration, type TalentStageCue } from './talentStageEffects';
+import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
 
 const props = defineProps<{
   cue: TalentStageCue;
   point: BattleAnchors[string];
   animated: boolean;
   row?: BattleAnchors[string][];
+  trailFrom?: BattleAnchors[string];
 }>();
 const gradientId = useId();
 const style = computed(() => ({
@@ -147,6 +148,17 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
       </svg>
     </template>
 
+    <template v-else-if="cue.kind === 'heroic-accent'">
+      <svg v-if="trailFrom" class="room-geometry heroic-trail" viewBox="0 0 1000 600" preserveAspectRatio="none"
+        :style="{ '--heroic-color': heroicGlyphs[cue.variant].color }">
+        <path pathLength="100" :d="`M${trailFrom.groundX * 10} ${trailFrom.feet * 6} Q${(trailFrom.groundX + point.groundX) * 5} ${(trailFrom.feet + point.feet) * 3 - 25} ${point.groundX * 10} ${point.feet * 6}`" />
+      </svg>
+      <svg class="heroic-glyph" :data-heroic-glyph="cue.variant"
+        viewBox="-42 -34 84 68" :style="{ '--heroic-color': heroicGlyphs[cue.variant].color }">
+        <path :d="heroicGlyphs[cue.variant].path" />
+      </svg>
+    </template>
+
     <svg v-else-if="cue.kind === 'glyph'" class="minor-glyph" viewBox="-28 -28 56 56">
       <path :d="glyphs[cue.variant]" />
     </svg>
@@ -162,6 +174,19 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 
 <style scoped>
 .talent-stage-fx { position:absolute; inset:0; z-index:8; pointer-events:none; }
+ .heroic-trail path { fill:none; stroke:var(--heroic-color); stroke-width:2.5;
+  filter:drop-shadow(0 0 4px var(--heroic-color)); }
+.animated .heroic-trail path { stroke-dasharray:100; animation:heroic-trail var(--fx-duration) ease-out both; }
+@keyframes heroic-trail { 0% { opacity:0; stroke-dashoffset:100; } 45%,70% { opacity:.9; stroke-dashoffset:0; }
+  100% { opacity:0; stroke-dashoffset:0; } }
+.heroic-glyph { color:var(--heroic-color); position:absolute; width:clamp(50px,8%,110px); left:var(--fx-x);
+  top:var(--fx-center); transform:translate(-50%,-50%); overflow:visible; stroke:currentColor; stroke-width:2;
+  fill:none; stroke-linejoin:round; stroke-linecap:round; filter:drop-shadow(0 0 4px currentColor); opacity:.92; }
+.animated .heroic-glyph { animation:heroic-sigil var(--fx-duration) ease-out both; }
+.heroic-glyph[data-heroic-glyph='HeroicMobile'], .heroic-glyph[data-heroic-glyph='HeroicAnchor'],
+.heroic-glyph[data-heroic-glyph='HeroicWave'] { top:var(--fx-feet); }
+@keyframes heroic-sigil { 0% { opacity:0; transform:translate(-50%,-50%) scale(.65); } 25%,62% { opacity:1; }
+  100% { opacity:0; transform:translate(-50%,-55%) scale(1.19); } }
 .oath-vignette { position:absolute; inset:0; background:radial-gradient(ellipse at 60% 55%, #190e1622 10%, #130b16a3 67%, #0c0811db 100%); opacity:.65; }
 .oath-blade { stroke:#ffe9a7; stroke-width:1.9; filter:drop-shadow(0 0 5px #ff8e4e); }
 .oath-trail { fill:none; stroke:#d9593d; stroke-width:2.5; opacity:.8; }

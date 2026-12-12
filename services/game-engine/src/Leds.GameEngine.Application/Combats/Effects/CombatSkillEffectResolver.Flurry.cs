@@ -25,7 +25,9 @@ public sealed partial class CombatSkillEffectResolver
         {
             var hitLog = new List<CombatLogEntryDto>();
             ResolveDamage(combat, actor, skill, [target], hitLog, [], allowCounterGuard: false, out _,
-                damageMultiplier: TacticalCombat.FlurryDamageFraction, strikeIndex: hit);
+                damageMultiplier: TacticalCombat.FlurryDamageFraction, strikeIndex: hit,
+                heroicFlurryFinisher: hit == TacticalCombat.FlurryHitCount
+                    && combat.HasHeroicBranchMastery(actor, CounterGuardTalents.Flurry));
 
             var finalHit = hit == TacticalCombat.FlurryHitCount || target.IsDefeated || actor.IsDefeated;
             if (finalHit && payment.IsLethal && !actor.IsDefeated)
@@ -43,7 +45,8 @@ public sealed partial class CombatSkillEffectResolver
 
             var impacts = TacticalImpactRecorder.Diff(before, fighters, hitLog, combat);
             events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, skill.Key, skill.DisplayName,
-                target.Id.Value, impacts, visual: TacticalActionVisual.ForSkill(skill)));
+                target.Id.Value, impacts, visual: TacticalActionVisual.ForSkill(skill)) with
+                { HeroicCues = TacticalImpactRecorder.HeroicCues(hitLog, "HeroicFlurry") });
             log.AddRange(hitLog);
             if (!finalHit)
                 before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: combat);
@@ -85,6 +88,10 @@ public sealed partial class CombatSkillEffectResolver
             }
             var absorbed = Math.Min(guard, amount);
             guard -= absorbed;
+            if (hit == TacticalCombat.FlurryHitCount - 1 && amount > 0
+                && outcome.Effectiveness != DamageEffectiveness.Immune
+                && combat.HasHeroicBranchMastery(actor, CounterGuardTalents.Flurry))
+                guard = Math.Max(0, guard - 5);
             health = Math.Max(0, health - (amount - absorbed));
         }
 

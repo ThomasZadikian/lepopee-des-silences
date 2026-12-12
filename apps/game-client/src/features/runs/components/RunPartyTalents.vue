@@ -25,6 +25,8 @@ const disabled = computed(() => runStore.isLoading || ended.value);
 
 const capstoneReady = computed(() => tree.value?.branches.some(branch =>
   branch.talents.length > 0 && branch.talents.every(talent => selected.value.has(talent.key))) ?? false);
+const heroicPath = computed(() => tree.value?.heroic
+  ? [tree.value.heroic, ...(tree.value.heroicContinuation ?? [])] : []);
 const openDetail = ref<string | null>(null);
 const namespace = useId();
 const alert = ref<string | null>(null);
@@ -59,17 +61,18 @@ function toggleCapstone() {
   const capstone = tree.value?.capstone;
   if (!capstone || !capstoneReady.value) return;
   setSelection(selected.value.has(capstone.key)
-    ? selection.value.filter(key => key !== capstone.key && key !== tree.value?.heroic?.key)
+    ? selection.value.filter(key => key !== capstone.key && !heroicPath.value.some(node => node.key === key))
     : [...selection.value, capstone.key]);
 }
 
-function toggleHeroic() {
-  const skill = tree.value?.heroic;
+function heroicReady(rank: number) {
   const capstone = tree.value?.capstone;
-  if (!skill || !capstone || !selected.value.has(capstone.key)) return;
-  setSelection(selected.value.has(skill.key)
-    ? selection.value.filter(key => key !== skill.key)
-    : [...selection.value, skill.key]);
+  return !!capstone && selected.value.has(capstone.key) && (rank === 0 || selected.value.has(heroicPath.value[rank - 1]!.key));
+}
+function toggleHeroic(node: RunTalentNodeDto, rank: number) {
+  if (!heroicReady(rank)) return;
+  const regular = selection.value.filter(key => !heroicPath.value.some(talent => talent.key === key));
+  setSelection([...regular, ...heroicPath.value.slice(0, selected.value.has(node.key) ? rank : rank + 1).map(talent => talent.key)]);
 }
 
 function restore() {
@@ -171,19 +174,19 @@ async function save() {
               {{ tree.capstone.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
             </p>
           </div>
-          <div v-if="tree.heroic && tree.capstone" class="atlas-card atlas-final atlas-heroic"
-            :class="{ 'atlas-card--selected': selected.has(tree.heroic.key) }">
-            <button type="button" class="atlas-select" :data-run-talent="tree.heroic.key"
-              :disabled="disabled || !selected.has(tree.capstone.key)" :aria-pressed="selected.has(tree.heroic.key)" @click="toggleHeroic">
-              <span class="atlas-kicker">Héroïque · Niveau 8</span>
-              <strong>{{ tree.heroic.name }}</strong>
-              <span v-if="!selected.has(tree.capstone.key)" class="atlas-required">Requiert {{ tree.capstone.name }}.</span>
+          <div v-for="(node, rank) in heroicPath" :key="node.key" class="atlas-card atlas-final atlas-heroic"
+            :class="{ 'atlas-card--selected': selected.has(node.key) }">
+            <button type="button" class="atlas-select" :data-run-talent="node.key"
+              :disabled="disabled || !heroicReady(rank)" :aria-pressed="selected.has(node.key)" @click="toggleHeroic(node, rank)">
+              <span class="atlas-kicker">Héroïque · Niveau {{ 8 + rank }}</span>
+              <strong>{{ node.name }}</strong>
+              <span v-if="!heroicReady(rank)" class="atlas-required">Requiert {{ rank === 0 ? tree.capstone?.name : heroicPath[rank - 1]?.name }}.</span>
             </button>
-            <button type="button" class="atlas-help" :aria-label="`Description : ${tree.heroic.name}`"
-              :data-run-talent-help="tree.heroic.key" :aria-controls="detailId(tree.heroic.key)"
-              :aria-expanded="openDetail === tree.heroic.key" @click="toggleDetail(tree.heroic.key)">?</button>
-            <p v-show="openDetail === tree.heroic.key" :id="detailId(tree.heroic.key)" class="atlas-description">
-              {{ tree.heroic.description }}
+            <button type="button" class="atlas-help" :aria-label="`Description : ${node.name}`"
+              :data-run-talent-help="node.key" :aria-controls="detailId(node.key)"
+              :aria-expanded="openDetail === node.key" @click="toggleDetail(node.key)">?</button>
+            <p v-show="openDetail === node.key" :id="detailId(node.key)" class="atlas-description">
+              {{ node.description }}
             </p>
           </div>
         </div>

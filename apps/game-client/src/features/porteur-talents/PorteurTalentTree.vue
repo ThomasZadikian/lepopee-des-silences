@@ -7,6 +7,9 @@ import { counterGuardDescription, firmGuardDescription, lastOathDescription, sec
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}`>;
 const model = defineModel<TalentPreset | null>({ required: true });
 defineProps<{ disabled: boolean }>();
+const heroicRank = defineModel<number>('heroicRank', { default: 1 });
+const heroicNames = ['Garde mobile', 'Garde du dernier souffle', 'Reprise', 'Maîtrise de branche',
+  'Frénésie maîtrisée', 'Second souffle', 'Onde de rempart', 'Serment intact', 'Le rang ne cède pas'];
 
 const firstRow = [
   { id: 'talent-interposition', name: 'Interposition', tone: 'amber', register: 'effroi', hint: 'Rejoindre le rang',
@@ -94,7 +97,7 @@ const capstoneTrial = computed(() =>
   heroicTrial.value || (!!completedBranch.value && model.value === frenzyPresets[completedBranch.value.id]));
 const selected = computed(() => completedBranch.value ?? rows.flat().find(talent => talent.id === model.value));
 const title = computed(() => capstoneTrial.value && completedBranch.value
-  ? `${completedBranch.value.name} + Frénésie${heroicTrial.value ? ' + Dernier serment' : ''}`
+  ? `${completedBranch.value.name} + Frénésie${heroicTrial.value ? ' + Dernier serment (niveau ' + (7 + heroicRank.value) + ')' : ''}`
   : selected.value?.name ?? 'Contre-garde seule');
 defineExpose({ title });
 
@@ -213,6 +216,12 @@ async function toggleDetail(id: DetailId) {
           <button type="button" class="node-help" aria-label="Description : Dernier serment" data-talent-help="heroic"
             :aria-controls="detailId('heroic')" :aria-expanded="openDetail === 'heroic'" @click="toggleDetail('heroic')">?</button>
           <p v-show="openDetail === 'heroic'" :id="detailId('heroic')" class="node-detail">{{ lastOathDescription }}</p>
+          <label v-if="heroicTrial" class="heroic-rank-select">Niveau héroïque d’essai
+            <select v-model.number="heroicRank" :disabled="disabled">
+              <option :value="1">8 · Dernier serment</option>
+              <option v-for="(name, index) in heroicNames" :key="name" :value="index + 2">{{ index + 9 }} · {{ name }}</option>
+            </select>
+          </label>
         </div>
       </div>
     </div>
@@ -221,7 +230,7 @@ async function toggleDetail(id: DetailId) {
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="heroicTrial">Cet essai ajoute Dernier serment à la branche choisie et fait passer le Porteur au niveau 8.</p>
+        <p v-if="heroicTrial">Cet essai ajoute Dernier serment à la branche choisie et fait passer le Porteur au niveau {{ 7 + heroicRank }}.</p>
         <p v-else-if="capstoneTrial">Cet essai active Contre-garde, les cinq talents de la branche choisie et Frénésie.</p>
         <p v-else-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>
@@ -261,6 +270,8 @@ async function toggleDetail(id: DetailId) {
 .tone-mint { --branch: #a7e5cd; }
 .tone-violet { --branch: #e0c3f5; }
 .tone-scarlet { --branch: #ffb99f; }
+.heroic-rank-select { display:grid; gap:.3rem; padding:.2rem .8rem .8rem; color:#f4d197; }
+.heroic-rank-select select { background:#241e1b; border:1px solid #806950; color:#fff1d5; padding:.35rem; }
 .heroic-node { display:grid; justify-items:center; padding-top:1.75rem; background:linear-gradient(#ce9d5a77,#ce9d5a77) center top / 1px 1.75rem no-repeat; }
 .capstone { position: relative; display: grid; justify-items: center; padding-top: 37px; }
 .capstone-card { inline-size: min(390px, calc(100% - 14px)); }

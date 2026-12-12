@@ -86,13 +86,27 @@ Les trois talents de la cinquième ligne donnent chacun une **technique sous Sor
 
 Les délais de recharge de Rafale et Frénésie bloquent les activations suivantes du Porteur, pas les tours des autres combattants. Les techniques conférées par les talents ne peuvent pas être empruntées par la copie de sorts ni reproduites par le Miroir.
 
-## Héroïque : Dernier serment
+## Héroïque : Dernier serment et sa progression
 
-Dans **Carnet → Équipe → Talents** ou dans l’atelier, choisir une branche complète, puis **Frénésie**, puis **Dernier serment**. Retirer Frénésie ou changer de branche retire aussi la sélection héroïque. Ce premier point porte le Porteur au **niveau 8** ; il n’ajoute pas de bonus chiffré aux **+60 %** des six points standard. Les rangs héroïques suivants ne sont pas définis.
+Dans **Carnet → Équipe → Talents** ou dans l’atelier, choisir une branche complète, puis **Frénésie**, puis **Dernier serment**. Retirer Frénésie ou changer de branche retire aussi la sélection héroïque. Le premier point porte le Porteur au **niveau 8**. Chaque point héroïque suivant ajoute un niveau, jusqu’au **niveau 17**. Les dix rangs gardent les **+60 %** des six points standard : ils donnent des effets, pas de bonus général de caractéristiques. Ils se prennent dans l’ordre ; retirer un rang retire les rangs après lui. Dans l’atelier, le niveau de 8 à 17 se choisit une fois Dernier serment activé.
 
 **Dernier serment** figure dans les Sorts. Il dépense une action sans choix de cible et demande que **Frénésie soit déjà active**. La préparation dure jusqu’au début du prochain tour du Porteur. Elle attend le premier coup physique direct, monocible, réussi contre un autre allié vivant. Le Porteur détourne et annule ce coup. S’il peut agir, il frappe tous les ennemis vivants du rang de l’attaquant, même si le coup initial venait de loin. La riposte suit la puissance doublée de la riposte de Frénésie et conserve les jets et protections habituels. **Double riposte**, lorsqu’elle est équipée, ajoute sa frappe de suivi habituelle sur l’attaquant, pas une deuxième entaille de rang.
 
 Tous les impacts directs réussis de cette unique entaille bénéficient du même Élan de garde. Les charges ne sont dépensées qu’une fois, si au moins un impact inflige des dégâts, même absorbés par la garde. Une magie, une zone, un raté et un dégât sur la durée ne consomment pas la préparation. La préparation utilise les règles habituelles d’expiration de Contre-garde. Le journal sépare le coup annulé et la riposte ; une vignette assombrit la scène et une entaille dorée traverse le rang visé. Sans animations, l’effet n’est pas animé.
+
+| Niveau | Talent héroïque | Règle et signal |
+| --- | --- | --- |
+| 9 | Garde mobile | Contre-garde propose de rester ou d’aller vers un autre rang, sans désigner d’allié. Le déplacement et la préparation prennent ensemble une action. Immobilisé : Contre-garde reste disponible sur place. Une traînée indique le changement de rang. |
+| 10 | Garde du dernier souffle | Le premier coup intercepté qui mettrait le Porteur K.-O. le laisse à 1 PV. Ne s’applique pas à un coup reçu directement, au partage ou aux dégâts périodiques. Une fois par combat, y compris après reprise. Bouclier fendu et mention « Sauvé à 1 PV ». |
+| 11 | Reprise | Une riposte qui inflige des dégâts, même absorbés par la garde, rend 5 garde au Porteur. Une fois par réaction, y compris Double riposte et Dernier serment. Éclat de retour sur le Porteur. |
+| 12 | Maîtrise de branche | Effroi : si Bond met une cible K.-O., il ne rend pas Exposé. Rupture : le troisième impact de Rafale retire jusqu’à 5 points de garde restants, sans dégâts supplémentaires aux PV. Déni : Dernier rempart bloque le premier déplacement forcé, sans bloquer les mouvements choisis. Le renouveler pendant le même effet ne restaure pas l’ancrage. |
+| 13 | Frénésie maîtrisée | Le malus de Frénésie passe de +12,5 % à +5 % tant que Contre-garde ou Dernier serment est préparé, y compris pour le coup qui consomme la protection. Les attaques de base gardent leur règle distincte. Un halo bordé d’or signale l’état. |
+| 14 | Second souffle | Si le Porteur intercepte le coup destiné à un autre allié sous 25 % de ses PV max, Frénésie active dure un tour du Porteur de plus. Une fois par Frénésie. Le compteur se met à jour ; un anneau marque le gain. |
+| 15 | Onde de rempart | Les ennemis vivants qui ont subi des dégâts de l’entaille, garde comprise, reculent d’un rang après l’impact. Ceux déjà à l’Arrière ne bougent pas. L’onde au sol suit le déplacement. |
+| 16 | Serment intact | Dernier serment qui expire sans avoir intercepté de coup donne +10 % d’Élan au lieu de +5 %. Une Contre-garde ordinaire qui expire reste à +5 %. |
+| 17 | Le rang ne cède pas | Un K.-O. causé par l’entaille donne 8 garde à chacun des autres alliés vivants. Un seul gain par entaille, même si plusieurs ennemis tombent. Un retour de lumière relie le rang aux alliés. |
+
+Aucun de ces neuf rangs n’ajoute d’action. Les quatre techniques de talent restent Contre-garde, la technique de branche, Frénésie et Dernier serment, distinctes d’Attaque et de Garde. Le journal et les repères statiques restent disponibles en mode sans animation.
 
 ## Lecture des dégâts
 

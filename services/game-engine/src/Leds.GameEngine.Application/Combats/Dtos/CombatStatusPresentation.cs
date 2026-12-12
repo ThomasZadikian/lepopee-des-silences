@@ -31,6 +31,7 @@ internal sealed record CombatStatusPresentation(
             TacticalCombat.FlurryEffectKey => new(
                 [Percent("Vitesse de base", value), Percent("Dégâts infligés par les techniques", value)],
                 "L’Attaque de base n’est pas renforcée.", buff),
+            TacticalCombat.HeroicAnchorEffect => new(Detail: "Dernier rempart a déjà bloqué son premier déplacement forcé.", Polarity: buff),
             TacticalCombat.LastOathArmedEffectKey => new(Detail: TacticalCombat.LastOathDescription, Polarity: buff),
             TacticalCombat.CounterGuardResolveEffectKey => new(
                 [Percent("Dégâts du prochain impact direct réussi", value)],

@@ -134,7 +134,7 @@ const verdict = computed(() => {
   return null;
 });
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
-const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.needsTarget)));
+const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.formationChoices?.length || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
 const basicActionKeys = ['action.basic.attack', 'skill:action.basic.guard', 'skill:skill.basic.strike', 'skill:skill.basic.guard'];
 const isBasicAction = (command: LiveCommand) => basicActionKeys.includes(command.key);
@@ -287,11 +287,18 @@ const standProud = computed(() => {
   if (!source || !target) return;
   return { source, target, variant: cue.standProud, duration: motionCueDuration(cue) };
 });
+const tamedFrenzy = (fighter: Fighter) => fighter.side === 'ally' && (fighter.level ?? 0) >= 13
+  && fighter.counterGuardPrimed && fighter.otherEffects?.some(effect => effect.key === frenzyEffectKey);
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  return point ? [{ cue, point, row }] : [];
+  const trailFrom = cue.kind === 'heroic-accent'
+    ? cue.sourceId ? fallback.value[cue.sourceId]
+      : cue.previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
+        ? { ...unit, rank: cue.previousRank! } : unit), aspect.value)[cue.anchorId] : undefined
+    : undefined;
+  return point ? [{ cue, point, row, trailFrom }] : [];
 }));
 const quakeTiming = computed(() => {
   const cue = livePose.value;
@@ -615,10 +622,10 @@ function browseActions(page: ActionPage) {
 }
 function chooseLive(command: LiveCommand) {
   if (command.disabled || live.busy.value || choiceOpen.value || commandPage(command) !== actionPage.value) return;
-  if (command.key === 'move' || command.needsTarget) {
+  if (command.key === 'move' || command.formationChoices?.length || command.needsTarget) {
     liveKey.value = command.key;
     hovered.value = null;
-    if (command.action === 'move') void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
+    if (command.action === 'move' || command.formationChoices?.length) void nextTick(() => targetBar.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus());
     else if (command.registerChoices?.length) void nextTick(() => targetBar.value?.querySelector('select')?.focus());
     else focusStageTarget();
   } else void liveAct(command);
@@ -861,6 +868,8 @@ onBeforeUnmount(() => {
         <line v-for="lead in frameLeaders" :key="lead.id" :x1="lead.x" :y1="lead.y" :x2="lead.to.x" :y2="lead.to.y" />
       </svg>
       <template v-for="fighter in sceneFighters" :key="fighter.id">
+        <span v-if="fighter.hp > 0 && points[fighter.id] && tamedFrenzy(fighter)" class="tamed-frenzy-aura"
+          :style="targetStyle(fighter.id)" aria-hidden="true" />
         <span v-if="fighter.hp > 0 && points[fighter.id] && danger(fighter)?.code === 'chromatic'"
           class="chromatic-aura" :data-chromatic-aura="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true" />
         <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
@@ -891,6 +900,8 @@ onBeforeUnmount(() => {
         <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: enemyThreats?.targetIds.includes(fighter.id), unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="frameStyle(fighter)">
+          <span v-if="tamedFrenzy(fighter)" class="tamed-frenzy"
+            title="Frénésie maîtrisée : +5 % de dégâts subis tant que la garde est préparée">Frénésie maîtrisée</span>
           <span v-if="(hovered === fighter.id || bondRankTargets.has(fighter.id)) && (targetPreviews.has(fighter.id) || allyTargetLabel(fighter.id))" class="target-glance"
             :data-effectiveness="targetPreviews.get(fighter.id)?.effectiveness" aria-hidden="true">
             {{ targetPreviews.get(fighter.id)?.label ?? allyTargetLabel(fighter.id) }}
@@ -1107,7 +1118,15 @@ onBeforeUnmount(() => {
           <span v-if="chosenRegister" aria-hidden="true">{{ chosenRegister.glyph }}</span>
           {{ liveKey === 'move' ? 'Rang' : selectedLive.label }}
         </h3>
-        <div v-if="liveKey === 'move'" class="targets rank-menu" aria-label="Choisir un rang">
+        <div v-if="selectedLive.formationChoices?.length" class="targets rank-menu" aria-label="Rang de Contre-garde">
+          <small>Garde mobile · une seule action</small>
+          <button v-for="rank in selectedLive.formationChoices" :key="rank" type="button" :disabled="live.busy.value"
+            :data-primary="actor.rank === rank ? '' : undefined" @click="liveAct(selectedLive, rank)">
+            {{ actor.rank === rank ? 'Rester · ' + rankLabels[rank] : rankLabels[rank] }}
+          </button>
+          <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
+        </div>
+        <div v-else-if="liveKey === 'move'" class="targets rank-menu" aria-label="Choisir un rang">
           <small>Déplacement · utilise l’action du tour</small>
           <button v-for="rank in combatRanks" :key="rank" type="button" :disabled="actor.rank === rank || live.busy.value"
             :data-primary="rank === combatRanks.find(candidate => candidate !== actor?.rank) ? '' : undefined"
@@ -1149,6 +1168,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.tamed-frenzy-aura { position:absolute; pointer-events:none; z-index:5; border-radius:46%;
+  background:radial-gradient(ellipse at center, transparent 56%, #f163384d 68%, #ffc47480 73%, transparent 76%); }
+.tamed-frenzy { display:block; font-size:.65rem; line-height:1.15; padding:.16rem .25rem;
+  color:#ffe4a3; border:1px solid #e8ad66; border-radius:.3rem; background:#58292d; box-shadow:0 0 6px #f4a4566c; }
 .register-choice { display:grid; gap:4px; padding:4px 6px; color:#d5eee9; font-size:12px; }
 .register-choice select { max-width:100%; color:#f0fffa; background:#0a2335; padding:5px; border:1px solid #6faeaa; border-radius:4px; }
 .side-battle:not([open]) { display:none }

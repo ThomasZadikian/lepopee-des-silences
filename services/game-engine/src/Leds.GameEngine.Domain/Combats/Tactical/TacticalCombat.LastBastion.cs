@@ -18,6 +18,8 @@ public sealed partial class TacticalCombat
             || !CounterGuardUpgrades.HasFlag(CounterGuardTalents.LastBastion))
             throw new DomainException("Seul le Porteur doté du talent Dernier rempart peut l’utiliser.");
 
+        if (!actor.HasLastBastion)
+            _usedOnceSkillKeys.Remove(EquipmentTriggerKey(actor.Id.Value, HeroicBastionAnchorUse));
         actor.ApplyLastBastionStatus(CombatStatusEffect.Create(
             Combatant.LastBastionStatusKey, LastBastionName, StatusEffectKind.StatModifier,
             StatusClockFor(actor.Id.Value), 5 * CombatTime.TicksPerTurn + 1,
