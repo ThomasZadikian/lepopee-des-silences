@@ -257,7 +257,7 @@ public sealed class UseTacticalSkillCommandHandler
         logEntries.AddRange(following.LogEntries);
         events.AddRange(following.Events);
 
-        CombatDamageRecorder.Record(combat, events, _clock.UtcNow.UtcDateTime);
+        CombatDamageRecorder.Record(combat, events);
         var rewardOffer = await SettleAsync(run, combat, cancellationToken);
 
         await _runRepository.UpdateAsync(run, cancellationToken);

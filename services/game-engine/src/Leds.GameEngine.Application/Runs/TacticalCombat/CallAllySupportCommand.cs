@@ -51,7 +51,7 @@ public sealed class CallAllySupportCommandHandler(
             actor.Id.Value, null, [target.Id.Value, protector.Id.Value]);
         var following = SideBattleTurn.Apply(combat, enemies);
 
-        CombatDamageRecorder.Record(combat, following.Events, clock.UtcNow.UtcDateTime);
+        CombatDamageRecorder.Record(combat, following.Events);
         if (combat.Protagonist is { } protagonist)
             run.SyncProtagonistCombatResources(protagonist);
 

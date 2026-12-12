@@ -7,9 +7,8 @@ namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 /// <summary>Records committed impact amounts once, before persisting a command or a new encounter.</summary>
 public static class CombatDamageRecorder
 {
-    public static void Record(TacticalFight combat, IReadOnlyList<TacticalCombatEventDto> events, DateTime utc)
+    public static void Record(TacticalFight combat, IReadOnlyList<TacticalCombatEventDto> events)
     {
-        combat.DamageMeter.Advance(utc);
         if (events.Count == 0) return;
         var roster = combat.Allies.Concat(combat.Enemies).ToDictionary(unit => unit.Id.Value);
 

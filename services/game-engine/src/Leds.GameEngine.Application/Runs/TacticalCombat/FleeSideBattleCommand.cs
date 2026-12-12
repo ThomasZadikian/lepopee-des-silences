@@ -28,7 +28,6 @@ public sealed class FleeSideBattleCommandHandler(IRunRepository runs, IClock clo
         if (!combat.CanFlee)
             throw new ConflictException("La fuite n’est possible que depuis le rang arrière d’une rencontre ordinaire.");
 
-        CombatDamageRecorder.Record(combat, [], clock.UtcNow.UtcDateTime);
         combat.Flee();
         if (combat.Protagonist is { } protagonist)
             run.SyncProtagonistCombatResources(protagonist);

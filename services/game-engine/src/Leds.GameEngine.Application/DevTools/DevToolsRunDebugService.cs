@@ -573,7 +573,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var combat = run.ActiveTacticalCombat ?? throw new DomainException("Run has no active tactical combat.");
         // Manual health/status changes are not measured attacks and must not be used as a clean benchmark.
         combat.DamageMeter.MarkPartial();
-        combat.DamageMeter.Advance(DateTime.UtcNow);
         return combat;
     }
 

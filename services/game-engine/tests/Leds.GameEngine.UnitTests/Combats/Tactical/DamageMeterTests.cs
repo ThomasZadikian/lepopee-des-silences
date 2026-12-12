@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
@@ -13,7 +14,6 @@ public sealed partial class SideBattleTests
         var hero = Ally("meter.hero", "Mina", "Support", 100, speed: 20);
         var foe = Domain.Combats.Combatant.CreateEnemy("meter.enemy", "Veilleur", "Guard", 100, speed: 5);
         var battle = Make([(hero, Domain.Combats.Tactical.SideBattleRank.Front)], [(foe, Domain.Combats.Tactical.SideBattleRank.Front)]);
-        var at = battle.CreatedAtUtc.AddSeconds(12);
         var target = foe.Id.Value;
         var source = hero.Id.Value;
         CombatDamageRecorder.Record(battle,
@@ -30,9 +30,9 @@ public sealed partial class SideBattleTests
                 [new(source, 3, false)]),
             TacticalCombatEventDto.Skill(source, "Mina", "stand", "Stand Proud", target,
                 [new(source, 2, false, DamageCredit: new(target, "reaction.watcher-shield", "Bouclier réflecteur"))]),
-        ], at);
+        ]);
         var report = TacticalCombatRuntimeDto.FromDomain(battle).DamageMeter!;
-        report.Seconds.Should().Be(12);
+        JsonSerializer.SerializeToElement(report).TryGetProperty("Seconds", out _).Should().BeFalse();
         report.Rounds.Should().Be(1);
         report.Partial.Should().BeFalse();
         var stand = report.Entries.Single(entry => entry.SourceId == source && entry.SkillKey == "stand");
@@ -50,7 +50,7 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
-    public void DamageMeterMarksAnOlderSnapshotPartialAndUsesItsSavedTimeAsBaseline()
+    public void DamageMeterMarksABattleWithNoPriorMeasurementPartial()
     {
         var hero = Ally("meter.hero", "Mina", "Support", 100, speed: 20);
         var foe = Domain.Combats.Combatant.CreateEnemy("meter.enemy", "Veilleur", "Guard", 100, speed: 5);
@@ -60,8 +60,37 @@ public sealed partial class SideBattleTests
         var reopened = TacticalCombatPersistenceMapper.ToDomain(saved, battle.EmotionalAffinityMatrix);
         var initial = TacticalCombatRuntimeDto.FromDomain(reopened).DamageMeter!;
         initial.Partial.Should().BeTrue();
-        initial.Seconds.Should().Be(0);
-        CombatDamageRecorder.Record(reopened, [], saved.UpdatedAtUtc.AddSeconds(4));
-        TacticalCombatRuntimeDto.FromDomain(reopened).DamageMeter!.Seconds.Should().Be(4);
+        initial.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DamageMeterKeepsOldDamageSamplesAndDropsTheirClockFields()
+    {
+        var hero = Ally("meter.hero", "Mina", "Support", 100, speed: 20);
+        var foe = Domain.Combats.Combatant.CreateEnemy("meter.enemy", "Veilleur", "Guard", 100, speed: 5);
+        var battle = Make([(hero, Domain.Combats.Tactical.SideBattleRank.Front)], [(foe, Domain.Combats.Tactical.SideBattleRank.Front)]);
+        var saved = TacticalCombatPersistenceMapper.ToEntity(battle, battle.RunId.Value);
+        const string prefix = "@support:damage-meter-v1:";
+        var legacy = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            StartedAtUtc = battle.CreatedAtUtc,
+            ThroughUtc = battle.CreatedAtUtc.AddSeconds(12),
+            Partial = false,
+            Entries = new[] { new Domain.Combats.Tactical.DamageMeterEntry(hero.Id.Value, "Mina", "Player",
+                "stand", "Stand Proud", Normal: 8, Guard: 2, Hits: 1) },
+        });
+        saved.TacticalUsedOnceSkillKeysCsv = prefix + Convert.ToBase64String(legacy);
+        var reopened = TacticalCombatPersistenceMapper.ToDomain(saved, battle.EmotionalAffinityMatrix);
+        var report = TacticalCombatRuntimeDto.FromDomain(reopened).DamageMeter!;
+        report.Partial.Should().BeFalse();
+        report.Entries.Should().ContainSingle(entry => entry.SourceId == hero.Id.Value
+            && entry.Normal == 8 && entry.Guard == 2 && entry.Hits == 1);
+
+        var reSaved = TacticalCombatPersistenceMapper.ToEntity(reopened, reopened.RunId.Value);
+        var meter = reSaved.TacticalUsedOnceSkillKeysCsv!.Split(';')
+            .Single(key => key.StartsWith(prefix, StringComparison.Ordinal));
+        using var snapshot = JsonDocument.Parse(Convert.FromBase64String(meter[prefix.Length..]));
+        snapshot.RootElement.EnumerateObject().Select(property => property.Name)
+            .Should().BeEquivalentTo("Partial", "Entries");
     }
 }

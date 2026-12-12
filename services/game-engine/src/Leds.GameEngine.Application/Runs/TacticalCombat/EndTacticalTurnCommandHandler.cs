@@ -83,7 +83,7 @@ public sealed class EndTacticalTurnCommandHandler
 
         IReadOnlyList<TacticalCombatEventDto> events = [.. handoffTicks, .. enemyTurns.Events];
 
-        CombatDamageRecorder.Record(combat, events, _clock.UtcNow.UtcDateTime);
+        CombatDamageRecorder.Record(combat, events);
         var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {

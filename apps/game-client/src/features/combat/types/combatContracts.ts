@@ -279,7 +279,6 @@ export type DamageMeterEntryDto = {
 };
 
 export type DamageMeterDto = {
-  seconds: number;
   rounds: number;
   partial: boolean;
   entries: readonly DamageMeterEntryDto[];

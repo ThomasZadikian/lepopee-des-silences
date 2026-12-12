@@ -55,5 +55,6 @@ export function damageRate(total: number, denominator: number) {
 }
 
 export function damageMeterExport(report: DamageMeterDto, context?: Readonly<Record<string, unknown>>) {
-  return { schemaVersion: 1, context: context ?? {}, report };
+  const { rounds, partial, entries } = report;
+  return { schemaVersion: 1, context: context ?? {}, report: { rounds, partial, entries } };
 }

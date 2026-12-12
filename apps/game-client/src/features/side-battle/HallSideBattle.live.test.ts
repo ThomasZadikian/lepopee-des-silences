@@ -109,7 +109,7 @@ describe('combat de profil dans une traversée', () => {
 
   it('opens the damage meter beside the journal and from the verdict without spending a turn', async () => {
     const {view, damageMeter, terminal} = liveSetup({ attach:true });
-    damageMeter.value = { seconds:12, rounds:2, partial:false, entries:[] };
+    damageMeter.value = { rounds:2, partial:false, entries:[] };
     await flushPromises();
 
     const opener = view.get<HTMLButtonElement>('[data-damage-meter-open="journal"]');

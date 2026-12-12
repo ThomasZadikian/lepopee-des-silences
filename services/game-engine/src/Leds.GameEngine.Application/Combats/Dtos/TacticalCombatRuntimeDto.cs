@@ -49,7 +49,7 @@ public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record SentinelSealDto(Guid CasterId, IReadOnlyList<string> Ranks, string? SafeRank);
 
-public sealed record DamageMeterDto(double Seconds, int Rounds, bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
+public sealed record DamageMeterDto(int Rounds, bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
 
 public sealed record TacticalCombatRuntimeDto(
     Guid Id,
@@ -102,8 +102,7 @@ public sealed record TacticalCombatRuntimeDto(
             SentinelSeals: combat.ActiveSentinelSeals.Select(seal => new SentinelSealDto(seal.CasterId,
                 seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
                 seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray(),
-            DamageMeter: new(Math.Max(0, (damage.ThroughUtc - damage.StartedAtUtc).TotalSeconds),
-                combat.RoundNumber, damage.Partial, damage.Entries));
+            DamageMeter: new(combat.RoundNumber, damage.Partial, damage.Entries));
     }
 
     public static IReadOnlyDictionary<string, string>? MergeSkillDescriptions(

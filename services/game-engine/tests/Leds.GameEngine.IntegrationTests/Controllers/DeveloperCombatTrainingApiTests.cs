@@ -61,6 +61,7 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
         Assert.Contains(events.EnumerateArray(), entry => entry.TryGetProperty("skillName", out var name)
             && name.GetString() == "Riposte");
         var measured = resolved.GetProperty("combat").GetProperty("damageMeter");
+        Assert.False(measured.TryGetProperty("seconds", out _));
         Assert.False(measured.GetProperty("partial").GetBoolean());
         var riposte = Assert.Single(measured.GetProperty("entries").EnumerateArray(),
             entry => entry.GetProperty("skillName").GetString() == "Riposte");

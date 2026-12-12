@@ -47,7 +47,7 @@ public sealed class MoveSideBattleRankCommandHandler(
             run.SyncProtagonistCombatResources(protagonist);
 
         var now = clock.UtcNow;
-        CombatDamageRecorder.Record(combat, following.Events, now.UtcDateTime);
+        CombatDamageRecorder.Record(combat, following.Events);
         var reward = await resolution.ApplyOutcomeAsync(run, combat, now, cancellationToken);
         await runs.UpdateAsync(run, cancellationToken);
         if (reward is not null)

@@ -14,7 +14,7 @@ function entry(overrides: Partial<Entry>): Entry {
   };
 }
 const report = {
-  seconds: 20, rounds: 4, partial: false,
+  rounds: 4, partial: false,
   entries: [
     entry({ normal: 20, critical: 40, hits: 2, criticalHits: 1, guard: 12, misses: 1, dodges: 2, immunities: 1 }),
     entry({ skillName: 'Bombe', skillKey: 'bomb', periodic: 20, periodicHits: 2 }),
@@ -31,7 +31,7 @@ describe('DamageMeterDialog', () => {
   it('distinguishes real HP damage from guard and shows per-camp and per-technique readings', async () => {
     const view = mount(DamageMeterDialog, { props: { report } });
     expect(view.get('[data-meter-total]').text()).toBe('100');
-    expect(view.get('[data-meter-dps]').text()).toBe('5');
+    expect(view.find('[data-meter-dps]').exists()).toBe(false);
     expect(view.get('[data-meter-round]').text()).toBe('25');
     expect(view.get('[data-meter-guard]').text()).toBe('12');
     const [stand, bomb] = view.findAll('[data-meter-technique]');
@@ -57,21 +57,21 @@ describe('DamageMeterDialog', () => {
     const view = mount(DamageMeterDialog, { props: { report } });
     await view.findAll('[data-meter-source]')[1]!.trigger('click');
     await view.setProps({
-      report: { ...report, seconds: 25, rounds: 5, entries: report.entries.map(line => line.sourceId === 'mane'
+      report: { ...report, rounds: 5, entries: report.entries.map(line => line.sourceId === 'mane'
         ? { ...line, normal: 45, hits: 2 } : line) },
     });
     expect(view.get('[data-meter-total]').text()).toBe('125');
-    expect(view.get('[data-meter-dps]').text()).toBe('5');
+    expect(view.find('[data-meter-dps]').exists()).toBe(false);
     expect(view.get('[data-meter-round]').text()).toBe('25');
     expect(view.get('[data-meter-technique]').text()).toContain('Compassion');
     expect(view.get('[data-meter-technique]').text()).toContain('2 coups touchés');
     view.unmount();
   });
 
-  it('explains partial reports and never creates infinite rates at zero time or rounds', () => {
-    const view = mount(DamageMeterDialog, { props: { report: { seconds:0, rounds:0, partial:true, entries:[] } } });
+  it('explains partial reports and never creates infinite rates at zero rounds', () => {
+    const view = mount(DamageMeterDialog, { props: { report: { rounds:0, partial:true, entries:[] } } });
     expect(view.get('[role="status"]').text()).toContain('Mesure partielle');
-    expect(view.get('[data-meter-dps]').text()).toBe('—');
+    expect(view.find('[data-meter-dps]').exists()).toBe(false);
     expect(view.get('[data-meter-round]').text()).toBe('—');
     expect(view.text()).toContain('Aucun impact relevé');
     expect(view.find('[data-meter-side="Unattributed"]').exists()).toBe(false);
@@ -80,7 +80,7 @@ describe('DamageMeterDialog', () => {
     view.unmount();
   });
 
-  it('exports raw values and comparison context as JSON without leaving the combat view', async () => {
+  it('exports raw values and context without a legacy server duration or leaving combat', async () => {
     const context = { combatId:'demo-1', mode:'DeveloperCombatTraining', party:[{ talentKeys:['mina.killer-queen.1'] }] };
     const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:damage-test');
     const url = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -88,7 +88,8 @@ describe('DamageMeterDialog', () => {
       expect(this.download).toBe('degats-combat-demo-1.json');
       expect(this.href).toBe('blob:damage-test');
     });
-    const view = mount(DamageMeterDialog, { props: { report, context } });
+    const legacyReport = { ...report, seconds: 20 };
+    const view = mount(DamageMeterDialog, { props: { report: legacyReport, context } });
     await view.get('[data-meter-export]').trigger('click');
     const file = blob.mock.calls[0]![0];
     const reader = new FileReader();
@@ -97,7 +98,8 @@ describe('DamageMeterDialog', () => {
       reader.readAsText(file);
     });
     expect(file.type).toBe('application/json');
-    expect(JSON.parse(raw)).toEqual({ schemaVersion:1, context, report });
+    const { rounds, partial, entries } = report;
+    expect(JSON.parse(raw)).toEqual({ schemaVersion:1, context, report: { rounds, partial, entries } });
     expect(click).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(url).toHaveBeenCalledWith('blob:damage-test'));
     expect(view.emitted('close')).toBeUndefined();

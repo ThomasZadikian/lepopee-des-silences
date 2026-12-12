@@ -19,14 +19,12 @@ public sealed record DamageMeterEntry(
     long Immunities = 0);
 
 public sealed record DamageMeterSnapshot(
-    DateTime StartedAtUtc, DateTime ThroughUtc, bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
+    bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
 
-public sealed class CombatDamageMeter(DateTime createdAtUtc)
+public sealed class CombatDamageMeter
 {
     private readonly Dictionary<(Guid?, string?, string), DamageMeterEntry> _entries = new();
 
-    public DateTime StartedAtUtc { get; private set; } = createdAtUtc;
-    public DateTime ThroughUtc { get; private set; } = createdAtUtc;
     public bool Partial { get; private set; }
 
     public void Add(DamageMeterEntry sample)
@@ -53,21 +51,13 @@ public sealed class CombatDamageMeter(DateTime createdAtUtc)
         };
     }
 
-    public void Advance(DateTime utc)
-    {
-        if (utc > ThroughUtc)
-            ThroughUtc = utc;
-    }
-
     public void MarkPartial() => Partial = true;
 
-    public DamageMeterSnapshot Snapshot() => new(StartedAtUtc, ThroughUtc, Partial, [.. _entries.Values]);
+    public DamageMeterSnapshot Snapshot() => new(Partial, [.. _entries.Values]);
 
-    public void Restore(DamageMeterSnapshot? snapshot, DateTime savedAtUtc)
+    public void Restore(DamageMeterSnapshot? snapshot)
     {
         _entries.Clear();
-        StartedAtUtc = snapshot?.StartedAtUtc ?? savedAtUtc;
-        ThroughUtc = snapshot?.ThroughUtc ?? savedAtUtc;
         Partial = snapshot?.Partial ?? true;
         foreach (var entry in snapshot?.Entries ?? [])
             Add(entry);

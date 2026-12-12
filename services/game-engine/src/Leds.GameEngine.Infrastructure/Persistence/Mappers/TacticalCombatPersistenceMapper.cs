@@ -255,7 +255,7 @@ public static class TacticalCombatPersistenceMapper
         var meter = storedKeys.FirstOrDefault(key => key.StartsWith(DamageMeterPrefix, StringComparison.Ordinal));
         var snapshot = meter is null ? null : JsonSerializer.Deserialize<DamageMeterSnapshot>(
             Convert.FromBase64String(meter[DamageMeterPrefix.Length..]));
-        combat.DamageMeter.Restore(snapshot, entity.UpdatedAtUtc);
+        combat.DamageMeter.Restore(snapshot);
         return combat;
     }
 

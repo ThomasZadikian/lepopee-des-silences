@@ -4,12 +4,11 @@ import { pathToFileURL } from 'node:url';
 const countFields = ['normal', 'critical', 'periodic', 'guard', 'hits', 'criticalHits',
   'periodicHits', 'misses', 'dodges', 'immunities'];
 const validNumber = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-const rate = (total, duration) => duration > 0 ? total / duration : null;
 
 function readExport(value) {
   const report = value?.report;
   if (value?.schemaVersion !== 1 || typeof value.context !== 'object' || value.context === null
-    || !report || !validNumber(report.seconds) || !Number.isInteger(report.rounds) || report.rounds < 1
+    || !report || !Number.isInteger(report.rounds) || report.rounds < 1
     || typeof report.partial !== 'boolean' || !Array.isArray(report.entries)
     || report.entries.some(entry => !entry || !['Player', 'Enemy', 'Unattributed'].includes(entry.side)
       || typeof entry.sourceName !== 'string' || typeof entry.skillName !== 'string'
@@ -21,7 +20,7 @@ function readExport(value) {
 function totals(rows, report) {
   const sums = Object.fromEntries(countFields.map(key => [key, rows.reduce((total, row) => total + row[key], 0)]));
   const vitality = sums.normal + sums.critical + sums.periodic;
-  return { vitality, perRound: rate(vitality, report.rounds), dps: rate(vitality, report.seconds), ...sums };
+  return { vitality, perRound: vitality / report.rounds, ...sums };
 }
 
 function scenario(context) {

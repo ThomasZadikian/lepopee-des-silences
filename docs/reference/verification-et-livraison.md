@@ -67,7 +67,7 @@ node scripts/dev/compare-damage-meters.mjs reference.json variante.json
 node --test scripts/dev/tests/compare-damage-meters.test.mjs
 ```
 
-Le comparateur indique les totaux d’équipe et par nom de héros, le différentiel de PV par manche, et signale les rencontres non terminées, partielles ou aux conditions différentes. Le DPS figure en complément : un temps de décision différent n’est pas un écart de puissance. Vérifie aussi le nombre de manches nécessaires, les critiques, les soins nécessaires et l’issue du combat avant de conclure. Deux combats seuls ne suffisent pas à lisser les jets ni les choix de l’IA.
+Le comparateur indique les totaux d’équipe et par nom de héros, le différentiel de PV par manche, et signale les rencontres non terminées, partielles ou aux conditions différentes. Vérifie aussi le nombre de manches nécessaires, les critiques, les soins nécessaires et l’issue du combat avant de conclure. Deux combats seuls ne suffisent pas à lisser les jets ni les choix de l’IA.
 
 ## Git, promotion et branches
 

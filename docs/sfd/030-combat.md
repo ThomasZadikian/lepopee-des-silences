@@ -109,7 +109,6 @@ Exemple : un boss épique avec six points de talent commence à 200 % de sa base
 
 Le Game Engine agrège les impacts résolus par combat, avant l’enregistrement de la commande. Les réactions à source explicite sont attribuées à leur auteur ; un effet périodique issu d’une seule source lui est attribué, même si ce n’est pas son tour. En cas de sources multiples indissociables, réaction sans origine certaine ou dégâts de même camp, le montant reste dans **Sans attribution** plutôt que dans les dégâts infligés par un héros. Le relevé du combat en cours est récupéré après rechargement et ne dépend pas du journal de la scène. Les combats anciens sans relevé et ceux modifiés manuellement par DevTools sont signalés comme partiels.
 
-- **DPS** : PV retirés / secondes entre l’ouverture côté serveur et la dernière résolution enregistrée. Ce temps réel inclut les délais de décision et d’attente ; ce n’est pas une mesure de la vitesse intrinsèque du personnage. Tant qu’aucune durée n’est mesurée, le DPS n’est pas affiché.
 - **PV/manche** : PV retirés / nombre de manches entamées. Cette mesure ne dépend pas de la vitesse des animations ; c’est le repère à privilégier pour les tests d’équilibrage.
 - **Export JSON** : relève les valeurs brutes et les conditions du combat pour un essai à l’identique, sans envoyer les résultats à un service externe. Il n’y a pas d’historique de tous les anciens combats dans cette interface.
 

@@ -261,7 +261,7 @@ public sealed class UseTacticalItemCommandHandler
         CombatDamageRecorder.Record(combat, [
             TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName, ability.ItemKey, ability.DisplayName,
                 targets.FirstOrDefault()?.Id.Value ?? actor.Id.Value, itemImpacts), .. following.Events
-        ], _clock.UtcNow.UtcDateTime);
+        ]);
         await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
@@ -376,7 +376,7 @@ public sealed class UseTacticalItemCommandHandler
         var following = SideBattleTurn.Apply(combat, _enemyTurns);
         var use = TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName,
             item.DefinitionKey, item.DisplayName, target, impacts);
-        CombatDamageRecorder.Record(combat, [use, .. following.Events], _clock.UtcNow.UtcDateTime);
+        CombatDamageRecorder.Record(combat, [use, .. following.Events]);
         await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(

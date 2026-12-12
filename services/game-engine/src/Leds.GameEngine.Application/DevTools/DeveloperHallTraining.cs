@@ -100,7 +100,7 @@ public static class DeveloperHallTraining
         if (combat.Protagonist is { } protagonist) run.SyncProtagonistCombatResources(protagonist);
         var opening = entrance is null ? ticks.Concat(turns.Events) : ticks.Prepend(entrance).Concat(turns.Events);
         var events = opening.ToArray();
-        CombatDamageRecorder.Record(combat, events, now.UtcDateTime);
+        CombatDamageRecorder.Record(combat, events);
         return (run, combat, events);
     }
 

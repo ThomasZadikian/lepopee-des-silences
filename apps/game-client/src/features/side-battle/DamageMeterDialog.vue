@@ -94,12 +94,11 @@ function exportJson() {
           <button v-for="tab in tabSides" :key="tab" type="button" :data-meter-side="tab"
             :aria-pressed="side === tab" @click="selectTab(tab)">{{ labels[tab] }}</button>
         </div>
-        <p>{{ rate.format(report.seconds) }} s relevées · {{ report.rounds }} {{ report.rounds === 1 ? 'manche' : 'manches' }}</p>
+        <p>{{ report.rounds }} {{ report.rounds === 1 ? 'manche' : 'manches' }}</p>
       </div>
 
       <dl class="meter-summary" :aria-label="`Totaux : ${labels[side]}`">
         <div><dt>PV retirés</dt><dd data-meter-total>{{ whole.format(totals.total) }}</dd></div>
-        <div><dt>Dégâts / seconde</dt><dd data-meter-dps>{{ rateLabel(totals.total, report.seconds) }}</dd></div>
         <div><dt>Dégâts / manche</dt><dd data-meter-round>{{ rateLabel(totals.total, report.rounds) }}</dd></div>
         <div><dt>Absorbés par la garde</dt><dd data-meter-guard>{{ whole.format(totals.guard) }}</dd></div>
       </dl>
@@ -124,7 +123,7 @@ function exportJson() {
         <section class="meter-breakdown" aria-label="Détail des dégâts par technique">
           <div class="meter-breakdown-title">
             <h3>{{ activeSource.name }}</h3>
-            <span>{{ rateLabel(activeSource.total.total, report.seconds) }} DPS · {{ rateLabel(activeSource.total.total, report.rounds) }} PV / manche</span>
+            <span>{{ rateLabel(activeSource.total.total, report.rounds) }} PV / manche</span>
           </div>
           <div class="meter-table-area" tabindex="0" aria-label="Tableau des techniques, défilement horizontal si nécessaire">
             <table>
@@ -159,8 +158,7 @@ function exportJson() {
       <p v-else class="meter-empty">Aucun impact relevé pour ce camp.</p>
 
       <p class="meter-legend"><strong>PV retirés :</strong> hors garde et dégâts excédant les PV restants.
-        <strong>DPS :</strong> du début du relevé à la dernière action validée, choix et attentes compris.
-        Pour comparer des talents, privilégie les dégâts par manche, indépendants du rythme de jeu.</p>
+        <strong>Dégâts par manche :</strong> PV retirés divisés par le nombre de manches entamées.</p>
     </div>
 
     <footer class="meter-footer">
@@ -205,7 +203,7 @@ function exportJson() {
 .meter-toolbar p,.meter-breakdown-title span { margin:.15rem 0; color:#b9cbc6; font-variant-numeric:tabular-nums; }
 .meter-tabs { display:flex; flex-wrap:wrap; gap:.35rem; }
 .meter-tabs button[aria-pressed=true] { border-color:#eed399; color:#fff2cf; background:#3c4733; }
-.meter-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; margin:.6rem 0; }
+.meter-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.6rem 0; }
 .meter-summary div { padding:.55rem .65rem; border:1px solid #8e7b594d; background:#192c2c; border-radius:.4rem; }
 .meter-summary dt { color:#c2d5cc; font-size:.75rem; }
 .meter-summary dd { margin:0; color:#ffe7b0; font:700 clamp(1.15rem,2.2vw,1.65rem)/1.28 system-ui; font-variant-numeric:tabular-nums; }
