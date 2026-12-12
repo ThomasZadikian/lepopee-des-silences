@@ -28,10 +28,12 @@ public static class TacticalCombatPersistenceMapper
     private const string CounterGuardFocusPrefix = SupportPrefix + "counter-guard-focus:";
     private const string CounterGuardTalentsPrefix = SupportPrefix + "counter-guard-talents:";
     private const string EnemyTalentPrefix = SupportPrefix + "enemy-talents-v1:";
+    private const string DamageMeterPrefix = SupportPrefix + "damage-meter-v1:";
     private const string CounterGuardDelayedPrefix = SupportPrefix + "counter-guard-delayed:";
 
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
+        yield return DamageMeterPrefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(combat.DamageMeter.Snapshot()));
         if (combat.AllySupportGranted) yield return SupportGranted;
         if (combat.AllySupportUsed) yield return SupportUsed;
         if (combat.ActiveInterception is { } ward)
@@ -196,7 +198,7 @@ public static class TacticalCombatPersistenceMapper
             enemy.RestoreEnemyTalents(JsonSerializer.Deserialize<EnemyTalentLoadout>(Convert.FromBase64String(fields[1]))
                 ?? throw new InvalidOperationException("Missing enemy talent combat snapshot."));
         }
-        return TacticalCombat.Rehydrate(
+        var combat = TacticalCombat.Rehydrate(
             new CombatId(entity.Id),
             new RunId(entity.RunId),
             new RoomId(entity.RoomId),
@@ -250,6 +252,11 @@ public static class TacticalCombatPersistenceMapper
             counterGuardDelayedWindows: ParseCounterGuardDelayedWindows(storedKeys),
             turnOrderReversed: entity.TurnOrderReversed,
             turnOrderLocked: entity.TurnOrderLocked);
+        var meter = storedKeys.FirstOrDefault(key => key.StartsWith(DamageMeterPrefix, StringComparison.Ordinal));
+        var snapshot = meter is null ? null : JsonSerializer.Deserialize<DamageMeterSnapshot>(
+            Convert.FromBase64String(meter[DamageMeterPrefix.Length..]));
+        combat.DamageMeter.Restore(snapshot, entity.UpdatedAtUtc);
+        return combat;
     }
 
     private static CounterGuardTalents ParseCounterGuardTalents(IReadOnlyCollection<string> keys)

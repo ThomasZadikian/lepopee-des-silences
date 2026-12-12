@@ -197,6 +197,7 @@ public sealed class ResolveCurrentEventCommandHandler
             var openingTicks = Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(tacticalCombat);
             var openingTurns = _tacticalEnemyTurns.PlayWhileEnemyHasInitiative(tacticalCombat);
             tacticalEvents = [.. openingTicks, .. openingTurns.Events];
+            Runs.TacticalCombat.CombatDamageRecorder.Record(tacticalCombat, tacticalEvents, _clock.UtcNow.UtcDateTime);
 
             if (tacticalCombat.Protagonist is { } protagonist)
                 run.SyncProtagonistCombatResources(protagonist);

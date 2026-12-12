@@ -51,13 +51,26 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
 
         var runtime = await Json(developer, combatPath);
         Assert.True(runtime.GetProperty("counterGuard").GetProperty("available").GetBoolean());
+        Assert.Empty(runtime.GetProperty("damageMeter").GetProperty("entries").EnumerateArray());
         var actorId = runtime.GetProperty("activeCombatantId").GetGuid();
         var action = await developer.PostAsJsonAsync(combatPath + "/counter-guard", new { actorId });
         Assert.Equal(HttpStatusCode.OK, action.StatusCode);
-        var events = (await action.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("events");
+        var resolved = await action.Content.ReadFromJsonAsync<JsonElement>();
+        var events = resolved.GetProperty("events");
         Assert.Equal("Contre-garde", events[0].GetProperty("skillName").GetString());
         Assert.Contains(events.EnumerateArray(), entry => entry.TryGetProperty("skillName", out var name)
             && name.GetString() == "Riposte");
+        var measured = resolved.GetProperty("combat").GetProperty("damageMeter");
+        Assert.False(measured.GetProperty("partial").GetBoolean());
+        var riposte = Assert.Single(measured.GetProperty("entries").EnumerateArray(),
+            entry => entry.GetProperty("skillName").GetString() == "Riposte");
+        Assert.Equal(actorId, riposte.GetProperty("sourceId").GetGuid());
+        var impact = events.EnumerateArray().Single(entry => entry.TryGetProperty("skillName", out var name) && name.GetString() == "Riposte")
+            .GetProperty("impacts").EnumerateArray().Single(entry => entry.GetProperty("vitalityDelta").GetInt32() > 0);
+        Assert.Equal(impact.GetProperty("vitalityDelta").GetInt64(),
+            riposte.GetProperty("normal").GetInt64() + riposte.GetProperty("critical").GetInt64());
+        Assert.Equal(measured.GetRawText(), (await Json(developer, combatPath)).GetProperty("damageMeter").GetRawText());
+        Assert.Equal(measured.GetRawText(), (await Json(developer, combatPath)).GetProperty("damageMeter").GetRawText());
         Assert.Equal(HttpStatusCode.ServiceUnavailable,
             (await developer.PostAsJsonAsync("/api/v2/runs", new { playerId = GameEngineApiFactory.TestPlayerId })).StatusCode);
 

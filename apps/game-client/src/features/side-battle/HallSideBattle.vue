@@ -9,6 +9,7 @@ import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
 import BattleJournal from './BattleJournal.vue';
+import DamageMeterDialog from './DamageMeterDialog.vue';
 import BattleTurnCard from './BattleTurnCard.vue';
 import BattleOpeningCard from './BattleOpeningCard.vue';
 import BattleInitiative from './BattleInitiative.vue';
@@ -101,6 +102,15 @@ if (typeof window !== 'undefined') {
 const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true);
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
+const damageMeter = computed(() => live.damageMeter?.value ?? null);
+const damageMeterContext = computed(() => live.damageMeterContext?.value ?? undefined);
+const damageMeterOpen = ref(false);
+watch(() => damageMeterContext.value?.combatId, () => { damageMeterOpen.value = false; });
+function openDamageMeter(event: MouseEvent) {
+  if (!damageMeter.value || live.busy.value) return;
+  if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus({ preventScroll: true });
+  damageMeterOpen.value = true;
+}
 const turnCard = computed(() => live.turnPresentation?.value ?? null);
 watch(turnCard, (next, previous) => {
   if (next) closeControls();
@@ -1159,11 +1169,25 @@ onBeforeUnmount(() => {
           @click="live.skipKnockedOut()">Passer au combattant suivant</button>
       </section>
       <p v-if="live.error.value" class="log" role="alert">{{ live.error.value }}</p>
+      <button v-if="damageMeter && !verdict" type="button" class="journal-meter"
+        data-damage-meter-open="journal" aria-haspopup="dialog" :aria-expanded="damageMeterOpen"
+        :disabled="live.busy.value" @click="openDamageMeter">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M4 12V8m4 4V5m4 7V2" /></svg>
+        Compteur de dégâts
+      </button>
       <BattleJournal :entries="live.journal.value" />
     </div>
     <Transition name="verdict" :css="motionEnabled">
-      <BattleVerdict v-if="verdict" :result="verdict" @continue="finish" />
+      <BattleVerdict v-if="verdict" :result="verdict" @continue="finish">
+        <template #report>
+          <button v-if="damageMeter" type="button" class="verdict-meter"
+            data-damage-meter-open="verdict" aria-haspopup="dialog" :aria-expanded="damageMeterOpen"
+            @click="openDamageMeter">Voir les dégâts</button>
+        </template>
+      </BattleVerdict>
     </Transition>
+    <DamageMeterDialog v-if="damageMeterOpen && damageMeter" :report="damageMeter" :context="damageMeterContext"
+      @close="damageMeterOpen = false" />
   </dialog>
 </template>
 
@@ -1456,6 +1480,17 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .hud:has(.journal-tooltip) { z-index:6 }
 .side-battle[data-result] .hud { z-index:7 }
 .hud .actions { margin-bottom:6px }
+.journal-meter,.verdict-meter {
+  background:#183347; color:#f6eee3; border:1px solid #78c9c798;
+  border-radius:4px; padding:5px 9px; cursor:pointer; font:650 12px/1.35 system-ui,sans-serif;
+}
+.journal-meter { display:flex; align-items:center; gap:5px; margin:0 0 5px auto; }
+.journal-meter svg { width:13px; height:13px; fill:none; stroke:#a0eae2; stroke-linecap:round; stroke-width:1.6; }
+.verdict-meter { padding:9px 16px; }
+.journal-meter:disabled { opacity:.58; cursor:default; }
+:is(.journal-meter:not(:disabled),.verdict-meter):hover { background:#295164; }
+:is(.journal-meter,.verdict-meter):focus-visible { outline:2px solid #a0eae2; outline-offset:2px; }
+
 .actions>strong { display:block; margin-bottom:5px; color:var(--gold); font-weight:850 }
 .log { margin:0 0 6px; padding:5px 8px; color:#ffded5; background:#36212d; border-radius:4px; font-size:12px }
 .actions .result { font-size:20px; color:#ffeb99 }

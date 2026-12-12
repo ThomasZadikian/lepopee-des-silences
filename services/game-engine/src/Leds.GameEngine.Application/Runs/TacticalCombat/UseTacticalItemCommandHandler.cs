@@ -250,13 +250,18 @@ public sealed class UseTacticalItemCommandHandler
 
         // A Relieur extension or Iris-forced spell can change these statuses before the
         // next activation. Preserve the special ability's existing charge and turn rules.
-        var statusImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat)
+        var itemImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat);
+        var statusImpacts = itemImpacts
             .Where(impact => impact.PeriodicEffectsAfter is not null || impact.NonVitalityEffectsAfter is not null)
             .ToArray();
         combat.MarkOnceSkillUsed(ability.UseKey);
         combat.MarkActiveCombatantActed();
 
         var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        CombatDamageRecorder.Record(combat, [
+            TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName, ability.ItemKey, ability.DisplayName,
+                targets.FirstOrDefault()?.Id.Value ?? actor.Id.Value, itemImpacts), .. following.Events
+        ], _clock.UtcNow.UtcDateTime);
         await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
@@ -369,6 +374,9 @@ public sealed class UseTacticalItemCommandHandler
         CancellationToken cancellationToken)
     {
         var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        var use = TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName,
+            item.DefinitionKey, item.DisplayName, target, impacts);
+        CombatDamageRecorder.Record(combat, [use, .. following.Events], _clock.UtcNow.UtcDateTime);
         await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
@@ -383,13 +391,7 @@ public sealed class UseTacticalItemCommandHandler
             RunDto.FromDomain(run),
             TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [log, .. following.LogEntries],
-            [TacticalCombatEventDto.Item(
-                actor.Id.Value,
-                actor.DisplayName,
-                item.DefinitionKey,
-                item.DisplayName,
-                target,
-                impacts), .. following.Events]);
+            [use, .. following.Events]);
     }
 
     private async Task PersistCombatAsync(

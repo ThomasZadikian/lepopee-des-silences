@@ -58,6 +58,17 @@ Leur exécution locale ne remplace pas l’ensemble de la [CI](../../.github/wor
 - [Hygiène](../../scripts/ci/verify-test-hygiene.sh) : pas de tests concentrés/désactivés (`.only`, `.skip`, `.todo`, `[Fact(Skip=...)]`, etc.) dans les sources vérifiées. Tester chaque comportement de production ajouté. Si un essai est uniquement temporaire, l’écarter du changement livré ; ne pas élargir une exclusion ou masquer une régression pour faire monter le taux.
 - [Migrations EF](../../.github/workflows/_migration-consistency.yml) : tout changement de modèle doit être accompagné de sa migration et de son snapshot cohérent. Pour le jeu, tester également les cas frontières (chemin bloqué, cible inatteignable, changement de rang, plusieurs ennemis, victoire/défaite). Les changements de rendu se jugent aussi sur une run réelle : test de logique seul ≠ validation visuelle.
 
+## Comparer deux configurations de talents
+
+Depuis le Hall, prépare les talents dans le Carnet, puis lance **Île des développeurs** avec la même composition adverse, les mêmes raretés, niveaux et profils. Garde l’équipement identique et n’utilise pas d’action DevTools qui modifie les PV ou les statuts. Joue plusieurs rencontres par configuration, avec un plan d’actions comparable, puis exporte les deux relevés via **Voir les dégâts** au verdict.
+
+```sh
+node scripts/dev/compare-damage-meters.mjs reference.json variante.json
+node --test scripts/dev/tests/compare-damage-meters.test.mjs
+```
+
+Le comparateur indique les totaux d’équipe et par nom de héros, le différentiel de PV par manche, et signale les rencontres non terminées, partielles ou aux conditions différentes. Le DPS figure en complément : un temps de décision différent n’est pas un écart de puissance. Vérifie aussi le nombre de manches nécessaires, les critiques, les soins nécessaires et l’issue du combat avant de conclure. Deux combats seuls ne suffisent pas à lisser les jets ni les choix de l’IA.
+
 ## Git, promotion et branches
 
 - `feature/infinite-way` est la branche de travail du jeu. Avant de modifier ou publier, constater SHA local/distant, base et état du worktree. Privilégier un seul flux de travail ; si une tâche doit partir en parallèle d’un développement non intégré, la dériver de la branche qui contient ce développement, avec un worktree distinct si nécessaire. Préserver les développements effectifs et ne pas modifier une branche sans rapport avec le travail.

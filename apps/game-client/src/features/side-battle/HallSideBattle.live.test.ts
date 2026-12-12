@@ -7,6 +7,7 @@ import { makeBattleFixture } from './battle.fixture';
 import type { Battle } from './battle';
 import type { JournalEntry } from './battleJournal';
 import type { LiveCommand, useLiveSideBattle } from './liveBattle';
+import type { DamageMeterDto } from '../combat/types/combatContracts';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
@@ -46,13 +47,14 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
+  const damageMeter = ref<DamageMeterDto | null>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal };
+  return { view, battle, commands, busy, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -102,6 +104,37 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('.battle-verdict').exists()).toBe(true);
     await view.get('.journal-toggle').trigger('click');
     expect(view.findAll('.journal-event')).toHaveLength(2);
+    view.unmount();
+  });
+
+  it('opens the damage meter beside the journal and from the verdict without spending a turn', async () => {
+    const {view, damageMeter, terminal} = liveSetup({ attach:true });
+    damageMeter.value = { seconds:12, rounds:2, partial:false, entries:[] };
+    await flushPromises();
+
+    const opener = view.get<HTMLButtonElement>('[data-damage-meter-open="journal"]');
+    await opener.trigger('click');
+    const meter = view.get('[data-damage-meter]');
+    expect(meter.text()).toContain('Compteur de dégâts');
+    expect(document.activeElement).toBe(meter.get('[data-damage-meter-close]').element);
+    await meter.trigger('keydown', { key:'3' });
+    expect(bindings.apply).not.toHaveBeenCalled();
+    await meter.trigger('keydown', { key:'Escape', repeat:true });
+    expect(view.find('[data-damage-meter]').exists()).toBe(true);
+    await meter.trigger('keydown', { key:'Escape' });
+    expect(view.find('[data-damage-meter]').exists()).toBe(false);
+    expect(document.activeElement).toBe(opener.element);
+
+    terminal.value = 'Completed';
+    await flushPromises();
+    const verdictOpener = view.get('[data-damage-meter-open="verdict"]');
+    await verdictOpener.trigger('click');
+    await view.get('[data-damage-meter-close]').trigger('click');
+    expect(document.activeElement).toBe(verdictOpener.element);
+    expect(view.emitted('finished')).toBeUndefined();
+    expect(view.get('.battle-verdict').exists()).toBe(true);
+    await view.get('.verdict-continue').trigger('click');
+    expect(view.emitted('finished')).toEqual([['Completed']]);
     view.unmount();
   });
 

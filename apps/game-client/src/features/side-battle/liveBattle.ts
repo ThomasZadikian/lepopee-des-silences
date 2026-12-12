@@ -13,6 +13,7 @@ import type {
   TacticalTargetPreviewDto,
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
+import { useRunStore } from '../runs/stores/runStore';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
@@ -556,6 +557,7 @@ export const turnPresentationMs = 2000;
 
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false) {
   const store = useTacticalCombatStore();
+  const runs = useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
   const entranceStartedAt = shallowRef<number | null>(null);
   const openingPhase = shallowRef<OpeningPhase | null>(null);
@@ -977,9 +979,43 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   });
   const activeCounterGuard = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.counterGuardPrimed)?.id ?? null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
+  const damageMeter = computed(() => live.value?.damageMeter ?? null);
+  const damageMeterContext = computed(() => {
+    const combat = live.value;
+    if (!combat) return null;
+    const run = runs.currentRun?.id === runId() ? runs.currentRun : null;
+    const climate = run?.currentRoom.activeClimate ?? run?.currentRoom.climate;
+    return {
+      combatId: combat.id,
+      status: combat.status,
+      mode: run?.mode,
+      roomKey: run?.currentRoom.catalogRoomKey,
+      roomNumber: run?.currentRoomNumber,
+      enemyRoomStatBonusPercent: run?.enemyRoomStatBonusPercent,
+      climate: typeof climate === 'string' ? climate : climate?.key ?? climate?.type,
+      laws: run?.activePalaceLaws.map(law => law.key),
+      party: run?.party?.members.map(member => ({
+        displayName: member.displayName,
+        definitionKey: member.definitionKey,
+        level: member.combatLevel,
+        talentKeys: member.talentKeys,
+        equippedItemKeys: member.equippedItemKeys,
+        combatStats: member.combatStats,
+      })),
+      enemies: combat.enemies.map(enemy => ({
+        sourceId: enemy.combatant.id,
+        displayName: enemy.combatant.displayName,
+        definitionKey: enemy.combatant.sourceDefinitionKey ?? enemy.combatant.sourceKey,
+        level: enemy.level,
+        rarity: enemy.combatant.rarity,
+        branch: (enemy.canInspect || run?.mode === 'DeveloperCombatTraining')
+          ? enemy.combatant.enemyTalents?.branchName : undefined,
+      })),
+    };
+  });
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

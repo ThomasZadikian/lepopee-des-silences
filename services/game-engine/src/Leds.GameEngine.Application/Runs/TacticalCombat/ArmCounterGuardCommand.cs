@@ -65,6 +65,7 @@ public sealed class ArmCounterGuardCommandHandler(
             FormationCombat.CounterGuardSkillKey, [porteur.Id.Value]);
         var following = SideBattleTurn.Apply(combat, enemies);
 
+        CombatDamageRecorder.Record(combat, following.Events, clock.UtcNow.UtcDateTime);
         run.SyncProtagonistCombatResources(porteur);
         var offer = await outcomes.ApplyOutcomeAsync(run, combat, clock.UtcNow, cancellationToken);
         await runs.UpdateAsync(run, cancellationToken);

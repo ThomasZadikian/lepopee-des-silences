@@ -260,10 +260,36 @@ export type CounterGuardDto = {
   unavailableReason?: string | null;
 };
 
+export type DamageMeterEntryDto = {
+  sourceId: string | null;
+  sourceName: string;
+  side: 'Player' | 'Enemy' | 'Unattributed';
+  skillKey: string | null;
+  skillName: string;
+  normal: number;
+  critical: number;
+  periodic: number;
+  guard: number;
+  hits: number;
+  criticalHits: number;
+  periodicHits: number;
+  misses: number;
+  dodges: number;
+  immunities: number;
+};
+
+export type DamageMeterDto = {
+  seconds: number;
+  rounds: number;
+  partial: boolean;
+  entries: readonly DamageMeterEntryDto[];
+};
+
 export type TacticalCombatRuntimeDto = {
   id: string;
   status: CombatStatus;
   roundNumber: number;
+  damageMeter?: DamageMeterDto | null;
   activeCombatantId: string | null;
   /** Ordre d'action du round, du plus rapide au plus lent. */
   initiativeOrder: string[];

@@ -109,7 +109,7 @@ public sealed partial class CombatSkillEffectResolver
         if (amount > 0)
         {
             attacker.ApplyDamage(amount);
-            log.Add(CreateLog("DamageApplied", $"Le bouclier réflecteur renvoie {amount} dégâts à {attacker.DisplayName}.", watcher, skill, [attacker]));
+            log.Add(CreateLog("WatcherReflection", $"Le bouclier réflecteur renvoie {amount} dégâts à {attacker.DisplayName}.", watcher, skill, [attacker]));
             if (attacker.IsDefeated)
             {
                 battle.RegisterCombatantDefeated();

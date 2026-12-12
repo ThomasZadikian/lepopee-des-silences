@@ -64,6 +64,7 @@ public sealed partial class TacticalCombat : ICombatContext
             _lastActivationUsedMagic[combatantId] = false;
         }
         CreatedAtUtc = createdAtUtc;
+        DamageMeter = new CombatDamageMeter(createdAtUtc);
         FleePermitted = canFlee;
         RiskTier = riskTier;
         EmotionalAffinityMatrix = emotionalAffinityMatrix
@@ -87,6 +88,7 @@ public sealed partial class TacticalCombat : ICombatContext
     public NodeId NodeId { get; }
     public CombatStatus Status { get; private set; }
     public DateTime CreatedAtUtc { get; }
+    public CombatDamageMeter DamageMeter { get; }
 
     /// <summary>Round courant, à partir de 1. L'initiative est recalculée à chaque nouveau round.</summary>
     public int RoundNumber { get; private set; }

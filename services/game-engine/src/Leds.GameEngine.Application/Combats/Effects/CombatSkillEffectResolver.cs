@@ -1081,7 +1081,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 }
 
                 logEntries.Add(CreateLog(
-                    "EquipmentTriggered",
+                    "IvoryHornReflection",
                     $"Les Petites cornes d’ivoire annulent l’attaque et renvoient {reflected} dégâts à {actor.DisplayName}.",
                     target,
                     skill,

@@ -54,7 +54,11 @@ public sealed record TacticalImpactDto(
     bool Critical = false,
     /// <summary>La précision aurait suffi sans l'esquive de la cible.</summary>
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool Dodged = false);
+    bool Dodged = false,
+    [property: System.Text.Json.Serialization.JsonIgnore]
+    TacticalDamageCredit? DamageCredit = null);
+
+public sealed record TacticalDamageCredit(Guid SourceId, string SkillKey, string SkillName);
 
 public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
 

@@ -84,6 +84,21 @@ public static class TacticalImpactRecorder
             .GroupBy(entry => entry.TargetIds.Last())
             .ToDictionary(group => group.Key, group => group.Select(entry => entry.TargetIds.First()).Distinct().ToArray());
 
+        var creditedReactions = logEntries?.Where(entry => entry.ActorId.HasValue)
+            .Select(entry => entry.Type switch
+            {
+                CombatSkillEffectResolver.MinaMiniatureExplosionLog => (Entry: entry, Key: MinaCombatKit.Miniature, Name: "Stand Proud miniature"),
+                "MinaGoldProtection" => (Entry: entry, Key: MinaCombatKit.GoldExperience, Name: "Gold expérience"),
+                "WatcherReflection" => (Entry: entry, Key: "reaction.watcher-shield", Name: "Bouclier réflecteur"),
+                "IvoryHornReflection" => (Entry: entry, Key: "reaction.ivory-horns", Name: "Petites cornes d’ivoire"),
+                _ => (Entry: entry, Key: (string?)null, Name: (string?)null),
+            })
+            .Where(item => item.Key is not null)
+            .SelectMany(item => item.Entry.TargetIds
+                .Where(id => id != item.Entry.ActorId)
+                .Select(id => (Target: id, Credit: new TacticalDamageCredit(item.Entry.ActorId!.Value, item.Key!, item.Name!))))
+            .ToLookup(item => item.Target, item => item.Credit);
+
         var impacts = new List<TacticalImpactDto>();
 
         foreach (var snapshot in before)
@@ -144,7 +159,8 @@ public static class TacticalImpactRecorder
                 SharedProtectionFor: sharesByProtector?.GetValueOrDefault(snapshot.CombatantId),
                 Critical: !missed && !dodged && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
-                Dodged: dodged));
+                Dodged: dodged,
+                DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null));
         }
 
         return impacts;

@@ -103,6 +103,18 @@ apparaît dans le **Butin bonus**, dans la Besace si possible ou au sol en cas d
 manque de place. Fuite, défaite et entraînement ne donnent pas cette récompense.
 
 Exemple : un boss épique avec six points de talent commence à 200 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
+## Compteur de dégâts
+
+**Compteur de dégâts**, à côté du journal, ouvre une fenêtre dédiée. Au verdict (victoire, défaite, fuite), elle est accessible via **Voir les dégâts**. Elle ne dépense aucune action et n’est pas soumise au Carnet de bord. Alliés et ennemis sont séparés ; les dégâts non attribuables sont consultables à part. Pour chaque combattant et technique, le total correspond aux **PV réellement retirés**, sans excédent sur un K.-O., dégâts simulés, soins ni variation de capacité. La garde absorbée est comptée séparément. Le détail distingue impacts directs ordinaires et critiques, dégâts sur la durée, ratés, esquives et immunités. Une zone ou une rafale peut donner plusieurs impacts. La vitalité perdue par redirection ou partage est comptée sur les vrais destinataires sans ajouter de dégâts à la cible épargnée.
+
+Le Game Engine agrège les impacts résolus par combat, avant l’enregistrement de la commande. Les réactions à source explicite sont attribuées à leur auteur ; un effet périodique issu d’une seule source lui est attribué, même si ce n’est pas son tour. En cas de sources multiples indissociables, réaction sans origine certaine ou dégâts de même camp, le montant reste dans **Sans attribution** plutôt que dans les dégâts infligés par un héros. Le relevé du combat en cours est récupéré après rechargement et ne dépend pas du journal de la scène. Les combats anciens sans relevé et ceux modifiés manuellement par DevTools sont signalés comme partiels.
+
+- **DPS** : PV retirés / secondes entre l’ouverture côté serveur et la dernière résolution enregistrée. Ce temps réel inclut les délais de décision et d’attente ; ce n’est pas une mesure de la vitesse intrinsèque du personnage. Tant qu’aucune durée n’est mesurée, le DPS n’est pas affiché.
+- **PV/manche** : PV retirés / nombre de manches entamées. Cette mesure ne dépend pas de la vitesse des animations ; c’est le repère à privilégier pour les tests d’équilibrage.
+- **Export JSON** : relève les valeurs brutes et les conditions du combat pour un essai à l’identique, sans envoyer les résultats à un service externe. Il n’y a pas d’historique de tous les anciens combats dans cette interface.
+
+Source : [agrégation](../../services/game-engine/src/Leds.GameEngine.Application/Runs/TacticalCombat/CombatDamageRecorder.cs), [fenêtre](../../apps/game-client/src/features/side-battle/DamageMeterDialog.vue), [comparaison de deux essais](../reference/verification-et-livraison.md#comparer-deux-configurations-de-talents).
+
 ## Courbe des dégâts directs
 
 - Une compétence offensive utilise la puissance de la technique et les **statistiques effectives** : Attaque contre Défense pour une frappe physique, Attaque magique contre Défense magique pour un sort. Les bonus de rareté, de talents et d’équipement jouent à travers ces statistiques, sans être appliqués une deuxième fois au sort.

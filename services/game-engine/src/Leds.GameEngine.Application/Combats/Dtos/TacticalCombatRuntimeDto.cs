@@ -49,6 +49,8 @@ public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record SentinelSealDto(Guid CasterId, IReadOnlyList<string> Ranks, string? SafeRank);
 
+public sealed record DamageMeterDto(double Seconds, int Rounds, bool Partial, IReadOnlyList<DamageMeterEntry> Entries);
+
 public sealed record TacticalCombatRuntimeDto(
     Guid Id,
     string Status,
@@ -68,7 +70,8 @@ public sealed record TacticalCombatRuntimeDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     CounterGuardDto? CounterGuard = null,
     bool? HallSconcesExtinguished = null,
-    IReadOnlyList<SentinelSealDto>? SentinelSeals = null)
+    IReadOnlyList<SentinelSealDto>? SentinelSeals = null,
+    DamageMeterDto? DamageMeter = null)
 {
     public static TacticalCombatRuntimeDto FromDomain(
         TacticalCombat combat,
@@ -79,6 +82,7 @@ public sealed record TacticalCombatRuntimeDto(
 
         var activeAlly = combat.Allies.FirstOrDefault(c => c.Id.Value == combat.ActiveCombatantId && !c.IsDefeated);
         var items = usableItems ?? [];
+        var damage = combat.DamageMeter.Snapshot();
         return new TacticalCombatRuntimeDto(
             Id: combat.Id.Value,
             Status: combat.Status.ToString(),
@@ -97,7 +101,9 @@ public sealed record TacticalCombatRuntimeDto(
             HallSconcesExtinguished: combat.HallSconcesExtinguished,
             SentinelSeals: combat.ActiveSentinelSeals.Select(seal => new SentinelSealDto(seal.CasterId,
                 seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
-                seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray());
+                seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null)).ToArray(),
+            DamageMeter: new(Math.Max(0, (damage.ThroughUtc - damage.StartedAtUtc).TotalSeconds),
+                combat.RoundNumber, damage.Partial, damage.Entries));
     }
 
     public static IReadOnlyDictionary<string, string>? MergeSkillDescriptions(

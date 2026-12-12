@@ -16,9 +16,12 @@ onMounted(() => continueButton.value?.focus({ preventScroll: true }));
       <p class="verdict-kicker">Fin du combat</p>
       <h3 class="verdict-title" role="status">{{ result === 'victory' ? 'Victoire' : result === 'escape' ? 'Fuite réussie' : 'Défaite' }}</h3>
       <div class="verdict-divider" aria-hidden="true" />
-      <button ref="continueButton" type="button" class="verdict-continue" @click="emit('continue')">
-        Continuer <span aria-hidden="true">→</span>
-      </button>
+      <div class="verdict-actions">
+        <slot name="report" />
+        <button ref="continueButton" type="button" class="verdict-continue" @click="emit('continue')">
+          Continuer <span aria-hidden="true">→</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -82,6 +85,7 @@ onMounted(() => continueButton.value?.focus({ preventScroll: true }));
   height:1px; width:min(220px,70%); margin:20px auto 25px;
   background:linear-gradient(90deg,transparent,var(--verdict-muted),transparent);
 }
+.verdict-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
 .verdict-continue {
   background:#242329b8; color:var(--verdict-light); border:1px solid var(--verdict-muted);
   border-radius:3px; padding:9px 16px; cursor:pointer; font:650 13px/1.2 system-ui,sans-serif;

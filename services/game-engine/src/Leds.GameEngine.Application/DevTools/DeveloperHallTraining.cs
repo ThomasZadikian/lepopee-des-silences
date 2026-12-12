@@ -99,7 +99,9 @@ public static class DeveloperHallTraining
         var turns = enemyTurns.PlayWhileEnemyHasInitiative(combat);
         if (combat.Protagonist is { } protagonist) run.SyncProtagonistCombatResources(protagonist);
         var opening = entrance is null ? ticks.Concat(turns.Events) : ticks.Prepend(entrance).Concat(turns.Events);
-        return (run, combat, opening.ToArray());
+        var events = opening.ToArray();
+        CombatDamageRecorder.Record(combat, events, now.UtcDateTime);
+        return (run, combat, events);
     }
 
     private static RunCharacterSnapshot CopyMember(RunCharacterSnapshot member, IReadOnlyDictionary<Guid, RunItem> gear)
