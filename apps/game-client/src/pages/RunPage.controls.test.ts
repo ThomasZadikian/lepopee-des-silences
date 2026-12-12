@@ -335,7 +335,13 @@ describe('RunPage session and test controls', () => {
     expect(view.get('.carnet-heading').text()).toBe('Talents');
     expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Stand Proud');
     expect(view.text()).toContain('Invoque un compagnon pour frapper une cible.');
-    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(15);
+    expect(view.get('.carnet-spread').text()).toContain('L’Atlas des Veilles');
+    expect(view.findAll('[data-talent-column]')).toHaveLength(10);
+    expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
+    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
+    await view.findAll('[data-talent-empty-slot]').at(-1)!.trigger('click');
+    expect(view.text()).toContain('Voie V · Rang 10');
+    expect(view.find('[data-talent-equip]').exists()).toBe(false);
     await inspect('gold');
     expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
     for (const key of ['world.1', 'diamond.2', 'queen.3', 'world.4']) {
@@ -344,6 +350,9 @@ describe('RunPage session and test controls', () => {
     }
     await inspect('diamond.5');
     expect(view.text()).toContain('Requiert diamond 4');
+    expect(view.get('[data-talent-star="diamond.5"]').attributes('data-locked')).toBe('true');
+    expect(view.findAll('[data-atlas-prerequisite]')).toHaveLength(1);
+    expect(view.get('[data-talent-star="queen.3"]').attributes('data-state')).toBe('draft');
     expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
     for (const key of ['queen.5', 'gold']) {
       await inspect(key);

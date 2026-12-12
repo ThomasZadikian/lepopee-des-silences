@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { heroPortraitForDefinition } from '../../side-battle/heroPortraits';
 import { useRunStore } from '../stores/runStore';
 import type { RunTalentNodeDto, RunTalentSlotDto } from '../types/runTypes';
-import { heroicNodes, ringCenter, ringPoint, ringRadius, slotLock, validDraft, visibleRings } from './talentRings';
+import { heroicNodes, slotLock, validDraft } from './talentRings';
+import { atlasColumn, atlasFinal, atlasHeight, atlasHeroicOrigin, atlasLanes, atlasOrigin, atlasPositions, atlasWidth } from './talentAtlas';
 
 type Focus = { node: RunTalentNodeDto; type: 'innate' | 'classic' | 'final' | 'heroic'; rank?: number; slot?: RunTalentSlotDto };
 const runStore = useRunStore();
@@ -27,11 +28,17 @@ const notice = ref<string | null>(null);
 const heroic = ref(false);
 const hoveredRing = ref<number | null>(null);
 const focus = ref<Focus | null>(null);
+const emptyFocus = ref<{ rank: number; lane: string } | null>(null);
+const zoom = ref(100);
+const scroll = ref<HTMLElement | null>(null);
+const atlasId = useId();
+const symbols = ['◇', '✦', '◈', '✧', '✷', '✧'];
 const detail = computed<Focus | null>(() => {
+  if (emptyFocus.value) return null;
   if (focus.value) return focus.value;
   return tree.value && !heroic.value ? { node: tree.value.innate, type: 'innate' } : null;
 });
-const currentRing = computed(() => hoveredRing.value ?? detail.value?.rank);
+const currentRing = computed(() => hoveredRing.value ?? emptyFocus.value?.rank ?? detail.value?.rank);
 const rings = computed(() => tree.value?.rings ?? []);
 const capstone = computed(() => tree.value?.capstone);
 const heroicPath = computed(() => tree.value ? heroicNodes(tree.value) : []);
@@ -42,34 +49,74 @@ const activeRings = computed(() => heroic.value
   : rings.value);
 const hasFinal = computed(() => !!capstone.value && selected.value.has(capstone.value.key));
 
-const starPositions = computed(() => Array.from({ length: visibleRings }, (_, rank) => {
-  const row = activeRings.value[rank] ?? [];
-  const count = heroic.value ? Math.max(1, row.length) : Math.max(3, row.length);
-  return Array.from({ length: count }, (_, index) => {
-    const slot = row[index];
-    const point = ringPoint(rank, index, count);
-    return { ...point, slot, rank, index, color: heroic.value ? 3 : index % 3 };
+const lanes = computed(() => atlasLanes(rings.value));
+const starPositions = computed(() => atlasPositions(activeRings.value, heroic.value));
+const pointsByKey = computed(() => new Map(starPositions.value.flatMap(row =>
+  row.flatMap(point => point.slot ? [[point.slot.talent.key, point] as const] : []))));
+const atlasAnchor = computed(() => heroic.value ? atlasHeroicOrigin : atlasOrigin);
+const litPath = computed(() => [atlasAnchor.value, ...starPositions.value.flatMap(row =>
+  row.filter(point => point.slot && selected.value.has(point.slot.talent.key))
+)].map(point => `${point.x},${point.y}`).join(' '));
+const prerequisiteLinks = computed(() => {
+  const item = detail.value;
+  if (!item || item.type !== 'classic') return [];
+  const to = pointsByKey.value.get(item.node.key);
+  return !to ? [] : (item.slot?.requires ?? []).flatMap(key => {
+    const from = pointsByKey.value.get(key);
+    return from ? [{ key, from, to }] : [];
   });
+});
+const laneLines = computed(() => {
+  const rowCount = heroic.value ? 1 : lanes.value.length;
+  return Array.from({ length: rowCount }, (_, lane) => starPositions.value.map(row => {
+    const point = row[lane]!;
+    return `${point.x},${point.y}`;
+  }).join(' '));
+});
+const authoredCount = computed(() => activeRings.value.reduce((sum, rank) => sum + rank.length, 0));
+const reservedCount = computed(() => starPositions.value.flat().filter(point => !point.slot).length);
+const sky = Array.from({ length: 75 }, (_, i) => ({
+  x: (133 * i + 17 * i * i + 32) % 895,
+  y: (37 * i + 9 * i * i + 21) % 410,
+  r: i % 8 === 0 ? 1.1 : .55,
+  opacity: .14 + (i % 5) * .085,
 }));
-const litPath = computed(() => [ringCenter, ...starPositions.value.flatMap(row =>
-  row.filter(point => point.slot && selected.value.has(point.slot.talent.key)).map(({ x, y }) => ({ x, y }))
-)].map(p => `${p.x},${p.y}`).join(' '));
+
+function position(point: { x: number; y: number }) {
+  return { left: `${point.x / atlasWidth * 100}%`, top: `${point.y / atlasHeight * 100}%` };
+}
+
+function slotReason(slot: RunTalentSlotDto, rank: number) {
+  if (selected.value.has(slot.talent.key)) return null;
+  if (!heroic.value) return slotLock(rings.value, selected.value, rank, slot);
+  if (!hasFinal.value) return `Requiert le talent final : ${capstone.value?.name ?? 'non disponible'}.`;
+  const previous = heroicPath.value[rank - 1];
+  return previous && !selected.value.has(previous.key) ? `Requiert ${previous.name}.` : null;
+}
+
+function adjustZoom(delta: number) {
+  zoom.value = delta === 0 ? 100 : Math.min(175, Math.max(100, zoom.value + delta));
+}
+
+function resetAtlas() {
+  emptyFocus.value = null;
+  hoveredRing.value = null;
+  adjustZoom(0);
+  if (scroll.value) scroll.value.scrollLeft = 0;
+}
 const block = computed(() => {
   const item = detail.value;
   if (!item || item.type === 'innate' || selected.value.has(item.node.key)) return null;
-  if (item.type === 'classic') return slotLock(rings.value, selected.value, item.rank!, item.slot!);
   if (item.type === 'final') return classicCount.value === rings.value.length
-    ? null : `Équipe un talent sur chacun des ${rings.value.length} anneaux classiques jouables.`;
-  if (!hasFinal.value) return `Requiert le talent final : ${capstone.value?.name ?? 'non disponible'}.`;
-  const previous = heroicPath.value[(item.rank ?? 0) - 1];
-  return previous && !selected.value.has(previous.key) ? `Requiert ${previous.name}.` : null;
+    ? null : `Équipe un talent à chacun des ${rings.value.length} rangs classiques jouables.`;
+  return item.slot ? slotReason(item.slot, item.rank ?? 0) : null;
 });
 const detailLabel = computed(() => {
   const item = detail.value;
   if (!item) return '';
   if (item.type === 'innate') return 'Talent inné · Toujours actif';
   if (item.type === 'final') return 'Talent final';
-  return `${item.type === 'heroic' ? 'Héroïque' : 'Classique'} · Anneau ${(item.rank ?? 0) + 1}`;
+  return `${item.type === 'heroic' ? 'Héroïque' : 'Classique'} · Rang ${(item.rank ?? 0) + 1}`;
 });
 const detailDescription = computed(() => {
   const item = detail.value;
@@ -99,34 +146,48 @@ function talentState(key: string) {
   return equipped.value.has(key) ? 'removed' : 'available';
 }
 
+function talentLabel(slot: RunTalentSlotDto, rank: number) {
+  const state = talentState(slot.talent.key);
+  const label = { equipped: 'équipé', draft: 'à appliquer', removed: 'à retirer', available: 'pas équipé' }[state];
+  const locked = slotReason(slot, rank) ? ', prérequis manquant' : '';
+  return `Rang ${rank + 1} : ${slot.talent.name}, ${label}${locked}`;
+}
+
 function selectMember(id: string) {
   requestedMember.value = id;
   heroic.value = false;
-  hoveredRing.value = null;
+  resetAtlas();
   focus.value = null;
   alert.value = null;
   notice.value = null;
 }
 
 function switchMode(value: boolean) {
+  if (heroic.value === value) return;
   heroic.value = value;
-  hoveredRing.value = null;
-  const first = heroicPath.value[0];
-  focus.value = value && first ? { node: first, type: 'heroic', rank: 0 } : null;
+  resetAtlas();
+  const first = activeRings.value[0]?.[0];
+  focus.value = value && first ? { node: first.talent, slot: first, type: 'heroic', rank: 0 } : null;
 }
 
 function inspectCenter() {
+  emptyFocus.value = null;
   focus.value = heroic.value && capstone.value ? { node: capstone.value, type: 'final' } : null;
 }
 
 function inspectSlot(slot: RunTalentSlotDto, rank: number) {
+  emptyFocus.value = null;
   focus.value = { node: slot.talent, slot, rank, type: heroic.value ? 'heroic' : 'classic' };
 }
 
-function inspectRing(rank: number) {
-  const row = activeRings.value[rank];
-  const slot = row?.find(entry => selected.value.has(entry.talent.key)) ?? row?.[0];
-  if (slot) inspectSlot(slot, rank);
+function inspectFinal() {
+  emptyFocus.value = null;
+  if (capstone.value) focus.value = { node: capstone.value, type: 'final' };
+}
+
+function inspectEmpty(rank: number, lane: string) {
+  focus.value = null;
+  emptyFocus.value = { rank, lane };
 }
 
 function setSelection(keys: string[]) {
@@ -191,60 +252,84 @@ async function save() {
     <form v-else class="talent-loadout" :aria-label="`Talents de ${member?.displayName}`" @submit.prevent="save">
       <div class="rings-shell" :class="{ 'rings-shell--heroic': heroic }">
         <header class="rings-header">
-          <div><p class="rings-eyebrow">Constellation · {{ member?.displayName }}</p><h3>Les Anneaux du Palais</h3></div>
+          <div><p class="rings-eyebrow">Constellation · {{ member?.displayName }}</p><h3>L’Atlas des Veilles</h3></div>
           <div class="rings-tabs" role="group" aria-label="Constellation">
             <button type="button" :aria-pressed="!heroic" @click="switchMode(false)">Classique</button>
             <button type="button" :aria-pressed="heroic" @click="switchMode(true)">Héroïque</button>
           </div>
         </header>
 
+        <div class="rings-index">
+          <span class="rings-eyebrow">{{ heroic ? 'Progression héroïque' : 'Rangs équipés' }}</span>
+          <strong>{{ heroic ? heroicPath.filter(node => selected.has(node.key)).length : classicCount }}
+            / {{ heroic ? heroicPath.length : rings.length }}</strong>
+          <div class="atlas-zoom" role="group" aria-label="Zoom de l’atlas">
+            <button type="button" aria-label="Dézoomer" :disabled="zoom === 100" @click="adjustZoom(-25)">−</button>
+            <button type="button" aria-label="Réinitialiser le zoom" @click="adjustZoom(0)">{{ zoom }} %</button>
+            <button type="button" aria-label="Zoomer" :disabled="zoom === 175" @click="adjustZoom(25)">+</button>
+          </div>
+        </div>
+
         <div class="rings-main">
-          <aside class="rings-index" aria-label="Anneaux">
-            <p class="rings-eyebrow">{{ heroic ? 'Progression héroïque' : 'Anneaux équipés' }}</p>
-            <strong>{{ heroic ? heroicPath.filter(node => selected.has(node.key)).length : classicCount }}
-              / {{ heroic ? heroicPath.length : rings.length }}</strong>
-            <div class="rings-index-list">
-              <button v-for="(row, rank) in starPositions" :key="rank" type="button"
-                :aria-label="`Anneau ${rank + 1}${activeRings[rank]?.length ? '' : ', emplacement libre'}`"
-                :disabled="!activeRings[rank]?.length" :aria-pressed="currentRing === rank"
-                :class="{ 'ring-filled': row.some(point => point.slot && selected.has(point.slot.talent.key)) }"
-                @click="inspectRing(rank)" @mouseenter="hoveredRing = rank" @mouseleave="hoveredRing = null">
-                {{ String(rank + 1).padStart(2, '0') }}
+          <div ref="scroll" class="atlas-scroll" tabindex="0" role="region" aria-label="Carte des talents, défilement horizontal">
+            <div class="rings-stage" :style="{ width: `${zoom}%`, '--atlas-scale': zoom / 100, '--atlas-min-width': `${720 * zoom / 100}px` }">
+              <svg :viewBox="`0 0 ${atlasWidth} ${atlasHeight}`" preserveAspectRatio="none" aria-hidden="true">
+                <defs><pattern :id="`atlas-grid-${atlasId}`" width="32" height="32" patternUnits="userSpaceOnUse">
+                  <path d="M32 0H0V32" class="atlas-grid" />
+                </pattern></defs>
+                <rect :width="atlasWidth" :height="atlasHeight" :fill="`url(#atlas-grid-${atlasId})`" />
+                <circle v-for="(dot, i) in sky" :key="i" :cx="dot.x" :cy="dot.y" :r="dot.r" :opacity="dot.opacity" class="atlas-dot" />
+                <ellipse class="rings-orbit" cx="452" cy="209" rx="415" ry="156" />
+                <ellipse class="rings-orbit" cx="452" cy="209" rx="324" ry="125" />
+                <template v-if="!heroic && rings.length < starPositions.length">
+                  <rect :x="atlasColumn(rings.length)-34" y="46" :width="atlasColumn(9)-atlasColumn(rings.length)+68"
+                    height="300" rx="12" class="atlas-reserved" />
+                  <text :x="(atlasColumn(rings.length)+atlasColumn(9))/2" y="64" class="atlas-reserved-label">EXTENSION</text>
+                </template>
+                <template v-for="(_, rank) in starPositions" :key="rank">
+                  <path :d="`M${atlasColumn(rank)} 38V332`" class="rings-axis" :class="{ 'rings-orbit--current': rank === currentRing }" />
+                  <text :x="atlasColumn(rank)" y="27" class="atlas-rank" data-talent-column :class="{ 'atlas-rank--active': rank === currentRing }">
+                    {{ heroic ? 'H' : 'R' }} {{ String(rank+1).padStart(2, '0') }}
+                  </text>
+                </template>
+                <template v-if="!heroic">
+                  <text v-for="(lane, index) in lanes" :key="index" x="8" :y="(starPositions[0]?.[index]?.y ?? 0)-12"
+                    class="atlas-lane" data-talent-lane>{{ lane }}</text>
+                </template>
+                <polyline v-for="(line,index) in laneLines" :key="index" :points="line" class="atlas-family-line" :class="`atlas-family-line--${index}`" />
+                <polyline :points="litPath" class="rings-path" />
+                <line v-for="line in prerequisiteLinks" :key="line.key" :x1="line.from.x" :y1="line.from.y"
+                  :x2="line.to.x" :y2="line.to.y" class="atlas-prerequisite" data-atlas-prerequisite />
+              </svg>
+              <button v-if="centerTalent" type="button" class="rings-center" :class="{ 'rings-center--final': heroic }"
+                :style="position(atlasAnchor)" :data-talent-innate="!heroic ? '' : undefined"
+                :aria-label="`${heroic ? 'Talent final' : 'Talent inné'} : ${centerTalent.name}`" @click="inspectCenter">
+                <img v-if="portrait && !heroic" :src="portrait" alt="" /><span v-else aria-hidden="true">✦</span>
+                <span class="atlas-node-name">{{ centerTalent.name }}</span>
+              </button>
+              <template v-for="(row, rank) in starPositions" :key="rank">
+                <template v-for="point in row" :key="point.lane">
+                  <button v-if="point.slot" type="button" class="rings-star" :class="`rings-star--${point.color}`"
+                    :style="position(point)" :data-talent-star="point.slot.talent.key" :data-locked="!!slotReason(point.slot, rank)"
+                    :data-state="talentState(point.slot.talent.key)" :aria-pressed="detail?.node.key === point.slot.talent.key"
+                    :aria-label="talentLabel(point.slot, rank)" :title="point.slot.talent.name"
+                    @mouseenter="hoveredRing = rank" @mouseleave="hoveredRing = null" @click="inspectSlot(point.slot, rank)">
+                    <span aria-hidden="true">{{ symbols[point.color] }}</span><span class="atlas-node-name">{{ point.slot.talent.name }}</span>
+                  </button>
+                  <button v-else type="button" class="rings-slot" data-talent-empty-slot :style="position(point)"
+                    :aria-label="`Place réservée : ${point.laneName} · Rang ${rank + 1}`"
+                    :aria-pressed="emptyFocus?.rank === rank && emptyFocus?.lane === point.laneName"
+                    @click="inspectEmpty(rank, point.laneName)" />
+                </template>
+              </template>
+              <button v-if="capstone && !heroic" type="button" class="rings-star atlas-final"
+                :style="position(atlasFinal)" :data-talent-star="capstone.key" :data-state="talentState(capstone.key)"
+                :aria-label="`Talent final : ${capstone.name}`" :data-locked="classicCount !== rings.length"
+                :aria-pressed="detail?.node.key === capstone.key" @click="inspectFinal">
+                <span class="atlas-node-title" aria-hidden="true">Final</span><span aria-hidden="true">✦</span>
+                <span class="atlas-node-name">{{ capstone.name }}<small>Après R{{ String(rings.length).padStart(2, '0') }}</small></span>
               </button>
             </div>
-            <button v-if="capstone && !heroic" type="button" class="rings-final"
-              :data-talent-star="capstone.key" :data-state="talentState(capstone.key)"
-              :aria-pressed="detail?.node.key === capstone.key"
-              @click="focus = { node: capstone, type: 'final' }">
-              <span>Talent final</span>{{ capstone.name }}
-            </button>
-          </aside>
-
-          <div class="rings-stage" aria-label="Carte des talents">
-            <svg viewBox="0 0 600 500" aria-hidden="true">
-              <path d="M66 250h468M300 16v468M134 84l332 332m0-332L134 416" class="rings-axis" />
-              <circle v-for="(_, i) in starPositions" :key="i" :cx="ringCenter.x" :cy="ringCenter.y"
-                :r="ringRadius(i)" class="rings-orbit" :class="{ 'rings-orbit--empty': !activeRings[i]?.length, 'rings-orbit--current': i === currentRing }" />
-              <polyline :points="litPath" class="rings-path" />
-            </svg>
-            <button v-if="centerTalent" type="button" class="rings-center" :data-talent-innate="!heroic ? '' : undefined"
-              :aria-label="`${heroic ? 'Talent final' : 'Talent inné'} : ${centerTalent.name}`" @click="inspectCenter">
-              <img v-if="portrait" :src="portrait" alt="" /><span v-else aria-hidden="true">✦</span>
-            </button>
-            <template v-for="(row, rank) in starPositions" :key="rank">
-              <template v-for="point in row" :key="point.index">
-                <button v-if="point.slot" type="button" class="rings-star" :class="`rings-star--${point.color}`"
-                  :style="{ left: `${point.x / 6}%`, top: `${point.y / 5}%` }" :data-talent-star="point.slot.talent.key"
-                  :data-state="talentState(point.slot.talent.key)" :aria-pressed="detail?.node.key === point.slot.talent.key"
-                  :aria-label="`Anneau ${rank + 1} : ${point.slot.talent.name}`" :title="point.slot.talent.name"
-                  @mouseenter="hoveredRing = rank" @mouseleave="hoveredRing = null"
-                  @click="inspectSlot(point.slot, rank)">
-                  <span aria-hidden="true">{{ heroic ? '✦' : ['◇', '✧', '◈'][point.color] }}</span>
-                </button>
-                <span v-else class="rings-slot" data-talent-empty-slot aria-hidden="true"
-                  :style="{ left: `${point.x / 6}%`, top: `${point.y / 5}%` }" />
-              </template>
-            </template>
           </div>
 
           <aside class="rings-detail" aria-label="Détail du talent" aria-live="polite">
@@ -256,18 +341,22 @@ async function save() {
                 <p class="rings-stat">+10 % de caractéristiques par talent équipé, en exploration et au combat.</p>
                 <p v-if="block" class="rings-lock">{{ block }}</p>
                 <p v-else-if="displacedCount" class="rings-lock">Ce changement retire aussi {{ displacedCount }}
-                  {{ displacedCount === 1 ? 'talent dépendant ou situé au-delà d’un anneau vide.' : 'talents dépendants ou situés au-delà d’un anneau vide.' }}</p>
+                  {{ displacedCount === 1 ? 'talent dépendant ou situé au-delà d’un rang vide.' : 'talents dépendants ou situés au-delà d’un rang vide.' }}</p>
                 <p v-if="selected.has(detail.node.key)" class="rings-eyebrow">
                   {{ equipped.has(detail.node.key) ? 'Équipé' : 'À appliquer' }}
                 </p>
                 <p v-else-if="equipped.has(detail.node.key)" class="rings-eyebrow">À retirer</p>
                 <button type="button" class="rings-equip" data-talent-equip :disabled="disabled || !!block" @click="equip">
-                  {{ selected.has(detail.node.key) ? 'Retirer ce talent' : chosenOnRing ? 'Remplacer sur cet anneau' : 'Équiper ce talent' }}
+                  {{ selected.has(detail.node.key) ? 'Retirer ce talent' : chosenOnRing ? 'Remplacer à ce rang' : 'Équiper ce talent' }}
                 </button>
                 <p v-if="pointsAfterEdit !== null && pointsAfterEdit !== selection.length" class="rings-preview">
                   Niveau prévu : {{ pointsAfterEdit + 1 }} · +{{ pointsAfterEdit * 10 }} % aux caractéristiques
                 </p>
               </template>
+            </template>
+            <template v-else-if="emptyFocus"><p class="rings-eyebrow">Emplacement réservé</p>
+              <h4>{{ emptyFocus.lane }} · Rang {{ emptyFocus.rank + 1 }}</h4>
+              <p class="rings-effect">Aucun talent ici. Cet emplacement ne donne ni niveau ni bonus et ne bloque pas la progression actuelle.</p>
             </template>
             <template v-else><p class="rings-eyebrow">Héroïque</p><h4>Aucun talent héroïque</h4>
               <p class="rings-effect">Ce personnage ne dispose pas encore de talents héroïques.</p></template>
@@ -275,12 +364,12 @@ async function save() {
         </div>
 
         <footer class="rings-footer">
-          <span>{{ heroic ? 'Le talent final ouvre la progression héroïque.' : 'Un talent par anneau. Mélange les effets, pas les prérequis.' }}</span>
-          <span><i aria-hidden="true" /> Cercle vide : emplacement réservé</span>
+          <span><b>●</b> Équipé <b class="atlas-legend-inactive">●</b> Non équipé <i aria-hidden="true" /> Réservé <em aria-hidden="true">┈</em> Prérequis</span>
+          <span>{{ authoredCount }} talents · {{ reservedCount }} places libres</span>
         </footer>
       </div>
 
-      <div class="talent-actions" :class="{ 'talent-actions--pending': dirty }">
+      <div class="talent-actions">
         <p v-if="ended">La modification des talents est réservée à l’exploration.</p>
         <div class="talent-buttons">
           <button class="es-btn es-btn--mint" type="submit" data-talent-save :disabled="disabled || !dirty">
@@ -313,41 +402,75 @@ async function save() {
 .rings-header h3 { margin: .22rem 0 0; font: 500 clamp(1.25rem, 2.4vw, 1.65rem)/1.1 Georgia, serif; }
 .rings-eyebrow { margin: 0; color: var(--gold); font: 700 .66rem/1.35 system-ui; letter-spacing: .10em; text-transform: uppercase; }
 .rings-tabs { display: flex; gap: .3rem; }
-.rings-tabs button, .rings-index button, .rings-equip { color: inherit; background: #182c2b; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: 650 .77rem/1.25 system-ui; padding: .4rem .59rem; }
-.rings-tabs [aria-pressed=true], .rings-index [aria-pressed=true] { background: #36493e; border-color: var(--gold); }
-.rings-main { display: grid; grid-template-columns: minmax(94px, 13%) minmax(0, 1fr) minmax(175px, 26%); align-items: stretch; min-width: 0; }
-.rings-index, .rings-detail { padding: .75rem; background: #10191b73; }
-.rings-index { border-right: 1px solid var(--line); }
-.rings-index > strong { display: block; margin: .25rem 0 .52rem; font: 400 1.25rem Georgia, serif; }
-.rings-index-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: .3rem; }
-.rings-index-list button { padding: .28rem .12rem; }
-.rings-index button:disabled { opacity: .46; cursor: default; border-style: dashed; }
-.rings-index .ring-filled { color: #d3ffd9; }
-.rings-index .rings-final { margin-top: .85rem; width: 100%; color: var(--gold); }
-.rings-final span { display: block; color: var(--quiet); margin-bottom: .26rem; font-size: .65rem; }
-.rings-final[data-state=equipped], .rings-final[data-state=draft] { border-color: var(--gold); }
-.rings-stage { width: min(100%, 56vh); aspect-ratio: 6 / 5; align-self: center; justify-self: center; position: relative; isolation: isolate;
-  background: radial-gradient(ellipse at center, #284b43 0%, #142d32 48%, #122023 78%, #101a1c 100%); }
-.rings-shell--heroic .rings-stage { background: radial-gradient(ellipse at center, #5b3329 0%, #32262e 49%, #1c1c23 89%); }
-.rings-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rings-axis, .rings-orbit { fill: none; stroke: #ceb88767; stroke-width: .8; }
-.rings-axis { stroke-dasharray: 2 7; opacity: .58; }
-.rings-orbit--empty { stroke-dasharray: 2 5; opacity: .62; }
-.rings-orbit--current { stroke: var(--gold); stroke-width: 1.3; opacity: 1; }
-.rings-path { fill: none; stroke: var(--gold); stroke-width: 1.7; stroke-linecap: round; opacity: .85; }
-.rings-center, .rings-star, .rings-slot { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; padding: 0; }
-.rings-center { left: 50%; top: 50%; width: 16%; aspect-ratio: 1; color: var(--gold); border: 2px solid currentColor; background: #1b3233; cursor: pointer; overflow: hidden; }
-.rings-center img { width: 100%; height: 100%; object-fit: cover; }
-.rings-star { --star: #b6edca; width: clamp(19px, 3.8%, 37px); aspect-ratio: 1; border: 1px solid var(--star); color: var(--star); background: #153135; font: 700 clamp(.70rem, 1.25vw, 1.04rem)/1 system-ui; cursor: pointer; }
-.rings-star--1 { --star: #ecd295; }
-.rings-star--2 { --star: #dcc2f7; }
-.rings-star--3 { --star: #ffc78f; background: #392829; }
-.rings-star[data-state=equipped] { background: var(--star); color: #142220; }
-.rings-star[data-state=draft] { background: #294442; box-shadow: 0 0 0 2px var(--star), 0 0 12px var(--star); }
-.rings-star[data-state=removed] { border-style: dashed; }
-.rings-star:hover, .rings-star[aria-pressed=true] { outline: 1px solid #fff4d5; outline-offset: 3px; z-index: 1; }
-.rings-slot, .rings-footer i { width: 10px; height: 10px; border: 1px dashed #c5bb96ba; background: #17292c; pointer-events: none; }
-.rings-detail { min-width: 0; border-left: 1px solid var(--line); }
+.rings-tabs button, .atlas-zoom button, .rings-equip {
+  color: inherit; background: #182c2b; border: 1px solid var(--line); border-radius: 6px;
+  cursor: pointer; font: 650 .77rem/1.25 system-ui; padding: .4rem .59rem;
+}
+.rings-tabs [aria-pressed=true] { background: #36493e; border-color: var(--gold); }
+.rings-index { display: flex; align-items: center; gap: .45rem; padding: .35rem .7rem;
+  border-bottom: 1px solid var(--line); background: #10191b73; }
+.rings-index > strong { color: #e8dfcb; font: 500 .81rem/1.3 system-ui; }
+.atlas-zoom { display: flex; gap: .3rem; margin-inline-start: auto; }
+.atlas-zoom button { padding: .23rem .52rem; min-width: 32px; }
+.atlas-zoom button:disabled { opacity: .46; cursor: default; }
+.rings-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(185px, 24%); min-width: 0; align-items: stretch; }
+.atlas-scroll { min-width: 0; overflow: auto; scrollbar-color: #b7ad87 #14282a; }
+.atlas-scroll:focus-visible { outline: 2px solid #fff0ba; outline-offset: -2px; }
+.rings-stage { width: 100%; min-width: var(--atlas-min-width, 720px); position: relative; isolation: isolate;
+  height: calc(var(--atlas-scale, 1) * clamp(330px, 44vh, 430px));
+  background: radial-gradient(ellipse at 42% 50%, #27473f, #152e34 54%, #101e22 100%); }
+.rings-shell--heroic .rings-stage { background: radial-gradient(ellipse at center, #5b3329, #32262e 49%, #1c1c23 89%); }
+.rings-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.atlas-grid { fill: none; stroke: #b3dbc8; stroke-width: .8; opacity: .115; }
+.atlas-dot { fill: #b7d9c6; }
+.rings-axis, .rings-orbit { fill: none; stroke: #b9d1bc52; stroke-width: .8; }
+.rings-axis { stroke-dasharray: 1 5; opacity: .68; }
+.rings-orbit--current { stroke: var(--gold); stroke-width: 1.15; opacity: .78; }
+.atlas-reserved { fill: #77948215; stroke: #a4baa476; stroke-dasharray: 2 6; }
+.atlas-rank, .atlas-lane, .atlas-reserved-label {
+  fill: #b9c9b9; font: 700 10px system-ui; letter-spacing: .13em; text-anchor: middle;
+}
+.atlas-rank--active { fill: #ffe2a9; }
+.atlas-lane { text-anchor: start; font-size: 8px; letter-spacing: .05em; }
+.atlas-reserved-label { font-size: 8px; }
+.atlas-family-line { fill: none; stroke: #dcbfff53; stroke-width: .85; }
+.atlas-family-line--1 { stroke: #f6d28e4b; }
+.atlas-family-line--2 { stroke: #9bdbc44b; }
+.atlas-family-line--3, .atlas-family-line--4 { stroke: #b3cab344; stroke-dasharray: 2 6; }
+.rings-path { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; opacity: .92; }
+.atlas-prerequisite { stroke: #ffc09bcf; stroke-width: 1.45; stroke-dasharray: 4 5; }
+.rings-center, .rings-star, .rings-slot { position: absolute; transform: translate(-50%, -50%);
+  border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.rings-center { width: 43px; aspect-ratio: 1; color: var(--gold); border: 1px solid currentColor; background: #1b3233; }
+.rings-center--final { background: #463128; }
+.rings-center img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.rings-star { --star: #dcbfff; width: 26px; aspect-ratio: 1; border: 1px solid #839592; color: #abb9b8;
+  background: #253639; font: 650 .97rem/1 system-ui; }
+.rings-star--1, .atlas-final { --star: #ecd295; }
+.rings-star--2 { --star: #b6edca; }
+.rings-star--3 { --star: #9ec6e0; }
+.rings-star--4 { --star: #fac6a5; }
+.rings-star--5 { --star: #ffc78f; }
+.rings-star[data-state=equipped] { background: var(--star); border-color: #fae7bc; color: #142220;
+  box-shadow: 0 0 .45rem color-mix(in srgb, var(--star) 48%, transparent); }
+.rings-star[data-state=draft] { background: #314643; color: var(--star); border-color: var(--star); box-shadow: 0 0 0 1px var(--star); }
+.rings-star[data-state=removed], .rings-star[data-locked=true] { border-style: dashed; }
+.rings-star:hover, .rings-star[aria-pressed=true], .rings-slot:hover, .rings-slot[aria-pressed=true] {
+  outline: 1px solid #fff4d5; outline-offset: 3px; z-index: 1;
+}
+.rings-slot, .rings-footer i { width: 18px; height: 18px; border: 1px dashed #92a8a2a3; background: #162a2e; }
+.atlas-node-name, .atlas-node-title {
+  color: #f1e8d8; position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(100% + 2px); width: max-content; max-width: 66px; pointer-events: none;
+  text-shadow: 0 1px 3px #0e171c; font: 650 .60rem/1.05 system-ui; text-align: center;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rings-shell--heroic .atlas-node-name { -webkit-line-clamp: 3; }
+.atlas-node-name small { color: var(--quiet); font-size: .55rem; display: block; margin-top: .13rem; }
+.atlas-final { width: 34px; }
+.atlas-node-title { top: auto; bottom: calc(100% + 5px); color: var(--quiet); letter-spacing: .08em; text-transform: uppercase; }
+.rings-detail { min-width: 0; border-left: 1px solid var(--line);
+  padding: .75rem; background: radial-gradient(ellipse at 8% 0%, #2f493e80, transparent 70%), #10191b73; }
 .rings-detail h4 { font: 500 clamp(1.12rem, 1.8vw, 1.55rem)/1.12 Georgia, serif; margin: .3rem 0 .6rem; }
 .rings-effect, .rings-stat, .rings-lock, .rings-preview { font: .78rem/1.45 system-ui; margin: .5rem 0; overflow-wrap: anywhere; }
 .rings-stat, .rings-preview { color: var(--quiet); }
@@ -356,21 +479,15 @@ async function save() {
 .rings-equip:disabled { opacity: .60; cursor: not-allowed; }
 .rings-shell button:focus-visible { outline: 2px solid #fff0ba; outline-offset: 2px; z-index: 2; }
 .rings-footer { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; padding: .55rem .8rem; color: var(--quiet); border-top: 1px solid var(--line); font: .72rem/1.35 system-ui; }
-.rings-footer i { display: inline-block; border-radius: 50%; vertical-align: middle; margin-right: .25rem; }
-.talent-actions { background: #efdfb9; border: 1px solid #b19665; border-radius: 8px; margin-top: .65rem; padding: .6rem; }
-.talent-actions--pending { position: sticky; bottom: 0; z-index: 3; }
+.rings-footer i { display: inline-block; border-radius: 50%; vertical-align: middle; margin: 0 .12rem 0 .36rem; width: 8px; height: 8px; }
+.rings-footer b { color: var(--gold); margin-inline-end: .12rem; }
+.rings-footer .atlas-legend-inactive { color: #a2b3b0; margin-inline-start: .36rem; }
+.rings-footer em { color: #ffc09b; font-style: normal; margin-inline-start: .36rem; }
+.talent-actions { background: #efdfb9; border: 1px solid #b19665; border-radius: 8px; margin-top: .65rem; padding: .6rem; position: sticky; bottom: 0; z-index: 3; }
 .talent-actions p { margin: .4rem 0 0; font-size: .85rem; }
 .talent-actions [role=alert] { color: #812c30; font-weight: 650; }
-@container (max-width: 660px) {
-  .rings-main { grid-template-columns: minmax(0, 1fr) minmax(155px, 34%); }
-  .rings-index { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; border-right: 0; border-bottom: 1px solid var(--line); }
-  .rings-index > strong { margin: 0; }
-  .rings-index-list { display: flex; flex-wrap: wrap; }
-  .rings-index-list button { min-width: 23px; }
-  .rings-index .rings-final { width: auto; margin: 0; }
-}
-@container (max-width: 420px) {
-  .rings-main { grid-template-columns: 1fr; }
+@container (max-width: 720px) {
+  .rings-main { grid-template-columns: minmax(0, 1fr); }
   .rings-detail { border-left: 0; border-top: 1px solid var(--line); }
 }
 </style>

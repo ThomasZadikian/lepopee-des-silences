@@ -49,9 +49,9 @@ Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, 
 
 Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [double page et dialogue](../../apps/game-client/src/shared/components/CarnetSpread.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
 
-### Anneaux du Palais
+### L’Atlas des Veilles
 
-L’inné occupe le centre. Un rayon croissant signifie un rang plus avancé, le talent final reste distinct et l’Héroïque s’ouvre par son propre bouton. Un trait indique la sélection en cours, jamais un verrou. Les ronds vides n’ont ni action, ni clé, ni bonus : ils peuvent accueillir de futurs talents sans modifier les choix existants. Un prérequis réel se lit dans le détail, pas dans la couleur ou l’angle de l’astre. Les clés d’effet ne dépendent pas du rang visuel. Sur la fiche d’un ennemi, mêmes repères, sans commandes d’équipement et sans dévoiler d’options que le combattant ne possède pas.
+Dans le Carnet, l’inné ouvre une carte astrale de **cinq voies de dix rangs**. Le trait doré relie les talents sélectionnés, quelle que soit leur famille. Les pointillés orange entre deux astres identifient un vrai prérequis du talent consulté ; la couleur d’une voie ne fixe aucun verrou. Les talents non équipés sont légèrement grisés, restent inspectables et gardent un nom lisible. Les ronds libres ne sont ni des talents ni des points de progression. Le final reste distinct et accessible après les rangs classiques réellement définis. L’Héroïque s’ouvre sur une carte séparée. Les libellés, le zoom et la sélection sont utilisables au clavier ; la carte est dessinée en SVG, sans WebGL. Sur la fiche ennemie, les anneaux en lecture seule montrent toujours les seuls talents que le combattant possède.
 
 ## Vérifier avant de décliner
 

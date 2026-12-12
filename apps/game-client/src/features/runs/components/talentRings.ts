@@ -1,15 +1,5 @@
 import type { RunTalentNodeDto, RunTalentSlotDto, RunTalentTreeDto } from '../types/runTypes';
 
-export const visibleRings = 10;
-export const ringCenter = { x: 300, y: 250 };
-export const ringRadius = (index: number) => 64 + 18.5 * index;
-
-export function ringPoint(index: number, slot: number, total: number) {
-  const angle = (-90 + index * 36 + slot * 360 / Math.max(1, total)) * Math.PI / 180;
-  const radius = ringRadius(index);
-  return { x: ringCenter.x + Math.cos(angle) * radius, y: ringCenter.y + Math.sin(angle) * radius };
-}
-
 export function heroicNodes(tree: RunTalentTreeDto): RunTalentNodeDto[] {
   return tree.heroic ? [tree.heroic, ...(tree.heroicContinuation ?? [])] : [];
 }
@@ -39,7 +29,7 @@ export function slotLock(rings: RunTalentSlotDto[][], selected: ReadonlySet<stri
     return `Requiert ${names.join(' et ')}.`;
   }
   if (ring > 0 && !rings.slice(0, ring).every(row => row.some(other => selected.has(other.talent.key))))
-    return ring === 1 ? 'Équipe d’abord un talent sur l’anneau précédent.'
-      : `Équipe d’abord un talent sur chacun des ${ring} anneaux précédents.`;
+    return ring === 1 ? 'Équipe d’abord un talent au rang précédent.'
+      : `Équipe d’abord un talent à chacun des ${ring} rangs précédents.`;
   return null;
 }
