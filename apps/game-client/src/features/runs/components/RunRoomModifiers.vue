@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-
-const props = defineProps<{ enemyBonusPercent: number }>();
-const format = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-const multiplier = computed(() => format.format(1 + props.enemyBonusPercent / 100));
+defineProps<{ enemyBonusPercent: number }>();
 </script>
 
 <template>
@@ -12,7 +8,7 @@ const multiplier = computed(() => format.format(1 + props.enemyBonusPercent / 10
     <dl>
       <div>
         <dt>Progression des salles</dt>
-        <dd><strong>×{{ multiplier }}</strong> <span>(+{{ enemyBonusPercent }}&nbsp;%)</span></dd>
+        <dd><strong>+{{ enemyBonusPercent }}&nbsp;%</strong></dd>
       </div>
     </dl>
     <small>Caractéristiques de base des ennemis</small>

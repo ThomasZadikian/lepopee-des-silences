@@ -100,14 +100,14 @@ describe('RunPage session and test controls', () => {
 
     const modifiers = view.get('[aria-label="Modificateurs"]');
     expect(modifiers.text()).toContain('Progression des salles');
-    expect(modifiers.text()).toContain('×1,18');
-    expect(modifiers.text()).toMatch(/\+18\s*%/);
+    expect(modifiers.get('dd').text()).toMatch(/^\+18\s*%$/);
     expect(view.text()).not.toContain('Éteindre les bougies');
 
-    store.currentRun = { ...store.currentRun!, enemyRoomStatBonusPercent: 0 };
-    await flushPromises();
-    expect(modifiers.text()).toContain('×1');
-    expect(modifiers.text()).not.toContain('×1,18');
+    for (const [index, bonus] of [[0, 0], [1, 2], [2, 4]] as const) {
+      store.currentRun = { ...store.currentRun!, currentRoomIndex: index, currentRoomNumber: index + 1, enemyRoomStatBonusPercent: bonus };
+      await flushPromises();
+      expect(modifiers.get('dd').text()).toBe(`+${bonus} %`);
+    }
     view.unmount();
   });
 
