@@ -336,6 +336,47 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('consumes Escape without dismissing or acting in an idle or busy battle', async () => {
+    const {view, busy} = liveSetup();
+    await flushPromises();
+    const dialog = view.get('dialog');
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      dialog.element.dispatchEvent(event);
+      return event;
+    };
+
+    expect(press().defaultPrevented).toBe(true);
+    busy.value = true;
+    await flushPromises();
+    expect(press().defaultPrevented).toBe(true);
+
+    const nativeDismissal = new Event('cancel', { cancelable: true });
+    dialog.element.dispatchEvent(nativeDismissal);
+    expect(nativeDismissal.defaultPrevented).toBe(true);
+    expect(view.get('.stage').exists()).toBe(true);
+    expect(bindings.skip).not.toHaveBeenCalled();
+    expect(bindings.apply).not.toHaveBeenCalled();
+    expect(view.emitted('finished')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('backs out one menu layer on Escape but does not collapse another on keyboard repeat', async () => {
+    const {view} = liveSetup();
+    await flushPromises();
+    await buttons(view, 'Techniques').trigger('click');
+    await buttons(view, 'Assaut').trigger('click');
+
+    await view.get('dialog').trigger('keydown', { key: 'Escape' });
+    expect(view.find('.live-targets').exists()).toBe(false);
+    await view.get('dialog').trigger('keydown', { key: 'Escape', repeat: true });
+    expect(view.find('[data-menu-level="spells"]').exists()).toBe(true);
+    await view.get('dialog').trigger('keydown', { key: 'Escape' });
+    expect(view.find('[data-menu-level="spells"]').exists()).toBe(false);
+    expect(bindings.apply).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
   it('uses the real actors, arms the exact server target list and does not close the run on Escape', async () => {
     const {view} = liveSetup();
     await flushPromises();

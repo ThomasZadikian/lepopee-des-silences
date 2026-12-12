@@ -657,20 +657,17 @@ function cancel() {
   }
 }
 function keyboard(event: KeyboardEvent) {
-  if (turnCard.value) {
-    if (event.key === 'Escape') { event.preventDefault(); live.skipTurnPresentation(); }
-    return;
-  }
-  if (event.target instanceof HTMLSelectElement || (event.target instanceof Node && controlMenu.value?.contains(event.target))) return;
-  if (event.key === 'Escape' && inspectionId.value) {
+  if (event.defaultPrevented || event.target instanceof HTMLSelectElement
+    || (event.target instanceof Node && controlMenu.value?.contains(event.target))) return;
+  if (event.key === 'Escape') {
+    // Escape belongs to the battle UI, even when there is nothing to dismiss.
+    // Repeated native close requests can be uncancelable and hide the entire battle.
     event.preventDefault();
-    closeInspection();
+    event.stopPropagation();
+    if (!event.repeat) cancel();
     return;
   }
-  if (entering.value) {
-    if (event.key === 'Escape') { event.preventDefault(); skipEntrance(); }
-    return;
-  }
+  if (turnCard.value || entering.value) return;
   const id = event.target instanceof HTMLButtonElement ? event.target.dataset.stageTarget : undefined;
   if (id && targeting.value && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
     const targets = [...availableTargets.value].sort((a, b) => (points.value[a.id]?.x ?? 0) - (points.value[b.id]?.x ?? 0)
@@ -684,11 +681,6 @@ function keyboard(event: KeyboardEvent) {
     return;
   }
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || actor.value?.side !== 'ally') return;
-  if (event.key === 'Escape' && (liveKey.value || actionPage.value !== 'general')) {
-    event.preventDefault();
-    cancel();
-    return;
-  }
   if (!rootInactive.value && (event.key === '3' || event.key === '4')) {
     const command = live.commands.value.find(option => option.key === (event.key === '3' ? 'pass' : 'move'));
     if (command) {
@@ -760,7 +752,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
-    aria-labelledby="side-battle-title" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
+    aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
@@ -1034,8 +1026,8 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div v-if="!verdict && $slots['room-decor']" class="decor-controls">
-        <slot name="room-decor" :busy="live.busy.value || entering" />
+      <div v-if="!verdict && $slots['room-modifiers']" class="modifier-controls">
+        <slot name="room-modifiers" />
       </div>
     </header>
 
@@ -1218,7 +1210,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 }
 .top-controls :deep(.session-menu--inline) { justify-items:start }
 .top-controls :deep(.session-menu--inline .session-menu__panel) { inset-inline:calc(100% + 10px) auto; inset-block-start:0 }
-.decor-controls { margin-inline-start:auto; align-self:flex-start; pointer-events:auto }
+.modifier-controls { margin-inline-start:auto; align-self:flex-start }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
 .rank-lanes line.lane-sealed { stroke:#de8557; stroke-width:2.5; stroke-dasharray:2 4; opacity:.58 }

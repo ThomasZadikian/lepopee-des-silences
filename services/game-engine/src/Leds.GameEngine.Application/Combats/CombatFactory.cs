@@ -418,7 +418,7 @@ public sealed class CombatFactory : ICombatFactory
                             : enemy.Mana,
                         talentLoadout: build?.Talents,
                         startingEvasion: build?.StartingEvasion ?? 0,
-                        roomStatBonusPercent: checked(2 * Math.Max(0, draft.CompletedRooms)))
+                        roomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(draft.CompletedRooms))
                 };
             })
             .ToArray();

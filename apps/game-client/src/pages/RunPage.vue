@@ -25,7 +25,7 @@ import PermanentItemSelectionPanel from '../features/runs/components/PermanentIt
 import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
-import HallSconcesControl from '../features/infinite-way/HallSconcesControl.vue';
+import RunRoomModifiers from '../features/runs/components/RunRoomModifiers.vue';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
@@ -411,13 +411,8 @@ watch(() => route.params.runId, async () => {
                 <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
                 <SessionMenu inline />
               </template>
-              <template #room-decor>
-                <HallSconcesControl
-                  v-if="runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY && isMapPhase"
-                  :run-id="runStore.currentRun.id" :room="runStore.currentRoom"
-                  :busy="runStore.isLoading || runStore.isConfirmingRoomExit"
-                  @changed="runStore.applyHallSconces"
-                />
+              <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
+                <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
               </template>
             </InfiniteWayRunBoard>
           </div>
@@ -610,12 +605,8 @@ watch(() => route.params.runId, async () => {
           <template #developer-tools>
             <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
           </template>
-          <template #room-decor="{ busy }">
-            <HallSconcesControl
-              v-if="runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY"
-              :run-id="runStore.currentRun.id" :room="runStore.currentRoom" :busy="busy"
-              @changed="runStore.applyHallSconces"
-            />
+          <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
+            <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
           </template>
         </HallSideBattle>
       </template>

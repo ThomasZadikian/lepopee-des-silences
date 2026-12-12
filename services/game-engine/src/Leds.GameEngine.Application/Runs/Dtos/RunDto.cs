@@ -1,4 +1,5 @@
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -60,7 +61,8 @@ public sealed record RunDto(
     string? StoryDifficulty = null,
     int? DifficultyLevel = null,
     StoryRunOverlayDto? Story = null,
-    string Mode = "Normal")
+    string Mode = "Normal",
+    int EnemyRoomStatBonusPercent = 0)
 {
     public static RunDto FromDomain(
         Run run,
@@ -120,7 +122,9 @@ public sealed record RunDto(
             StoryDifficulty: run.StoryDifficulty?.ToString(),
             DifficultyLevel: run.DifficultyLevel?.Value,
             Story: run.StoryOverlay is null ? null : StoryRunOverlayDto.FromDomain(run.StoryOverlay),
-            Mode: run.Mode.ToString());
+            Mode: run.Mode.ToString(),
+            EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
+                run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0));
     }
 }
 

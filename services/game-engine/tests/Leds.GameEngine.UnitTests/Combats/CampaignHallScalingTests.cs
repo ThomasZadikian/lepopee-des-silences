@@ -13,6 +13,7 @@ public sealed class CampaignHallScalingTests
     [InlineData(0, 155)]
     [InlineData(1, 157)]
     [InlineData(5, 165)]
+    [InlineData(9, 173)]
     [InlineData(50, 255)]
     public void RoomDepthAddsTwoPercentagePointsPerCompletedRoom(int completedRooms, int expected)
     {

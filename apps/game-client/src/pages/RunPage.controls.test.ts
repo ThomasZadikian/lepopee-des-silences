@@ -24,7 +24,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => router }));
 vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
   __esModule: true,
-  default: { template: '<div class="battle-controls"><slot name="session" /><slot name="developer-tools" /></div>' },
+  default: { template: '<div class="battle-controls"><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
 }));
 
 const currentRoom = {
@@ -72,7 +72,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -91,6 +91,25 @@ describe('RunPage session and test controls', () => {
     vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', 'true');
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each([false, true])('shows the server’s room scaling and no manual candle button (combat: %s)', async (combat) => {
+    const view = mountRun('Normal', { combat });
+    const store = useRunStore();
+    store.currentRun = { ...store.currentRun!, currentRoomIndex: 9, currentRoomNumber: 10, enemyRoomStatBonusPercent: 18 };
+    await flushPromises();
+
+    const modifiers = view.get('[aria-label="Modificateurs"]');
+    expect(modifiers.text()).toContain('Progression des salles');
+    expect(modifiers.text()).toContain('×1,18');
+    expect(modifiers.text()).toMatch(/\+18\s*%/);
+    expect(view.text()).not.toContain('Éteindre les bougies');
+
+    store.currentRun = { ...store.currentRun!, enemyRoomStatBonusPercent: 0 };
+    await flushPromises();
+    expect(modifiers.text()).toContain('×1');
+    expect(modifiers.text()).not.toContain('×1,18');
+    view.unmount();
+  });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);

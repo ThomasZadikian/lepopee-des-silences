@@ -155,6 +155,8 @@ export type RunDto = {
   currentRoomIndex: number;
   /** One-based room number for player display ("Salle 1"). Equals currentRoomIndex + 1. */
   currentRoomNumber: number;
+  /** Server-projected bonus on enemy base stats from completed rooms alone. */
+  enemyRoomStatBonusPercent?: number;
   currentRoom: RoomDto;
   rooms: RoomDto[];
   pendingRewardOfferId?: string | null;

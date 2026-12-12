@@ -37,7 +37,9 @@ La **Vitesse effective** (équipement, talents et statuts inclus) fixe l’ordre
 
 ### Annonce de début de tour
 
-Après l’introduction du combat, chaque tour effectif peut ouvrir un carton « Tour de … » de deux secondes. Le décor s’assombrit ; les héros utilisent leur illustration en pied et les ennemis leur silhouette procédurale entière. Les commandes alliées restent fermées pendant l’annonce ; le choix et l’action de l’ennemi sont rejoués après celle-ci. Les réactions automatiques (ripostes, effets sur la durée, renforts) ne sont pas de nouveaux tours. Échap ou « Passer l’annonce » termine le carton en cours ; avec les animations désactivées, aucun carton ne retarde les actions.
+Le cadre **Modificateurs**, en haut à droite, affiche la même contribution de progression que la carte. La commande manuelle des bougies n’est plus affichée ; les effets qui éteignent les bougies du Hall restent actifs.
+
+Après l’introduction du combat, chaque tour effectif peut ouvrir un carton « Tour de … » de deux secondes. Le décor s’assombrit ; les héros utilisent leur illustration en pied et les ennemis leur silhouette procédurale entière. Les commandes alliées restent fermées pendant l’annonce ; le choix et l’action de l’ennemi sont rejoués après celle-ci. Les réactions automatiques (ripostes, effets sur la durée, renforts) ne sont pas de nouveaux tours. Échap ou « Passer l’annonce » termine le carton en cours ; avec les animations désactivées, aucun carton ne retarde les actions. Hors présentation, Échap remonte d’un cran dans les menus ou annule le ciblage ; à la racine, la touche ne ferme pas le combat, même maintenue.
 
 ## Rang et portée
 
