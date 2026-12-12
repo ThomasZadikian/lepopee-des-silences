@@ -284,6 +284,7 @@ describe('DeveloperIslandPage', () => {
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: 'talent-serment-rafale' }));
     await wrapper.get('.heroic-rank-select select').setValue('10');
     expect(wrapper.text()).toContain('niveau 17');
+    expect(wrapper.text()).toContain('Chaque rang héroïque ajoute +10 % aux caractéristiques de base.');
     await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
     expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: 'talent-serment-rafale', heroicRank: 10 }));
     await wrapper.get('[data-talent-node=talent-frenesie]').trigger('click');

@@ -186,7 +186,7 @@ async function save() {
               :data-run-talent-help="node.key" :aria-controls="detailId(node.key)"
               :aria-expanded="openDetail === node.key" @click="toggleDetail(node.key)">?</button>
             <p v-show="openDetail === node.key" :id="detailId(node.key)" class="atlas-description">
-              {{ node.description }}
+              {{ node.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
             </p>
           </div>
         </div>

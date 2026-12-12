@@ -55,6 +55,51 @@ public sealed class ChangeRunTalentsTests
         tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
     }
 
+    [Theory]
+    [InlineData(0, 7, 60, 160)]
+    [InlineData(1, 8, 70, 170)]
+    [InlineData(10, 17, 160, 260)]
+    public async Task HeroicSelectionProjectsTheSameBonusInTheCarnetAndTheNextCombat(
+        int heroicPoints, int level, int bonus, int maxVitality)
+    {
+        var (run, hero, mina, _) = FreshParty();
+        var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
+        var selected = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
+            .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
+            .ToArray();
+        var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
+        var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selected, run.PlayerId), default);
+
+        var projected = response.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        projected.CombatLevel.Should().Be(level);
+        var projectedVitality = projected.CombatStats!.Single(stat => stat.Stat == "MaxVitality");
+        projectedVitality.Talents.Should().Be(bonus);
+        projectedVitality.Total.Should().Be(maxVitality);
+
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var node = restored.CurrentRoom.AvailableNodes.First();
+        restored.SelectNode(node.Id.Value);
+        var enemy = Combatant.CreateEnemy("e", "Ennemi", "guard", 100);
+        var heroActor = Actor(hero);
+        heroActor.ApplyVitalityDamage(heroActor.CurrentVitality - restored.PlayerState.CurrentVitality);
+        var battle = new TacticalCombatFactory().CreateFromRoster(CombatId.New(), new CombatRoster(
+            [heroActor, Actor(mina)], [enemy],
+            false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
+            restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
+        restored.StartTacticalCombat(battle);
+        var opening = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(ally => ally.Combatant.DisplayName == hero.DisplayName);
+        opening.Level.Should().Be(level);
+        opening.TalentStatBonusPercent.Should().Be(bonus);
+        opening.Combatant.MaxVitality.Should().Be(maxVitality);
+        opening.Combatant.CurrentVitality.Should().Be(projected.ProjectedVitality!.Value);
+
+        var reopened = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(restored));
+        var resumed = reopened.ActiveTacticalCombat!.CounterGuardPorteur!;
+        resumed.MaxVitality.Should().Be(maxVitality); // The original scale is not applied twice on reload.
+        reopened.SyncProtagonistCombatResources(resumed);
+        reopened.PlayerState.CurrentVitality.Should().Be(projected.CurrentVitality);
+    }
+
     [Fact]
     public async Task SelectionChangesOnlyTheRunAndSurvivesPersistence()
     {

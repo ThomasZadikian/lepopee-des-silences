@@ -53,7 +53,7 @@ public sealed partial class SideBattleTests
             [(archer, SideBattleRank.Back), (escort, SideBattleRank.Back), (mage, SideBattleRank.Middle)], run: run, talents: talents);
         porteur.Skills.Should().Contain(skill => skill.Key == HeroicPorteurCast);
         fight.PorteurTalentProgression.Level.Should().Be(8);
-        fight.PorteurTalentProgression.StatBonusPercent.Should().Be(60);
+        fight.PorteurTalentProgression.StatBonusPercent.Should().Be(70);
         var resolver = new CombatSkillEffectResolver();
         var command = new UseTacticalSkillCommand(run.Id.Value, HeroicPorteurCast, null, ActorId: porteur.Id.Value);
         var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), resolver, Mock.Of<ICombatResolutionService>(),

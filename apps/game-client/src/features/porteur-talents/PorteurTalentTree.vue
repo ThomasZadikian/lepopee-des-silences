@@ -215,7 +215,7 @@ async function toggleDetail(id: DetailId) {
           </button>
           <button type="button" class="node-help" aria-label="Description : Dernier serment" data-talent-help="heroic"
             :aria-controls="detailId('heroic')" :aria-expanded="openDetail === 'heroic'" @click="toggleDetail('heroic')">?</button>
-          <p v-show="openDetail === 'heroic'" :id="detailId('heroic')" class="node-detail">{{ lastOathDescription }}</p>
+          <p v-show="openDetail === 'heroic'" :id="detailId('heroic')" class="node-detail">{{ lastOathDescription }} +10 % aux caractéristiques de base.</p>
           <label v-if="heroicTrial" class="heroic-rank-select">Niveau héroïque d’essai
             <select v-model.number="heroicRank" :disabled="disabled">
               <option :value="1">8 · Dernier serment</option>
@@ -230,7 +230,7 @@ async function toggleDetail(id: DetailId) {
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="heroicTrial">Cet essai ajoute Dernier serment à la branche choisie et fait passer le Porteur au niveau {{ 7 + heroicRank }}.</p>
+        <p v-if="heroicTrial">Cet essai ajoute Dernier serment à la branche choisie et fait passer le Porteur au niveau {{ 7 + heroicRank }}. Chaque rang héroïque ajoute +10 % aux caractéristiques de base.</p>
         <p v-else-if="capstoneTrial">Cet essai active Contre-garde, les cinq talents de la branche choisie et Frénésie.</p>
         <p v-else-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>

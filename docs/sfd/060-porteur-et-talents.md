@@ -4,7 +4,7 @@
 
 **Porteur v0.1 :** les mécaniques ci-dessous sont validées. L’arbre affiche les registres existants du Catalogue : **Effroi** à gauche (menacer par le placement et le Bond), **Rupture** au centre (enchaîner les ripostes et Rafale), **Déni** à droite (partager les dégâts et tenir avec Dernier rempart). Ces registres identifient les branches sans modifier les affinités des frappes. Contre-garde conserve son registre neutre ; Frénésie est commune, sans registre de branche.
 
-Chaque point standard effectivement déverrouillé après l’inné gratuit ajoute **+10 % aux caractéristiques de base** en combat. Le point final compte aussi : une branche de cinq talents plus Frénésie donne +60 %. L’aide **?** indique le bonus, séparément de l’effet propre du talent.
+Chaque point effectivement déverrouillé après l’inné gratuit, y compris un point héroïque, ajoute **+10 % aux caractéristiques de base** en combat. Le point final compte aussi : une branche de cinq talents plus Frénésie donne +60 %. L’aide **?** indique le bonus, séparément de l’effet propre du talent.
 
 ## Contre-garde
 
@@ -88,7 +88,7 @@ Les délais de recharge de Rafale et Frénésie bloquent les activations suivant
 
 ## Héroïque : Dernier serment et sa progression
 
-Dans **Carnet → Équipe → Talents** ou dans l’atelier, choisir une branche complète, puis **Frénésie**, puis **Dernier serment**. Retirer Frénésie ou changer de branche retire aussi la sélection héroïque. Le premier point porte le Porteur au **niveau 8**. Chaque point héroïque suivant ajoute un niveau, jusqu’au **niveau 17**. Les dix rangs gardent les **+60 %** des six points standard : ils donnent des effets, pas de bonus général de caractéristiques. Ils se prennent dans l’ordre ; retirer un rang retire les rangs après lui. Dans l’atelier, le niveau de 8 à 17 se choisit une fois Dernier serment activé.
+Dans **Carnet → Équipe → Talents** ou dans l’atelier, choisir une branche complète, puis **Frénésie**, puis **Dernier serment**. Retirer Frénésie ou changer de branche retire aussi la sélection héroïque. Le premier point porte le Porteur au **niveau 8**. Chaque point héroïque suivant ajoute un niveau, jusqu’au **niveau 17**. Chaque rang héroïque ajoute **+10 % aux caractéristiques de base** en plus de son effet propre : **+70 %** au niveau 8 et **+160 %** au niveau 17, en comptant les six points standard. Ils se prennent dans l’ordre ; retirer un rang retire les rangs après lui. Dans l’atelier, le niveau de 8 à 17 se choisit une fois Dernier serment activé.
 
 **Dernier serment** figure dans les Sorts. Il dépense une action sans choix de cible et demande que **Frénésie soit déjà active**. La préparation dure jusqu’au début du prochain tour du Porteur. Elle attend le premier coup physique direct, monocible, réussi contre un autre allié vivant. Le Porteur détourne et annule ce coup. S’il peut agir, il frappe tous les ennemis vivants du rang de l’attaquant, même si le coup initial venait de loin. La riposte suit la puissance doublée de la riposte de Frénésie et conserve les jets et protections habituels. **Double riposte**, lorsqu’elle est équipée, ajoute sa frappe de suivi habituelle sur l’attaquant, pas une deuxième entaille de rang.
 

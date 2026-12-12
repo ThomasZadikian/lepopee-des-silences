@@ -13,21 +13,23 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Theory]
-    [InlineData(0, 7)]
-    [InlineData(1, 8)]
-    [InlineData(2, 9)]
-    [InlineData(10, 17)]
-    public void HeroicRankContinuesOnlyTheCompletedBranchWithoutInflatingStats(int points, int expectedLevel)
+    [InlineData(0, 7, 60)]
+    [InlineData(1, 8, 70)]
+    [InlineData(2, 9, 80)]
+    [InlineData(10, 17, 160)]
+    public void HeroicRankAddsTenPointsToStartingStatsPerUnlockedRank(int points, int expectedLevel, int expectedStatBonus)
     {
         var tree = HeroTalentTrees.For("character.player.self")!;
         var keys = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
             .Concat(Enumerable.Range(1, points).Select(i => $"porteur.heroic.{i}")).ToArray();
         var porteur = ModifierTestPorteur();
+        var baseAttack = porteur.EffectiveAttackPower;
         var enemy = Combatant.CreateEnemy("test.heroic", "Ennemi", "Guard", 300, [], speed: 8);
         var battle = Make([(porteur, SideBattleRank.Front)], [(enemy, SideBattleRank.Front)],
             talents: HeroTalentTrees.CounterGuardFor(tree.ValidateSelection(keys)));
         battle.PorteurTalentProgression.Level.Should().Be(expectedLevel);
-        battle.PorteurTalentProgression.StatBonusPercent.Should().Be(60);
+        battle.PorteurTalentProgression.StatBonusPercent.Should().Be(expectedStatBonus);
+        porteur.EffectiveAttackPower.Should().Be(baseAttack * (100 + expectedStatBonus) / 100);
         var skip = () => tree.ValidateSelection([.. tree.Branches[0].Talents.Select(n => n.Key), tree.Capstone!.Key, "porteur.heroic.2"]);
         skip.Should().Throw<ConflictException>();
     }
