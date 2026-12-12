@@ -22,7 +22,8 @@ public static class DeveloperCombatTraining
         "talent-bond", "talent-double-riposte", "talent-partage",
         "talent-hyper-attentif", "talent-garde-collective", "talent-garde-solidaire",
         "talent-bond-rang", "talent-rafale", "talent-dernier-rempart",
-        "talent-frenesie-bond", "talent-frenesie-rafale", "talent-frenesie-rempart"];
+        "talent-frenesie-bond", "talent-frenesie-rafale", "talent-frenesie-rempart",
+        "talent-serment-bond", "talent-serment-rafale", "talent-serment-rempart"];
 
     private const CounterGuardTalents LeapBranch = CounterGuardTalents.Interposition | CounterGuardTalents.Elan
         | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap;
@@ -158,7 +159,10 @@ public static class DeveloperCombatTraining
 
         var porteur = CreateAlly(porteurSnapshot, basicSkills, "Protagonist");
         var companion = CreateAlly(companionSnapshot, basicSkills, "Support");
-        var talents = (setup?.HeroTalent ?? scenario) switch
+        var talentPreset = setup?.HeroTalent ?? scenario;
+        var heroic = talentPreset.StartsWith("talent-serment-", StringComparison.Ordinal);
+        if (heroic) talentPreset = talentPreset.Replace("talent-serment-", "talent-frenesie-", StringComparison.Ordinal);
+        var talents = talentPreset switch
         {
             "talent-interposition" => CounterGuardTalents.Interposition,
             "talent-designation" => CounterGuardTalents.Designation,
@@ -180,6 +184,7 @@ public static class DeveloperCombatTraining
             "talent-frenesie-rempart" => DefenseBranch | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy,
             _ => CounterGuardTalents.None,
         };
+        if (heroic) talents |= CounterGuardTalents.LastOath;
         var enemyParty = setup?.Enemies is { } configured
             ? configured.Select((enemy, index) => CreateConfiguredEnemy(enemy!, index, configured.Count)).ToArray()
             : bossScenario

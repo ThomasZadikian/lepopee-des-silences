@@ -259,7 +259,7 @@ public static class TacticalCombatPersistenceMapper
             | CounterGuardTalents.Elan | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.RearProtection
             | CounterGuardTalents.LeapingStrike | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.SharedProtection
             | CounterGuardTalents.VigilantLeap | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.SteadfastGuard
-            | CounterGuardTalents.RankWideLeap | CounterGuardTalents.Flurry | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy;
+            | CounterGuardTalents.RankWideLeap | CounterGuardTalents.Flurry | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy | CounterGuardTalents.LastOath;
         return marker is not null && int.TryParse(marker[CounterGuardTalentsPrefix.Length..], out var value)
             && (value & ~(int)all) == 0 ? (CounterGuardTalents)value : CounterGuardTalents.None;
     }

@@ -267,6 +267,26 @@ describe('DeveloperIslandPage', () => {
     expect(wrapper.get<HTMLButtonElement>('[data-talent-node=talent-frenesie]').element.disabled).toBe(true);
   });
 
+  it('adds Dernier serment after Frénésie without equipping a second branch', async () => {
+    getAvailability.mockResolvedValue({ enabled: false, developerTrainingEnabled: true });
+    runStore.currentRun = null;
+    const wrapper = mount(DeveloperIslandPage, { global: { stubs } });
+    await flushPromises();
+    const heroic = wrapper.get<HTMLButtonElement>('[data-talent-node=heroic]');
+    expect(heroic.element.disabled).toBe(true);
+    await wrapper.get('[data-talent-node=talent-rafale]').trigger('click');
+    expect(heroic.element.disabled).toBe(true);
+    await wrapper.get('[data-talent-node=talent-frenesie]').trigger('click');
+    await heroic.trigger('click');
+    expect(heroic.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.findAll('.capstone-links .lit')).toHaveLength(1);
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    expect(runStore.resetDeveloperSandbox).toHaveBeenLastCalledWith(expect.objectContaining({ heroTalent: 'talent-serment-rafale' }));
+    await wrapper.get('[data-talent-node=talent-frenesie]').trigger('click');
+    expect(heroic.element.disabled).toBe(true);
+    expect(heroic.attributes('aria-pressed')).toBe('false');
+  });
+
   it('offers to resume or reset an existing sandbox without mutating it on arrival', async () => {
     const wrapper = mount(DeveloperIslandPage, {
       global: { stubs },

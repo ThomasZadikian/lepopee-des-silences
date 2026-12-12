@@ -220,6 +220,8 @@ public sealed record TacticalCombatRuntimeDto(
     private static CombatantSkillRuntimeDto ProjectSkill(
         TacticalCombat combat, Combatant actor, CombatantSkill skill, CombatantSkillRuntimeDto dto)
     {
+        if (skill.Key == TacticalCombat.LastOathSkillKey && combat.LastOathUnavailableReason(actor) is { } oathRestriction)
+            return dto with { LegalTargetIds = [], UnavailableReason = oathRestriction };
         if (ThomasTalents.HasNeutralTechniques(actor)) dto = dto with { EmotionalRegister = "neutral" };
         if (skill.Key == TacticalCombat.ButlerCall && combat.OpenEnemySlots == 0)
             return dto with { LegalTargetIds = [], UnavailableReason = "Aucune place libre pour un renfort." };

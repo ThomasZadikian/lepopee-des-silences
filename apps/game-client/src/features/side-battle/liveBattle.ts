@@ -16,7 +16,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
@@ -444,7 +444,7 @@ function withReplayedRearProtection(fighters: Fighter[], combat: TacticalCombatR
 function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEventDto, state: TacticalCombatRuntimeDto) {
   const counterGuardId = state.counterGuard?.porteurId;
   const porteur = fighters.find(unit => unit.id === counterGuardId);
-  const armed = event.kind === 'Skill' && event.skillKey === counterGuardKey;
+  const armed = event.kind === 'Skill' && (event.skillKey === counterGuardKey || event.skillKey === lastOathSkillKey);
   const redirected = new Map(event.allyRedirects?.map(redirect => [redirect.protectedId, redirect]));
   const counterGuardConsumed = event.allyRedirects?.some(redirect => redirect.kind === 'CounterGuard');
   const allyProtector = event.kind === 'Ally' && event.allyProtectorId
@@ -701,7 +701,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           continue;
         }
         const redirect = event.allyRedirects?.find(item => item.kind === 'CounterGuard');
-        const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey;
+        const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey || event.skillKey === lastOathRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
         const nextEvent = batch.events[index + 1];
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
@@ -867,7 +867,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
-        const incomingCounter = nextEvent?.skillKey === counterGuardRiposteKey && nextEvent.actorId === interpose?.protectorId;
+        const incomingCounter = (nextEvent?.skillKey === counterGuardRiposteKey || nextEvent?.skillKey === lastOathRiposteKey)
+          && nextEvent.actorId === interpose?.protectorId;
         const keepAttackPose = Boolean(incomingCounter || chained || spinFollows || rapidFollows);
         const reactionFollows = keepAttackPose || nextEvent?.skillKey === delayedRiposteKey;
         const dwellMs = rapidFollows || spinFollows ? animatedMotion ? timing.durationMs - leadMs : rapidFeedbackMs

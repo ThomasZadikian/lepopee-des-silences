@@ -35,7 +35,7 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
 
   const redirectText = (redirect: NonNullable<TacticalCombatEventDto['allyRedirects']>[number]) => {
     const protectedName = name(redirect.protectedId) ?? 'l’allié';
-    if (redirect.isDamageCancelled) return `Frénésie : le coup destiné à ${protectedName} est annulé`;
+    if (redirect.isDamageCancelled) return `${redirect.isHeroicCounterGuard ? 'Dernier serment' : 'Frénésie'} : le coup destiné à ${protectedName} est annulé`;
     if (redirect.kind === 'CounterGuard')
       return `${name(redirect.protectorId) ?? 'Le Porteur'} intercepte le coup destiné à ${protectedName}`;
     if (redirect.kind === 'BossShield') return `Bouclier forcé : encaisse le coup à la place de ${protectedName}`;

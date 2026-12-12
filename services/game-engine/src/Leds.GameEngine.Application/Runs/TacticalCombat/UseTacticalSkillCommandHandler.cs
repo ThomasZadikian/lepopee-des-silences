@@ -79,6 +79,10 @@ public sealed class UseTacticalSkillCommandHandler
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");
 
+        if (skill.Key == Domain.Combats.Tactical.TacticalCombat.LastOathSkillKey
+            && combat.LastOathUnavailableReason(actor) is { } oathRestriction)
+            throw new ConflictException(oathRestriction);
+
         if (skill.Key == ThomasTalents.Alteration)
         {
             if (request.ChosenRegister is not { } choice || !ThomasTalents.SelectableRegisters.Contains(choice, StringComparer.OrdinalIgnoreCase))

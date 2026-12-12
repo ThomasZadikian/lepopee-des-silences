@@ -8,6 +8,7 @@ const props = defineProps<{
   cue: TalentStageCue;
   point: BattleAnchors[string];
   animated: boolean;
+  row?: BattleAnchors[string][];
 }>();
 const gradientId = useId();
 const style = computed(() => ({
@@ -18,6 +19,17 @@ const style = computed(() => ({
   '--fx-duration': `${talentStageDuration(props.cue)}ms`,
   '--slab-duration': `${spellAnimationMs(570)}ms`,
 }));
+
+const oathArc = computed(() => {
+  const anchors = (props.row?.length ? props.row : [props.point]).slice().sort((a, b) => b.feet - a.feet);
+  const a = anchors[0], b = anchors.at(-1)!;
+  const x = a.groundX * 10, y = (a.y + a.feet) * 3;
+  const x2 = b.groundX * 10, y2 = (b.y + b.feet) * 3;
+  return {
+    blade: `M${x - 99} ${y + 61} Q${x + 86} ${y + 26} ${x2 + 117} ${y2 - 60} Q${x2 + 41} ${y2 + 2} ${x - 99} ${y + 61}Z`,
+    trail: `M${x - 112} ${y + 76} Q${x + 69} ${y + 48} ${x2 + 135} ${y2 - 53}`,
+  };
+});
 
 // Deliberately deterministic: the same hit has the same silhouette in a replay.
 const embers = Array.from({ length: 11 }, (_, i) => {
@@ -73,6 +85,25 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
         <path :transform="`rotate(${spark.angle})`" :d="`M0-3 ${spark.ray} 0 0 3-5 0Z`" />
       </g>
     </svg>
+
+    <template v-else-if="cue.kind === 'last-oath'">
+      <span class="oath-vignette" />
+      <svg class="room-geometry oath-geometry" viewBox="0 0 1000 600" preserveAspectRatio="none">
+        <defs>
+          <linearGradient :id="gradientId" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f77838" stop-opacity="0" />
+            <stop offset="42%" stop-color="#ffbb65" />
+            <stop offset="81%" stop-color="#fff5c9" />
+            <stop offset="100%" stop-color="#fff3d4" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path class="oath-trail" :d="oathArc.trail" pathLength="100" />
+        <path class="oath-blade" :d="oathArc.blade" :fill="`url(#${gradientId})`" />
+        <g v-for="(slot, i) in row" :key="i" :transform="`translate(${slot.groundX * 10} ${(slot.y + slot.feet) * 3})`">
+          <path class="oath-embers" d="M-20 13-38 19-24 8ZM12 3 26-11 20 4ZM-7-11-18-29-11-9ZM39 9 63 2 41 13Z" />
+        </g>
+      </svg>
+    </template>
 
     <svg v-else-if="cue.kind === 'judgement'" class="room-geometry judgement-geometry"
       viewBox="0 0 1000 600" preserveAspectRatio="none">
@@ -131,6 +162,16 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 
 <style scoped>
 .talent-stage-fx { position:absolute; inset:0; z-index:8; pointer-events:none; }
+.oath-vignette { position:absolute; inset:0; background:radial-gradient(ellipse at 60% 55%, #190e1622 10%, #130b16a3 67%, #0c0811db 100%); opacity:.65; }
+.oath-blade { stroke:#ffe9a7; stroke-width:1.9; filter:drop-shadow(0 0 5px #ff8e4e); }
+.oath-trail { fill:none; stroke:#d9593d; stroke-width:2.5; opacity:.8; }
+.oath-embers { fill:#ffda8b; }
+.animated .oath-vignette { animation:oath-dim var(--fx-duration) ease-in-out both; }
+.animated .oath-blade, .animated .oath-embers { animation:oath-edge var(--fx-duration) ease-out both; }
+.animated .oath-trail { stroke-dasharray:100; animation:oath-trail var(--fx-duration) ease-out both; }
+@keyframes oath-dim { 0%,100% { opacity:0; } 23%,64% { opacity:.9; } }
+@keyframes oath-edge { 0%,47%,100% { opacity:0; } 52%,65% { opacity:1; } }
+@keyframes oath-trail { 0%,47% { stroke-dashoffset:100; opacity:0; } 58% { stroke-dashoffset:0; opacity:1; } 100% { stroke-dashoffset:0; opacity:0; } }
 .room-geometry { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
 .bomb-geometry,.restore-geometry { position:absolute; overflow:visible; left:var(--fx-x); }
 .bomb-geometry { width:clamp(115px,16%,232px); top:var(--fx-center); transform:translate(-50%,-50%); }

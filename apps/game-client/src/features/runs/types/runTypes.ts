@@ -8,7 +8,8 @@ export type DeveloperTrainingScenario = 'melee' | 'ranged' | 'magic' | 'area' | 
   | 'talent-bond' | 'talent-double-riposte' | 'talent-partage'
   | 'talent-hyper-attentif' | 'talent-garde-collective' | 'talent-garde-solidaire'
   | 'talent-bond-rang' | 'talent-rafale' | 'talent-dernier-rempart'
-  | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart' | DummyTalentScenario;
+  | 'talent-frenesie-bond' | 'talent-frenesie-rafale' | 'talent-frenesie-rempart'
+  | 'talent-serment-bond' | 'talent-serment-rafale' | 'talent-serment-rempart' | DummyTalentScenario;
 
 export type TrainingRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary' | 'Chromatic';
 export type WorkshopEnemyKind = 'dummy' | 'boss' | 'plateau' | 'sentinel';
@@ -250,6 +251,7 @@ export type RunTalentTreeDto = {
   innate: RunTalentNodeDto;
   branches: { name: string; talents: RunTalentNodeDto[] }[];
   capstone?: RunTalentNodeDto | null;
+  heroic?: RunTalentNodeDto | null;
 };
 
 export type RunCombatStat = {

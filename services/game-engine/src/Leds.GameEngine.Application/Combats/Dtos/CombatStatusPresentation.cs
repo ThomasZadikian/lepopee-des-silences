@@ -31,6 +31,7 @@ internal sealed record CombatStatusPresentation(
             TacticalCombat.FlurryEffectKey => new(
                 [Percent("Vitesse de base", value), Percent("Dégâts infligés par les techniques", value)],
                 "L’Attaque de base n’est pas renforcée.", buff),
+            TacticalCombat.LastOathArmedEffectKey => new(Detail: TacticalCombat.LastOathDescription, Polarity: buff),
             TacticalCombat.CounterGuardResolveEffectKey => new(
                 [Percent("Dégâts du prochain impact direct réussi", value)],
                 "Consommé sur le premier impact qui inflige des dégâts, même absorbés par la garde. Attaque de base et ripostes incluses.", buff),

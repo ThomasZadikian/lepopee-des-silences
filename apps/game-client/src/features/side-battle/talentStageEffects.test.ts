@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TacticalCombatEventDto, TacticalImpactDto } from '../combat/types/combatContracts';
-import { impactTalentEffects, talentStageImpactHold } from './talentStageEffects';
+import { castTalentEffect, impactTalentEffects, talentStageImpactHold } from './talentStageEffects';
 
 const resolve = (skillKey: string, changes: Partial<TacticalImpactDto> = {}): TacticalCombatEventDto => ({
   kind: 'Skill', actorId: 'mane', actorName: 'Mané', skillKey, skillName: 'Technique', targetId: 'unit',
@@ -26,4 +26,15 @@ describe('accents procéduraux des talents de Mané', () => {
       expect(impactTalentEffects(resolve('skill.mane.pity', { vitalityDelta: 1, ...flags }))).toEqual([]);
     },
   );
+});
+
+
+it('anchors the heroic slash to the actual attacker’s rank, not the caster whose Élan is consumed', () => {
+  const skill = 'skill.porteur.last-oath';
+  expect(castTalentEffect(resolve(skill))).toBeUndefined();
+  expect(castTalentEffect({
+    ...resolve(`${skill}.riposte`, { combatantId: 'porteur' }),
+    actorId: 'porteur',
+    threatenedTargetIds: ['unit', 'escort'],
+  })).toEqual({ kind: 'last-oath', anchorId: 'unit', rowIds: ['unit', 'escort'] });
 });

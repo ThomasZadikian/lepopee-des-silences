@@ -59,8 +59,17 @@ function toggleCapstone() {
   const capstone = tree.value?.capstone;
   if (!capstone || !capstoneReady.value) return;
   setSelection(selected.value.has(capstone.key)
-    ? selection.value.filter(key => key !== capstone.key)
+    ? selection.value.filter(key => key !== capstone.key && key !== tree.value?.heroic?.key)
     : [...selection.value, capstone.key]);
+}
+
+function toggleHeroic() {
+  const skill = tree.value?.heroic;
+  const capstone = tree.value?.capstone;
+  if (!skill || !capstone || !selected.value.has(capstone.key)) return;
+  setSelection(selected.value.has(skill.key)
+    ? selection.value.filter(key => key !== skill.key)
+    : [...selection.value, skill.key]);
 }
 
 function restore() {
@@ -162,6 +171,21 @@ async function save() {
               {{ tree.capstone.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
             </p>
           </div>
+          <div v-if="tree.heroic && tree.capstone" class="atlas-card atlas-final atlas-heroic"
+            :class="{ 'atlas-card--selected': selected.has(tree.heroic.key) }">
+            <button type="button" class="atlas-select" :data-run-talent="tree.heroic.key"
+              :disabled="disabled || !selected.has(tree.capstone.key)" :aria-pressed="selected.has(tree.heroic.key)" @click="toggleHeroic">
+              <span class="atlas-kicker">Héroïque · Niveau 8</span>
+              <strong>{{ tree.heroic.name }}</strong>
+              <span v-if="!selected.has(tree.capstone.key)" class="atlas-required">Requiert {{ tree.capstone.name }}.</span>
+            </button>
+            <button type="button" class="atlas-help" :aria-label="`Description : ${tree.heroic.name}`"
+              :data-run-talent-help="tree.heroic.key" :aria-controls="detailId(tree.heroic.key)"
+              :aria-expanded="openDetail === tree.heroic.key" @click="toggleDetail(tree.heroic.key)">?</button>
+            <p v-show="openDetail === tree.heroic.key" :id="detailId(tree.heroic.key)" class="atlas-description">
+              {{ tree.heroic.description }}
+            </p>
+          </div>
         </div>
 
         <div class="talent-actions" :class="{ 'talent-actions--pending': dirty }">
@@ -186,6 +210,7 @@ async function save() {
 
 <style scoped>
 .run-talents { min-width: 0; }
+.atlas-card.atlas-heroic { --branch: #fbbf83; box-shadow: inset 0 0 1.2rem #f7a44424; }
 .talent-members, .talent-buttons { display: flex; flex-wrap: wrap; gap: .45rem; }
 .talent-members [aria-pressed=true] { background: #294235; color: #fff3d4; border-color: #294235; }
 .draft-marker { margin-left: .25em; }

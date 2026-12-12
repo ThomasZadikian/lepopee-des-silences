@@ -158,7 +158,9 @@ public sealed record AllyRedirectDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? DelayedRiposteTriggerRound = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool IsDamageCancelled = false);
+    bool IsDamageCancelled = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsHeroicCounterGuard = false);
 
 public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
 {

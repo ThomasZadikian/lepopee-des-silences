@@ -271,7 +271,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world')) return;
+  if (!cue || !motion || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   const source = points.value[cue.actor], target = points.value[motion === 'guard' ? cue.actor : cue.target];
   if (!source || !target) return;
   return { motion, durationMs: motionCueDuration(cue), source: { x: source.x, y: (source.y + source.feet) / 2 },
@@ -290,7 +290,8 @@ const standProud = computed(() => {
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
-  return point ? [{ cue, point }] : [];
+  const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
+  return point ? [{ cue, point, row }] : [];
 }));
 const quakeTiming = computed(() => {
   const cue = livePose.value;

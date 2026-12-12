@@ -4,7 +4,7 @@
 
 **Porteur v0.1 :** les mécaniques ci-dessous sont validées. L’arbre affiche les registres existants du Catalogue : **Effroi** à gauche (menacer par le placement et le Bond), **Rupture** au centre (enchaîner les ripostes et Rafale), **Déni** à droite (partager les dégâts et tenir avec Dernier rempart). Ces registres identifient les branches sans modifier les affinités des frappes. Contre-garde conserve son registre neutre ; Frénésie est commune, sans registre de branche.
 
-Chaque point effectivement déverrouillé après l’inné gratuit ajoute **+10 % aux caractéristiques de base** en combat. Le point final compte aussi : une branche de cinq talents plus Frénésie donne +60 %. L’aide **?** indique le bonus, séparément de l’effet propre du talent.
+Chaque point standard effectivement déverrouillé après l’inné gratuit ajoute **+10 % aux caractéristiques de base** en combat. Le point final compte aussi : une branche de cinq talents plus Frénésie donne +60 %. L’aide **?** indique le bonus, séparément de l’effet propre du talent.
 
 ## Contre-garde
 
@@ -75,7 +75,7 @@ Les statuts et leurs durées sont visibles dans les cadres ; Garde collective ut
 
 ## Cinquième ligne et talent final
 
-Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun, accessible après les cinq talents de **n’importe laquelle des trois branches**, sans mélange entre elles. Une configuration complète contient Contre-garde, les cinq talents d’une seule branche et Frénésie. Dans l’atelier, choisir le cinquième talent sélectionne ses quatre prérequis ; cliquer ensuite sur Frénésie l’ajoute à cette seule branche. Choisir un autre talent remplace la configuration d’essai. La méthode de déblocage permanent n’est pas encore définie. Le cadre de combat indique le niveau effectif : 1 avec l’inné seul, +1 par talent de la branche et niveau 7 avec Frénésie.
+Les trois talents de la cinquième ligne donnent chacun une **technique sous Sorts**. Elles dépensent l’action du Porteur, sans coût en mana ou en charge. Frénésie est le nœud final commun, accessible après les cinq talents de **n’importe laquelle des trois branches**, sans mélange entre elles. Une configuration complète contient Contre-garde, les cinq talents d’une seule branche et Frénésie. Dans l’atelier, choisir le cinquième talent sélectionne ses quatre prérequis ; cliquer ensuite sur Frénésie l’ajoute à cette seule branche. Choisir un autre talent remplace la configuration d’essai. La méthode de déblocage permanent n’est pas encore définie. Le cadre de combat indique le niveau effectif : 1 avec l’inné seul, +1 par talent de la branche et niveau 7 avec Frénésie, avant le rang héroïque.
 
 | Nœud | Effet |
 | --- | --- |
@@ -85,6 +85,14 @@ Les trois talents de la cinquième ligne donnent chacun une **technique sous Sor
 | Commun · **Frénésie** | **+25 %** de dégâts infligés et **+12,5 %** de dégâts subis pendant deux activations du Porteur. Tant que l’effet est actif, **le coup physique intercepté est annulé** : ni l’allié ni le Porteur ne l’encaissent, et ses dégâts ne sont pas renvoyés. En mêlée, la riposte immédiate est **doublée**, ainsi que sa seconde frappe si Double riposte est active. À distance, le coup physique admissible est annulé sans riposte immédiate. Un coup **magique** intercepté reste encaissé normalement par le Porteur et ne donne pas de riposte immédiate. Les coups manqués, les dégâts périodiques et les zones autres que le Balayage du mannequin restent exclus. **Cinq tours entiers de recharge.** |
 
 Les délais de recharge de Rafale et Frénésie bloquent les activations suivantes du Porteur, pas les tours des autres combattants. Les techniques conférées par les talents ne peuvent pas être empruntées par la copie de sorts ni reproduites par le Miroir.
+
+## Héroïque : Dernier serment
+
+Dans **Carnet → Équipe → Talents** ou dans l’atelier, choisir une branche complète, puis **Frénésie**, puis **Dernier serment**. Retirer Frénésie ou changer de branche retire aussi la sélection héroïque. Ce premier point porte le Porteur au **niveau 8** ; il n’ajoute pas de bonus chiffré aux **+60 %** des six points standard. Les rangs héroïques suivants ne sont pas définis.
+
+**Dernier serment** figure dans les Sorts. Il dépense une action sans choix de cible et demande que **Frénésie soit déjà active**. La préparation dure jusqu’au début du prochain tour du Porteur. Elle attend le premier coup physique direct, monocible, réussi contre un autre allié vivant. Le Porteur détourne et annule ce coup. S’il peut agir, il frappe tous les ennemis vivants du rang de l’attaquant, même si le coup initial venait de loin. La riposte suit la puissance doublée de la riposte de Frénésie et conserve les jets et protections habituels. **Double riposte**, lorsqu’elle est équipée, ajoute sa frappe de suivi habituelle sur l’attaquant, pas une deuxième entaille de rang.
+
+Tous les impacts directs réussis de cette unique entaille bénéficient du même Élan de garde. Les charges ne sont dépensées qu’une fois, si au moins un impact inflige des dégâts, même absorbés par la garde. Une magie, une zone, un raté et un dégât sur la durée ne consomment pas la préparation. La préparation utilise les règles habituelles d’expiration de Contre-garde. Le journal sépare le coup annulé et la riposte ; une vignette assombrit la scène et une entaille dorée traverse le rang visé. Sans animations, l’effet n’est pas animé.
 
 ## Lecture des dégâts
 
@@ -100,6 +108,6 @@ Les délais de recharge de Rafale et Frénésie bloquent les activations suivant
 - Contrôler les deux bornes de **Seconde ouverture**, la riposte à 50 % sur un autre allié que le premier sauvé, l’absence d’interception sur ce deuxième coup et la **Garde collective**. Vérifier qu’une riposte immédiate ne crée pas cette fenêtre.
 - Vérifier la réduction de **Garde ferme**, **Repli couvert** sur la bonne cible et le cas d’une interception qui met le Porteur K.O. Sous **Frénésie**, comparer un coup physique annulé et un coup magique encaissé.
 - Accumuler **Élan de garde** par expiration ; vérifier qu’un seul impact direct réussi en bénéficie et qu’un raté, un soin ou un dégât périodique ne le dépense pas. Vérifier l’Attaque de base, une riposte et le cas d’une immunité.
-- Vérifier séparément que la classe reste fixe lors de la création du personnage. La branche **Héroïque** reste hors implémentation.
+- Vérifier séparément que la classe reste fixe lors de la création du personnage. Sur un Porteur niveau 8, préparer Dernier serment sous Frénésie et vérifier le coup annulé, les impacts du rang réel et la dépense unique de l’Élan, y compris après reprise.
 
 Sources : [règles du Porteur](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.CounterGuard.cs), [ordre des impacts](../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.cs), [relecture côté client](../../apps/game-client/src/features/side-battle/liveBattle.ts).

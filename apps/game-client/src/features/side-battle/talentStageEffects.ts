@@ -1,7 +1,9 @@
+import { lastOathRiposteKey } from './porteurTalentEffects';
 import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
-type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string };
+type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string }
+  | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
 type MinorGlyph = 'compassion-heal' | 'compassion-damage' | 'vengeance' | 'pity' | 'brotherly-love';
 type ImpactEffect = { kind: 'restoration'; anchorId: string }
   | { kind: 'bomb'; anchorId: string; variant: MinaDetonationDto['kind'] }
@@ -10,6 +12,7 @@ export type TalentStageEffect = CastEffect | ImpactEffect;
 export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
+  'last-oath': { lead: 630, duration: 1230 },
   judgement: { lead: 730, duration: 1240 },
   'the-world': { lead: 580, duration: 1120 },
   restoration: { lead: 0, duration: 960 },
@@ -23,6 +26,10 @@ export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => 
 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {
   if (event.kind !== 'Skill') return;
+  if (event.skillKey === lastOathRiposteKey && event.targetId) return {
+    kind: 'last-oath', anchorId: event.targetId,
+    rowIds: [...new Set([event.targetId, ...(event.threatenedTargetIds ?? [])])],
+  };
   if (event.skillKey === 'skill.mane.judgement') return { kind: 'judgement', anchorId: event.actorId };
   if (event.skillKey === 'skill.mina.the-world') return { kind: 'the-world', anchorId: event.actorId };
 }

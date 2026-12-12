@@ -5,29 +5,33 @@ namespace Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 public sealed record HeroTalentNode(string Key, string Name, string Description);
 public sealed record HeroTalentBranch(string Name, IReadOnlyList<HeroTalentNode> Talents);
-public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode? Capstone)
+public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTalentBranch> Branches, HeroTalentNode? Capstone, HeroTalentNode? Heroic = null)
 {
     public IReadOnlyCollection<string> ValidateSelection(IReadOnlyCollection<string>? requested)
     {
-        if (requested is null || requested.Count > 6 || requested.Any(string.IsNullOrWhiteSpace))
+        if (requested is null || requested.Count > 6 + (Heroic is null ? 0 : 1) || requested.Any(string.IsNullOrWhiteSpace))
             throw InvalidSelection();
         var keys = requested.ToHashSet(StringComparer.Ordinal);
         if (keys.Count != requested.Count)
             throw InvalidSelection();
         var hasCapstone = Capstone is { } capstone && keys.Remove(capstone.Key);
+        var hasHeroic = Heroic is { } heroic && keys.Remove(heroic.Key);
+        if (hasHeroic && !hasCapstone)
+            throw InvalidSelection();
         if (keys.Count == 0 && !hasCapstone)
             return [];
         foreach (var branch in Branches)
         {
             var prefix = branch.Talents.Take(keys.Count).Select(node => node.Key).ToArray();
             if (keys.SetEquals(prefix) && (!hasCapstone || prefix.Length == branch.Talents.Count))
-                return hasCapstone ? [.. prefix, Capstone!.Key] : prefix;
+                return hasHeroic ? [.. prefix, Capstone!.Key, Heroic!.Key]
+                    : hasCapstone ? [.. prefix, Capstone!.Key] : prefix;
         }
         throw InvalidSelection();
     }
 
     private static ConflictException InvalidSelection() =>
-        new("Choisis les talents d’une seule branche, dans l’ordre. Le talent final nécessite les cinq talents de la branche.");
+        new("Choisis les talents d’une seule branche, dans l’ordre. Le talent final nécessite les cinq talents de la branche. Le talent héroïque nécessite le talent final.");
 }
 
 public static class HeroTalentTrees
@@ -50,6 +54,11 @@ public static class HeroTalentTrees
         var upgrades = CounterGuardTalents.None;
         foreach (var key in keys)
         {
+            if (key == Porteur.Heroic!.Key)
+            {
+                upgrades |= CounterGuardTalents.LastOath;
+                continue;
+            }
             if (key == Porteur.Capstone!.Key)
             {
                 upgrades |= CounterGuardTalents.Frenzy;
@@ -153,5 +162,6 @@ public static class HeroTalentTrees
                 ("Garde solidaire", "Avec au moins 2 autres alliés sous Protection arrière, encaisser un coup donne au Porteur −25 % de dégâts subis pour 2 tours, après le coup déclencheur."),
                 ("Dernier rempart", "Augmente les PV max et les deux défenses de 25 % et réduit les dégâts subis de 20 % pendant 5 tours."))
         ],
-        new("porteur.final", "Frénésie", "Pendant 2 tours : +25 % de dégâts infligés, +12,5 % de dégâts subis. Contre-garde annule seulement les coups physiques interceptés et double sa riposte immédiate. La magie interceptée est encaissée normalement. Recharge : 5 tours."));
+        new("porteur.final", "Frénésie", "Pendant 2 tours : +25 % de dégâts infligés, +12,5 % de dégâts subis. Contre-garde annule seulement les coups physiques interceptés et double sa riposte immédiate. La magie interceptée est encaissée normalement. Recharge : 5 tours."),
+        new(Domain.Combats.Tactical.TacticalCombat.LastOathTalentKey, Domain.Combats.Tactical.TacticalCombat.LastOathName, Domain.Combats.Tactical.TacticalCombat.LastOathDescription));
 }

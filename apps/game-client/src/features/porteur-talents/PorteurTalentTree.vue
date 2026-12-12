@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue';
 import EmotionalTypeBadge from '../combat/components/EmotionalTypeBadge.vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
-import { counterGuardDescription, firmGuardDescription, secondOpeningDescription, frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
+import { counterGuardDescription, firmGuardDescription, lastOathDescription, secondOpeningDescription, frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}`>;
 const model = defineModel<TalentPreset | null>({ required: true });
@@ -74,26 +74,38 @@ const innateDetail = counterGuardDescription;
 const rows = [firstRow, secondRow, thirdRow, fourthRow, fifthRow] as const;
 type Talent = (typeof rows)[number][number];
 const detailNamespace = useId();
-type DetailId = Talent['id'] | typeof capstone.id | 'root';
+type DetailId = Talent['id'] | typeof capstone.id | 'heroic' | 'root';
 const openDetail = ref<DetailId | null>(null);
 const frenzyPresets = {
   'talent-bond-rang': 'talent-frenesie-bond',
   'talent-rafale': 'talent-frenesie-rafale',
   'talent-dernier-rempart': 'talent-frenesie-rempart',
 } as const satisfies Record<(typeof fifthRow)[number]['id'], TalentPreset>;
+const heroicPresets = {
+  'talent-bond-rang': 'talent-serment-bond',
+  'talent-rafale': 'talent-serment-rafale',
+  'talent-dernier-rempart': 'talent-serment-rempart',
+} as const satisfies Record<(typeof fifthRow)[number]['id'], TalentPreset>;
 const completedBranch = computed(() => fifthRow.find(talent =>
-  model.value === talent.id || model.value === frenzyPresets[talent.id]));
+  model.value === talent.id || model.value === frenzyPresets[talent.id] || model.value === heroicPresets[talent.id]));
+const heroicTrial = computed(() =>
+  !!completedBranch.value && model.value === heroicPresets[completedBranch.value.id]);
 const capstoneTrial = computed(() =>
-  !!completedBranch.value && model.value === frenzyPresets[completedBranch.value.id]);
+  heroicTrial.value || (!!completedBranch.value && model.value === frenzyPresets[completedBranch.value.id]));
 const selected = computed(() => completedBranch.value ?? rows.flat().find(talent => talent.id === model.value));
 const title = computed(() => capstoneTrial.value && completedBranch.value
-  ? `${completedBranch.value.name} + Frénésie`
+  ? `${completedBranch.value.name} + Frénésie${heroicTrial.value ? ' + Dernier serment' : ''}`
   : selected.value?.name ?? 'Contre-garde seule');
 defineExpose({ title });
 
 function toggleFrenzy() {
   const branch = completedBranch.value;
   if (branch) choose(capstoneTrial.value ? branch.id : frenzyPresets[branch.id]);
+}
+
+function toggleHeroic() {
+  const branch = completedBranch.value;
+  if (branch && capstoneTrial.value) choose(heroicTrial.value ? frenzyPresets[branch.id] : heroicPresets[branch.id]);
 }
 
 const included = computed(() => {
@@ -191,13 +203,26 @@ async function toggleDetail(id: DetailId) {
           <p v-show="openDetail === capstone.id" :id="detailId(capstone.id)" class="node-detail">{{ capstone.detail }} +10 % aux caractéristiques de base.</p>
         </div>
       </div>
+      <div class="heroic-node" role="group" aria-label="Branche héroïque">
+        <div class="branch-card capstone-card tone-amber" :class="{ included: heroicTrial }">
+          <button type="button" class="branch-node" data-talent-node="heroic" :disabled="disabled || !capstoneTrial"
+            :aria-pressed="heroicTrial" @click="toggleHeroic">
+            <strong>Dernier serment</strong>
+            <span class="branch-hint">{{ capstoneTrial ? 'Héroïque · Niveau 8' : 'Requiert Frénésie' }}</span>
+          </button>
+          <button type="button" class="node-help" aria-label="Description : Dernier serment" data-talent-help="heroic"
+            :aria-controls="detailId('heroic')" :aria-expanded="openDetail === 'heroic'" @click="toggleDetail('heroic')">?</button>
+          <p v-show="openDetail === 'heroic'" :id="detailId('heroic')" class="node-detail">{{ lastOathDescription }}</p>
+        </div>
+      </div>
     </div>
 
     <div class="atlas-reading">
       <div aria-live="polite">
         <span class="reading-kicker">Configuration d’essai</span>
         <h2>{{ title }}</h2>
-        <p v-if="capstoneTrial">Cet essai active Contre-garde, les cinq talents de la branche choisie et Frénésie.</p>
+        <p v-if="heroicTrial">Cet essai ajoute Dernier serment à la branche choisie et fait passer le Porteur au niveau 8.</p>
+        <p v-else-if="capstoneTrial">Cet essai active Contre-garde, les cinq talents de la branche choisie et Frénésie.</p>
         <p v-else-if="selected && 'prerequisite' in selected">Inclut les talents précédents de cette branche.</p>
       </div>
       <div class="atlas-presets" role="group" aria-label="Configurations rapides">
@@ -236,6 +261,7 @@ async function toggleDetail(id: DetailId) {
 .tone-mint { --branch: #a7e5cd; }
 .tone-violet { --branch: #e0c3f5; }
 .tone-scarlet { --branch: #ffb99f; }
+.heroic-node { display:grid; justify-items:center; padding-top:1.75rem; background:linear-gradient(#ce9d5a77,#ce9d5a77) center top / 1px 1.75rem no-repeat; }
 .capstone { position: relative; display: grid; justify-items: center; padding-top: 37px; }
 .capstone-card { inline-size: min(390px, calc(100% - 14px)); }
 .capstone-card .branch-node { padding-inline: 25px; }

@@ -23,6 +23,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 10,
         category: "Physical", emotionalRegister: "Neutral");
 
+    private static readonly CombatantSkill LastOathRiposte = CombatantSkill.Create(
+        TacticalCombat.LastOathRiposteKey, TacticalCombat.LastOathName,
+        "Damage", "SingleEnemy", "Damage", manaCost: 0, chargeCost: 0, basePower: 10,
+        category: "Physical", emotionalRegister: "Neutral");
+
     internal const string DelayedRiposteKey = "skill.porteur.counter-guard.delayed-riposte";
     private static readonly CombatantSkill DelayedRiposte = CombatantSkill.Create(
         DelayedRiposteKey, "Seconde ouverture", "Damage", "SingleEnemy", "Damage",
@@ -146,6 +151,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 attackLanded = hitTargetIds.Count > 0;
                 break;
 
+            case "LastOath" when combat is TacticalCombat oathCombat:
+                oathCombat.PrepareLastOath(actor);
+                logEntries.Add(CreateLog("LastOathArmed", $"{actor.DisplayName} prépare Dernier serment.", actor, skill, [actor]));
+                break;
             case "Frenzy" when combat is TacticalCombat frenzyCombat:
                 frenzyCombat.ApplyFrenzy(actor);
                 logEntries.Add(CreateLog("FrenzyActivated", $"{actor.DisplayName} entre en Frénésie.", actor, skill, [actor]));
@@ -229,7 +238,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         {
             if (interception is { } guard)
             {
-                var countered = TacticalCombat.IsCounterGuardPhysicalMelee(skill)
+                var countered = (guard.Heroic || TacticalCombat.IsCounterGuardPhysicalMelee(skill))
                     && guard.Protector.CanPerformRiposte && !actor.IsDefeated;
                 var opening = tactical.CompleteCounterGuardInterception(countered);
                 if (opening.HasValue)
@@ -241,8 +250,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 if (countered)
                 {
                     primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
-                    var reaction = ResolveRipostes(tactical, guard.Protector, actor, CounterGuardRiposte, "CounterGuardRiposte",
-                        guard.DamageCancelled ? 2m : 1m, doubleImmediateFollowUp: guard.DamageCancelled);
+                    var reaction = guard.Heroic
+                        ? ResolveLastOath(tactical, guard.Protector, actor)
+                        : ResolveRipostes(tactical, guard.Protector, actor, CounterGuardRiposte, "CounterGuardRiposte",
+                            guard.DamageCancelled ? 2m : 1m, doubleImmediateFollowUp: guard.DamageCancelled);
                     followUp.AddRange(reaction.Events);
                     logEntries.AddRange(reaction.Log);
                 }
@@ -301,6 +312,32 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte", doubleImmediateFollowUp ? .50m : .25m);
         return ([first.Event, second.Event], [.. first.Log, .. second.Log]);
+    }
+
+    private (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log) ResolveLastOath(
+        TacticalCombat combat, Combatant porteur, Combatant attacker)
+    {
+        var fighters = Observed(combat);
+        var before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: combat);
+        var rank = combat.RankOf(attacker);
+        Combatant[] row = [attacker, .. combat.Enemies.Where(enemy => enemy != attacker && !enemy.IsDefeated && combat.RankOf(enemy) == rank)];
+        var log = new List<CombatLogEntryDto>
+        {
+            CreateLog("LastOathRiposte", $"{porteur.DisplayName} riposte sur le rang de {attacker.DisplayName}.",
+                porteur, LastOathRiposte, row)
+        };
+        ResolveDamage(combat, porteur, LastOathRiposte, row, log, [], allowCounterGuard: false, out _, damageMultiplier: 2m);
+        var sweep = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, LastOathRiposte.Key,
+            LastOathRiposte.DisplayName, attacker.Id.Value, TacticalImpactRecorder.Diff(before, fighters, log, combat),
+            visual: TacticalActionVisual.Riposte) with
+        {
+            ThreatenedTargetIds = [.. row.Select(enemy => enemy.Id.Value)],
+            Automatic = true
+        };
+        if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || attacker.IsDefeated || !porteur.CanPerformRiposte)
+            return ([sweep], log);
+        var second = ResolveReaction(combat, porteur, attacker, SecondRiposte, "CounterGuardSecondRiposte", .50m);
+        return ([sweep, second.Event], [.. log, .. second.Log]);
     }
 
     private (TacticalCombatEventDto Event, IReadOnlyList<CombatLogEntryDto> Log) ResolveReaction(
@@ -747,6 +784,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var staggers = IsStaggerSkill(skill);
         var hitTargetIds = new HashSet<Guid>();
         var actorStartedAlive = !actor.IsDefeated;
+        var heroicSweep = skill.Key == TacticalCombat.LastOathRiposteKey;
+        var spentHeroicElan = false;
         Combatant? miniatureOwner = null;
         List<(Combatant Owner, int Amount)>? goldReturns = null;
         if (combat is TacticalCombat minaReactions && !actor.IsDefeated)
@@ -806,7 +845,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 counterGuardRedirectIndex = allyRedirects.Count;
                 allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard",
                     reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null,
-                    IsDamageCancelled: reaction.DamageCancelled));
+                    IsDamageCancelled: reaction.DamageCancelled, IsHeroicCounterGuard: reaction.Heroic));
                 logEntries.Add(CreateLog("CounterGuardIntercepted",
                     reaction.DamageCancelled
                         ? $"{porteur.DisplayName} annule le coup destiné à {target.DisplayName} grâce à Frénésie."
@@ -985,7 +1024,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 continue;
             }
 
-            if (spendElan) battle!.ConsumeCounterGuardResolve(actor);
+            if (spendElan)
+            {
+                if (heroicSweep) spentHeroicElan = true;
+                else battle!.ConsumeCounterGuardResolve(actor);
+            }
 
             var share = sharingProtector is null ? 0
                 : Math.Min(ScaleDamage(incoming, .15m), incoming - targetAmount);
@@ -1138,6 +1181,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (steadfastTriggered && combat is TacticalCombat afterHit && afterHit.CounterGuardPorteur is { } protectedPorteur)
             afterHit.ApplySteadfastGuard(protectedPorteur);
 
+        if (spentHeroicElan && combat is TacticalCombat oathBattle)
+            oathBattle.ConsumeCounterGuardResolve(actor);
         return hitTargetIds;
 
     }

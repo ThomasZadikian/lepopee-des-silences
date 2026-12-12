@@ -22,7 +22,8 @@ public sealed record RunPartySnapshotDto(
                 bool isMain = index == 0;
                 var tree = HeroTalentTrees.For(character.DefinitionKey);
                 var points = tree is null ? 0 : character.TalentKeys.Count;
-                var talentBonus = points * CombatTalentProgression.StatPercentPerPoint;
+                var heroic = tree?.Heroic is { } node && character.TalentKeys.Contains(node.Key);
+                var talentBonus = (points - (heroic ? 1 : 0)) * CombatTalentProgression.StatPercentPerPoint;
                 var currentVitality = isMain ? playerState.CurrentVitality : character.CurrentVitality;
                 var currentMana = isMain ? playerState.Mana : character.CurrentMana;
                 return new RunPartyMemberDto(

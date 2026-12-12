@@ -24,6 +24,7 @@ public enum CounterGuardTalents
     Flurry = 8192,
     LastBastion = 16384,
     Frenzy = 32768,
+    LastOath = 65536,
 }
 
 public sealed partial class TacticalCombat
@@ -51,9 +52,13 @@ public sealed partial class TacticalCombat
     public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound, int FirstEligibleTick = 0);
     public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
     public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position,
-        bool DamageCancelled = false);
+        bool DamageCancelled = false, bool Heroic = false);
 
-    private void ClearCounterGuard() => CounterGuardProtectorId = null;
+    private void ClearCounterGuard()
+    {
+        CounterGuardPorteur?.RemoveStatusEffect(LastOathArmedEffectKey);
+        CounterGuardProtectorId = null;
+    }
 
     /// <summary>Multiplier for incoming combat damage before Guard, including periodic damage.</summary>
     public decimal CounterGuardDamageMultiplier(Combatant defender)
@@ -214,7 +219,8 @@ public sealed partial class TacticalCombat
         {
             const int size = 5;
             var rank = PorteurBranches.Max(branch => BitOperations.PopCount((uint)(CounterGuardUpgrades & branch)));
-            return new(size, rank, rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy));
+            var final = rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy);
+            return new(size, rank, final, final && CounterGuardUpgrades.HasFlag(CounterGuardTalents.LastOath));
         }
     }
 
@@ -289,11 +295,16 @@ public sealed partial class TacticalCombat
             || CounterGuardPorteur is not { IsDefeated: false } protector || protector.Id.Value != protectorId)
             return null;
 
+        var heroic = HasArmedLastOath(protector);
+        if (heroic && (!HasFrenzy(protector) || !IsCounterGuardPhysical(skill)
+            || skill.TacticalAreaShape != TacticalAreaShape.Single))
+            return null;
+
         ClearCounterGuard();
         _counterGuardInterceptionPending = true;
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
             ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
         return new(protector, CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation), position,
-            DamageCancelled: IsCounterGuardPhysical(skill) && HasFrenzy(protector));
+            DamageCancelled: IsCounterGuardPhysical(skill) && HasFrenzy(protector), Heroic: heroic);
     }
 }

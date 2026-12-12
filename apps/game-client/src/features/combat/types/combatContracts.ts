@@ -363,6 +363,7 @@ export type TacticalCombatEventDto = {
   allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | 'BossShield' | null;
     delayedRiposteTriggerRound?: number | null;
     isDamageCancelled?: boolean;
+    isHeroicCounterGuard?: boolean;
     rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null }[] | null;
   skillKey: string | null;
   skillName: string | null;
