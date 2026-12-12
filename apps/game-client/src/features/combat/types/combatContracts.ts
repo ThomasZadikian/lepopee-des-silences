@@ -244,12 +244,12 @@ export type AllySupportDto = {
 };
 
 export type CounterGuardDto = {
-  designationTargets?: string[] | null;
+  firmGuard?: boolean;
   interposition?: boolean;
   retreat?: boolean;
   elan?: boolean;
   delayedRiposte?: boolean;
-  /** Active follow-up marks, including eligible grace rounds. */
+  /** The Porteur’s own opening window, until his next activation. */
   delayedRiposteTargets?: readonly { protectedId: string; triggerRound: number }[] | null;
   rearProtection?: boolean;
   protectedId?: string | null;
@@ -347,6 +347,7 @@ export type TacticalCombatEventDto = {
   spawnedId?: string | null;
   automatic?: boolean;
   counterGuardExpired?: boolean;
+  secondOpeningExpired?: boolean;
   /** Exact caster and advertised ranks after a seal-preparation action. */
   sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
   /** Actual ground impact, including empty ranks with no damage entries. */
@@ -357,7 +358,7 @@ export type TacticalCombatEventDto = {
   minaDetonations?: readonly MinaDetonationDto[] | null;
   optionCooldowns?: Record<string, { remaining: number; total: number }> | null;
   allyProtectorId?: string | null;
-  /** The protected ally whose follow-up mark was consumed by this reaction. */
+  /** The ally whose hit triggered the Porteur’s follow-up reaction. */
   delayedRiposteProtectedId?: string | null;
   allyRedirects?: { protectedId: string; protectorId: string; kind?: 'CounterGuard' | 'Guardian' | 'BossShield' | null;
     delayedRiposteTriggerRound?: number | null;

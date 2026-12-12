@@ -16,7 +16,7 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey, counterGuardDescription, delayedRiposteDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
@@ -141,8 +141,8 @@ function eventSkillDescription(event: TacticalCombatEventDto, batch: SidePlaybac
   if (event.skillKey === 'skill.training.boss.tremor') return 'Toutes les unités perdent 2 % de leurs PV maximum. Ignore la garde.';
   if (event.visual === 'leap') return 'Bond : 75 % des dégâts normaux. Le Porteur devient Exposé (+10 % de dégâts physiques subis) jusqu’à la fin de son prochain tour.';
   if (key === secondRiposteKey) return 'Après une riposte, le Porteur frappe une seconde fois la même cible à 25 % des dégâts normaux si elle est encore en vie.';
-  if (key === delayedRiposteKey) return delayedRiposteDescription;
-  if (key === counterGuardRiposteKey) return 'Après l’interception au corps à corps, le Porteur frappe immédiatement l’attaquant.';
+  if (key === delayedRiposteKey) return secondOpeningDescription;
+  if (key === counterGuardRiposteKey) return 'Après l’interception d’un coup physique de mêlée, le Porteur frappe immédiatement l’attaquant.';
   const authored = catalogDescription(batch.after, key) || (batch.before ? catalogDescription(batch.before, key) : undefined);
   const findSkill = (combat: TacticalCombatRuntimeDto) => allUnits(combat)
     .find(unit => unit.combatant.id === event.actorId)?.combatant.skills
@@ -238,24 +238,20 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
   ];
   const guard = combat.counterGuard;
   if (guard?.porteurId === actor.combatant.id) {
-    const targeted = guard.designationTargets != null;
-    const targetIds = guard.designationTargets ?? [];
     const description = [
-      targeted
-        ? 'Protège uniquement l’allié choisi contre un coup physique monocible jusqu’à ton prochain tour, y compris sa part du Balayage du mannequin. −5 % de dégâts encaissés et +5 % aux dégâts de Riposte. Riposte seulement au corps à corps si tu restes debout.'
-        : counterGuardDescription,
-      actor.combatant.statusEffects?.some(effect => effect.key === frenzyEffectKey)
-        && 'En frénésie : le coup intercepté est entièrement annulé et la riposte immédiate inflige le double de ses dégâts habituels.',
+      counterGuardDescription,
+      guard.firmGuard && firmGuardDescription,
+      actor.combatant.statusEffects?.some(effect => effect.key === frenzyEffectKey) && frenzyCounterGuardDescription,
       guard.interposition && 'Interposition : le Porteur prend le rang de l’allié protégé.',
       guard.retreat && 'Repli couvert : l’allié protégé recule d’un rang après l’impact.',
       guard.elan && 'Après un changement de rang : +10 % de vitesse de base et −5 % de dégâts subis jusqu’à la fin du prochain tour du Porteur.',
-      guard.delayedRiposte && delayedRiposteDescription,
+      guard.delayedRiposte && secondOpeningDescription,
       guard.rearProtection && 'Les alliés derrière le Porteur subissent 10 % de dégâts en moins.',
     ].filter(Boolean).join(' ');
     commands.push({
       key: 'counter-guard', label: 'Contre-garde', description, spellKind: 'Protection réactive',
-      action: 'cover', targetIds, unavailableTargetIds: [], needsTarget: targeted,
-      disabled: !guard.available || actor.hasActed || (targeted && !targetIds.length),
+      action: 'cover', targetIds: [], unavailableTargetIds: [], needsTarget: false,
+      disabled: !guard.available || actor.hasActed,
       unavailableReason: guard.unavailableReason ?? undefined,
     });
   }
@@ -293,10 +289,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const order = new Map(combat.initiativeOrder.map((id, i) => [id, i]));
   const guard = combat.status === 'Active' ? combat.counterGuard : undefined;
   const guardian = combat.status === 'Active' ? combat.allySupport?.activeProtection : undefined;
-  const delayedRounds = new Map<string, number>();
-  for (const mark of guard?.delayedRiposteTargets ?? []) {
-    delayedRounds.set(mark.protectedId, Math.max(delayedRounds.get(mark.protectedId) ?? 0, mark.triggerRound));
-  }
+  const openingReady = guard?.delayedRiposteTargets?.some(mark => mark.protectedId === guard.porteurId);
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
     units.map((unit): Fighter => {
       const entity = unit.combatant;
@@ -313,8 +306,8 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         rank: unit.rank,
         isRearProtected: unit.isRearProtected,
         counterGuardPrimed: guard?.active && guard.porteurId === entity.id || undefined,
-        guardDesignatedBy: guard?.active && guard.protectedId === entity.id ? guard.porteurId : undefined,
-        delayedRiposteRound: delayedRounds.get(entity.id),
+        counterGuardFirm: guard?.firmGuard && guard.porteurId === entity.id || undefined,
+        secondOpeningReady: openingReady && guard?.porteurId === entity.id || undefined,
         guardianProtectedBy: guardian?.targetId === entity.id ? { id: guardian.protectorId, name: guardian.protectorName } : undefined,
         slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
@@ -459,19 +452,20 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
   return fighters.map(unit => {
     if (unit.side !== 'ally') return unit;
     const interception = redirected.get(unit.id);
-    let { counterGuardPrimed, guardDesignatedBy, delayedRiposteRound, guardianProtectedBy } = unit;
-    if (counterGuardConsumed || event.counterGuardExpired || !porteur?.hp) {
-      counterGuardPrimed = undefined;
-      guardDesignatedBy = undefined;
+    let { counterGuardPrimed, secondOpeningReady, guardianProtectedBy } = unit;
+    if (unit.id === counterGuardId) {
+      if (counterGuardConsumed || event.counterGuardExpired || !porteur?.hp) counterGuardPrimed = undefined;
+      if (armed && porteur?.hp) counterGuardPrimed = true;
+      if (porteur?.hp && event.allyRedirects?.some(redirect => redirect.kind === 'CounterGuard'
+        && redirect.protectorId === unit.id && redirect.delayedRiposteTriggerRound != null)) {
+        secondOpeningReady = true;
+      }
+      const resolveGained = event.kind === 'Tick' && event.impacts.some(impact => impact.combatantId === unit.id
+        && (impact.nonVitalityEffectsAfter?.find(effect => effect.key === guardResolveEffectKey)?.magnitude ?? 0)
+          > (impact.nonVitalityEffectsBefore?.find(effect => effect.key === guardResolveEffectKey)?.magnitude ?? 0));
+      if ((event.actorId === unit.id && (event.skillKey === delayedRiposteKey || event.secondOpeningExpired))
+        || resolveGained || !porteur?.hp) secondOpeningReady = undefined;
     }
-    if (armed && porteur?.hp) {
-      counterGuardPrimed = unit.id === event.actorId || undefined;
-      guardDesignatedBy = unit.id === event.targetId && unit.id !== event.actorId ? event.actorId : undefined;
-    }
-    if (interception?.delayedRiposteTriggerRound != null && porteur?.hp) {
-      delayedRiposteRound = Math.max(delayedRiposteRound ?? 0, interception.delayedRiposteTriggerRound);
-    }
-    if (event.delayedRiposteProtectedId === unit.id) delayedRiposteRound = undefined;
     if (allyProtector && event.targetId === unit.id) {
       guardianProtectedBy = { id: allyProtector.id, name: allyProtector.name };
     } else if (guardianProtectedBy && ((interception && !interception.kind) || interception?.kind === 'Guardian'
@@ -479,16 +473,14 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
       || !fighters.some(protector => protector.id === guardianProtectedBy?.id && protector.hp > 0))) {
       guardianProtectedBy = undefined;
     }
-    if (!porteur?.hp) delayedRiposteRound = undefined;
     if (!unit.hp) {
       counterGuardPrimed = undefined;
-      guardDesignatedBy = undefined;
-      delayedRiposteRound = undefined;
+      secondOpeningReady = undefined;
       guardianProtectedBy = undefined;
     }
-    return counterGuardPrimed === unit.counterGuardPrimed && guardDesignatedBy === unit.guardDesignatedBy
-      && delayedRiposteRound === unit.delayedRiposteRound && guardianProtectedBy === unit.guardianProtectedBy
-      ? unit : { ...unit, counterGuardPrimed, guardDesignatedBy, delayedRiposteRound, guardianProtectedBy };
+    return counterGuardPrimed === unit.counterGuardPrimed && secondOpeningReady === unit.secondOpeningReady
+      && guardianProtectedBy === unit.guardianProtectedBy
+      ? unit : { ...unit, counterGuardPrimed, secondOpeningReady, guardianProtectedBy };
   });
 }
 
@@ -741,7 +733,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           continue;
         }
         const rank = event.rank;
-        const label = event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
+        const label = event.skillKey === delayedRiposteKey ? 'Seconde ouverture'
+          : event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const selectedTarget = targetId ?? actor.id;
         const standProud = standProudVariant(event, previous.fighters.find(unit => unit.id === selectedTarget), actor);
@@ -934,12 +927,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       return;
     }
     if (key === 'flee') return store.flee(id, actor.combatant.id);
-    if (key === 'counter-guard' && !command.needsTarget) return store.armCounterGuard(id, actor.combatant.id);
+    if (key === 'counter-guard') return store.armCounterGuard(id, actor.combatant.id);
     const targetId = command.needsTarget ? targetIdOrRank : command.targetIds[0];
     const target = allUnits(combat).find(unit => unit.combatant.id === targetId && command.targetIds.includes(unit.combatant.id));
     if (!target) return;
-    if (key === 'counter-guard') await store.armCounterGuard(id, actor.combatant.id, target.combatant.id);
-    else if (key === basicAttackKey) await store.useSkill(id, basicAttackKey, target.combatant.id, false, actor.combatant.id);
+    if (key === basicAttackKey) await store.useSkill(id, basicAttackKey, target.combatant.id, false, actor.combatant.id);
     else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id,
       ...(chosenRegister ? [chosenRegister] as const : []));
     else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
@@ -968,11 +960,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       : null;
   });
   const activeCounterGuard = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.counterGuardPrimed)?.id ?? null);
-  const activeCounterGuardTarget = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.guardDesignatedBy)?.id ?? null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, activeCounterGuardTarget, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

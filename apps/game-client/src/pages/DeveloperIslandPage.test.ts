@@ -246,7 +246,7 @@ describe('DeveloperIslandPage', () => {
     const selectedNodes = () => wrapper.findAll('[data-talent-node][aria-pressed=true]')
       .map(node => node.attributes('data-talent-node'));
     await wrapper.get('[data-talent-help=talent-frenesie]').trigger('click');
-    expect(wrapper.text()).toContain('Contre-garde annule entièrement le coup intercepté');
+    expect(wrapper.text()).toContain('Contre-garde annule le coup physique intercepté');
     expect(frenzy.element.disabled).toBe(true);
     expect(wrapper.find('[data-talent-preset=all]').exists()).toBe(false);
     await wrapper.get('[data-talent-node=talent-elan]').trigger('click');

@@ -8,20 +8,24 @@ Chaque point effectivement déverrouillé après l’inné gratuit ajoute **+10 
 
 ## Contre-garde
 
-Sort signature inné du Porteur, de type **Protection réactive**, sans registre offensif propre. La riposte qui peut en résulter reste une attaque physique. Elle ne demande pas d'objet, n'occupe pas un emplacement de sort à apprendre, et ne restaure aucune donnée de l'ancien seed. Elle dépense l'action du tour. Elle attend un seul coup admissible jusqu'à la prochaine activation du Porteur.
+Sort signature inné du Porteur, de type **Protection réactive**, sans registre offensif propre. La riposte qui peut en résulter reste une attaque physique. Il ne demande pas d’objet et n’occupe pas un emplacement de sort à apprendre. Il dépense **une action**, sans choix de cible. Jusqu’au début de sa prochaine activation, le Porteur couvre **tous les autres alliés vivants** et détourne vers lui le **premier coup admissible** qui touche l’un d’entre eux.
 
 | Attaque adverse contre un autre allié | Interception | Riposte |
 | --- | --- | --- |
-| Physique directe, monocible, au corps à corps, touche | Oui | Oui si le Porteur reste debout |
+| Physique directe, monocible, au corps à corps, touche | Oui | Oui si le Porteur reste debout et peut agir |
 | Physique directe, monocible, à distance, touche | Oui | Non |
+| Magique directe, monocible, touche | Oui | Non |
 | Balayage physique de mêlée du mannequin d’essai | Un seul allié éligible ; le reste du rang est résolu normalement | Oui si le Porteur peut agir |
-| Toute autre attaque physique de zone | Non | Non |
-| Magique, même monocible | Non | Non |
+| Toute autre attaque de zone | Non | Non |
 | Coup manqué ou dégâts sur la durée | Non | Non |
 
 Le rang de l'allié protégé n'est pas une condition. Le type et la portée déclarés de l'attaque gouvernent le résultat, pas le rang de l'attaquant. Une zone ordinaire ne devient pas monocible parce que les autres cibles sont absentes ou K.-O. Le Balayage du mannequin d’essai est une exception propre à cette technique ; le Balayage de bois du boss conserve la règle générale. L'interception consomme la préparation ; les événements exclus ne la consomment pas. Si la Gardienne a déjà posé sa protection sur la cible et détourne ce coup, elle intervient en priorité et la préparation du Porteur reste active. L'impact utilise les défenses et la garde du Porteur. La riposte est une frappe séparée, pas un renvoi des dégâts encaissés. Elle ne coûte pas une seconde action, ne change pas elle-même le rang et ne déclenche pas une chaîne de contre-attaques.
 
-Le menu **Sorts** présente une seule Contre-garde : immédiate sans Garde désignée, ciblée avec ce talent. Les trois talents modifient ce même sort et ne prennent aucun emplacement. Le journal distingue préparation, expiration sans coup intercepté, attaque détournée, cible initiale et riposte. Partage des dégâts n’est pas une interception : le journal indique au nom de quel allié le Porteur a encaissé une part. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
+Le menu **Sorts** présente une seule Contre-garde, toujours sans choix de cible. Les trois talents modifient ce même sort et ne prennent aucun emplacement. Le journal distingue préparation, expiration, attaque détournée, cible initiale et riposte. Partage des dégâts n’est pas une interception : le journal indique au nom de quel allié le Porteur a encaissé une part. Le serveur décide et enregistre le résultat ; le client rejoue ces étapes.
+
+### Élan de garde
+
+Une interception sans riposte et sans **Seconde ouverture** donne **+5 %** à la fin de la résolution du coup. Si la préparation reste inutilisée ou qu’une Seconde ouverture ne donne aucune riposte, le bonus est acquis à la prochaine activation du Porteur. Les gains sont cumulatifs sans plafond et persistent jusqu’à leur consommation ou la fin du combat. Le bonus s’applique au premier impact direct réussi du Porteur, **Attaque de base et ripostes comprises**, pas à toute une séquence de frappes. Un coup manqué, un soin ou des dégâts sur la durée ne le dépensent pas. Une attaque immunisée ne dépense aucune charge.
 
 ## Arbre du Porteur : première ligne
 
@@ -30,10 +34,10 @@ Les trois talents ci-dessous partent de la Contre-garde innée, dans cet ordre. 
 | Nœud | Effet |
 | --- | --- |
 | Gauche · **Interposition** | Sur une interception, le Porteur prend le rang réel qu’occupait l’allié protégé avant le coup. |
-| Centre · **Garde désignée** | Fait de Contre-garde un sort ciblé : seul l’autre allié vivant désigné peut déclencher l’interception. Dégâts du coup détourné ×0,95 et dégâts de l’éventuelle riposte ×1,05, arrondis au point le plus proche avant application de la garde. |
-| Droite · **Repli couvert** | Après le coup détourné, l’allié protégé recule d’un rang, sans dépenser son action. Déjà à l’Arrière, il y reste. |
+| Centre · **Garde ferme** | Le Porteur subit **10 %** de dégâts en moins sur le coup intercepté. Aucun choix de cible ni bonus propre de dégâts de riposte. |
+| Droite · **Repli couvert** | Après le coup détourné, **l’allié effectivement sauvé** recule d’un rang, sans dépenser son action. Déjà à l’Arrière, il y reste. |
 
-Les trois branches sont mutuellement exclusives. Ni la magie, ni les attaques de zone, ni les règles de riposte à distance ne changent.
+Les trois branches sont mutuellement exclusives. Elles ne changent pas en elles-mêmes les critères d’interception de Contre-garde ni les cas donnant droit à une riposte immédiate.
 
 ## Deuxième ligne
 
@@ -42,10 +46,10 @@ Le **?** en haut de chaque case ouvre les règles dans cette case sans changer l
 | Nœud | Effet |
 | --- | --- |
 | Gauche · **Déplacement défensif** | Tout changement réel de rang du Porteur, manuel ou provoqué, ajoute **10 % à sa vitesse de base** et réduit les dégâts subis de **5 %** jusqu’à la fin de sa prochaine activation. Un nouveau changement renouvelle l’effet sans le cumuler. L’initiative est recalculée au round suivant, pas au milieu du round en cours. |
-| Centre · **Riposte différée** | Après une interception, **dès la prochaine activation de l’initiative et jusqu’à la fin du round suivant**, le premier dégât qui enlève des PV ou est absorbé par la garde de cet allié déclenche une riposte à **50 %** contre l’ennemi vivant qui l’a causé. Cela comprend les attaques directes, les dégâts sur la durée attribuables à un ennemi et les renvois attribuables à un ennemi. Un coup manqué, une immunité qui annule tous les dégâts, un dégât sans ennemi vivant responsable ou un autre impact de la même activation que l’interception ne déclenche pas la réaction. Le Porteur doit pouvoir agir et se déplacer. La garde de Mina ou du Porteur ne bloque pas la riposte ; la réaction est automatique et ne dépense aucune action. |
+| Centre · **Seconde ouverture** | Une interception **sans riposte immédiate** ouvre une fenêtre à partir de l’activation suivante dans l’initiative et jusqu’avant le prochain tour du Porteur. La **première attaque physique directe de mêlée réussie** contre **n’importe quel autre allié** déclenche une riposte à **50 %** contre son auteur. Le coup reçu par l’allié n’est pas intercepté par cette réaction. Pas de réaction sur la magie, la distance, les coups manqués, les dégâts périodiques ou les renvois. Le Porteur doit être debout et pouvoir agir. La réaction est automatique et ne dépense aucune action. |
 | Droite · **Protection arrière** | Tant que le Porteur est debout, les alliés vivants placés sur un rang strictement plus en arrière que le sien subissent **10 %** de dégâts en moins. Même rang, devant lui ou Porteur K.O. : pas de réduction. Les deux réductions de placement s’appliquent avant la garde, y compris sur les dégâts périodiques. |
 
-Une fine aura verte et une mention sur le cadre identifient les alliés couverts par **Garde désignée**, **Protection arrière**, ou qui portent la **Riposte différée**. La mention de riposte indique que le Porteur réagira, pas que le coup est bloqué. Chaque effet se retire à sa propre expiration, lors de sa consommation ou si son bénéficiaire ou le Porteur est K.O.
+L’interface distingue la protection de **Contre-garde**, la réduction de **Protection arrière** et la fenêtre de **Seconde ouverture**. Cette dernière annonce une réaction du Porteur, pas un blocage du coup ni un effet attaché à l’allié sauvé. Les durées et la consommation de ces effets sont indépendantes.
 
 ## Troisième ligne
 
@@ -64,7 +68,7 @@ Chaque talent d’essai inclut les trois prérequis de sa branche. Les effets so
 | Nœud | Effet |
 | --- | --- |
 | Gauche · **Hyper attentif** | Dès que le Porteur devient Exposé en utilisant Bond, il gagne **10 points d’esquive** selon le calcul habituel de la précision. Il conserve le malus Exposé et le bonus prend fin en même temps que celui-ci. Un nouveau Bond renouvelle les effets sans les cumuler. |
-| Centre · **Garde collective** | Quand la **Riposte différée** part, tous les membres vivants du groupe, Porteur compris, gagnent **Protection arrière** : **−10 % de dégâts subis** quel que soit leur rang jusqu’à la fin de leur deuxième activation à venir. Une unité déjà protégée par son placement ne reçoit pas une seconde réduction de 10 %. Une riposte immédiate seule ne donne pas cet effet. |
+| Centre · **Garde collective** | Quand la riposte de **Seconde ouverture** part, tous les membres vivants du groupe, Porteur compris, gagnent **Protection arrière** : **−10 % de dégâts subis** quel que soit leur rang jusqu’à la fin de leur deuxième activation à venir. Une unité déjà protégée par son placement ne reçoit pas une seconde réduction de 10 %. Une riposte immédiate seule ne donne pas cet effet. |
 | Droite · **Garde solidaire** | Quand le Porteur reçoit des dégâts et qu’au moins **deux autres alliés vivants** ont Protection arrière, il gagne **−25 % de dégâts subis** jusqu’à la fin de sa deuxième activation à venir. Une perte de PV ou de garde permet de déclencher l’effet, y compris via Partage des dégâts. Le coup qui active l’effet n’est pas réduit par ce nouveau bonus. Un nouveau déclenchement renouvelle la durée sans cumuler le bonus. |
 
 Les statuts et leurs durées sont visibles dans les cadres ; Garde collective utilise le badge et l’aura de Protection arrière sans les doubler. L’atelier permet de tester ces branches sans matériel ni progression permanente. En traversée normale, les talents se règlent depuis le Carnet hors combat.
@@ -78,19 +82,24 @@ Les trois talents de la cinquième ligne donnent chacun une **technique sous Sor
 | Gauche · **Bond de rang** | **Bond** devient une technique distincte de l’attaque de base : depuis n’importe quel rang allié, cible n’importe quel rang ennemi et frappe chaque ennemi vivant de ce rang à **75 %** des dégâts normaux. Le Porteur reprend sa place, devient Exposé et reçoit Hyper attentif. L’attaque de base retrouve sa portée normale. |
 | Centre · **Rafale** | Jusqu’à **trois frappes rapides** au corps à corps contre le même ennemi, avec un résultat séparé par frappe. Chacune part de **75 % du haut de la plage de dégâts normale**, avant critique et autres modificateurs habituels. La séquence s’arrête si la cible ou le Porteur est K.O., sans changer de cible. Chaque lancement applique une charge de **Déchaîné** (**+2 %** de dégâts infligés et **+2 %** de vitesse de base par charge, maximum cinq selon la règle des statuts). Les charges durent deux activations du Porteur et un nouveau lancement renouvelle leur durée. **Un tour entier de recharge.** |
 | Droite · **Dernier rempart** | **+25 %** aux PV maximum et aux défenses physique et magique de base ; **−20 %** de dégâts subis, pendant cinq activations du Porteur. Au premier lancement, les PV actuels augmentent du même montant que le maximum. Relancer pendant l’effet renouvelle sa durée sans rendre ces PV à nouveau. À la fin, les PV excédant le maximum normal sont retirés sans être affichés comme une attaque. |
-| Commun · **Frénésie** | **+25 %** de dégâts infligés et **+12,5 %** de dégâts subis pendant deux activations du Porteur. Tant que l’effet est actif, **Contre-garde annule le coup intercepté** : ni l’allié ni le Porteur n’encaissent ce coup, et ses dégâts ne sont pas renvoyés. La riposte qui suit immédiatement l’interception au corps à corps est **doublée**, ainsi que sa seconde frappe si Double riposte est active. Une attaque distante admissible est annulée sans riposte immédiate ; magie, coups manqués et zones autres que le Balayage d’essai conservent leurs exclusions d’interception. **Cinq tours entiers de recharge.** |
+| Commun · **Frénésie** | **+25 %** de dégâts infligés et **+12,5 %** de dégâts subis pendant deux activations du Porteur. Tant que l’effet est actif, **le coup physique intercepté est annulé** : ni l’allié ni le Porteur ne l’encaissent, et ses dégâts ne sont pas renvoyés. En mêlée, la riposte immédiate est **doublée**, ainsi que sa seconde frappe si Double riposte est active. À distance, le coup physique admissible est annulé sans riposte immédiate. Un coup **magique** intercepté reste encaissé normalement par le Porteur et ne donne pas de riposte immédiate. Les coups manqués, les dégâts périodiques et les zones autres que le Balayage du mannequin restent exclus. **Cinq tours entiers de recharge.** |
 
 Les délais de recharge de Rafale et Frénésie bloquent les activations suivantes du Porteur, pas les tours des autres combattants. Les techniques conférées par les talents ne peuvent pas être empruntées par la copie de sorts ni reproduites par le Miroir.
 
 ## Lecture des dégâts
 
-- **Attaque** : ses dégâts bruts sont l’Attaque physique effective, sans jet de précision, critique, affinité ni comparaison avec la Défense physique. La garde et les protections du destinataire peuvent absorber ou rediriger le coup. Frénésie et Déchaîné n’ajoutent pas de multiplicateur direct à cette action de base.
+- **Attaque** : ses dégâts bruts sont l’Attaque physique effective, sans jet de précision, critique, affinité ni comparaison avec la Défense physique. La garde et les protections du destinataire peuvent absorber ou rediriger le coup. Frénésie et Déchaîné n’ajoutent pas de multiplicateur direct à cette action de base ; **Élan de garde** peut en revanche renforcer son premier impact réussi.
 - **Bond** (bouton du rang 5), **Rafale** et les **ripostes** : ce sont des techniques physiques. La puissance provient de la technique : 10 pour les ripostes ; Bond et Rafale reprennent la puissance de la Frappe interne s’il y en a une, sinon 7. Le moteur multiplie cette puissance par l’avantage offensif (ou son inverse quand la défense est supérieure), puis applique la précision, les affinités, le critique éventuel, les modificateurs propres à chaque technique et les protections. Les contre-attaques ne reprennent pas la puissance du coup qu’elles viennent d’intercepter.
 - **Avantage de statistiques** : `1 + 4 × |Attaque − Défense| / (max(Attaque, Défense) + 20)`. À égalité les stats ne modifient pas la puissance. Rafale applique 75 % par impact, sans variation de montant ; la garde n’est pas remise à zéro entre les trois frappes.
 - **Exemple sans équipement ni statut** : le Porteur de départ passe de 12 à 19 d’Attaque avec ses six points. Contre une Sentinelle commune de niveau 7 au premier Hall (10 de garde, 24 de Défense), sa première Attaque inflige **9 PV** et retire **10 de garde**. Le niveau augmente la statistique, pas la puissance intrinsèque de chaque technique.
 
 ## Acceptation
 
-Tester une action physique de mêlée et une à distance vers des alliés différents (y compris arrière), une zone physique avec une seule personne vivante, la magie, un coup manqué, une interception qui met le Porteur K.-O. et l'expiration sans déclenchement. Contrôler les PV, les rangs, l'ordre des événements et l'unicité de la riposte ; vérifier séparément que la classe reste fixe lors de la création d'un personnage.
+- Intercepter des coups directs de mêlée, de distance et de magie contre des alliés différents, dont un à l’Arrière. Contrôler les PV, la garde, les rangs, la priorité de la protection de la Gardienne et l’unicité de l’interception.
+- Vérifier l’exclusion des ratés, des dégâts périodiques et d’une zone ordinaire avec une seule cible vivante ; vérifier séparément l’exception du Balayage du mannequin.
+- Contrôler les deux bornes de **Seconde ouverture**, la riposte à 50 % sur un autre allié que le premier sauvé, l’absence d’interception sur ce deuxième coup et la **Garde collective**. Vérifier qu’une riposte immédiate ne crée pas cette fenêtre.
+- Vérifier la réduction de **Garde ferme**, **Repli couvert** sur la bonne cible et le cas d’une interception qui met le Porteur K.O. Sous **Frénésie**, comparer un coup physique annulé et un coup magique encaissé.
+- Accumuler **Élan de garde** par expiration ; vérifier qu’un seul impact direct réussi en bénéficie et qu’un raté, un soin ou un dégât périodique ne le dépense pas. Vérifier l’Attaque de base, une riposte et le cas d’une immunité.
+- Vérifier séparément que la classe reste fixe lors de la création du personnage. La branche **Héroïque** reste hors implémentation.
 
 Sources : [règles du Porteur](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.CounterGuard.cs), [ordre des impacts](../../services/game-engine/src/Leds.GameEngine.Application/Combats/Effects/CombatSkillEffectResolver.cs), [relecture côté client](../../apps/game-client/src/features/side-battle/liveBattle.ts).

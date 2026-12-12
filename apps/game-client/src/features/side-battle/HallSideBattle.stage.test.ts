@@ -485,41 +485,43 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('shares one reduced-motion outline across distinct marks without hiding their unit indicators', async () => {
+  it('shows preparation and Seconde ouverture only on the Porteur and retains the rear protection aura', async () => {
     const {view, battle} = sceneFixture();
     const fighters = battle.value.fighters;
-    const apply = (marks: { guardDesignatedBy?: string; delayedRiposteRound?: number; isRearProtected?: boolean }) => {
-      battle.value = { ...battle.value, fighters: fighters.map(fighter => fighter.id === 'guardian'
-        ? { ...fighter, ...marks } : fighter) };
+    const apply = (marks: { counterGuardPrimed?: boolean; secondOpeningReady?: boolean; counterGuardFirm?: boolean }) => {
+      battle.value = { ...battle.value, fighters: fighters.map(fighter => {
+        if (fighter.id === 'pilgrim') return { ...fighter, ...marks };
+        return fighter.id === 'guardian' ? { ...fighter, isRearProtected: true } : fighter;
+      }) };
     };
-    apply({ guardDesignatedBy: 'pilgrim', delayedRiposteRound: 2, isRearProtected: true });
+    apply({ counterGuardPrimed: true, counterGuardFirm: true });
     await flushPromises();
     expect(view.get('.side-battle').classes()).toContain('still');
-    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
-    const frame = view.get('[data-fighter-id=guardian]');
-    expect(frame.get('.designated-protection-label').text()).toContain('Garde désignée');
-    expect(frame.get('.delayed-riposte-label').text()).toContain('Riposte différée');
-    expect(frame.get('.rear-protection-label').text()).toContain('Protection arrière');
-    const designated = frame.get('.designated-protection-label button');
-    await designated.trigger('focus');
-    const designationTip = frame.get('.designated-protection-label [role=tooltip]');
-    expect(designationTip.text()).toContain('−5 % de dégâts');
-    expect(designationTip.text()).toContain('+5 % aux dégâts de sa riposte immédiate');
-    await designated.trigger('keydown', { key: 'Escape' });
-    expect(frame.find('.designated-protection-label [role=tooltip]').exists()).toBe(false);
-    await frame.get('.delayed-riposte-label').trigger('pointerenter');
-    const delayedTip = frame.get('.delayed-riposte-label [role=tooltip]');
-    expect(delayedTip.text()).toContain('Ne bloque pas les dégâts');
-    expect(delayedTip.text()).toContain('50 % des dégâts normaux');
-    apply({ delayedRiposteRound: 2 });
+    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(2);
+    const frame = view.get('[data-fighter-id=pilgrim]');
+    const companion = view.get('[data-fighter-id=guardian]');
+    expect(companion.find('.counter-guard-ready-label').exists()).toBe(false);
+    expect(companion.find('.second-opening-label').exists()).toBe(false);
+    expect(companion.get('.rear-protection-label').text()).toContain('Protection arrière');
+    const ready = frame.get('.counter-guard-ready-label button');
+    await ready.trigger('focus');
+    const tip = frame.get('.counter-guard-ready-label [role=tooltip]');
+    expect(tip.text()).toContain('−10 % de dégâts sur le coup intercepté');
+    expect(tip.text()).toContain('coup physique ou magique direct et monocible');
+    await ready.trigger('keydown', { key: 'Escape' });
+    expect(frame.find('.counter-guard-ready-label [role=tooltip]').exists()).toBe(false);
+    apply({ secondOpeningReady: true });
     await flushPromises();
-    expect(frame.find('.designated-protection-label').exists()).toBe(false);
-    expect(frame.find('.rear-protection-label').exists()).toBe(false);
-    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
+    expect(frame.find('.counter-guard-ready-label').exists()).toBe(false);
+    expect(frame.get('.second-opening-label').text()).toContain('Seconde ouverture');
+    await frame.get('.second-opening-label').trigger('pointerenter');
+    const delayedTip = frame.get('.second-opening-label [role=tooltip]');
+    expect(delayedTip.text()).toContain('avant le tour du Porteur');
+    expect(delayedTip.text()).toContain('50 % des dégâts normaux, sans intercepter');
     apply({});
     await flushPromises();
-    expect(view.find('.silhouette[data-protection-aura]').exists()).toBe(false);
-    expect(frame.find('.delayed-riposte-label').exists()).toBe(false);
+    expect(view.findAll('.silhouette[data-protection-aura=true]')).toHaveLength(1);
+    expect(frame.find('.second-opening-label').exists()).toBe(false);
     view.unmount();
   });
 

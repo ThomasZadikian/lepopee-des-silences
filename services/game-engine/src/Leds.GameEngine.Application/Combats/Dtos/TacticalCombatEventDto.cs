@@ -106,7 +106,9 @@ public sealed record TacticalCombatEventDto(
     IReadOnlyList<MinaDetonationDto>? MinaDetonations = null,
     // Intended targets selected before the action resolves; independent of hits and redirects.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<Guid>? ThreatenedTargetIds = null)
+    IReadOnlyList<Guid>? ThreatenedTargetIds = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool SecondOpeningExpired = false)
 {
     public const string TurnKind = "Turn";
     public const string MoveKind = "Move";

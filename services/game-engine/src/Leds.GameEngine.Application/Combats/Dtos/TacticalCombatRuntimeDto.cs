@@ -42,7 +42,7 @@ public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available
     bool Interposition = false, bool Retreat = false, bool Elan = false, bool DelayedRiposte = false,
     bool RearProtection = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null);
+    IReadOnlyList<DelayedRiposteTargetDto>? DelayedRiposteTargets = null, bool FirmGuard = false);
 
 /// <summary>Authoritative turn and formation state for the side-view battle.</summary>
 public sealed record SentinelSealDto(Guid CasterId, IReadOnlyList<string> Ranks, string? SafeRank);
@@ -140,11 +140,7 @@ public sealed record TacticalCombatRuntimeDto(
         return new CounterGuardDto(id,
             combat.Status == CombatStatus.Active && combat.CounterGuardProtectorId == id,
             reason is null, reason,
-            combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation)
-                ? combat.Allies.Where(ally => ally.Id.Value != id && !ally.IsDefeated)
-                    .Select(ally => ally.Id.Value).ToArray()
-                : null,
-            combat.CounterGuardProtectedId,
+            null, null,
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition),
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat),
             combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Elan),
@@ -153,7 +149,8 @@ public sealed record TacticalCombatRuntimeDto(
             combat.Status == CombatStatus.Active && !porteur.IsDefeated && combat.CounterGuardDelayedWindows.Count > 0
                 ? combat.CounterGuardDelayedWindows.Select(window =>
                     new DelayedRiposteTargetDto(window.ProtectedId, window.TriggerRound)).ToArray()
-                : null);
+                : null,
+            FirmGuard: combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation));
     }
 
     private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)

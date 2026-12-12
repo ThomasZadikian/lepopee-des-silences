@@ -542,7 +542,7 @@ describe('combat de profil dans une traversée', () => {
     const {view, battle} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
       ...fighter,
-      ...(fighter.id === ally && { guardDesignatedBy: 'porteur' }),
+      ...(fighter.id === ally && { counterGuardPrimed: true, counterGuardFirm: true }),
       otherEffects: [{
         key: `modifier:${fighter.id}`, displayName: `Effet de ${fighter.name}`, kind: 'StatModifier', stat: 'Defense',
         magnitude: -5, stacks: 1, isMagnitudePercentOfBaseStat: true, perTickAmount: 0, ticksRemaining: 3000,
@@ -558,9 +558,9 @@ describe('combat de profil dans une traversée', () => {
     await onEnemy.trigger('pointerenter');
     expect(view.findAll('[role=tooltip]')).toHaveLength(1);
     expect(view.get('[role=tooltip]').text()).toContain('Effet de Porteur de Plateau');
-    await view.get('.designated-protection-label button').trigger('focus');
+    await view.get('.counter-guard-ready-label button').trigger('focus');
     expect(view.findAll('[role=tooltip]')).toHaveLength(1);
-    expect(view.get('[role=tooltip]').text()).toContain('−5 % de dégâts sur le coup intercepté');
+    expect(view.get('[role=tooltip]').text()).toContain('−10 % de dégâts sur le coup intercepté');
     view.unmount();
   });
 

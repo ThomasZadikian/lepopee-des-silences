@@ -31,8 +31,8 @@ export type Fighter = {
   rank: CombatRank;
   isRearProtected?: boolean;
   counterGuardPrimed?: boolean;
-  guardDesignatedBy?: string;
-  delayedRiposteRound?: number;
+  counterGuardFirm?: boolean;
+  secondOpeningReady?: boolean;
   guardianProtectedBy?: { id: string; name: string };
   slot?: number;
   mana?: number; maxMana?: number; guard?: number; charge?: number;
@@ -72,6 +72,6 @@ export function hasRearProtectionAura(fighter: Fighter): boolean {
 /** All active protections share one silhouette outline per living ally. */
 export function hasAllyProtectionAura(fighter: Fighter): boolean {
   return fighter.side === 'ally' && fighter.hp > 0 && (fighter.isRearProtected === true
-    || fighter.guardDesignatedBy !== undefined || fighter.delayedRiposteRound !== undefined
+    || fighter.counterGuardPrimed || fighter.secondOpeningReady
     || fighter.guardianProtectedBy !== undefined);
 }

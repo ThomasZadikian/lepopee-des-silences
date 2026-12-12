@@ -12,22 +12,23 @@ public sealed partial class SideBattleTests
     [Fact]
     public void DelayedRiposteGrantsCollectiveRearProtectionOnItsOwnImpactAtEveryRank()
     {
-        var (_, porteur, mina, archer, mage, arrow, magic) = RowTwoFight();
+        var (_, porteur, mina, _, archer, mage, arrow, _, _) = RowTwoFight();
+        var melee = Skill("test.collective-melee", "Physical");
         var frontAlly = Ally("test.front", "Other", "Support", 300, speed: 4);
         var talents = CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte
             | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.RearProtection;
         var fight = Make([(porteur, SideBattleRank.Front), (mina, SideBattleRank.Middle), (frontAlly, SideBattleRank.Front)],
             [(archer, SideBattleRank.Front), (mage, SideBattleRank.Front)], talents: talents);
         var resolver = new CombatSkillEffectResolver();
-        fight.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        fight.ArmCounterGuard(porteur.Id.Value);
         fight.AdvanceToNextCombatant();
         var intercept = resolver.Resolve(fight, archer, arrow, [mina]);
         intercept.AllyRedirects.Should().ContainSingle();
         porteur.StatusEffects.Should().BeEmpty("interception alone is not the delayed riposte");
         fight.AdvanceToNextCombatant();
-        var hit = resolver.Resolve(fight, mage, magic, [mina]);
+        var hit = resolver.Resolve(fight, mage, melee, [frontAlly]);
         var firstRiposte = hit.FollowUpEvents!.First();
-        firstRiposte.DelayedRiposteProtectedId.Should().Be(mina.Id.Value);
+        firstRiposte.DelayedRiposteProtectedId.Should().Be(frontAlly.Id.Value);
         firstRiposte.Impacts.Where(impact => impact.AppliedEffects?.Any(effect =>
             effect.Key == TacticalCombat.CollectiveRearProtectionKey) == true)
             .Select(impact => impact.CombatantId).Should().BeEquivalentTo(

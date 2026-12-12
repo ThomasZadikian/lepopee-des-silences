@@ -132,7 +132,7 @@ public static class HeroTalentTrees
         new("mina.final", "Gold expérience", "Soigne un allié de 5 % de ses PV max par tour ou inflige à un ennemi 2 % de ses PV max par tour. Cumulable jusqu’à la fin du combat. Si Mina a moins de 10 % de ses PV max, annule plutôt le prochain impact direct ou de zone sur Mina et renvoie 10 % des dégâts annulés à l’attaquant. Coût : 25 mana. Recharge : 4 tours."));
 
     private static readonly HeroTalentTree Porteur = new(
-        new(Domain.Combats.Tactical.TacticalCombat.CounterGuardSkillKey, "Contre-garde", "Intercepte le premier coup physique monocible qui touche un autre allié avant ton prochain tour. Riposte seulement au corps à corps si tu restes debout."),
+        new(Domain.Combats.Tactical.TacticalCombat.CounterGuardSkillKey, "Contre-garde", "Dépense une action sans désigner de cible. Jusqu’au prochain tour du Porteur, détourne le premier coup direct monocible qui touche un autre allié vivant, physique ou magique. Riposte seulement à un coup physique de mêlée si le Porteur peut agir. Sans riposte, la fin de la garde ou de sa fenêtre de réaction donne +5 % d’Élan de garde cumulatif pour le prochain impact direct réussi, Attaque de base et ripostes comprises."),
         [
             Branch("Effroi", "porteur.effroi",
                 ("Interposition", "À l’interception, le Porteur prend le rang initial de l’allié protégé."),
@@ -141,17 +141,17 @@ public static class HeroTalentTrees
                 ("Hyper attentif", "Tant qu’il est Exposé après Bond, le Porteur gagne 10 points d’évasion."),
                 ("Bond de rang", "Bond devient une technique ciblant tous les ennemis d’un rang, quelle que soit la position du Porteur.")),
             Branch("Rupture", "porteur.rupture",
-                ("Garde désignée", "Contre-garde ne protège que l’allié choisi. Coup intercepté : −5 % de dégâts subis et +5 % sur la riposte."),
-                ("Riposte différée", "Si l’allié protégé subit un nouveau dommage au tour suivant, riposte à 50 % des dégâts normaux si le Porteur peut agir."),
+                ("Garde ferme", "Le Porteur subit 10 % de dégâts en moins sur le coup intercepté. Contre-garde couvre toujours tous les autres alliés vivants, sans choix de cible."),
+                ("Seconde ouverture", "Après une interception sans riposte immédiate, de l’activation suivante jusqu’avant le prochain tour du Porteur, la première attaque physique de mêlée réussie contre un autre allié déclenche une riposte à 50 %, sans détourner cette attaque."),
                 ("Double riposte", "Après une riposte, frappe à nouveau la même cible vivante à 25 % des dégâts d’une riposte normale."),
-                ("Garde collective", "Riposte différée donne Protection arrière à tous les alliés vivants pour 2 tours."),
+                ("Garde collective", "La riposte de Seconde ouverture donne Protection arrière à tous les alliés vivants, Porteur compris, pour leurs 2 prochaines activations."),
                 ("Rafale", "Frappe un ennemi trois fois à 75 % des dégâts normaux. Déchaîné donne +2 % de dégâts et de vitesse, cumulable pendant 2 tours. Recharge : 1 tour.")),
             Branch("Déni", "porteur.deni",
-                ("Repli couvert", "Après l’interception, l’allié protégé recule d’un rang sans dépenser d’action."),
+                ("Repli couvert", "Après l’interception, l’allié dont le coup a été détourné recule d’un rang sans dépenser d’action. Déjà à l’Arrière, il y reste."),
                 ("Protection arrière", "Les alliés vivants derrière le Porteur subissent 10 % de dégâts en moins tant qu’il est vivant."),
                 ("Partage des dégâts", "Sur un coup physique direct contre un allié derrière le Porteur : 75 % pour l’allié, 15 % pour le Porteur et 10 % annulés."),
                 ("Garde solidaire", "Avec au moins 2 autres alliés sous Protection arrière, encaisser un coup donne au Porteur −25 % de dégâts subis pour 2 tours, après le coup déclencheur."),
                 ("Dernier rempart", "Augmente les PV max et les deux défenses de 25 % et réduit les dégâts subis de 20 % pendant 5 tours."))
         ],
-        new("porteur.final", "Frénésie", "Pendant 2 tours : +25 % de dégâts infligés, +12,5 % de dégâts subis. Contre-garde annule le coup intercepté et double sa riposte immédiate. Recharge : 5 tours."));
+        new("porteur.final", "Frénésie", "Pendant 2 tours : +25 % de dégâts infligés, +12,5 % de dégâts subis. Contre-garde annule seulement les coups physiques interceptés et double sa riposte immédiate. La magie interceptée est encaissée normalement. Recharge : 5 tours."));
 }

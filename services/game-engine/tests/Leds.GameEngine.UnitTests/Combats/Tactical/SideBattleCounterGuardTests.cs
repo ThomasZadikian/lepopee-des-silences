@@ -21,7 +21,7 @@ public sealed partial class SideBattleTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TheMannequinSweepInterceptsOnlyTheDesignatedAllyAndRipostesOnce(bool multiTarget)
+    public void TheMannequinSweepInterceptsTheFirstEligibleAllyAndRipostesOnce(bool multiTarget)
     {
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 500, speed: 40);
         var mina = Ally("ally", "Mina", "Support", 500, speed: 5);
@@ -38,10 +38,10 @@ public sealed partial class SideBattleTests
         porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
         var battle = Make([(porteur, SideBattleRank.Front), (mina, SideBattleRank.Middle), (elise, SideBattleRank.Middle)],
             [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation);
-        battle.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        battle.ArmCounterGuard(porteur.Id.Value);
         battle.AdvanceToNextCombatant();
-        var porteurBefore = porteur.CurrentVitality; // Garde désignée gives +10 % to base stats.
-        var result = new CombatSkillEffectResolver().Resolve(battle, enemy, sweep, multiTarget ? [elise, mina] : [mina]);
+        var porteurBefore = porteur.CurrentVitality; // Un point de talent améliore ses statistiques.
+        var result = new CombatSkillEffectResolver().Resolve(battle, enemy, sweep, multiTarget ? [mina, elise] : [mina]);
 
         mina.CurrentVitality.Should().Be(500);
         porteur.CurrentVitality.Should().BeLessThan(porteurBefore);
@@ -66,11 +66,12 @@ public sealed partial class SideBattleTests
         var evt = TacticalImpactRecorder.BuildTickEvents(battle).Should().ContainSingle().Subject;
         evt.ActorId.Should().Be(porteur.Id.Value);
         evt.CounterGuardExpired.Should().BeTrue();
-        evt.Impacts.Should().BeEmpty();
+        evt.Impacts.Should().ContainSingle().Which.NonVitalityEffectsAfter.Should().Contain(effect =>
+            effect.Key == TacticalCombat.CounterGuardResolveEffectKey && effect.Magnitude == 5);
     }
 
     [Fact]
-    public void FirstRowTalentsPersistAndMoveRealRanksOnlyWhenDesignatedAllyIsIntercepted()
+    public void FirstRowTalentsPersistAndMoveTheAllyActuallyIntercepted()
     {
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
         var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
@@ -81,16 +82,14 @@ public sealed partial class SideBattleTests
         porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
         var combat = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle), (other, SideBattleRank.Front)],
             [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Interposition | CounterGuardTalents.Designation | CounterGuardTalents.Retreat);
-        combat.ArmCounterGuard(porteur.Id.Value, ally.Id.Value);
+        combat.ArmCounterGuard(porteur.Id.Value);
         combat.AdvanceToNextCombatant();
         var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
         var restored = TacticalCombatPersistenceMapper.ToDomain(saved, combat.EmotionalAffinityMatrix);
         var resolver = new CombatSkillEffectResolver();
         var attacker = restored.Enemies.Single();
         var mina = restored.Allies.Single(unit => unit.Id == ally.Id);
-        var uncontrolled = restored.Allies.Single(unit => unit.Id == other.Id);
-        resolver.Resolve(restored, attacker, strike, [uncontrolled]).AllyRedirects.Should().BeNull();
-        restored.CounterGuardProtectedId.Should().Be(ally.Id.Value);
+        restored.CounterGuardProtectedId.Should().BeNull();
         var result = resolver.Resolve(restored, attacker, strike, [mina]);
         result.AllyRedirects.Should().ContainSingle().Which.RankChanges!.Should().HaveCount(2);
         restored.RankOf(restored.CounterGuardPorteur!).Should().Be(SideBattleRank.Middle);
@@ -101,51 +100,14 @@ public sealed partial class SideBattleTests
         restored.CounterGuardProtectedId.Should().BeNull();
     }
 
-    [Fact]
-    public void FocusedCounterGuardScalesBothHitsAndRejectsSelfBeforeSpendingTurn()
-    {
-        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
-        var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
-        var attack = CombatantSkill.Create("test.rank1.damage", "Frappe d’essai", "Damage", "SingleEnemy", "Damage",
-            manaCost: 0, chargeCost: 0, basePower: 42, category: "Physical", emotionalRegister: "Neutral");
-        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [attack], speed: 10);
-        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
-        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
-        var combat = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle)],
-            [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation);
-        var bad = () => combat.ArmCounterGuard(porteur.Id.Value, porteur.Id.Value);
-        bad.Should().Throw<DomainException>();
-        var missing = () => combat.ArmCounterGuard(porteur.Id.Value);
-        missing.Should().Throw<DomainException>().WithMessage("*Choisis un allié*");
-        combat.TurnStateOf(porteur.Id.Value).HasActed.Should().BeFalse();
-        var saved = TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value);
-        (int Incoming, int Counter) Resolve(Guid? selected)
-        {
-            var copy = TacticalCombatPersistenceMapper.ToDomain(saved, combat.EmotionalAffinityMatrix);
-            copy.ArmCounterGuard(porteur.Id.Value, selected);
-            copy.AdvanceToNextCombatant();
-            var outcome = new CombatSkillEffectResolver().Resolve(copy, copy.Enemies.Single(), attack,
-                [copy.Allies.Single(unit => unit.Id == ally.Id)]);
-            return (outcome.PrimaryImpacts!.Single().VitalityDelta,
-                outcome.FollowUpEvents!.Single().Impacts.Single().VitalityDelta);
-        }
-
-        var focused = Resolve(ally.Id.Value);
-        // Same combat ID, actors and tick: isolate the bonuses from the deterministic rolls.
-        saved.TacticalUsedOnceSkillKeysCsv = null;
-        var normal = Resolve(null);
-        focused.Incoming.Should().Be((int)Math.Round(normal.Incoming * .95m, MidpointRounding.AwayFromZero));
-        focused.Counter.Should().Be((int)Math.Round(normal.Counter * 1.05m, MidpointRounding.AwayFromZero));
-        focused.Incoming.Should().BeLessThan(normal.Incoming);
-        focused.Counter.Should().BeGreaterThanOrEqualTo(normal.Counter, "le bonus de 5 % peut s’arrondir au même PV");
-    }
-
     [Theory]
     [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 1, true, true)]
     [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Single, 4, true, false)]
     [InlineData("Physical", "SingleEnemy", TacticalAreaShape.Cross, 1, false, false)]
     [InlineData("Physical", "AllEnemies", TacticalAreaShape.Single, 1, false, false)]
-    [InlineData("Magic", "SingleEnemy", TacticalAreaShape.Single, 1, false, false)]
+    [InlineData("Magic", "SingleEnemy", TacticalAreaShape.Single, 1, true, false)]
+    [InlineData("Magic", "AllyOrEnemy", TacticalAreaShape.Single, 4, true, false)]
+    [InlineData("Magic", "AllEnemies", TacticalAreaShape.Single, 4, false, false)]
     public void CounterGuardUsesAuthoredAttackClassificationAndSeparatesImpacts(
         string category, string targeting, TacticalAreaShape shape, int range, bool intercepted, bool riposte)
     {

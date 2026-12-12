@@ -78,13 +78,13 @@ it('retains the Island terrace and its procedural silhouettes when WebGL is unav
   view.unmount();
 });
 
-it('shows only the innate Contre-garde under Techniques and opens stage targeting when upgraded', async () => {
+it('prepares Garde ferme directly from the one innate technique without targeting', async () => {
   const b = makeBattleFixture();
   const [actor, ally, enemy] = [b.fighters[0]!, b.fighters[1]!, b.fighters[4]!];
   const counter: LiveCommand = {
     key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive',
-    description: 'Garde désignée : protège cet allié.', action: 'cover',
-    needsTarget: true, disabled: false, targetIds: [ally.id], unavailableTargetIds: [],
+    description: 'Garde ferme : −10 % de dégâts sur le coup intercepté.', action: 'cover',
+    needsTarget: false, disabled: false, targetIds: [], unavailableTargetIds: [],
   };
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn() });
   bindings.apply.mockResolvedValue(undefined);
@@ -102,7 +102,7 @@ it('shows only the innate Contre-garde under Techniques and opens stage targetin
   expect(spell.text()).toContain('Protection réactive');
   await spell.trigger('click');
   expect(view.find(`[data-stage-target="${enemy.id}"]`).exists()).toBe(false);
-  await view.get(`[data-stage-target="${ally.id}"]`).trigger('click');
-  expect(bindings.apply).toHaveBeenLastCalledWith('counter-guard', ally.id, false);
+  expect(view.find(`[data-stage-target="${ally.id}"]`).exists()).toBe(false);
+  expect(bindings.apply).toHaveBeenLastCalledWith('counter-guard', undefined, false);
   view.unmount();
 });

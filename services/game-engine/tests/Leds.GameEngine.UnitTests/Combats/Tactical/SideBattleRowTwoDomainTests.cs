@@ -95,7 +95,7 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
-    public void DelayedWindowSurvivesSavingAndIsConsumedByActualEnemyPeriodicDamageInFollowingRound()
+    public void SecondOpeningSurvivesPersistenceButNotThePorteursNextActivation()
     {
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
         var ally = Ally("ally", "Mina", "Support", 100, speed: 5);
@@ -103,29 +103,36 @@ public sealed partial class SideBattleTests
         var combat = Make([(porteur, SideBattleRank.Front), (ally, SideBattleRank.Middle)],
             [(enemy, SideBattleRank.Front)], talents: CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte);
 
-        combat.ArmCounterGuard(porteur.Id.Value, ally.Id.Value);
+        combat.ArmCounterGuard(porteur.Id.Value);
         combat.AdvanceToNextCombatant();
-        combat.TryInterceptCounterGuardHit(enemy, ally, Skill("test.weapon", "Physical")).Should().NotBeNull();
-        combat.TryConsumeDelayedCounterGuard(ally.Id.Value, [enemy.Id.Value]).Should().BeNull();
-        combat.AdvanceToNextCombatant();
-        combat.AdvanceToNextCombatant();
+        combat.TryInterceptCounterGuardHit(enemy, ally, Skill("test.weapon", "Magic")).Should().NotBeNull();
+        combat.CompleteCounterGuardInterception(riposted: false).Should().Be(2);
 
         var restored = TacticalCombatPersistenceMapper.ToDomain(
             TacticalCombatPersistenceMapper.ToEntity(combat, combat.RunId.Value), combat.EmotionalAffinityMatrix);
+        var restoredPorteur = restored.CounterGuardPorteur!;
         restored.CounterGuardDelayedWindows.Should().ContainSingle(window =>
-            window.ProtectedId == ally.Id.Value && window.TriggerRound == 2);
-        restored.TryConsumeDelayedCounterGuard(ally.Id.Value, [porteur.Id.Value]).Should().BeNull();
+            window.ProtectedId == porteur.Id.Value && window.TriggerRound == 2
+            && window.FirstEligibleTick == restored.CurrentTick + 1);
+        restored.TryConsumeDelayedCounterGuard(ally.Id.Value, [enemy.Id.Value]).Should().BeNull();
         var restoredAlly = restored.Allies.Single(unit => unit.Id == ally.Id);
         restoredAlly.ApplyStatusEffect(CombatStatusEffect.Create("test.poison", "Poison", StatusEffectKind.DamageOverTime,
             restored.StatusClockFor(ally.Id.Value), 3 * CombatTime.TicksPerTurn,
             magnitude: 20, tickInterval: CombatTime.TicksPerTurn, sourceCombatantId: enemy.Id.Value));
+
         restored.AdvanceToNextCombatant();
+
+        restoredAlly.CurrentVitality.Should().Be(80);
+        restored.ActivationStatusTicks.Should().ContainSingle().Which.SecondOpeningExpired.Should().BeFalse();
+        restored.CounterGuardDelayedWindows.Should().ContainSingle();
+        restored.CounterGuardResolveMultiplier(restoredPorteur).Should().Be(1m);
+
         restored.AdvanceToNextCombatant();
-        var activation = restored.ActivationStatusTicks.Should().ContainSingle().Which;
-        activation.DelayedRiposteEnemyId.Should().Be(enemy.Id.Value);
-        restored.TakeActivationDelayedRiposte(activation).Should().Be(enemy.Id.Value);
-        restored.TakeActivationDelayedRiposte(activation).Should().BeNull();
+
+        restored.ActiveCombatantId.Should().Be(porteur.Id.Value);
+        restored.ActivationStatusTicks.Should().ContainSingle().Which.SecondOpeningExpired.Should().BeTrue();
         restored.CounterGuardDelayedWindows.Should().BeEmpty();
         restored.TryConsumeDelayedCounterGuard(ally.Id.Value, [enemy.Id.Value]).Should().BeNull();
+        restored.CounterGuardResolveMultiplier(restoredPorteur).Should().Be(1.05m);
     }
 }

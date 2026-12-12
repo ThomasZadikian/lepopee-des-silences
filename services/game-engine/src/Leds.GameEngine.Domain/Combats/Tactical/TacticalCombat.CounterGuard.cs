@@ -32,26 +32,28 @@ public sealed partial class TacticalCombat
     public const string CounterGuardRiposteKey = "skill.porteur.counter-guard.riposte";
     public const string CounterGuardElanEffectKey = "talent.porteur.formation-elan";
     public const string CounterGuardElanName = "Déplacement défensif";
+    public const string CounterGuardResolveEffectKey = "porteur.counter-guard.resolve";
+    public const string CounterGuardResolveName = "Élan de garde";
+    private const int CounterGuardResolvePerCharge = 5;
     public const string CounterGuardName = "Contre-garde";
     public const string CounterGuardRiposteName = "Riposte";
 
     public Guid? CounterGuardProtectorId { get; private set; }
-    public Guid? CounterGuardProtectedId { get; private set; }
+    // The old single-ally marker remains readable on the wire and in persistence.
+    public Guid? CounterGuardProtectedId => null;
     public CounterGuardTalents CounterGuardUpgrades { get; private init; }
     private readonly List<CounterGuardDelayedWindow> _counterGuardDelayedWindows = [];
-    private readonly HashSet<ActivationTicks> _emittedCounterGuardTickRipostes = new(ReferenceEqualityComparer.Instance);
+    private bool _counterGuardInterceptionPending;
     public IReadOnlyList<CounterGuardDelayedWindow> CounterGuardDelayedWindows => _counterGuardDelayedWindows.AsReadOnly();
-    // The trigger opens at FirstEligibleTick. TriggerRound is the last eligible round.
+    // A window belongs to the Porteur (ProtectedId is the existing wire field).
+    // FirstEligibleTick prevents a second reaction inside the same activation.
+    // TriggerRound is the upper bound for presentation; expiry is tied to the owner's activation.
     public sealed record CounterGuardDelayedWindow(Guid ProtectedId, int TriggerRound, int FirstEligibleTick = 0);
     public sealed record CounterGuardRankChange(Guid CombatantId, SideBattleRank Previous, SideBattleRank Rank);
     public sealed record CounterGuardReaction(Combatant Protector, bool Focused, CounterGuardRankChange? Position,
-        int? DelayedRiposteTriggerRound = null, bool DamageCancelled = false);
+        bool DamageCancelled = false);
 
-    private void ClearCounterGuard()
-    {
-        CounterGuardProtectorId = null;
-        CounterGuardProtectedId = null;
-    }
+    private void ClearCounterGuard() => CounterGuardProtectorId = null;
 
     /// <summary>Multiplier for incoming combat damage before Guard, including periodic damage.</summary>
     public decimal CounterGuardDamageMultiplier(Combatant defender)
@@ -91,34 +93,67 @@ public sealed partial class TacticalCombat
         && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
         && IsPositionallyRearProtected(defender) ? CounterGuardPorteur : null;
 
-    /// <summary>Consumes the matching window after hostile damage to vitality or guard, unless the Porteur is blocked.</summary>
+    /// <summary>Consumes Seconde ouverture on eligible damage validated by the direct-hit resolver.</summary>
     public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)
     {
         if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) || Status != CombatStatus.Active
-            || CounterGuardPorteur is not { CanPerformRiposte: true } porteur || porteur.Id.Value == damagedAllyId)
+            || CounterGuardPorteur is not { CanPerformRiposte: true } porteur || porteur.Id.Value == damagedAllyId
+            || !_allies.Any(ally => ally.Id.Value == damagedAllyId)
+            || _counterGuardDelayedWindows.Count == 0
+            || CurrentTick < _counterGuardDelayedWindows[0].FirstEligibleTick)
             return null;
 
-        var index = _counterGuardDelayedWindows.FindIndex(window =>
-            window.ProtectedId == damagedAllyId && RoundNumber <= window.TriggerRound && CurrentTick >= window.FirstEligibleTick);
-        if (index < 0)
-            return null;
-
-        foreach (var sourceId in possibleAttackerIds)
-        {
-            if (_enemies.FirstOrDefault(enemy => enemy.Id.Value == sourceId && !enemy.IsDefeated) is not { } attacker)
-                continue;
-            _counterGuardDelayedWindows.RemoveAt(index);
-            return attacker;
-        }
-        return null;
+        var attacker = possibleAttackerIds
+            .Select(sourceId => _enemies.FirstOrDefault(enemy => enemy.Id.Value == sourceId && !enemy.IsDefeated))
+            .FirstOrDefault(enemy => enemy is not null);
+        if (attacker is not null)
+            _counterGuardDelayedWindows.Clear();
+        return attacker;
     }
 
-    /// <summary>A periodic trigger formed during activation must only be executed once.</summary>
-    public Guid? TakeActivationDelayedRiposte(ActivationTicks activation) =>
-        activation.DelayedRiposteEnemyId is { } enemyId
-        && _activationStatusTicks.Any(queued => ReferenceEquals(queued, activation))
-        && _emittedCounterGuardTickRipostes.Add(activation)
-            ? enemyId : null;
+    /// <summary>Settles the interception after damage and the immediate riposte, if any.</summary>
+    public int? CompleteCounterGuardInterception(bool riposted)
+    {
+        if (!_counterGuardInterceptionPending)
+            return null;
+
+        _counterGuardInterceptionPending = false;
+        if (riposted || CounterGuardPorteur is not { IsDefeated: false } porteur)
+            return null;
+
+        if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
+        {
+            GrantCounterGuardResolve(porteur);
+            return null;
+        }
+
+        var expiryRound = RoundNumber + 1;
+        _counterGuardDelayedWindows.Clear();
+        _counterGuardDelayedWindows.Add(new(porteur.Id.Value, expiryRound, CurrentTick + 1));
+        return expiryRound;
+    }
+
+    private static int CounterGuardResolvePercent(Combatant actor) =>
+        actor.StatusEffects.FirstOrDefault(effect => effect.Key == CounterGuardResolveEffectKey)?.Magnitude ?? 0;
+
+    private void GrantCounterGuardResolve(Combatant porteur)
+    {
+        porteur.ReplaceStatusEffect(CombatStatusEffect.Create(
+            CounterGuardResolveEffectKey, CounterGuardResolveName, StatusEffectKind.StatModifier,
+            StatusClockFor(porteur.Id.Value), durationTicks: 0,
+            magnitude: CounterGuardResolvePercent(porteur) + CounterGuardResolvePerCharge, stat: CombatStat.None,
+            isPermanent: true, sourceCombatantId: porteur.Id.Value, sourceActionName: CounterGuardName,
+            sourceCasterName: porteur.DisplayName));
+    }
+
+    public decimal CounterGuardResolveMultiplier(Combatant actor) =>
+        actor == CounterGuardPorteur && !actor.IsDefeated ? 1m + CounterGuardResolvePercent(actor) / 100m : 1m;
+
+    public void ConsumeCounterGuardResolve(Combatant actor)
+    {
+        if (actor == CounterGuardPorteur)
+            actor.RemoveStatusEffect(CounterGuardResolveEffectKey);
+    }
 
     private void ApplyCounterGuardElan(Combatant combatant)
     {
@@ -208,17 +243,12 @@ public sealed partial class TacticalCombat
         if (CounterGuardUnavailableReason(actorId) is { } reason)
             throw new DomainException(reason);
 
-        var requiresAlly = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation);
-        if (requiresAlly && !protectedId.HasValue)
-            throw new DomainException("Choisis un allié à protéger avec Contre-garde.");
-        if (protectedId is { } target && (!requiresAlly
-            || !_allies.Any(ally => ally.Id.Value == target && target != actorId && !ally.IsDefeated)))
-            throw new DomainException("Contre-garde ciblée requiert le talent Garde désignée et un autre allié en vie.");
+        if (protectedId.HasValue)
+            throw new DomainException("Contre-garde protège le groupe et ne cible plus un allié.");
 
         var porteur = CounterGuardPorteur!;
         MarkActiveCombatantActed();
         CounterGuardProtectorId = actorId;
-        CounterGuardProtectedId = protectedId;
         return porteur;
     }
 
@@ -226,7 +256,7 @@ public sealed partial class TacticalCombat
 
     /// <summary>The authored mannequin sweep can lose one hit without losing the rest of its area.</summary>
     public static bool CanCounterGuardSplitSweep(CombatantSkill skill) =>
-        skill.TacticalAreaShape == TacticalAreaShape.Cross && IsCounterGuardMelee(skill)
+        skill.TacticalAreaShape == TacticalAreaShape.Cross && IsCounterGuardPhysical(skill) && IsCounterGuardMelee(skill)
         && skill.Tags.Contains(CounterGuardSweepTag, StringComparer.OrdinalIgnoreCase);
 
     public static bool CanCounterGuardInterceptStrike(CombatantSkill skill, int targetCount) =>
@@ -234,9 +264,15 @@ public sealed partial class TacticalCombat
 
     /// <summary>Area eligibility is authored, not inferred from the number of survivors on a rank.</summary>
     public static bool IsCounterGuardInterceptable(CombatantSkill skill) =>
-        string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(skill.TargetingType, "SingleEnemy", StringComparison.Ordinal)
+        (IsCounterGuardPhysical(skill) || string.Equals(skill.Category, "Magic", StringComparison.OrdinalIgnoreCase))
+        && skill.TargetingType is "SingleEnemy" or "AllyOrEnemy"
         && (skill.TacticalAreaShape == TacticalAreaShape.Single || CanCounterGuardSplitSweep(skill));
+
+    private static bool IsCounterGuardPhysical(CombatantSkill skill) =>
+        string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsCounterGuardPhysicalMelee(CombatantSkill skill) =>
+        IsCounterGuardPhysical(skill) && IsCounterGuardMelee(skill);
 
     /// <summary>Use the authored attack mode or range, never the combatants' actual ranks.</summary>
     public static bool IsCounterGuardMelee(CombatantSkill skill) =>
@@ -249,26 +285,15 @@ public sealed partial class TacticalCombat
         if (Status != CombatStatus.Active || CounterGuardProtectorId is not { } protectorId
             || !_enemies.Contains(actor) || actor.IsDefeated
             || !_allies.Contains(intendedTarget) || intendedTarget.IsDefeated
-            || CounterGuardProtectedId is { } selected && selected != intendedTarget.Id.Value
             || protectorId == intendedTarget.Id.Value || !IsCounterGuardInterceptable(skill)
             || CounterGuardPorteur is not { IsDefeated: false } protector || protector.Id.Value != protectorId)
             return null;
 
-        var focused = CounterGuardProtectedId.HasValue;
         ClearCounterGuard();
-        int? expiryRound = null;
-        if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
-        {
-            expiryRound = RoundNumber + 1;
-            var targetId = intendedTarget.Id.Value;
-            var firstEligibleTick = CurrentTick + 1;
-            if (_counterGuardDelayedWindows.FirstOrDefault(window => window.ProtectedId == targetId) is { } existing)
-                firstEligibleTick = Math.Min(existing.FirstEligibleTick, firstEligibleTick);
-            _counterGuardDelayedWindows.RemoveAll(window => window.ProtectedId == targetId);
-            _counterGuardDelayedWindows.Add(new(targetId, expiryRound.Value, firstEligibleTick));
-        }
+        _counterGuardInterceptionPending = true;
         var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
             ? ChangeFormationRank(protector, RankOf(intendedTarget)) : null;
-        return new(protector, focused, position, expiryRound, DamageCancelled: HasFrenzy(protector));
+        return new(protector, CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation), position,
+            DamageCancelled: IsCounterGuardPhysical(skill) && HasFrenzy(protector));
     }
 }

@@ -4,7 +4,7 @@ import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEn
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import { battleStatusTooltipOwner } from './battleStatusTooltipOwner';
 import ProtectionBadge from './ProtectionBadge.vue';
-import { collectiveGuardEffectKey, delayedRiposteDescription, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, frenzyEffectKey, secondOpeningDescription, gardeDuration, rankWideBondSkillKey, remainingEffectTurns } from './porteurTalentEffects';
 import EnemyBattleDossier from './EnemyBattleDossier.vue';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import BattleVerdict from './BattleVerdict.vue';
@@ -941,18 +941,13 @@ onBeforeUnmount(() => {
             :title="`Le prochain coup physique sera redirigé vers ${fighter.guardianProtectedBy.name}.`">
             <span aria-hidden="true">◇</span> Protégé par la Gardienne
           </span>
-          <span v-if="live.activeCounterGuard?.value === fighter.id && fighter.hp" class="ally-ward"
-            :title="live.activeCounterGuardTarget?.value
-              ? 'Le Porteur protège l’allié désigné d’un coup physique admissible jusqu’à son prochain tour.'
-              : 'Le Porteur interceptera un coup physique admissible destiné à un autre allié.'">
-            ◈ Contre-garde prête
-          </span>
-          <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.guardDesignatedBy"
-            class="designated-protection-label" label="Garde désignée" :edge="tooltipSide(fighter.id)"
-            detail="Le Porteur intercepte le prochain coup physique admissible contre cet allié : −5 % de dégâts sur le coup intercepté et +5 % aux dégâts de sa riposte immédiate." />
-          <ProtectionBadge v-if="fighter.side === 'ally' && fighter.hp && fighter.delayedRiposteRound !== undefined"
-            class="delayed-riposte-label" label="Riposte différée" :edge="tooltipSide(fighter.id)"
-            :detail="delayedRiposteDescription" />
+          <ProtectionBadge v-if="fighter.hp && fighter.counterGuardPrimed"
+            class="counter-guard-ready-label" label="Contre-garde prête" :edge="tooltipSide(fighter.id)"
+            :detail="[counterGuardDescription, fighter.counterGuardFirm && firmGuardDescription,
+              fighter.otherEffects?.some(effect => effect.key === frenzyEffectKey) && frenzyCounterGuardDescription].filter(Boolean).join(' ')" />
+          <ProtectionBadge v-if="fighter.hp && fighter.secondOpeningReady"
+            class="second-opening-label" label="Seconde ouverture" :edge="tooltipSide(fighter.id)"
+            :detail="secondOpeningDescription" />
           <BattleConditionStrip v-if="fighter.hp && frameConditions[fighter.id]?.length"
             :effects="frameConditions[fighter.id]!" :side="tooltipSide(fighter.id)" />
           </template>

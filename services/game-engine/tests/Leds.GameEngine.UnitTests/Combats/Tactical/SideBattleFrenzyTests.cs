@@ -21,8 +21,8 @@ public sealed partial class SideBattleTests
         var resolver = new CombatSkillEffectResolver();
 
         fight.ApplyFrenzy(porteur);
-        fight.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
-        baseline.ArmCounterGuard(normalPorteur.Id.Value, normalMina.Id.Value);
+        fight.ArmCounterGuard(porteur.Id.Value);
+        baseline.ArmCounterGuard(normalPorteur.Id.Value);
         fight.AdvanceToNextCombatant();
         baseline.AdvanceToNextCombatant();
         var normal = resolver.Resolve(baseline, baseline.Enemies.Single(), skill, [normalMina]);
@@ -50,6 +50,22 @@ public sealed partial class SideBattleTests
             now.Impacts.Single().VitalityDelta.Should().BeCloseTo((int)Math.Round(baselineDamage * 2.5), 2);
         }
         (enemy.MaxVitality - enemy.CurrentVitality).Should().Be(doubled.Sum(evt => evt.Impacts.Sum(impact => impact.VitalityDelta)));
+    }
+
+    [Fact]
+    public void FrenzyRedirectsMagicWithoutCancellingItOrGeneratingRiposte()
+    {
+        var (fight, porteur, mina, enemy, _) = MakeFrenzyTrial(melee: true);
+        var magic = CombatantSkill.Create("skill.test.frenzy-magic", "Sort", "Damage", "SingleEnemy", "Damage",
+            0, 0, 25, category: "Magic", emotionalRegister: "Neutral");
+        fight.ApplyFrenzy(porteur);
+        fight.ArmCounterGuard(porteur.Id.Value);
+        fight.AdvanceToNextCombatant();
+        var outcome = new CombatSkillEffectResolver().Resolve(fight, enemy, magic, [mina]);
+        outcome.AllyRedirects.Should().ContainSingle().Which.IsDamageCancelled.Should().BeFalse();
+        porteur.CurrentVitality.Should().BeLessThan(porteur.MaxVitality);
+        mina.CurrentVitality.Should().Be(mina.MaxVitality);
+        outcome.FollowUpEvents.Should().BeNull();
     }
 
     [Fact]

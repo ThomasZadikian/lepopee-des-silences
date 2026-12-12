@@ -20,7 +20,7 @@ internal sealed record CombatStatusPresentation(
         {
             TacticalCombat.FrenzyKey => new(
                 [Percent("Dégâts infligés par les techniques", effect.Magnitude), Percent("Dégâts subis", 12.5m)],
-                "Contre-garde annule le coup intercepté et double sa riposte immédiate. L’Attaque de base n’est pas renforcée.",
+                "Contre-garde annule le coup physique intercepté et double sa riposte immédiate. Un sort intercepté est encaissé. L’Attaque de base n’est pas renforcée.",
                 "Mixed"),
             Combatant.LastBastionStatusKey => new(
                 [Percent("PV maximum", Combatant.LastBastionDefensePercent),
@@ -31,6 +31,9 @@ internal sealed record CombatStatusPresentation(
             TacticalCombat.FlurryEffectKey => new(
                 [Percent("Vitesse de base", value), Percent("Dégâts infligés par les techniques", value)],
                 "L’Attaque de base n’est pas renforcée.", buff),
+            TacticalCombat.CounterGuardResolveEffectKey => new(
+                [Percent("Dégâts du prochain impact direct réussi", value)],
+                "Consommé sur le premier impact qui inflige des dégâts, même absorbés par la garde. Attaque de base et ripostes incluses.", buff),
             TacticalCombat.CounterGuardElanEffectKey => new(
                 [Percent("Vitesse de base", value), Percent("Dégâts subis", -5)], Polarity: buff),
             TacticalCombat.CollectiveRearProtectionKey => regular with

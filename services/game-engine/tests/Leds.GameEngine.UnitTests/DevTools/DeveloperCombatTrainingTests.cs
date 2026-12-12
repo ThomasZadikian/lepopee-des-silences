@@ -106,7 +106,7 @@ public sealed class DeveloperCombatTrainingTests
     [Theory]
     [InlineData("melee", 3, true, true, "visual:sword")]
     [InlineData("ranged", 1, true, false, "visual:bow")]
-    [InlineData("magic", 1, false, false, "visual:staff")]
+    [InlineData("magic", 1, true, false, "visual:staff")]
     [InlineData("area", 1, false, false, "visual:sword")]
     public void StartsBareOwnedPorteurInAPlayableIsolatedFixture(
         string scenario, int enemyCount, bool intercepts, bool ripostes, string visualTag)

@@ -151,9 +151,11 @@ Le rendu est procédural. Les éléments d’exploration et les rangs réels ne
 se déplacent pas avec les silhouettes.
 
 Une Contre-garde présente d’abord la cible choisie par l’ennemi, puis déplace
-visuellement le Porteur sur la trajectoire avant l’impact. Le Porteur reçoit
-le seul retour de dégâts ou de garde, et l’allié initial conserve ses PV.
+visuellement le Porteur sur la trajectoire avant l’impact. Le Porteur encaisse
+l’impact à la place de l’allié initial, sauf si Frénésie annule ce coup physique.
 Si le moteur émet une riposte, elle enchaîne depuis la position d’interception
-avant le retour du Porteur à sa place. Sans animations, les déplacements sont
-supprimés mais les impacts et le texte du journal restent distincts.
+avant le retour du Porteur à sa place. La riposte de Seconde ouverture, elle,
+ne détourne pas le nouveau coup : le journal montre d’abord l’allié touché,
+puis la réaction du Porteur. Sans animations, les déplacements sont supprimés
+mais les impacts et le texte du journal restent distincts.
 Voir la [règle précise de Contre-garde](060-porteur-et-talents.md#contre-garde).

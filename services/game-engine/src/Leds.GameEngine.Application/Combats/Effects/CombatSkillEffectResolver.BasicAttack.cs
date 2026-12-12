@@ -30,7 +30,7 @@ public sealed partial class CombatSkillEffectResolver
 
     private static decimal BasicAttackProtectionMultiplier(TacticalCombat battle, Combatant actor, Combatant target,
         CombatantSkill skill, bool focused, bool sharing, bool bossRedirect)
-        => (focused ? .95m : 1m)
+        => (focused ? .90m : 1m)
             * (sharing ? 1m : BasicIncomingProtection(battle, target))
             * (SideBattleTargeting.IsLeapingStrike(battle, actor, skill, target) ? .75m : 1m)
             * (bossRedirect ? 1.5m : 1m)
@@ -44,7 +44,8 @@ public sealed partial class CombatSkillEffectResolver
             BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
             * combat.ButlerDamageMultiplier(actor, target)
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)
-            * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target));
+            * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target)
+            * combat.CounterGuardResolveMultiplier(actor));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

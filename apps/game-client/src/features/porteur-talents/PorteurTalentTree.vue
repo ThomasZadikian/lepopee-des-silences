@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId } from 'vue';
 import EmotionalTypeBadge from '../combat/components/EmotionalTypeBadge.vue';
 import type { DeveloperTrainingScenario } from '../runs/types/runTypes';
-import { counterGuardDescription, delayedRiposteDescription, frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
+import { counterGuardDescription, firmGuardDescription, secondOpeningDescription, frenzySkillKey, lastBastionSkillKey, porteurAdvancedSkillDetails, rafaleSkillKey, rankWideBondSkillKey } from '../side-battle/porteurTalentEffects';
 
 type TalentPreset = Extract<DeveloperTrainingScenario, `talent-${string}`>;
 const model = defineModel<TalentPreset | null>({ required: true });
@@ -12,9 +12,9 @@ const firstRow = [
   { id: 'talent-interposition', name: 'Interposition', tone: 'amber', register: 'effroi', hint: 'Rejoindre le rang',
     path: 'M6 17 12 7l6 10M12 7v14M8 11l4-4 4 4',
     detail: 'À l’interception, le Porteur prend le rang initial de l’allié protégé.' },
-  { id: 'talent-designation', name: 'Garde désignée', tone: 'mint', register: 'rupture', hint: 'Protéger l’allié choisi',
+  { id: 'talent-designation', name: 'Garde ferme', tone: 'mint', register: 'rupture', hint: '−10 % sur le coup intercepté',
     path: 'M12 3 19 6v5c0 5-7 9-7 9s-7-4-7-9V6l7-3ZM12 8v7m-3-3.5h6',
-    detail: 'Contre-garde ne protège que l’allié vivant choisi. Le Porteur subit −5 % de dégâts sur le coup intercepté et inflige +5 % sur sa riposte.' },
+    detail: firmGuardDescription },
   { id: 'talent-repli', name: 'Repli couvert', tone: 'violet', register: 'deni', hint: 'Faire reculer l’allié',
     path: 'M6 5l6 5 6-5M6 10l6 5 6-5M6 15l6 5 6-5',
     detail: 'Après l’interception, l’allié protégé recule d’un rang sans dépenser d’action, sauf s’il est déjà à l’Arrière.' },
@@ -24,9 +24,9 @@ const secondRow = [
   { id: 'talent-elan', name: 'Déplacement défensif', tone: 'amber', hint: '+10 % vitesse · −5 % dégâts subis',
     prerequisite: 'talent-interposition', path: 'm2 14 6-7m0 7 6-7m-1 0h8v8m0-8-9 10',
     detail: 'Après tout changement de rang : +10 % de vitesse de base et −5 % de dégâts subis jusqu’à la fin du prochain tour du Porteur. La durée se renouvelle sans cumul.' },
-  { id: 'talent-riposte-differee', name: 'Riposte différée', tone: 'mint', hint: 'Riposte à 50 % dès le prochain tour',
+  { id: 'talent-riposte-differee', name: 'Seconde ouverture', tone: 'mint', hint: 'Riposte à 50 % avant son prochain tour',
     prerequisite: 'talent-designation', path: 'M5 10a7 7 0 1 1 1 7M5 5v5h5m2-3v5l3 2',
-    detail: delayedRiposteDescription },
+    detail: secondOpeningDescription },
   { id: 'talent-protection-arriere', name: 'Protection arrière', tone: 'violet', hint: '−10 % dégâts subis derrière le Porteur',
     prerequisite: 'talent-repli', path: 'M12 3l7 3v5c0 5-7 9-7 9s-7-4-7-9V6l7-3Zm-3 8h6m-5 3h4',
     detail: 'Les alliés vivants situés derrière le Porteur subissent −10 % de dégâts tant qu’il est vivant.' },
@@ -37,7 +37,7 @@ const thirdRow = [
     detail: 'Depuis le Milieu ou l’Arrière, l’attaque de base peut toucher un ennemi hors de portée à 75 % des dégâts normaux. Le Porteur reprend son rang et subit +10 % de dégâts physiques directs et périodiques jusqu’à la fin de son prochain tour.' },
   { id: 'talent-double-riposte', name: 'Double riposte', tone: 'mint', hint: 'Un coup de plus à 25 %',
     prerequisite: 'talent-riposte-differee', path: 'M4 13l7-7m-2 0h2v3M10 19l9-9m-3 0h3v3',
-    detail: 'Après une riposte immédiate ou différée, frappe la même cible à 25 % des dégâts d’une riposte normale si elle est encore en vie. Ce coup ne déclenche pas d’autre riposte.' },
+    detail: 'Après une riposte immédiate ou de Seconde ouverture, frappe la même cible à 25 % des dégâts d’une riposte normale si elle est encore en vie. Ce coup ne déclenche pas d’autre riposte.' },
   { id: 'talent-partage', name: 'Partage des dégâts', tone: 'violet', hint: '75 % allié · 15 % Porteur · 10 % annulés',
     prerequisite: 'talent-protection-arriere', path: 'M12 3v6m0 0-7 6m7-6 7 6M5 15v5m14-5v5M3 18l2 2 2-2m10 0 2 2 2-2',
     detail: 'Dégâts physiques directs sur un allié sous Protection arrière : 75 % pour l’allié, 15 % pour le Porteur, 10 % annulés. Cette répartition remplace la réduction habituelle pour ce coup.' },
@@ -48,7 +48,7 @@ const fourthRow = [
     detail: 'Tant qu’il est Exposé après Bond, le Porteur gagne +10 points d’évasion. Le malus d’Exposé reste actif.' },
   { id: 'talent-garde-collective', name: 'Garde collective', tone: 'mint', hint: 'Protection arrière pour tout le groupe',
     prerequisite: 'talent-double-riposte', path: 'M12 3 17 6v5c0 3-5 5-5 5s-5-2-5-5V6l5-3ZM2 9v5c0 2 2 4 5 5m15-10v5c0 2-2 4-5 5m-8-8 2 2 4-4',
-    detail: 'Quand Riposte différée se déclenche, tous les alliés vivants, Porteur compris, subissent −10 % de dégâts pendant leurs 2 prochaines activations. Pas de cumul avec Protection arrière liée au rang.' },
+    detail: 'Quand Seconde ouverture se déclenche, tous les alliés vivants, Porteur compris, subissent −10 % de dégâts pendant leurs 2 prochaines activations. Pas de cumul avec Protection arrière liée au rang.' },
   { id: 'talent-garde-solidaire', name: 'Garde solidaire', tone: 'violet', hint: '−25 % de dégâts au Porteur',
     prerequisite: 'talent-partage', path: 'M12 3 20 7v5c0 4-8 9-8 9s-8-5-8-9V7l8-4ZM8 10h8m-4-4v12m-5-3 5 3 5-3',
     detail: 'Si au moins 2 autres alliés ont Protection arrière, un coup encaissé ou absorbé par la garde du Porteur lui donne −25 % de dégâts subis pour ses 2 prochaines activations. Le coup déclencheur n’est pas réduit. La durée se renouvelle sans cumul.' },
@@ -66,7 +66,7 @@ const fifthRow = [
 ] as const;
 const capstone = {
   id: 'talent-frenesie', name: 'Frénésie',
-  hint: 'Contre-garde annule le coup · Riposte immédiate doublée',
+  hint: 'Coup physique annulé · Riposte immédiate doublée',
   path: 'M12 2c1 5 6 7 6 12 0 4-2 7-6 7s-7-2-7-6c0-3 2-5 4-7 0 3 1 4 2 4 3-2 3-6 1-10Z',
   detail: porteurAdvancedSkillDetails[frenzySkillKey],
 } as const;

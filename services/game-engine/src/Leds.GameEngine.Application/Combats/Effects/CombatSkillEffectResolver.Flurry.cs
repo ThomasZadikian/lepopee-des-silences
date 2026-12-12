@@ -67,6 +67,7 @@ public sealed partial class CombatSkillEffectResolver
         var multiplier = TacticalCombat.FlurryDamageFraction * combat.CounterGuardDamageMultiplier(target)
             * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowLeapingStrike: false)
             * TacticalCombat.FlurryOutgoingDamageMultiplier(actor) * FrenzyOutgoingDamageMultiplier(combat, actor);
+        var elan = combat.CounterGuardResolveMultiplier(actor);
         for (var hit = 0; hit < TacticalCombat.FlurryHitCount && health > 0; hit++)
         {
             var situational = ApplyLowVitalityAmplification(combat, target, outcome, predictedVitality: health);
@@ -77,6 +78,11 @@ public sealed partial class CombatSkillEffectResolver
                 continue;
             }
 
+            if (amount > 0 && outcome.Effectiveness != DamageEffectiveness.Immune)
+            {
+                amount = ScaleDamage(situational.FinalAmount, multiplier * elan);
+                elan = 1m;
+            }
             var absorbed = Math.Min(guard, amount);
             guard -= absorbed;
             health = Math.Max(0, health - (amount - absorbed));

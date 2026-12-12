@@ -28,6 +28,34 @@ public sealed class ChangeRunTalentsTests
     }
 
     [Fact]
+    public async Task PorteurTalentProjectionKeepsExistingKeysAndPublishesUpdatedGuardRules()
+    {
+        var (run, hero, _, _) = FreshParty();
+        var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
+        string[] selectedKeys = ["porteur.rupture.1", "porteur.rupture.2"];
+
+        var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selectedKeys, run.PlayerId), default);
+
+        var member = response.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        member.TalentKeys.Should().Equal(selectedKeys);
+        member.TalentTree.Should().NotBeNull();
+        var tree = member.TalentTree!;
+        tree.Innate.Key.Should().Be(TacticalCombat.CounterGuardSkillKey);
+        tree.Innate.Description.Should().Contain("physique ou magique").And.Contain("Élan de garde");
+        tree.Branches.Select(branch => branch.Name).Should().Equal("Effroi", "Rupture", "Déni");
+        var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
+        rupture[0].Key.Should().Be(selectedKeys[0]);
+        rupture[0].Name.Should().Be("Garde ferme");
+        rupture[0].Description.Should().Contain("10 % de dégâts en moins");
+        rupture[1].Key.Should().Be(selectedKeys[1]);
+        rupture[1].Name.Should().Be("Seconde ouverture");
+        rupture[1].Description.Should().Contain("sans détourner");
+        rupture[3].Description.Should().Contain("Seconde ouverture");
+        tree.Capstone!.Key.Should().Be("porteur.final");
+        tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
+    }
+
+    [Fact]
     public async Task SelectionChangesOnlyTheRunAndSurvivesPersistence()
     {
         var (run, hero, mina, mane) = FreshParty();

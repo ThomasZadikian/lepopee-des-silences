@@ -25,7 +25,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
     internal const string DelayedRiposteKey = "skill.porteur.counter-guard.delayed-riposte";
     private static readonly CombatantSkill DelayedRiposte = CombatantSkill.Create(
-        DelayedRiposteKey, "Riposte différée", "Damage", "SingleEnemy", "Damage",
+        DelayedRiposteKey, "Seconde ouverture", "Damage", "SingleEnemy", "Damage",
         manaCost: 0, chargeCost: 0, basePower: 10, category: "Physical", emotionalRegister: "Neutral");
 
     private static readonly CombatantSkill SecondRiposte = CombatantSkill.Create(
@@ -68,17 +68,16 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         var logEntries = new List<CombatLogEntryDto>();
         var watcherEvents = new List<TacticalCombatEventDto>();
-        var possibleRiposte = combat is TacticalCombat guarded && (ResolveEffectType(skill) == "Damage" || skill.Key is TacticalCombat.ButlerFearBow or TacticalCombat.ButlerTea)
-            && ((guarded.CounterGuardProtectorId.HasValue && actor.Side == CombatantSide.Enemy
-                && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count) && TacticalCombat.IsCounterGuardMelee(skill))
-                || guarded.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte))
+        var possibleRiposte = combat is TacticalCombat guarded && actor.Side == CombatantSide.Enemy
+            && (ResolveEffectType(skill) == "Damage" || skill.Key == TacticalCombat.ButlerTea)
+            && ((guarded.CounterGuardProtectorId.HasValue && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count))
+                || (guarded.CounterGuardDelayedWindows.Count > 0 && TacticalCombat.IsCounterGuardPhysicalMelee(skill)))
             ? guarded : null;
-        var observed = possibleRiposte is null ? null : possibleRiposte.Allies.Concat(possibleRiposte.Enemies).ToArray();
+        var observed = possibleRiposte is null ? null : Observed(possibleRiposte);
         var beforeCast = observed is null
             ? null : TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: possibleRiposte);
-        TacticalCombat.CounterGuardReaction? riposte = null;
-        List<(Guid ProtectedId, Combatant Enemy)>? delayed = possibleRiposte?.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DelayedRiposte) == true
-            ? [] : null;
+        TacticalCombat.CounterGuardReaction? interception = null;
+        List<Guid>? secondOpeningCandidates = possibleRiposte?.CounterGuardDelayedWindows.Count > 0 ? [] : null;
 
         // Players pay mana/charge to cast (enemies cast freely); affordability was
         // already validated for player-side actors.
@@ -113,7 +112,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 ResolveButlerBow(butlerBattle, actor, skill, logEntries);
                 if (skill.Key == TacticalCombat.ButlerFearBow)
                     ResolveDamage(butlerBattle, actor, skill, butlerBattle.Allies.Where(unit => !unit.IsDefeated).ToArray(),
-                        logEntries, allyRedirects, allowCounterGuard: false, out _, delayedReactions: delayed, talentEvents: watcherEvents);
+                        logEntries, allyRedirects, allowCounterGuard: false, out _, talentEvents: watcherEvents);
                 break;
             case "ButlerCall" when combat is TacticalCombat summonBattle:
                 ResolveButlerCall(summonBattle, actor, skill, logEntries, watcherEvents);
@@ -125,7 +124,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 else
                 {
                     var hits = ResolveDamage(teaBattle, actor, skill, targets, logEntries, allyRedirects,
-                        allowCounterGuard: false, out _, delayedReactions: delayed, talentEvents: watcherEvents);
+                        allowCounterGuard: true, out interception, secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
                     if (hits.Contains(guest.Id.Value)) teaBattle.ApplyButlerTeaExposure(guest, actor);
                 }
                 break;
@@ -141,7 +140,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 break;
             case "Damage":
                 hitTargetIds = ResolveDamage(combat, actor, skill, targets, logEntries,
-                    allyRedirects, allowCounterGuard: true, out riposte, delayedReactions: delayed, talentEvents: watcherEvents);
+                    allyRedirects, allowCounterGuard: true, out interception, secondOpeningCandidates: secondOpeningCandidates, talentEvents: watcherEvents);
                 if (combat is TacticalCombat plateauDamage)
                     FinishPlateauDamage(plateauDamage, actor, skill, hitTargetIds, watcherEvents, logEntries);
                 attackLanded = hitTargetIds.Count > 0;
@@ -228,24 +227,37 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         List<TacticalCombatEventDto> followUp = watcherEvents;
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
         {
-            if (riposte is { Protector: { CanPerformRiposte: true } porteur } && !actor.IsDefeated)
+            if (interception is { } guard)
             {
-                primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
-                var reaction = ResolveRipostes(tactical, porteur, actor, CounterGuardRiposte, "CounterGuardRiposte",
-                    (riposte.Focused ? 1.05m : 1m) * (riposte.DamageCancelled ? 2m : 1m),
-                    doubleImmediateFollowUp: riposte.DamageCancelled);
-                followUp.AddRange(reaction.Events);
-                logEntries.AddRange(reaction.Log);
-            }
-            if (delayed is { Count: > 0 })
-            {
-                foreach (var (protectedId, enemy) in delayed)
+                var countered = TacticalCombat.IsCounterGuardPhysicalMelee(skill)
+                    && guard.Protector.CanPerformRiposte && !actor.IsDefeated;
+                var opening = tactical.CompleteCounterGuardInterception(countered);
+                if (opening.HasValue)
                 {
-                    if (enemy.IsDefeated || tactical.CounterGuardPorteur is not { IsDefeated: false }) continue;
-                    primaryImpacts ??= TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
-                    if (ResolveDelayedRiposte(tactical, enemy, protectedId) is not { } reaction) continue;
+                    var redirectIndex = allyRedirects.FindIndex(redirect => redirect.Kind == "CounterGuard");
+                    if (redirectIndex >= 0)
+                        allyRedirects[redirectIndex] = allyRedirects[redirectIndex] with { DelayedRiposteTriggerRound = opening };
+                }
+                if (countered)
+                {
+                    primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
+                    var reaction = ResolveRipostes(tactical, guard.Protector, actor, CounterGuardRiposte, "CounterGuardRiposte",
+                        guard.DamageCancelled ? 2m : 1m, doubleImmediateFollowUp: guard.DamageCancelled);
                     followUp.AddRange(reaction.Events);
                     logEntries.AddRange(reaction.Log);
+                }
+            }
+            if (secondOpeningCandidates is not null)
+            {
+                foreach (var allyId in secondOpeningCandidates)
+                {
+                    if (tactical.TryConsumeDelayedCounterGuard(allyId, [actor.Id.Value]) is not { } attacker)
+                        continue;
+                    primaryImpacts ??= TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
+                    if (ResolveDelayedRiposte(tactical, attacker, allyId) is not { } reaction) continue;
+                    followUp.AddRange(reaction.Events);
+                    logEntries.AddRange(reaction.Log);
+                    break;
                 }
             }
         }
@@ -718,7 +730,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         bool allowCounterGuard,
         out TacticalCombat.CounterGuardReaction? riposte,
         decimal damageMultiplier = 1m,
-        List<(Guid ProtectedId, Combatant Enemy)>? delayedReactions = null,
+        List<Guid>? secondOpeningCandidates = null,
         int strikeIndex = 0,
         List<TacticalCombatEventDto>? talentEvents = null)
     {
@@ -794,7 +806,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 counterGuardRedirectIndex = allyRedirects.Count;
                 allyRedirects.Add(new AllyRedirectDto(target.Id.Value, porteur.Id.Value, "CounterGuard",
                     reaction.Position is { } position ? [TacticalRankChangeDto.FromDomain(position)] : null,
-                    DelayedRiposteTriggerRound: reaction.DelayedRiposteTriggerRound,
                     IsDamageCancelled: reaction.DamageCancelled));
                 logEntries.Add(CreateLog("CounterGuardIntercepted",
                     reaction.DamageCancelled
@@ -803,7 +814,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     porteur, skill, [target, porteur]));
                 target = porteur;
                 damageCancelled = reaction.DamageCancelled;
-                if (TacticalCombat.IsCounterGuardMelee(skill)) riposte = reaction;
+                riposte = reaction;
             }
 
             if (combat is TacticalCombat bossShield && actor.Side == CombatantSide.Player
@@ -871,7 +882,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
             var multiplier = basicAttack && battle is not null
                 ? BasicAttackProtectionMultiplier(battle, actor, target, skill, focused, sharingProtector is not null, bossRedirect)
-                : (focused ? .95m : damageMultiplier)
+                : (focused ? .90m : damageMultiplier)
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
@@ -885,12 +896,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ? 1.05m : 1m)
                 * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
-            var incoming = ScaleDamage(outcome.FinalAmount, multiplier
+            var situationalMultiplier = multiplier
                 * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
                 * (target == miniatureOwner ? .75m : 1m)
-                * (battle?.ButlerDamageMultiplier(actor, target) ?? 1m));
+                * (battle?.ButlerDamageMultiplier(actor, target) ?? 1m);
+            var incoming = ScaleDamage(outcome.FinalAmount, situationalMultiplier);
             if (goldShielded && incoming > 0 && battle is not null)
             {
                 MinaCombatKit.Consume(target, MinaCombatKit.GoldGuard);
@@ -901,6 +913,15 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 continue;
             }
 
+            var reflects = battle is not null && CanReflectFirstMeleeHit(battle, actor, target)
+                && !battle.HasConsumedEquipmentTrigger(target.Id.Value, FirstMeleeReflectionTrigger);
+            var elan = battle?.CounterGuardResolveMultiplier(actor) ?? 1m;
+            // Spend only on the first direct impact actually applied, including damage absorbed by guard.
+            // Immunity, invulnerability and reflection leave the charges for the next eligible impact.
+            var spendElan = elan > 1m && incoming > 0 && !reflects
+                && outcome.Effectiveness != DamageEffectiveness.Immune && actor.Side != target.Side;
+            if (spendElan)
+                incoming = ScaleDamage(outcome.FinalAmount, situationalMultiplier * elan);
             var targetAmount = sharingProtector is null ? incoming : ScaleDamage(incoming, .75m);
             outcome = outcome with { FinalAmount = targetAmount };
 
@@ -953,7 +974,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     var hpLost = previousHp - actor.CurrentVitality;
                     var guardLost = previousGuard - actor.Guard;
                     steadfastTriggered |= canBrace && (hpLost > 0 || guardLost > 0);
-                    CollectDelayedReaction(actor, target, hpLost, guardLost);
                 }
 
                 logEntries.Add(CreateLog(
@@ -964,6 +984,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     [actor]));
                 continue;
             }
+
+            if (spendElan) battle!.ConsumeCounterGuardResolve(actor);
 
             var share = sharingProtector is null ? 0
                 : Math.Min(ScaleDamage(incoming, .15m), incoming - targetAmount);
@@ -1009,7 +1031,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
                 logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
             steadfastTriggered |= targetCanBrace && (vitalityDamage > 0 || absorbed > 0);
-            CollectDelayedReaction(target, actor, vitalityDamage, absorbed);
+            if (secondOpeningCandidates is not null && TacticalCombat.IsCounterGuardPhysicalMelee(skill)
+                && (vitalityDamage > 0 || absorbed > 0))
+                secondOpeningCandidates.Add(target.Id.Value);
             if (battle is not null)
             {
                 WatcherObserveDamage(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
@@ -1116,13 +1140,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
         return hitTargetIds;
 
-        void CollectDelayedReaction(Combatant victim, Combatant source, int vitalityLost, int guardAbsorbed)
-        {
-            if ((vitalityLost > 0 || guardAbsorbed > 0) && delayedReactions is not null
-                && combat is TacticalCombat formationCombat
-                && formationCombat.TryConsumeDelayedCounterGuard(victim.Id.Value, [source.Id.Value]) is { } enemy)
-                delayedReactions.Add((victim.Id.Value, enemy));
-        }
     }
 
     private static int ScaleDamage(int amount, decimal multiplier) => multiplier == 1m || amount <= 0
@@ -1268,7 +1285,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     }
 
     internal static TacticalTargetPreviewDto? PreviewTarget(
-        TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
+        TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target, bool includeResolve = true)
     {
         // Only instant HP effects. Statuses, secondary procs and random outcomes are not forecast.
         skill = ManeTalents.PreviewSkill(actor, skill, target);
@@ -1299,6 +1316,17 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (combat.IsPorteurFlurry(actor, skill))
             return PreviewPorteurFlurry(combat, actor, skill, target);
 
+        var elan = includeResolve ? combat.CounterGuardResolveMultiplier(actor) : 1m;
+        if (elan > 1m && skill.TacticalAreaShape != TacticalAreaShape.Single)
+        {
+            // Forecast a landed hit. Any earlier recipient that takes damage or loses
+            // guard would use the charge first. Misses can change that at execution.
+            var recipients = SideBattleTargeting.ResolveTargets(combat, actor, skill, target.Id.Value);
+            if (recipients.TakeWhile(unit => unit != target).Any(unit => unit.Side != actor.Side
+                && PreviewTarget(combat, actor, skill, unit, includeResolve: false) is { } preview
+                && (preview.Amount > 0 || preview.GuardAbsorbed > 0)))
+                elan = 1m;
+        }
         var attackType = ResolveSkillAttackType(PreviewTypeProfile, combat, actor, skill);
         var defender = PreviewTypeProfile.Resolve(target, combat.EmotionalAffinityMatrix);
         // Normal landed hit at the middle of the variation band. No hit/crit/variation
@@ -1321,7 +1349,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
-            * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill));
+            * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
+            * elan);
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)
             amount = 0;
         if (sharing)

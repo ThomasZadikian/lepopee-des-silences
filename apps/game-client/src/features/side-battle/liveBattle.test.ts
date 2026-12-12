@@ -292,50 +292,72 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(protectedIds(expire)).toEqual(['ally3']);
   });
 
-  it('reads protection markers on resume separately and changes them at the corresponding impact', () => {
+  it('projects Seconde ouverture onto the Porteur on interception or resume, and clears it when a different ally triggers it', () => {
     const before = state();
-    before.allies = [unit('ally1', 'Player', 'front', 0), unit('ally2', 'Player', 'back', 1)];
-    before.counterGuard = { porteurId: 'ally1', active: true, available: false, protectedId: 'ally2', delayedRiposte: true };
-    const after = { ...before, counterGuard: { ...before.counterGuard, active: false, protectedId: null,
-      delayedRiposteTargets: [{ protectedId: 'ally2', triggerRound: 2 }] } };
+    before.allies = [unit('ally1', 'Player', 'front', 0), unit('ally2', 'Player', 'back', 1), unit('ally3', 'Player', 'middle', 2)];
+    before.counterGuard = { porteurId: 'ally1', active: true, available: false, firmGuard: true, delayedRiposte: true };
+    const after = { ...before, counterGuard: { ...before.counterGuard, active: false,
+      delayedRiposteTargets: [{ protectedId: 'ally1', triggerRound: 2 }] } };
     const guarded = openingSnapshot({ before, after, events: [] });
-    const ally = (frame: typeof guarded) => frame.fighters.find(fighter => fighter.id === 'ally2');
-    expect(ally(guarded)).toMatchObject({ guardDesignatedBy: 'ally1', delayedRiposteRound: undefined });
+    const ally = (frame: typeof guarded, id = 'ally1') => frame.fighters.find(fighter => fighter.id === id);
+    expect(ally(guarded)).toMatchObject({ counterGuardPrimed: true, secondOpeningReady: undefined });
     const hit = event({ targetId: 'ally2', allyRedirects: [{
       protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard', delayedRiposteTriggerRound: 2,
     }] });
     const delayed = settleEvent(guarded, hit, after);
-    expect(ally(delayed)).toMatchObject({ guardDesignatedBy: undefined, delayedRiposteRound: 2 });
-    expect(ally(openingSnapshot({ before: after, after, events: [] }))?.delayedRiposteRound).toBe(2);
+    expect(ally(delayed)).toMatchObject({ counterGuardPrimed: undefined, secondOpeningReady: true });
+    expect(ally(delayed, 'ally2')?.secondOpeningReady).toBeUndefined();
+    expect(ally(openingSnapshot({ before: after, after, events: [] }))?.secondOpeningReady).toBe(true);
     const spent = settleEvent(delayed, event({ actorId: 'ally1', targetId: 'e1', skillKey: 'skill.porteur.counter-guard.delayed-riposte',
-      delayedRiposteProtectedId: 'ally2' }), { ...after, counterGuard: { ...after.counterGuard, delayedRiposteTargets: [] } });
-    expect(ally(spent)?.delayedRiposteRound).toBeUndefined();
+      delayedRiposteProtectedId: 'ally3' }), { ...after, counterGuard: { ...after.counterGuard, delayedRiposteTargets: [] } });
+    expect(ally(spent)?.secondOpeningReady).toBeUndefined();
   });
 
-  it('shows the designated marker after Contre-garde finishes, never before or after interception', async () => {
+  it('clears Seconde ouverture on expiry and keeps its awarded Élan on the Porteur', () => {
+    const before = state();
+    before.counterGuard = { porteurId: 'ally1', active: false, available: false, delayedRiposte: true,
+      delayedRiposteTargets: [{ protectedId: 'ally1', triggerRound: 2 }] };
+    const resolve: CombatantStatusEffectDto = {
+      key: 'porteur.counter-guard.resolve', displayName: 'Élan de garde', stat: 'IncreaseDirectDamage', kind: 'StatModifier',
+      magnitude: 10, stacks: 1, ticksRemaining: null, isPermanent: true, perTickAmount: 0,
+      isMagnitudePercentOfBaseStat: false, modifiers: [{ label: 'Dégâts du premier impact direct', value: 10, unit: 'Percent' }],
+    };
+    const expiry = event({ kind: 'Tick', actorId: 'ally1', secondOpeningExpired: true, impacts: [{
+      combatantId: 'ally1', vitalityDelta: 0, defeated: false, missed: false,
+      nonVitalityEffectsBefore: [], nonVitalityEffectsAfter: [resolve],
+    }] });
+    const opening = openingSnapshot({ before, after: before, events: [] });
+    expect(opening.fighters[0]?.secondOpeningReady).toBe(true);
+    const settled = settleEvent(opening, expiry, before);
+    expect(settled.fighters[0]?.secondOpeningReady).toBeUndefined();
+    expect(settled.fighters[0]?.otherEffects).toEqual([resolve]);
+  });
+
+  it('only shows preparation after its action and replaces it at impact with the Porteur’s general opening', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const before = state();
     before.allies = [unit('ally1', 'Player', 'front', 0), unit('ally2', 'Player', 'back', 1)];
-    before.counterGuard = { porteurId: 'ally1', active: false, available: true, designationTargets: ['ally2'], delayedRiposte: true };
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true, firmGuard: true, delayedRiposte: true };
     const after = { ...before, counterGuard: { ...before.counterGuard, active: false, available: false,
-      delayedRiposteTargets: [{ protectedId: 'ally2', triggerRound: 2 }] } };
+      delayedRiposteTargets: [{ protectedId: 'ally1', triggerRound: 2 }] } };
     vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after, [
-      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard', skillName: 'Contre-garde', targetId: 'ally2' }),
+      event({ actorId: 'ally1', skillKey: 'skill.porteur.counter-guard', skillName: 'Contre-garde', targetId: 'ally1' }),
       event({ targetId: 'ally2', allyRedirects: [{ protectedId: 'ally2', protectorId: 'ally1', kind: 'CounterGuard', delayedRiposteTriggerRound: 2 }],
         impacts: [{ combatantId: 'ally1', vitalityDelta: 3, defeated: false, missed: false }] }),
     ]));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
-    const ally = () => ui.battle.value.fighters.find(fighter => fighter.id === 'ally2');
-    await ui.apply('counter-guard', 'ally2');
-    expect(ally()).toMatchObject({ guardDesignatedBy: undefined, delayedRiposteRound: undefined });
+    const actor = (id = 'ally1') => ui.battle.value.fighters.find(fighter => fighter.id === id);
+    await ui.apply('counter-guard');
+    expect(actor()).toMatchObject({ counterGuardPrimed: undefined, secondOpeningReady: undefined });
     await vi.advanceTimersByTimeAsync(castLeadMs);
-    expect(ally()).toMatchObject({ guardDesignatedBy: 'ally1', delayedRiposteRound: undefined });
+    expect(actor()).toMatchObject({ counterGuardPrimed: true, secondOpeningReady: undefined });
     await vi.advanceTimersByTimeAsync(600 + 650 + 900 + castLeadMs);
-    expect(ally()).toMatchObject({ guardDesignatedBy: undefined, delayedRiposteRound: 2 });
+    expect(actor()).toMatchObject({ counterGuardPrimed: undefined, secondOpeningReady: true });
+    expect(actor('ally2')?.secondOpeningReady).toBeUndefined();
     await vi.runAllTimersAsync();
-    expect(ally()?.delayedRiposteRound).toBe(2);
+    expect(actor()?.secondOpeningReady).toBe(true);
   });
 
   it('cannot issue a normal command for an obsolete active KO slot, but can hand it off', async () => {
@@ -383,23 +405,23 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.activeCounterGuard.value).toBe('ally1');
   });
 
-  it('changes the one innate spell into a targeted protection when the designation talent is active', async () => {
+  it('keeps Garde ferme available without a target and describes only the real reduction', async () => {
     const store = useTacticalCombatStore();
     const before = state();
     before.allies[1] = unit('ally2', 'Player', 'middle', 1);
-    before.counterGuard = { porteurId: 'ally1', active: false, available: true, designationTargets: ['ally2'] };
-    const after = { ...before, counterGuard: { ...before.counterGuard, active: true, protectedId: 'ally2' } };
-    expect(liveCommands(before).filter(command => /counter-guard/.test(command.key))).toMatchObject([{
-      key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive', targetIds: ['ally2'], needsTarget: true,
-    }]);
+    before.counterGuard = { porteurId: 'ally1', active: false, available: true, firmGuard: true };
+    const after = { ...before, counterGuard: { ...before.counterGuard, active: true } };
+    const guard = liveCommands(before).find(command => command.key === 'counter-guard');
+    expect(guard).toMatchObject({ key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive',
+      targetIds: [], needsTarget: false, disabled: false });
+    expect(guard?.description).toContain('−10 % de dégâts sur le coup intercepté');
+    expect(guard?.description).not.toContain('+5 % aux dégâts de Riposte');
     const handler = vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
-    await ui.apply('counter-guard', 'e1');
-    expect(handler).not.toHaveBeenCalled();
-    await ui.apply('counter-guard', 'ally2');
-    expect(handler).toHaveBeenCalledWith('run', 'ally1', 'ally2');
-    expect(ui.activeCounterGuardTarget.value).toBe('ally2');
+    await ui.apply('counter-guard');
+    expect(handler).toHaveBeenCalledWith('run', 'ally1');
+    expect(ui.battle.value.fighters[0]?.counterGuardFirm).toBe(true);
   });
 
   it('replays both server-assigned ranks on interception, not in advance', () => {
@@ -769,7 +791,7 @@ describe('adaptateur du combat de profil en jeu', () => {
       await ui.apply('skill:strike', 'e1');
       expect(ui.poseCue.value).toMatchObject({ riposteChain: 'opening', motion: 'riposte' });
       await vi.advanceTimersByTimeAsync(motionTiming('riposte', motion).contactMs);
-      expect(ui.impactFeedback.value?.label).toBe('Riposte');
+      expect(ui.impactFeedback.value?.label).toBe(mode === 'delayed-riposte' ? 'Seconde ouverture' : 'Riposte');
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(8);
       await vi.advanceTimersByTimeAsync(motion ? motionTiming('riposte', true).durationMs - motionTiming('riposte', true).contactMs : 700);
       expect(ui.poseCue.value).toMatchObject({ riposteChain: 'closing', motion: 'riposte', action: 'strike' });
@@ -1075,7 +1097,9 @@ describe('adaptateur du combat de profil en jeu', () => {
       magnitude: 25, stacks: 1, perTickAmount: 0, ticksRemaining: 5001, isPermanent: false, isMagnitudePercentOfBaseStat: true,
     }];
     expect(liveCommands(combat).find(command => command.key === 'counter-guard')?.description)
-      .toContain('le coup intercepté est entièrement annulé');
+      .toContain('Contre-garde annule le coup physique intercepté');
+    expect(liveCommands(combat).find(command => command.key === 'counter-guard')?.description)
+      .toContain('Les coups magiques sont interceptés normalement');
   });
 
   it('casts map-wide and self skills at the actor without arming a false single target', async () => {

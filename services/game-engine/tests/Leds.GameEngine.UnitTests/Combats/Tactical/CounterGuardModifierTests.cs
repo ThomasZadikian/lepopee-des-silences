@@ -21,7 +21,7 @@ public sealed partial class SideBattleTests
     private const string DelayedRiposteModifierTestKey = "skill.porteur.counter-guard.delayed-riposte";
 
     [Fact]
-    public async Task DesignationChangesRealDamageBeforeGuardAndBoostsTheFirstRiposteInTheTurnResponse()
+    public async Task FirmGuardReducesRealDamageBeforeGuardWithoutBoostingRiposte()
     {
         var original = TestGameEngineFactory.CreateRun();
         var strike = ModifierAttack("test.guard-modifier.sword", 100, "Physical", "melee");
@@ -48,8 +48,7 @@ public sealed partial class SideBattleTests
             var handler = new ArmCounterGuardCommandHandler(RepositoryWith(run),
                 new TacticalEnemyTurnDriver(resolver, clock, []), Mock.Of<ICombatResolutionService>(),
                 Mock.Of<IRewardOfferRepository>(), clock);
-            var response = await handler.Handle(new(run.Id.Value, run.PlayerId, porteur.Id.Value,
-                upgraded ? mina.Id.Value : null), default);
+            var response = await handler.Handle(new(run.Id.Value, run.PlayerId, porteur.Id.Value), default);
             return (run, response);
         }
 
@@ -60,7 +59,7 @@ public sealed partial class SideBattleTests
         normalHit.GuardAbsorbed.Should().Be(porteur.Guard);
         focusedHit.GuardAbsorbed.Should().Be(porteur.Guard);
         ModifierTotal(normalHit).Should().BeGreaterThan(50);
-        ModifierTotal(focusedHit).Should().Be(ScaleModifierForTest(ModifierTotal(normalHit), .95m));
+        ModifierTotal(focusedHit).Should().Be(ScaleModifierForTest(ModifierTotal(normalHit), .90m));
         focusedHit.VitalityDelta.Should().BeLessThan(normalHit.VitalityDelta);
         focused.Run.RequireActiveTacticalCombat().CounterGuardPorteur!.CurrentVitality
             .Should().Be(porteur.CurrentVitality - focusedHit.VitalityDelta);
@@ -70,8 +69,7 @@ public sealed partial class SideBattleTests
         var normalRiposte = ModifierImpact(normal.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
         var focusedRiposte = ModifierImpact(focused.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
         ModifierTotal(normalRiposte).Should().BeGreaterThan(20);
-        ModifierTotal(focusedRiposte).Should().Be(ScaleModifierForTest(ModifierTotal(normalRiposte), 1.05m));
-        ModifierTotal(focusedRiposte).Should().BeGreaterThan(ModifierTotal(normalRiposte));
+        ModifierTotal(focusedRiposte).Should().Be(ModifierTotal(normalRiposte));
 
         // The extra hit has its own skill key and thus its own deterministic damage roll.
         // Compare that key to the same attack resolved at full power, not to the first counter.
@@ -90,11 +88,11 @@ public sealed partial class SideBattleTests
     public void DelayedDoubleRiposteKeepsItsOwnHalfPowerAndAddsAQuarterPowerHit()
     {
         var ranged = ModifierAttack("test.guard-modifier.arrow", 80, "Physical", "ranged");
-        var magic = ModifierAttack("test.guard-modifier.magic", 40, "Magic", "ranged");
+        var melee = ModifierAttack("test.guard-modifier.melee", 40, "Physical", "melee");
         var porteur = ModifierTestPorteur();
         var mina = Ally("modifier-test.mina", "Mina", "Support", 700, speed: 5);
         var archer = Combatant.CreateEnemy("modifier-test.archer", "Archer", "Guard", 900, [ranged], speed: 15);
-        var mage = Combatant.CreateEnemy("modifier-test.mage", "Mage", "Guard", 900, [magic],
+        var mage = Combatant.CreateEnemy("modifier-test.mage", "Mage", "Guard", 900, [melee],
             defense: 5, speed: 10);
         archer.ApplyEquipmentCombatModifiers(100, 0, 0);
         mage.ApplyEquipmentCombatModifiers(100, 0, 0);
@@ -103,7 +101,7 @@ public sealed partial class SideBattleTests
             talents: CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte);
 
         var resolver = new CombatSkillEffectResolver();
-        fight.ArmCounterGuard(porteur.Id.Value, mina.Id.Value);
+        fight.ArmCounterGuard(porteur.Id.Value);
         fight.AdvanceToNextCombatant();
         var intercepted = resolver.Resolve(fight, archer, ranged, [mina]);
         intercepted.AllyRedirects.Should().ContainSingle();
@@ -113,7 +111,7 @@ public sealed partial class SideBattleTests
         // Establish each skill's independent baseline without damaging the original encounter.
         var ordinaryDelayed = ResolveOrdinaryRiposteForModifierTest(fight, mage.Id.Value, DelayedRiposteModifierTestKey);
         var ordinarySecond = ResolveOrdinaryRiposteForModifierTest(fight, mage.Id.Value, SecondRiposteModifierTestKey);
-        var result = resolver.Resolve(fight, mage, magic, [mina]);
+        var result = resolver.Resolve(fight, mage, melee, [mina]);
         result.PrimaryImpacts.Should().ContainSingle().Which.VitalityDelta.Should().BeGreaterThan(0);
         result.FollowUpEvents!.Select(evt => evt.SkillKey).Should()
             .Equal(DelayedRiposteModifierTestKey, SecondRiposteModifierTestKey);
@@ -122,7 +120,7 @@ public sealed partial class SideBattleTests
         ModifierTotal(delayed).Should().Be(ScaleModifierForTest(ordinaryDelayed, .50m));
         ModifierTotal(second).Should().Be(ScaleModifierForTest(ordinarySecond, .25m));
         mage.CurrentVitality.Should().Be(900 - delayed.VitalityDelta - second.VitalityDelta);
-        resolver.Resolve(fight, mage, magic, [mina]).FollowUpEvents.Should().BeNull("the window is spent");
+        resolver.Resolve(fight, mage, melee, [mina]).FollowUpEvents.Should().BeNull("the window is spent");
     }
 
     private static Combatant ModifierTestPorteur()

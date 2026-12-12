@@ -25,10 +25,10 @@ public sealed partial class TacticalCombat : ICombatContext
         IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null,
         IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsAfter = null,
         IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsBefore = null,
-        Guid? DelayedRiposteEnemyId = null,
         int? MaxVitalityBefore = null,
         int? MaxVitalityAfter = null,
-        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null);
+        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null,
+        bool SecondOpeningExpired = false);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -261,16 +261,16 @@ public sealed partial class TacticalCombat : ICombatContext
         defeated.RemoveStatusEffect(FlurryEffectKey);
         defeated.RemoveStatusEffect(Combatant.LastBastionStatusKey);
         defeated.RemoveStatusEffect(FrenzyKey);
-        if (CounterGuardProtectorId == combatantId || CounterGuardProtectedId == combatantId)
+        if (CounterGuardProtectorId == combatantId)
             ClearCounterGuard();
         if (defeated == CounterGuardPorteur)
         {
+            _counterGuardInterceptionPending = false;
             _counterGuardDelayedWindows.Clear();
             defeated.RemoveStatusEffect(CounterGuardElanEffectKey);
+            ConsumeCounterGuardResolve(defeated);
             ClearLeapingStrikeExposure(defeated);
         }
-        else
-            _counterGuardDelayedWindows.RemoveAll(window => window.ProtectedId == combatantId);
         if (ActiveInterception is { } interception
             && (interception.ProtectedId == combatantId || interception.ProtectorId == combatantId))
             ActiveInterception = null;
@@ -331,7 +331,6 @@ public sealed partial class TacticalCombat : ICombatContext
     public void AdvanceToNextCombatant()
     {
         _activationStatusTicks.Clear();
-        _emittedCounterGuardTickRipostes.Clear();
         AdvanceActivation();
     }
 
@@ -386,7 +385,6 @@ public sealed partial class TacticalCombat : ICombatContext
     private void BeginNextRound()
     {
         RoundNumber++;
-        _counterGuardDelayedWindows.RemoveAll(window => window.TriggerRound < RoundNumber);
         _turnStates.Clear();
         RebuildInitiativeOrder();
         BeginActiveActivation();
@@ -402,6 +400,10 @@ public sealed partial class TacticalCombat : ICombatContext
         var counterGuardExpired = CounterGuardProtectorId == combatantId;
         if (counterGuardExpired)
             ClearCounterGuard();
+        var secondOpeningExpired = CounterGuardPorteur?.Id.Value == combatantId
+            && _counterGuardDelayedWindows.Count > 0;
+        if (secondOpeningExpired)
+            _counterGuardDelayedWindows.Clear();
 
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
         CurrentTick++;
@@ -467,30 +469,23 @@ public sealed partial class TacticalCombat : ICombatContext
         if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
             ApplySteadfastGuard(combatant);
-        Guid? delayedRiposteEnemyId = null;
-        if (_counterGuardDelayedWindows.Count > 0)
-        {
-            foreach (var damage in statusTicks.Where(tick => !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)
-                && tick.Kind == StatusEffectKind.DamageOverTime))
-            {
-                if (TryConsumeDelayedCounterGuard(combatantId, damage.StackSourceIds.OfType<Guid>()) is not { } enemy)
-                    continue;
-                delayedRiposteEnemyId = enemy.Id.Value;
-                break;
-            }
-        }
+        if ((counterGuardExpired || secondOpeningExpired) && !combatant.IsDefeated)
+            GrantCounterGuardResolve(combatant);
+
         var periodicAfter = periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null;
 
         void RecordActivation()
         {
             var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
-            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired || forcedRankMove is not null)
+            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired
+                || secondOpeningExpired || forcedRankMove is not null)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
-                    nonVitalityChanged ? nonVitalityBefore : null, delayedRiposteEnemyId,
-                    CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove));
+                    nonVitalityChanged ? nonVitalityBefore : null,
+                    CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove,
+                    SecondOpeningExpired: secondOpeningExpired));
             _activationStatusTicks.AddRange(watcherPeriodicTransfers);
             _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
         }
@@ -1071,7 +1066,6 @@ public sealed partial class TacticalCombat : ICombatContext
             AllySupportUsed = allySupportUsed,
             ActiveInterception = activeInterception,
             CounterGuardProtectorId = counterGuardProtectorId,
-            CounterGuardProtectedId = counterGuardProtectorId.HasValue ? counterGuardProtectedId : null,
             HitCounter = hitCounter,
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,
@@ -1079,13 +1073,11 @@ public sealed partial class TacticalCombat : ICombatContext
 
         combat.GrantPorteurCombatTalentSkills();
 
-        combat._counterGuardDelayedWindows.AddRange((counterGuardDelayedWindows ?? [])
-            .Where(window => window.TriggerRound >= roundNumber && window.TriggerRound - roundNumber <= 1
-                && window.FirstEligibleTick <= currentTick + 1
-                && allies.Any(ally => ally.Id.Value == window.ProtectedId && !ally.IsDefeated))
-            .GroupBy(window => window.ProtectedId)
-            .Select(windows => new CounterGuardDelayedWindow(windows.Key,
-                windows.Max(window => window.TriggerRound), windows.Min(window => window.FirstEligibleTick))));
+        if (counterGuardTalents.HasFlag(CounterGuardTalents.DelayedRiposte)
+            && combat.CounterGuardPorteur is { IsDefeated: false } porteur
+            && (counterGuardDelayedWindows ?? []).FirstOrDefault(window => window.ProtectedId == porteur.Id.Value
+                && window.TriggerRound >= roundNumber && window.FirstEligibleTick <= currentTick + 1) is { } pendingWindow)
+            combat._counterGuardDelayedWindows.Add(pendingWindow);
         combat._initiativeOrder = [.. initiativeOrder];
         combat._activeIndex = activeIndex;
 

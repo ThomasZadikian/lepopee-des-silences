@@ -4,7 +4,7 @@ import { TICKS_PER_TURN } from '../combat/constants/combatTime';
 import { sentinelPendingEffectKey } from './battleImpactPresentation';
 import BattleEffectCountdown from './BattleEffectCountdown.vue';
 import { useBattleStatusTooltipOwner } from './battleStatusTooltipOwner';
-import { frenzyEffectKey, gardeDuration, hyperAttentiveEffectKey, isEndOfActivationStatus, lastBastionEffectKey, remainingEffectTurns, unleashedEffectKey } from './porteurTalentEffects';
+import { frenzyEffectKey, frenzyCounterGuardDescription, guardResolveEffectKey, gardeDuration, hyperAttentiveEffectKey, isEndOfActivationStatus, lastBastionEffectKey, remainingEffectTurns, unleashedEffectKey } from './porteurTalentEffects';
 import type { CombatantStatusEffectDto } from '../combat/types/combatContracts';
 
 const props = defineProps<{
@@ -173,7 +173,7 @@ function legacyDetails(effect: CombatantStatusEffectDto) {
   if (effect.key === lastBastionEffectKey)
     return 'PV maximum et défenses physique et magique de base : +25 %. Dégâts subis : −20 %.';
   if (effect.key === frenzyEffectKey)
-    return 'Dégâts infligés : +25 %. Dégâts subis : +12,5 %. Contre-garde annule le coup intercepté et double sa riposte immédiate.';
+    return `Dégâts infligés : +25 %. Dégâts subis : +12,5 %. ${frenzyCounterGuardDescription}`;
   if (isUnlabelledMarker(effect)) return 'État actif';
   if (effect.kind === 'StatModifier') return `${statLabels[effect.stat] ?? 'Modification de statistique'} : ${amount(effect)}`;
   if (isPeriodic(effect)) return `${amount(effect)} ${effect.kind === 'GuardOverTime' ? 'garde' : 'PV'} ${cadence(effect)}`;
@@ -193,7 +193,8 @@ function makeRow(effect: CombatantStatusEffectDto, id: string) {
   const ticks = expiresBeforeAction && effect.ticksRemaining != null
     ? Math.max(1, effect.ticksRemaining - TICKS_PER_TURN) : effect.ticksRemaining;
   const turns = effect.isPermanent ? undefined : remainingEffectTurns(ticks, endOfActivation);
-  const duration = effect.isPermanent ? 'Jusqu’à la fin du combat'
+  const duration = effect.key === guardResolveEffectKey ? 'Jusqu’à consommation ou fin du combat'
+    : effect.isPermanent ? 'Jusqu’à la fin du combat'
     : turns === undefined ? undefined
     : endOfActivation ? gardeDuration(effect.ticksRemaining)
     : turns === 1 ? 'Dernier tour' : `${turns} tours restants`;

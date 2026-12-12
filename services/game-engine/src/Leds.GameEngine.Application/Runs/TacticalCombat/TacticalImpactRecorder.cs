@@ -235,20 +235,15 @@ public static class TacticalImpactRecorder
                 .Distinct()
                 .Select(kind => new MinaDetonationDto(activation.CombatantId, kind))
                 .ToArray();
-            if (impacts.Length > 0 || activation.CounterGuardExpired || detonations.Length > 0)
+            if (impacts.Length > 0 || activation.CounterGuardExpired || activation.SecondOpeningExpired || detonations.Length > 0)
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts)
                     with
                     {
                         CounterGuardExpired = activation.CounterGuardExpired,
+                        SecondOpeningExpired = activation.SecondOpeningExpired,
                         MinaDetonations = detonations.Length == 0 ? null : detonations,
                     });
-            if (combat.TakeActivationDelayedRiposte(activation) is { } enemyId
-                && combat.Enemies.FirstOrDefault(enemy => enemy.Id.Value == enemyId) is { } attacker
-                && new CombatSkillEffectResolver().ResolveDelayedRiposte(combat, attacker, activation.CombatantId) is { } riposte)
-            {
-                events.AddRange(riposte.Events);
-                combat.CompleteIfAllEnemiesDefeated();
-            }
+
         }
         return events;
     }
