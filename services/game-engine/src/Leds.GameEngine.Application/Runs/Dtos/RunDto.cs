@@ -105,7 +105,7 @@ public sealed record RunDto(
             CanResume: run.Status == RunStatus.Suspended,
             SavedAt: run.SavedAt,
             AbandonedAt: run.Outcome == RunOutcome.Abandon ? run.EndedAt : null,
-            PlayerState: PlayerRuntimeStateDto.FromDomain(run.PlayerState),
+            PlayerState: PlayerRuntimeStateDto.FromDomain(run),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
             Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
             PalaceIndicators: publicIndicators,

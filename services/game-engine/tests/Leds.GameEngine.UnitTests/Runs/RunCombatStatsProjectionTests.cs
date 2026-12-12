@@ -42,8 +42,10 @@ public sealed class RunCombatStatsProjectionTests
             .Members.Single(member => member.Id == mina.CharacterId);
 
         member.CombatLevel.Should().Be(2);
-        member.ProjectedVitality.Should().Be(77);
-        member.ProjectedMana.Should().Be(55);
+        member.CurrentVitality.Should().Be(77);
+        member.Mana.Should().Be(55);
+        member.MaxVitality.Should().Be(120);
+        member.MaxMana.Should().Be(100);
         var stats = member.CombatStats!.ToDictionary(row => row.Stat);
         stats["AttackPower"].Should().Be(new RunCombatStatDto("AttackPower", 13, 28, attack - 41, attack));
         stats["Defense"].Total.Should().Be(defense);
@@ -79,7 +81,7 @@ public sealed class RunCombatStatsProjectionTests
         stats["StartingGuard"].Total.Should().Be(ally.Guard);
         stats["MaxVitality"].Total.Should().Be(ally.MaxVitality);
         stats["Mana"].Total.Should().Be(ally.MaxMana);
-        member.ProjectedVitality.Should().Be(ally.CurrentVitality);
-        member.ProjectedMana.Should().Be(ally.Mana);
+        member.CurrentVitality.Should().Be(ally.CurrentVitality);
+        member.Mana.Should().Be(ally.Mana);
     }
 }

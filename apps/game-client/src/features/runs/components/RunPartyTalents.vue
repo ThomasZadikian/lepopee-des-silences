@@ -149,7 +149,7 @@ async function save() {
                     :data-run-talent-help="talent.key" :aria-controls="detailId(talent.key)"
                     :aria-expanded="openDetail === talent.key" @click="toggleDetail(talent.key)">?</button>
                   <p v-show="openDetail === talent.key" :id="detailId(talent.key)" class="atlas-description">
-                    {{ talent.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
+                    {{ talent.description }} Une fois équipé : +10 % aux caractéristiques de base, en combat comme en exploration.
                   </p>
                 </li>
               </ol>
@@ -171,7 +171,7 @@ async function save() {
               :data-run-talent-help="tree.capstone.key" :aria-controls="detailId(tree.capstone.key)"
               :aria-expanded="openDetail === tree.capstone.key" @click="toggleDetail(tree.capstone.key)">?</button>
             <p v-show="openDetail === tree.capstone.key" :id="detailId(tree.capstone.key)" class="atlas-description">
-              {{ tree.capstone.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
+              {{ tree.capstone.description }} Une fois équipé : +10 % aux caractéristiques de base, en combat comme en exploration.
             </p>
           </div>
           <div v-for="(node, rank) in heroicPath" :key="node.key" class="atlas-card atlas-final atlas-heroic"
@@ -186,7 +186,7 @@ async function save() {
               :data-run-talent-help="node.key" :aria-controls="detailId(node.key)"
               :aria-expanded="openDetail === node.key" @click="toggleDetail(node.key)">?</button>
             <p v-show="openDetail === node.key" :id="detailId(node.key)" class="atlas-description">
-              {{ node.description }} Une fois équipé : +10 % aux caractéristiques de base en combat.
+              {{ node.description }} Une fois équipé : +10 % aux caractéristiques de base, en combat comme en exploration.
             </p>
           </div>
         </div>

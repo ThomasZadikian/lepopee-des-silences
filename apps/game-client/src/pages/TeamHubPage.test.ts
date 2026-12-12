@@ -204,12 +204,12 @@ describe('TeamHubPage', () => {
     expect(wrapper.findAll('.team-hub__tab').map(tab => tab.text())).not.toContain('Grimoire');
   });
 
-  it('shows the combat totals, including equipment and talents, for the Porteur and another member', async () => {
+  it('shows current totals, including equipment and talents, for the Porteur and another member', async () => {
     usePlayerStore().profile = baseProfile();
     useRunStore().currentRun = {
       id: 'run-stats', status: 'Active', party: { members: [
         { id: 'char-1', displayName: 'Le Porteur', combatLevel: 7,
-          projectedVitality: 136, projectedMana: 96, combatStats: [
+          currentVitality: 136, maxVitality: 176, mana: 96, maxMana: 112, combatStats: [
             { stat: 'MaxVitality', base: 100, equipment: 10, talents: 66, total: 176 },
             { stat: 'AttackPower', base: 12, equipment: 45, talents: 34, total: 91 },
           ] },
@@ -226,7 +226,9 @@ describe('TeamHubPage', () => {
     expect(attack.text()).toContain('+45');
     expect(attack.text()).toContain('+34');
     expect(wrapper.text()).toContain('Niveau 7');
-    expect(wrapper.text()).toContain('136 PV');
+    expect(wrapper.text()).toContain('Caractéristiques actuelles');
+    expect(wrapper.text()).toContain('136 PV / 176');
+    expect(wrapper.text()).toContain('96 mana / 112');
 
     await wrapper.get('[aria-label="Héros de la galerie"]').findAll('button').find(button => button.text() === 'Mina')!.trigger('click');
     expect(wrapper.get('[data-stat="MagicDefense"]').text()).toContain('11');

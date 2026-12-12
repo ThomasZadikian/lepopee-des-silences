@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.Dtos;
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Combats;
@@ -59,10 +60,13 @@ public sealed class ChangeRunTalentsTests
     [InlineData(0, 7, 60, 160)]
     [InlineData(1, 8, 70, 170)]
     [InlineData(10, 17, 160, 260)]
-    public async Task HeroicSelectionProjectsTheSameBonusInTheCarnetAndTheNextCombat(
+    public async Task HeroicSelectionAppliesTheSameBonusOutsideAndInsideCombat(
         int heroicPoints, int level, int bonus, int maxVitality)
     {
         var (run, hero, mina, _) = FreshParty();
+        var stats = hero.StatBlock;
+        run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
+            stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
         var selected = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
             .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
@@ -72,11 +76,25 @@ public sealed class ChangeRunTalentsTests
 
         var projected = response.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
         projected.CombatLevel.Should().Be(level);
+        projected.MaxVitality.Should().Be(maxVitality);
+        projected.MaxMana.Should().Be(CombatTalentProgression.Scale(50, bonus));
+        response.Run.PlayerState!.MaxVitality.Should().Be(projected.MaxVitality);
+        response.Run.PlayerState.MaxMana.Should().Be(projected.MaxMana);
+        response.Run.PlayerState.CurrentVitality.Should().Be(projected.CurrentVitality);
+        response.Run.PlayerState.Mana.Should().Be(projected.Mana);
         var projectedVitality = projected.CombatStats!.Single(stat => stat.Stat == "MaxVitality");
         projectedVitality.Talents.Should().Be(bonus);
         projectedVitality.Total.Should().Be(maxVitality);
 
         var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var runWithoutTalents = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var removed = await new ChangeRunTalentsCommandHandler(Repo(runWithoutTalents).Object)
+            .Handle(new(runWithoutTalents.Id.Value, hero.CharacterId, [], runWithoutTalents.PlayerId), default);
+        var unscaled = removed.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        unscaled.MaxVitality.Should().Be(100);
+        unscaled.CurrentVitality.Should().Be(restored.PlayerState.CurrentVitality);
+        unscaled.Mana.Should().Be(restored.PlayerState.Mana);
+
         var node = restored.CurrentRoom.AvailableNodes.First();
         restored.SelectNode(node.Id.Value);
         var enemy = Combatant.CreateEnemy("e", "Ennemi", "guard", 100);
@@ -91,13 +109,15 @@ public sealed class ChangeRunTalentsTests
         opening.Level.Should().Be(level);
         opening.TalentStatBonusPercent.Should().Be(bonus);
         opening.Combatant.MaxVitality.Should().Be(maxVitality);
-        opening.Combatant.CurrentVitality.Should().Be(projected.ProjectedVitality!.Value);
+        opening.Combatant.CurrentVitality.Should().Be(projected.CurrentVitality);
 
         var reopened = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(restored));
         var resumed = reopened.ActiveTacticalCombat!.CounterGuardPorteur!;
         resumed.MaxVitality.Should().Be(maxVitality); // The original scale is not applied twice on reload.
         reopened.SyncProtagonistCombatResources(resumed);
-        reopened.PlayerState.CurrentVitality.Should().Be(projected.CurrentVitality);
+        reopened.PlayerState.CurrentVitality.Should().Be(restored.PlayerState.CurrentVitality); // Stored resource stays unscaled.
+        RunDto.FromDomain(reopened).Party!.Members.Single(m => m.Id == hero.CharacterId)
+            .CurrentVitality.Should().Be(projected.CurrentVitality);
     }
 
     [Fact]

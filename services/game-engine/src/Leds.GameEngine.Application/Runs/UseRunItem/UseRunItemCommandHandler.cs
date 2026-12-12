@@ -41,6 +41,6 @@ public sealed class UseRunItemCommandHandler
             EffectAmount: amount,
             ItemDepleted: depleted,
             UsedInCombat: false,
-            PlayerState: PlayerRuntimeStateDto.FromDomain(run.PlayerState));
+            PlayerState: PlayerRuntimeStateDto.FromDomain(run));
     }
 }

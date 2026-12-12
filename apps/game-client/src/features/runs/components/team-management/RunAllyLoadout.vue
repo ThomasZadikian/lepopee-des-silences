@@ -46,10 +46,10 @@ const formatDelta = (value: number | null) => value === null ? '—' : value > 0
         <span v-if="member.combatLevel">Niveau {{ member.combatLevel }}</span>
       </header>
       <template v-if="groups.length">
-        <p class="run-ally-loadout__note"><strong>Au prochain combat</strong> · Hors effets temporaires, lois et conditions de salle.</p>
-        <p v-if="member.projectedVitality != null || member.projectedMana != null" class="run-ally-loadout__projection">
-          <span v-if="member.projectedVitality != null">{{ member.projectedVitality }} PV au départ</span>
-          <span v-if="member.projectedMana != null">{{ member.projectedMana }} mana au départ</span>
+        <p class="run-ally-loadout__note"><strong>Caractéristiques actuelles</strong> · Hors effets temporaires, lois et conditions de salle.</p>
+        <p class="run-ally-loadout__resources">
+          <span>{{ member.currentVitality }} PV / {{ member.maxVitality }}</span>
+          <span v-if="member.maxMana != null">{{ member.mana }} mana / {{ member.maxMana }}</span>
         </p>
         <table class="run-ally-loadout__stats">
           <caption class="sr-only">Répartition des statistiques de {{ member.displayName }}</caption>
@@ -100,8 +100,8 @@ const formatDelta = (value: number | null) => value === null ? '—' : value > 0
 .run-ally-loadout__header span { color:#f3ce91; font-weight:650; }
 .run-ally-loadout__note { font-size:.86rem; margin:.6rem 0; color:#dac6a8; }
 .run-ally-loadout__note strong { color:#f7d8a2; }
-.run-ally-loadout__projection { display:flex; flex-wrap:wrap; gap:.3rem .6rem; margin:.2rem 0 .65rem; font-size:.8rem; }
-.run-ally-loadout__projection span { border:1px solid #735b42; border-radius:.3rem; padding:.22rem .45rem; }
+.run-ally-loadout__resources { display:flex; flex-wrap:wrap; gap:.3rem .6rem; margin:.2rem 0 .65rem; font-size:.8rem; }
+.run-ally-loadout__resources span { border:1px solid #735b42; border-radius:.3rem; padding:.22rem .45rem; }
 .run-ally-loadout__stats { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 .run-ally-loadout__stats caption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .run-ally-loadout__stats :is(th,td) { text-align:right; padding:.3rem .55rem; border-bottom:1px solid #453d3c; }

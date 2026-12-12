@@ -267,8 +267,6 @@ export type RunCombatStat = {
 export type RunPartyMemberDto = {
   combatLevel?: number;
   combatStats?: RunCombatStat[] | null;
-  projectedVitality?: number | null;
-  projectedMana?: number | null;
   equipmentLoadout?: { itemId: string; definitionKey: string; position: string; isProfileItem: boolean; origin?: RunItemOrigin | null }[];
   id: string;
   definitionKey: string;

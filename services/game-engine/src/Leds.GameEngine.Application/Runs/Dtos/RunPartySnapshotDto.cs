@@ -29,10 +29,10 @@ public sealed record RunPartySnapshotDto(
                     Id: character.CharacterId,
                     DefinitionKey: character.DefinitionKey,
                     DisplayName: character.DisplayName,
-                    MaxVitality: character.StatBlock.MaxVitality,
-                    CurrentVitality: currentVitality,
+                    MaxVitality: EffectiveResource(character.StatBlock.MaxVitality),
+                    CurrentVitality: EffectiveResource(currentVitality),
                     Guard: isMain ? playerState.Guard : 0,
-                    Mana: currentMana,
+                    Mana: EffectiveResource(currentMana),
                     Charge: isMain ? playerState.Charge : character.StatBlock.Charge,
                     Movement: character.StatBlock.Movement,
                     IsActive: isMain,
@@ -49,9 +49,9 @@ public sealed record RunPartySnapshotDto(
                     TalentKeys: character.TalentKeys,
                     CombatLevel: 1 + points,
                     CombatStats: RunCombatStatDto.Project(character, talentBonus),
-                    ProjectedVitality: CombatTalentProgression.Scale(currentVitality, talentBonus),
-                    ProjectedMana: CombatTalentProgression.Scale(currentMana, talentBonus),
-                    MaxMana: isMain ? playerState.MaxMana : character.StatBlock.Mana);
+                    MaxMana: EffectiveResource(isMain ? playerState.MaxMana : character.StatBlock.Mana));
+
+                int EffectiveResource(int amount) => CombatTalentProgression.Scale(amount, talentBonus);
             })
             .ToArray();
 
@@ -78,8 +78,6 @@ public sealed record RunPartyMemberDto(
     IReadOnlyCollection<string>? TalentKeys = null,
     int CombatLevel = 1,
     IReadOnlyList<RunCombatStatDto>? CombatStats = null,
-    int? ProjectedVitality = null,
-    int? ProjectedMana = null,
     int? MaxMana = null);
 
 public sealed record RunPartyEquipmentDto(Guid ItemId, string DefinitionKey, string Position, bool IsProfileItem, RunItemOriginDto? Origin = null);

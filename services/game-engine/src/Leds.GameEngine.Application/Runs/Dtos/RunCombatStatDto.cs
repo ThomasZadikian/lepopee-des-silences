@@ -5,7 +5,7 @@ using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Runs.Dtos;
 
-/// <summary>Preparation values for the next encounter, before situational modifiers.</summary>
+/// <summary>Effective run characteristics before situational modifiers.</summary>
 public sealed record RunCombatStatDto(string Stat, int? Base, int? Equipment, int Talents, int Total)
 {
     internal static IReadOnlyList<RunCombatStatDto> Project(RunCharacterSnapshot character, int talentBonus)

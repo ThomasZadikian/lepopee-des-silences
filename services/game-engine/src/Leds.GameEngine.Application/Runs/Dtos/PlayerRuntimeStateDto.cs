@@ -1,4 +1,6 @@
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 
 namespace Leds.GameEngine.Application.Runs.Dtos;
 
@@ -11,14 +13,21 @@ public sealed record PlayerRuntimeStateDto(
     int Charge,
     IReadOnlyCollection<PlayerRuntimeSkillDto> Skills)
 {
-    public static PlayerRuntimeStateDto FromDomain(PlayerRuntimeState state)
+    public static PlayerRuntimeStateDto FromDomain(Run run)
     {
+        var state = run.PlayerState;
+        var character = run.PlayerSnapshot?.Characters.FirstOrDefault();
+        var points = character is not null && HeroTalentTrees.For(character.DefinitionKey) is not null
+            ? character.TalentKeys.Count : 0;
+        var bonus = points * CombatTalentProgression.StatPercentPerPoint;
+        int EffectiveResource(int amount) => CombatTalentProgression.Scale(amount, bonus);
+
         return new PlayerRuntimeStateDto(
-            state.MaxVitality,
-            state.CurrentVitality,
+            EffectiveResource(state.MaxVitality),
+            EffectiveResource(state.CurrentVitality),
             state.Guard,
-            state.Mana,
-            state.MaxMana,
+            EffectiveResource(state.Mana),
+            EffectiveResource(state.MaxMana),
             state.Charge,
             state.Skills.Select(PlayerRuntimeSkillDto.FromDomain).ToArray());
     }
