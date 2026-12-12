@@ -51,7 +51,9 @@ const mina = {
   guard: 0, mana: 100, charge: 0, maxVitality: 100, currentVitality: 100, skills: [], talentKeys: [],
   talentTree: {
     innate: { key: 'stand', name: 'Stand Proud', description: 'Invoque un compagnon pour frapper une cible.' },
-    branches: testBranches,
+    rings: Array.from({ length: 5 }, (_, i) => testBranches.map(branch => ({
+      family: branch.name, talent: branch.talents[i]!, requires: i === 4 && branch.name === 'diamond' ? ['diamond.4'] : [],
+    }))),
     capstone: { key: 'gold', name: 'Gold expérience', description: 'Applique un effet persistant.' },
   } satisfies RunTalentTreeDto,
 } satisfies RunPartyMemberDto;
@@ -318,7 +320,7 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
-  it('equips, retrieves and removes one talent path from the exploration Carnet', async () => {
+  it('mixes one talent per ring, applies the final and preserves independent later choices', async () => {
     const view = mountRun('Normal', { party: [thomas, mina] });
     const store = useRunStore();
     const update = vi.spyOn(runApi, 'updatePartyTalents').mockImplementation(async (_runId, heroId, talentKeys) => ({
@@ -326,35 +328,43 @@ describe('RunPage session and test controls', () => {
       party: { members: store.currentRun!.party!.members
         .map(member => member.id === heroId ? { ...member, talentKeys } : member) },
     }));
+    const inspect = (key: string) => view.get(`[data-talent-star="${key}"]`).trigger('click');
+    const equip = () => view.get('[data-talent-equip]').trigger('click');
     await view.get('.carnet-dock button:first-child').trigger('click');
     await view.get('[data-carnet-page="talents"]').trigger('click');
     expect(view.get('.carnet-heading').text()).toBe('Talents');
-    expect(view.get('[data-talent-innate]').text()).toContain('Stand Proud');
-    expect(view.get('[data-run-talent="gold"]').attributes('disabled')).toBeDefined();
-    await view.get('[data-run-talent-help="stand"]').trigger('click');
+    expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Stand Proud');
     expect(view.text()).toContain('Invoque un compagnon pour frapper une cible.');
-    await view.get('[data-run-talent="diamond.2"]').trigger('click');
-    await view.get('[data-run-talent="world.5"]').trigger('click');
-    await view.get('[data-run-talent="gold"]').trigger('click');
-    expect(view.get('[data-run-talent="diamond.2"]').attributes('aria-pressed')).toBe('false');
+    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(15);
+    await inspect('gold');
+    expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
+    for (const key of ['world.1', 'diamond.2', 'queen.3', 'world.4']) {
+      await inspect(key);
+      await equip();
+    }
+    await inspect('diamond.5');
+    expect(view.text()).toContain('Requiert diamond 4');
+    expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
+    for (const key of ['queen.5', 'gold']) {
+      await inspect(key);
+      await equip();
+    }
     expect(update).not.toHaveBeenCalled();
     await view.get('form.talent-loadout').trigger('submit');
     await flushPromises();
-    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1', 'world.2', 'world.3', 'world.4', 'world.5', 'gold']);
+    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1', 'diamond.2', 'queen.3', 'world.4', 'queen.5', 'gold']);
     await view.get('[data-talent-member="hero-thomas"]').trigger('click');
     expect(view.text()).toContain('Aucun arbre de talents');
     await view.get('[data-talent-member="hero-mina"]').trigger('click');
-    expect(view.get('[data-run-talent="gold"]').attributes('aria-pressed')).toBe('true');
-    await view.get('[data-run-talent="world.2"]').trigger('click');
-    expect(view.get('[data-run-talent="gold"]').attributes('aria-pressed')).toBe('false');
+    await inspect('world.2');
+    await equip();
     await view.get('form.talent-loadout').trigger('submit');
     await flushPromises();
-    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1']);
+    expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', ['world.1', 'world.2', 'queen.3', 'world.4', 'queen.5', 'gold']);
     await view.get('[data-talent-clear]').trigger('click');
     await view.get('form.talent-loadout').trigger('submit');
     await flushPromises();
     expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', []);
-    expect(view.get('[data-talent-innate]').text()).toContain('Stand Proud');
     update.mockRestore();
     view.unmount();
   });
@@ -365,13 +375,14 @@ describe('RunPage session and test controls', () => {
     await view.get('.carnet-dock button:first-child').trigger('click');
     const dialog = new DOMWrapper(document.querySelector('dialog.carnet-dialog')!);
     await dialog.get('[data-carnet-page="talents"]').trigger('click');
-    await dialog.get('[data-run-talent="world.1"]').trigger('click');
-    expect(dialog.get('[data-run-talent="world.1"]').attributes('aria-pressed')).toBe('true');
+    await dialog.get('[data-talent-star="world.1"]').trigger('click');
+    await dialog.get('[data-talent-equip]').trigger('click');
+    expect(dialog.get('[data-talent-star="world.1"]').attributes('data-state')).toBe('draft');
     await dialog.get('form.talent-loadout').trigger('submit');
     await flushPromises();
     expect(update).toHaveBeenCalledOnce();
     expect(useRunStore().error).toBe('Modification refusée.');
-    expect(dialog.get('[data-run-talent="world.1"]').attributes('aria-pressed')).toBe('true');
+    expect(dialog.get('[data-talent-star="world.1"]').attributes('data-state')).toBe('draft');
     expect(dialog.get('[data-talent-alert]').text()).toBe('Modification refusée.');
     expect(useRunStore().currentRun?.party?.members[0]?.talentKeys).toEqual([]);
     expect(dialog.get('[data-talent-save]').attributes('disabled')).toBeUndefined();

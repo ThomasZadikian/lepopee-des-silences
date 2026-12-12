@@ -23,14 +23,15 @@ public sealed partial class SideBattleTests
     private const string HeroicPorteurStrike = "skill.porteur.last-oath.riposte";
 
     [Fact]
-    public void HeroicPointRequiresOneCompleteBranchAndFrenzy()
+    public void HeroicPointRequiresFiveClassicRingsAndFrenzy()
     {
         var tree = HeroTalentTrees.For("character.player.self")!;
-        var branch = tree.Branches[0].Talents.Select(t => t.Key).ToArray();
-        var incomplete = () => tree.ValidateSelection([.. branch, HeroicPorteurNode]);
+        string[] rings = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
+            "porteur.effroi.2", "porteur.deni.5"];
+        var incomplete = () => tree.ValidateSelection([.. rings, HeroicPorteurNode]);
         incomplete.Should().Throw<ConflictException>();
-        tree.ValidateSelection([HeroicPorteurNode, tree.Capstone!.Key, .. branch])
-            .Should().Equal([.. branch, tree.Capstone.Key, HeroicPorteurNode]);
+        tree.ValidateSelection([HeroicPorteurNode, tree.Capstone!.Key, .. rings.Reverse()])
+            .Should().Equal([.. rings, tree.Capstone.Key, HeroicPorteurNode]);
     }
 
     [Fact]

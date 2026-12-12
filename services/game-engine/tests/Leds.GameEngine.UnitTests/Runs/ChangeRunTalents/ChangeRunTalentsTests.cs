@@ -56,6 +56,65 @@ public sealed class ChangeRunTalentsTests
         tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
     }
 
+    [Fact]
+    public void MixedRingsUnlockTheFinalWithoutChangingWhichEffectEachKeyGrants()
+    {
+        var tree = HeroTalentTrees.For("character.player.self")!;
+        string[] mixed = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
+            "porteur.deni.4", "porteur.deni.5", "porteur.final"];
+        // Garde solidaire would not work without Protection arrière.
+        FluentActions.Invoking(() => tree.ValidateSelection(mixed)).Should().Throw<ConflictException>();
+        mixed[3] = "porteur.rupture.4";
+        // Garde collective requires Seconde ouverture, not another talent in the former column.
+        FluentActions.Invoking(() => tree.ValidateSelection(mixed)).Should().Throw<ConflictException>();
+        mixed[1] = "porteur.rupture.2";
+        tree.ValidateSelection(mixed.Reverse().ToArray()).Should().Equal(mixed);
+        HeroTalentTrees.CounterGuardFor(mixed).Should().Be(CounterGuardTalents.Designation
+            | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+            | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy);
+    }
+
+    [Fact]
+    public void MixedRingsRejectDuplicatesGapsDependenciesAndInventedSlots()
+    {
+        var mina = HeroTalentTrees.For("character.mina")!;
+        mina.ValidateSelection(["mina.the-world.2", "mina.killer-queen.1"]).Should()
+            .Equal("mina.killer-queen.1", "mina.the-world.2");
+        string[][] invalid = [
+            ["mina.the-world.1", "mina.killer-queen.1"],
+            ["mina.killer-queen.1", "mina.the-world.3"],
+            ["mina.the-world.1", "mina.killer-queen.2"],
+            ["mina.killer-queen.1", "mina.future.2"],
+            ["mina.killer-queen.1", "mina.final"]
+        ];
+        foreach (var selection in invalid)
+            FluentActions.Invoking(() => mina.ValidateSelection(selection)).Should().Throw<ConflictException>();
+    }
+
+    [Fact]
+    public void EveryValidPartialPorteurSelectionCanReachTheFifthRing()
+    {
+        var tree = HeroTalentTrees.For("character.player.self")!;
+        IReadOnlyList<string[]> prefixes = [Array.Empty<string>()];
+        foreach (var ring in tree.Rings)
+        {
+            var next = new List<string[]>();
+            foreach (var prefix in prefixes)
+            {
+                var extensions = ring.Where(slot => slot.Requires.All(prefix.Contains)).ToArray();
+                extensions.Should().NotBeEmpty($"no valid Porteur sequence should end at {string.Join(", ", prefix)}");
+                foreach (var slot in extensions)
+                {
+                    string[] extension = [.. prefix, slot.Talent.Key];
+                    tree.ValidateSelection(extension).Should().Equal(extension);
+                    next.Add(extension);
+                }
+            }
+
+            prefixes = next;
+        }
+    }
+
     [Theory]
     [InlineData(0, 7, 60, 160)]
     [InlineData(1, 8, 70, 170)]
@@ -68,7 +127,8 @@ public sealed class ChangeRunTalentsTests
         run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
             stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
-        var selected = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
+        var selected = new[] { "porteur.rupture.1", "porteur.effroi.3", "porteur.effroi.4",
+            "porteur.effroi.2", "porteur.deni.5" }.Append(tree.Capstone!.Key)
             .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
             .ToArray();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);

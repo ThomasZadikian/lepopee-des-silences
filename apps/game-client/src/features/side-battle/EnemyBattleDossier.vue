@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import type {
   CombatantSkillRuntimeDto,
   TacticalCombatantRuntimeDto,
@@ -9,6 +9,7 @@ import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import { battleEnemyFigureFor } from './battleArtRegistry';
 import { enemyPortrait } from './enemyPortraits';
 import { rankLabels } from './ranks';
+import EnemyTalentRings from './EnemyTalentRings.vue';
 
 const props = defineProps<{
   enemy: TacticalCombatantRuntimeDto;
@@ -38,6 +39,15 @@ const portraitFace = computed(() => {
   return face === failedFace.value ? undefined : face;
 });
 const talents = computed(() => combatant.value.enemyTalents);
+const showTalents = ref(false);
+const talentTrigger = ref<HTMLButtonElement>();
+watch(() => combatant.value.id, () => { showTalents.value = false; });
+
+function openTalents() {
+  // Ensure the same trigger receives focus after mouse and keyboard entry.
+  talentTrigger.value?.focus({ preventScroll: true });
+  showTalents.value = true;
+}
 const level = computed(() => props.enemy.level ?? talents.value?.level);
 const talentBonus = computed(() => props.enemy.talentStatBonusPercent ?? talents.value?.talentStatBonusPercent);
 const rarityBonus = computed(() => combatant.value.rarityStatBonusPercent);
@@ -205,15 +215,10 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
         <p v-if="talents.branchName">Branche : <strong>{{ talents.branchName }}</strong> · {{ talents.branchRank }}/{{ talents.branchSize }} talents</p>
         <p v-else>Aucune branche active</p>
         <p v-if="talentBonus !== undefined">Talents : <strong>+{{ talentBonus }} % aux caractéristiques de base</strong></p>
-        <ul class="dossier-abilities">
-          <li v-for="talent in talents.talents" :key="talent.name">
-            <b>{{ talent.name }}</b>
-            <span v-if="talent.kind === 'Innate'" class="dossier-ultimate">Inné</span>
-            <span v-if="talent.kind === 'Final'" class="dossier-ultimate">Final</span>
-            <p>{{ talent.detail }}</p>
-            <p v-if="talent.kind !== 'Innate'">Ce point de talent ajoute +10 % aux caractéristiques de base.</p>
-          </li>
-        </ul>
+        <button v-if="talents.talents.length" ref="talentTrigger" type="button" class="dossier-talent-link"
+          data-enemy-talent-open aria-haspopup="dialog" :aria-expanded="showTalents" @click="openTalents">
+          <span aria-hidden="true">✦</span> Voir les talents
+        </button>
       </section>
 
       <section v-if="naturalRegister || attackRegister || statistics.length" class="dossier-section">
@@ -258,6 +263,9 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
         <p v-else>Aucune technique renseignée.</p>
       </section>
     </div>
+
+    <EnemyTalentRings v-if="showTalents && talents?.talents.length" :name="combatant.displayName"
+      :portrait="portraitFace" :level="level" :talents="talents" :bonus="talentBonus" @close="showTalents = false" />
   </aside>
 </template>
 
@@ -375,6 +383,18 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   text-transform:uppercase;
 }
 .dossier-section p { margin:0; }
+.dossier-talent-link {
+  justify-self:start;
+  padding:.28rem .58rem;
+  color:#283e31;
+  background:#e9dfba;
+  border:1px solid #887449;
+  border-radius:.3rem;
+  font:700 .77rem/1.4 system-ui,sans-serif;
+  cursor:pointer;
+}
+.dossier-talent-link:hover { background:#fbefcf; }
+.dossier-talent-link:focus-visible { outline:2px solid #66512a; outline-offset:2px; }
 .dossier-values {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));

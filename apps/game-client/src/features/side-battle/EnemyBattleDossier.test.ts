@@ -94,7 +94,7 @@ describe('EnemyBattleDossier', () => {
     view.unmount();
   });
 
-  it('describes the exact level, branch and unlocked talents supplied by the engine', async () => {
+  it('opens the actual enemy loadout in a dedicated constellation without exposing unused talents', async () => {
     const dto = enemy();
     const innate = { name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique innée.' } as const;
     dto.combatant.rarity = 'Rare';
@@ -106,18 +106,68 @@ describe('EnemyBattleDossier', () => {
     expect(view.get('.dossier-meta').text()).toContain('Niveau 2');
     expect(view.get('.dossier-talents').text()).toContain('Branche : Déni');
     expect(view.get('.dossier-talents').text()).toContain('1/5 talents');
-    expect(view.get('.dossier-talents').text()).toContain('Donne 6 points de garde.');
     expect(view.get('.dossier-talents').text()).toContain('Talents : +10 % aux caractéristiques de base');
-    expect(view.get('.dossier-talents li:nth-child(2)').text()).toContain('Ce point de talent ajoute +10 %');
-    expect(view.get('.dossier-talents li:first-child').text()).not.toContain('+10 %');
     expect(view.text()).toContain('Rareté : +25 %');
-    expect(view.get('.dossier-talents').text()).not.toContain('Sursaut mécanique');
+    expect(view.find('dialog').exists()).toBe(false);
+    expect(view.text()).not.toContain('Donne 6 points de garde.');
+    await view.get('[data-enemy-talent-open]').trigger('click');
 
+    const dialog = view.get('dialog');
+    expect(dialog.text()).toContain('Sentinelle du seuil');
+    expect(dialog.text()).toContain('Consultation');
+    expect(dialog.text()).toContain('Attaque physique innée.');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).not.toContain('+10 %');
+    expect(dialog.findAll('svg circle[data-ring-track]')).toHaveLength(5);
+    expect(dialog.findAll('[data-empty-ring]')).toHaveLength(4);
+    expect(dialog.findAll('button[data-enemy-talent]')).toHaveLength(2);
+    expect(dialog.find('[data-heroic]').exists()).toBe(false);
+    await dialog.get('[data-enemy-talent="1"]').trigger('click');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Donne 6 points de garde.');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('+10 % aux caractéristiques de base');
+    expect(dialog.text()).not.toContain('Sursaut mécanique');
+    view.unmount();
+  });
+
+  it('projects an authored final as a distinct ring and does not invent a tree on unknown snapshots', async () => {
+    const dto = enemy();
+    const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
+    expect(view.find('[data-enemy-talent-open]').exists()).toBe(false);
     await view.setProps({ enemy: { ...dto, combatant: { ...dto.combatant,
-      enemyTalents: { level: 1, branchName: null, branchRank: 0, branchSize: 5, talents: [innate] },
+      enemyTalents: { level: 3, branchName: 'Unique', branchRank: 1, branchSize: 1, talents: [
+        { name: 'Innate', kind: 'Innate', detail: 'Toujours actif.' },
+        { name: 'Branche active', kind: 'Branch', detail: 'Premier point.' },
+        { name: 'Terreur', kind: 'Final', detail: 'Effet sur tout le groupe.' },
+      ] },
     } } });
-    expect(view.get('.dossier-talents').text()).toContain('Aucune branche active');
-    expect(view.get('.dossier-talents').text()).not.toContain('Arc-bouté');
+    await view.get('[data-enemy-talent-open]').trigger('click');
+    const dialog = view.get('dialog');
+    await dialog.get('[data-enemy-talent="2"]').trigger('click');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Talent final');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Effet sur tout le groupe.');
+    expect(dialog.findAll('[data-empty-ring]')).toHaveLength(0);
+    view.unmount();
+  });
+
+  it('restores focus on the dossier button after escaping the nested view without closing the dossier', async () => {
+    const dto = enemy();
+    dto.combatant.enemyTalents = { level: 1, branchName: null, branchRank: 0, branchSize: 5,
+      talents: [{ name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique.' }] };
+    const view = mount(EnemyBattleDossier, { attachTo: document.body, props: { enemy: dto } });
+    const opener = view.get<HTMLButtonElement>('[data-enemy-talent-open]');
+    opener.element.focus();
+    await opener.trigger('click');
+    const dialog = view.get('dialog');
+    expect(dialog.element.contains(document.activeElement)).toBe(true);
+    expect(dialog.text()).toContain('Aucune branche active');
+    await dialog.trigger('keydown', { key: 'Escape', repeat: true });
+    expect(view.find('dialog').exists()).toBe(true);
+    await dialog.trigger('keydown', { key: 'Escape' });
+    expect(view.find('dialog').exists()).toBe(false);
+    expect(view.emitted('close')).toBeUndefined();
+    expect(document.activeElement).toBe(opener.element);
+    await opener.trigger('keydown', { key: 'Escape' });
+    expect(view.emitted('close')).toHaveLength(1);
+    view.unmount();
   });
 
   it('reports server-projected affinities and effective multipliers, excluding internal register codes', () => {

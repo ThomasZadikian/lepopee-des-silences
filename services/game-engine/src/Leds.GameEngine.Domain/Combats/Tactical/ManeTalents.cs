@@ -2,7 +2,7 @@ using Leds.GameEngine.Domain.Combats.StatusEffects;
 
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
-/// <summary>Combat descriptors and shared status rules for Mané's single active talent path.</summary>
+/// <summary>Combat descriptors and shared status rules for Mané's active talent constellation.</summary>
 public static class ManeTalents
 {
     public const string Compassion = "skill.mane.compassion";
@@ -30,38 +30,36 @@ public static class ManeTalents
     internal static bool ExpiresAtOwnerTurnEnd(string key) =>
         key is VengeanceArmed or CompassionGuard or LoveGuard or JoinedFocus;
 
+    private static readonly HashSet<string> KnownTalentKeys = Enumerable.Range(1, 3)
+        .SelectMany(family => Enumerable.Range(1, 5).Select(id => Node(family, id)))
+        .ToHashSet(StringComparer.Ordinal);
+
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> talentKeys)
     {
-        var path = Enumerable.Range(1, 3).Select(branch => (Branch: branch, Rank: ContiguousRank(talentKeys, branch)))
-            .FirstOrDefault(path => path.Rank > 0);
-        string[] tags = path.Rank > 0 ? [.. Enumerable.Range(1, path.Rank).Select(rank => Node(path.Branch, rank))] : [];
-        var extraMana = (path.Branch, path.Rank) switch
-        {
-            (1, >= 2) or (2, >= 3) => 3,
-            (3, >= 3) => 4,
-            _ => 0
-        };
+        var tags = ClassicalTalentLoadout.Read(talentKeys, KnownTalentKeys);
+        var extraMana = (tags.Contains(Node(1, 2)) ? 3 : 0)
+            + (tags.Contains(Node(2, 3)) ? 3 : 0)
+            + (tags.Contains(Node(3, 3)) ? 4 : 0);
 
         List<CombatantSkill> skills =
         [
             Create(Compassion, "Compassion", "AllyOrEnemy", "ManeCompassion", 14 + extraMana, CompassionBasePower, tags)
         ];
-        if (path.Rank >= 4)
-            skills.Add(path.Branch switch
-            {
-                1 => Create(Vengeance, "Vengeance", "Self", "ManeVengeance", 18, 0, tags, cooldown: 3),
-                2 => Create(Pity, "Pitié", "SingleEnemy", "ManePity", 20, PityBasePower, tags, cooldown: 2),
-                _ => Create(BrotherlyLove, "Amour fraternel", "SingleAlly", "ManeBrotherlyLove", 25, 25, tags, cooldown: 3),
-            });
-        if (path.Rank == 5 && talentKeys.Contains(Final))
+        if (tags.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
+        {
+            if (tags.Contains(Node(1, 4)))
+                skills.Add(Create(Vengeance, "Vengeance", "Self", "ManeVengeance", 18, 0, tags, cooldown: 3));
+            else if (tags.Contains(Node(2, 4)))
+                skills.Add(Create(Pity, "Pitié", "SingleEnemy", "ManePity", 20, PityBasePower, tags, cooldown: 2));
+            else if (tags.Contains(Node(3, 4)))
+                skills.Add(Create(BrotherlyLove, "Amour fraternel", "SingleAlly", "ManeBrotherlyLove", 25, 25, tags, cooldown: 3));
+        }
+        if (tags.Length == ClassicalTalentLoadout.FinalRequiredPoints && talentKeys.Contains(Final))
             skills.Add(Create(Judgement, "Jugement", "Self", "ManeJudgement", 25, JudgementBasePower, tags,
                 cooldown: 4, area: TacticalAreaShape.Map));
 
         return skills;
     }
-
-    private static int ContiguousRank(IReadOnlyCollection<string> keys, int branch) =>
-        Enumerable.Range(1, 5).TakeWhile(rank => keys.Contains(Node(branch, rank))).Count();
 
     private static CombatantSkill Create(string key, string name, string target, string effect, int mana,
         int power, string[] tags, int cooldown = 0, TacticalAreaShape area = TacticalAreaShape.Single) =>
@@ -71,11 +69,19 @@ public static class ManeTalents
 
     public static bool Has(CombatantSkill skill, int branch, int rank) => skill.Tags.Contains(Node(branch, rank));
 
-    public static int CompassionHealingPercent(CombatantSkill skill) =>
-        Has(skill, 3, 3) ? 10 : Has(skill, 3, 1) ? 6 : Has(skill, 2, 3) ? 25 : Has(skill, 1, 1) ? 20 : 15;
+    public static int CompassionHealingPercent(CombatantSkill skill)
+    {
+        // Group healing replaces the 15% base, but does not erase any additive
+        // healing talent picked on a different ring.
+        var basePercent = !Has(skill, 3, 1) ? 15 : Has(skill, 3, 3) ? 10 : 6;
+        return basePercent + (Has(skill, 1, 1) ? 5 : 0) + (Has(skill, 2, 3) ? 10 : 0);
+    }
+
+    private static int CompassionDamageBonus(CombatantSkill skill) =>
+        (Has(skill, 1, 1) ? 5 : 0) + (Has(skill, 2, 3) ? 10 : 0);
 
     public static decimal CompassionAttackMultiplier(CombatantSkill skill) =>
-        Has(skill, 2, 3) ? 1.10m : Has(skill, 1, 1) ? 1.05m : 1m;
+        1m + CompassionDamageBonus(skill) / 100m;
 
     public static IEnumerable<Combatant> PityTargets(TacticalCombat battle, Combatant actor) =>
         battle.Allies.Concat(battle.Enemies)
@@ -174,12 +180,13 @@ public static class ManeTalents
     {
         var recipient = Has(skill, 3, 1) ? "à chaque allié vivant" : "à l’allié ciblé";
         var description = $"Rend {CompassionHealingPercent(skill)} % de ses PV max {recipient}. Sur un ennemi, inflige des dégâts magiques.";
-        if (Has(skill, 1, 1)) description += " Dégâts de Compassion : +5 %.";
+        var damageBonus = CompassionDamageBonus(skill);
+        if (damageBonus > 0)
+            description += $" Dégâts de Compassion : +{damageBonus} %.";
         if (Has(skill, 1, 2)) description += " Ajoute la moitié du soin calculé, répartie sur les 5 prochains tours.";
         if (Has(skill, 1, 3)) description += " Une cible bénéficiant déjà d’un soin sur la durée récupère 10 % de son mana max.";
         if (Has(skill, 2, 1)) description += " Les autres ennemis du rang reçoivent 25 % des dégâts infligés à la cible.";
         if (Has(skill, 2, 2)) description += " Chaque ennemi touché subit, par tour pendant 3 tours, 10 % des dégâts que Compassion lui a infligés.";
-        if (Has(skill, 2, 3)) description += " Dégâts de Compassion : +10 %.";
         if (Has(skill, 3, 2)) description += " Les alliés soignés subissent 5 % de dégâts en moins pendant 2 tours.";
         if (Has(skill, 3, 3)) description += " Chaque allié récupère aussi 2 % de son mana max.";
         return description;

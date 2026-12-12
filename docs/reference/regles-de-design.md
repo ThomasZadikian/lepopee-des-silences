@@ -49,6 +49,10 @@ Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, 
 
 Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [double page et dialogue](../../apps/game-client/src/shared/components/CarnetSpread.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
 
+### Anneaux du Palais
+
+L’inné occupe le centre. Un rayon croissant signifie un rang plus avancé, le talent final reste distinct et l’Héroïque s’ouvre par son propre bouton. Un trait indique la sélection en cours, jamais un verrou. Les ronds vides n’ont ni action, ni clé, ni bonus : ils peuvent accueillir de futurs talents sans modifier les choix existants. Un prérequis réel se lit dans le détail, pas dans la couleur ou l’angle de l’astre. Les clés d’effet ne dépendent pas du rang visuel. Sur la fiche d’un ennemi, mêmes repères, sans commandes d’équipement et sans dévoiler d’options que le combattant ne possède pas.
+
 ## Vérifier avant de décliner
 
 1. Éprouve un parcours court dans la vraie route du jeu. Compare la situation avant/après, sans te limiter à une capture recadrée.

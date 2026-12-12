@@ -214,22 +214,20 @@ public sealed partial class TacticalCombat
             ? ChangeFormationRank(ally, RankOf(ally) + 1)
             : null;
 
-    private static readonly CounterGuardTalents[] PorteurBranches =
-    [
+    private const CounterGuardTalents ClassicPorteurTalents =
         CounterGuardTalents.Interposition | CounterGuardTalents.Elan | CounterGuardTalents.LeapingStrike
-            | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap,
-        CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
-            | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.Flurry,
-        CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection
-            | CounterGuardTalents.SteadfastGuard | CounterGuardTalents.LastBastion,
-    ];
+        | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap
+        | CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+        | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.Flurry
+        | CounterGuardTalents.Retreat | CounterGuardTalents.RearProtection | CounterGuardTalents.SharedProtection
+        | CounterGuardTalents.SteadfastGuard | CounterGuardTalents.LastBastion;
 
     public CombatTalentProgression PorteurTalentProgression
     {
         get
         {
             const int size = 5;
-            var rank = PorteurBranches.Max(branch => BitOperations.PopCount((uint)(CounterGuardUpgrades & branch)));
+            var rank = Math.Min(size, BitOperations.PopCount((uint)(CounterGuardUpgrades & ClassicPorteurTalents)));
             var final = rank == size && CounterGuardUpgrades.HasFlag(CounterGuardTalents.Frenzy);
             return new(size, rank, final, final ? HeroicPoints : 0);
         }

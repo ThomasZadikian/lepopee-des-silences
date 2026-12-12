@@ -249,9 +249,15 @@ export type RunTalentNodeDto = {
   description: string;
 };
 
+export type RunTalentSlotDto = {
+  talent: RunTalentNodeDto;
+  family: string;
+  requires: string[];
+};
+
 export type RunTalentTreeDto = {
   innate: RunTalentNodeDto;
-  branches: { name: string; talents: RunTalentNodeDto[] }[];
+  rings: RunTalentSlotDto[][];
   capstone?: RunTalentNodeDto | null;
   heroic?: RunTalentNodeDto | null;
   heroicContinuation?: RunTalentNodeDto[] | null;

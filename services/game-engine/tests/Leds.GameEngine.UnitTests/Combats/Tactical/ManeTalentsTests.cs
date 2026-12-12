@@ -10,6 +10,24 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed class ManeTalentsTests
 {
+    [Theory]
+    [InlineData(1, 30, 1.15)]
+    [InlineData(3, 16, 1.10)]
+    public void MixedCompassionCombinesItsCostsAndPotency(int firstBranch, int heal, double damage)
+    {
+        var skills = ManeTalents.Skills([
+            ManeTalents.Node(firstBranch, 1), ManeTalents.Node(1, 2), ManeTalents.Node(2, 3),
+            ManeTalents.Node(2, 4), ManeTalents.Node(2, 5), ManeTalents.Final
+        ]);
+        skills.Select(skill => skill.Key).Should().Equal(
+            ManeTalents.Compassion, ManeTalents.Pity, ManeTalents.Judgement);
+        var innate = skills.Single(skill => skill.Key == ManeTalents.Compassion);
+        innate.ManaCost.Should().Be(20);
+        ManeTalents.CompassionHealingPercent(innate).Should().Be(heal);
+        ManeTalents.CompassionAttackMultiplier(innate).Should().Be((decimal)damage);
+        ManeTalents.Description(innate).Should().Contain($"{heal} %").And.Contain("soin calculé");
+    }
+
     [Fact]
     public void LoadoutOnlyGrantsRankFourTechniqueAndFinalWhenPathIsComplete()
     {

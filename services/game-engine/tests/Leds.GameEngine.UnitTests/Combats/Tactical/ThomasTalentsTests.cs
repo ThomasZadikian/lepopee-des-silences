@@ -25,6 +25,29 @@ public sealed class ThomasTalentsTests
     private static readonly EmotionalTypeProfileProvider Types = new();
 
     [Fact]
+    public void MixedScanAppliesSharedWeaknessWithoutEmpoweringThomasAndSurvivesReload()
+    {
+        var (run, battle, thomas, ally, enemy, _) = Fight(0, mixed: [
+            ThomasTalents.Node(2, 1), ThomasTalents.Node(1, 2), ThomasTalents.Node(1, 3),
+            ThomasTalents.Node(2, 4), ThomasTalents.Node(2, 5)
+        ]);
+        var analyst = Skill(thomas, ThomasTalents.Analyst);
+        SideBattleTargeting.LegalCenters(battle, thomas, analyst).Should().Contain(ally);
+        thomas.Skills.Should().Contain(skill => skill.Key == ThomasTalents.Alteration);
+        thomas.Skills.Should().NotContain(skill => skill.Key == ThomasTalents.Link || skill.Key == ThomasTalents.Erudition);
+        Resolver.Resolve(battle, thomas, analyst, [enemy]);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(battle, run.Id.Value),
+            battle.EmotionalAffinityMatrix);
+        var restoredEnemy = restored.Enemies.Single(unit => unit.Id == enemy.Id);
+        var restoredThomas = restored.Allies.Single(unit => unit.Id == thomas.Id);
+        ThomasTalents.DirectMultiplier(restoredThomas, restoredEnemy, DamageEffectiveness.Neutral).Should().Be(1.05m);
+        var normal = Resolver.Resolve(restored, restoredThomas, Strike("Neutral"), [restoredEnemy]);
+        normal.LogEntries.Should().NotContain(entry => entry.Type == "WeaknessHit");
+        var neutralized = Resolver.Resolve(restored, restoredEnemy, Strike("Rupture"), [restoredThomas]);
+        neutralized.LogEntries.Should().NotContain(entry => entry.Type == "WeaknessHit");
+    }
+
+    [Fact]
     public async Task ScanUnlocksTheDossierAndCarriesOnlySpeciesKnowledgeToAnotherRun()
     {
         var (run, battle, thomas, _, enemy, _) = Fight(1);
@@ -159,11 +182,11 @@ public sealed class ThomasTalentsTests
         return new(repo.Object, Resolver, Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), enemy.Object);
     }
 
-    private static (Run, TacticalCombat, Combatant, Combatant, Combatant, Combatant) Fight(int branch, bool hallDamageStats = false)
+    private static (Run, TacticalCombat, Combatant, Combatant, Combatant, Combatant) Fight(int branch, bool hallDamageStats = false, IReadOnlyCollection<string>? mixed = null)
     {
         var run = TestGameEngineFactory.CreateRun();
         var thomas = Combatant.Create(CombatantId.New(), "ally.thomas", "Thomas", CombatantSide.Player,
-            "Support", 100, 100, 0, 0, 100, 0, ThomasTalents.Skills(Enumerable.Range(1, 5)
+            "Support", 100, 100, 0, 0, 100, 0, ThomasTalents.Skills(mixed ?? Enumerable.Range(1, 5)
                 .Select(rank => ThomasTalents.Node(branch, rank)).ToArray()),
             attackPower: hallDamageStats ? 21 : 15, defense: 10, speed: 20, maxMana: 100,
             magicAttack: hallDamageStats ? 13 : 14,

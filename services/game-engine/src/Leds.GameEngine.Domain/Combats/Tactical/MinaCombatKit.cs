@@ -60,15 +60,15 @@ public static class MinaCombatKit
     public static bool IsFullOwnerTurnCooldown(string skillKey) =>
         skillKey is Miniature or TheWorld or Restoration or GoldExperience;
 
-    private static readonly string[] Branches = ["killer-queen", "the-world", "crazy-diamond"];
+    private static readonly HashSet<string> KnownTalentKeys = new[] { "killer-queen", "the-world", "crazy-diamond" }
+        .SelectMany(family => Enumerable.Range(1, 5).Select(id => $"mina.{family}.{id}"))
+        .ToHashSet(StringComparer.Ordinal);
 
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> selectedKeys)
     {
-        var path = Branches.Select(branch => Enumerable.Range(1, 5)
-            .Select(rank => $"mina.{branch}.{rank}")
-            .TakeWhile(selectedKeys.Contains).ToArray()).FirstOrDefault(keys => keys.Length > 0) ?? [];
-        IReadOnlyCollection<string> talentKeys = path.Length == 5 && selectedKeys.Contains("mina.final")
-            ? [.. path, "mina.final"] : path;
+        var selected = ClassicalTalentLoadout.Read(selectedKeys, KnownTalentKeys);
+        IReadOnlyCollection<string> talentKeys = selected.Length == ClassicalTalentLoadout.FinalRequiredPoints && selectedKeys.Contains("mina.final")
+            ? [.. selected, "mina.final"] : selected;
         var world = talentKeys.Contains("mina.the-world.1");
         var diamondHeal = talentKeys.Contains("mina.crazy-diamond.2");
         List<CombatantSkill> result =
@@ -77,15 +77,18 @@ public static class MinaCombatKit
                 "Damage", 12, 0, 18, tags: [world ? "melee" : "ranged", .. talentKeys],
                 category: "Magic", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
         ];
-        if (talentKeys.Contains("mina.killer-queen.4"))
-            result.Add(CombatantSkill.Create(Miniature, "Stand Proud miniature", "Debuff", "SingleEnemy",
-                "MinaMiniature", 16, 0, 0, tags: talentKeys, category: "Magic", cooldown: 3, emotionalRegister: "Folie"));
-        if (talentKeys.Contains("mina.the-world.4"))
-            result.Add(CombatantSkill.Create(TheWorld, "The World", "Debuff", "Self",
-                "MinaTheWorld", 25, 0, 0, tags: talentKeys, category: "Magic", cooldown: 5, emotionalRegister: "Folie"));
-        if (talentKeys.Contains("mina.crazy-diamond.4"))
-            result.Add(CombatantSkill.Create(Restoration, "Restauration", "Damage", "SingleEnemy",
-                "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], category: "Magic", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
+        if (selected.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
+        {
+            if (talentKeys.Contains("mina.killer-queen.4"))
+                result.Add(CombatantSkill.Create(Miniature, "Stand Proud miniature", "Debuff", "SingleEnemy",
+                    "MinaMiniature", 16, 0, 0, tags: talentKeys, category: "Magic", cooldown: 3, emotionalRegister: "Folie"));
+            else if (talentKeys.Contains("mina.the-world.4"))
+                result.Add(CombatantSkill.Create(TheWorld, "The World", "Debuff", "Self",
+                    "MinaTheWorld", 25, 0, 0, tags: talentKeys, category: "Magic", cooldown: 5, emotionalRegister: "Folie"));
+            else if (talentKeys.Contains("mina.crazy-diamond.4"))
+                result.Add(CombatantSkill.Create(Restoration, "Restauration", "Damage", "SingleEnemy",
+                    "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], category: "Magic", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
+        }
         if (talentKeys.Contains("mina.final"))
             result.Add(CombatantSkill.Create(GoldExperience, "Gold expérience", "Buff", "AllyOrEnemy",
                 "MinaGoldExperience", 25, 0, 0, category: "Magic", cooldown: 4, emotionalRegister: "Folie"));

@@ -27,19 +27,23 @@ public static class ThomasTalents
     public static bool IsThomas(Combatant actor) => actor.Side == CombatantSide.Player
         && actor.PermanentSkills.Any(skill => skill.Key == Analyst);
 
+    private static readonly HashSet<string> KnownTalentKeys = Enumerable.Range(1, 2)
+        .SelectMany(family => Enumerable.Range(1, 5).Select(id => Node(family, id)))
+        .ToHashSet(StringComparer.Ordinal);
+
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> talentKeys)
     {
-        var path = Enumerable.Range(1, 2).Select(branch => (Branch: branch, Rank: Enumerable.Range(1, 5)
-            .TakeWhile(rank => talentKeys.Contains(Node(branch, rank))).Count())).FirstOrDefault(path => path.Rank > 0);
-        string[] tags = path.Rank == 0 ? [] : [.. Enumerable.Range(1, path.Rank).Select(rank => Node(path.Branch, rank))];
+        var tags = ClassicalTalentLoadout.Read(talentKeys, KnownTalentKeys);
         List<CombatantSkill> result = [Create(Analyst, "Analyste", "Damage",
-            path.Branch == 2 ? "AllyOrEnemy" : "SingleEnemy", "ThomasAnalyst", 8, AnalystPower, tags)];
-        if (path is (1, >= 4))
+            tags.Contains(Node(2, 1)) ? "AllyOrEnemy" : "SingleEnemy", "ThomasAnalyst", 8, AnalystPower, tags)];
+        var reachedTechnique = tags.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints;
+        var erudition = reachedTechnique && tags.Contains(Node(1, 4));
+        if (erudition)
             result.Add(Create(Erudition, "Érudition", "Support", "SingleEnemy", "ThomasErudition", 14, 0,
                 tags, cooldown: 2, area: TacticalAreaShape.Cross));
-        if (path is (2, >= 2))
+        if (tags.Contains(Node(2, 1)) && tags.Contains(Node(2, 2)))
             result.Add(Create(Link, "Lien mutuel", "Buff", "SingleAlly", "ThomasLink", 14, 0, tags, cooldown: 3));
-        if (path is (2, >= 4))
+        if (reachedTechnique && !erudition && tags.Contains(Node(2, 4)))
             result.Add(Create(Alteration, "Altération", "Debuff", "SingleEnemy", "ThomasAlteration", 18, 0, tags, cooldown: 3));
         return result;
     }
@@ -60,11 +64,22 @@ public static class ThomasTalents
     public static CombatStatusEffect? Effect(Combatant target, string key) =>
         target.StatusEffects.FirstOrDefault(effect => effect.Key == key);
 
+    // Values 0–5 are historical contiguous ranks, still readable on existing battles.
+    private const int MixedAnalysisMask = 1 << 3;
+
+    private static bool HasAnalysisEffect(int magnitude, int rank) =>
+        (magnitude & MixedAnalysisMask) == 0 ? magnitude >= rank : (magnitude & (1 << (rank - 1))) != 0;
+
+    public static bool GrantsSharedWeakness(int magnitude) => HasAnalysisEffect(magnitude, 2);
+
     public static void MarkAnalyzed(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill)
     {
-        var rank = Enumerable.Range(1, 5).Count(rank => Has(actor, 1, rank));
+        var effects = MixedAnalysisMask;
+        for (var rank = 1; rank <= 3; rank++)
+            if (Has(actor, 1, rank))
+                effects |= 1 << (rank - 1);
         target.ReplaceStatusEffect(CombatStatusEffect.Create(Analyzed, "Analysé", StatusEffectKind.StatModifier,
-            battle.StatusClockFor(target.Id.Value), durationTicks: 1, magnitude: rank, isPermanent: true,
+            battle.StatusClockFor(target.Id.Value), durationTicks: 1, magnitude: effects, isPermanent: true,
             sourceCombatantId: actor.Id.Value, sourceActionName: skill.DisplayName, sourceCasterName: actor.DisplayName));
     }
 
@@ -103,17 +118,19 @@ public static class ThomasTalents
         if (original == DamageEffectiveness.Immune) return null;
         if (skill.Key == SupportStrike && skill.Tags.Contains("thomas.force-weak"))
             return DamageEffectiveness.Weak;
-        if (Effect(target, Analyzed) is { Magnitude: >= 1 } mark && mark.FirstStackSourceId == actor.Id.Value)
+        if (Effect(target, Analyzed) is { } mark && mark.FirstStackSourceId == actor.Id.Value
+            && HasAnalysisEffect(mark.Magnitude, 1))
             return DamageEffectiveness.Weak;
-        if (original == DamageEffectiveness.Weak && Effect(actor, Analyzed) is { Magnitude: >= 3 } counter
-            && counter.FirstStackSourceId == target.Id.Value
+        if (original == DamageEffectiveness.Weak && Effect(actor, Analyzed) is { } counter
+            && counter.FirstStackSourceId == target.Id.Value && HasAnalysisEffect(counter.Magnitude, 3)
             && matrix.Resolve(actor.NaturalEmotionalType, target.NaturalEmotionalType) == DamageEffectiveness.Weak)
             return DamageEffectiveness.Neutral;
         return null;
     }
 
     public static decimal DirectMultiplier(Combatant actor, Combatant target, DamageEffectiveness outcome) =>
-        (actor.Side == CombatantSide.Player && target.Side == CombatantSide.Enemy && Effect(target, Analyzed) is { Magnitude: >= 2 }
+        (actor.Side == CombatantSide.Player && target.Side == CombatantSide.Enemy && Effect(target, Analyzed) is { } mark
+            && GrantsSharedWeakness(mark.Magnitude)
             ? 1.05m : 1m)
         * (outcome is DamageEffectiveness.Neutral or DamageEffectiveness.Weak && Effect(target, AllyProtection) is not null
             ? .85m : 1m);

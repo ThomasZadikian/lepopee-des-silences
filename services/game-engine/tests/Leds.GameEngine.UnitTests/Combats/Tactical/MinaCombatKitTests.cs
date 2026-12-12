@@ -14,6 +14,29 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed class MinaCombatKitTests
 {
     [Fact]
+    public void ConstellationKeepsBombAndHealingTogetherAndGrantsOnlyTheChosenTechnique()
+    {
+        var (battle, mina, ally, enemy, _) = Fight(mixed: [
+            "mina.killer-queen.1", "mina.crazy-diamond.2", "mina.crazy-diamond.3",
+            "mina.the-world.4", "mina.the-world.5", "mina.final"
+        ]);
+        var skills = mina.Skills;
+        skills.Select(skill => skill.Key).Should().Equal(
+            MinaCombatKit.StandProud, MinaCombatKit.TheWorld, MinaCombatKit.GoldExperience);
+        var innate = skills.Single(skill => skill.Key == MinaCombatKit.StandProud);
+        innate.TargetingType.Should().Be("AllyOrEnemy");
+        innate.Tags.Should().Contain("mina.killer-queen.1").And.Contain("mina.crazy-diamond.3");
+        MinaCombatKit.Description(innate).Should().Contain("Pose une bombe").And.Contain("rend 10 %");
+        MinaCombatKit.Description(skills.Single(skill => skill.Key == MinaCombatKit.TheWorld))
+            .Should().Contain("5 % de dégâts subis");
+        Land(battle, mina, innate, enemy);
+        MinaCombatKit.Find(enemy, MinaCombatKit.PrimaryBomb).Should().NotBeNull();
+        ally.ApplyVitalityDamage(20);
+        new CombatSkillEffectResolver().Resolve(battle, mina, innate, [ally]);
+        ally.CurrentVitality.Should().BeGreaterThan(80);
+    }
+
+    [Fact]
     public void StandProudIsInnateAndDoesNotRequireReachUnlessWorldBranch()
     {
         var (battle, mina, ally, enemy, _) = Fight();
@@ -290,13 +313,13 @@ public sealed class MinaCombatKitTests
     private static CombatantSkill Skill(Combatant actor, string key) => actor.Skills.Single(skill => skill.Key == key);
 
     private static (TacticalCombat Battle, Combatant Mina, Combatant Ally, Combatant Enemy, Combatant Other) Fight(
-        string? branch = null, int rank = 0, bool final = false)
+        string? branch = null, int rank = 0, bool final = false, IReadOnlyCollection<string>? mixed = null)
     {
         var run = TestGameEngineFactory.CreateRun();
         var keys = Enumerable.Range(1, rank).Select(index => $"mina.{branch}.{index}").ToList();
         if (final) keys.Add("mina.final");
         var mina = Combatant.Create(CombatantId.New(), "ally.mina", "Mina", CombatantSide.Player,
-            "Support", 100, 100, 0, 0, 100, 0, MinaCombatKit.Skills(keys),
+            "Support", 100, 100, 0, 0, 100, 0, MinaCombatKit.Skills(mixed ?? keys),
             attackPower: 20, defense: 10, speed: 20, maxMana: 100, magicAttack: 27, sourceDefinitionKey: "character.mina");
         var ally = Combatant.Create(CombatantId.New(), "ally.test", "Allié", CombatantSide.Player,
             "Support", 100, 100, 0, 0, 100, 0, attackPower: 10, defense: 10, speed: 12, maxMana: 100);
