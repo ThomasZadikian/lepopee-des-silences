@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { ShaderMaterial, type Scene, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import { profileDesigns } from '../side-battle/figureProfiles';
 import { createHallProjectionArt, hallCombatFigure } from './hallProjectionArt';
@@ -20,6 +21,43 @@ describe('Projection du Hall', () => {
       for (const layer of profileDesigns[expected]!.layers) {
         expect(root?.getObjectByName(layer.name)).toBeDefined();
       }
+    } finally { art.dispose(); }
+  });
+
+  it('smooths the zoomed architecture when refreshing its cache, not on animation frames', () => {
+    const art = createHallProjectionArt();
+    let target: WebGLRenderTarget | null = null;
+    const draws: { target: WebGLRenderTarget | null; scene: Scene }[] = [];
+    const renderer = {
+      setRenderTarget: (value: WebGLRenderTarget | null) => { target = value; },
+      clear: vi.fn(),
+      clearDepth: vi.fn(),
+      render: (scene: Scene) => { draws.push({ target, scene }); },
+    } as unknown as WebGLRenderer;
+    try {
+      art.resize(renderer, 1366, 575, 1.55);
+      const [geometry, filtered, mask] = draws;
+      expect(geometry?.target?.depthTexture).toBeDefined();
+      expect(filtered?.target?.depthBuffer).toBe(false);
+      expect(filtered?.target?.width).toBe(2117);
+      expect(filtered?.target?.height).toBe(891);
+      const filter = filtered?.scene.children[0] as unknown as { material: ShaderMaterial };
+      expect(filter.material.uniforms.tDiffuse?.value).toBe(geometry?.target?.texture);
+      expect(filter.material.uniforms.resolution?.value.toArray()).toEqual([1 / 2117, 1 / 891]);
+      expect(mask?.target?.width).toBe(683);
+
+      draws.length = 0;
+      art.render(renderer, 100, true);
+      art.render(renderer, 200, true);
+      expect(draws).toHaveLength(4);
+      expect(draws.every(draw => draw.target === null)).toBe(true);
+      const composite = draws[0]!.scene.children[0] as unknown as { material: ShaderMaterial };
+      expect(composite.material.uniforms.architectureColor?.value).toBe(filtered?.target?.texture);
+
+      draws.length = 0;
+      art.render(renderer, 250, true, false);
+      expect(draws.filter(draw => draw.target)).toHaveLength(2);
+      expect(draws[1]!.target).toBe(filtered?.target);
     } finally { art.dispose(); }
   });
 

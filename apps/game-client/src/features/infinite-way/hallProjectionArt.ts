@@ -1,8 +1,10 @@
 import {
   AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, Fog,
   Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, OrthographicCamera,
-  PerspectiveCamera, PlaneGeometry, Scene, UnsignedIntType, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer,
+  PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, WebGLRenderTarget,
+  type BufferGeometry, type WebGLRenderer,
 } from 'three';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
 import { makeConstellationArt } from '../side-battle/constellationArt';
 import { applyCelLighting } from '../../shared/graphics/celLighting';
@@ -47,11 +49,23 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
 
   const depth = new DepthTexture(1, 1, UnsignedIntType);
   const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth });
+  const smoothed = new WebGLRenderTarget(1, 1, { depthBuffer: false });
   const canvas = new Scene();
   const clipCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
   clipCamera.position.z = 1;
   const geometry = new PlaneGeometry(2, 2);
-  const lightSurface = makeHallLightSurface(buffer.texture, depth, candlelight.spill);
+  // The antialias option only affects the display framebuffer, not the
+  // cached room. Resolve its high-contrast edges once per repaint, before
+  // adding the animated candles and before the browser magnifies the canvas.
+  const texel = new Vector2(1, 1);
+  const smoothEdges = new ShaderMaterial({
+    uniforms: { tDiffuse: { value: buffer.texture }, resolution: { value: texel } },
+    vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const edgePass = new Scene();
+  edgePass.add(new Mesh(geometry, smoothEdges));
+  const lightSurface = makeHallLightSurface(smoothed.texture, depth, candlelight.spill);
   canvas.add(new Mesh(geometry, lightSurface.material));
 
   const stand = new BoxGeometry();
@@ -130,6 +144,8 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
     try {
       renderer.clear();
       renderer.render(background, camera);
+      renderer.setRenderTarget(smoothed);
+      renderer.render(edgePass, clipCamera);
     } finally {
       renderer.setRenderTarget(null);
     }
@@ -144,6 +160,8 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
       frameHallInterior(camera, width, height);
       lightSurface.setCamera(camera);
       buffer.setSize(Math.max(1, Math.floor(width * ratio)), Math.max(1, Math.floor(height * ratio)));
+      smoothed.setSize(buffer.width, buffer.height);
+      texel.set(1 / buffer.width, 1 / buffer.height);
       paintBackdrop(renderer);
       candlelight.update(0, false, candlesLit);
       lightSurface.bake(renderer, width, height);
@@ -170,6 +188,8 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
       hall.dispose();
       combatArt?.dispose();
       buffer.dispose();
+      smoothed.dispose();
+      smoothEdges.dispose();
       geometry.dispose();
       lightSurface.dispose();
       for (const piece of [stand, cone, ball, rod, cloth]) piece.dispose();
