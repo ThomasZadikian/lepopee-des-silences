@@ -19,7 +19,7 @@ export const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: { name: 'character-selection' },
+      redirect: { name: 'threshold' },
     },
     {
       path: '/connexion',
@@ -85,6 +85,7 @@ export const router = createRouter({
       path: '/ile-des-developpeurs',
       name: 'developer-island',
       component: DeveloperIslandPage,
+      props: route => ({ sourceRunId: typeof route.query.hall === 'string' ? route.query.hall : undefined }),
       meta: { requiresAuth: true, requiresCharacterSelection: true },
     },
     {

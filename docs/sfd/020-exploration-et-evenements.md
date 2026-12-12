@@ -37,7 +37,12 @@ Le décor de référence est généré par code : architecture en perspective, p
 
 ## Île des développeurs
 
-La terrasse de l’Île est une salle hors canon réservée au parcours d’essai, distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
+La terrasse de l’Île est hors canon. Depuis le Hall d’une traversée normale, le bouton **Île des développeurs**, à côté de **DevTools**, apparaît seulement en exploration libre lorsque le client et le serveur de développement autorisent l’atelier et que le compte a le rôle Developer ou Administrator. Il ne consomme aucun nœud et ne fait avancer ni la salle ni la traversée.
+
+- L’atelier demande uniquement de configurer les adversaires. Au lancement, le moteur copie l’équipe courante : membres, registres, équipement porté, statistiques, talents, PV et mana, y compris les K.O. Les presets de héros ne s’appliquent pas à cette copie. L’atelier n’importe ni la Besace ni les lois et le climat du Hall.
+- L’essai utilise un identifiant distinct et ne rend ni récompense ni progression au compte ou à la traversée. **Retour au Hall** pendant l’essai ou à sa fin revient à la même traversée. Un nouvel essai relit l’équipe courante. L’accès serveur vérifie le rôle, la propriété et le point sûr.
+
+**Ancienne sandbox autonome.** Le parcours historique de test garde son mode distinct et n’est plus l’écran de départ. La terrasse est distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
 
 - Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants peuvent contenir des combats ordinaires. Le configurateur d’essai donne la rareté et le niveau de chaque ennemi.
 - Le Catalog lie les mannequins et la Gardienne du Phare à cette salle. Choisir la Présence permet de suivre le dialogue et de revenir sur le parcours. Le combat, les objets et le marchand passent par les résolveurs existants.

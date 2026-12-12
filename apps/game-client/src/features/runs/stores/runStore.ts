@@ -1,4 +1,5 @@
 import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
+import type { StartRunResponse, DeveloperTrainingSetup } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { rewardApi } from '../../rewards/api/rewardApi';
@@ -391,11 +392,13 @@ export const useRunStore = defineStore('run', () => {
   // Run lifecycle
   // -------------------------------------------------------------------------
 
-  async function activateStartedRun(run: RunDto, animateOpening = false, openingEvents: TacticalCombatEventDto[] = []) {
+  async function activateStartedRun(run: RunDto, animateOpening = false, openingEvents: TacticalCombatEventDto[] = [],
+    terminalTraining?: StartRunResponse['terminalTrainingOpening']) {
     // Training can arrive with an already-active fight. Fetch it before exposing
     // the run so navigation cannot get stuck in the combat preparation screen.
-    const openedCombat = run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null;
-    terminalOpening.value = null;
+    const openedCombat = terminalTraining ?? (run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null);
+    terminalOpening.value = terminalTraining && openingEvents.length
+      ? { runId: run.id, combatId: terminalTraining.id } : null;
     lastChoiceResult.value = null;
     currentRun.value = run;
     pendingRewardOffer.value = null;
@@ -454,6 +457,19 @@ export const useRunStore = defineStore('run', () => {
       const run = unwrapRunResponse(response);
       await activateStartedRun(run, true, response.combatOpeningEvents);
     });
+  }
+
+  async function startHallTraining(runId: string, setup: DeveloperTrainingSetup): Promise<string | null> {
+    let trainingRunId: string | null = null;
+    await execute(async () => {
+      const accessToken = getAccessToken();
+      if (!accessToken) throw new Error('Une session développeur est requise pour rejoindre l’Île.');
+      const response = await runApi.startHallTraining(runId, setup, accessToken);
+      const run = unwrapRunResponse(response);
+      await activateStartedRun(run, true, response.combatOpeningEvents, response.terminalTrainingOpening);
+      trainingRunId = run.id;
+    });
+    return trainingRunId;
   }
 
   async function loadRun(runId: string) {
@@ -966,6 +982,7 @@ export const useRunStore = defineStore('run', () => {
     startRun,
     findDeveloperSandbox,
     resetDeveloperSandbox,
+    startHallTraining,
     loadRun,
     progressRun,
     loadPendingReward,

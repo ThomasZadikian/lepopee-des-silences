@@ -9,6 +9,9 @@ import { useEmotionalRegisterCatalog } from '../features/emotional-registers/sto
 const getAvailability = vi.hoisted(() => vi.fn());
 vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
 
+vi.mock('../features/devtools/utils/isDevToolsEnabled', () => ({ isDevToolsEnabled: () => true }));
+vi.mock('../features/account/authSession', () => ({ getAccessToken: () => 'developer-session' }));
+vi.mock('../shared/api/playerApi', () => ({ playerApi: { getAccount: async () => ({ role: 'Developer' }) } }));
 const router = { replace: vi.fn() };
 const stubs = {
   LivingWalls: true,
@@ -21,6 +24,7 @@ const stubs = {
 const runStore = reactive({
   findDeveloperSandbox: vi.fn(),
   resetDeveloperSandbox: vi.fn(),
+  startHallTraining: vi.fn(),
   currentRun: { id: 'sandbox-1' } as { id: string } | null,
   runActionError: null as string | null,
   error: null as string | null,
@@ -36,6 +40,30 @@ describe('DeveloperIslandPage', () => {
     runStore.currentRun = { id: 'sandbox-1' };
     runStore.runActionError = null;
     runStore.error = null;
+  });
+
+  it('selects enemies without replacing the Hall hero build', async () => {
+    getAvailability.mockResolvedValue({ enabled: true, developerTrainingEnabled: true });
+    const hall = {
+      id: 'my-hall', mode: 'Normal', status: 'Active',
+      currentRoom: { catalogRoomKey: 'room.halldentree', state: 'Active' },
+      party: { members: [{ isDefeated: false }] },
+    };
+    runStore.currentRun = hall;
+    runStore.startHallTraining.mockResolvedValue('training-attempt');
+    const wrapper = mount(DeveloperIslandPage, { props: { sourceRunId: 'my-hall' }, global: { stubs } });
+    await flushPromises();
+
+    expect(runStore.findDeveloperSandbox).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-talent-node]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Retour au Hall');
+    await wrapper.get('[data-testid=reset-sandbox]').trigger('click');
+    await flushPromises();
+    expect(runStore.startHallTraining).toHaveBeenCalledWith('my-hall', {
+      heroTalent: null, reinforcedParty: false, enemies: [{ kind: 'dummy', level: 1, rarity: 'Common' }],
+    });
+    expect(router.replace).toHaveBeenCalledWith({ name: 'run', params: { runId: 'training-attempt' } });
+    expect(runStore.resetDeveloperSandbox).not.toHaveBeenCalled();
   });
 
   it('does not open or reset the sandbox while traversals are suspended', async () => {

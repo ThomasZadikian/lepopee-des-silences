@@ -142,6 +142,7 @@ export type RunDto = {
   /** Terminal result when status === 'Resolved'. Legacy payloads may still use terminal statuses. */
   outcome?: 'Success' | 'Defeat' | 'Abandon' | null;
   mode?: 'Normal' | 'DeveloperSandbox' | 'DeveloperCombatTraining';
+  developerSourceRunId?: string | null;
   progressionMode?: 'Story' | 'Standard';
   storyDifficulty?: 'Canonical' | null;
   difficultyLevel?: number | null;
@@ -392,7 +393,10 @@ export type RunResponse =
   | { data: RunDto }
   | { value: RunDto };
 
-export type StartRunResponse = RunResponse & { combatOpeningEvents?: import('../../combat/types/combatContracts').TacticalCombatEventDto[] };
+export type StartRunResponse = RunResponse & {
+  combatOpeningEvents?: import('../../combat/types/combatContracts').TacticalCombatEventDto[];
+  terminalTrainingOpening?: import('../../combat/types/combatContracts').TacticalCombatRuntimeDto | null;
+};
 
 export type GetOpenRunResponse = { run: RunDto | null };
 

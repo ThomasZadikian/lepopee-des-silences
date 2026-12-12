@@ -20,6 +20,8 @@ vi.mock('../shared/api/playerApi', async (importOriginal) => {
   const { playerApi, ...exports } = await importOriginal<typeof import('../shared/api/playerApi')>();
   return { ...exports, playerApi: { ...playerApi, getAccount: vi.fn() } };
 });
+const getAvailability = vi.hoisted(() => vi.fn());
+vi.mock('../features/runs/api/traversalAvailability', () => ({ getTraversalAvailability: getAvailability }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => router }));
 vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
@@ -87,6 +89,7 @@ describe('RunPage session and test controls', () => {
     setActivePinia(createPinia());
     vi.resetAllMocks();
     account('Player');
+    getAvailability.mockResolvedValue({ enabled: true, developerTrainingEnabled: true });
     vi.stubEnv('DEV', true);
     vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', 'true');
   });
@@ -415,6 +418,43 @@ describe('RunPage session and test controls', () => {
     await save!.trigger('click');
     await flushPromises();
     expect(router.replace).toHaveBeenCalledWith({ name });
+    view.unmount();
+  });
+
+  it.each([
+    ['Developer', true, true, 'Normal', 'room.halldentree', false, true],
+    ['Player', true, true, 'Normal', 'room.halldentree', false, false],
+    ['Developer', false, true, 'Normal', 'room.halldentree', false, false],
+    ['Developer', true, false, 'Normal', 'room.halldentree', false, false],
+    ['Developer', true, true, 'Normal', 'room.later', false, false],
+    ['Developer', true, true, 'Normal', 'room.halldentree', true, false],
+    ['Developer', true, true, 'DeveloperCombatTraining', 'room.halldentree', false, false],
+  ] as const)('shows the linked Island only in authorized Hall exploration (%s %s %s %s %s %s)', async (role, flag, server, mode, key, combat, visible) => {
+    account(role);
+    vi.stubEnv('VITE_GAME_CLIENT_DEVTOOLS_ENABLED', String(flag));
+    getAvailability.mockResolvedValue({ developerTrainingEnabled: server });
+    const view = mountRun(mode, { combat, party: [mina] });
+    const store = useRunStore();
+    store.currentRun = { ...store.currentRun!, currentRoom: { ...store.currentRun!.currentRoom, catalogRoomKey: key } };
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(view.find('[data-hall-workshop]').exists()).toBe(visible);
+    view.unmount();
+  });
+
+  it('returns to the exact source Hall without abandoning or saving it', async () => {
+    account('Developer');
+    const view = mountRun('DeveloperCombatTraining', { combat: true });
+    const store = useRunStore();
+    store.currentRun = { ...store.currentRun!, developerSourceRunId: 'original-run' };
+    const abandon = vi.spyOn(store, 'abandonCurrentRun');
+    const save = vi.spyOn(store, 'saveAndExitCurrentRun');
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    await view.findAll('button').find(button => button.text() === 'Retour au Hall')!.trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ name: 'run', params: { runId: 'original-run' } });
+    expect(abandon).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
     view.unmount();
   });
 

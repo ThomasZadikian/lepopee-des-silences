@@ -326,7 +326,7 @@ public sealed class CombatFactory : ICombatFactory
 
         var (bossVitalityMultiplier, bossPowerMultiplier, bossGuardBonus) = EncounterBonus(draft.EncounterType);
 
-        var enemies = draft.Enemies
+        var enemies = draft.TrainingEnemies ?? draft.Enemies
             .SelectMany(enemy =>
             {
                 var build = enemy.CampaignBuild;

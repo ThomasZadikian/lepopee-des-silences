@@ -5,19 +5,29 @@ import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import PorteurTalentTree from '../features/porteur-talents/PorteurTalentTree.vue';
+import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
+import { runApi } from '../features/runs/api/runApi';
+import { getAccessToken } from '../features/account/authSession';
+import { playerApi } from '../shared/api/playerApi';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
+import { unwrapRunResponse } from '../features/runs/types/runTypes';
 import type { DeveloperTrainingEnemy, DeveloperTrainingSetup, DummyLevel, TrainingRarity, WorkshopEnemyKind, WorkshopEnemyBranch } from '../features/runs/types/runTypes';
 import { useRunStore } from '../features/runs/stores/runStore';
 
+const props = defineProps<{ sourceRunId?: string }>();
 const router = useRouter();
 const runStore = useRunStore();
 const error = computed(() => runStore.runActionError || runStore.error);
 const isChecking = ref(true);
 const confirmingReset = ref(false);
 const availability = ref<TraversalAvailability | null>(null);
+const sourceReady = ref(false);
+const sourceError = ref<string | null>(null);
+const linked = computed(() => props.sourceRunId !== undefined);
+const existingSandbox = computed(() => linked.value ? null : runStore.currentRun);
 const trainingMode = computed(() => availability.value?.developerTrainingEnabled === true);
-const developerAccess = computed(() => availability.value?.enabled === true || trainingMode.value);
+const developerAccess = computed(() => linked.value ? sourceReady.value : availability.value?.enabled === true || trainingMode.value);
 const selectedTalents = ref<DeveloperTrainingSetup['heroTalent']>(null);
 const heroicRank = ref(1);
 const talentTree = ref<InstanceType<typeof PorteurTalentTree> | null>(null);
@@ -51,15 +61,15 @@ function setEnemyKind(enemy: DeveloperTrainingEnemy, kind: WorkshopEnemyKind) {
 }
 const activeOpponents = computed(() => opponents.value.slice(0, enemyCount.value));
 const setup = computed<DeveloperTrainingSetup>(() => ({
-  heroTalent: selectedTalents.value,
-  ...(selectedTalents.value?.startsWith('talent-serment-') && heroicRank.value > 1 ? { heroicRank: heroicRank.value } : {}),
-  reinforcedParty: reinforcedParty.value,
+  heroTalent: linked.value ? null : selectedTalents.value,
+  ...(!linked.value && selectedTalents.value?.startsWith('talent-serment-') && heroicRank.value > 1 ? { heroicRank: heroicRank.value } : {}),
+  reinforcedParty: !linked.value && reinforcedParty.value,
   enemies: activeOpponents.value.map(enemy => ({
     kind: enemy.kind, level: enemy.level, rarity: enemy.rarity,
     ...(enemy.kind !== 'boss' && enemy.level > 1 ? { branch: branchFor(enemy) } : {}),
   })),
 }));
-const resetLabel = computed(() => launching.value ? 'Préparation…' : runStore.currentRun
+const resetLabel = computed(() => launching.value ? 'Préparation…' : existingSandbox.value
   ? (confirmingReset.value ? 'Confirmer la réinitialisation' : trainingMode.value ? 'Remplacer le combat de test' : 'Réinitialiser')
   : trainingMode.value ? 'Lancer le combat' : 'Créer l’environnement');
 
@@ -73,9 +83,27 @@ function setEnemyCount(count: number) {
 onMounted(async () => {
   try {
     availability.value = await getTraversalAvailability();
-    if (developerAccess.value) await runStore.findDeveloperSandbox();
+    if (linked.value) {
+      const token = isDevToolsEnabled() ? getAccessToken() : null;
+      if (!token || !trainingMode.value || !props.sourceRunId) {
+        sourceError.value = 'Les DevTools doivent être actifs pour ouvrir l’atelier.';
+        return;
+      }
+      const { role } = await playerApi.getAccount(token);
+      if (token !== getAccessToken() || (role !== 'Developer' && role !== 'Administrator')) {
+        sourceError.value = 'L’atelier est réservé aux développeurs.';
+        return;
+      }
+      const current = runStore.currentRun?.id === props.sourceRunId ? runStore.currentRun
+        : unwrapRunResponse(await runApi.getRun(props.sourceRunId));
+      sourceReady.value = current.mode === 'Normal' && current.status === 'Active'
+        && current.currentRoom.catalogRoomKey === 'room.halldentree' && current.currentRoom.state === 'Active'
+        && !current.activeCombatId && !current.pendingRewardOfferId
+        && !!current.party?.members[0] && !current.party.members[0].isDefeated;
+      if (!sourceReady.value) sourceError.value = 'Ouvre l’atelier depuis le Hall, hors combat et hors événement.';
+    } else if (developerAccess.value) await runStore.findDeveloperSandbox();
   } catch {
-    availability.value = { enabled: false, message: 'Impossible de vérifier si les traversées sont ouvertes.' };
+    availability.value = { enabled: false, message: 'Impossible de vérifier l’accès à l’atelier.' };
   } finally {
     isChecking.value = false;
   }
@@ -89,13 +117,18 @@ async function openSandbox() {
 
 async function resetSandbox() {
   if (!developerAccess.value || launching.value) return;
-  if (runStore.currentRun && !confirmingReset.value) {
+  if (existingSandbox.value && !confirmingReset.value) {
     confirmingReset.value = true;
     return;
   }
 
   launching.value = true;
   try {
+    if (props.sourceRunId) {
+      const id = await runStore.startHallTraining(props.sourceRunId, setup.value);
+      if (id) await router.replace({ name: 'run', params: { runId: id } });
+      return;
+    }
     if (trainingMode.value) await runStore.resetDeveloperSandbox(setup.value);
     else await runStore.resetDeveloperSandbox();
     if (!error.value) await openSandbox();
@@ -111,23 +144,26 @@ async function resetSandbox() {
       description="Hors canon">
       <template #index>
         <nav class="carnet-index__links" aria-label="Île des développeurs">
-          <RouterLink class="es-btn" :to="{ name: 'threshold' }">Au seuil du Palais</RouterLink>
+          <RouterLink v-if="linked && sourceReady" class="es-btn"
+            :to="{ name: 'run', params: { runId: sourceRunId } }">Retour au Hall</RouterLink>
+          <RouterLink v-else class="es-btn" :to="{ name: 'threshold' }">Au seuil du Palais</RouterLink>
         </nav>
       </template>
       <section :class="{ 'developer-island-entry__panel': !trainingMode }">
         <header class="workshop-heading">
           <span class="developer-island-entry__kicker">Île des développeurs</span>
           <h1>{{ trainingMode ? 'Configurer un combat d’essai' : 'Île des développeurs' }}</h1>
-          <p v-if="trainingMode">Combat isolé, sans équipement, butin ni progression du compte.</p>
+          <p v-if="linked">Le combat reprend l’équipe du Hall telle qu’elle est : équipement, talents, PV et mana. Il ne rapporte rien et ne change pas la traversée.</p>
+          <p v-else-if="trainingMode">Combat isolé, sans équipement, butin ni progression du compte.</p>
           <p v-else>La terrasse d’essai : rencontres, équipement et dialogue sur un vrai parcours à embranchements.</p>
         </header>
         <p v-if="isChecking && !error">Recherche d’un environnement de test existant…</p>
-        <p v-else-if="availability && !developerAccess" role="status">{{ availability.message }}</p>
+        <p v-else-if="availability && !developerAccess" role="status">{{ sourceError || availability.message }}</p>
         <p v-if="error" class="developer-island-entry__error" role="alert">{{ error }}</p>
 
         <template v-if="!isChecking && developerAccess">
           <form v-if="trainingMode" id="workshop-fight" class="workshop-form" @submit.prevent="resetSandbox">
-            <section class="workshop-section" aria-labelledby="workshop-hero">
+            <section v-if="!linked" class="workshop-section" aria-labelledby="workshop-hero">
               <h2 id="workshop-hero">1. Le Porteur</h2>
               <details class="workshop-talents">
                 <summary>Talents · {{ talentTree?.title ?? 'Contre-garde seule' }}</summary>
@@ -141,7 +177,7 @@ async function resetSandbox() {
 
             <section class="workshop-section" aria-labelledby="workshop-enemies">
               <div class="workshop-section-heading">
-                <h2 id="workshop-enemies">2. Les ennemis</h2>
+                <h2 id="workshop-enemies">{{ linked ? 'Les adversaires' : '2. Les ennemis' }}</h2>
                 <label>Nombre
                   <select data-enemy-count :value="enemyCount" :disabled="editingLocked"
                     @change="setEnemyCount(Number(($event.target as HTMLSelectElement).value))">
@@ -181,12 +217,12 @@ async function resetSandbox() {
               <p class="workshop-hint">Un boss maximum. Niveau 1 : inné seul. Niveau 7 : branche complète et talent final.</p>
             </section>
           </form>
-          <p v-else-if="runStore.currentRun">Une traversée d’essai est disponible.</p>
+          <p v-else-if="existingSandbox">Une traversée d’essai est disponible.</p>
           <p v-else>Aucune traversée d’essai active pour ce compte.</p>
           <footer class="developer-island-entry__actions">
             <p v-if="confirmingReset && trainingMode" class="workshop-hint">Seul le combat d’essai en cours sera remplacé.</p>
             <div class="island-actions">
-              <button v-if="runStore.currentRun" :disabled="editingLocked"
+              <button v-if="existingSandbox" :disabled="editingLocked"
                 data-testid="resume-sandbox" type="button" @click="openSandbox">Reprendre</button>
               <button data-testid="reset-sandbox" class="island-primary" :disabled="launching"
                 :type="trainingMode ? 'submit' : 'button'" :form="trainingMode ? 'workshop-fight' : undefined"

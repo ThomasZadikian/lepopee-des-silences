@@ -47,6 +47,13 @@ export const runApi = {
     );
   },
 
+  startHallTraining(runId: string, setup: DeveloperTrainingSetup, accessToken: string) {
+    return gameEngineApi.postWithHeaders<StartRunResponse, DeveloperTrainingSetup>(
+      `/api/dev/v2/sandboxes/from-hall/${encodeURIComponent(runId)}`, setup,
+      { Authorization: `Bearer ${accessToken}` },
+    );
+  },
+
   getRun(runId: string) {
     return gameEngineApi.get<RunResponse>(`/api/v2/runs/${runId}`);
   },

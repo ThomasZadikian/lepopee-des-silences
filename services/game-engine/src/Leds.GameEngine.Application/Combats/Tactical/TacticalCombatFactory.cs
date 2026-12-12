@@ -89,7 +89,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.PostDeathBasicAttackOnlyEnabled,
             roster.TapisPropreEnabled,
             roster.ThirdCupHealCorruptionEnabled,
-            eventType == NodeEventType.Combat,
+            eventType == NodeEventType.Combat && run.Mode != RunMode.DeveloperCombatTraining,
             riskTier,
             equipment,
             roster.FalaiseWindEnabled,

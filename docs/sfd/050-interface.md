@@ -16,7 +16,7 @@ Dans le Hall, les **Médaillons vivants** sont cliquables sur le plateau lui-mê
 | Dialogues et offres pendant l’exploration | Superpositions de résolution sur la carte assombrie : PNJ, issue/choix, objet, marchand ou récompense selon la phase. Une comparaison ou un remplacement d’objet doit rester dans son parcours de résolution. |
 | Combat | Interface compacte : menu auprès de l’unité active, cibles accessibles en scène, journal d’action autonome, indicateurs, verdict puis suite. Le Carnet de l’exploration n’est pas la source des commandes de combat. |
 | Bilan et récompenses | Surfaces de fin de rencontre ou de traversée, distinctes de l’état du groupe, de la boutique et du compte. |
-| Île des développeurs | Parcours de test distinct du jeu normal. Le bouton **DevTools** reste près de **Session** sur la carte. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
+| Île des développeurs | Le bouton **Île des développeurs** ouvre un essai isolé depuis le Hall en exploration, avec l’équipe courante. Le bouton figure près de **DevTools** et **Session**, uniquement si l’atelier est autorisé. Le point de retour est le Hall d’origine. En combat, les deux sont dans **Menu**, dans l’Île comme dans une traversée normale active. En développement, il est réservé aux rôles Developer et Administrator avec les outils activés ; le serveur contrôle également le jeton et la propriété de la traversée. Le joueur n’en a pas besoin pour progresser. |
 
 
 ### Le Comptoir

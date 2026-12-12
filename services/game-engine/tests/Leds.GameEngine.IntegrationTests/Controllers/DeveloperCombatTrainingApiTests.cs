@@ -2,6 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.IntegrationTests.Common;
 using Microsoft.AspNetCore.Hosting;
@@ -113,6 +119,88 @@ public sealed class DeveloperCombatTrainingApiTests(GameEngineApiFactory factory
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var current = await Json(developer, $"/api/dev/v2/sandboxes/current?characterId={characterId:D}");
         Assert.Equal(id, current.GetProperty("run").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task HallWorkshopCopiesTheLivePartyAndLeavesTheOriginalRunUntouched()
+    {
+        factory.ResetDatabase();
+        using var developer = Client(factory, "Developer");
+        using var player = Client(factory, "Player");
+        using var stranger = Client(factory, "Developer", Guid.NewGuid());
+        using var scope = factory.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+        var now = DateTimeOffset.UtcNow;
+        var node = MapNode.Create(NodeEventType.Combat, 1, "test", 0, 0, []);
+        var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
+        room.AttachCatalogBinding(new(Room.HallCatalogKey, "Hall du Palais", null, null, null, null, null, false));
+        var source = Run.StartNew(GameEngineApiFactory.TestPlayerId, "hall-copy-test", Room.InfiniteWayLayout,
+            "test", room, now, maxHp: 120, currentHp: 75, attack: 34, defense: 19, speed: 80,
+            mana: 30, maxMana: 60, focus: 6, magicAttack: 17, magicDefense: 22,
+            emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+        var weapon = RunItem.Create("canon.item.lanterne", "Arme d’intégration", "", RunItemType.Weapon,
+            RunItemRarity.Legendary, 1, RunItemEffectType.None, 0);
+        source.AddRunItem(weapon);
+        var hero = RunCharacterSnapshot.Create(GameEngineApiFactory.TestPlayerId, "character.player.self",
+            "Aster", RunCharacterStatSnapshot.Create(120, 34, 19, 3, 80, 0, 6, 60, 0, 17, 22), [],
+            [weapon.DefinitionKey], "Neutral", [new(weapon.Id.Value, Guid.NewGuid(), weapon.DefinitionKey, "Weapon")]);
+        var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
+        var talents = tree.Branches[0].Talents.Select(n => n.Key).Append(tree.Capstone!.Key)
+            .Append("porteur.heroic.1").ToArray();
+        hero.ReplaceTalentKeys(talents);
+        var companions = new[] { ("character.mina", "Mina"), ("character.thomas", "Thomas"), ("character.mane", "Mané") }
+            .Select(pair => RunCharacterSnapshot.Create(Guid.NewGuid(), pair.Item1, pair.Item2,
+                RunCharacterStatSnapshot.Create(80, 11, 6, 0, 30, 0, 4, 50, 0, 22, 10), [], emotionalRegisterCode: "Neutral"))
+            .ToArray();
+        companions[0].UpdateCurrentResources(23, 16);
+        companions[0].ReplaceTalentKeys(["mina.the-world.1"]);
+        companions[2].UpdateCurrentResources(0, 11);
+        source.AttachPlayerSnapshot(RunPlayerSnapshot.Create(source.PlayerId, "Équipe", [hero, .. companions], now));
+        await repository.AddAsync(source, default);
+
+        var sourcePath = $"/api/v2/runs/{source.Id.Value:D}";
+        var createPath = $"/api/dev/v2/sandboxes/from-hall/{source.Id.Value:D}";
+        var setup = new { enemies = new[] { new { kind = "dummy", level = 1, rarity = "Common" } } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await player.PostAsJsonAsync(createPath, setup)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stranger.PostAsJsonAsync(createPath, setup)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await developer.PostAsJsonAsync(createPath,
+            new { setup.enemies, reinforcedParty = true })).StatusCode);
+        var before = (await Json(developer, sourcePath)).GetProperty("run").GetRawText();
+
+        using var opened = await developer.PostAsJsonAsync(createPath, setup);
+        Assert.True(opened.IsSuccessStatusCode, await opened.Content.ReadAsStringAsync());
+        var sandbox = (await opened.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("run");
+        var sandboxId = sandbox.GetProperty("id").GetGuid();
+        Assert.NotEqual(source.Id.Value, sandboxId);
+        Assert.Equal(source.Id.Value, sandbox.GetProperty("developerSourceRunId").GetGuid());
+        Assert.Equal("DeveloperCombatTraining", sandbox.GetProperty("mode").GetString());
+        var copied = await repository.GetByIdAsync(new RunId(sandboxId), default);
+        Assert.NotNull(copied);
+        var copiedHero = copied.PlayerSnapshot!.Characters.First();
+        var copiedGear = Assert.Single(copied.OwnedRunItems);
+        Assert.Equal(talents, copiedHero.TalentKeys);
+        Assert.NotEqual(hero.Id, copiedHero.Id);
+        Assert.NotEqual(weapon.Id, copiedGear.Id);
+        Assert.Null(Assert.Single(copiedHero.EquipmentLoadout).SourceOwnedItemInstanceId);
+
+        var combat = copied.RequireActiveTacticalCombat();
+        Assert.Equal(new[] { "Aster", "Mané", "Mina", "Thomas" },
+            combat.Allies.Select(ally => ally.DisplayName).Order(StringComparer.Ordinal));
+        var porteur = combat.Allies.Single(ally => ally.DisplayName == "Aster");
+        Assert.Equal(204, porteur.MaxVitality);
+        Assert.Equal(128, porteur.CurrentVitality);
+        Assert.Equal(56, porteur.Mana); // 30 × 1.7, puis +5 au début de son premier tour.
+        Assert.Equal(58, porteur.EffectiveAttackPower);
+        Assert.Equal(25, combat.Allies.Single(ally => ally.DisplayName == "Mina").CurrentVitality);
+        Assert.True(combat.Allies.Single(ally => ally.DisplayName == "Mané").IsDefeated);
+
+        developer.DefaultRequestHeaders.Add("X-Leds-DevTools-Token", GameEngineApiFactory.DevToolsToken);
+        using var completed = await developer.PostAsJsonAsync($"/api/dev/v2/runs/{sandboxId:D}/combats/current/kill-enemies", new { });
+        Assert.True(completed.IsSuccessStatusCode, await completed.Content.ReadAsStringAsync());
+        Assert.Equal(before, (await Json(developer, sourcePath)).GetProperty("run").GetRawText());
+        Assert.Equal(HttpStatusCode.Conflict, (await developer.PostAsJsonAsync(
+            $"/api/dev/v2/sandboxes/from-hall/{sandboxId:D}", setup)).StatusCode);
     }
 
     [Fact]

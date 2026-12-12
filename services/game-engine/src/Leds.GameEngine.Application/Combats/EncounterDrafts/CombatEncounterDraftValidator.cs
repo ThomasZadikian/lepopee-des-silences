@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 
@@ -22,7 +23,14 @@ public static class CombatEncounterDraftValidator
         if (draft.RiskLevel < 0) throw new DomainException("Combat draft risk level cannot be negative.");
         if (draft.DifficultyMultiplier <= 0) throw new DomainException("Combat draft difficulty multiplier must be positive.");
         if (draft.Allies.Count == 0) throw new DomainException("Combat draft must contain at least one ally.");
-        if (draft.Enemies.Count == 0) throw new DomainException("Combat draft must contain at least one enemy.");
+        if (draft.TrainingEnemies is { } training)
+        {
+            if (draft.Enemies.Count != 0 || training.Count is < 1 or > 3
+                || training.Any(enemy => enemy.Side != CombatantSide.Enemy))
+                throw new DomainException("An authored training draft needs one to three training enemies only.");
+        }
+        else if (draft.Enemies.Count == 0)
+            throw new DomainException("Combat draft must contain at least one enemy.");
 
         var duplicateCharacterIds = draft.Allies
             .Where(ally => ally.CharacterInstanceId is not null)

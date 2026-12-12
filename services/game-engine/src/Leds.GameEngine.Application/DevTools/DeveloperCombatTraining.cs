@@ -88,7 +88,7 @@ public static class DeveloperCombatTraining
         return null;
     }
 
-    private static Combatant CreateConfiguredEnemy(DeveloperTrainingEnemy enemy, int index, int total)
+    internal static Combatant CreateConfiguredEnemy(DeveloperTrainingEnemy enemy, int index, int total)
     {
         if (enemy.Kind == "boss")
             return DeveloperBossTraining.CreateBoss(new(5, Math.Min(enemy.Level - 1, 5), enemy.Level == 7),

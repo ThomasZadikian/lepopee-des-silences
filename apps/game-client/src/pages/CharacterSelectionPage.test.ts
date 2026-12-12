@@ -90,7 +90,7 @@ describe('CharacterSelectionPage', () => {
     expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
-  it.each(['Developer', 'Administrator'])('sends a %s account to the developer island', async (role) => {
+  it.each(['Developer', 'Administrator'])('sends a %s account to the normal threshold', async (role) => {
     api.getAccount.mockResolvedValueOnce({
       role,
       characters: [
@@ -101,7 +101,7 @@ describe('CharacterSelectionPage', () => {
 
     await wrapper.get('[data-character-id="character-dev"]').trigger('click');
 
-    expect(router.push).toHaveBeenCalledWith({ name: 'developer-island' });
+    expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
   it('allows another character to be created without selecting an existing companion', async () => {

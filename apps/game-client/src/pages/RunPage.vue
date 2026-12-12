@@ -35,6 +35,7 @@ import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
+import { getTraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { runApi } from '../features/runs/api/runApi';
 import type { ActivePalaceLawDto, HallEncounterPreviewsResponse } from '../features/runs/types/runTypes';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
@@ -67,6 +68,7 @@ watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) =>
 }, { immediate: true });
 const devToolsEnabled = isDevToolsEnabled();
 const devToolsAuthorized = ref(false);
+const islandAvailable = ref(false);
 
 async function loadDevToolsAccess() {
   const token = devToolsEnabled ? getAccessToken() : null;
@@ -74,6 +76,14 @@ async function loadDevToolsAccess() {
   try {
     const { role } = await playerApi.getAccount(token);
     devToolsAuthorized.value = token === getAccessToken() && (role === 'Developer' || role === 'Administrator');
+    if (devToolsAuthorized.value) {
+      try {
+        const availability = await getTraversalAvailability();
+        islandAvailable.value = token === getAccessToken() && availability.developerTrainingEnabled === true;
+      } catch {
+        islandAvailable.value = false;
+      }
+    }
   } catch {
     // Fail closed; the server always rechecks role, token and run ownership.
     devToolsAuthorized.value = false;
@@ -129,14 +139,21 @@ const isSafePoint = computed(() =>
 
 const showConfirmAbandon = ref(false);
 
+const sourceHallId = computed(() => runStore.currentRun?.developerSourceRunId ?? null);
+
+function returnFromTraining() {
+  const hallId = sourceHallId.value;
+  return hallId ? { name: 'run', params: { runId: hallId } } : { name: runEntryRoute() };
+}
+
 function runEntryRoute() {
   return isDeveloperRunMode(runStore.currentRun?.mode) ? 'developer-island' : 'threshold';
 }
 
 async function handleSaveAndExit() {
-  const name = runEntryRoute();
+  const destination = returnFromTraining();
   const ok = await runStore.saveAndExitCurrentRun();
-  if (ok) await router.replace({ name });
+  if (ok) await router.replace(destination);
 }
 
 function requestAbandon() {
@@ -145,25 +162,26 @@ function requestAbandon() {
 
 async function confirmAbandon() {
   showConfirmAbandon.value = false;
-  const name = runEntryRoute();
+  const destination = returnFromTraining();
   const ok = await runStore.abandonCurrentRun();
-  if (ok) await router.replace({ name });
+  if (ok) await router.replace(destination);
 }
 
 async function handleExitMidRoom() {
-  const name = runEntryRoute();
+  const destination = returnFromTraining();
   const ok = await runStore.exitMidRoom();
-  if (ok) await router.replace({ name });
+  if (ok) await router.replace(destination);
 }
 
 async function handleLeaveRun() {
-  const name = runEntryRoute();
+  const destination = returnFromTraining();
   tacticalCombatStore.clearCombat();
   runStore.clearCurrentRun();
-  await router.replace({ name });
+  await router.replace(destination);
 }
 
 async function startNewRun() {
+  if (sourceHallId.value) return handleLeaveRun();
   if (runEntryRoute() === 'developer-island') {
     await router.replace({ name: 'developer-island' });
     return;
@@ -234,6 +252,11 @@ const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.valu
 const devToolsRunId = computed(() =>
   devToolsAuthorized.value && runStore.currentRun?.status === 'Active' ? runStore.currentRun.id : null,
 );
+const islandSource = computed(() => islandAvailable.value && devToolsRunId.value && isMapPhase.value
+  && isSafePoint.value && !runStore.isLoading && !roomPassage.value
+  && runStore.currentRun?.mode === 'Normal' && runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY
+  && runStore.currentRun.party?.members[0] && !runStore.currentRun.party.members[0].isDefeated
+  ? devToolsRunId.value : null);
 const merchantOffer = computed(() => {
   const offer = runStore.pendingRewardOffer;
   return runStore.gameplayPhase === 'Reward' && offer
@@ -408,6 +431,8 @@ watch(() => route.params.runId, async () => {
               @motion="graphMotion = $event"
             >
               <template #session-controls v-if="isMapPhase">
+                <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
+                  :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
                 <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
                 <SessionMenu inline />
               </template>
@@ -603,6 +628,7 @@ watch(() => route.params.runId, async () => {
         >
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
+            <button v-if="sourceHallId" class="es-btn" type="button" @click="handleLeaveRun">Retour au Hall</button>
             <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
           </template>
           <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
@@ -649,19 +675,19 @@ watch(() => route.params.runId, async () => {
       <!-- ── Completed / Failed ── -->
       <template v-else>
         <section class="phase-center carnet-paper">
-          <p class="es-kicker">Run terminée</p>
+          <p class="es-kicker">{{ sourceHallId ? 'Essai terminé' : 'Run terminée' }}</p>
           <h3 class="es-h2">
-            {{ runStore.isRunDefeat ? 'Défaite définitive' : 'Le Tome se referme' }}
+            {{ sourceHallId ? (runStore.isRunDefeat ? 'Défaite à l’atelier' : 'Combat d’essai terminé') : runStore.isRunDefeat ? 'Défaite définitive' : 'Le Tome se referme' }}
           </h3>
           <p class="es-lede es-dim">
-            {{ runStore.isRunDefeat ? 'Tous les alliés ont été vaincus. Cette run est perdue définitivement.' : 'La traversée est terminée. Le bilan détaillé sera intégré dans une prochaine version.' }}
+            {{ sourceHallId ? 'La traversée du Hall n’a pas changé.' : runStore.isRunDefeat ? 'Tous les alliés ont été vaincus. Cette run est perdue définitivement.' : 'La traversée est terminée. Le bilan détaillé sera intégré dans une prochaine version.' }}
           </p>
           <button
             class="es-btn"
             :class="runStore.isRunDefeat ? 'es-btn--danger' : 'es-btn--mint'"
             @click="handleLeaveRun"
           >
-            Quitter la run
+            {{ sourceHallId ? 'Retour au Hall' : 'Quitter la run' }}
           </button>
         </section>
       </template>
