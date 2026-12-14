@@ -293,7 +293,7 @@ describe('RunPage session and test controls', () => {
   it('uses one labelled carnet for the former drawers', async () => {
     const view = mountRun('Normal');
     const dock = view.get('[aria-label="Carnet de la traversée"]');
-    expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause']);
+    expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause', '✦ Talents']);
     await dock.get('button:nth-child(3)').trigger('click');
     expect(view.get('dialog').attributes('aria-label')).toBe('Carnet du Pèlerin');
     expect(view.get('.carnet-spread h2').text()).toBe('Lois & climat');
@@ -320,6 +320,37 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
+  it('opens the dedicated Atlas directly and lets the player show and hide talent details', async () => {
+    const view = mountRun('Normal', { party: [mina] });
+    await view.get('button[data-run-atlas]').trigger('click');
+    const atlas = view.get('[data-talent-atlas="hero"]');
+    expect(view.find('.carnet-spread').exists()).toBe(false);
+    expect(atlas.find('.rings-detail').exists()).toBe(false);
+    await atlas.get('[data-talent-innate]').trigger('click');
+    expect(atlas.get('.rings-detail').text()).toContain('Rémanence');
+    await atlas.get('[aria-label="Fermer le détail du talent"]').trigger('click');
+    expect(atlas.find('.rings-detail').exists()).toBe(false);
+    await atlas.trigger('keydown', { key: 'Escape' });
+    expect(view.find('[data-talent-atlas]').exists()).toBe(false);
+    expect(view.find('button[data-run-atlas]').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it('keeps unsaved choices per hero when the Atlas closes, without applying them', async () => {
+    const view = mountRun('Normal', { party: [thomas, mina] });
+    const trigger = view.get('[data-run-atlas]');
+    await trigger.trigger('click');
+    await view.get('[data-talent-star="world.1"]').trigger('click');
+    await view.get('[data-talent-equip]').trigger('click');
+    await view.get('[data-talent-member="hero-thomas"]').trigger('click');
+    await view.get('[data-talent-atlas]').trigger('keydown', { key: 'Escape' });
+    expect(useRunStore().currentRun?.party?.members.find(unit => unit.id === mina.id)?.talentKeys).toEqual([]);
+    await trigger.trigger('click');
+    await view.get('[data-talent-member="hero-mina"]').trigger('click');
+    expect(view.get('[data-talent-star="world.1"]').attributes('data-state')).toBe('draft');
+    view.unmount();
+  });
+
   it('mixes one talent per ring, applies the final and preserves independent later choices', async () => {
     const view = mountRun('Normal', { party: [thomas, mina] });
     const store = useRunStore();
@@ -332,10 +363,11 @@ describe('RunPage session and test controls', () => {
     const equip = () => view.get('[data-talent-equip]').trigger('click');
     await view.get('.carnet-dock button:first-child').trigger('click');
     await view.get('[data-carnet-page="talents"]').trigger('click');
-    expect(view.get('.carnet-heading').text()).toBe('Talents');
+    expect(view.get('.carnet-heading').text()).toBe('État de l’équipe');
+    expect(view.get('[data-talent-atlas="hero"]').text()).toContain('L’Atlas des Veilles');
+    await view.get('[data-talent-innate]').trigger('click');
     expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Rémanence');
     expect(view.text()).toContain('Invoque un compagnon pour frapper une cible.');
-    expect(view.get('.carnet-spread').text()).toContain('L’Atlas des Veilles');
     expect(view.findAll('[data-talent-column]')).toHaveLength(10);
     expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
     expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
@@ -440,8 +472,9 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal', { party: [mina], realTeleport: true });
     const update = vi.spyOn(runApi, 'updatePartyTalents').mockRejectedValue(new Error('Modification refusée.'));
     await view.get('.carnet-dock button:first-child').trigger('click');
-    const dialog = new DOMWrapper(document.querySelector('dialog.carnet-dialog')!);
-    await dialog.get('[data-carnet-page="talents"]').trigger('click');
+    const carnet = new DOMWrapper(document.querySelector('dialog.carnet-dialog')!);
+    await carnet.get('[data-carnet-page="talents"]').trigger('click');
+    const dialog = new DOMWrapper(document.querySelector('[data-talent-atlas="hero"]')!);
     await dialog.get('[data-talent-star="world.1"]').trigger('click');
     await dialog.get('[data-talent-equip]').trigger('click');
     expect(dialog.get('[data-talent-star="world.1"]').attributes('data-state')).toBe('draft');
@@ -475,7 +508,7 @@ describe('RunPage session and test controls', () => {
     expect(view.get('.battle-controls ' + session).exists()).toBe(true);
     expect(view.get('.battle-controls ' + developer).attributes('aria-haspopup')).toBe('dialog');
     expect(view.findAll(session)).toHaveLength(1);
-    expect(view.find('[data-carnet-page="talents"]').exists()).toBe(false);
+    expect(view.find('button[data-run-atlas]').exists()).toBe(false);
     view.unmount();
   });
 

@@ -115,6 +115,9 @@ describe('EnemyBattleDossier', () => {
     const dialog = view.get('dialog');
     expect(dialog.text()).toContain('Sentinelle du seuil');
     expect(dialog.text()).toContain('Consultation');
+    expect(dialog.attributes('data-talent-atlas')).toBe('enemy');
+    expect(dialog.find('[data-enemy-talent-detail]').exists()).toBe(false);
+    await dialog.get('[data-enemy-talent="0"]').trigger('click');
     expect(dialog.text()).toContain('Attaque physique innée.');
     expect(dialog.get('[data-enemy-talent-detail]').text()).not.toContain('+10 %');
     expect(dialog.findAll('svg circle[data-ring-track]')).toHaveLength(5);
@@ -145,6 +148,23 @@ describe('EnemyBattleDossier', () => {
     expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Talent final');
     expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Effet sur tout le groupe.');
     expect(dialog.findAll('[data-empty-ring]')).toHaveLength(0);
+    view.unmount();
+  });
+
+  it('shows the Sentinelle training tree with the actual lower-case API labels', async () => {
+    const dto = enemy();
+    dto.combatant.enemyTalents = { level: 7, branchName: 'Bastion', branchRank: 1, branchSize: 1,
+      talents: [
+        { name: 'Sceau du Seuil', kind: 'innate', detail: 'Marque un rang adverse.' },
+        { name: 'Nœud de garde', kind: 'talent', detail: 'Confère de la garde.' },
+        { name: 'Dernière Porte', kind: 'final', detail: 'Marque deux rangs adverses.' },
+      ] };
+    const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
+    await view.get('[data-enemy-talent-open]').trigger('click');
+    const dialog = view.get('[data-talent-atlas="enemy"]');
+    expect(dialog.findAll('button[data-enemy-talent]')).toHaveLength(3);
+    await dialog.get('[data-enemy-talent="2"]').trigger('click');
+    expect(dialog.get('[data-enemy-talent-detail]').text()).toContain('Marque deux rangs adverses.');
     view.unmount();
   });
 

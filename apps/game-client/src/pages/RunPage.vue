@@ -33,6 +33,7 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import TalentAtlasScreen from '../shared/components/TalentAtlasScreen.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { getTraversalAvailability } from '../features/runs/api/traversalAvailability';
@@ -207,6 +208,16 @@ const pageLabels: Record<CarnetPage, string> = {
   aide: 'Aide & références', pause: 'Pause', options: 'Options',
 };
 const bookChapter = ref<Chapter | null>(null);
+const atlasOpen = ref(false);
+const atlasDrafts = ref<Record<string, string[]>>({});
+function openAtlas(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+  atlasOpen.value = true;
+}
+watch([isMapPhase, () => runStore.currentRun?.id], ([, runId], [, previousRun]) => {
+  atlasOpen.value = false;
+  if (runId !== previousRun) atlasDrafts.value = {};
+});
 const bookPage = ref<CarnetPage>('party');
 const selectedChapter = computed(() => bookChapter.value && chapters[bookChapter.value]);
 const teamTab = computed(() => {
@@ -218,7 +229,7 @@ function openChapter(chapter: Chapter) {
   bookChapter.value = chapter;
   bookPage.value = chapter === 'journal' && !journalEnabled.value ? 'aide' : chapters[chapter].pages[0];
 }
-function closeBook() { bookChapter.value = null; }
+function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
@@ -458,6 +469,8 @@ watch(() => route.params.runId, async () => {
           <nav v-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
             <button v-for="(chapter, key) in chapters" :key="key" type="button" aria-haspopup="dialog"
               @click="openChapter(key)">{{ chapter.label }}</button>
+            <button type="button" class="carnet-dock__atlas" data-run-atlas aria-haspopup="dialog"
+              :aria-expanded="atlasOpen" @click="openAtlas"><span aria-hidden="true">✦</span> Talents</button>
           </nav>
 
           <Teleport to="body">
@@ -476,9 +489,10 @@ watch(() => route.params.runId, async () => {
                     <button v-for="page in selectedChapter.pages" :key="page" type="button"
                       :data-carnet-page="page"
                       :aria-current="bookPage === page ? 'page' : undefined"
+                      :aria-haspopup="page === 'talents' ? 'dialog' : undefined"
                       :disabled="page === 'journal' && !journalEnabled"
                       :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
-                      @click="bookPage = page">{{ pageLabels[page] }}</button>
+                      @click="page === 'talents' ? openAtlas($event) : bookPage = page">{{ pageLabels[page] }}</button>
                   </nav>
                 </template>
                 <p class="carnet-folio">{{ selectedChapter.title }} · Salle {{ runStore.currentRun.currentRoomNumber }}</p>
@@ -491,7 +505,6 @@ watch(() => route.params.runId, async () => {
                   :can-use-calice-infini="runStore.currentRun.canUseCaliceInfini ?? false"
                   @open-besace="openChapter('besace')" />
                 <TeamHubPage v-else-if="teamTab" embedded :initial-tab="teamTab" :hide-navigation="true" />
-                <RunPartyTalents v-else-if="bookPage === 'talents'" />
                 <LawsPopover v-else-if="bookPage === 'laws'" embedded
                   :run-id="runStore.currentRun.id" :laws="runStore.currentRun.activePalaceLaws"
                   :room-climate="activeRoomClimate" show-room-climate
@@ -529,6 +542,11 @@ watch(() => route.params.runId, async () => {
                 </template>
               </CarnetSpread>
             </CarnetDialog>
+            <TalentAtlasScreen v-if="atlasOpen && isMapPhase" mode="hero" title="L’Atlas des Veilles"
+              subtitle="Infinite Way · Talents de l’équipe" :close-label="bookChapter ? 'Retour au Carnet' : 'Retour à la traversée'"
+              @close="atlasOpen = false">
+              <RunPartyTalents v-model:drafts="atlasDrafts" :motion="graphMotion" />
+            </TalentAtlasScreen>
           </Teleport>
         </div>
 
@@ -790,4 +808,6 @@ watch(() => route.params.runId, async () => {
   margin-top: var(--space-4);
 }
 
+.carnet-dock .carnet-dock__atlas { color: #ffebbc; border-color: #b6955a; background: #253e37; }
+.carnet-dock__atlas span { margin-right: .18rem; color: #edcc8f; }
 </style>

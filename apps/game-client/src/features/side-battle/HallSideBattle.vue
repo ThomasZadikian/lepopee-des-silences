@@ -1012,7 +1012,7 @@ onBeforeUnmount(() => {
       :data-side="inspectionPosition?.side" :style="inspectionPosition && {
         '--inspect-x': inspectionPosition['--inspect-x'], '--inspect-size': inspectionPosition['--inspect-size'],
       }">
-      <EnemyBattleDossier :enemy="inspectedEnemy" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
+      <EnemyBattleDossier :enemy="inspectedEnemy" :motion="motionEnabled" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
     </aside>
 
     <div v-if="live.summonCue?.value" class="summon-dialog carnet-paper" role="status">

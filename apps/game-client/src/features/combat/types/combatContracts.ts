@@ -70,7 +70,7 @@ export type EnemyTalentTreeDto = {
   branchSize: number;
   talentPoints?: number;
   talentStatBonusPercent?: number;
-  talents: { name: string; detail: string; kind: 'Innate' | 'Branch' | 'Final' }[];
+  talents: { name: string; detail: string; kind: 'Innate' | 'Branch' | 'Final' | 'innate' | 'talent' | 'final' }[];
 };
 
 export type CombatantRuntimeDto = {

@@ -13,6 +13,7 @@ import EnemyTalentRings from './EnemyTalentRings.vue';
 
 const props = defineProps<{
   enemy: TacticalCombatantRuntimeDto;
+  motion?: boolean;
   rarity?: string | null;
   skillDescriptions?: Record<string, string> | null;
 }>();
@@ -265,7 +266,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
     </div>
 
     <EnemyTalentRings v-if="showTalents && talents?.talents.length" :name="combatant.displayName"
-      :portrait="portraitFace" :level="level" :talents="talents" :bonus="talentBonus" @close="showTalents = false" />
+      :portrait="portraitFace" :level="level" :talents="talents" :bonus="talentBonus" :motion="motion" @close="showTalents = false" />
   </aside>
 </template>
 
