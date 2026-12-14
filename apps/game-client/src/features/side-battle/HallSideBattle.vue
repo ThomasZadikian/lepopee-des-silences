@@ -16,12 +16,14 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
+import PlateauSignatureVfx from './PlateauSignatureVfx.vue';
 import WatcherLanternVfx from './WatcherLanternVfx.vue';
 import { hasWatcherBlueFire } from './watcherLantern';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import StandProudApparition from './StandProudApparition.vue';
 import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
 import BattleSpellFootprint from './BattleSpellFootprint.vue';
+import { watcherSignatureFootprint } from './watcherSignatureEffects';
 import { hallSignatureFootprint } from './hallEnemyEffects';
 import { spellArtFootprint, spellContactFootprint, spellFootprintStyle, type SpellFootprintTone } from './spellFootprint';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
@@ -290,7 +292,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -330,6 +332,30 @@ const watcherLantern = computed(() => {
   if (!source || !target) return;
   return { source, target, contact: cue.timing?.contactMs ?? motionContactMs(cue.motion) };
 });
+const plateauFlight = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.plateauArt;
+  if (!cue || !art) return;
+  const source = fallback.value[cue.actor], target = fallback.value[art.primaryId];
+  if (!source || !target) return;
+  return { source, target, variant: art.variant, duration: cue.timing?.contactMs ?? motionContactMs(cue.motion) };
+});
+const plateauContacts = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.plateauArt;
+  const feedback = live.impactFeedback.value;
+  if (!cue || !art || !feedback || feedback.periodic || cue.actor !== feedback.actorId) return [];
+  return feedback.targets.flatMap(impact => {
+    const target = fallback.value[impact.targetId];
+    if (!target) return [];
+    const landed = art.contactIds.includes(impact.targetId);
+    const continuation = art.secondaryId === impact.targetId;
+    if (!landed && !continuation) return [];
+    const source = continuation ? fallback.value[art.primaryId] : undefined;
+    return [{ key: `${feedback.id}:${impact.targetId}`, props: { landed, continuation, source, target,
+      variant: art.variant, rebound: continuation && art.contactIds.includes(art.primaryId), duration: 620 } }];
+  });
+});
 const watcherBurns = computed(() => sceneFighters.value.flatMap(fighter => {
   const target = points.value[fighter.id];
   return target && hasWatcherBlueFire(fighter) ? [{ id: fighter.id, target }] : [];
@@ -346,10 +372,13 @@ const standProud = computed(() => {
 const tamedFrenzy = (fighter: Fighter) => fighter.side === 'ally' && (fighter.level ?? 0) >= 13
   && fighter.counterGuardPrimed && fighter.otherEffects?.some(effect => effect.key === frenzyEffectKey);
 const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).flatMap(cue => {
+  // Keep the generic cue's existing replay hold and ground footprint, but don't
+  // draw its tray icon on top of the authored, target-synced artwork.
+  if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' ? cue.sourceId : undefined;
+  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
@@ -372,9 +401,10 @@ const impactFootprints = computed(() => {
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
-      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature'].includes(effect.kind));
+      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature', 'watcher-signature'].includes(effect.kind));
     let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;
     if (local?.kind === 'skill-art') base = spellArtFootprint[local.variant];
+    else if (local?.kind === 'watcher-signature') base = watcherSignatureFootprint[local.variant];
     else if (local?.kind === 'hall-signature') base = hallSignatureFootprint[local.variant];
     else if (local?.kind === 'bomb') base = 'ember';
     else if (local?.kind === 'restoration') base = 'binding';
@@ -945,6 +975,10 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
+      <PlateauSignatureVfx v-if="plateauFlight" :key="`tray-flight-${poseSerial}`" phase="cast"
+        v-bind="plateauFlight" :animated="motionEnabled" />
+      <PlateauSignatureVfx v-for="impact in plateauContacts" :key="`tray-impact-${impact.key}`" phase="impact"
+        v-bind="impact.props" :animated="motionEnabled" />
       <WatcherLanternVfx v-if="watcherLantern" :key="`lantern-${poseSerial}`" phase="flight"
         v-bind="watcherLantern" :animated="motionEnabled" />
       <WatcherLanternVfx v-for="burn in watcherBurns" :key="`lantern-burn-${burn.id}`" phase="burn"

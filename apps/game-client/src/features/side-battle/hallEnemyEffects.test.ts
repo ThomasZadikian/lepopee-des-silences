@@ -47,3 +47,29 @@ describe('Majordome signature staging', () => {
     ]))).toEqual([]);
   });
 });
+
+describe('Sentinelle technique staging', () => {
+  function sentinel(key: string, impacts: TacticalImpactDto[]) {
+    return { ...resolve(key, impacts), actorId: 'sentinel', skillKey: `skill.hall.sentinel.${key}` };
+  }
+
+  it('raises stone only when Assise actually granted guard', () => {
+    const event = sentinel('assise', [impact('sentinel', { guardGranted: 8 }), impact('unused')]);
+    expect(impactTalentEffects(event)).toEqual([
+      { kind: 'hall-signature', anchorId: 'sentinel', variant: 'sentinel-assise' },
+    ]);
+    expect(impactTalentEffects(sentinel('assise', [impact('sentinel')]))).toEqual([]);
+  });
+
+  it.each([['wave', 'sentinel-wave'], ['lintel', 'sentinel-lintel']])(
+    '%s renders exactly one signature on the actual recipient even if guard absorbed the blow', (key, variant) => {
+      const event = sentinel(key, [
+        impact('guest', { missed: true }), impact('dodge', { dodged: true }),
+        impact('retired', { vitalityCapacityOnly: true, vitalityDelta: 7 }),
+        impact('immune', { effectiveness: 'Immune' }), impact('hit', { guardAbsorbed: 7 }),
+      ]);
+      const cues = impactTalentEffects(event);
+      expect(cues).toEqual([{ kind: 'hall-signature', anchorId: 'hit', sourceId: 'sentinel', variant }]);
+      expect(cues.map(talentStageDuration)).toEqual([949]);
+    });
+});

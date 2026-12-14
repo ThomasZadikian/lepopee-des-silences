@@ -21,6 +21,7 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { plateauArtFor } from './plateauSignature';
 import { porteurMotionArt } from './porteurSpellArt';
 import { spellCastFootprint } from './spellFootprint';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
@@ -804,10 +805,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const porteurArt = porteurMotionArt(event, !rapidContinues ? 0
           : firstRapid?.skillKey === rafaleSkillKey && firstRapid.actorId === actor.id
             && eventTarget(firstRapid) === targetId ? 2 : 1);
+        const plateauArt = plateauArtFor(event, targetId);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
           ...(spellFootprint && { spellFootprint }),
           ...(porteurArt && { porteurArt }),
+          ...(plateauArt && { plateauArt }),
           ...(reading && { reading: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
           ...(flurryChain && { flurryChain }),

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { BattleAnchors } from './formation';
-import type { HallEnemySignature } from './hallEnemyEffects';
+import { isSentinelSignature, type HallEnemySignature } from './hallEnemyEffects';
+import SentinelTechniqueFx from './SentinelTechniqueFx.vue';
 
 const props = defineProps<{
   variant: HallEnemySignature;
@@ -42,7 +43,9 @@ const flecks = [
 </script>
 
 <template>
-  <svg class="hall-enemy-signature" :class="{ 'hall-enemy-signature--animated': animated }"
+  <SentinelTechniqueFx v-if="isSentinelSignature(variant)" :variant="variant" :target="target"
+    :source="source" :duration="duration" :animated="animated" />
+  <svg v-else class="hall-enemy-signature" :class="{ 'hall-enemy-signature--animated': animated }"
     :data-hall-signature="variant" :style="{ '--hall-fx-duration': `${duration}ms` }"
     viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
     <g class="hall-envelope">

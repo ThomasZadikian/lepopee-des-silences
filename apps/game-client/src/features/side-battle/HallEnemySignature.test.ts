@@ -35,3 +35,29 @@ describe('Hall enemy signature renderer', () => {
     view.unmount();
   });
 });
+
+describe('Sentinelle technique visuals', () => {
+  it('pins guard slabs to the unit’s feet, shows the directed shockwave and switches to fragments at Linteau', async () => {
+    const view = mount(BattleTalentStageEffect, { props: {
+      cue: { kind: 'hall-signature', variant: 'sentinel-assise', anchorId: 'sentinel', id: 1 },
+      point, trailFrom: source, animated: false,
+    } });
+    const stone = view.get('[data-sentinel-technique="sentinel-assise"]');
+    expect(stone.findAll('.sentinel-rising')).toHaveLength(4);
+    expect(stone.get('.sentinel-dais').element.parentElement?.getAttribute('transform')).toBe('translate(310 360) scale(0.89)');
+    expect(stone.classes()).not.toContain('sentinel-technique--animated');
+
+    await view.setProps({ cue: { kind: 'hall-signature', variant: 'sentinel-wave', anchorId: 'guest', sourceId: 'sentinel', id: 2 } });
+    const wave = view.get('[data-sentinel-technique="sentinel-wave"]');
+    expect(wave.findAll('.sentinel-wave-tail')).toHaveLength(2);
+    expect(wave.get('.sentinel-wave-front').element.parentElement?.getAttribute('transform')).toBe('scale(-1 1)');
+    expect(wave.find('.sentinel-fragment').exists()).toBe(false);
+
+    await view.setProps({ cue: { kind: 'hall-signature', variant: 'sentinel-lintel', anchorId: 'guest', sourceId: 'sentinel', id: 3 }, animated: true });
+    const lintel = view.get('[data-sentinel-technique="sentinel-lintel"]');
+    expect(lintel.classes()).toContain('sentinel-technique--animated');
+    expect(lintel.findAll('.sentinel-fragment')).toHaveLength(6);
+    expect(lintel.find('.sentinel-rising').exists()).toBe(false);
+    view.unmount();
+  });
+});

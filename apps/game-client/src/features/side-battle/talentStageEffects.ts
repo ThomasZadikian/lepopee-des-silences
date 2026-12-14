@@ -3,6 +3,7 @@ import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffect
 import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
+import { gainedWatcherMark, watcherSpellImpact, type WatcherSignature } from './watcherSignatureEffects';
 import { hallEnemyImpact, type HallEnemySignature } from './hallEnemyEffects';
 import { hasRecordedEffect } from './battleImpactPresentation';
 import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
@@ -28,6 +29,7 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
+  | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
   | { kind: 'hall-signature'; anchorId: string; variant: HallEnemySignature; sourceId?: string }
   | { kind: 'mane-signature'; anchorId: string; variant: ManeSignatureVariant }
   | { kind: 'mina-signature'; anchorId: string; variant: MinaSignatureVariant }
@@ -43,6 +45,7 @@ const timing = {
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
+  'watcher-signature': { lead: 0, duration: 730 },
   'hall-signature': { lead: 0, duration: 730 },
   'mane-signature': { lead: 0, duration: 1010 },
   'mina-signature': { lead: 0, duration: 1000 },
@@ -76,6 +79,8 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
         ...(cue.key === 'HeroicMobile' && event.previousRank ? { previousRank: event.previousRank } : {}) });
   }
   for (const impact of event.impacts) {
+    if (!impact.defeated && gainedWatcherMark(impact, 'hall.watcher.grace'))
+      effects.push({ kind: 'watcher-signature', anchorId: impact.combatantId, variant: 'grace' });
     const before = impact.nonVitalityEffectsBefore ?? [];
     const after = impact.nonVitalityEffectsAfter ?? [];
     if (!before.some(effect => effect.key === 'porteur.heroic.anchored')
@@ -142,6 +147,14 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
       if (event.skillKey === 'skill.mane.brotherly-love'
         && (restored || hasRecordedEffect(impact, 'mane.brotherly-love.guard'))) {
         effects.push({ kind: 'mane-signature', anchorId: impact.combatantId, variant: 'brotherly-love' });
+        continue;
+      }
+
+      const watcher = watcherSpellImpact(event.skillKey, impact);
+      if (watcher !== undefined) {
+        if (watcher) effects.push({ kind: 'watcher-signature', anchorId: impact.combatantId, variant: watcher,
+          ...((watcher === 'ward' || watcher === 'ward-mirror' || watcher === 'sight')
+            && event.actorId !== impact.combatantId ? { sourceId: event.actorId } : {}) });
         continue;
       }
 

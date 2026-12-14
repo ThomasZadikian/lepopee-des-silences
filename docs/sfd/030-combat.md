@@ -155,6 +155,8 @@ affichés. Le client garde une animation générique quand aucune variante n’e
 
 Poing, griffe, épée et garde se lisent séparément. Dague, lance, espadon,
 arc, arbalète, marteau, bâton et livre d’arme ont des mouvements distincts.
+Dans le Hall, les techniques de la Sentinelle détachent des pierres autour de sa garde (Assise), resserrent des arcs violets sur sa cible (Onde d’arrêt) ou soulèvent des éclats à l’impact (Linteau), sans changer les sceaux ni leurs fissures. Les techniques du Porteur de Plateau montrent le plateau lui-même : lancer droit ou incliné, revers, Pas glissé défensif et rebond du Grand service sur sa seconde cible déclarée, présenté lors de son propre résultat. Les marques du Veilleur différencient Regard protecteur et son reflet, Inquisition et sa sentence, le Regard clairvoyant et Veille éternelle. Le reflet, la sentence et l’Héritage se dessinent seulement quand le moteur les applique. La Lanterne reste inchangée.
+
 Un geste générique de base dure 640 ms. Les sorts animés durent 30 % de plus (832 ms pour un geste générique), avec leur tracé et leur point de contact synchronisés en WebGL et SVG. L’Attaque, le déplacement, la navigation et le mode sans animations gardent leur cadence. La silhouette active, sa cible et l’éventuel
 intercepteur passent devant le décor et les combattants inactifs pendant le
 geste, sans changer de rang. Les tracés et chiffres d’impact restent au premier
