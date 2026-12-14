@@ -63,12 +63,13 @@ function vitality(label: ImpactLabel) {
   font:500 .69rem/1.26 var(--font,system-ui,sans-serif); font-variant-numeric:tabular-nums;
   color:#fff5da; text-shadow:0 1px 2px #0e1119,0 0 4px #0e1119,0 0 8px #111621;
 }
-/* Each result owns its own soft shadow; the space between lines stays clear. */
+/* Tint each line without filling the gaps between them. */
 .impact-line { position:relative; isolation:isolate; justify-self:center; max-width:100%; }
 .impact-line::before {
-  content:''; position:absolute; z-index:-1; pointer-events:none; inset:0 -8px;
-  background:radial-gradient(ellipse closest-side at center, #05070acf 31%, #05070aa6 66%, #05070a4a 88%, transparent 100%);
+  content:''; position:absolute; z-index:-1; pointer-events:none; inset:0 -7px;
+  border-radius:5px; background:#393642ad;
 }
+.impact-amounts .impact-line::before { border-radius:6px; inset:0 -8px; }
 .impact-labels,.impact-amounts,.impact-quality,.impact-notes {
   display:grid; justify-items:center; gap:2px; min-width:0; max-width:100%;
 }
