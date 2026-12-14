@@ -3,6 +3,7 @@ using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
@@ -104,7 +105,7 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
         var defeated = Ally("ally.mina", "Mina", 10);
         var enemy = Combatant.CreateEnemy("enemy.test", "Ennemi", "Enemy", 100, speed: 5);
         var battle = TacticalCombat.Create(CombatId.New(), run.Id, run.CurrentRoom.Id, run.CurrentRoom.Nodes.First().Id,
-            [(actor, new(SideBattleRank.Front, 0)), (living, new(SideBattleRank.Back, 0)), (defeated, new(SideBattleRank.Middle, 0))],
+            [(actor, new(SideBattleRank.Front, 0)), (living, new(SideBattleRank.Back, 1)), (defeated, new(SideBattleRank.Middle, 2))],
             [(enemy, new(SideBattleRank.Front, 0))], DateTime.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         run.StartTacticalCombat(battle);
         defeated.ApplyVitalityDamage(defeated.CurrentVitality);
@@ -118,7 +119,7 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
         await Handler(Repo(run)).Handle(Command(run.Id.Value, tea.Id.Value), default);
 
         living.CurrentVitality.Should().Be(75);
-        living.Mana.Should().Be(75);
+        living.Mana.Should().Be(80, "the tea restores 35 mana and the next activation restores 5 more");
         defeated.CurrentVitality.Should().Be(0);
         tea.Quantity.Should().Be(1);
     }
@@ -148,12 +149,16 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
     {
         var clock = new Mock<IClock>();
         clock.SetupGet(c => c.UtcNow).Returns(DateTimeOffset.UtcNow);
+        var enemyTurns = new Mock<ITacticalEnemyTurnDriver>();
+        enemyTurns.Setup(driver => driver.PlayWhileEnemyHasInitiative(It.IsAny<TacticalCombat>()))
+            .Returns(new TacticalEnemyTurnsResult([], []));
         return new UseTacticalItemCommandHandler(
             repository.Object,
             new Mock<ICombatResolutionService>().Object,
             new Mock<IRewardOfferRepository>().Object,
             clock.Object,
-            new Mock<ICombatSkillEffectResolver>().Object);
+            new Mock<ICombatSkillEffectResolver>().Object,
+            enemyTurns.Object);
     }
 
     private static Mock<IRunRepository> Repo(Run run)
