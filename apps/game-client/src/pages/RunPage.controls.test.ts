@@ -378,7 +378,7 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
-  it('presents the five Porteur ranks and keeps the later choices on replacing a minor', async () => {
+  it('shows all reserved Porteur slots without adding new choices or delaying the final', async () => {
     const chosen = ['world.1', 'diamond.2', 'queen.3', 'world.4', 'queen.5', 'gold'];
     const porteur = {
       ...mina, id: 'hero-porteur', displayName: 'Le Porteur', definitionKey: 'character.player.self',
@@ -392,19 +392,26 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal', { party: [porteur] });
     await view.get('.carnet-dock button:first-child').trigger('click');
     await view.get('[data-carnet-page="talents"]').trigger('click');
-    expect(view.findAll('[data-talent-column]')).toHaveLength(5);
+    expect(view.findAll('[data-talent-column]')).toHaveLength(10);
+    expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
+    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
+    expect(view.findAll('[data-talent-empty-slot][data-major]')).toHaveLength(7);
+    expect(view.findAll('button[data-talent-empty-slot]')).toHaveLength(0);
+    expect(view.get('.rings-index strong').text()).toMatch(/5\s*\/\s*5/);
+    expect(view.text()).not.toContain('Un choix par rang');
+    expect(view.text()).not.toContain('Voir les réserves');
     expect(view.findAll('.atlas-major-node')).toHaveLength(3);
     const major = view.get('[data-talent-star="queen.5"]');
     await major.trigger('click');
-    expect(view.get('.rings-detail').text()).toContain('Talent majeur · Rang 5');
+    expect(view.get('.rings-detail').text()).toContain('Rang 5');
+    expect(view.get('.rings-detail').text()).not.toContain('Talent majeur');
     await view.get('[data-talent-star="queen.2"]').trigger('click');
-    expect(view.get('.rings-detail').text()).toContain('Talent mineur · Rang 2');
+    expect(view.get('.rings-detail').text()).toContain('Rang 2');
+    expect(view.get('.rings-detail').text()).not.toContain('Talent mineur');
     await view.get('[data-talent-equip]').trigger('click');
     expect(major.attributes('data-state')).toBe('equipped');
     expect(view.get('[data-talent-star="gold"]').attributes('data-state')).toBe('equipped');
-    await view.findAll('.atlas-zoom button').find(button => button.text() === 'Voir les réserves')!.trigger('click');
-    expect(view.findAll('[data-talent-column]')).toHaveLength(10);
-    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
+    expect(view.get('[data-talent-star="gold"]').text()).toContain('Après R05');
     view.unmount();
   });
 
