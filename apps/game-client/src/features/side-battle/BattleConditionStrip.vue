@@ -298,8 +298,9 @@ function origin(source: NonNullable<CombatantStatusEffectDto['sources']>[number]
 .condition[data-tone='state'] { --condition-color:#cbe1eb }
 .condition-badge {
   display:flex; align-items:center; gap:3px; padding:2px 4px; min-height:19px;
-  border:1px solid color-mix(in srgb,var(--condition-color),transparent 40%);
-  border-radius:4px; background:#0b2637; color:var(--condition-color);
+  border:1px solid transparent;
+  border-block-end-color:color-mix(in srgb,var(--condition-color),transparent 64%);
+  border-radius:2px; background:transparent; color:var(--condition-color);
   font:700 10px/1 system-ui; font-variant-numeric:tabular-nums; cursor:pointer; white-space:nowrap;
 }
 .condition-badge:is(:focus-visible,:hover) { outline:1px solid #fff4bc; outline-offset:1px; background:#173951 }

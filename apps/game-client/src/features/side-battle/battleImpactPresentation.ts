@@ -10,6 +10,10 @@ export type ImpactQuality = {
   affinity?: keyof typeof impactAffinityLabels;
 };
 
+export type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'dodge' | 'immune' | 'status';
+export type ImpactLabel = { kind: ImpactKind; text: string };
+export type ImpactFeedback = { targetId: string; labels: ImpactLabel[]; quality?: ImpactQuality };
+
 export function hitQuality(impact: TacticalImpactDto): ImpactQuality | undefined {
   if (impact.missed || impact.dodged || impact.effectiveness === 'Immune'
     || !((impact.guardAbsorbed ?? 0) > 0 || (!impact.vitalityCapacityOnly && impact.vitalityDelta > 0))) return;

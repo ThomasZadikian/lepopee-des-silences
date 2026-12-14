@@ -21,10 +21,11 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { mannequinSpellArt } from './mannequinSpellArt';
 import { plateauArtFor } from './plateauSignature';
 import { porteurMotionArt } from './porteurSpellArt';
 import { spellCastFootprint } from './spellFootprint';
-import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
+import { hitQuality, sentinelPendingEffectKey, type ImpactFeedback, type ImpactLabel, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 import { isWatcherLanternCast } from './watcherLantern';
 import { isReadingTechnique } from './thomasReading';
@@ -81,9 +82,6 @@ type Announcement = {
   cursor?: number;
 };
 
-type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'dodge' | 'immune' | 'status';
-type ImpactLabel = { kind: ImpactKind; text: string };
-type ImpactFeedback = { targetId: string; labels: ImpactLabel[]; quality?: ImpactQuality };
 const impactReadMs = 1400;
 export const multiTargetReadMs = (animated: boolean) => animated ? 900 : 620;
 const enemyMenuMs = 600;
@@ -806,11 +804,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : firstRapid?.skillKey === rafaleSkillKey && firstRapid.actorId === actor.id
             && eventTarget(firstRapid) === targetId ? 2 : 1);
         const plateauArt = plateauArtFor(event, targetId);
+        const mannequinArt = mannequinSpellArt(event);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
           ...(spellFootprint && { spellFootprint }),
           ...(porteurArt && { porteurArt }),
           ...(plateauArt && { plateauArt }),
+          ...(mannequinArt && { mannequinArt }),
           ...(reading && { reading: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
           ...(flurryChain && { flurryChain }),

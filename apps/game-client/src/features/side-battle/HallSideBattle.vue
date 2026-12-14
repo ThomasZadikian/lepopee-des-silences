@@ -16,6 +16,7 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
+import MannequinSpellVfx from './MannequinSpellVfx.vue';
 import PlateauSignatureVfx from './PlateauSignatureVfx.vue';
 import WatcherLanternVfx from './WatcherLanternVfx.vue';
 import { hasWatcherBlueFire } from './watcherLantern';
@@ -34,7 +35,7 @@ import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
-import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
+import BattleImpactReadout from './BattleImpactReadout.vue';
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenuDeck, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { combatHudFadeMs } from './combatHudTiming';
@@ -293,7 +294,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -357,6 +358,29 @@ const plateauContacts = computed(() => {
       variant: art.variant, rebound: continuation && art.contactIds.includes(art.primaryId), duration: 620 } }];
   });
 });
+const mannequinWindup = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.mannequinArt;
+  if (!cue || !art || art.variant === 'rotation-slow') return;
+  // Unlike dust at a target, the sweep follows the actual moving/rotating rig.
+  const point = points.value[cue.actor];
+  return point ? { point, variant: art.variant, beat: art.beat,
+    duration: art.variant === 'rotation' ? motionCueDuration(cue) : cue.timing?.contactMs ?? motionContactMs(cue.motion) } : undefined;
+});
+const mannequinContacts = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.mannequinArt;
+  const feedback = live.impactFeedback.value;
+  if (!cue || !art || !feedback || feedback.periodic || cue.actor !== feedback.actorId) return [];
+  const duration = art.variant === 'rotation'
+    ? Math.max(130, Math.min(405, motionCueDuration(cue) - (cue.timing?.contactMs ?? motionContactMs(cue.motion))))
+    : 640;
+  return feedback.targets.flatMap(impact => {
+    const point = fallback.value[impact.targetId];
+    return point && art.contacts.includes(impact.targetId)
+      ? [{ key: `${feedback.id}:${impact.targetId}`, props: { point, variant: art.variant, beat: art.beat, duration } }] : [];
+  });
+});
 const watcherBurns = computed(() => sceneFighters.value.flatMap(fighter => {
   const target = points.value[fighter.id];
   return target && hasWatcherBlueFire(fighter) ? [{ id: fighter.id, target }] : [];
@@ -376,6 +400,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // Keep the generic cue's existing replay hold and ground footprint, but don't
   // draw its tray icon on top of the authored, target-synced artwork.
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
+  if (livePose.value?.mannequinArt?.variant === 'rotation-slow' && cue.kind === 'skill-art') return [];
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
@@ -977,6 +1002,10 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
+      <MannequinSpellVfx v-if="mannequinWindup" :key="`mannequin-pose-${poseSerial}`"
+        phase="pose" v-bind="mannequinWindup" :animated="motionEnabled" />
+      <MannequinSpellVfx v-for="impact in mannequinContacts" :key="`mannequin-impact-${impact.key}`"
+        phase="impact" v-bind="impact.props" :animated="motionEnabled" />
       <PlateauSignatureVfx v-if="plateauFlight" :key="`tray-flight-${poseSerial}`" phase="cast"
         v-bind="plateauFlight" :animated="motionEnabled" />
       <PlateauSignatureVfx v-for="impact in plateauContacts" :key="`tray-impact-${impact.key}`" phase="impact"
@@ -1121,22 +1150,11 @@ onBeforeUnmount(() => {
         <span>{{ live.supportCue.value.name }}</span>
       </div>
       <template v-if="live.impactFeedback.value">
-        <div v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
-          v-show="points[impact.targetId]" class="live-impact" :data-impact-target="impact.targetId"
-          :data-impact-actor="live.impactFeedback.value.actorId"
-          :data-periodic="live.impactFeedback.value.periodic"
-          :data-affinity="impact.quality?.affinity" :data-critical="impact.quality?.critical || undefined"
-          :style="{ left: `${points[impact.targetId]?.x}%`, top: `${((points[impact.targetId]?.y ?? 0) + (points[impact.targetId]?.feet ?? 0)) / 2}%` }"
-          aria-hidden="true">
-          <span class="impact-source">{{ live.impactFeedback.value.periodic ? 'Sur la durée' : live.impactFeedback.value.label }}</span>
-          <span v-if="impact.quality" class="impact-quality">
-            <span v-if="impact.quality.affinity" class="affinity-tag">{{ impactAffinityLabels[impact.quality.affinity] }}</span>
-            <span v-if="impact.quality.critical" class="critical-tag"><span aria-hidden="true">✦</span> {{ criticalHitLabel }}</span>
-          </span>
-          <span class="impact-labels">
-            <b v-for="label in impact.labels" :key="label.kind + label.text" :class="label.kind">{{ label.text }}</b>
-          </span>
-        </div>
+        <BattleImpactReadout v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
+          v-show="points[impact.targetId]" :impact="impact" :actor-id="live.impactFeedback.value.actorId"
+          :periodic="live.impactFeedback.value.periodic" :source="live.impactFeedback.value.label" :motion="motionEnabled"
+          :x="points[impact.targetId]?.x ?? 0"
+          :y="(points[impact.targetId]?.y ?? 0) * .63 + (points[impact.targetId]?.feet ?? 0) * .37" />
       </template>
     </div>
 
@@ -1587,39 +1605,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .battle-inspection[data-side='right'] {
   right:auto; left:clamp(16px,calc(var(--inspect-x) + var(--inspect-size) + 12px),calc(100% - var(--inspection-width) - 16px));
 }
-.live-impact { position:absolute; z-index:9; pointer-events:none; transform:translate(-50%,-50%);
-  display:grid; gap:3px; justify-items:center; white-space:nowrap; font:850 clamp(13px,1.8vw,22px)/1.12 system-ui;
-  font-variant-numeric:tabular-nums; color:#fff1b8; }
-.live-impact b { border-radius:999px; background:#0a1a29ed; border:1px solid currentColor; padding:2px 6px; }
-.impact-labels { display:contents }
-.impact-quality { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; max-width:142px; font-size:11px; }
-.impact-quality > span { border:1px solid currentColor; border-radius:4px; background:#0a1a29ed; padding:2px 6px; }
-.live-impact[data-affinity="Weak"] .affinity-tag { color:#ffc693; border-radius:2px 10px; }
-.live-impact[data-affinity="Weak"] :is(.damage,.guard) {
-  color:#fff1b8; box-shadow:0 0 0 2px #ec8c5655, 0 0 14px #f9895b85;
-}
-.live-impact[data-affinity="Resistant"] .affinity-tag { color:#c0d8f6; border-radius:2px; }
-.live-impact[data-affinity="Resistant"] :is(.damage,.guard) { color:#ccdff8; border-style:dashed; }
-.live-impact[data-critical] .critical-tag { color:#ffe78f; border-radius:9px 2px; }
-.live-impact[data-critical] :is(.damage,.guard) { font-size:1.13em; outline:1px solid #ffe78f; outline-offset:2px; }
-@media (prefers-reduced-motion:no-preference) {
-  .side-battle:not(.still) .live-impact[data-affinity="Weak"] .affinity-tag { animation:affinity-flare 380ms ease-out both; }
-  .side-battle:not(.still) .live-impact[data-affinity="Resistant"] .affinity-tag { animation:affinity-dampen 340ms ease-out both; }
-  .side-battle:not(.still) .live-impact[data-critical] .critical-tag { animation:critical-snap 440ms ease-out both; }
-}
-@keyframes affinity-flare { from { scale:.82; box-shadow:0 0 18px #ffa06fa0 } 55% { scale:1.08 } to { scale:1; box-shadow:none } }
-@keyframes affinity-dampen { from { scale:1.13 .84 } to { scale:1 } }
-@keyframes critical-snap { from { scale:.78; translate:0 4px } 45% { scale:1.15; translate:0 -1px } to { scale:1; translate:0 0 } }
-
-.live-impact[data-periodic='true'] .impact-labels { display:flex; gap:3px; font-size:clamp(12px,1.35vw,16px) }
-.impact-source { color:#e0fff8; background:#0a1a29ed; border-radius:4px; padding:2px 6px; font-size:10px }
-.live-impact .status { color:#c6fff0 }
-.live-impact:not([data-affinity]) .damage { color:#ffd0c8 }
-.live-impact .heal { color:#9cf4c5 }
-.live-impact :is(.miss,.immune) { color:#e4dcff }
-.live-impact .dodge { color:#a0f4ed }
-.side-battle:not(.still) .live-impact { animation:live-impact-rise 760ms ease-out both }
-@keyframes live-impact-rise { from { translate:0 6px; scale:.9 } to { translate:0 -7px; scale:1 } }
 .hud { bottom:14px; right:clamp(10px,1.4vw,25px); width:min(360px,calc(100% - 32px),36vw) }
 .hud:has(.journal-tooltip) { z-index:6 }
 .side-battle[data-result] .hud { z-index:7 }
@@ -1743,7 +1728,7 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .side-battle:not(.still) .targets { animation:turn-reveal 135ms ease-out both }
 @keyframes turn-pulse { 50% { opacity:.36; scale:.9 } }
 @keyframes turn-reveal { from { opacity:0; translate:-5px 4px } }
-@media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets,.side-battle .live-impact { animation:none } }
+@media(prefers-reduced-motion:reduce) { .side-battle .turn-light,.side-battle .turn-aura,.side-battle .turn-menu,.side-battle .targets { animation:none } }
 .still .trajectory-light { animation:none }
 @media(prefers-reduced-motion:reduce) { .trajectory-light { animation:none } }
 @media(max-width:1050px) { .commands { max-width:100% } }

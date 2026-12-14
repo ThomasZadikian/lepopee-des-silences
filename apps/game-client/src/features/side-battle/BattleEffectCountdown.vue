@@ -8,7 +8,8 @@ defineProps<{ turns: number }>();
 
 <style scoped>
 .condition-countdown {
-  display:inline-block; padding:2px 3px; border-radius:3px; white-space:nowrap;
-  background:#e8eef328; color:#fff5da; font:700 10px/1 system-ui; font-variant-numeric:tabular-nums;
+  display:inline-block; padding-inline-start:4px; white-space:nowrap;
+  border-inline-start:1px solid #fff5da40; color:#f6ebd0;
+  font:650 10px/1 system-ui; font-variant-numeric:tabular-nums;
 }
 </style>

@@ -2,6 +2,7 @@ import type { CombatMotion } from '../combat/types/combatContracts';
 export type { CombatMotion } from '../combat/types/combatContracts';
 import type { CombatantStatusEffectDto, EmotionalRegisterCode } from '../combat/types/combatContracts';
 import type { SpellFootprintTone } from './spellFootprint';
+import type { MannequinSpellArt } from './mannequinSpellArt';
 import type { PlateauArt } from './plateauSignature';
 import type { PorteurMotionArt } from './porteurSpellArt';
 import type { CombatRank } from './ranks';
@@ -19,6 +20,7 @@ export type BattlePose = {
   spellFootprint?: SpellFootprintTone;
   porteurArt?: PorteurMotionArt;
   plateauArt?: PlateauArt;
+  mannequinArt?: MannequinSpellArt;
   reading?: true;
   watcherLantern?: true;
   standProud?: StandProudVariant;

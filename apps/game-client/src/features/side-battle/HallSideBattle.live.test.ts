@@ -576,6 +576,31 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
+  it('separates the readable number, its quality, and the light status line on each target', async () => {
+    const {view, impactFeedback} = liveSetup();
+    impactFeedback.value = { id: 8, actorId: ally, label: 'Assaut', targets: [
+      { targetId: front, quality: { critical: true, affinity: 'Weak' }, labels: [
+        { kind: 'damage', text: '−24 PV' }, { kind: 'guard', text: '4 absorbés' },
+        { kind: 'status', text: 'Ralenti' }, { kind: 'status', text: 'Exposé' },
+      ] },
+      { targetId: back, labels: [{ kind: 'immune', text: 'Immunisé' }] },
+    ] };
+    await flushPromises();
+
+    const hit = view.get(`[data-impact-target="${front}"]`);
+    expect(hit.get('.impact-amounts').text()).toBe('−24 PV');
+    expect(hit.get('.impact-quality').text()).toContain('Coup critique');
+    expect(hit.get('.impact-quality').text()).toContain('Super efficace');
+    expect(hit.findAll('.impact-notes b').map(note => note.text())).toEqual(['4 absorbés', 'Ralenti', 'Exposé']);
+    expect(hit.get('.impact-source').text()).toBe('Assaut');
+    expect(hit.attributes('aria-hidden')).toBe('true'); // the journal remains the accessible record
+    const immune = view.get(`[data-impact-target="${back}"]`);
+    expect(immune.get('.impact-amounts').text()).toBe('Immunisé');
+    expect(immune.find('.impact-quality').exists()).toBe(false);
+    expect(immune.find('.impact-notes').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('renders independent damage and healing at their actual targets in reduced motion', async () => {
     const {view, impactFeedback, poseCue} = liveSetup();
     const sprite = view.get(`.silhouette[class*="${ally}"]`);
