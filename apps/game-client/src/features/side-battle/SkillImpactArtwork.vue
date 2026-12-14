@@ -21,6 +21,7 @@ const particles = computed(() => Array.from({ length: 10 }, (_, i) => {
 const style = computed(() => ({
   '--art-x': `${props.point.groundX}%`, '--art-y': `${(props.point.y + props.point.feet) / 2}%`,
   '--art-floor': `${props.point.feet}%`, '--art-light': art.value.light, '--art-hue': art.value.hue,
+  '--art-depth': props.point.fxScale ?? 1,
   '--art-duration': `${props.duration}ms`,
 }));
 const thread = computed(() => {
@@ -67,8 +68,8 @@ const thread = computed(() => {
 <style scoped>
 .skill-art { position:absolute; inset:0; pointer-events:none; }
 .art-floor,.art-sigil { position:absolute; left:var(--art-x); transform:translate(-50%,-50%); overflow:visible; }
-.art-sigil { width:clamp(112px,17%,230px); top:var(--art-y); }
-.art-floor { width:clamp(90px,13%,174px); top:var(--art-floor); }
+.art-sigil { width:calc(clamp(112px,17%,230px) * var(--art-depth)); top:var(--art-y); }
+.art-floor { width:calc(clamp(90px,13%,174px) * var(--art-depth)); top:var(--art-floor); }
 .art-link { position:absolute; inset:0; width:100%; height:100%; }
 .art-floor :is(ellipse,path), .art-gesture, .art-link path {
   fill:none; stroke:var(--art-light); stroke-linecap:round; stroke-linejoin:round;

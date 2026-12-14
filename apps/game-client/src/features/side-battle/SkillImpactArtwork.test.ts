@@ -15,6 +15,12 @@ describe('spell stage artwork', () => {
     expect(view.find('.art-link').exists()).toBe(false);
   });
 
+  it('uses the visual depth of the impact without changing the amount of scenery or particles', () => {
+    const view = mount(SkillImpactArtwork, { props: { point: { ...point, fxScale: .82 }, variant: 'lantern', animated: true, duration: 950 } });
+    expect(view.attributes('style')).toContain('--art-depth: 0.82');
+    expect(view.findAll('.art-particle')).toHaveLength(10);
+  });
+
   it('connects the original caster to the resolved target when anchors are available', () => {
     const view = mount(SkillImpactArtwork, { props: { point, variant: 'link', duration: 950,
       animated: true, trailFrom: { ...point, groundX: 25, y: 52, feet: 70 } } });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { makeBattleFixture } from './battle.fixture';
-import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankLanes } from './formation';
+import { battleCamera, battleCameraFor, combatMotion, fieldOfView, fighterPosition, projectActionFrame, projectFormation, projectRankLanes, projectSpellGroundWave } from './formation';
 import { combatRanks } from './ranks';
 
 const aspect = 16 / 9;
@@ -238,6 +238,36 @@ describe('formation du combat de profil', () => {
     const world = new Vector3(fighterPosition(fighters, watcher).x, .05, 5.85).project(camera);
     expect(lane.near.x).toBeCloseTo(50 + 50 * world.x, 8);
     expect(lane.near.y).toBeCloseTo(50 - 50 * world.y, 8);
+  });
+
+  it('sizes spell impacts by camera depth rather than silhouette height or tactical rank', () => {
+    const near = { ...pilgrim, slot: 0 };
+    const far = { ...pilgrim, id: 'far', slot: 3 };
+    const lineup = [near, far];
+    const points = projectFormation(lineup, aspect);
+    expect(points[near.id]!.fxScale).toBeGreaterThan(1.1);
+    expect(points[far.id]!.fxScale).toBeLessThan(.95);
+    const moved = projectFormation([{ ...near, rank: 'back' }, far], aspect);
+    expect(moved[near.id]!.fxScale).toBe(points[near.id]!.fxScale);
+  });
+
+  it('projects a floor wave from the caster, with a larger foreground crest and stable path topology', () => {
+    const wave = projectSpellGroundWave(fighters, aspect, pilgrim.id)!;
+    expect(projectSpellGroundWave(fighters, aspect, 'missing')).toBeUndefined();
+    expect(wave.frames).toHaveLength(10);
+    expect(wave.frames.at(-1)?.curl).not.toBe(wave.frames[0]?.curl);
+    expect(wave.frames.some(frame => /NaN|Infinity/.test(Object.values(frame).join('')))).toBe(false);
+    const topology = (path: string) => path.match(/[MLlZ]/g);
+    expect(topology(wave.frames[0]!.curl)).toEqual(topology(wave.frames.at(-1)!.curl));
+    expect(topology(wave.frames[0]!.motes)).toEqual(topology(wave.frames.at(-1)!.motes));
+    const numbers = (path: string) => path.match(/-?\d+\.\d+/g)!.map(Number);
+    const ground = projectFormation(fighters, aspect)[pilgrim.id]!.feet * 6;
+    const front = numbers(wave.still.reflection).filter((_, index) => index % 2);
+    const back = numbers(wave.still.rear).filter((_, index) => index % 2);
+    expect(Math.max(...front)).toBeGreaterThan(ground);
+    expect(Math.min(...back)).toBeLessThan(ground);
+    const narrower = projectSpellGroundWave(fighters, 4 / 3, pilgrim.id)!;
+    expect(narrower.origin).not.toBe(wave.origin);
   });
 
   it('lunges into the target’s depth, recoils after contact and returns to rest', () => {

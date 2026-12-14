@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
-import type { BattleAnchors } from './formation';
+import BattleGroundWave from './BattleGroundWave.vue';
+import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
 
@@ -11,6 +12,7 @@ const props = defineProps<{
   animated: boolean;
   row?: BattleAnchors[string][];
   trailFrom?: BattleAnchors[string];
+  groundWave?: GroundWave;
 }>();
 const gradientId = useId();
 const style = computed(() => ({
@@ -18,6 +20,7 @@ const style = computed(() => ({
   '--fx-feet': `${props.point.feet}%`,
   '--fx-center': `${(props.point.y + props.point.feet) / 2}%`,
   '--fx-width': `${Math.min(28, Math.max(12, (props.point.width ?? 7) * 1.65))}%`,
+  '--fx-depth': props.point.fxScale ?? 1,
   '--fx-duration': `${talentStageDuration(props.cue)}ms`,
   '--slab-duration': `${spellAnimationMs(570)}ms`,
 }));
@@ -107,31 +110,8 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
       </svg>
     </template>
 
-    <svg v-else-if="cue.kind === 'judgement'" class="room-geometry judgement-geometry"
-      viewBox="0 0 1000 600" preserveAspectRatio="none">
-      <defs>
-        <radialGradient :id="gradientId">
-          <stop offset="60%" stop-color="#36c478" stop-opacity="0" />
-          <stop offset="88%" stop-color="#4ee6a1" stop-opacity=".24" />
-          <stop offset="96%" stop-color="#a1ffd1" stop-opacity=".82" />
-          <stop offset="100%" stop-color="#5aefa4" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-      <g :transform="`translate(${point.groundX * 10} ${point.feet * 6})`">
-        <g class="judgement-origin">
-          <ellipse rx="34" ry="15" />
-          <path d="M-54-4-42-10m82 0L53-4M-16-16-2-29l18 13M-24 10-18 17m40-4 4-7" />
-        </g>
-        <g class="judgement-wave">
-          <ellipse rx="870" ry="455" :fill="`url(#${gradientId})`" />
-          <ellipse rx="830" ry="431" class="judgement-rim" />
-          <ellipse rx="735" ry="392" class="judgement-trail" />
-          <path class="judgement-trail" d="M793-168Q837-79 828 18M750 178Q669 267 544 324M568-318Q675-267 726-221" />
-          <circle v-for="angle in clockMarks" :key="angle" class="judgement-spark" cy="-390"
-            :r="angle % 60 === 0 ? 8 : 5" :transform="`scale(1.85 1) rotate(${angle})`" />
-        </g>
-      </g>
-    </svg>
+    <BattleGroundWave v-else-if="cue.kind === 'judgement' && groundWave" :geometry="groundWave"
+      :duration="talentStageDuration(cue)" :animated="animated" />
 
     <template v-else-if="cue.kind === 'the-world'">
       <span class="time-wash" />
@@ -188,7 +168,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .animated .heroic-trail path { stroke-dasharray:100; animation:heroic-trail var(--fx-duration) ease-out both; }
 @keyframes heroic-trail { 0% { opacity:0; stroke-dashoffset:100; } 45%,70% { opacity:.9; stroke-dashoffset:0; }
   100% { opacity:0; stroke-dashoffset:0; } }
-.heroic-glyph { color:var(--heroic-color); position:absolute; width:clamp(50px,8%,110px); left:var(--fx-x);
+.heroic-glyph { color:var(--heroic-color); position:absolute; width:calc(clamp(50px,8%,110px) * var(--fx-depth)); left:var(--fx-x);
   top:var(--fx-center); transform:translate(-50%,-50%); overflow:visible; stroke:currentColor; stroke-width:2;
   fill:none; stroke-linejoin:round; stroke-linecap:round; filter:drop-shadow(0 0 4px currentColor); opacity:.92; }
 .animated .heroic-glyph { animation:heroic-sigil var(--fx-duration) ease-out both; }
@@ -208,9 +188,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 @keyframes oath-trail { 0%,47% { stroke-dashoffset:100; opacity:0; } 58% { stroke-dashoffset:0; opacity:1; } 100% { stroke-dashoffset:0; opacity:0; } }
 .room-geometry { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
 .bomb-geometry,.restore-geometry { position:absolute; overflow:visible; left:var(--fx-x); }
-.bomb-geometry { width:clamp(115px,16%,232px); top:var(--fx-center); transform:translate(-50%,-50%); }
-.talent-stage-fx[data-fx-variant='spread'] .bomb-geometry { width:clamp(92px,12%,170px); }
-.talent-stage-fx[data-fx-variant='miniature'] .bomb-geometry { width:clamp(120px,17%,240px); }
+.bomb-geometry { width:calc(clamp(115px,16%,232px) * var(--fx-depth)); top:var(--fx-center); transform:translate(-50%,-50%); }
+.talent-stage-fx[data-fx-variant='spread'] .bomb-geometry { width:calc(clamp(92px,12%,170px) * var(--fx-depth)); }
+.talent-stage-fx[data-fx-variant='miniature'] .bomb-geometry { width:calc(clamp(120px,17%,240px) * var(--fx-depth)); }
 .bomb-smoke { fill:#502741; opacity:.5; }
 .bomb-smoke path + path { fill:#873850; }
 .bomb-wave { stroke:#fa91b9; stroke-width:2.5; fill:none; }
@@ -220,7 +200,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .ember-step:nth-of-type(even) { fill:#ff859f; }
 .talent-stage-fx[data-fx-variant='spread'] .bomb-wave { stroke:#ffc878; }
 .talent-stage-fx[data-fx-variant='miniature'] .bomb-wave { stroke:#e7adff; stroke-width:4; }
-.bomb-core,.bomb-wave,.bomb-smoke,.judgement-origin,.judgement-wave,.time-dial {
+.bomb-core,.bomb-wave,.bomb-smoke,.time-dial {
   transform-box:fill-box;
   transform-origin:center;
 }
@@ -233,17 +213,6 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 @keyframes blast-smoke { 0% { opacity:.3; scale:.3; } 35% { opacity:.76; scale:.88; } 100% { opacity:0; scale:1.16; } }
 @keyframes blast-wave { 0% { opacity:.84; scale:.16; } 43% { opacity:1; } 100% { opacity:0; scale:1.15; } }
 @keyframes blast-ember { 0% { opacity:0; transform:translate(0,0) scale(.5); } 16% { opacity:1; } 65% { opacity:.66; } 100% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.55); } }
-
-.judgement-origin { fill:#2da57540; stroke:#a2ffb6; stroke-width:2; }
-.judgement-origin path { fill:none; }
-.judgement-wave { opacity:.62; }
-.judgement-rim { fill:none; stroke:#a8ffcb; stroke-width:4.5; filter:drop-shadow(0 0 6px #64e7a9); }
-.judgement-spark { fill:#bdffd0; opacity:.83; }
-.judgement-trail { fill:none; stroke:#57ffb1; stroke-width:2; opacity:.7; }
-.animated .judgement-origin { animation:judgement-wake var(--fx-duration) ease-out both; }
-.animated .judgement-wave { animation:judgement-wave var(--fx-duration) linear both; }
-@keyframes judgement-wake { 0% { opacity:0; scale:.6; } 18% { opacity:1; scale:1; } 75%,100% { opacity:0; scale:2; } }
-@keyframes judgement-wave { 0% { opacity:0; scale:.018; } 13% { opacity:.86; } 59% { opacity:.95; scale:1.24; } 100% { opacity:0; scale:1.6; } }
 
 .time-wash { position:absolute; inset:0; background:radial-gradient(ellipse at var(--fx-x) var(--fx-feet), #e5dcff26 0,#4755a458 47%,#17112b94 100%); }
 .time-band { fill:#b4adf2; opacity:.22; }
@@ -259,7 +228,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 @keyframes world-dial { 0% { opacity:0; transform:rotate(-30deg) scale(.42); } 52%,78% { opacity:.85; transform:rotate(0) scale(1.15); } 100% { opacity:0; transform:rotate(0) scale(1.23); } }
 
 .minor-glyph {
-  position:absolute; width:clamp(35px,5%,76px); left:var(--fx-x); top:var(--fx-center); transform:translate(-50%,-50%);
+  position:absolute; width:calc(clamp(35px,5%,76px) * var(--fx-depth)); left:var(--fx-x); top:var(--fx-center); transform:translate(-50%,-50%);
   fill:#205d3b44; stroke:#a6f6c3; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round;
 }
 [data-fx-variant='compassion-damage'] .minor-glyph,[data-fx-variant='vengeance'] .minor-glyph { fill:#73273f65; stroke:#ff9eae; }

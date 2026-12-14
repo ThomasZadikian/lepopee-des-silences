@@ -233,7 +233,9 @@ describe('ciblage et inspection directement dans la scène', () => {
     const effects = view.findAll('.stage [data-talent-fx]');
     expect(effects).toHaveLength(4);
     expect(effects.every(element => !element.classes().includes('animated') && element.attributes('aria-hidden') === 'true')).toBe(true);
-    expect(view.get('[data-talent-fx="judgement"]').find('.judgement-wave ellipse').exists()).toBe(true);
+    const wave = view.get('[data-talent-fx="judgement"] [data-spell-ground-wave]');
+    expect(wave.get('.wave-still .wave-crest').attributes('d')).toMatch(/^M.*Z$/);
+    expect(wave.find('animate').exists()).toBe(false);
     expect(view.get('[data-talent-fx="the-world"]').find('.time-dial').exists()).toBe(true);
     expect(view.get('[data-talent-fx="restoration"]').findAll('.restore-slab')).toHaveLength(11);
     expect(view.get('[data-talent-fx="bomb"]').attributes('data-fx-variant')).toBe('spread');

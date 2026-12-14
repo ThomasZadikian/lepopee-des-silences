@@ -61,7 +61,7 @@ export function battleCameraFor(fighters: readonly Fighter[]) {
   return hasWideEnemyFormation(fighters) ? wideBattleCamera : battleCamera;
 }
 
-export type BattleAnchors = Record<string, { x: number; y: number; feet: number; groundX: number; width?: number }>;
+export type BattleAnchors = Record<string, { x: number; y: number; feet: number; groundX: number; width?: number; fxScale?: number }>;
 
 type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
@@ -110,18 +110,19 @@ function projection(aspect: number, fighters: readonly Fighter[]) {
   return (x: number, y: number, z: number) => {
     const dy = y - aim;
     const depth = distance - dy * sin - z * cos;
-    return { x: 50 + 50 * x / (depth * vertical * aspect), y: 50 - 50 * (dy * cos - z * sin) / (depth * vertical) };
+    return { x: 50 + 50 * x / (depth * vertical * aspect), y: 50 - 50 * (dy * cos - z * sin) / (depth * vertical), depth };
   };
 }
 
 export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = []) {
   const project = projection(aspect, fighters);
+  const floor = (x: number, z: number) => { const { x: sx, y } = project(x, .05, z); return { x: sx, y }; };
   const depth = enemyFormationDepths(fighters);
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
     // Keep both ends next to their actual foreground/background slots.
     const spacing = side === 'enemy' ? depth : { near: normalEnemyDepth, far: normalEnemyDepth };
-    return { side, rank, near: project(x, .05, Math.max(5.85, spacing.near + .75)), far: project(x, .05, -Math.max(5.3, spacing.far + .65)) };
+    return { side, rank, near: floor(x, Math.max(5.85, spacing.near + .75)), far: floor(x, -Math.max(5.3, spacing.far + .65)) };
   }));
 }
 
@@ -130,6 +131,7 @@ export type StageOffsets = Readonly<Record<string, Offset>>;
 
 export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}): BattleAnchors {
   const project = projection(aspect, fighters);
+  const referenceDepth = project(0, .05, 0).depth;
   return Object.fromEntries(fighters.map(fighter => {
     const world = fighterPosition(fighters, fighter);
     const offset = offsets[fighter.id];
@@ -141,9 +143,61 @@ export function projectFormation(fighters: readonly Fighter[], aspect: number, o
     const centerY = (head * scale + .05) / 2 + lift;
     const center = project(x, centerY, z);
     const right = project(x + width * scale / 2, centerY, z);
-    return [fighter.id, { x: center.x, y: top.y, feet: feet.y, groundX: feet.x, width: 2 * (right.x - center.x) }];
+    return [fighter.id, { x: center.x, y: top.y, feet: feet.y, groundX: feet.x, width: 2 * (right.x - center.x),
+      fxScale: Math.min(1.34, Math.max(.72, referenceDepth / feet.depth)) }];
   }));
 }
+
+const waveSegments = 24;
+const waveSamples = 10;
+const pointText = ({ x, y }: { x: number; y: number }) => `${(x * 10).toFixed(2)} ${(y * 6).toFixed(2)}`;
+const tracePath = (points: { x: number; y: number }[]) => `M${points.map(pointText).join('L')}`;
+
+/** Sample a front and rear crest on the same ground plane as the formation.
+ * Paths share their topology, so SVG can interpolate them without a JS render loop. */
+export function projectSpellGroundWave(fighters: readonly Fighter[], aspect: number, casterId: string) {
+  const caster = fighters.find(fighter => fighter.id === casterId);
+  if (!caster) return undefined;
+  const { x, z } = fighterPosition(fighters, caster);
+  const project = projection(aspect, fighters);
+  const radius = Math.max(14, ...fighters.map(fighter => {
+    const target = fighterPosition(fighters, fighter);
+    return Math.hypot(target.x - x, (target.z - z) / .86) + 1.8;
+  }));
+  function arc(radius: number, height: number, near: boolean) {
+    return Array.from({ length: waveSegments + 1 }, (_, index) => {
+      const t = (index / waveSegments + (near ? 0 : 1)) * Math.PI;
+      return project(x + Math.cos(t) * radius, height, z + Math.sin(t) * radius * .86);
+    });
+  }
+  const centerDepth = project(0, .05, 0).depth;
+  function motes(size: number) {
+    return Array.from({ length: 8 }, (_, index) => {
+      const t = (index + (index % 2 ? .18 : .46)) * Math.PI / 4;
+      const p = project(x + Math.cos(t) * size, .37 + .15 * (index % 3), z + Math.sin(t) * size * .86);
+      const sparkle = Math.min(7, 3.2 * centerDepth / p.depth);
+      const u = p.x * 10, v = p.y * 6;
+      return `M${u.toFixed(2)} ${(v - sparkle).toFixed(2)}l${(sparkle * .8).toFixed(2)} ${sparkle.toFixed(2)}l${(-sparkle * .8).toFixed(2)} ${sparkle.toFixed(2)}l${(-sparkle * .8).toFixed(2)} ${(-sparkle).toFixed(2)}Z`;
+    }).join('');
+  }
+  function frame(size: number) {
+    const back = arc(size, .14, false);
+    const floor = arc(size, .07, true);
+    const crest = arc(size, .47, true);
+    return {
+      rear: tracePath(back),
+      curl: tracePath([...crest, ...floor.slice().reverse()]) + 'Z',
+      reflection: tracePath(arc(Math.max(.12, size - .65), .055, true)),
+      motes: motes(size),
+    };
+  }
+  return {
+    origin: [true, false].map(near => tracePath(arc(1.08, .045, near))).join(''),
+    still: frame(4.3),
+    frames: Array.from({ length: waveSamples }, (_, index) => frame(.42 + (radius - .42) * index / (waveSamples - 1))),
+  };
+}
+export type BattleGroundWave = NonNullable<ReturnType<typeof projectSpellGroundWave>>;
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   const motion = motionForCue(action);

@@ -23,7 +23,7 @@ import { journalFighterName } from './battleJournal';
 import { entranceHighlight } from './battleEntrance';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
-import { projectActionFrame, projectFormation, projectRankLanes, type BattleAnchors } from './formation';
+import { projectActionFrame, projectFormation, projectRankLanes, projectSpellGroundWave, type BattleAnchors } from './formation';
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
@@ -308,7 +308,8 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
       ? { ...unit, rank: previousRank } : unit), aspect.value)[cue.anchorId] : undefined;
-  return point ? [{ cue, point, row, trailFrom }] : [];
+  const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId) : undefined;
+  return point ? [{ cue, point, row, trailFrom, groundWave }] : [];
 }));
 const quakeTiming = computed(() => {
   const cue = livePose.value;
