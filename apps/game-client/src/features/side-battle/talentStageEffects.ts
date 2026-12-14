@@ -31,6 +31,7 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | GuardSignatureCue
+  | { kind: 'oath-contact'; anchorId: string }
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
   | { kind: 'support-signature'; anchorId: string; variant: SupportSignature; sourceId?: string }
   | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
@@ -50,6 +51,7 @@ const timing = {
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
   'guard-signature': { lead: 0, duration: 415 },
+  'oath-contact': { lead: 0, duration: 550 },
   'watcher-signature': { lead: 0, duration: 730 },
   'support-signature': { lead: 0, duration: 730 },
   'hall-signature': { lead: 0, duration: 730 },
@@ -64,7 +66,7 @@ const timing = {
 
 export const talentStageDuration = (effect: TalentStageEffect) => spellAnimationMs(timing[effect.kind].duration);
 export const talentStageLead = (effect: CastEffect) => spellAnimationMs(timing[effect.kind].lead);
-export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => effect.kind === 'guard-signature' ? 0 : motion ? talentStageDuration(effect) : 480;
+export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => effect.kind === 'guard-signature' || effect.kind === 'oath-contact' ? 0 : motion ? talentStageDuration(effect) : 480;
 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {
   if (event.kind !== 'Skill') return;
@@ -137,6 +139,10 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
     for (const impact of event.impacts) {
       if (impact.missed || impact.dodged || impact.effectiveness === 'Immune' || impact.vitalityCapacityOnly) continue;
       const harmful = impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0;
+      if (event.skillKey === lastOathRiposteKey) {
+        if (harmful) effects.push({ kind: 'oath-contact', anchorId: impact.combatantId });
+        continue;
+      }
       const restored = impact.vitalityDelta < 0;
       const changed = Boolean(impact.appliedEffects?.length);
       if (event.skillKey === minaEchoSkillKey || event.skillKey === minaGoldSkillKey) {

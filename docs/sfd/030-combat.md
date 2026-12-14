@@ -179,4 +179,9 @@ avant le retour du Porteur à sa place. La riposte de Seconde ouverture, elle,
 ne détourne pas le nouveau coup : le journal montre d’abord l’allié touché,
 puis la réaction du Porteur. Sans animations, les déplacements sont supprimés
 mais les impacts et le texte du journal restent distincts.
+Pour Dernier serment, un sceau doré confirme la préparation. Si le moteur
+confirme l’annulation du coup, le sceau se referme sur le Porteur à sa position
+d’interception. Si une riposte suit, son entaille se reflète au sol sur le rang
+de l’attaquant. Chaque gerbe accompagne uniquement l’impact confirmé sur sa
+cible, dans l’ordre du moteur, sans ajouter de pause.
 Voir la [règle précise de Contre-garde](060-porteur-et-talents.md#contre-garde).

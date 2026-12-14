@@ -146,3 +146,20 @@ describe('new spell signatures', () => {
     ]);
   });
 });
+
+it('confirms the heroic cleave only at the actual recipients of contact', () => {
+  const event = resolve('skill.porteur.last-oath.riposte');
+  const template = event.impacts[0]!;
+  event.impacts = [
+    { ...template, combatantId: 'first', vitalityDelta: 23 },
+    { ...template, combatantId: 'blocked', guardAbsorbed: 14 },
+    { ...template, combatantId: 'immune', effectiveness: 'Immune' },
+    { ...template, combatantId: 'dodged', dodged: true },
+  ];
+  const effects = impactTalentEffects(event);
+  expect(effects).toEqual([
+    { kind: 'oath-contact', anchorId: 'first' },
+    { kind: 'oath-contact', anchorId: 'blocked' },
+  ]);
+  expect(effects.map(effect => talentStageImpactHold(effect, true))).toEqual([0, 0]);
+});

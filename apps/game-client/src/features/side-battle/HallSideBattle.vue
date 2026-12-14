@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
@@ -423,7 +424,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
   if (livePose.value?.mannequinArt?.variant === 'rotation-slow' && cue.kind === 'skill-art') return [];
   // A reconstruction tracks the actual target through a forced formation change.
-  const point = cue.kind === 'guard-signature' && (cue.variant === 'interpose' || cue.variant === 'cancel')
+  const point = cue.kind === 'guard-signature' && followsInterposingGuard(cue.variant)
     ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
   const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' || cue.kind === 'support-signature' || cue.kind === 'guard-signature' ? cue.sourceId : undefined;

@@ -39,9 +39,13 @@ const oathArc = computed(() => {
   const a = anchors[0], b = anchors.at(-1)!;
   const x = a.groundX * 10, y = (a.y + a.feet) * 3;
   const x2 = b.groundX * 10, y2 = (b.y + b.feet) * 3;
+  const floor = a.feet * 6, farFloor = b.feet * 6;
+  const near = a.fxScale ?? 1, far = b.fxScale ?? 1;
+  const left = x - 83 * near, right = x2 + 95 * far;
   return {
-    blade: `M${x - 99} ${y + 61} Q${x + 86} ${y + 26} ${x2 + 117} ${y2 - 60} Q${x2 + 41} ${y2 + 2} ${x - 99} ${y + 61}Z`,
-    trail: `M${x - 112} ${y + 76} Q${x + 69} ${y + 48} ${x2 + 135} ${y2 - 53}`,
+    blade: `M${left} ${y + 42 * near} Q${x + 35 * near} ${y + 29 * near} ${right} ${y2 - 53 * far} Q${x2 + 42 * far} ${y2 + 11 * far} ${left} ${y + 42 * near}Z`,
+    trail: `M${left - 10 * near} ${y + 50 * near} Q${x + 60 * near} ${y + 31 * near} ${right + 10 * far} ${y2 - 50 * far}`,
+    reflection: `M${left} ${floor + 4 * near} Q${x + 40 * near} ${floor + 25 * near} ${right} ${farFloor - 12 * far} Q${x + 38 * near} ${floor + 12 * near} ${left} ${floor + 4 * near}Z`,
   };
 });
 
@@ -108,13 +112,17 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
             <stop offset="100%" stop-color="#fff3d4" stop-opacity="0" />
           </linearGradient>
         </defs>
+        <path class="oath-reflection" :d="oathArc.reflection" :fill="`url(#${gradientId})`" />
         <path class="oath-trail" :d="oathArc.trail" pathLength="100" />
         <path class="oath-blade" :d="oathArc.blade" :fill="`url(#${gradientId})`" />
-        <g v-for="(slot, i) in row" :key="i" :transform="`translate(${slot.groundX * 10} ${(slot.y + slot.feet) * 3})`">
-          <path class="oath-embers" d="M-20 13-38 19-24 8ZM12 3 26-11 20 4ZM-7-11-18-29-11-9ZM39 9 63 2 41 13Z" />
-        </g>
+
       </svg>
     </template>
+
+    <svg v-else-if="cue.kind === 'oath-contact'" class="oath-contact" viewBox="-54 -42 108 84">
+      <path class="oath-contact-edge" d="M-40 24Q-2 12 38-25Q19 3-40 24Z" />
+      <path class="oath-contact-sparks" d="M-19 8l-13-5 8-2ZM-3 2-4-16l7 10ZM14-5l14-17-5 14ZM17 12l18 1-10 3Z" />
+    </svg>
 
     <BattleGroundWave v-else-if="cue.kind === 'judgement' && groundWave" :geometry="groundWave"
       :duration="talentStageDuration(cue)" :animated="animated" />
@@ -207,9 +215,20 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .oath-vignette { position:absolute; inset:0; background:radial-gradient(ellipse at 60% 55%, #190e1622 10%, #130b16a3 67%, #0c0811db 100%); opacity:.65; }
 .oath-blade { stroke:#ffe9a7; stroke-width:1.9; filter:drop-shadow(0 0 5px #ff8e4e); }
 .oath-trail { fill:none; stroke:#d9593d; stroke-width:2.5; opacity:.8; }
-.oath-embers { fill:#ffda8b; }
+.oath-reflection { opacity:.48; }
+.oath-contact { position:absolute; width:calc(clamp(62px,10%,148px) * var(--fx-depth)); left:var(--fx-x);
+  top:var(--fx-center); transform:translate(-50%,-50%); overflow:visible; }
+.oath-contact-edge { fill:#fff0c8; stroke:#f5ae70; stroke-width:1.25; }
+.oath-contact-sparks { fill:#ffc783; transform-box:fill-box; transform-origin:center; }
+.animated .oath-contact { animation:oath-contact var(--fx-duration) ease-out both; }
+.animated .oath-contact-sparks { animation:oath-sparks var(--fx-duration) ease-out both; }
+@keyframes oath-contact { 0%,19% { opacity:1; } 100% { opacity:0; } }
+@keyframes oath-sparks { from { scale:.78; } to { scale:1.43; } }
 .animated .oath-vignette { animation:oath-dim var(--fx-duration) ease-in-out both; }
-.animated .oath-blade, .animated .oath-embers { animation:oath-edge var(--fx-duration) ease-out both; }
+/* The 52% sweep beat matches the 750/1430 ms contact fraction. */
+.animated .oath-blade { animation:oath-edge var(--fx-duration) ease-out both; }
+.animated .oath-reflection { animation:oath-reflection var(--fx-duration) ease-out both; }
+@keyframes oath-reflection { 0%,47%,100% { opacity:0; } 54%,68% { opacity:.52; } }
 .animated .oath-trail { stroke-dasharray:100; animation:oath-trail var(--fx-duration) ease-out both; }
 @keyframes oath-dim { 0%,100% { opacity:0; } 23%,64% { opacity:.9; } }
 @keyframes oath-edge { 0%,47%,100% { opacity:0; } 52%,65% { opacity:1; } }

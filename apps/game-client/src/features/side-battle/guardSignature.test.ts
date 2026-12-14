@@ -43,4 +43,18 @@ describe('guard animation routing', () => {
       { kind: 'guard-signature', variant: 'cancel', anchorId: 'porteur', sourceId: 'actor' },
     ]);
   });
+  it('distinguishes a server-confirmed Last Oath from regular preparation and Frénésie', () => {
+    const oath = 'skill.porteur.last-oath';
+    expect(guardSignatureEffects(action(oath, [impact('actor')]))).toEqual([]);
+    const armed = { key: 'porteur.last-oath.armed', name: 'Dernier serment', kind: 'StatModifier' };
+    expect(guardSignatureEffects(action(oath, [impact('actor', { appliedEffects: [armed] })]))).toEqual([
+      { kind: 'guard-signature', variant: 'oath-raise', anchorId: 'actor' },
+    ]);
+    const redirect = { kind: 'CounterGuard' as const, protectedId: 'other', protectorId: 'porteur',
+      isDamageCancelled: true, isHeroicCounterGuard: true };
+    expect(guardSignatureEffects(action('enemy.attack', [], { allyRedirects: [redirect] }))).toEqual([
+      { kind: 'guard-signature', variant: 'oath-cancel', anchorId: 'porteur', sourceId: 'actor' },
+    ]);
+  });
+
 });

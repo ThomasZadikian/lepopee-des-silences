@@ -279,6 +279,21 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('renders the Last Oath sweep separately from individual confirmed contacts', async () => {
+    const { view, talentStageCues } = sceneFixture();
+    talentStageCues.value = [
+      { id: 1, kind: 'last-oath', anchorId: 'watcher', rowIds: ['watcher', 'clay'] },
+      { id: 2, kind: 'oath-contact', anchorId: 'clay' },
+    ];
+    await flushPromises();
+
+    expect(view.get('[data-talent-fx="last-oath"] .oath-reflection').attributes('d')).toMatch(/^M.*Z$/);
+    expect(view.findAll('[data-talent-fx="oath-contact"]')).toHaveLength(1);
+    expect(view.get('[data-talent-fx="oath-contact"]').attributes('data-fx-anchor')).toBe('clay');
+    expect(view.get('[data-talent-fx="oath-contact"]').classes()).not.toContain('animated');
+    view.unmount();
+  });
+
   it('uses the camera plane for casting and confirmed contact, but does not stamp a miss', async () => {
     const { view, poseCue, impactFeedback } = sceneFixture();
     poseCue.value = { actor: 'pilgrim', target: 'watcher', action: 'strike', message: '',

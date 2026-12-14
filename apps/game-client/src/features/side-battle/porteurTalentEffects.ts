@@ -7,6 +7,7 @@ export const hyperAttentiveEffectKey = 'talent.porteur.bond.hyper-attentif';
 export const rankWideBondSkillKey = 'skill.porteur.bond';
 export const rafaleSkillKey = 'skill.porteur.rafale';
 export const lastBastionSkillKey = 'skill.porteur.dernier-rempart';
+export const lastOathArmedEffectKey = 'porteur.last-oath.armed';
 export const lastOathSkillKey = 'skill.porteur.last-oath';
 export const lastOathRiposteKey = 'skill.porteur.last-oath.riposte';
 export const lastOathDescription = 'Utilisable sous Frénésie. Jusqu’à son prochain tour, le Porteur annule le premier coup physique direct monocible qui touche un autre allié. S’il peut agir, il riposte sur tout le rang de l’attaquant, même à distance. L’Élan de garde renforce toute l’entaille et est dépensé une seule fois si elle inflige des dégâts.';
