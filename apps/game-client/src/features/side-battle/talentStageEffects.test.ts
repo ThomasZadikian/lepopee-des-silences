@@ -65,7 +65,7 @@ describe('choreography follows the resolved effect of the technique', () => {
   });
 
   it.each([
-    ['skill.thomas.analyst', 'scan'], ['skill.thomas.alteration', 'prism'],
+    ['skill.thomas.erudition', 'scan'], ['skill.thomas.alteration', 'prism'],
     ['skill.porteur.dernier-rempart', 'ward'], ['skill.hall.watcher.lantern', 'lantern'],
     ['skill.hall.butler.tea', 'tea'], ['skill.hall.plateau.service', 'tray'],
     ['skill.mina.gold-experience', 'bloom'], ['skill.mina.the-world', 'binding'],
@@ -74,6 +74,18 @@ describe('choreography follows the resolved effect of the technique', () => {
       appliedEffects: [{ key: 'applied', name: 'Appliqué', kind: 'Buff' }],
     }))).toEqual([{ kind: 'skill-art', anchorId: 'unit', variant }]);
   });
+
+  it.each([{ vitalityDelta: 7 }, { missed: true }, { dodged: true }, { effectiveness: 'Immune' }] as const)(
+    'reads the explicitly selected subject independently of damage: %j', flags => {
+      const reading = {
+        ...resolve('skill.thomas.analyst', { combatantId: 'incidental', ...flags }),
+        targetId: 'subject',
+      };
+      expect(impactTalentEffects(reading)).toEqual([
+        { kind: 'analyst-reading', anchorId: 'subject', readerId: 'mane' },
+      ]);
+    },
+  );
 
   it('ties a mutual link to its real source and target', () => {
     expect(impactTalentEffects(resolve('skill.thomas.mutual-link', { guardGranted: 3 })))

@@ -15,6 +15,7 @@ export type BattlePose = {
   motion?: CombatMotion;
   timing?: MotionTiming;
   spellFootprint?: SpellFootprintTone;
+  reading?: true;
   standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';

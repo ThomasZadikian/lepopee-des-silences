@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
+import BattleReadingTrace from './BattleReadingTrace.vue';
 import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
@@ -13,6 +14,7 @@ const props = defineProps<{
   row?: BattleAnchors[string][];
   trailFrom?: BattleAnchors[string];
   groundWave?: GroundWave;
+  reader?: BattleAnchors[string];
 }>();
 const gradientId = useId();
 const style = computed(() => ({
@@ -148,6 +150,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
         :point="point" :duration="talentStageDuration(cue)" :animated="animated" />
       <svg class="minor-glyph" viewBox="-28 -28 56 56"><path :d="glyphs[cue.variant]" /></svg>
     </template>
+
+    <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader"
+      :duration="talentStageDuration(cue)" :animated="animated" />
 
     <SkillImpactArtwork v-else-if="cue.kind === 'skill-art'" :variant="cue.variant" :point="point"
       :trail-from="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />

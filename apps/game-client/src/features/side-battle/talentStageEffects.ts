@@ -3,6 +3,8 @@ import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffect
 import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
+export const analystSkillKey = 'skill.thomas.analyst';
+
 type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string }
   | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
 type MinorGlyph = 'compassion-heal' | 'compassion-damage' | 'vengeance' | 'pity' | 'brotherly-love';
@@ -21,6 +23,7 @@ export const heroicGlyphs = {
 type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
+  | { kind: 'analyst-reading'; anchorId: string; readerId: string }
   | { kind: 'restoration'; anchorId: string }
   | { kind: 'bomb'; anchorId: string; variant: MinaDetonationDto['kind'] }
   | { kind: 'glyph'; anchorId: string; variant: MinorGlyph }
@@ -32,6 +35,7 @@ const timing = {
   'last-oath': { lead: 750, duration: 1430 },
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
+  'analyst-reading': { lead: 0, duration: 1100 },
   restoration: { lead: 0, duration: 1110 },
   bomb: { lead: 0, duration: 890 },
   glyph: { lead: 0, duration: 720 },
@@ -84,6 +88,15 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
       if (impact.appliedEffects?.some(effect => effect.key === 'mina.diamond.immobile'))
         effects.push({ kind: 'restoration', anchorId: impact.combatantId });
     }
+  }
+  if (event.kind === 'Skill' && event.skillKey === analystSkillKey) {
+    // Analyste reads its chosen subject even if the damage misses, is absorbed or is immune.
+    // Use the server's target rather than the impact recipient (e.g. damage sharing).
+    const subject = event.targetId ?? event.impacts.find(impact => impact.appliedEffects?.some(effect =>
+      effect.key === 'thomas.analyzed' || effect.key === 'thomas.ally-protection'))?.combatantId;
+    if (subject && subject !== event.actorId)
+      effects.push({ kind: 'analyst-reading', anchorId: subject, readerId: event.actorId });
+    return effects;
   }
   if (event.kind === 'Skill') {
     for (const impact of event.impacts) {

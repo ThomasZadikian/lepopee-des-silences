@@ -19,7 +19,7 @@ export const skillImpactArt = {
 export type SkillImpactVariant = keyof typeof skillImpactArt;
 
 const authored = new Map<string, SkillImpactVariant>([
-  ['skill.thomas.analyst', 'scan'], ['skill.thomas.erudition', 'scan'], ['skill.thomas.synthesis', 'scan'],
+  ['skill.thomas.erudition', 'scan'], ['skill.thomas.synthesis', 'scan'],
   ['skill.thomas.alteration', 'prism'], ['skill.thomas.mutual-link', 'link'], ['skill.thomas.mutual-strike', 'link'],
   ['skill.thomas.tactical-alert', 'ward'], ['skill.porteur.last-oath', 'ward'],
   ['skill.porteur.counter-guard', 'ward'], ['skill.porteur.dernier-rempart', 'ward'], ['skill.porteur.frenesie', 'flare'],
@@ -37,7 +37,7 @@ export const authoredSpellArt = (key: string) => authored.get(key);
 // These moves already have purpose-built choreography, ground decals or apparatus.
 const stagedSeparately = new Set([
   'action.basic.attack', 'action.basic.guard', 'skill.basic.strike', 'skill.basic.guard',
-  'skill.mina.restoration', 'skill.mina.stand-proud', 'skill.hall.sentinel.seal', 'skill.hall.sentinel.seal.release',
+  'skill.thomas.analyst', 'skill.mina.restoration', 'skill.mina.stand-proud', 'skill.hall.sentinel.seal', 'skill.hall.sentinel.seal.release',
   'skill.hall.sentinel.gate', 'skill.hall.sentinel.gate.release', 'skill.hall.butler.call', 'skill.porteur.last-oath.riposte',
   'skill.porteur.rafale', 'skill.porteur.counter-guard.riposte', 'skill.porteur.counter-guard.second-riposte',
   'skill.porteur.counter-guard.delayed-riposte',

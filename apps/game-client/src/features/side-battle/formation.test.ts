@@ -270,6 +270,14 @@ describe('formation du combat de profil', () => {
     expect(narrower.origin).not.toBe(wave.origin);
   });
 
+  it('keeps the reader on the same spot while they raise the grimoire', () => {
+    const cue = { actor: pilgrim.id, target: watcher.id, action: 'strike', message: '',
+      reading: true, motion: 'grimoire' } as const;
+    const frame = combatMotion(cue, fighterPosition(fighters, pilgrim), fighterPosition(fighters, watcher), .48);
+    expect(frame).toMatchObject({ x: 0, z: 0, lift: 0, recoil: 0, tilt: 0 });
+    expect(frame.swing).not.toBe(0);
+  });
+
   it('lunges into the target’s depth, recoils after contact and returns to rest', () => {
     const action = { actor: pilgrim.id, target: watcher.id, action: 'strike' as const, message: '' };
     const origin = fighterPosition(fighters, pilgrim), target = fighterPosition(fighters, watcher);

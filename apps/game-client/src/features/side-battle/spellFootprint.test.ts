@@ -10,7 +10,7 @@ const cast = (skillKey: string): TacticalCombatEventDto => ({
 
 describe('empreintes en perspective des techniques', () => {
   it.each([
-    ['skill.thomas.analyst', 'scan'], ['skill.mina.the-world', 'binding'], ['skill.porteur.last-oath', 'ward'],
+    ['skill.thomas.erudition', 'scan'], ['skill.mina.the-world', 'binding'], ['skill.porteur.last-oath', 'ward'],
     ['skill.hall.watcher.lantern', 'lantern'], ['skill.hall.plateau.service', 'sweep'],
     ['skill.hall.butler.tea', 'bloom'], ['skill.unknown', 'sweep'],
   ])('has a distinct wind-up for %s without requiring a hit', (key, tone) => {

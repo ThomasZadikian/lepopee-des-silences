@@ -230,7 +230,8 @@ export type BattleSpellFootprint = NonNullable<ReturnType<typeof projectSpellFoo
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   const motion = motionForCue(action);
-  const pose = actionPose(action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
+  const pose = actionPose(action?.reading ? 'cover' : action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
+  if (action?.reading) return { ...pose, x: 0, z: 0, lift: 0, tilt: 0, recoil: 0 };
   const dx = target.x - actor.x, dz = target.z - actor.z;
   if (action?.standProud) {
     // The projected figure makes the strike, not the source unit. Only the

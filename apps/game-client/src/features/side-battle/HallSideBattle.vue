@@ -283,7 +283,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   const source = points.value[cue.actor], target = points.value[motion === 'guard' ? cue.actor : cue.target];
   if (!source || !target) return;
   return { motion, durationMs: motionCueDuration(cue), source: { x: source.x, y: (source.y + source.feet) / 2 },
@@ -311,7 +311,8 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
       ? { ...unit, rank: previousRank } : unit), aspect.value)[cue.anchorId] : undefined;
   const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId) : undefined;
-  return point ? [{ cue, point, row, trailFrom, groundWave }] : [];
+  const reader = cue.kind === 'analyst-reading' ? fallback.value[cue.readerId] : undefined;
+  return point ? [{ cue, point, row, trailFrom, groundWave, reader }] : [];
 }));
 const castFootprint = computed(() => {
   const cue = livePose.value;
