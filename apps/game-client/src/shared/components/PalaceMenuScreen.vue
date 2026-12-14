@@ -5,6 +5,7 @@ const props = withDefaults(defineProps<{
   mode: 'hero' | 'enemy' | 'menu';
   screenKey?: string;
   motion?: boolean;
+  stackedDock?: boolean;
   title: string;
   subtitle: string;
   closeLabel?: string;
@@ -40,6 +41,7 @@ function handleKey(event: KeyboardEvent) {
 <template>
   <dialog ref="dialog" class="palace-screen"
     :data-talent-atlas="mode === 'menu' ? undefined : mode" :data-run-menu="mode === 'menu' ? screenKey : undefined"
+    :class="{ 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
     :aria-labelledby="id" closedby="closerequest"
     @pointerdown.stop @click.stop @keydown.stop="handleKey" @cancel.prevent.stop="emit('close')">
     <div class="atlas-frame">
@@ -52,9 +54,9 @@ function handleKey(event: KeyboardEvent) {
           <span aria-hidden="true">←</span> {{ closeLabel }}
         </button>
       </header>
-      <slot name="navigation" />
       <div class="atlas-page"><slot /></div>
     </div>
+    <div v-if="$slots.dock" class="palace-screen__dock" data-floating-menu-dock><slot name="dock" /></div>
     <div v-if="motion" :key="screenKey ?? mode" class="palace-screen__reveal"
       :data-menu-reveal="screenKey ?? mode" aria-hidden="true" />
   </dialog>
@@ -77,6 +79,15 @@ function handleKey(event: KeyboardEvent) {
 .atlas-back:hover { background: #324840; }
 .atlas-back:focus-visible { outline: 2px solid #fff0ba; outline-offset: 3px; }
 .atlas-page { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.palace-screen--docked { --dock-clearance: 4.1rem; scroll-padding-block-end: var(--dock-clearance); }
+.palace-screen--stacked-dock { --dock-clearance: 6.7rem; }
+.palace-screen--docked .atlas-frame { padding-block-end: var(--dock-clearance); }
+.palace-screen__dock {
+  position: fixed; z-index: 15; inset-block-end: .75rem; inset-inline-start: 50%;
+  transform: translateX(-50%); display: grid; justify-items: center; gap: .3rem;
+  max-width: calc(100vw - 1.5rem); pointer-events: none;
+}
+.palace-screen__dock :slotted(nav) { pointer-events: auto; }
 .palace-screen__reveal {
   position: fixed; inset: 0; z-index: 20; pointer-events: none; visibility: hidden;
   background: linear-gradient(110deg, #0d1b20 12%, #21413c 82%, #a47846);
@@ -89,7 +100,7 @@ function handleKey(event: KeyboardEvent) {
   to { opacity: 0; transform: translateX(8%); visibility: hidden; }
 }
 @media (max-height: 780px) {
-  .atlas-frame { padding-block: .8rem; }
+  .atlas-frame { padding-block-start: .8rem; }
   .atlas-masthead { padding-bottom: .55rem; }
   .atlas-masthead h2 { font-size: 2rem; }
 }
