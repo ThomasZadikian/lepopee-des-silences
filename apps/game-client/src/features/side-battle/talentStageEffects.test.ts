@@ -63,8 +63,8 @@ describe('choreography follows the resolved effect of the technique', () => {
 
   it.each([
     ['skill.thomas.alteration', 'prism'],
-    ['skill.porteur.dernier-rempart', 'ward'], ['skill.hall.watcher.lantern', 'lantern'],
-    ['skill.hall.butler.tea', 'tea'], ['skill.hall.plateau.service', 'tray'],
+    ['skill.porteur.dernier-rempart', 'bastion'], ['skill.porteur.frenesie', 'frenzy'], ['skill.hall.watcher.lantern', 'lantern'],
+    ['skill.hall.plateau.service', 'tray'],
     ['skill.mina.the-world', 'binding'],
   ] as const)('gives %s a readable motif for a server-confirmed result', (key, variant) => {
     expect(impactTalentEffects(resolve(key, {

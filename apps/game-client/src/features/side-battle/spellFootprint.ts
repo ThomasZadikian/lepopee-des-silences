@@ -18,7 +18,7 @@ export type SpellFootprintShape = typeof spellFootprintStyle[SpellFootprintTone]
 export const spellArtFootprint: Record<SkillImpactVariant, SpellFootprintTone> = {
   scan: 'scan', prism: 'binding', link: 'scan', ward: 'ward', flare: 'ember',
   bloom: 'bloom', mend: 'mend', ash: 'ember', lantern: 'lantern', tea: 'bloom',
-  tray: 'sweep', binding: 'binding', wave: 'mend',
+  tray: 'sweep', binding: 'binding', wave: 'mend', bastion: 'ward', frenzy: 'ember',
 };
 
 type SkillNature = Pick<CombatantSkillRuntimeDto, 'skillType' | 'category'>;

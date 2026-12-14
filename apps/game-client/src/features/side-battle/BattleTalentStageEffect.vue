@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
+import HallEnemySignature from './HallEnemySignature.vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
 import BattleReadingTrace from './BattleReadingTrace.vue';
@@ -152,12 +154,17 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader" :variant="cue.variant"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
+    <HallEnemySignature v-else-if="cue.kind === 'hall-signature'" :variant="cue.variant" :target="point"
+      :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
+
     <ManeSpellSignature v-else-if="cue.kind === 'mane-signature'" :variant="cue.variant" :point="point"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
     <MinaSignatureImpact v-else-if="cue.kind === 'mina-signature'" :variant="cue.variant" :point="point"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
+    <PorteurSpellArtwork v-else-if="cue.kind === 'skill-art' && (cue.variant === 'bastion' || cue.variant === 'frenzy')"
+      :variant="cue.variant" :point="point" :duration="talentStageDuration(cue)" :animated="animated" />
     <SkillImpactArtwork v-else-if="cue.kind === 'skill-art'" :variant="cue.variant" :point="point"
       :trail-from="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 

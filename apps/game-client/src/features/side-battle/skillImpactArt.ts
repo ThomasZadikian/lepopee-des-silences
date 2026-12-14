@@ -14,6 +14,8 @@ export const skillImpactArt = {
   tea: { light: '#fff3d4', hue: '#bd8d61', sweep: 'M-28 3H20L14 25H-17ZM20 5H30Q47 11 27 19H17M-36 30H30M-17-7Q-34-21-14-32M0-9Q13-21-2-29T0-49M16-9Q33-23 16-38', rise: true },
   tray: { light: '#fff3d4', hue: '#dda45e', sweep: 'M-38-11Q0-24 38-11Q56 0 33 8Q0 21-33 8Q-56 0-38-11ZM-58-9h16m-21 12h16m-5 13h16', rise: false },
   binding: { light: '#e6d5ff', hue: '#9e71ce', sweep: 'M-34-29-47-10v19l14 18m67-56 13 19v19L33 27M-22-32 23 25m-46 0 47-59M0-47v9m0 70v9', rise: false },
+  bastion: { light: '#fff2cb', hue: '#c19c52', sweep: 'M0-57 43-34 40 22Q27 46 0 54-27 46-40 22L-43-34Z', rise: true },
+  frenzy: { light: '#ffc09b', hue: '#ea7060', sweep: 'M-42 18Q-36-9-24-15M-34 28Q-20 1-13-8M-10 33Q4 15 7-14M10 31Q32 17 36-9', rise: true },
   wave: { light: '#e3ffe2', hue: '#76d5ae', sweep: 'M-48 14Q-21-14 3 12T48 13M-51-4Q-24-32 3-8T49-6M-32 32Q-9 14 12 30', rise: false },
 } as const;
 export type SkillImpactVariant = keyof typeof skillImpactArt;
@@ -22,7 +24,7 @@ const authored = new Map<string, SkillImpactVariant>([
   ['skill.thomas.erudition', 'scan'], ['skill.thomas.synthesis', 'scan'],
   ['skill.thomas.alteration', 'prism'], ['skill.thomas.mutual-link', 'link'], ['skill.thomas.mutual-strike', 'link'],
   ['skill.thomas.tactical-alert', 'ward'], ['skill.porteur.last-oath', 'ward'],
-  ['skill.porteur.counter-guard', 'ward'], ['skill.porteur.dernier-rempart', 'ward'], ['skill.porteur.frenesie', 'flare'],
+  ['skill.porteur.counter-guard', 'ward'], ['skill.porteur.dernier-rempart', 'bastion'], ['skill.porteur.frenesie', 'frenzy'],
   ['skill.mina.gold-experience', 'bloom'], ['skill.mina.miniature', 'binding'],
   ['skill.hall.watcher.ward', 'ward'], ['skill.hall.watcher.sight', 'scan'],
   ['skill.hall.watcher.inquisition', 'prism'], ['skill.hall.watcher.vigil', 'flare'], ['skill.hall.watcher.lantern', 'lantern'],

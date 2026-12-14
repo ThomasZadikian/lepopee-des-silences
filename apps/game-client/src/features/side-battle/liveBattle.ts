@@ -20,6 +20,7 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { porteurMotionArt } from './porteurSpellArt';
 import { spellCastFootprint } from './spellFootprint';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
@@ -620,6 +621,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     journal.value = [...journal.value, { ...entry, id: ++journalId }];
   }
   const live = computed(() => runId() ? store.combat : null);
+  const resolvingAction = shallowRef(false);
   const processing = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
   const busy = computed(() => processing.value || turnPresentation.value !== null);
   const terminal = computed<Terminal | null>(() =>
@@ -646,6 +648,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     });
     onCleanup(() => { cancelled = true; cancelWait?.(); skipTurnPresentation(); });
     enemyThreats.value = null;
+    resolvingAction.value = false;
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     openingPhase.value = null;
@@ -786,9 +789,14 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : motionTiming(motion, isSpell);
         const leadMs = animatedMotion ? timing.contactMs : rapid ? motionContactMs(motion) : castLeadMs;
         const flurryChain = rapidFollows ? rapidContinues ? 'middle' : 'opening' : rapidContinues ? 'closing' : undefined;
+        const firstRapid = batch.events[index - 2];
+        const porteurArt = porteurMotionArt(event, !rapidContinues ? 0
+          : firstRapid?.skillKey === rafaleSkillKey && firstRapid.actorId === actor.id
+            && eventTarget(firstRapid) === targetId ? 2 : 1);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
           ...(spellFootprint && { spellFootprint }),
+          ...(porteurArt && { porteurArt }),
           ...(reading && { reading: true }),
           ...(flurryChain && { flurryChain }),
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
@@ -849,17 +857,22 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           showThreats();
           await wait(enemyLockedMs);
           if (cancelled) return;
+          resolvingAction.value = true;
           cue('cast', selectedIndex, intendedTargetId);
           if (event.kind !== 'Move') beginPose();
           await wait(leadMs);
           if (cancelled) return;
-        } else if (event.kind === 'Ally') {
-          supportCue.value = { targetId: target, name: label };
-        } else if (event.kind === 'Skill' || event.kind === 'Item') {
-          showThreats();
-          beginPose();
-          await wait(leadMs);
-          if (cancelled) return;
+        } else {
+          // Even without motion, keep the focus on the successive result labels.
+          resolvingAction.value = true;
+          if (event.kind === 'Ally') {
+            supportCue.value = { targetId: target, name: label };
+          } else if (event.kind === 'Skill' || event.kind === 'Item') {
+            showThreats();
+            beginPose();
+            await wait(leadMs);
+            if (cancelled) return;
+          }
         }
         enemyThreats.value = null;
         const journalTarget = standProud === 'gold-guard' ? target : event.targetId ?? targetId;
@@ -968,6 +981,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         enemyPreview.value = impactFeedback.value = supportCue.value = summonCue.value = sentinelFracture.value = null;
         talentStageCues.value = [];
+        if (!reactionFollows) resolvingAction.value = false;
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
         if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
@@ -978,6 +992,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
       }
+      resolvingAction.value = false;
       replay.value = replayedSeals.value = null;
     })();
   }, { immediate: true });
@@ -1084,6 +1099,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
+  return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
     enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

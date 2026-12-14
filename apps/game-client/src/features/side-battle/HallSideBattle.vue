@@ -15,10 +15,12 @@ import BattleOpeningCard from './BattleOpeningCard.vue';
 import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
+import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import StandProudApparition from './StandProudApparition.vue';
 import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
 import BattleSpellFootprint from './BattleSpellFootprint.vue';
+import { hallSignatureFootprint } from './hallEnemyEffects';
 import { spellArtFootprint, spellContactFootprint, spellFootprintStyle, type SpellFootprintTone } from './spellFootprint';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
@@ -119,6 +121,7 @@ watch(turnCard, (next, previous) => {
   else if (previous && !live.busy.value && actor.value?.side === 'ally') focusAction();
   else if (previous) dialog.value?.focus();
 });
+const resolvingAction = computed(() => live.resolvingAction?.value === true);
 const entering = computed(() => live.presenting?.value === true || live.entranceStartedAt.value !== null);
 const openingPhase = computed(() => live.openingPhase?.value ?? 'faceoff');
 const openingHighlight = computed(() => entering.value ? entranceHighlight(battle.value.fighters) : null);
@@ -283,12 +286,38 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
-  const source = points.value[cue.actor], target = points.value[motion === 'guard' ? cue.actor : cue.target];
+  if (!cue || !motion || cue.reading || cue.porteurArt || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
+  const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
+  const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
   if (!source || !target) return;
   return { motion, durationMs: motionCueDuration(cue), source: { x: source.x, y: (source.y + source.feet) / 2 },
     target: { x: target.x, y: (target.y + target.feet) / 2 },
     side: battle.value.fighters.find(fighter => fighter.id === cue.actor)?.side ?? 'ally' };
+});
+const porteurArt = computed(() => {
+  const cue = livePose.value;
+  if (!cue?.porteurArt) return;
+  const source = fallback.value[cue.actor], point = fallback.value[cue.target];
+  if (!source || !point) return;
+  return { source, point, variant: cue.porteurArt.variant,
+    contacts: cue.porteurArt.variant === 'rank-bond' ? []
+      : cue.porteurArt.contactIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []),
+    beat: cue.porteurArt.beat,
+    duration: motionCueDuration(cue), contact: cue.timing?.contactMs ?? motionContactMs(cue.motion) };
+});
+const porteurRankContacts = computed(() => {
+  const cue = livePose.value;
+  const feedback = live.impactFeedback.value;
+  const art = cue?.porteurArt;
+  if (art?.variant !== 'rank-bond' || !feedback || feedback.periodic || feedback.actorId !== cue?.actor) return [];
+  // The travelling pose starts once. The blade accents follow the same target
+  // beat as the numbers, including a skipped accent for an empty/missed hit.
+  return feedback.targets.flatMap(impact => {
+    const point = fallback.value[impact.targetId];
+    return point && art.contactIds.includes(impact.targetId)
+      ? [{ point, key: `${feedback.id}:${impact.targetId}` }] : [];
+  });
 });
 const standProud = computed(() => {
   const cue = livePose.value;
@@ -305,7 +334,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' ? cue.sourceId : undefined;
+  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
@@ -328,9 +357,10 @@ const impactFootprints = computed(() => {
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
-      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature'].includes(effect.kind));
+      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature'].includes(effect.kind));
     let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;
     if (local?.kind === 'skill-art') base = spellArtFootprint[local.variant];
+    else if (local?.kind === 'hall-signature') base = hallSignatureFootprint[local.variant];
     else if (local?.kind === 'bomb') base = 'ember';
     else if (local?.kind === 'restoration') base = 'binding';
     else if (local?.kind === 'mane-signature') base = local.variant === 'brotherly-love' ? 'mend'
@@ -809,6 +839,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
+    :data-resolving-action="resolvingAction || undefined"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
@@ -900,6 +931,10 @@ onBeforeUnmount(() => {
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
       <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
+      <PorteurSpellArtwork v-if="porteurArt" :key="`porteur-art-${poseSerial}`" v-bind="porteurArt" :animated="motionEnabled" />
+      <PorteurSpellArtwork v-for="impact in porteurRankContacts" :key="`porteur-impact-${impact.key}`"
+        variant="rank-bond" :point="impact.point" :contacts="[impact.point]" :duration="620"
+        impact-only :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
       <BattleSpellFootprint v-if="castFootprint" :key="`cast-footprint-${poseSerial}`"
         v-bind="castFootprint" phase="cast" :animated="motionEnabled" />
@@ -950,7 +985,7 @@ onBeforeUnmount(() => {
           class="enemy-threat-marker" :data-enemy-threat="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true">
           <span>⌖</span>
         </span>
-        <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
+        <div v-if="!entering && points[fighter.id]" :data-fighter-id="fighter.id" :inert="resolvingAction || undefined" class="fighter" :ref="element => registerFrame(fighter.id, element)" :class="[fighter.id, { current: actor?.id === fighter.id,
           threatened: enemyThreats?.targetIds.includes(fighter.id), unreachable: unavailableIds.includes(fighter.id), gone: !fighter.hp }]"
           :style="frameStyle(fighter)">
           <span v-if="tamedFrenzy(fighter)" class="tamed-frenzy"
@@ -1091,7 +1126,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <section v-if="actor && !verdict && !entering && !turnCard" :key="actor.id" class="turn-deck" aria-label="Actions du combat">
+    <section v-if="actor && !verdict && !entering && !turnCard" :key="actor.id" class="turn-deck" :inert="resolvingAction || undefined" aria-label="Actions du combat">
       <div ref="actionBar" class="turn-menu actions carnet-paper" data-menu-level="general"
         :class="{ 'enemy-turn': actor.side === 'enemy', 'menu-left': menuPositions[0]?.align === 'left',
           'menu-ancestor': actor.side === 'ally' && rootInactive }" :style="menuStyle(0)">
@@ -1205,7 +1240,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <div class="hud" :inert="(entering || !!turnCard) || undefined">
-      <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions">
+      <section v-if="!actor && !verdict && !entering" ref="actionBar" class="actions" :inert="resolvingAction || undefined">
         <strong class="result" role="status">{{ live.koHandoff?.value
           ? `${live.koHandoff.value.displayName} est K.O.` : 'Combat en cours' }}</strong>
         <button v-if="live.koHandoff?.value" type="button" :disabled="live.busy.value"
@@ -1418,6 +1453,8 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   --chromatic-spectrum:linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db);
   --chromatic-wheel:conic-gradient(from 25deg,#fba785,#fff098,#9ef6ab,#7fdffd,#ac9eff,#ff9dcc,#fba785);
 }
+/* Preserve measured frame and menu sizes while the replay owns the stage. */
+.side-battle[data-resolving-action] :is(.fighter,.frame-leaders,.turn-deck,.hud > .actions) { visibility:hidden; }
 .side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette,.chromatic-aura) { visibility:hidden; }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }

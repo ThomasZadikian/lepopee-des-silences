@@ -1112,11 +1112,15 @@ describe('adaptateur du combat de profil en jeu', () => {
     const dwell = motion ? timing.durationMs - lead : 450;
     for (const [index, hp] of [9, 7, 4].entries()) {
       if (index > 0) await vi.advanceTimersByTimeAsync(dwell);
+      expect(ui.resolvingAction.value).toBe(true);
       expect(ui.poseCue.value?.flurryChain).toBe(['opening', 'middle', 'closing'][index]);
       await vi.advanceTimersByTimeAsync(lead);
       expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(hp);
       expect(ui.journal.value.filter(entry => entry.action === 'Rafale')).toHaveLength(index + 1);
+      expect(ui.resolvingAction.value).toBe(true);
     }
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(ui.resolvingAction.value).toBe(false);
   });
 
   it('adds the active Frénésie rules to Contre-garde instead of hiding them in the talent tree', () => {
@@ -1403,8 +1407,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     const hp = () => ui.battle.value.fighters.find(unit => unit.id === 'ally1')?.hp;
 
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'menu' });
+    expect(ui.resolvingAction.value).toBe(false);
     await vi.advanceTimersByTimeAsync(600 + 650 + 900);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e1', phase: 'cast' });
+    expect(ui.resolvingAction.value).toBe(true);
     expect(hp()).toBe(10);
     expect(ui.impactFeedback.value).toBeNull();
     const cast = ui.battle.value.last;
@@ -1417,9 +1423,11 @@ describe('adaptateur du combat de profil en jeu', () => {
 
     await vi.advanceTimersByTimeAsync(1399);
     expect(ui.enemyPreview.value?.actorId).toBe('e1');
+    expect(ui.resolvingAction.value).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     expect(ui.impactFeedback.value).toBeNull();
     expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.resolvingAction.value).toBe(false);
     await vi.advanceTimersByTimeAsync(160);
     expect(ui.enemyPreview.value).toMatchObject({ actorId: 'e2', phase: 'menu' });
     await vi.advanceTimersByTimeAsync(600 + 650 + 900);
@@ -1524,6 +1532,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     await ui.apply('skill:strike', 'e1');
+    expect(ui.resolvingAction.value).toBe(true);
     expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'e1', action: 'strike' });
     expect(ui.battle.value.fighters.find(unit => unit.id === 'e1')?.hp).toBe(10);
     expect(ui.impactFeedback.value).toBeNull();
@@ -1539,6 +1548,7 @@ describe('adaptateur du combat de profil en jeu', () => {
       if (index) await vi.advanceTimersByTimeAsync(multiTargetReadMs(false));
       expect(ui.impactFeedback.value?.targets).toEqual([target]);
       expect(ui.busy.value).toBe(true);
+      expect(ui.resolvingAction.value).toBe(true);
     }
     await vi.advanceTimersByTimeAsync(1399);
     expect(ui.impactFeedback.value).not.toBeNull();
@@ -1547,6 +1557,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.last?.message).toContain('e1 : −4 PV, 3 absorbés');
     expect(ui.battle.value.last?.message).toContain('ally2 : +4 PV');
     expect(ui.busy.value).toBe(false);
+    expect(ui.resolvingAction.value).toBe(false);
   });
 
   it('finishes each target’s feedback before revealing the next and cancelling cannot leak a later hit', async () => {
@@ -1576,6 +1587,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat({ ...before, id: 'next' });
     await vi.advanceTimersByTimeAsync(5000);
     expect(ui.impactFeedback.value).toBeNull();
+    expect(ui.resolvingAction.value).toBe(false);
     expect(ui.journal.value).toHaveLength(0);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
   });

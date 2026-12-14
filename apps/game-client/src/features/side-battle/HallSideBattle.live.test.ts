@@ -41,6 +41,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const entranceStartedAt = ref<number | null>(null);
   const presenting = ref(false);
   const openingPhase = ref<'faceoff' | 'rarity'>('faceoff');
+  const resolvingAction = ref(false);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
   const enemyPreview = ref<ReturnType<typeof useLiveSideBattle>['enemyPreview']['value']>(null);
   const enemyThreats = ref<ReturnType<typeof useLiveSideBattle>['enemyThreats']['value']>(null);
@@ -49,12 +50,12 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const journal = ref<JournalEntry[]>([]);
   const damageMeter = ref<DamageMeterDto | null>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
+  return { view, battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -68,6 +69,35 @@ beforeEach(() => {
 });
 
 describe('combat de profil dans une traversée', () => {
+  it('hides fighter frames and command controls without hiding the in-scene impact', async () => {
+    const {view, resolvingAction, impactFeedback} = liveSetup();
+    const card = () => view.get(`[data-fighter-id="${ally}"]`);
+    const deck = () => view.get('.turn-deck');
+    expect(card().attributes('inert')).toBeUndefined();
+    expect(deck().attributes('inert')).toBeUndefined();
+
+    resolvingAction.value = true;
+    await flushPromises();
+    expect(card().attributes('inert')).toBeDefined();
+    expect(deck().attributes('inert')).toBeDefined();
+    expect(view.get('.side-battle').attributes('data-resolving-action')).toBe('true');
+
+    impactFeedback.value = { id: 1, actorId: ally, label: 'Assaut',
+      targets: [{ targetId: front, labels: [{ kind: 'damage', text: '−3 PV' }] }] };
+    await flushPromises();
+    expect(view.get('[data-impact-target]').text()).toContain('−3 PV');
+    expect(view.find('.journal-toggle').exists()).toBe(true);
+    expect(card().attributes('inert')).toBeDefined();
+
+    impactFeedback.value = null;
+    resolvingAction.value = false;
+    await flushPromises();
+    expect(view.get('.side-battle').attributes('data-resolving-action')).toBeUndefined();
+    expect(card().attributes('inert')).toBeUndefined();
+    expect(deck().attributes('inert')).toBeUndefined();
+    view.unmount();
+  });
+
   it('shows known levels on hero and enemy frames, separately from rank', async () => {
     const {view, battle} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
