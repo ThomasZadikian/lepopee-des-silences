@@ -593,9 +593,13 @@ describe('combat de profil dans une traversée', () => {
     expect(hit.get('.impact-quality').text()).toContain('Super efficace');
     expect(hit.findAll('.impact-notes b').map(note => note.text())).toEqual(['4 absorbés', 'Ralenti', 'Exposé']);
     expect(hit.get('.impact-source').text()).toBe('Assaut');
+    expect(hit.findAll('.impact-line').map(line => line.text().replace(/^✦\s*/, ''))).toEqual([
+      '−24 PV', 'Coup critique', 'Super efficace', '4 absorbés', 'Ralenti', 'Exposé', 'Assaut',
+    ]);
     expect(hit.attributes('aria-hidden')).toBe('true'); // the journal remains the accessible record
     const immune = view.get(`[data-impact-target="${back}"]`);
     expect(immune.get('.impact-amounts').text()).toBe('Immunisé');
+    expect(immune.get('.impact-amounts .impact-line').text()).toBe('Immunisé');
     expect(immune.find('.impact-quality').exists()).toBe(false);
     expect(immune.find('.impact-notes').exists()).toBe(false);
     view.unmount();

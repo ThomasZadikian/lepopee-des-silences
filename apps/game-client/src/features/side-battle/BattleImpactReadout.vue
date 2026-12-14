@@ -36,20 +36,20 @@ function vitality(label: ImpactLabel) {
     :style="{ '--impact-x': `${x}%`, '--impact-y': `${y}%` }" aria-hidden="true">
     <div class="impact-labels">
       <div v-if="vocabulary.headline.length" class="impact-amounts">
-        <b v-for="label in vocabulary.headline" :key="label.kind + label.text" :class="label.kind">
+        <b v-for="label in vocabulary.headline" :key="label.kind + label.text" class="impact-line" :class="label.kind">
           <template v-if="label.kind === 'damage' || label.kind === 'heal'">{{ vitality(label).figure }}<small>{{ vitality(label).unit }}</small></template>
           <template v-else>{{ label.text }}</template>
         </b>
       </div>
       <div v-if="impact.quality?.affinity || impact.quality?.critical" class="impact-quality">
-        <span v-if="impact.quality?.critical" class="critical-tag"><span class="impact-star">✦</span> {{ criticalHitLabel }}</span>
-        <span v-if="impact.quality?.affinity" class="affinity-tag">{{ impactAffinityLabels[impact.quality.affinity] }}</span>
+        <span v-if="impact.quality?.critical" class="impact-line critical-tag"><span class="impact-star">✦</span> {{ criticalHitLabel }}</span>
+        <span v-if="impact.quality?.affinity" class="impact-line affinity-tag">{{ impactAffinityLabels[impact.quality.affinity] }}</span>
       </div>
       <div v-if="vocabulary.notes.length" class="impact-notes" :class="{ 'impact-notes--primary': !vocabulary.headline.length }">
-        <b v-for="note in vocabulary.notes" :key="note.kind + note.text" :class="note.kind">{{ note.text }}</b>
+        <b v-for="note in vocabulary.notes" :key="note.kind + note.text" class="impact-line" :class="note.kind">{{ note.text }}</b>
       </div>
     </div>
-    <div v-if="sourceLine" class="impact-source">{{ sourceLine }}</div>
+    <div v-if="sourceLine" class="impact-line impact-source">{{ sourceLine }}</div>
   </div>
 </template>
 
@@ -59,18 +59,18 @@ function vitality(label: ImpactLabel) {
   left:clamp(min(6rem,20%),var(--impact-x),calc(100% - min(6rem,20%)));
   top:calc(var(--impact-y) + clamp(6px,.95vh,10px));
   width:max-content; max-width:min(12rem,44%); transform:translate(-50%,-50%);
-  display:grid; justify-items:center; gap:1px;
+  display:grid; justify-items:center; gap:2px;
   font:500 .69rem/1.26 var(--font,system-ui,sans-serif); font-variant-numeric:tabular-nums;
   color:#fff5da; text-shadow:0 1px 2px #0e1119,0 0 4px #0e1119,0 0 8px #111621;
 }
-/* One feathered scrim per impact, not a row of individual badges. */
-.live-impact::before {
-  content:''; position:absolute; z-index:-1; pointer-events:none; inset:-10px -24px -11px;
-  background:radial-gradient(ellipse closest-side at center, #05070acf 24%, #05070aa6 60%, #05070a4a 82%, transparent 100%);
+/* Each result owns its own soft shadow; the space between lines stays clear. */
+.impact-line { position:relative; isolation:isolate; justify-self:center; max-width:100%; }
+.impact-line::before {
+  content:''; position:absolute; z-index:-1; pointer-events:none; inset:0 -8px;
+  background:radial-gradient(ellipse closest-side at center, #05070acf 31%, #05070aa6 66%, #05070a4a 88%, transparent 100%);
 }
-.impact-labels { display:grid; justify-items:center; gap:2px; min-width:0; max-width:100%; }
-.impact-amounts,.impact-quality,.impact-notes {
-  display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; column-gap:.42rem; row-gap:1px; min-width:0; max-width:100%;
+.impact-labels,.impact-amounts,.impact-quality,.impact-notes {
+  display:grid; justify-items:center; gap:2px; min-width:0; max-width:100%;
 }
 .impact-amounts { font:600 clamp(.91rem,1.55vw,1.24rem)/1.07 var(--font-display,Georgia,serif); letter-spacing:.015em; }
 .impact-amounts b { font-weight:650; white-space:nowrap; }
@@ -91,9 +91,6 @@ function vitality(label: ImpactLabel) {
 .impact-notes b { font-weight:550; }
 .impact-notes .guard { color:#ffdfab; }
 .impact-notes--primary { font-size:.78rem; color:#e7fff3; }
-.impact-quality > :not(:first-child)::before,.impact-notes > :not(:first-child)::before {
-  content:'·'; opacity:.8; padding-inline-end:.36rem;
-}
 .impact-source { color:#e3e1d4; font-size:.60rem; font-style:italic; max-width:100%; overflow-wrap:anywhere; }
 .live-impact[data-periodic='true'] .impact-amounts { font-size:clamp(.86rem,1.26vw,1.04rem); }
 
