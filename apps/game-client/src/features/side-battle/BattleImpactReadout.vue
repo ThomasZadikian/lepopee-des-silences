@@ -55,12 +55,18 @@ function vitality(label: ImpactLabel) {
 
 <style scoped>
 .live-impact {
-  position:absolute; z-index:9; pointer-events:none; text-align:center;
-  left:clamp(min(6rem,20%),var(--impact-x),calc(100% - min(6rem,20%))); top:var(--impact-y);
+  position:absolute; z-index:9; isolation:isolate; pointer-events:none; text-align:center;
+  left:clamp(min(6rem,20%),var(--impact-x),calc(100% - min(6rem,20%)));
+  top:calc(var(--impact-y) + clamp(6px,.95vh,10px));
   width:max-content; max-width:min(12rem,44%); transform:translate(-50%,-50%);
   display:grid; justify-items:center; gap:1px;
   font:500 .69rem/1.26 var(--font,system-ui,sans-serif); font-variant-numeric:tabular-nums;
   color:#fff5da; text-shadow:0 1px 2px #0e1119,0 0 4px #0e1119,0 0 8px #111621;
+}
+/* One feathered scrim per impact, not a row of individual badges. */
+.live-impact::before {
+  content:''; position:absolute; z-index:-1; pointer-events:none; inset:-10px -24px -11px;
+  background:radial-gradient(ellipse closest-side at center, #05070acf 24%, #05070aa6 60%, #05070a4a 82%, transparent 100%);
 }
 .impact-labels { display:grid; justify-items:center; gap:2px; min-width:0; max-width:100%; }
 .impact-amounts,.impact-quality,.impact-notes {
