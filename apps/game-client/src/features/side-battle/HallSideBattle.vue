@@ -328,11 +328,14 @@ const impactFootprints = computed(() => {
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
-      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent'].includes(effect.kind));
+      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature'].includes(effect.kind));
     let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;
     if (local?.kind === 'skill-art') base = spellArtFootprint[local.variant];
     else if (local?.kind === 'bomb') base = 'ember';
     else if (local?.kind === 'restoration') base = 'binding';
+    else if (local?.kind === 'mane-signature') base = local.variant === 'brotherly-love' ? 'mend'
+      : local.variant === 'vengeance-armed' ? 'ward' : 'ember';
+    else if (local?.kind === 'mina-signature') base = local.variant === 'echo-armed' ? 'binding' : 'bloom';
     else if (local?.kind === 'heroic-accent') base = 'ward';
     else if (local?.kind === 'glyph') base = /heal|love/.test(local.variant) ? 'mend' : 'ember';
     if (!base) return [];

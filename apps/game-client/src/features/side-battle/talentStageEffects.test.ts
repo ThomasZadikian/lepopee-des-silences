@@ -11,9 +11,6 @@ describe('accents procéduraux des talents de Mané', () => {
   it.each([
     ['compassion', { vitalityDelta: -5 }, 'compassion-heal'],
     ['compassion', { guardAbsorbed: 7 }, 'compassion-damage'],
-    ['vengeance', { appliedEffects: [{ key: 'armed', name: 'Vengeance prête', kind: 'Buff' }] }, 'vengeance'],
-    ['pity', { vitalityDelta: 12 }, 'pity'],
-    ['brotherly-love', { vitalityDelta: -4 }, 'brotherly-love'],
   ] as const)('uses the %s glyph without inventing extra gameplay targets', (key, changes, variant) => {
     const effects = impactTalentEffects(resolve(`skill.mane.${key}`, { ...changes,
       ...('appliedEffects' in changes ? {appliedEffects:[...changes.appliedEffects]} : {}) }));
@@ -65,10 +62,10 @@ describe('choreography follows the resolved effect of the technique', () => {
   });
 
   it.each([
-    ['skill.thomas.erudition', 'scan'], ['skill.thomas.alteration', 'prism'],
+    ['skill.thomas.alteration', 'prism'],
     ['skill.porteur.dernier-rempart', 'ward'], ['skill.hall.watcher.lantern', 'lantern'],
     ['skill.hall.butler.tea', 'tea'], ['skill.hall.plateau.service', 'tray'],
-    ['skill.mina.gold-experience', 'bloom'], ['skill.mina.the-world', 'binding'],
+    ['skill.mina.the-world', 'binding'],
   ] as const)('gives %s a readable motif for a server-confirmed result', (key, variant) => {
     expect(impactTalentEffects(resolve(key, {
       appliedEffects: [{ key: 'applied', name: 'Appliqué', kind: 'Buff' }],
@@ -88,12 +85,63 @@ describe('choreography follows the resolved effect of the technique', () => {
   );
 
   it('ties a mutual link to its real source and target', () => {
-    expect(impactTalentEffects(resolve('skill.thomas.mutual-link', { guardGranted: 3 })))
+    expect(impactTalentEffects(resolve('skill.thomas.mutual-link', { combatantId: 'mane', appliedEffects: [{ key: 'thomas.link', name: 'Lien', kind: 'Buff' }] })))
       .toEqual([{ kind: 'skill-art', anchorId: 'unit', variant: 'link', sourceId: 'mane' }]);
   });
 
   it('does not slow the chained blows of Rafale or replace existing ground choreography', () => {
     expect(impactTalentEffects({ ...resolve('skill.porteur.rafale', { vitalityDelta: 9 }), visual: 'flurry' })).toEqual([]);
     expect(impactTalentEffects({ ...resolve('skill.hall.sentinel.seal.release', { vitalityDelta: 9 }), visual: 'magic' })).toEqual([]);
+  });
+});
+
+
+describe('new spell signatures', () => {
+  const status = (key: string) => [{ key, name: key, kind: 'StatModifier' }];
+
+  it('displays the ward when Vengeance is armed, not its retaliatory burst', () => {
+    expect(impactTalentEffects(resolve('skill.mane.vengeance', {
+      combatantId: 'mane', appliedEffects: status('mane.vengeance.armed'),
+    }))).toEqual([{ kind: 'mane-signature', anchorId: 'mane', variant: 'vengeance-armed' }]);
+  });
+
+  it('requires both the just-spent marker and a confirmed counter-hit on the attacker', () => {
+    const event = resolve('action.basic.attack', { combatantId: 'mane', appliedEffects: status('mane.vengeance.spent') });
+    event.actorId = 'enemy';
+    const recoil = { combatantId: 'enemy', vitalityDelta: 7, defeated: false, missed: false };
+    expect(impactTalentEffects(event)).toEqual([]);
+    event.impacts.push(recoil);
+    expect(impactTalentEffects(event)).toEqual([{ kind: 'mane-signature', anchorId: 'enemy', variant: 'vengeance-retaliation' }]);
+  });
+
+  it('specializes Pitié on confirmed damage and Amour fraternel even when only protection is applied', () => {
+    expect(impactTalentEffects(resolve('skill.mane.pity', { guardAbsorbed: 7 })))
+      .toEqual([{ kind: 'mane-signature', anchorId: 'unit', variant: 'pity' }]);
+    expect(impactTalentEffects(resolve('skill.mane.brotherly-love', { appliedEffects: status('mane.brotherly-love.guard') })))
+      .toEqual([{ kind: 'mane-signature', anchorId: 'unit', variant: 'brotherly-love' }]);
+  });
+
+  it.each([
+    ['skill.mina.miniature', 'mina.miniature', 'echo-armed'],
+    ['skill.mina.gold-experience', 'mina.gold.heal', 'gold-heal'],
+    ['skill.mina.gold-experience', 'mina.gold.damage', 'gold-damage'],
+    ['skill.mina.gold-experience', 'mina.gold.guard', 'gold-guard'],
+  ])('uses the confirmed Mina variant for %s / %s', (skill, key, variant) => {
+    const recipient = variant === 'gold-guard' ? 'mane' : 'unit';
+    expect(impactTalentEffects(resolve(skill, { combatantId: recipient, appliedEffects: status(key) })))
+      .toEqual([{ kind: 'mina-signature', anchorId: recipient, variant }]);
+  });
+
+  it.each(['erudition', 'synthesis'] as const)('reads each server-confirmed subject in %s without reading the caster', variant => {
+    const event = resolve(`skill.thomas.${variant}`, { combatantId: 'first', appliedEffects: status('thomas.analyzed') });
+    event.targetId = variant === 'erudition' ? 'first' : 'mane';
+    event.impacts.push(
+      { combatantId: 'second', vitalityDelta: 0, defeated: false, missed: false, appliedEffects: status('thomas.analyzed') },
+      { combatantId: 'mane', vitalityDelta: 0, defeated: false, missed: false, guardGranted: 3 },
+    );
+    expect(impactTalentEffects(event)).toEqual([
+      { kind: 'analyst-reading', anchorId: 'first', readerId: 'mane', variant },
+      { kind: 'analyst-reading', anchorId: 'second', readerId: 'mane', variant },
+    ]);
   });
 });

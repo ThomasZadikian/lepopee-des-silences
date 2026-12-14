@@ -23,7 +23,8 @@ import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase }
 import { spellCastFootprint } from './spellFootprint';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
-import { analystSkillKey, castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuration, talentStageImpactHold,
+import { isReadingTechnique } from './thomasReading';
+import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuration, talentStageImpactHold,
   talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 export const basicAttackKey = 'action.basic.attack';
@@ -770,7 +771,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const actionText = target !== actor.id && targetName ? `${actor.name} · ${label} → ${targetName}` : `${actor.name} · ${label}`;
         // Publish this identity once to start the pose, then keep it through impact.
         // A new identity would look like a second swing to the renderer.
-        const reading = event.kind === 'Skill' && event.skillKey === analystSkillKey;
+        const reading = event.kind === 'Skill' && isReadingTechnique(event.skillKey);
         const motion = reading ? 'grimoire' : standProud === 'strike' || standProud === 'restoration' ? 'fist' : standProud === 'gold-guard' ? 'guard'
           : standProud === 'heal' || standProud === 'gold-heal' ? 'staff' : standProud === 'gold-strike' ? 'magic'
           : rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;

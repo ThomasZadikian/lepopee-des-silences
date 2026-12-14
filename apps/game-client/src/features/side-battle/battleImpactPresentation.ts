@@ -16,3 +16,9 @@ export function hitQuality(impact: TacticalImpactDto): ImpactQuality | undefined
   const affinity = impact.effectiveness ?? undefined;
   if (affinity || impact.critical) return { affinity, critical: impact.critical === true };
 }
+
+export function hasRecordedEffect(impact: TacticalImpactDto, key: string) {
+  return impact.appliedEffects?.some(effect => effect.key === key)
+    || impact.nonVitalityEffectsAfter?.some(effect => effect.key === key)
+    || impact.periodicEffectsAfter?.some(effect => effect.key === key) || false;
+}

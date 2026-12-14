@@ -3,6 +3,8 @@ import { computed, useId } from 'vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
 import BattleReadingTrace from './BattleReadingTrace.vue';
+import ManeSpellSignature from './ManeSpellSignature.vue';
+import MinaSignatureImpact from './MinaSignatureImpact.vue';
 import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
@@ -62,9 +64,6 @@ const slabs = [
 const glyphs = {
   'compassion-heal': 'M0-17V17M-17 0H17M0-23Q17-17 17 0T0 23Q-17 17-17 0T0-23Z',
   'compassion-damage': 'M-19 14-7-10-10 5 5-19 3 0 18-11 13 9 23 3 13 19 2 15-3 24Z',
-  vengeance: 'M-22 8-14-10 0-19 14-10 22 8 0 19ZM-8-3 0 5 8-3M0-12v22',
-  pity: 'M-21-19 18 17M-14-23l-9 10m37 30 9-9M-14 17 17-17M-18 12l8 9',
-  'brotherly-love': 'M0-21 17-14V3Q15 16 0 22-15 16-17 3V-14ZM0-12v25m-8-12H8',
 } as const;
 const slabStyle = (item: typeof slabs[number], index: number) => ({
   '--dx': `${item.x}px`, '--dy': `${item.y}px`, '--turn': `${item.turn}deg`, '--slab-delay': `${spellAnimationMs(index * 24)}ms`,
@@ -145,13 +144,18 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     </template>
 
     <template v-else-if="cue.kind === 'glyph'">
-      <SkillImpactArtwork :variant="cue.variant === 'compassion-heal' ? 'mend'
-        : cue.variant === 'brotherly-love' ? 'ward' : cue.variant === 'pity' ? 'flare' : 'ash'"
+      <SkillImpactArtwork :variant="cue.variant === 'compassion-heal' ? 'mend' : 'ash'"
         :point="point" :duration="talentStageDuration(cue)" :animated="animated" />
       <svg class="minor-glyph" viewBox="-28 -28 56 56"><path :d="glyphs[cue.variant]" /></svg>
     </template>
 
-    <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader"
+    <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader" :variant="cue.variant"
+      :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <ManeSpellSignature v-else-if="cue.kind === 'mane-signature'" :variant="cue.variant" :point="point"
+      :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <MinaSignatureImpact v-else-if="cue.kind === 'mina-signature'" :variant="cue.variant" :point="point"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
     <SkillImpactArtwork v-else-if="cue.kind === 'skill-art'" :variant="cue.variant" :point="point"
@@ -236,8 +240,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
   position:absolute; width:calc(clamp(35px,5%,76px) * var(--fx-depth)); left:var(--fx-x); top:var(--fx-center); transform:translate(-50%,-50%);
   fill:#205d3b44; stroke:#a6f6c3; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round;
 }
-[data-fx-variant='compassion-damage'] .minor-glyph,[data-fx-variant='vengeance'] .minor-glyph { fill:#73273f65; stroke:#ff9eae; }
-[data-fx-variant='pity'] .minor-glyph { fill:none; stroke:#ffbe8d; stroke-width:2.1; }
+[data-fx-variant='compassion-damage'] .minor-glyph { fill:#73273f65; stroke:#ff9eae; }
 .animated .minor-glyph { animation:talent-glyph var(--fx-duration) ease-out both; }
 @keyframes talent-glyph { 0% { opacity:0; scale:.52; } 24% { opacity:1; scale:1; } 75% { opacity:.63; } 100% { opacity:0; scale:1.18; } }
 

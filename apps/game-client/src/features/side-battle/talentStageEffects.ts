@@ -3,11 +3,14 @@ import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffect
 import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '../combat/types/combatContracts';
 
-export const analystSkillKey = 'skill.thomas.analyst';
+import { hasRecordedEffect } from './battleImpactPresentation';
+import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
+import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
 
 type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string }
   | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
-type MinorGlyph = 'compassion-heal' | 'compassion-damage' | 'vengeance' | 'pity' | 'brotherly-love';
+type MinorGlyph = 'compassion-heal' | 'compassion-damage';
+type ManeSignatureVariant = 'vengeance-armed' | 'vengeance-retaliation' | 'pity' | 'brotherly-love';
 export const heroicGlyphs = {
   HeroicMobile: { color: '#f5cb92', label: 'Garde mobile', path: 'M-34 7Q-7-7 32-3M-34 15Q-2 0 29 4M17-12 33-4 19 6' },
   HeroicLastBreath: { color: '#ffc297', label: 'Sauvé à 1 PV', path: 'M0-24 19-16v14Q18 15 0 22-18 15-19-2v-14ZM2-20-4-7 5-2-2 9 2 17' },
@@ -23,7 +26,9 @@ export const heroicGlyphs = {
 type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
-  | { kind: 'analyst-reading'; anchorId: string; readerId: string }
+  | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
+  | { kind: 'mane-signature'; anchorId: string; variant: ManeSignatureVariant }
+  | { kind: 'mina-signature'; anchorId: string; variant: MinaSignatureVariant }
   | { kind: 'restoration'; anchorId: string }
   | { kind: 'bomb'; anchorId: string; variant: MinaDetonationDto['kind'] }
   | { kind: 'glyph'; anchorId: string; variant: MinorGlyph }
@@ -36,6 +41,8 @@ const timing = {
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
+  'mane-signature': { lead: 0, duration: 1010 },
+  'mina-signature': { lead: 0, duration: 1000 },
   restoration: { lead: 0, duration: 1110 },
   bomb: { lead: 0, duration: 890 },
   glyph: { lead: 0, duration: 720 },
@@ -89,13 +96,25 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
         effects.push({ kind: 'restoration', anchorId: impact.combatantId });
     }
   }
-  if (event.kind === 'Skill' && event.skillKey === analystSkillKey) {
-    // Analyste reads its chosen subject even if the damage misses, is absorbed or is immune.
-    // Use the server's target rather than the impact recipient (e.g. damage sharing).
-    const subject = event.targetId ?? event.impacts.find(impact => impact.appliedEffects?.some(effect =>
-      effect.key === 'thomas.analyzed' || effect.key === 'thomas.ally-protection'))?.combatantId;
-    if (subject && subject !== event.actorId)
-      effects.push({ kind: 'analyst-reading', anchorId: subject, readerId: event.actorId });
+  // The actual reaction records the spent status on Mané and a second impact
+  // on the attacker. Arming alone, or a hit shielded from damage, cannot launch it.
+  const recoil = event.impacts.find(impact => impact.combatantId === event.actorId && !impact.vitalityCapacityOnly
+    && (impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0));
+  const retaliation = event.kind === 'Skill' && recoil && event.impacts.some(impact =>
+    impact.combatantId !== event.actorId && impact.appliedEffects?.some(effect => effect.key === 'mane.vengeance.spent'));
+  if (retaliation) effects.push({ kind: 'mane-signature', anchorId: recoil.combatantId, variant: 'vengeance-retaliation' });
+  if (event.kind === 'Skill' && isReadingTechnique(event.skillKey)) {
+    const { ids, variant } = readSubjects(event);
+    for (const anchorId of ids)
+      effects.push({ kind: 'analyst-reading', anchorId, readerId: event.actorId, ...(variant !== 'analyst' && { variant }) });
+    return effects;
+  }
+  if (event.kind === 'Skill' && event.skillKey === 'skill.thomas.mutual-link') {
+    // The logical link mark is carried by Thomas. The ribbon joins the actual pair,
+    // not the actor to his own frame just because he owns that status.
+    if (event.targetId && event.targetId !== event.actorId
+      && event.impacts.some(impact => hasRecordedEffect(impact, 'thomas.link')))
+      effects.push({ kind: 'skill-art', anchorId: event.targetId, sourceId: event.actorId, variant: 'link' });
     return effects;
   }
   if (event.kind === 'Skill') {
@@ -104,14 +123,30 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
       const harmful = impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0;
       const restored = impact.vitalityDelta < 0;
       const changed = Boolean(impact.appliedEffects?.length);
+      if (event.skillKey === minaEchoSkillKey || event.skillKey === minaGoldSkillKey) {
+        const mina = minaSignatureImpact(event, impact);
+        if (mina) effects.push({ kind: 'mina-signature', anchorId: impact.combatantId, variant: mina });
+        continue;
+      }
+      if (event.skillKey === 'skill.mane.vengeance' && hasRecordedEffect(impact, 'mane.vengeance.armed')) {
+        effects.push({ kind: 'mane-signature', anchorId: impact.combatantId, variant: 'vengeance-armed' });
+        continue;
+      }
+      if (event.skillKey === 'skill.mane.pity' && harmful) {
+        effects.push({ kind: 'mane-signature', anchorId: impact.combatantId, variant: 'pity' });
+        continue;
+      }
+      if (event.skillKey === 'skill.mane.brotherly-love'
+        && (restored || hasRecordedEffect(impact, 'mane.brotherly-love.guard'))) {
+        effects.push({ kind: 'mane-signature', anchorId: impact.combatantId, variant: 'brotherly-love' });
+        continue;
+      }
+
       let variant: MinorGlyph | undefined;
       switch (event.skillKey) {
         case 'skill.mane.compassion':
           variant = harmful ? 'compassion-damage' : restored || changed ? 'compassion-heal' : undefined;
           break;
-        case 'skill.mane.vengeance': if (harmful || changed) variant = 'vengeance'; break;
-        case 'skill.mane.pity': if (harmful) variant = 'pity'; break;
-        case 'skill.mane.brotherly-love': if (restored || changed) variant = 'brotherly-love'; break;
       }
       if (variant) {
         effects.push({ kind: 'glyph', anchorId: impact.combatantId, variant });
