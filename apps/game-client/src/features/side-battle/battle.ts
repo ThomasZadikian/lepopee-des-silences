@@ -1,6 +1,7 @@
 import type { CombatMotion } from '../combat/types/combatContracts';
 export type { CombatMotion } from '../combat/types/combatContracts';
 import type { CombatantStatusEffectDto, EmotionalRegisterCode } from '../combat/types/combatContracts';
+import type { SpellFootprintTone } from './spellFootprint';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
@@ -13,6 +14,7 @@ export type BattlePose = {
   message: string;
   motion?: CombatMotion;
   timing?: MotionTiming;
+  spellFootprint?: SpellFootprintTone;
   standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';

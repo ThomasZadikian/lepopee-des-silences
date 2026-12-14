@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { StandProudVariant } from './battle';
 
-type FloorAnchor = { groundX: number; feet: number };
+type FloorAnchor = { groundX: number; feet: number; fxScale?: number };
 const props = defineProps<{
   source: FloorAnchor;
   target: FloorAnchor;
@@ -22,7 +22,9 @@ const groundedStyle = computed(() => {
     '--origin-y': `${props.source.feet}%`,
     '--contact-x': stationary.value ? beside(props.source.groundX + approach * 3.6)
       : beside(props.target.groundX - approach * 3.6),
-    '--contact-y': `${props.target.feet}%`,
+    '--contact-y': `${stationary.value ? props.source.feet : props.target.feet}%`,
+    '--start-depth': props.source.fxScale ?? 1,
+    '--end-depth': (stationary.value ? props.source.fxScale : props.target.fxScale) ?? 1,
     '--duration': `${props.duration}ms`,
   };
 });
@@ -62,7 +64,7 @@ const groundedStyle = computed(() => {
   z-index: 7;
   left: var(--contact-x);
   top: var(--contact-y);
-  width: clamp(54px, 6.5%, 130px);
+  width: calc(clamp(54px, 6.5%, 130px) * var(--end-depth));
   transform: translate(-50%, -97%);
   pointer-events: none;
   opacity: .9;
@@ -96,8 +98,8 @@ svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 0 7p
 .animated { animation: apparition-flight var(--duration) linear both; }
 .animated .arm { animation: apparition-strike var(--duration) linear both; }
 @keyframes apparition-flight {
-  0% { left: var(--origin-x); top: var(--origin-y); opacity: 0; scale: .8; }
-  14% { opacity: .9; scale: .95; }
+  0% { left: var(--origin-x); top: var(--origin-y); opacity: 0; scale: calc(.78 * var(--start-depth) / var(--end-depth)); }
+  14% { opacity: .9; scale: calc(var(--start-depth) / var(--end-depth)); }
   46%, 54% { left: var(--contact-x); top: var(--contact-y); opacity: 1; scale: 1; }
   72% { left: var(--contact-x); top: var(--contact-y); opacity: .85; scale: 1; }
   100% { left: var(--contact-x); top: var(--contact-y); opacity: 0; scale: .94; }

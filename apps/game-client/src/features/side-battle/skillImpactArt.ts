@@ -32,6 +32,8 @@ const authored = new Map<string, SkillImpactVariant>([
     [`skill.hall.plateau.${key}`, 'tray'] as const),
 ]);
 
+export const authoredSpellArt = (key: string) => authored.get(key);
+
 // These moves already have purpose-built choreography, ground decals or apparatus.
 const stagedSeparately = new Set([
   'action.basic.attack', 'action.basic.guard', 'skill.basic.strike', 'skill.basic.guard',

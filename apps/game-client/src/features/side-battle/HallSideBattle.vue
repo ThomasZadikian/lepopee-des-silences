@@ -18,12 +18,14 @@ import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import StandProudApparition from './StandProudApparition.vue';
 import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
+import BattleSpellFootprint from './BattleSpellFootprint.vue';
+import { spellArtFootprint, spellContactFootprint, spellFootprintStyle, type SpellFootprintTone } from './spellFootprint';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
 import { entranceHighlight } from './battleEntrance';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
-import { projectActionFrame, projectFormation, projectRankLanes, projectSpellGroundWave, type BattleAnchors } from './formation';
+import { projectActionFrame, projectFormation, projectRankLanes, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
@@ -311,6 +313,37 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId) : undefined;
   return point ? [{ cue, point, row, trailFrom, groundWave }] : [];
 }));
+const castFootprint = computed(() => {
+  const cue = livePose.value;
+  if (!cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
+  if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement')) return;
+  const tone = cue.spellFootprint;
+  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15);
+  if (projection) return { tone, projection, duration: (cue.timing?.contactMs ?? 450) + 145 };
+});
+const impactFootprints = computed(() => {
+  const feedback = live.impactFeedback.value;
+  if (!feedback) return [];
+  const cue = livePose.value;
+  return feedback.targets.flatMap(impact => {
+    const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
+      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent'].includes(effect.kind));
+    let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;
+    if (local?.kind === 'skill-art') base = spellArtFootprint[local.variant];
+    else if (local?.kind === 'bomb') base = 'ember';
+    else if (local?.kind === 'restoration') base = 'binding';
+    else if (local?.kind === 'heroic-accent') base = 'ward';
+    else if (local?.kind === 'glyph') base = /heal|love/.test(local.variant) ? 'mend' : 'ember';
+    if (!base) return [];
+    const tone = spellContactFootprint(impact.labels, base);
+    if (!tone) return [];
+    const rapid = cue?.flurryChain || cue?.riposteChain || ['spin-hit', 'spin-last'].some(motion => motion === cue?.motion);
+    const strength = impact.quality?.critical ? 1.23 : impact.quality?.affinity === 'Resistant' ? .85 : 1;
+    const projection = projectSpellFootprint(battle.value.fighters, aspect.value, impact.targetId,
+      spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength);
+    return projection ? [{ key: `${feedback.id}:${impact.targetId}`, projection, tone, duration: rapid ? 360 : 825 }] : [];
+  });
+});
 const quakeTiming = computed(() => {
   const cue = livePose.value;
   if (cue?.motion !== 'quake') return undefined;
@@ -864,6 +897,10 @@ onBeforeUnmount(() => {
         v-bind="interposeTrace" :animated="motionEnabled" />
       <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
       <CombatMotionTrace v-if="trace" :key="poseSerial" v-bind="trace" :animated="motionEnabled && livePose?.standProud !== 'gold-guard'" />
+      <BattleSpellFootprint v-if="castFootprint" :key="`cast-footprint-${poseSerial}`"
+        v-bind="castFootprint" phase="cast" :animated="motionEnabled" />
+      <BattleSpellFootprint v-for="mark in impactFootprints" :key="mark.key"
+        :projection="mark.projection" :tone="mark.tone" :duration="mark.duration" phase="contact" :animated="motionEnabled" />
       <BattleTalentStageEffect v-for="item in talentStageEffects" :key="item.cue.id" v-bind="item" :animated="motionEnabled" />
       <span class="enemy-threat-announcer" aria-live="polite">{{ !announcement && enemyThreatLabels.length
         ? `Cible${enemyThreatLabels.length === 1 ? '' : 's'} : ${enemyThreatLabels.join(', ')}` : '' }}</span>

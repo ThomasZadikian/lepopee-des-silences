@@ -20,7 +20,7 @@ const particles = computed(() => Array.from({ length: 10 }, (_, i) => {
 }));
 const style = computed(() => ({
   '--art-x': `${props.point.groundX}%`, '--art-y': `${(props.point.y + props.point.feet) / 2}%`,
-  '--art-floor': `${props.point.feet}%`, '--art-light': art.value.light, '--art-hue': art.value.hue,
+'--art-light': art.value.light, '--art-hue': art.value.hue,
   '--art-depth': props.point.fxScale ?? 1,
   '--art-duration': `${props.duration}ms`,
 }));
@@ -38,10 +38,6 @@ const thread = computed(() => {
   <div class="skill-art" :class="{ 'skill-art--animated': animated }" :style="style">
     <svg v-if="thread" class="art-link" viewBox="0 0 1000 600" preserveAspectRatio="none">
       <path :d="thread" pathLength="100" />
-    </svg>
-    <svg class="art-floor" viewBox="-85 -23 170 46">
-      <ellipse cx="0" cy="0" rx="74" ry="15" />
-      <path d="M-74 0-51-8M74 0 51 8M-30-14 3-16M3 16l35-3" />
     </svg>
     <svg class="art-sigil" viewBox="-105 -100 210 200">
       <defs>
@@ -67,29 +63,24 @@ const thread = computed(() => {
 
 <style scoped>
 .skill-art { position:absolute; inset:0; pointer-events:none; }
-.art-floor,.art-sigil { position:absolute; left:var(--art-x); transform:translate(-50%,-50%); overflow:visible; }
+.art-sigil { position:absolute; left:var(--art-x); transform:translate(-50%,-50%); overflow:visible; }
 .art-sigil { width:calc(clamp(112px,17%,230px) * var(--art-depth)); top:var(--art-y); }
-.art-floor { width:calc(clamp(90px,13%,174px) * var(--art-depth)); top:var(--art-floor); }
 .art-link { position:absolute; inset:0; width:100%; height:100%; }
-.art-floor :is(ellipse,path), .art-gesture, .art-link path {
+.art-gesture, .art-link path {
   fill:none; stroke:var(--art-light); stroke-linecap:round; stroke-linejoin:round;
 }
-.art-floor ellipse { fill:color-mix(in srgb,var(--art-hue) 22%, transparent); stroke:var(--art-hue); stroke-width:1.55; }
-.art-floor path { stroke-width:2; }
 .art-bloom { opacity:.64; }
 .art-gesture,.art-link path { stroke-width:2.4; filter:drop-shadow(0 0 3px var(--art-hue)); }
 .art-particle { fill:var(--art-light); color:var(--art-light); }
 .art-particle path { stroke:currentColor; stroke-width:1.4; }
 .art-scan,.art-heat { fill:var(--art-light); opacity:.52; }
 @media (prefers-reduced-motion:no-preference) {
-  .skill-art--animated .art-floor { animation:art-floor var(--art-duration) ease-out both; }
   .skill-art--animated .art-bloom { animation:art-bloom var(--art-duration) ease-out both; transform-origin:center; }
   .skill-art--animated :is(.art-gesture,.art-link path) { stroke-dasharray:100; animation:art-inscribe var(--art-duration) ease-out both; }
   .skill-art--animated .art-particle { animation:art-particle calc(var(--art-duration) * .84) ease-out var(--art-delay) both; }
   .skill-art--animated .art-scan { animation:art-scan var(--art-duration) ease-in-out both; }
   .skill-art--animated .art-heat { animation:art-heat var(--art-duration) ease-out both; }
 }
-@keyframes art-floor { 0% { opacity:0; transform:translate(-50%,-50%) scale(.48); } 25%,67% { opacity:.78; } 100% { opacity:0; transform:translate(-50%,-50%) scale(1.3); } }
 @keyframes art-bloom { 0% { opacity:0; scale:.28; } 24%,52% { opacity:.84; } 100% { opacity:0; scale:1.16; } }
 @keyframes art-inscribe { 0% { opacity:0; stroke-dashoffset:100; } 28%,70% { opacity:1; stroke-dashoffset:0; } 100% { opacity:0; stroke-dashoffset:0; } }
 @keyframes art-particle { 0% { opacity:0; transform:translate(0,0) scale(.5); } 33%,52% { opacity:1; } 100% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.7); } }

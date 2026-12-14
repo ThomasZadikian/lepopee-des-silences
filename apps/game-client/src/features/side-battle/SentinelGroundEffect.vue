@@ -31,6 +31,7 @@ const fissure = 'M0 5 -.8 15 .5 26 -.35 34 1.15 44 -.95 56 .2 64 -1.05 75 1.08 8
     <g v-else class="seal-fracture" :style="{ '--fracture-duration': `${sentinelFractureMs}ms` }">
       <path :d="fissure" class="seal-crack-shadow" pathLength="1" vector-effect="non-scaling-stroke" />
       <path :d="fissure" class="seal-crack" pathLength="1" vector-effect="non-scaling-stroke" />
+      <path class="seal-embers" d="M-1.6 19l.3 -2 .32 2-.32 2ZM1.25 31l.38 -2.35 .4 2.35-.4 2.35ZM-2.25 49l.48 -2.2 .45 2.2-.45 2.2ZM1.5 68l.55 -2.1 .54 2.1-.54 2.1ZM-2 79l.65 -1.9 .67 1.9-.67 1.9ZM1.35 90l.72 -1.75 .7 1.75-.7 1.75Z" />
     </g>
   </g>
 </template>
@@ -44,8 +45,9 @@ const fissure = 'M0 5 -.8 15 .5 26 -.35 34 1.15 44 -.95 56 .2 64 -1.05 75 1.08 8
 .seal-crack-shadow { stroke:#200d1d; stroke-width:5.5; }
 .seal-crack { stroke:#ffce91; stroke-width:2.4; filter:drop-shadow(0 0 4px #ff8c56); }
 
+.seal-embers { fill:#ffe4a7; opacity:.72; }
 .seal-ground[data-motion='true'] .seal-glyph { animation:seal-tremor 1.75s ease-in-out infinite; }
-.seal-ground[data-motion='true'] .seal-fracture > path {
+.seal-ground[data-motion='true'] .seal-fracture :is(.seal-crack,.seal-crack-shadow) {
   stroke-dasharray:1; animation:seal-break var(--fracture-duration) cubic-bezier(.15,.55,.3,1) both;
 }
 @keyframes seal-tremor {
@@ -55,6 +57,8 @@ const fissure = 'M0 5 -.8 15 .5 26 -.35 34 1.15 44 -.95 56 .2 64 -1.05 75 1.08 8
   90% { transform:translateX(-.07px); }
   96% { transform:translateX(.035px); }
 }
+.seal-ground[data-motion='true'] .seal-embers { animation:seal-embers var(--fracture-duration) ease-out both; }
+@keyframes seal-embers { 0% { opacity:0; } 32%,63% { opacity:.9; } 100% { opacity:0; } }
 @keyframes seal-break {
   0% { stroke-dashoffset:.85; opacity:.72; }
   35% { stroke-dashoffset:0; opacity:1; }

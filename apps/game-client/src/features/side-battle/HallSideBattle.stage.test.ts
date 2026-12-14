@@ -243,6 +243,30 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('uses the camera plane for casting and confirmed contact, but does not stamp a miss', async () => {
+    const { view, poseCue, impactFeedback } = sceneFixture();
+    poseCue.value = { actor: 'pilgrim', target: 'watcher', action: 'strike', message: '',
+      motion: 'grimoire', spellFootprint: 'scan' };
+    await flushPromises();
+    const cast = view.get('[data-spell-footprint="cast"][data-spell-tone="scan"]');
+    expect(cast.findAll('.spell-dust')).toHaveLength(6);
+    expect(view.find('[data-spell-footprint="contact"]').exists()).toBe(false);
+
+    impactFeedback.value = { id: 2, actorId: 'pilgrim', label: 'Analyste',
+      targets: [{ targetId: 'watcher', labels: [{ kind: 'miss', text: 'Raté' }] }] };
+    await flushPromises();
+    expect(view.find('[data-spell-footprint="contact"]').exists()).toBe(false);
+
+    impactFeedback.value = { id: 3, actorId: 'pilgrim', label: 'Analyste',
+      targets: [{ targetId: 'clay', labels: [{ kind: 'damage', text: '−18 PV' }] }] };
+    await flushPromises();
+    const contact = view.get('[data-spell-footprint="contact"][data-spell-tone="scan"]');
+    expect(contact.get('.spell-rim').attributes('d')).not.toBe(cast.get('.spell-rim').attributes('d'));
+    expect(view.findAll('[data-spell-footprint="contact"]')).toHaveLength(1);
+    expect(contact.classes()).not.toContain('spell-footprint--animated');
+    view.unmount();
+  });
+
   it('shows both affinity and critical text, including with animations off', async () => {
     const { view, impactFeedback } = sceneFixture();
     impactFeedback.value = { id: 1, actorId: 'pilgrim', label: 'Frappe', periodic: false, targets: [

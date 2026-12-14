@@ -20,6 +20,7 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { spellCastFootprint } from './spellFootprint';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuration, talentStageImpactHold,
@@ -774,6 +775,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : rapid ? 'flurry' : isRiposte ? 'riposte' : event.visual ?? undefined;
         const animatedMotion = motionEnabled();
         const isSpell = event.kind === 'Skill' && !!event.skillKey && !basicMotionSkills.has(event.skillKey);
+        const spellNature = isSpell ? allUnits(batch.before ?? batch.after)
+          .find(unit => unit.combatant.id === actor.id)?.combatant.skills.find(skill => skill.key === event.skillKey) : undefined;
+        const spellFootprint = isSpell ? spellCastFootprint(event, spellNature,
+          previous.fighters.find(fighter => fighter.id === selectedTarget)?.side === actor.side) : undefined;
         const timing = talentCast
           ? { durationMs: talentStageDuration(talentCast), contactMs: talentStageLead(talentCast) }
           : motionTiming(motion, isSpell);
@@ -781,6 +786,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const flurryChain = rapidFollows ? rapidContinues ? 'middle' : 'opening' : rapidContinues ? 'closing' : undefined;
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
+          ...(spellFootprint && { spellFootprint }),
           ...(flurryChain && { flurryChain }),
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
           ...(event.previousRank && { previousRank: event.previousRank }),

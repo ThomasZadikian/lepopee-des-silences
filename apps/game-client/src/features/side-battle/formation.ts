@@ -1,4 +1,5 @@
 import type { Battle, Fighter } from './battle';
+import type { SpellFootprintShape } from './spellFootprint';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
@@ -198,6 +199,34 @@ export function projectSpellGroundWave(fighters: readonly Fighter[], aspect: num
   };
 }
 export type BattleGroundWave = NonNullable<ReturnType<typeof projectSpellGroundWave>>;
+
+const fullTurn = Math.PI * 2;
+const shapeSides: Record<SpellFootprintShape, number> = { broken: 24, hex: 6, petals: 28, reticle: 4, diamond: 4 };
+
+/** A compact family-specific mark in world space, using the same camera as the wave and fighters. */
+export function projectSpellFootprint(fighters: readonly Fighter[], aspect: number, anchorId: string,
+  shape: SpellFootprintShape, radius: number) {
+  const anchor = fighters.find(fighter => fighter.id === anchorId);
+  if (!anchor) return undefined;
+  const { x, z } = fighterPosition(fighters, anchor);
+  const project = projection(aspect, fighters);
+  const sides = shapeSides[shape];
+  const phase = shape === 'reticle' ? Math.PI / 4 : 0;
+  const at = (turn: number, distance: number, y = .065) => {
+    const t = turn * fullTurn + phase;
+    const r = shape === 'petals' ? distance * (.87 + .13 * Math.cos(t * 5)) : distance;
+    return project(x + Math.cos(t) * r, y, z + Math.sin(t) * r);
+  };
+  const border = Array.from({ length: sides }, (_, index) => at(index / sides, radius));
+  const secondary = shape === 'reticle' ? border.map((p, index) => {
+    const next = border[(index + 1) % sides]!;
+    return tracePath([p, { x: .69 * p.x + .31 * next.x, y: .69 * p.y + .31 * next.y }]);
+  }).join('') : tracePath(Array.from({ length: sides }, (_, index) => at(index / sides, radius * .77))) + 'Z';
+  const flecks = Array.from({ length: 6 }, (_, index) => at(index / 6 + .04, radius * (1.07 + (index % 2) * .13),
+    .15 + (index % 3) * .09)).map(pointText);
+  return { border: tracePath(border) + 'Z', secondary, flecks };
+}
+export type BattleSpellFootprint = NonNullable<ReturnType<typeof projectSpellFootprint>>;
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
   const motion = motionForCue(action);
