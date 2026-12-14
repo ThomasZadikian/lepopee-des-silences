@@ -260,13 +260,18 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     if (redirectIndex >= 0)
                         allyRedirects[redirectIndex] = allyRedirects[redirectIndex] with { DelayedRiposteTriggerRound = opening };
                 }
+                var groupGuard = guard.Heroic ? Array.Empty<Combatant>() : tactical.GrantGroupGuardAfterInterception(guard.Protector);
+                if (groupGuard.Count > 0)
+                    logEntries.Add(CreateLog("GroupGuard", "Garde collective : +3 garde aux autres alliés.",
+                        guard.Protector, skill, groupGuard));
                 if (countered)
                 {
                     primaryImpacts = TacticalImpactRecorder.Diff(beforeCast, observed, logEntries, tactical);
                     var reaction = guard.Heroic
                         ? ResolveLastOath(tactical, guard.Protector, actor)
                         : ResolveRipostes(tactical, guard.Protector, actor, CounterGuardRiposte, "CounterGuardRiposte",
-                            guard.DamageCancelled ? 2m : 1m, doubleImmediateFollowUp: guard.DamageCancelled);
+                            (guard.DamageCancelled ? 2m : 1m) * (guard.Focused ? 1.05m : 1m),
+                            doubleImmediateFollowUp: guard.DamageCancelled);
                     followUp.AddRange(reaction.Events);
                     logEntries.AddRange(reaction.Log);
                 }
@@ -321,7 +326,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
     {
         var opened = ResolveReaction(combat, porteur, enemy, skill, logKind, multiplier, allowRally: true);
         var first = opened.Result;
-        if (!combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || !porteur.CanPerformRiposte)
+        if (skill.Key == DelayedRiposteKey || !combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.DoubleRiposte) || enemy.IsDefeated || !porteur.CanPerformRiposte)
             return ([first.Event], first.Log);
 
         var second = ResolveReaction(combat, porteur, enemy, SecondRiposte, "CounterGuardSecondRiposte",
@@ -389,8 +394,6 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         [
             CreateLog(logKind, $"{porteur.DisplayName} riposte contre {enemy.DisplayName}.", porteur, skill, [enemy])
         ];
-        if (skill.Key == DelayedRiposteKey)
-            combat.GrantCollectiveRearProtection();
         // Reactions bypass reach, spend no turn, and cannot start another Counter-guard.
         ResolveDamage(combat, porteur, skill, [enemy], log, [], allowCounterGuard: false, out _, damageMultiplier: multiplier);
         var rallied = allowRally && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RallyRiposte)
@@ -986,7 +989,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var sharingProtector = battle?.SharedProtectionFor(actor, target, skill);
             var multiplier = basicAttack && battle is not null
                 ? BasicAttackProtectionMultiplier(battle, actor, target, skill, focused, sharingProtector is not null, bossRedirect)
-                : (focused ? .90m : damageMultiplier)
+                : (focused ? .95m : damageMultiplier)
                 * (sharingProtector is null ? battle?.CounterGuardDamageMultiplier(target, riposte?.Protector == target) ?? 1m : 1m)
                 * LeapingStrikeDamageMultiplier(combat, actor, skill, target, allowCounterGuard)
                 * FrenzyOutgoingDamageMultiplier(combat, actor)
@@ -1072,12 +1075,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 if (reflected > 0)
                 {
                     var previousHp = actor.CurrentVitality;
-                    var previousGuard = actor.Guard;
                     var canBrace = hornCombat.IsEligibleForSteadfastGuard(actor);
                     actor.ApplyDamage(reflected);
                     var hpLost = previousHp - actor.CurrentVitality;
-                    var guardLost = previousGuard - actor.Guard;
-                    steadfastTriggered |= canBrace && (hpLost > 0 || guardLost > 0);
+                    steadfastTriggered |= canBrace && hpLost > 0;
                 }
 
                 logEntries.Add(CreateLog(
@@ -1099,13 +1100,13 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 : Math.Min(ScaleDamage(incoming, .15m), incoming - targetAmount);
             if (share > 0 && sharingProtector is not null && battle is not null)
             {
-                var beforeShare = sharingProtector.CurrentVitality + sharingProtector.Guard;
+                var beforeShare = sharingProtector.CurrentVitality;
                 var canBrace = battle.IsEligibleForSteadfastGuard(sharingProtector);
                 ApplySharedProtection(battle, actor, target, sharingProtector, skill,
                     ScaleDamage(share, battle.CounterGuardDamageMultiplier(sharingProtector)
                         * LeapingStrikeDamageMultiplier(combat, actor, skill, sharingProtector, false)),
                     logEntries, allyRedirects);
-                steadfastTriggered |= canBrace && beforeShare > sharingProtector.CurrentVitality + sharingProtector.Guard;
+                steadfastTriggered |= canBrace && beforeShare > sharingProtector.CurrentVitality;
             }
 
             if (battle?.WatcherProtector(target) is { } watcher)
@@ -1149,7 +1150,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             var vitalityDamage = vitalityBefore - target.CurrentVitality;
             if (battle?.TryWeakenTrainingBoss(target, vitalityDamage) is not null)
                 logEntries.Add(CreateLog("BossWeakness", $"{target.DisplayName} est repoussé et subit Faiblesse.", actor, skill, [target]));
-            steadfastTriggered |= targetCanBrace && (vitalityDamage > 0 || absorbed > 0);
+            steadfastTriggered |= targetCanBrace && vitalityDamage > 0;
             if (secondOpeningCandidates is not null && TacticalCombat.IsCounterGuardPhysicalMelee(skill)
                 && (vitalityDamage > 0 || absorbed > 0))
                 secondOpeningCandidates.Add(target.Id.Value);
@@ -1243,6 +1244,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         {
             var redirect = allyRedirects[index];
             var ally = formation.Allies.First(unit => unit.Id.Value == redirect.ProtectedId);
+            if (formation.CompleteCounterGuardInterposition(ally) is { } interposition)
+                allyRedirects[index] = redirect = redirect with
+                {
+                    RankChanges = [.. redirect.RankChanges ?? [], TacticalRankChangeDto.FromDomain(interposition)]
+                };
             if (formation.CompleteCounterGuardRetreat(ally) is { } retreat)
             {
                 allyRedirects[index] = redirect with

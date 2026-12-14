@@ -593,7 +593,7 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('[role=tooltip]').text()).toContain('Effet de Porteur de Plateau');
     await view.get('.counter-guard-ready-label button').trigger('focus');
     expect(view.findAll('[role=tooltip]')).toHaveLength(1);
-    expect(view.get('[role=tooltip]').text()).toContain('−10 % de dégâts sur le coup intercepté');
+    expect(view.get('[role=tooltip]').text()).toContain('−5 % de dégâts sur le coup intercepté');
     view.unmount();
   });
 

@@ -506,7 +506,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     const ready = frame.get('.counter-guard-ready-label button');
     await ready.trigger('focus');
     const tip = frame.get('.counter-guard-ready-label [role=tooltip]');
-    expect(tip.text()).toContain('−10 % de dégâts sur le coup intercepté');
+    expect(tip.text()).toContain('−5 % de dégâts sur le coup intercepté');
     expect(tip.text()).toContain('coup physique ou magique direct et monocible');
     await ready.trigger('keydown', { key: 'Escape' });
     expect(frame.find('.counter-guard-ready-label [role=tooltip]').exists()).toBe(false);

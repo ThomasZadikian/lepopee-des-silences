@@ -16,13 +16,13 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     private const CounterGuardTalents RankWideLeapBranch = CounterGuardTalents.Interposition | CounterGuardTalents.Elan
-        | CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap;
+        | CounterGuardTalents.VigilantLeap | CounterGuardTalents.RankWideLeap;
 
     [Theory]
     [InlineData(SideBattleRank.Front)]
     [InlineData(SideBattleRank.Middle)]
     [InlineData(SideBattleRank.Back)]
-    public void DedicatedBondCanCenterOnAnyEnemyButBasicAttackUsesOrdinaryReach(SideBattleRank sourceRank)
+    public void DedicatedBondCanCenterOnAnyEnemyIndependentlyOfPassiveBond(SideBattleRank sourceRank)
     {
         var strike = BasicForLeap();
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, [strike], speed: 20);
@@ -92,7 +92,6 @@ public sealed partial class SideBattleTests
         combat.RankOf(porteur).Should().Be(SideBattleRank.Back);
         porteur.StatusEffects.Should().ContainSingle(effect =>
             effect.Key == TacticalCombat.LeapingStrikeExposureKey && effect.Stacks == 1);
-        porteur.StatusEffects.Should().ContainSingle(effect =>
-            effect.Key == TacticalCombat.LeapingStrikeVigilanceKey && effect.Stacks == 1);
+        porteur.StatusEffects.Should().NotContain(effect => effect.Key == TacticalCombat.LeapingStrikeVigilanceKey);
     }
 }

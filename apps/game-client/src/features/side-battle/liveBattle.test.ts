@@ -405,7 +405,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.activeCounterGuard.value).toBe('ally1');
   });
 
-  it('keeps Garde ferme available without a target and describes only the real reduction', async () => {
+  it('keeps Garde ferme available without a target and describes its two modifiers', async () => {
     const store = useTacticalCombatStore();
     const before = state();
     before.allies[1] = unit('ally2', 'Player', 'middle', 1);
@@ -414,8 +414,8 @@ describe('adaptateur du combat de profil en jeu', () => {
     const guard = liveCommands(before).find(command => command.key === 'counter-guard');
     expect(guard).toMatchObject({ key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive',
       targetIds: [], needsTarget: false, disabled: false });
-    expect(guard?.description).toContain('−10 % de dégâts sur le coup intercepté');
-    expect(guard?.description).not.toContain('+5 % aux dégâts de Riposte');
+    expect(guard?.description).toContain('−5 % de dégâts sur le coup intercepté');
+    expect(guard?.description).toContain('+5 % sur la riposte immédiate');
     const handler = vi.spyOn(combatApi, 'armCounterGuard').mockResolvedValue(response(after));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;

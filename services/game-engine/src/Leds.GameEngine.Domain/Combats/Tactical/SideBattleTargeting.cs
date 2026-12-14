@@ -84,7 +84,7 @@ public static class SideBattleTargeting
         string.Equals(skill.Key, TacticalCombat.RankWideLeapSkillKey, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// At rank five the dedicated technique replaces the passive extension of basic Attack.
+    /// The dedicated technique and the passive extension of basic Attack are independent.
     /// Starting legality is checked separately so a resolved rank-wide Bond keeps its scale on
     /// every recipient, even if an earlier hit in that same row spent a reflected-damage effect.
     /// </summary>
@@ -93,8 +93,8 @@ public static class SideBattleTargeting
         if (combat.CounterGuardPorteur != actor || target.Side != CombatantSide.Enemy || target.IsDefeated)
             return false;
 
-        if (combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RankWideLeap))
-            return IsDedicatedBond(skill);
+        if (IsDedicatedBond(skill))
+            return combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RankWideLeap);
 
         return !actor.IsDefeated && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.LeapingStrike)
             && TacticalBasicAttack.IsAnyBasicKey(skill.Key)

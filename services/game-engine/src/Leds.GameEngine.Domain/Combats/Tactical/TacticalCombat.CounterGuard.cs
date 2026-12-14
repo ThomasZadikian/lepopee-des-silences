@@ -94,18 +94,20 @@ public sealed partial class TacticalCombat
     }
 
     public bool IsRearProtected(Combatant defender) =>
-        IsPositionallyRearProtected(defender) || HasCollectiveRearProtection(defender);
+        IsPositionallyRearProtected(defender);
 
     private bool IsPositionallyRearProtected(Combatant defender) =>
-        Status == CombatStatus.Active && !defender.IsDefeated
-        && CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && _allies.Contains(defender)
+        CounterGuardUpgrades.HasFlag(CounterGuardTalents.RearProtection) && IsBehindPorteur(defender);
+
+    private bool IsBehindPorteur(Combatant defender) =>
+        Status == CombatStatus.Active && !defender.IsDefeated && _allies.Contains(defender)
         && CounterGuardPorteur is { IsDefeated: false } porteur && defender != porteur
         && RankOf(defender) > RankOf(porteur);
 
     public Combatant? SharedProtectionFor(Combatant actor, Combatant defender, CombatantSkill skill) =>
         CounterGuardUpgrades.HasFlag(CounterGuardTalents.SharedProtection) && _enemies.Contains(actor)
         && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
-        && IsPositionallyRearProtected(defender) ? CounterGuardPorteur : null;
+        && IsBehindPorteur(defender) ? CounterGuardPorteur : null;
 
     /// <summary>Consumes Seconde ouverture on eligible damage validated by the direct-hit resolver.</summary>
     public Combatant? TryConsumeDelayedCounterGuard(Guid damagedAllyId, IEnumerable<Guid> possibleAttackerIds)
@@ -203,10 +205,17 @@ public sealed partial class TacticalCombat
         if (origin.Rank == SideBattleRank.Front && IsTrainingBoss(combatant))
             ResetTrainingBossOpening(combatant);
         ApplyCounterGuardElan(combatant);
+        ApplyVigilantFormation(combatant);
         if (ActiveInterception?.ProtectorId == id && rank >= PositionOf(ActiveInterception.ProtectedId).Rank)
             ActiveInterception = null;
         return new(id, origin.Rank, rank);
     }
+
+    public CounterGuardRankChange? CompleteCounterGuardInterposition(Combatant ally) =>
+        CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
+        && CounterGuardPorteur is { IsDefeated: false } porteur
+            ? ChangeFormationRank(porteur, RankOf(ally), voluntary: true)
+            : null;
 
     public CounterGuardRankChange? CompleteCounterGuardRetreat(Combatant ally) =>
         CounterGuardUpgrades.HasFlag(CounterGuardTalents.Retreat) && _allies.Contains(ally)
@@ -316,9 +325,7 @@ public sealed partial class TacticalCombat
 
         ClearCounterGuard();
         _counterGuardInterceptionPending = true;
-        var position = CounterGuardUpgrades.HasFlag(CounterGuardTalents.Interposition)
-            ? ChangeFormationRank(protector, RankOf(intendedTarget), voluntary: true) : null;
-        return new(protector, CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation), position,
+        return new(protector, CounterGuardUpgrades.HasFlag(CounterGuardTalents.Designation), null,
             DamageCancelled: IsCounterGuardPhysical(skill) && HasFrenzy(protector), Heroic: heroic);
     }
 }

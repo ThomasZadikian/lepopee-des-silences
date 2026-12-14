@@ -37,18 +37,25 @@ public sealed partial class TacticalCombat
             magnitude: 10, stat: CombatStat.PhysicalDamageTakenPercent,
             sourceCombatantId: actor.Id.Value, sourceActionName: "Bond", sourceCasterName: actor.DisplayName));
 
-        if (CounterGuardUpgrades.HasFlag(CounterGuardTalents.VigilantLeap))
-            actor.ReplaceStatusEffect(CombatStatusEffect.Create(
-                LeapingStrikeVigilanceKey, LeapingStrikeVigilanceName, StatusEffectKind.StatModifier,
-                clock, duration, magnitude: 10, stat: CombatStat.Evasion,
-                sourceCombatantId: actor.Id.Value, sourceActionName: "Bond", sourceCasterName: actor.DisplayName));
+    }
+
+    private void ApplyVigilantFormation(Combatant actor)
+    {
+        if (actor != CounterGuardPorteur || actor.IsDefeated || !CounterGuardUpgrades.HasFlag(CounterGuardTalents.VigilantLeap))
+            return;
+
+        actor.ReplaceStatusEffect(CombatStatusEffect.Create(
+            LeapingStrikeVigilanceKey, LeapingStrikeVigilanceName, StatusEffectKind.StatModifier,
+            StatusClockFor(actor.Id.Value), CombatTime.TicksPerTurn,
+            magnitude: 10, stat: CombatStat.Evasion,
+            sourceCombatantId: actor.Id.Value, sourceActionName: LeapingStrikeVigilanceName, sourceCasterName: actor.DisplayName));
     }
 
     private void ExpireLeapingStrikeExposure(Combatant actor)
     {
         var exposure = actor.StatusEffects.FirstOrDefault(effect => effect.Key == LeapingStrikeExposureKey);
-        if (exposure is null || StatusClockFor(actor.Id.Value) >= exposure.ExpiresAtTick - 1)
-            ClearLeapingStrikeExposure(actor);
+        if (exposure is not null && StatusClockFor(actor.Id.Value) >= exposure.ExpiresAtTick - 1)
+            actor.RemoveStatusEffect(LeapingStrikeExposureKey);
     }
 
     private static void ClearLeapingStrikeExposure(Combatant actor)

@@ -194,6 +194,7 @@ function makeRow(effect: CombatantStatusEffectDto, id: string) {
     ? Math.max(1, effect.ticksRemaining - TICKS_PER_TURN) : effect.ticksRemaining;
   const turns = effect.isPermanent ? undefined : remainingEffectTurns(ticks, endOfActivation);
   const duration = effect.key === guardResolveEffectKey ? 'Jusqu’à consommation ou fin du combat'
+    : effect.key === hyperAttentiveEffectKey ? 'Jusqu’à son prochain tour'
     : effect.isPermanent ? 'Jusqu’à la fin du combat'
     : turns === undefined ? undefined
     : endOfActivation ? gardeDuration(effect.ticksRemaining)

@@ -80,9 +80,6 @@ public sealed partial class TacticalCombat
         // The global Exposé key deliberately refreshes rather than adding a second +10%.
         target.ReplaceStatusEffect(PlateauStatus(target, source, LeapingStrikeExposureKey, "Exposé",
             10, 1, CombatStat.PhysicalDamageTakenPercent, action));
-        if (target == CounterGuardPorteur && CounterGuardUpgrades.HasFlag(CounterGuardTalents.VigilantLeap))
-            target.ReplaceStatusEffect(PlateauStatus(target, source, LeapingStrikeVigilanceKey, LeapingStrikeVigilanceName,
-                10, 1, CombatStat.Evasion, action));
     }
 
     public void ApplyPlateauDelay(Combatant target, Combatant source, int speedPenalty, string action)

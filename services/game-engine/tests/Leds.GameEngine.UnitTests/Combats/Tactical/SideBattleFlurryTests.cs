@@ -16,7 +16,7 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
-    public async Task FlurryCommandPublishesThreeDistinctHitsAtSeventyFivePercentOfMaximum()
+    public async Task FlurryPublishesThreeDistinctHitsAndOneStackPerImpact()
     {
         var porteur = MakeFlurryPorteur();
         var enemy = Combatant.CreateEnemy("e", "Cible", "Guard", 300, startingGuard: 20, speed: 10);
@@ -28,7 +28,7 @@ public sealed partial class SideBattleTests
         var shown = TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
             .Single(skill => skill.Key == flurry.Key);
         var forecast = shown.TargetPreviews!.Should().ContainSingle().Which;
-        forecast.Amount.Should().Be(70);
+        forecast.Amount.Should().Be(72);
         forecast.GuardAbsorbed.Should().Be(20);
 
         var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
@@ -39,21 +39,20 @@ public sealed partial class SideBattleTests
             e.ActorId == porteur.Id.Value && e.TargetId == enemy.Id.Value
             && e.SkillKey == TacticalCombat.FlurrySkillKey && e.Visual == "sword");
         response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).VitalityDelta)
-            .Should().Equal(10, 30, 30);
+            .Should().Equal(10, 31, 31);
         response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).GuardAbsorbed)
             .Should().Equal(20, 0, 0);
-        response.Events.Take(2).SelectMany(e => e.Impacts)
-            .Should().NotContain(i => i.CombatantId == porteur.Id.Value);
-        response.Events[2].Impacts.Single(i => i.CombatantId == porteur.Id.Value).NonVitalityEffectsAfter
-            .Should().Contain(e => e.Key == TacticalCombat.FlurryEffectKey && e.Stacks == 1 && e.Magnitude == 2);
+        response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == porteur.Id.Value)
+            .NonVitalityEffectsAfter!.Single(effect => effect.Key == TacticalCombat.FlurryEffectKey).Stacks)
+            .Should().Equal(1, 2, 3);
         response.Combat.Allies.Single().SkillCooldowns[flurry.Key].Should().Be(1);
         fight.RemainingCooldown(porteur.Id.Value, flurry.Key).Should().Be(1);
-        enemy.CurrentVitality.Should().Be(230);
-        porteur.EffectiveSpeed.Should().Be(112);
+        enemy.CurrentVitality.Should().Be(228);
+        porteur.EffectiveSpeed.Should().Be(117);
     }
 
     [Fact]
-    public void FlurryStopsAtDefeatWithoutRetargetingAndStillAppliesOneStack()
+    public void FlurryStopsAtDefeatWithoutRetargetingAndAppliesTwoStacks()
     {
         var porteur = MakeFlurryPorteur();
         var target = Combatant.CreateEnemy("e", "Cible", "Guard", 50);
@@ -67,7 +66,7 @@ public sealed partial class SideBattleTests
         resolution.PrimaryEvents.Should().HaveCount(2);
         resolution.PrimaryEvents![1].Impacts.Should().Contain(impact => impact.CombatantId == target.Id.Value && impact.Defeated);
         other.CurrentVitality.Should().Be(other.MaxVitality);
-        porteur.StatusEffects.Should().ContainSingle(effect => effect.Key == TacticalCombat.FlurryEffectKey && effect.Stacks == 1);
+        porteur.StatusEffects.Should().ContainSingle(effect => effect.Key == TacticalCombat.FlurryEffectKey && effect.Stacks == 2);
     }
 
     [Fact]
@@ -120,11 +119,11 @@ public sealed partial class SideBattleTests
         var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
 
         TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
-            .Single(skill => skill.Key == flurry.Key).TargetPreviews!.Single().Amount.Should().Be(93);
+            .Single(skill => skill.Key == flurry.Key).TargetPreviews!.Single().Amount.Should().Be(95);
         new CombatSkillEffectResolver().Resolve(fight, porteur, flurry, [enemy]).PrimaryEvents!
             .Select(cast => cast.Impacts.Single(impact => impact.CombatantId == enemy.Id.Value).VitalityDelta)
-            .Should().Equal(31, 31, 31);
-        TacticalCombat.FlurryOutgoingDamageMultiplier(porteur).Should().Be(1.06m);
+            .Should().Equal(31, 32, 32);
+        TacticalCombat.FlurryOutgoingDamageMultiplier(porteur).Should().Be(1.10m);
     }
 
     private static Combatant MakeFlurryPorteur()

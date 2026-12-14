@@ -21,7 +21,7 @@ public sealed partial class SideBattleTests
     private const string DelayedRiposteModifierTestKey = "skill.porteur.counter-guard.delayed-riposte";
 
     [Fact]
-    public async Task FirmGuardReducesRealDamageBeforeGuardWithoutBoostingRiposte()
+    public async Task FirmGuardReducesDamageAndBoostsTheImmediateRiposte()
     {
         var original = TestGameEngineFactory.CreateRun();
         var strike = ModifierAttack("test.guard-modifier.sword", 100, "Physical", "melee");
@@ -59,7 +59,7 @@ public sealed partial class SideBattleTests
         normalHit.GuardAbsorbed.Should().Be(porteur.Guard);
         focusedHit.GuardAbsorbed.Should().Be(porteur.Guard);
         ModifierTotal(normalHit).Should().BeGreaterThan(50);
-        ModifierTotal(focusedHit).Should().Be(ScaleModifierForTest(ModifierTotal(normalHit), .90m));
+        ModifierTotal(focusedHit).Should().Be(ScaleModifierForTest(ModifierTotal(normalHit), .95m));
         focusedHit.VitalityDelta.Should().BeLessThan(normalHit.VitalityDelta);
         focused.Run.RequireActiveTacticalCombat().CounterGuardPorteur!.CurrentVitality
             .Should().Be(porteur.CurrentVitality - focusedHit.VitalityDelta);
@@ -69,7 +69,7 @@ public sealed partial class SideBattleTests
         var normalRiposte = ModifierImpact(normal.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
         var focusedRiposte = ModifierImpact(focused.Response.Events, TacticalCombat.CounterGuardRiposteKey, enemy.Id.Value);
         ModifierTotal(normalRiposte).Should().BeGreaterThan(20);
-        ModifierTotal(focusedRiposte).Should().Be(ModifierTotal(normalRiposte));
+        ModifierTotal(focusedRiposte).Should().Be(ScaleModifierForTest(ModifierTotal(normalRiposte), 1.05m));
 
         // The extra hit has its own skill key and thus its own deterministic damage roll.
         // Compare that key to the same attack resolved at full power, not to the first counter.
@@ -85,7 +85,7 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
-    public void DelayedDoubleRiposteKeepsItsOwnHalfPowerAndAddsAQuarterPowerHit()
+    public void DelayedRiposteStaysAtHalfPowerAndDoesNotTriggerDoubleRiposte()
     {
         var ranged = ModifierAttack("test.guard-modifier.arrow", 80, "Physical", "ranged");
         var melee = ModifierAttack("test.guard-modifier.melee", 40, "Physical", "melee");
@@ -110,16 +110,13 @@ public sealed partial class SideBattleTests
 
         // Establish each skill's independent baseline without damaging the original encounter.
         var ordinaryDelayed = ResolveOrdinaryRiposteForModifierTest(fight, mage.Id.Value, DelayedRiposteModifierTestKey);
-        var ordinarySecond = ResolveOrdinaryRiposteForModifierTest(fight, mage.Id.Value, SecondRiposteModifierTestKey);
         var result = resolver.Resolve(fight, mage, melee, [mina]);
         result.PrimaryImpacts.Should().ContainSingle().Which.VitalityDelta.Should().BeGreaterThan(0);
         result.FollowUpEvents!.Select(evt => evt.SkillKey).Should()
-            .Equal(DelayedRiposteModifierTestKey, SecondRiposteModifierTestKey);
+            .Equal(DelayedRiposteModifierTestKey);
         var delayed = ModifierImpact(result.FollowUpEvents!, DelayedRiposteModifierTestKey, mage.Id.Value);
-        var second = ModifierImpact(result.FollowUpEvents!, SecondRiposteModifierTestKey, mage.Id.Value);
         ModifierTotal(delayed).Should().Be(ScaleModifierForTest(ordinaryDelayed, .50m));
-        ModifierTotal(second).Should().Be(ScaleModifierForTest(ordinarySecond, .25m));
-        mage.CurrentVitality.Should().Be(900 - delayed.VitalityDelta - second.VitalityDelta);
+        mage.CurrentVitality.Should().Be(900 - delayed.VitalityDelta);
         resolver.Resolve(fight, mage, melee, [mina]).FollowUpEvents.Should().BeNull("the window is spent");
     }
 

@@ -83,7 +83,7 @@ it('prepares Garde ferme directly from the one innate technique without targetin
   const [actor, ally, enemy] = [b.fighters[0]!, b.fighters[1]!, b.fighters[4]!];
   const counter: LiveCommand = {
     key: 'counter-guard', label: 'Contre-garde', spellKind: 'Protection réactive',
-    description: 'Garde ferme : −10 % de dégâts sur le coup intercepté.', action: 'cover',
+    description: 'Garde ferme : −5 % de dégâts sur le coup intercepté.', action: 'cover',
     needsTarget: false, disabled: false, targetIds: [], unavailableTargetIds: [],
   };
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: vi.fn() });

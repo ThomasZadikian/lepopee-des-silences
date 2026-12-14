@@ -9,27 +9,19 @@ public sealed partial class TacticalCombat
     public const string SteadfastGuardKey = "talent.porteur.garde-solidaire";
     public const string SteadfastGuardName = "Garde solidaire";
 
-    private bool HasCollectiveRearProtection(Combatant defender) =>
-        Status == CombatStatus.Active && !defender.IsDefeated && _allies.Contains(defender)
-        && CounterGuardUpgrades.HasFlag(CounterGuardTalents.CollectiveRearProtection)
-        && defender.StatusEffects.Any(effect => effect.Key == CollectiveRearProtectionKey);
-
-    /// <summary>A completed delayed reaction grants rear protection to each living group member at any rank.</summary>
-    public void GrantCollectiveRearProtection()
+    public IReadOnlyList<Combatant> GrantGroupGuardAfterInterception(Combatant porteur)
     {
-        if (Status != CombatStatus.Active || CounterGuardPorteur is not { IsDefeated: false } porteur
-            || !CounterGuardUpgrades.HasFlag(CounterGuardTalents.CollectiveRearProtection))
-            return;
-
-        foreach (var member in _allies.Where(ally => !ally.IsDefeated))
-            ApplyFourthRowProtection(member, CollectiveRearProtectionKey, CollectiveRearProtectionName,
-                10, "Garde collective", porteur);
+        if (!CounterGuardUpgrades.HasFlag(CounterGuardTalents.CollectiveRearProtection))
+            return [];
+        var recipients = _allies.Where(ally => ally != porteur && !ally.IsDefeated).ToArray();
+        foreach (var member in recipients) member.GainGuard(3);
+        return recipients;
     }
 
     public bool IsEligibleForSteadfastGuard(Combatant defender) =>
         Status == CombatStatus.Active && defender == CounterGuardPorteur && !defender.IsDefeated
         && CounterGuardUpgrades.HasFlag(CounterGuardTalents.SteadfastGuard)
-        && _allies.Where(ally => ally != defender && IsRearProtected(ally)).Take(2).Count() >= 2;
+        && _allies.Where(ally => ally != defender && IsBehindPorteur(ally)).Take(2).Count() >= 2;
 
     /// <summary>Apply after the triggering damage event. Renew duration without stacking.</summary>
     public void ApplySteadfastGuard(Combatant porteur)

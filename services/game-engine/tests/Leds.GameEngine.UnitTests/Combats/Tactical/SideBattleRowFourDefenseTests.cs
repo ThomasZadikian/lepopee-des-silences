@@ -10,46 +10,25 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
-    public void DelayedRiposteGrantsCollectiveRearProtectionOnItsOwnImpactAtEveryRank()
+    public void CollectiveGuardIsGrantedAtInterceptionEvenWithoutSecondOpening()
     {
-        var (_, porteur, mina, _, archer, mage, arrow, _, _) = RowTwoFight();
-        var melee = Skill("test.collective-melee", "Physical");
-        var frontAlly = Ally("test.front", "Other", "Support", 300, speed: 4);
-        var talents = CounterGuardTalents.Designation | CounterGuardTalents.DelayedRiposte
-            | CounterGuardTalents.DoubleRiposte | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.RearProtection;
-        var fight = Make([(porteur, SideBattleRank.Front), (mina, SideBattleRank.Middle), (frontAlly, SideBattleRank.Front)],
-            [(archer, SideBattleRank.Front), (mage, SideBattleRank.Front)], talents: talents);
+        var (_, porteur, mina, mane, archer, mage, arrow, _, _) = RowTwoFight();
+        var fight = Make([(porteur, SideBattleRank.Front), (mina, SideBattleRank.Middle), (mane, SideBattleRank.Front)],
+            [(archer, SideBattleRank.Front), (mage, SideBattleRank.Front)], talents: CounterGuardTalents.CollectiveRearProtection);
         var resolver = new CombatSkillEffectResolver();
         fight.ArmCounterGuard(porteur.Id.Value);
         fight.AdvanceToNextCombatant();
-        var intercept = resolver.Resolve(fight, archer, arrow, [mina]);
-        intercept.AllyRedirects.Should().ContainSingle();
-        porteur.StatusEffects.Should().BeEmpty("interception alone is not the delayed riposte");
-        fight.AdvanceToNextCombatant();
-        var hit = resolver.Resolve(fight, mage, melee, [frontAlly]);
-        var firstRiposte = hit.FollowUpEvents!.First();
-        firstRiposte.DelayedRiposteProtectedId.Should().Be(frontAlly.Id.Value);
-        firstRiposte.Impacts.Where(impact => impact.AppliedEffects?.Any(effect =>
-            effect.Key == TacticalCombat.CollectiveRearProtectionKey) == true)
-            .Select(impact => impact.CombatantId).Should().BeEquivalentTo(
-                new[] { porteur.Id.Value, mina.Id.Value, frontAlly.Id.Value });
-        hit.PrimaryImpacts!.SelectMany(impact => impact.AppliedEffects ?? [])
-            .Should().NotContain(effect => effect.Key == TacticalCombat.CollectiveRearProtectionKey);
-        fight.Allies.Should().OnlyContain(ally => fight.CounterGuardDamageMultiplier(ally) == .90m);
-        TacticalCombatRuntimeDto.FromDomain(fight).Allies.Should().OnlyContain(ally => ally.IsRearProtected);
-
+        var hit = resolver.Resolve(fight, archer, arrow, [mina]);
+        hit.AllyRedirects.Should().ContainSingle();
+        hit.FollowUpEvents.Should().BeNull();
+        hit.LogEntries.Should().Contain(log => log.Type == "GroupGuard");
+        porteur.Guard.Should().Be(0);
+        mina.Guard.Should().Be(3);
+        mane.Guard.Should().Be(3);
+        fight.Allies.Should().OnlyContain(ally => fight.CounterGuardDamageMultiplier(ally, false) == 1m);
         var restored = TacticalCombatPersistenceMapper.ToDomain(
             TacticalCombatPersistenceMapper.ToEntity(fight, fight.RunId.Value), fight.EmotionalAffinityMatrix);
-        restored.CounterGuardUpgrades.Should().Be(talents);
-        restored.Allies.Should().OnlyContain(ally => restored.IsRearProtected(ally));
-        var restoredFront = restored.Allies.Single(ally => ally.Id == frontAlly.Id);
-        var startClock = restored.StatusClockFor(restoredFront.Id.Value);
-        while (restored.StatusClockFor(restoredFront.Id.Value) < startClock + 2 * CombatTime.TicksPerTurn)
-            restored.AdvanceToNextCombatant();
-        restored.IsRearProtected(restoredFront).Should().BeTrue("the second activation has not ended");
-        restored.AdvanceToNextCombatant();
-        restored.IsRearProtected(restoredFront).Should().BeFalse();
-        restored.IsRearProtected(restored.Allies.Single(ally => ally.Id == mina.Id)).Should().BeTrue("passive rank cover remains");
+        restored.Allies.Single(ally => ally.Id == mina.Id).Guard.Should().Be(3);
     }
 
     [Theory]
@@ -74,7 +53,7 @@ public sealed partial class SideBattleTests
         resolver.Resolve(fight, enemy, skill, [porteur]);
         porteur.CurrentVitality.Should().Be(baselinePorteur.CurrentVitality);
         porteur.Guard.Should().Be(baselinePorteur.Guard, "the hit that raises the shield is not mitigated by it");
-        if (!twoCovered)
+        if (!twoCovered || guardAbsorbs)
         {
             porteur.StatusEffects.Should().BeEmpty();
             return;

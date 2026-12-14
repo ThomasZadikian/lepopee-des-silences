@@ -30,7 +30,7 @@ public sealed partial class CombatSkillEffectResolver
 
     private static decimal BasicAttackProtectionMultiplier(TacticalCombat battle, Combatant actor, Combatant target,
         CombatantSkill skill, bool focused, bool sharing, bool bossRedirect)
-        => (focused ? .90m : 1m)
+        => (focused ? .95m : 1m)
             * (sharing ? 1m : BasicIncomingProtection(battle, target))
             * (SideBattleTargeting.IsLeapingStrike(battle, actor, skill, target) ? .75m : 1m)
             * (bossRedirect ? 1.5m : 1m)

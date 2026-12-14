@@ -378,6 +378,36 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
+  it('presents the five Porteur ranks and keeps the later choices on replacing a minor', async () => {
+    const chosen = ['world.1', 'diamond.2', 'queen.3', 'world.4', 'queen.5', 'gold'];
+    const porteur = {
+      ...mina, id: 'hero-porteur', displayName: 'Le Porteur', definitionKey: 'character.player.self',
+      talentKeys: chosen,
+      talentTree: {
+        ...mina.talentTree,
+        innate: { key: 'skill.porteur.counter-guard', name: 'Contre-garde', description: 'Intercepte un coup.' },
+        rings: mina.talentTree.rings.map(ring => ring.map(slot => ({ ...slot, requires: [] }))),
+      },
+    };
+    const view = mountRun('Normal', { party: [porteur] });
+    await view.get('.carnet-dock button:first-child').trigger('click');
+    await view.get('[data-carnet-page="talents"]').trigger('click');
+    expect(view.findAll('[data-talent-column]')).toHaveLength(5);
+    expect(view.findAll('.atlas-major-node')).toHaveLength(3);
+    const major = view.get('[data-talent-star="queen.5"]');
+    await major.trigger('click');
+    expect(view.get('.rings-detail').text()).toContain('Talent majeur · Rang 5');
+    await view.get('[data-talent-star="queen.2"]').trigger('click');
+    expect(view.get('.rings-detail').text()).toContain('Talent mineur · Rang 2');
+    await view.get('[data-talent-equip]').trigger('click');
+    expect(major.attributes('data-state')).toBe('equipped');
+    expect(view.get('[data-talent-star="gold"]').attributes('data-state')).toBe('equipped');
+    await view.findAll('.atlas-zoom button').find(button => button.text() === 'Voir les réserves')!.trigger('click');
+    expect(view.findAll('[data-talent-column]')).toHaveLength(10);
+    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
+    view.unmount();
+  });
+
   it('shows a talent save error without replacing the equipped configuration', async () => {
     const view = mountRun('Normal', { party: [mina], realTeleport: true });
     const update = vi.spyOn(runApi, 'updatePartyTalents').mockRejectedValue(new Error('Modification refusée.'));

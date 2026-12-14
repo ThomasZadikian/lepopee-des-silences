@@ -17,7 +17,7 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 public sealed partial class SideBattleTests
 {
     [Fact]
-    public async Task VigilantLeapPublishesBothEffectsOnARealLeapEvenIfTheAttackMisses()
+    public async Task BondPublishesOnlyExposureOnAMissedLeapEvenWithHyperAttentive()
     {
         var strike = BasicForLeap();
         var porteur = Combatant.Create(CombatantId.New(), "character.player.self", "Porteur",
@@ -37,13 +37,12 @@ public sealed partial class SideBattleTests
         target.CurrentVitality.Should().Be(target.MaxVitality);
         action.Impacts.Should().Contain(impact => impact.CombatantId == porteur.Id.Value
             && impact.NonVitalityEffectsAfter != null && impact.NonVitalityEffectsAfter.Any(
-                effect => effect.Key == TacticalCombat.LeapingStrikeVigilanceKey && effect.Magnitude == 10));
+                effect => effect.Key == TacticalCombat.LeapingStrikeExposureKey && effect.Magnitude == 10));
         combat.RankOf(porteur).Should().Be(SideBattleRank.Middle);
         var exposedUnit = TacticalCombatRuntimeDto.FromDomain(combat).Allies
             .Single(unit => unit.Combatant.Id == porteur.Id.Value).Combatant;
-        exposedUnit.Evasion.Should().Be(10);
-        exposedUnit.StatusEffects.Should().Contain(effect => effect.Key == TacticalCombat.LeapingStrikeVigilanceKey
-            && effect.DisplayName == "Hyper attentif" && effect.Stat == "Evasion");
+        exposedUnit.Evasion.Should().Be(0);
+        exposedUnit.StatusEffects.Should().NotContain(effect => effect.Key == TacticalCombat.LeapingStrikeVigilanceKey);
     }
 
     [Fact]
@@ -53,7 +52,7 @@ public sealed partial class SideBattleTests
         var enemy = Combatant.CreateEnemy("e", "Ennemi", "Guard", 100, speed: 10);
         var combat = Make([(porteur, SideBattleRank.Back)], [(enemy, SideBattleRank.Front)],
             talents: CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap);
-        combat.ApplyLeapingStrikeExposure(porteur);
+        combat.MoveActiveCombatantToRank(SideBattleRank.Middle);
         var baseline = ReloadVigilantCombat(combat);
         var baselinePorteur = baseline.CounterGuardPorteur!;
         baselinePorteur.DispelOneStatusStack(effect => effect.Key == TacticalCombat.LeapingStrikeVigilanceKey)
@@ -95,31 +94,22 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
-    public void VigilantLeapRefreshesWithoutStackingAndExpiresExactlyWithExposureAfterReload()
+    public void VigilanceIsSavedAndExpiresAtTheNextTurnWithoutExposure()
     {
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
         var enemy = Combatant.CreateEnemy("e", "Ennemi", "Guard", 100, speed: 10);
         var combat = Make([(porteur, SideBattleRank.Middle)], [(enemy, SideBattleRank.Back)],
-            talents: CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap);
-        combat.ApplyLeapingStrikeExposure(porteur);
-        combat.AdvanceToNextCombatant();
-        combat.AdvanceToNextCombatant();
-        combat.ApplyLeapingStrikeExposure(porteur);
-
+            talents: CounterGuardTalents.VigilantLeap);
+        combat.MoveActiveCombatantToRank(SideBattleRank.Front);
         var reloaded = ReloadVigilantCombat(combat);
         var holder = reloaded.CounterGuardPorteur!;
         holder.EffectiveEvasion.Should().Be(10);
-        var expiresAt = holder.StatusEffects.Single(effect => effect.Key == TacticalCombat.LeapingStrikeExposureKey).ExpiresAtTick;
-        holder.StatusEffects.Should().ContainSingle(effect =>
-            effect.Key == TacticalCombat.LeapingStrikeVigilanceKey && effect.Stacks == 1 && effect.ExpiresAtTick == expiresAt);
+        holder.EffectivePhysicalDamageTakenPercent.Should().Be(0);
 
-        reloaded.AdvanceToNextCombatant();
-        holder.EffectiveEvasion.Should().Be(10);
         reloaded.AdvanceToNextCombatant();
         holder.EffectiveEvasion.Should().Be(10);
         reloaded.AdvanceToNextCombatant();
         holder.EffectiveEvasion.Should().Be(0);
-        holder.EffectivePhysicalDamageTakenPercent.Should().Be(0);
     }
 
     [Fact]
@@ -132,6 +122,7 @@ public sealed partial class SideBattleTests
         var combat = Make([(porteur, SideBattleRank.Middle), (ally, SideBattleRank.Middle)],
             [(enemy, SideBattleRank.Back)], talents: CounterGuardTalents.LeapingStrike | CounterGuardTalents.VigilantLeap);
         combat.ApplyLeapingStrikeExposure(porteur);
+        combat.MoveActiveCombatantToRank(SideBattleRank.Front);
         combat.AdvanceToNextCombatant();
         var strike = CombatantSkill.Create("test.ko-vigilant", "Frappe", "Damage", "SingleEnemy", "Damage",
             manaCost: 0, chargeCost: 0, basePower: 1_000, category: "Physical", emotionalRegister: "Neutral");

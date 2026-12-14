@@ -50,6 +50,8 @@ public sealed partial class SideBattleTests
         combat.ArmCounterGuard(porteur.Id.Value);
         combat.AdvanceToNextCombatant();
         combat.TryInterceptCounterGuardHit(enemy, ally, Skill("test.weapon", "Physical")).Should().NotBeNull();
+        combat.RankOf(porteur).Should().Be(SideBattleRank.Front);
+        combat.CompleteCounterGuardInterposition(ally).Should().NotBeNull();
         combat.RankOf(porteur).Should().Be(SideBattleRank.Middle);
         porteur.EffectiveSpeed.Should().Be(26);
         combat.CounterGuardDamageMultiplier(porteur).Should().Be(.95m);

@@ -470,7 +470,7 @@ public sealed partial class TacticalCombat : ICombatContext
             }
         }
         if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
-            && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
+            && !tick.Expired && tick.AppliedAmount > 0))
             ApplySteadfastGuard(combatant);
         if ((counterGuardExpired || secondOpeningExpired) && !combatant.IsDefeated)
             GrantCounterGuardResolve(combatant, keptOathExpired ? 10 : CounterGuardResolvePerCharge);

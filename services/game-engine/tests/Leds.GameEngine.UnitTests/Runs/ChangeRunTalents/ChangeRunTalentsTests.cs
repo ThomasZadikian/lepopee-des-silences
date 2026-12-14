@@ -47,11 +47,11 @@ public sealed class ChangeRunTalentsTests
         var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
         rupture[0].Key.Should().Be(selectedKeys[0]);
         rupture[0].Name.Should().Be("Garde ferme");
-        rupture[0].Description.Should().Contain("10 % de dégâts en moins");
+        rupture[0].Description.Should().Contain("5 % de dégâts en moins");
         rupture[1].Key.Should().Be(selectedKeys[1]);
         rupture[1].Name.Should().Be("Seconde ouverture");
         rupture[1].Description.Should().Contain("sans détourner");
-        rupture[3].Description.Should().Contain("Seconde ouverture");
+        rupture[3].Description.Should().Contain("même sans riposte");
         tree.Capstone!.Key.Should().Be("porteur.final");
         tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
     }
@@ -62,11 +62,9 @@ public sealed class ChangeRunTalentsTests
         var tree = HeroTalentTrees.For("character.player.self")!;
         string[] mixed = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
             "porteur.deni.4", "porteur.deni.5", "porteur.final"];
-        // Garde solidaire would not work without Protection arrière.
-        FluentActions.Invoking(() => tree.ValidateSelection(mixed)).Should().Throw<ConflictException>();
+        tree.ValidateSelection(mixed).Should().Equal(mixed);
         mixed[3] = "porteur.rupture.4";
-        // Garde collective requires Seconde ouverture, not another talent in the former column.
-        FluentActions.Invoking(() => tree.ValidateSelection(mixed)).Should().Throw<ConflictException>();
+        tree.ValidateSelection(mixed).Should().Equal(mixed);
         mixed[1] = "porteur.rupture.2";
         tree.ValidateSelection(mixed.Reverse().ToArray()).Should().Equal(mixed);
         HeroTalentTrees.CounterGuardFor(mixed).Should().Be(CounterGuardTalents.Designation
