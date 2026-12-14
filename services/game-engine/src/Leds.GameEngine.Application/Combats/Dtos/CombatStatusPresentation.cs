@@ -47,6 +47,7 @@ internal sealed record CombatStatusPresentation(
             MinaCombatKit.DiamondImmobile => regular with
                 { Detail = "Empêche le changement volontaire de rang. Les autres actions restent possibles.", Polarity = debuff },
             MinaCombatKit.DiamondDrift => new(Detail: "Avance ou recule d’un rang au début de son tour.", Polarity: debuff),
+            ThomasTalents.AlertDebuff => new([Percent("Dégâts directs infligés", -effect.Magnitude)], Polarity: debuff),
             ThomasTalents.Analyzed => new(
                 Modifiers: ThomasTalents.GrantsSharedWeakness(effect.Magnitude) ? [new("Dégâts directs subis des alliés", 5, "Percent")] : null,
                 Detail: "La fiche est accessible pour ce combat.", Polarity: debuff),

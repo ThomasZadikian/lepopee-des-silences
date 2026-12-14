@@ -81,6 +81,8 @@ public static class HeroTalentTrees
         "porteur.effroi.4" => 3,
         var mane when Enumerable.Range(1, 3).Any(branch => ManeTalents.Node(branch, 4) == mane) => 5,
         var mane when Enumerable.Range(1, 3).Any(branch => ManeTalents.Node(branch, 5) == mane) => 4,
+        "thomas.branch-1.4" or "thomas.branch-2.4" => 5,
+        "thomas.branch-1.5" or "thomas.branch-2.5" => 4,
         _ => originalRank
     };
 
@@ -94,7 +96,6 @@ public static class HeroTalentTrees
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
         "thomas.branch-2.2" => ["thomas.branch-2.1"],
         "thomas.branch-2.3" => ["thomas.branch-2.2"],
-        "thomas.branch-2.5" => ["thomas.branch-2.4"],
         _ => []
     };
 
@@ -139,7 +140,7 @@ public static class HeroTalentTrees
     }
 
     private static readonly HeroTalentTree Thomas = new(
-        new(ThomasTalents.Analyst, "Analyste", "Inflige de légers dégâts magiques de Mémoire (puissance 11) et révèle la fiche de la cible pour ce combat. Coût : 8 mana."),
+        new(ThomasTalents.Analyst, "Analyste", ThomasTalents.AnalystDescription + " Coût : 8 mana."),
         [
             Branch("Branche 1", "thomas.branch-1",
                 ("Point faible", "Les techniques de Thomas contre un ennemi qu’il a analysé deviennent super efficaces, sans contourner ses immunités."),
@@ -151,10 +152,16 @@ public static class HeroTalentTrees
                 ("Analyse alliée", "Analyste peut cibler un autre allié. Pendant 4 de ses tours, il subit 15 % de dégâts directs neutres ou super efficaces en moins."),
                 ("Lien mutuel", "Lie Thomas à un allié déjà analysé pour 4 tours de Thomas. Quand l’un touche directement un ennemi, l’autre frappe cette même cible si elle est en vie et qu’il peut agir. Une fois par action. Coût : 14 mana. Recharge : 3 tours."),
                 ("Attaque mutuelle", "L’attaque de soutien de l’allié devient super efficace sans contourner les immunités."),
-                ("Altération", "Change l’affinité de l’ennemi au type choisi pour 3 de ses tours. Coût : 18 mana. Recharge : 3 tours."),
-                ("Techniques neutralisées", "Un ennemi sous Altération conserve l’affinité choisie mais toutes ses techniques deviennent neutres."))
+                ("Altération", "Change l’affinité de l’ennemi au type choisi et rend ses techniques neutres pendant 3 de ses tours. Coût : 18 mana. Recharge : 3 tours."),
+                ("Appui d’analyse", "La première analyse de chaque ennemi par Analyste donne 3 points de garde à l’autre allié vivant qui a le moins de garde.")),
+            Branch("Tactique", "thomas.branch-3",
+                ("Notes de terrain", "La première analyse de chaque ennemi par Analyste rend 2 mana à Thomas."),
+                ("Premier constat", "La première analyse de chaque ennemi par Analyste donne 4 points de garde à Thomas."),
+                ("Vue d’ensemble", "Depuis le rang Milieu, Analyste inflige 15 % de dégâts supplémentaires."),
+                ("Temps d’avance", "Un coup d’Analyste qui retire des PV ou de la garde à un ennemi déjà analysé donne +15 % de vitesse à Thomas jusqu’à la fin de son prochain tour. Se rafraîchit sans se cumuler."),
+                ("Alerte tactique", ThomasTalents.AlertDescription))
         ],
-        null);
+        new(ThomasTalents.Final, "Synthèse tactique", ThomasTalents.SynthesisDescription));
 
     private static readonly HeroTalentTree Mane = new(
         new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi (puissance 16). Coût : 14 mana."),

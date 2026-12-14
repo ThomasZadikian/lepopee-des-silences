@@ -109,7 +109,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         var heroicLeapTargets = masteredLeap ? targets.Where(unit => !unit.IsDefeated).ToArray() : [];
         switch (ResolveEffectType(skill))
         {
-            case "ThomasAnalyst" or "ThomasErudition" or "ThomasLink" or "ThomasAlteration" when combat is TacticalCombat thomasBattle:
+            case "ThomasAnalyst" or "ThomasErudition" or "ThomasLink" or "ThomasAlteration" or "ThomasAlert" or "ThomasSynthesis" when combat is TacticalCombat thomasBattle:
                 ResolveThomasTechnique(thomasBattle, actor, skill, targets, logEntries, allyRedirects);
                 break;
             case "PlateauStep" when combat is TacticalCombat plateauBattle:
@@ -1006,7 +1006,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 * PlateauDamageMultiplier(battle, actor, target, skill, intendedTarget.Id != targets.First().Id)
                 * TacticalCombat.SentinelDamageMultiplier(actor, target, skill);
             var situationalMultiplier = multiplier
-                * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness))
+                * (battle is null ? 1m : ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
+                    * ThomasTalents.OutgoingMultiplier(battle, actor, target, skill))
                 * ManeTalents.DirectDamageMultiplier(actor, target)
                 * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)
                 * (target == miniatureOwner ? .75m : 1m)
@@ -1481,6 +1482,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             * PlateauDamageMultiplier(combat, actor, target, skill, secondary: false)
             * TacticalCombat.SentinelDamageMultiplier(actor, target, skill)
             * ThomasTalents.DirectMultiplier(actor, target, outcome.Effectiveness)
+            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill)
             * ManeTalents.DirectDamageMultiplier(actor, target)
             * (skill.Key == ManeTalents.Compassion ? ManeTalents.CompassionAttackMultiplier(skill) : 1m)
             * MinaCombatKit.IncomingDamageMultiplier(target) * MinaCombatKit.OutgoingDamageMultiplier(actor, skill)

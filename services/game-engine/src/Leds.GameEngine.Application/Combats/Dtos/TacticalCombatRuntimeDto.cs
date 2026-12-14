@@ -126,8 +126,8 @@ public sealed record TacticalCombatRuntimeDto(
         if (ThomasTalents.IsThomas(actor))
         {
             var points = Enumerable.Range(1, 5).Count(rank =>
-                ThomasTalents.Has(actor, 1, rank) || ThomasTalents.Has(actor, 2, rank));
-            return new(5, points);
+                ThomasTalents.Has(actor, 1, rank) || ThomasTalents.Has(actor, 2, rank) || ThomasTalents.Has(actor, 3, rank));
+            return new(5, points, points == 5 && actor.PermanentSkills.Any(skill => skill.Key == ThomasTalents.Synthesis));
         }
         var innate = actor.PermanentSkills.FirstOrDefault(skill => skill.Key is ManeTalents.Compassion or MinaCombatKit.StandProud);
         if (innate is null)

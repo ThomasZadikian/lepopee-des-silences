@@ -25,6 +25,93 @@ public sealed class ThomasTalentsTests
     private static readonly EmotionalTypeProfileProvider Types = new();
 
     [Fact]
+    public void ReanalysisDoublesPreviewAndDamageWithoutTreatingKnownSpeciesAsMarked()
+    {
+        var (run, battle, thomas, _, _, enemy) = Fight(0, hallDamageStats: true);
+        var analyst = Skill(thomas, ThomasTalents.Analyst);
+        run.LearnAnalyzedEnemy(enemy.SourceDefinitionKey);
+        int Forecast() => TacticalCombatRuntimeDto.FromDomain(battle, run: run).Allies
+            .Single(u => u.Combatant.Id == thomas.Id.Value).Combatant.Skills.Single(skill => skill.Key == analyst.Key)
+            .TargetPreviews!.Single(p => p.TargetId == enemy.Id.Value).Amount;
+        Forecast().Should().Be(15);
+        var before = enemy.CurrentVitality;
+        Resolver.Resolve(battle, thomas, analyst, [enemy]);
+        (before - enemy.CurrentVitality).Should().Be(15);
+        Forecast().Should().Be(30);
+        before = enemy.CurrentVitality;
+        Resolver.Resolve(battle, thomas, analyst, [enemy]);
+        (before - enemy.CurrentVitality).Should().Be(30);
+    }
+
+    [Fact]
+    public void EachLegalFourRankBuildCanEquipAnyOfThreeMajorTechniquesAndTheFinal()
+    {
+        var tree = Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.thomas")!;
+        var prefixes = tree.Rings.Take(4).Aggregate(new List<string[]> { Array.Empty<string>() },
+            (prefixes, rank) => prefixes.SelectMany(current => rank
+                .Where(slot => slot.Requires.All(current.Contains)).Select(slot => current.Append(slot.Talent.Key).ToArray())).ToList());
+        prefixes.Should().HaveCount(45);
+        var majors = new[] { ThomasTalents.Erudition, ThomasTalents.Alteration, ThomasTalents.Alert };
+        foreach (var prefix in prefixes)
+        {
+            ThomasTalents.Skills(prefix).Should().NotContain(skill => majors.Contains(skill.Key) || skill.Key == ThomasTalents.Synthesis);
+            foreach (var choice in tree.Rings[4])
+            {
+                var full = tree.ValidateSelection([.. prefix, choice.Talent.Key, ThomasTalents.Final]);
+                var skills = ThomasTalents.Skills(full);
+                skills.Should().ContainSingle(skill => majors.Contains(skill.Key));
+                skills.Should().Contain(skill => skill.Key == ThomasTalents.Synthesis);
+                skills.Should().HaveCountLessThanOrEqualTo(4);
+            }
+        }
+        tree.Heroic.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SynthesisOnlyDamagesEnemiesThatWereMarkedBeforeTheCast()
+    {
+        var (run, battle, thomas, _, marked, fresh) = Fight(0, mixed: [
+            ThomasTalents.Node(3, 1), ThomasTalents.Node(3, 2), ThomasTalents.Node(3, 3),
+            ThomasTalents.Node(3, 4), ThomasTalents.Node(3, 5), ThomasTalents.Final
+        ]);
+        ThomasTalents.MarkAnalyzed(battle, thomas, marked, Skill(thomas, ThomasTalents.Analyst));
+        var result = await Handler(run).Handle(new(run.Id.Value, ThomasTalents.Synthesis, null,
+            ActorId: thomas.Id.Value), default);
+        marked.CurrentVitality.Should().BeLessThan(marked.MaxVitality);
+        fresh.CurrentVitality.Should().Be(fresh.MaxVitality);
+        ThomasTalents.Effect(fresh, ThomasTalents.Analyzed).Should().NotBeNull();
+        thomas.Mana.Should().Be(76);
+        result.Combat.Allies.Single(u => u.Combatant.Id == thomas.Id.Value).Level.Should().Be(7);
+    }
+
+    [Fact]
+    public void TacticalAlertOnlyWeakensMarkedOpponentsAndNotesDoNotRepeat()
+    {
+        var (_, battle, thomas, ally, marked, fresh) = Fight(0, mixed: [
+            ThomasTalents.Node(3, 1), ThomasTalents.Node(3, 2), ThomasTalents.Node(3, 3),
+            ThomasTalents.Node(3, 4), ThomasTalents.Node(3, 5)
+        ]);
+        var analyst = Skill(thomas, ThomasTalents.Analyst);
+        Resolver.Resolve(battle, thomas, analyst, [marked]);
+        thomas.Mana.Should().Be(94);
+        thomas.Guard.Should().Be(4);
+        Resolver.Resolve(battle, thomas, analyst, [marked]);
+        thomas.Mana.Should().Be(86);
+        thomas.Guard.Should().Be(4);
+        ThomasTalents.Effect(thomas, ThomasTalents.Tempo).Should().NotBeNull();
+        Resolver.Resolve(battle, thomas, Skill(thomas, ThomasTalents.Alert), [thomas]);
+        ally.Guard.Should().Be(6);
+        thomas.Guard.Should().Be(10);
+        var strike = TacticalBasicAttack.For(marked);
+        ThomasTalents.OutgoingMultiplier(battle, marked, ally, strike).Should().Be(.90m);
+        ThomasTalents.OutgoingMultiplier(battle, fresh, ally, strike).Should().Be(1m);
+        var before = ally.CurrentVitality + ally.Guard;
+        Resolver.Resolve(battle, marked, strike, [ally]);
+        (before - ally.CurrentVitality - ally.Guard).Should().Be((int)Math.Round(TacticalBasicAttack.Power(marked) * .90m,
+            MidpointRounding.AwayFromZero));
+    }
+
+    [Fact]
     public void MixedScanAppliesSharedWeaknessWithoutEmpoweringThomasAndSurvivesReload()
     {
         var (run, battle, thomas, ally, enemy, _) = Fight(0, mixed: [

@@ -18,14 +18,15 @@ namespace Leds.GameEngine.UnitTests.Runs.ChangeRunTalents;
 public sealed class ChangeRunTalentsTests
 {
     [Fact]
-    public void ThomasHasExactlyTwoBranchesAndNoInventedCapstone()
+    public void ThomasHasThreeClassicRoutesAndOneFinalWithoutHeroics()
     {
         var tree = HeroTalentTrees.For("character.thomas");
         tree.Should().NotBeNull();
         tree!.Innate.Name.Should().Be("Analyste");
-        tree.Branches.Should().HaveCount(2);
+        tree.Branches.Should().HaveCount(3);
         tree.Branches.Should().OnlyContain(branch => branch.Talents.Count == 5);
-        tree.Capstone.Should().BeNull();
+        tree.Capstone!.Key.Should().Be(ThomasTalents.Final);
+        tree.Heroic.Should().BeNull();
     }
 
     [Fact]

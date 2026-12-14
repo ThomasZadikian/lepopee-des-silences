@@ -44,6 +44,7 @@ public sealed partial class CombatSkillEffectResolver
             BasicAttackProtectionMultiplier(combat, actor, target, skill, focused: false, sharing, bossRedirect: false)
             * combat.ButlerDamageMultiplier(actor, target)
             * ThomasTalents.DirectMultiplier(actor, target, DamageEffectiveness.Neutral)
+            * ThomasTalents.OutgoingMultiplier(combat, actor, target, skill)
             * ManeTalents.DirectDamageMultiplier(actor, target) * MinaCombatKit.IncomingDamageMultiplier(target)
             * combat.CounterGuardResolveMultiplier(actor));
         if (MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null)

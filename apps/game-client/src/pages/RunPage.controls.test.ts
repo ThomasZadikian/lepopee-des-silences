@@ -379,7 +379,7 @@ describe('RunPage session and test controls', () => {
 
   it.each([
     { name: 'Mané', definitionKey: 'character.mane', families: 3, capstone: true, reserves: 35 },
-    { name: 'Thomas', definitionKey: 'character.thomas', families: 2, capstone: false, reserves: 40 },
+    { name: 'Thomas', definitionKey: 'character.thomas', families: 3, capstone: true, reserves: 35 },
   ])('shows the common classic Atlas for $name without inventing options', async (hero) => {
     const member = {
       ...mina, displayName: hero.name, definitionKey: hero.definitionKey,
