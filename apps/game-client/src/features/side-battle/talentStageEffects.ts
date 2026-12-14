@@ -6,6 +6,7 @@ import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '
 import { gainedWatcherMark, watcherSpellImpact, type WatcherSignature } from './watcherSignatureEffects';
 import { hallEnemyImpact, type HallEnemySignature } from './hallEnemyEffects';
 import { hasRecordedEffect } from './battleImpactPresentation';
+import { butlerArrival, tacticalSupportImpact, type SupportSignature } from './supportSignatures';
 import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
 import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
 
@@ -29,6 +30,7 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
+  | { kind: 'support-signature'; anchorId: string; variant: SupportSignature; sourceId?: string }
   | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
   | { kind: 'hall-signature'; anchorId: string; variant: HallEnemySignature; sourceId?: string }
   | { kind: 'mane-signature'; anchorId: string; variant: ManeSignatureVariant }
@@ -46,6 +48,7 @@ const timing = {
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
   'watcher-signature': { lead: 0, duration: 730 },
+  'support-signature': { lead: 0, duration: 730 },
   'hall-signature': { lead: 0, duration: 730 },
   'mane-signature': { lead: 0, duration: 1010 },
   'mina-signature': { lead: 0, duration: 1000 },
@@ -72,6 +75,8 @@ export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | un
 
 export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect[] {
   const effects: ImpactEffect[] = [];
+  const arrived = butlerArrival(event);
+  if (arrived) effects.push({ kind: 'support-signature', anchorId: arrived, variant: 'arrival', sourceId: event.actorId });
   for (const cue of event.heroicCues ?? []) {
     if (Object.hasOwn(heroicGlyphs, cue.key))
       effects.push({ kind: 'heroic-accent', anchorId: cue.targetId, variant: cue.key as HeroicGlyph,
@@ -155,6 +160,13 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
         if (watcher) effects.push({ kind: 'watcher-signature', anchorId: impact.combatantId, variant: watcher,
           ...((watcher === 'ward' || watcher === 'ward-mirror' || watcher === 'sight')
             && event.actorId !== impact.combatantId ? { sourceId: event.actorId } : {}) });
+        continue;
+      }
+
+      const support = tacticalSupportImpact(event.skillKey, impact);
+      if (support !== undefined) {
+        if (support) effects.push({ kind: 'support-signature', anchorId: impact.combatantId, variant: support,
+          ...(event.actorId !== impact.combatantId ? { sourceId: event.actorId } : {}) });
         continue;
       }
 

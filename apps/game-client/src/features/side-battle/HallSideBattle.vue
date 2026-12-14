@@ -24,6 +24,7 @@ import StandProudApparition from './StandProudApparition.vue';
 import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
 import BattleSpellFootprint from './BattleSpellFootprint.vue';
 import { watcherSignatureFootprint } from './watcherSignatureEffects';
+import { supportSignatureFootprint } from './supportSignatures';
 import { hallSignatureFootprint } from './hallEnemyEffects';
 import { spellArtFootprint, spellContactFootprint, spellFootprintStyle, type SpellFootprintTone } from './spellFootprint';
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
@@ -378,7 +379,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' ? cue.sourceId : undefined;
+  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' || cue.kind === 'support-signature' ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
@@ -401,9 +402,10 @@ const impactFootprints = computed(() => {
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
-      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature', 'watcher-signature'].includes(effect.kind));
+      && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature', 'watcher-signature', 'support-signature'].includes(effect.kind));
     let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;
     if (local?.kind === 'skill-art') base = spellArtFootprint[local.variant];
+    else if (local?.kind === 'support-signature') base = supportSignatureFootprint[local.variant];
     else if (local?.kind === 'watcher-signature') base = watcherSignatureFootprint[local.variant];
     else if (local?.kind === 'hall-signature') base = hallSignatureFootprint[local.variant];
     else if (local?.kind === 'bomb') base = 'ember';

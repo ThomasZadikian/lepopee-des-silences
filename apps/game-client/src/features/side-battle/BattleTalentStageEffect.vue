@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue';
 import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
 import WatcherSignature from './WatcherSignature.vue';
+import SupportSignatureFx from './SupportSignatureFx.vue';
 import HallEnemySignature from './HallEnemySignature.vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
@@ -154,6 +155,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 
     <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader" :variant="cue.variant"
       :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <SupportSignatureFx v-else-if="cue.kind === 'support-signature'" :variant="cue.variant" :target="point"
+      :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
     <WatcherSignature v-else-if="cue.kind === 'watcher-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
