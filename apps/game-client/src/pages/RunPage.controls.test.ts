@@ -86,6 +86,11 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   });
 }
 
+async function openTeamAtlas(view: ReturnType<typeof mountRun>) {
+  await view.get('[aria-label="Carnet de la traversée"] button:first-child').trigger('click');
+  await view.get('[data-carnet-page="talents"]').trigger('click');
+}
+
 describe('RunPage session and test controls', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -290,10 +295,29 @@ describe('RunPage session and test controls', () => {
     }
   });
 
+  it.each(['return button', 'Escape'] as const)('returns directly to exploration from Talents using %s', async (exit) => {
+    const view = mountRun('Normal', { party: [mina] });
+    const mapDock = view.get('[aria-label="Carnet de la traversée"]');
+    expect(mapDock.findAll('button').map(button => button.text()))
+      .toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause']);
+    await mapDock.get('button:first-child').trigger('click');
+    await view.get('[data-carnet-page="talents"]').trigger('click');
+    const atlas = view.get('dialog[data-talent-atlas="hero"]');
+    expect(atlas.get('[aria-label="Chapitres du carnet"]').findAll('button').map(button => button.text()))
+      .toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause']);
+    const back = atlas.get('button[autofocus]');
+    expect(back.text()).toContain('Retour à la traversée');
+    if (exit === 'return button') await back.trigger('click');
+    else await atlas.trigger('keydown', { key: 'Escape' });
+    expect(view.find('dialog.palace-screen').exists()).toBe(false);
+    expect(mapDock.isVisible()).toBe(true);
+    view.unmount();
+  });
+
   it('uses one full-screen surface with distinct pages and no stale content', async () => {
     const view = mountRun('Normal');
     const dock = view.get('[aria-label="Carnet de la traversée"]');
-    expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause', '✦ Talents']);
+    expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause']);
     await dock.get('button:nth-child(3)').trigger('click');
     const screen = () => view.get('dialog[data-run-menu]');
     expect(screen().get('h2').text()).toBe('Lois & climat');
@@ -337,27 +361,23 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal', { party: [mina] });
     await view.get('[aria-label="Carnet de la traversée"] button:first-child').trigger('click');
     await view.get('[data-carnet-page="statistiques"]').trigger('click');
-    let screen = view.get('dialog[data-run-menu="statistiques"]');
+    const screen = view.get('dialog[data-run-menu="statistiques"]');
     expect(screen.get('[data-floating-menu-dock]').find('.carnet-dock').exists()).toBe(true);
     await screen.get('[data-carnet-page="talents"]').trigger('click');
     expect(view.findAll('dialog.palace-screen')).toHaveLength(1);
     const atlas = view.get('dialog[data-talent-atlas="hero"]');
-    expect(atlas.get('[data-floating-menu-dock] [data-run-atlas][aria-current="page"]').text()).toContain('Talents');
-    await atlas.trigger('keydown', { key: 'Escape' });
-    screen = view.get('dialog[data-run-menu="statistiques"]');
-    await screen.get('[data-floating-menu-dock] [data-run-atlas]').trigger('click');
-    const activeAtlas = view.get('dialog[data-talent-atlas="hero"]');
-    await activeAtlas.get('[data-floating-menu-dock] [data-run-chapter="besace"]').trigger('click');
+    expect(atlas.get('[data-carnet-page="talents"]').attributes('aria-current')).toBe('page');
+    await atlas.get('[data-floating-menu-dock] [data-run-chapter="besace"]').trigger('click');
     expect(view.findAll('dialog.palace-screen')).toHaveLength(1);
     await view.get('dialog[data-run-menu="besace"]').trigger('keydown', { key: 'Escape' });
     expect(view.find('dialog.palace-screen').exists()).toBe(false);
     view.unmount();
   });
 
-  it('shows the Équipe subpages even when the Atlas was opened directly from the map', async () => {
+  it('keeps the Équipe subpages in the Atlas and opens the equipment directly', async () => {
     const view = mountRun('Normal', { party: [mina] });
     await flushPromises();
-    await view.get('button[data-run-atlas]').trigger('click');
+    await openTeamAtlas(view);
     const atlas = view.get('dialog[data-talent-atlas="hero"]');
     const subpages = atlas.get('[aria-label="Pages du chapitre"]');
     expect(subpages.isVisible()).toBe(true);
@@ -372,7 +392,7 @@ describe('RunPage session and test controls', () => {
     expect(equipment.get('[data-carnet-page="equipement"]').attributes('aria-current')).toBe('page');
     await equipment.get('[data-carnet-page="talents"]').trigger('click');
     await view.get('[data-talent-atlas="hero"]').trigger('keydown', { key: 'Escape' });
-    expect(view.find('dialog[data-run-menu="equipement"]').exists()).toBe(true);
+    expect(view.find('dialog.palace-screen').exists()).toBe(false);
     view.unmount();
   });
 
@@ -386,9 +406,9 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
-  it('opens the dedicated Atlas directly and lets the player show and hide talent details', async () => {
+  it('opens the dedicated Atlas from Équipe and lets the player show and hide talent details', async () => {
     const view = mountRun('Normal', { party: [mina] });
-    await view.get('button[data-run-atlas]').trigger('click');
+    await openTeamAtlas(view);
     const atlas = view.get('[data-talent-atlas="hero"]');
     expect(view.find('.carnet-spread').exists()).toBe(false);
     expect(atlas.find('.rings-detail').exists()).toBe(false);
@@ -401,20 +421,19 @@ describe('RunPage session and test controls', () => {
     expect(atlas.find('.rings-detail').exists()).toBe(false);
     await atlas.trigger('keydown', { key: 'Escape' });
     expect(view.find('[data-talent-atlas]').exists()).toBe(false);
-    expect(view.find('button[data-run-atlas]').exists()).toBe(true);
+    expect(view.get('[aria-label="Carnet de la traversée"]').isVisible()).toBe(true);
     view.unmount();
   });
 
   it('keeps unsaved choices per hero when the Atlas closes, without applying them', async () => {
     const view = mountRun('Normal', { party: [thomas, mina] });
-    const trigger = view.get('[data-run-atlas]');
-    await trigger.trigger('click');
+    await openTeamAtlas(view);
     await view.get('[data-talent-star="world.1"]').trigger('click');
     await view.get('[data-talent-equip]').trigger('click');
     await view.get('[data-talent-member="hero-thomas"]').trigger('click');
     await view.get('[data-talent-atlas]').trigger('keydown', { key: 'Escape' });
     expect(useRunStore().currentRun?.party?.members.find(unit => unit.id === mina.id)?.talentKeys).toEqual([]);
-    await trigger.trigger('click');
+    await openTeamAtlas(view);
     await view.get('[data-talent-member="hero-mina"]').trigger('click');
     expect(view.get('[data-talent-star="world.1"]').attributes('data-state')).toBe('draft');
     view.unmount();
@@ -579,7 +598,7 @@ describe('RunPage session and test controls', () => {
     expect(view.get('.battle-controls ' + session).exists()).toBe(true);
     expect(view.get('.battle-controls ' + developer).attributes('aria-haspopup')).toBe('dialog');
     expect(view.findAll(session)).toHaveLength(1);
-    expect(view.find('button[data-run-atlas]').exists()).toBe(false);
+    expect(view.find('[data-carnet-page="talents"]').exists()).toBe(false);
     view.unmount();
   });
 

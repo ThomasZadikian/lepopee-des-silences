@@ -208,31 +208,12 @@ const pageLabels: Record<CarnetPage, string> = {
 const bookChapter = ref<Chapter | null>(null);
 const atlasOpen = ref(false);
 const atlasDrafts = ref<Record<string, string[]>>({});
-let atlasReturnFocus: HTMLElement | null = null;
 const bookPage = ref<CarnetPage>('party');
 const selectedChapter = computed(() => bookChapter.value && chapters[bookChapter.value]);
 const dockChapter = computed(() => atlasOpen.value ? 'party' : bookChapter.value);
 const dockPages = computed<readonly CarnetPage[]>(() => dockChapter.value ? chapters[dockChapter.value].pages : []);
 const dockPage = computed(() => atlasOpen.value ? 'talents' : bookPage.value);
 const hasDockSubpages = computed(() => dockPages.value.length > 1);
-function openAtlas(event: MouseEvent) {
-  if (atlasOpen.value) return;
-  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  trigger?.focus({ preventScroll: true });
-  atlasReturnFocus = selectedChapter.value ? trigger : null;
-  atlasOpen.value = true;
-}
-async function returnFromMenu() {
-  if (!atlasOpen.value || !selectedChapter.value) {
-    closeBook();
-    return;
-  }
-  atlasOpen.value = false;
-  const trigger = atlasReturnFocus;
-  atlasReturnFocus = null;
-  await nextTick();
-  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-}
 watch([isMapPhase, () => runStore.currentRun?.id], ([onMap, runId], [, previousRun]) => {
   if (!onMap || runId !== previousRun) closeBook();
   if (runId !== previousRun) atlasDrafts.value = {};
@@ -248,17 +229,16 @@ function openChapter(chapter: Chapter, event?: MouseEvent) {
   bookChapter.value = chapter;
   bookPage.value = chapter === 'journal' && !journalEnabled.value ? 'aide' : chapters[chapter].pages[0];
   atlasOpen.value = false;
-  atlasReturnFocus = null;
 }
-function openDockPage(page: CarnetPage, event: MouseEvent) {
+function openDockPage(page: CarnetPage) {
   if (page === 'talents') {
-    openAtlas(event);
+    atlasOpen.value = true;
     return;
   }
   if (atlasOpen.value) openChapter('party');
   bookPage.value = page;
 }
-function closeBook() { atlasOpen.value = false; bookChapter.value = null; atlasReturnFocus = null; }
+function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
@@ -498,8 +478,6 @@ watch(() => route.params.runId, async () => {
           <nav v-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
             <button v-for="(chapter, key) in chapters" :key="key" type="button" aria-haspopup="dialog"
               @click="openChapter(key, $event)">{{ chapter.label }}</button>
-            <button type="button" class="carnet-dock__atlas" data-run-atlas aria-haspopup="dialog"
-              :aria-expanded="atlasOpen" @click="openAtlas"><span aria-hidden="true">✦</span> Talents</button>
           </nav>
 
           <Teleport to="body">
@@ -507,8 +485,7 @@ watch(() => route.params.runId, async () => {
               :mode="atlasOpen ? 'hero' : 'menu'" :screen-key="atlasOpen ? undefined : bookPage"
               :title="atlasOpen ? 'L’Atlas des Veilles' : pageLabels[bookPage]"
               :subtitle="atlasOpen ? 'Infinite Way · Talents de l’équipe' : `Infinite Way · ${selectedChapter?.title} · Salle ${runStore.currentRun.currentRoomNumber}`"
-              :close-label="atlasOpen && selectedChapter ? 'Retour au Carnet' : 'Retour à la traversée'"
-              :motion="graphMotion" :stacked-dock="hasDockSubpages" @close="returnFromMenu">
+              :motion="graphMotion" :stacked-dock="hasDockSubpages" @close="closeBook">
               <template #dock>
                 <nav v-if="hasDockSubpages"
                   class="carnet-tabs run-menu-subdock" aria-label="Pages du chapitre">
@@ -517,15 +494,13 @@ watch(() => route.params.runId, async () => {
                     :aria-current="dockPage === page ? 'page' : undefined"
                     :disabled="page === 'journal' && !journalEnabled"
                     :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
-                    @click="openDockPage(page, $event)">{{ pageLabels[page] }}</button>
+                    @click="openDockPage(page)">{{ pageLabels[page] }}</button>
                 </nav>
                 <nav class="carnet-dock run-menu-dock" aria-label="Chapitres du carnet">
                   <button v-for="(chapter, key) in chapters" :key="key" type="button" :data-run-chapter="key"
                     :aria-current="dockChapter === key ? 'page' : undefined" @click="openChapter(key)">
                     {{ chapter.label }}
                   </button>
-                  <button type="button" class="carnet-dock__atlas" data-run-atlas :aria-current="atlasOpen ? 'page' : undefined"
-                    @click="openAtlas"><span aria-hidden="true">✦</span> Talents</button>
                 </nav>
               </template>
 
@@ -837,15 +812,12 @@ watch(() => route.params.runId, async () => {
   margin-top: var(--space-4);
 }
 
-.carnet-dock .carnet-dock__atlas { color: #ffebbc; border-color: #b6955a; background: #253e37; }
-.carnet-dock__atlas span { margin-right: .18rem; color: #edcc8f; }
 .run-menu-dock { position: static; transform: none; box-shadow: 0 .45rem 1.35rem #080c12b3; }
 .run-menu-subdock { margin: 0; align-items: center; justify-content: center; box-shadow: 0 .35rem 1.15rem #080c12a0; }
 .run-menu-subdock button { padding: .36rem .63rem; }
-.run-menu-dock [aria-current=page], .run-menu-dock .carnet-dock__atlas[aria-current=page] {
+.run-menu-dock [aria-current=page] {
   background: #e8cc94; border-color: #fae3b2; color: #242a1d;
 }
-.run-menu-dock .carnet-dock__atlas[aria-current=page] span { color: #62451c; }
 .run-menu-page {
   flex: 1; min-width: 0; padding: clamp(.85rem, 2vw, 1.65rem);
   border: 1px solid var(--carnet-edge); border-radius: .65rem;
