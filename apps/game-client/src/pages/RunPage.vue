@@ -16,8 +16,6 @@ import EventOutcomePanel from '../features/events/components/EventOutcomePanel.v
 import MerchantPanel from '../features/events/components/MerchantPanel.vue';
 import NpcDialoguePanel from '../features/events/components/NpcDialoguePanel.vue';
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
-import CarnetDialog from '../shared/components/CarnetDialog.vue';
-import CarnetSpread from '../shared/components/CarnetSpread.vue';
 import TeamHubPage from './TeamHubPage.vue';
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
@@ -33,7 +31,7 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
-import TalentAtlasScreen from '../shared/components/TalentAtlasScreen.vue';
+import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { getTraversalAvailability } from '../features/runs/api/traversalAvailability';
@@ -474,29 +472,30 @@ watch(() => route.params.runId, async () => {
           </nav>
 
           <Teleport to="body">
-            <CarnetDialog v-if="selectedChapter" label="Carnet du Pèlerin"
-              :class="{ 'carnet-dialog--vestiaire': bookChapter === 'party' }" @close="closeBook">
-              <nav class="carnet-tabs" aria-label="Chapitres du carnet">
-                <button v-for="(chapter, key) in chapters" :key="key" type="button"
-                  :aria-current="bookChapter === key ? 'page' : undefined" @click="openChapter(key)">
-                  {{ chapter.label }}
-                </button>
-              </nav>
-              <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" :title="selectedChapter.title" :page-key="bookPage"
-                description="La traversée reste ouverte derrière le carnet.">
-                <template #index>
-                  <nav aria-label="Pages du chapitre">
-                    <button v-for="page in selectedChapter.pages" :key="page" type="button"
-                      :data-carnet-page="page"
-                      :aria-current="bookPage === page ? 'page' : undefined"
-                      :aria-haspopup="page === 'talents' ? 'dialog' : undefined"
-                      :disabled="page === 'journal' && !journalEnabled"
-                      :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
-                      @click="page === 'talents' ? openAtlas($event) : bookPage = page">{{ pageLabels[page] }}</button>
-                  </nav>
-                </template>
-                <p class="carnet-folio">{{ selectedChapter.title }} · Salle {{ runStore.currentRun.currentRoomNumber }}</p>
-                <h2 class="carnet-heading">{{ pageLabels[bookPage] }}</h2>
+            <PalaceMenuScreen v-if="selectedChapter && isMapPhase" mode="menu" :screen-key="bookPage"
+              :title="pageLabels[bookPage]" :subtitle="`Infinite Way · ${selectedChapter.title} · Salle ${runStore.currentRun.currentRoomNumber}`"
+              :motion="graphMotion" @close="closeBook">
+              <template #navigation>
+                <nav class="carnet-tabs run-menu-tabs" aria-label="Chapitres du carnet">
+                  <button v-for="(chapter, key) in chapters" :key="key" type="button"
+                    :aria-current="bookChapter === key ? 'page' : undefined" @click="openChapter(key)">
+                    {{ chapter.label }}
+                  </button>
+                  <button type="button" aria-haspopup="dialog" :aria-expanded="atlasOpen" @click="openAtlas">✦ Talents</button>
+                </nav>
+                <nav v-if="selectedChapter.pages.length > 1" class="carnet-tabs run-menu-tabs run-menu-tabs--secondary"
+                  aria-label="Pages du chapitre">
+                  <button v-for="page in selectedChapter.pages" :key="page" type="button"
+                    :data-carnet-page="page"
+                    :aria-current="bookPage === page ? 'page' : undefined"
+                    :aria-haspopup="page === 'talents' ? 'dialog' : undefined"
+                    :disabled="page === 'journal' && !journalEnabled"
+                    :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
+                    @click="page === 'talents' ? openAtlas($event) : bookPage = page">{{ pageLabels[page] }}</button>
+                </nav>
+              </template>
+
+              <section class="run-menu-page carnet-paper" :class="{ 'run-menu-page--compact': bookPage === 'pause' || bookPage === 'options' || bookPage === 'aide' }">
                 <PartyDrawer v-if="bookPage === 'party'" embedded
                   :allies="runStore.currentRun.party?.members ?? null"
                   :modifiers="runStore.currentRun.activeModifiers ?? null"
@@ -540,13 +539,13 @@ watch(() => route.params.runId, async () => {
                   <p v-if="!isSafePoint">La sauvegarde est disponible une fois revenu à un point sûr.</p>
                   <p v-if="runStore.runActionError" role="alert">{{ runStore.runActionError }}</p>
                 </template>
-              </CarnetSpread>
-            </CarnetDialog>
-            <TalentAtlasScreen v-if="atlasOpen && isMapPhase" mode="hero" title="L’Atlas des Veilles"
+              </section>
+            </PalaceMenuScreen>
+            <PalaceMenuScreen v-if="atlasOpen && isMapPhase" mode="hero" title="L’Atlas des Veilles" :motion="graphMotion"
               subtitle="Infinite Way · Talents de l’équipe" :close-label="bookChapter ? 'Retour au Carnet' : 'Retour à la traversée'"
               @close="atlasOpen = false">
               <RunPartyTalents v-model:drafts="atlasDrafts" :motion="graphMotion" />
-            </TalentAtlasScreen>
+            </PalaceMenuScreen>
           </Teleport>
         </div>
 
@@ -810,4 +809,12 @@ watch(() => route.params.runId, async () => {
 
 .carnet-dock .carnet-dock__atlas { color: #ffebbc; border-color: #b6955a; background: #253e37; }
 .carnet-dock__atlas span { margin-right: .18rem; color: #edcc8f; }
+.run-menu-tabs { margin: 0; background: #152723; border-color: #b7966075; }
+.run-menu-tabs--secondary { background: transparent; border: 0; padding: 0; }
+.run-menu-tabs--secondary button { padding: .4rem .65rem; }
+.run-menu-page {
+  flex: 1; min-width: 0; padding: clamp(.85rem, 2vw, 1.65rem);
+  border: 1px solid var(--carnet-edge); border-radius: .65rem;
+}
+.run-menu-page--compact { flex: 0 0 auto; width: min(100%, 58rem); align-self: start; }
 </style>

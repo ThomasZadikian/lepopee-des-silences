@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import TalentAtlasFloat from '../../shared/components/TalentAtlasFloat.vue';
 import { oppositeTalentAtlasEdge } from '../../shared/components/talentAtlasDock';
-import TalentAtlasScreen from '../../shared/components/TalentAtlasScreen.vue';
+import PalaceMenuScreen from '../../shared/components/PalaceMenuScreen.vue';
 import TalentAtlasSky from '../../shared/components/TalentAtlasSky.vue';
 import type { EnemyTalentTreeDto } from '../combat/types/combatContracts';
 
@@ -84,8 +84,8 @@ function pointLabel(kind: string, rank: number) {
 </script>
 
 <template>
-  <TalentAtlasScreen mode="enemy" :title="name" subtitle="Atlas des Veilles · Dossier de combat"
-    close-label="Retour au dossier" @close="emit('close')">
+  <PalaceMenuScreen mode="enemy" :title="name" subtitle="Atlas des Veilles · Dossier de combat"
+    :motion="motion ?? true" close-label="Retour au dossier" @close="emit('close')">
     <div class="rings-toolbar">
       <button ref="indexToggle" class="rings-index-toggle" type="button" :aria-expanded="indexOpen"
         @click="indexOpen = !indexOpen; if (indexOpen && detailSide === 'left') selected = null">Talents actifs</button>
@@ -147,7 +147,7 @@ function pointLabel(kind: string, rank: number) {
       <span>Consultation · seuls les talents actifs sont détaillés.</span>
       <span><kbd>Échap</kbd> Retour au dossier</span>
     </footer>
-  </TalentAtlasScreen>
+  </PalaceMenuScreen>
 </template>
 
 <style scoped>

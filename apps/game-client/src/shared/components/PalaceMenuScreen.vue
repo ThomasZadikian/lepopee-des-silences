@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, useId } from 'vue';
+import { onMounted, onBeforeUnmount, ref, useId, watch } from 'vue';
 
-withDefaults(defineProps<{
-  mode: 'hero' | 'enemy';
+const props = withDefaults(defineProps<{
+  mode: 'hero' | 'enemy' | 'menu';
+  screenKey?: string;
+  motion?: boolean;
   title: string;
   subtitle: string;
   closeLabel?: string;
@@ -12,6 +14,9 @@ const id = useId();
 const dialog = ref<HTMLDialogElement>();
 const back = ref<HTMLButtonElement>();
 let opener: HTMLElement | null = null;
+watch(() => props.screenKey, () => {
+  if (dialog.value) dialog.value.scrollTop = 0;
+}, { flush: 'post' });
 
 onMounted(() => {
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -33,7 +38,9 @@ function handleKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <dialog ref="dialog" class="talent-atlas-screen" :data-talent-atlas="mode" :aria-labelledby="id" closedby="closerequest"
+  <dialog ref="dialog" class="palace-screen"
+    :data-talent-atlas="mode === 'menu' ? undefined : mode" :data-run-menu="mode === 'menu' ? screenKey : undefined"
+    :aria-labelledby="id" closedby="closerequest"
     @pointerdown.stop @click.stop @keydown.stop="handleKey" @cancel.prevent.stop="emit('close')">
     <div class="atlas-frame">
       <header class="atlas-masthead">
@@ -45,20 +52,23 @@ function handleKey(event: KeyboardEvent) {
           <span aria-hidden="true">←</span> {{ closeLabel }}
         </button>
       </header>
+      <slot name="navigation" />
       <div class="atlas-page"><slot /></div>
     </div>
+    <div v-if="motion" :key="screenKey ?? mode" class="palace-screen__reveal"
+      :data-menu-reveal="screenKey ?? mode" aria-hidden="true" />
   </dialog>
 </template>
 
 <style scoped>
-.talent-atlas-screen {
+.palace-screen {
   position: fixed; inset: 0; box-sizing: border-box;
   width: 100%; max-width: none; height: 100dvh; max-height: none;
   margin: 0; padding: 0; border: 0; overflow: auto; overscroll-behavior: contain;
   color: #f5ecd9; color-scheme: dark; background: #0c151c;
   background-image: linear-gradient(120deg, #253833, transparent 56%), radial-gradient(ellipse at 91% 110%, #2f2538, transparent 65%);
 }
-.talent-atlas-screen::backdrop { background: #070d15; }
+.palace-screen::backdrop { background: #070d15; }
 .atlas-frame { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; gap: .55rem; padding: .75rem clamp(.75rem, 1.4vw, 1.5rem); margin: auto; }
 .atlas-masthead { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid #d5bd7f50; padding: 0 0 .55rem; }
 .atlas-masthead p { margin: 0 0 .28rem; color: #e6c78c; font: 700 .68rem/1.3 system-ui; letter-spacing: .16em; text-transform: uppercase; }
@@ -67,6 +77,17 @@ function handleKey(event: KeyboardEvent) {
 .atlas-back:hover { background: #324840; }
 .atlas-back:focus-visible { outline: 2px solid #fff0ba; outline-offset: 3px; }
 .atlas-page { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.palace-screen__reveal {
+  position: fixed; inset: 0; z-index: 20; pointer-events: none; visibility: hidden;
+  background: linear-gradient(110deg, #0d1b20 12%, #21413c 82%, #a47846);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .palace-screen__reveal { animation: palace-menu-reveal 220ms cubic-bezier(.22,.7,.25,1) both; }
+}
+@keyframes palace-menu-reveal {
+  from { opacity: .8; transform: translateX(-6%); visibility: visible; }
+  to { opacity: 0; transform: translateX(8%); visibility: hidden; }
+}
 @media (max-height: 780px) {
   .atlas-frame { padding-block: .8rem; }
   .atlas-masthead { padding-bottom: .55rem; }

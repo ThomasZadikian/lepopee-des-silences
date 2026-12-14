@@ -290,23 +290,46 @@ describe('RunPage session and test controls', () => {
     }
   });
 
-  it('uses one labelled carnet for the former drawers', async () => {
+  it('uses one full-screen surface with distinct pages and no stale content', async () => {
     const view = mountRun('Normal');
     const dock = view.get('[aria-label="Carnet de la traversée"]');
     expect(dock.findAll('button').map(button => button.text())).toEqual(['Équipe', 'Besace', 'Lois', 'Journal', 'Pause', '✦ Talents']);
     await dock.get('button:nth-child(3)').trigger('click');
-    expect(view.get('dialog').attributes('aria-label')).toBe('Carnet du Pèlerin');
-    expect(view.get('.carnet-spread h2').text()).toBe('Lois & climat');
+    const screen = () => view.get('dialog[data-run-menu]');
+    expect(screen().get('h2').text()).toBe('Lois & climat');
+    const reveal = screen().get('[data-menu-reveal="laws"]').element;
     const tabs = view.get('[aria-label="Chapitres du carnet"]');
     await tabs.get('button:nth-child(4)').trigger('click');
-    expect(view.get('.carnet-spread h2').text()).toBe('Aide & références');
+    expect(screen().get('h2').text()).toBe('Aide & références');
+    expect(screen().get('[data-menu-reveal="aide"]').element).not.toBe(reveal);
+    expect(screen().attributes('data-run-menu')).toBe('aide');
     expect(view.get('[aria-label="Références"]').text()).not.toContain('Réputation');
     expect(view.get('[aria-label="Pages du chapitre"] button:first-child').attributes('disabled')).toBeDefined();
     await tabs.get('button:nth-child(5)').trigger('click');
-    expect(view.get('.carnet-spread h2').text()).toBe('Pause');
-    await view.get('.carnet-close').trigger('click');
+    expect(screen().get('h2').text()).toBe('Pause');
+    await screen().get('button[autofocus]').trigger('click');
     expect(view.find('dialog').exists()).toBe(false);
     expect(view.get('.map-controls').exists()).toBe(true);
+    view.unmount();
+  });
+
+  it('changes team and pause subpages full-screen and suppresses transitions when animations are off', async () => {
+    const view = mountRun('Normal');
+    const dock = view.get('.carnet-dock');
+    await dock.get('button:first-child').trigger('click');
+    const screen = () => view.get('dialog[data-run-menu]');
+    for (const [page, label] of [['statistiques', 'Statistiques'], ['equipement', 'Équipement']]) {
+      await screen().get(`[data-carnet-page="${page}"]`).trigger('click');
+      expect(screen().attributes('data-run-menu')).toBe(page);
+      expect(screen().get('h2').text()).toBe(label);
+      expect(screen().find(`[data-menu-reveal="${page}"]`).exists()).toBe(true);
+    }
+    await screen().trigger('keydown', { key: 'Escape' });
+    await view.get('[data-test="disable-motion"]').trigger('click');
+    await dock.get('button:nth-child(5)').trigger('click');
+    await view.get('[data-carnet-page="options"]').trigger('click');
+    expect(view.get('dialog[data-run-menu="options"] h2').text()).toBe('Options');
+    expect(view.find('[data-menu-reveal]').exists()).toBe(false);
     view.unmount();
   });
 
@@ -366,7 +389,7 @@ describe('RunPage session and test controls', () => {
     const equip = () => view.get('[data-talent-equip]').trigger('click');
     await view.get('.carnet-dock button:first-child').trigger('click');
     await view.get('[data-carnet-page="talents"]').trigger('click');
-    expect(view.get('.carnet-heading').text()).toBe('État de l’équipe');
+    expect(view.get('[data-run-menu="party"] h2').text()).toBe('État de l’équipe');
     expect(view.get('[data-talent-atlas="hero"]').text()).toContain('L’Atlas des Veilles');
     await view.get('[data-talent-innate]').trigger('click');
     expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Rémanence');
@@ -477,7 +500,7 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal', { party: [mina], realTeleport: true });
     const update = vi.spyOn(runApi, 'updatePartyTalents').mockRejectedValue(new Error('Modification refusée.'));
     await view.get('.carnet-dock button:first-child').trigger('click');
-    const carnet = new DOMWrapper(document.querySelector('dialog.carnet-dialog')!);
+    const carnet = new DOMWrapper(document.querySelector('dialog[data-run-menu]')!);
     await carnet.get('[data-carnet-page="talents"]').trigger('click');
     const dialog = new DOMWrapper(document.querySelector('[data-talent-atlas="hero"]')!);
     await dialog.get('[data-talent-star="world.1"]').trigger('click');

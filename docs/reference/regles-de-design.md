@@ -41,13 +41,13 @@ Source : [SFD combat](../sfd/030-combat.md), [menu et scène de profil](../../ap
 
 Le design retenu est le **Carnet & Vestiaire** : reliure verte mate, fil doré, papier chaud, titres serif, texte courant sobre. Le papier sert à lire et à décider, la reliure à se repérer. Pas de barre noire pleine largeur ni une collection de raccourcis à déchiffrer. Dans la carte : **Équipe**, **Besace**, **Lois**, **Journal**, **Pause**. Le bouton **Session** reste indépendant ; **DevTools** est proposé dans la traversée d’essai et la traversée normale pour les comptes habilités, uniquement avec les outils de développement activés.
 
-- Conserve le seuil et **Reprendre** comme accès rapide. Ouvre une rubrique en un clic et reste sur un seul Carnet quand on change de chapitre. Ne fais pas jouer l’animation d’un livre pour accéder à un réglage.
+- Conserve le seuil et **Reprendre** comme accès rapide. Ouvre une rubrique en un clic et garde une seule surface active quand on change de chapitre. Présente chaque rubrique de traversée en plein écran, avec un voile d’entrée de 220 ms non bloquant. Il disparaît si les animations sont coupées ou si le navigateur demande de réduire les mouvements.
 - Un détail d’objet ou un comparatif doit montrer l’objet actuel, le candidat, les variations et l’action sur le même écran. Les dégâts et chiffres des maquettes sont illustratifs, pas une source de statistiques.
 - La mise en page de combat est une déclinaison compacte, pas un grand menu modal recouvrant la scène. Les cibles indisponibles restent identifiables, avec libellé et mise en forme.
 - Garde les boutons nommés, le focus visible et le retour clavier. Ne mise ni sur la couleur seule, ni sur un fond WebGL, ni sur un survol sans équivalent clavier. Les actions irréversibles restent confirmées.
 - Ne fabrique pas un accès fictif pour correspondre à un écran de maquette. L’animation est un réglage existant ; d’autres réglages indépendants ne sont pas déclarés livrés.
 
-Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [double page et dialogue](../../apps/game-client/src/shared/components/CarnetSpread.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
+Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css), [écran de menu partagé](../../apps/game-client/src/shared/components/PalaceMenuScreen.vue), [RunPage](../../apps/game-client/src/pages/RunPage.vue), [SFD interface](../sfd/050-interface.md).
 
 ### L’Atlas des Veilles
 
