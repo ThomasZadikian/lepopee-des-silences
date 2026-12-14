@@ -50,11 +50,11 @@ const mina = {
   id: 'hero-mina', definitionKey: 'mina', displayName: 'Mina', isActive: true, isDefeated: false,
   guard: 0, mana: 100, charge: 0, maxVitality: 100, currentVitality: 100, skills: [], talentKeys: [],
   talentTree: {
-    innate: { key: 'stand', name: 'Stand Proud', description: 'Invoque un compagnon pour frapper une cible.' },
+    innate: { key: 'stand', name: 'Rémanence', description: 'Invoque un compagnon pour frapper une cible.' },
     rings: Array.from({ length: 5 }, (_, i) => testBranches.map(branch => ({
       family: branch.name, talent: branch.talents[i]!, requires: i === 4 && branch.name === 'diamond' ? ['diamond.4'] : [],
     }))),
-    capstone: { key: 'gold', name: 'Gold expérience', description: 'Applique un effet persistant.' },
+    capstone: { key: 'gold', name: 'Sillage d’or', description: 'Applique un effet persistant.' },
   } satisfies RunTalentTreeDto,
 } satisfies RunPartyMemberDto;
 const thomas = { ...mina, id: 'hero-thomas', displayName: 'Thomas', talentTree: null } satisfies RunPartyMemberDto;
@@ -333,15 +333,14 @@ describe('RunPage session and test controls', () => {
     await view.get('.carnet-dock button:first-child').trigger('click');
     await view.get('[data-carnet-page="talents"]').trigger('click');
     expect(view.get('.carnet-heading').text()).toBe('Talents');
-    expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Stand Proud');
+    expect(view.get('[data-talent-innate]').attributes('aria-label')).toContain('Rémanence');
     expect(view.text()).toContain('Invoque un compagnon pour frapper une cible.');
     expect(view.get('.carnet-spread').text()).toContain('L’Atlas des Veilles');
     expect(view.findAll('[data-talent-column]')).toHaveLength(10);
     expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
     expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
-    await view.findAll('[data-talent-empty-slot]').at(-1)!.trigger('click');
-    expect(view.text()).toContain('Voie V · Rang 10');
-    expect(view.find('[data-talent-equip]').exists()).toBe(false);
+    expect(view.findAll('button[data-talent-empty-slot]')).toHaveLength(0);
+    expect(view.findAll('[data-talent-empty-slot][data-major]')).toHaveLength(7);
     await inspect('gold');
     expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
     for (const key of ['world.1', 'diamond.2', 'queen.3', 'world.4']) {
@@ -375,6 +374,28 @@ describe('RunPage session and test controls', () => {
     await flushPromises();
     expect(update).toHaveBeenLastCalledWith('run-1', 'hero-mina', []);
     update.mockRestore();
+    view.unmount();
+  });
+
+  it.each([
+    { name: 'Mané', definitionKey: 'character.mane', families: 3, capstone: true, reserves: 35 },
+    { name: 'Thomas', definitionKey: 'character.thomas', families: 2, capstone: false, reserves: 40 },
+  ])('shows the common classic Atlas for $name without inventing options', async (hero) => {
+    const member = {
+      ...mina, displayName: hero.name, definitionKey: hero.definitionKey,
+      talentTree: {
+        ...mina.talentTree,
+        rings: mina.talentTree.rings.map(ring => ring.slice(0, hero.families)),
+        capstone: hero.capstone ? mina.talentTree.capstone : null,
+      },
+    };
+    const view = mountRun('Normal', { party: [member] });
+    await view.get('.carnet-dock button:first-child').trigger('click');
+    await view.get('[data-carnet-page="talents"]').trigger('click');
+    expect(view.findAll('[data-talent-column]')).toHaveLength(10);
+    expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
+    expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(hero.reserves);
+    expect(view.findAll('.atlas-final')).toHaveLength(hero.capstone ? 1 : 0);
     view.unmount();
   });
 

@@ -9,7 +9,7 @@ type Entry = DamageMeterDto['entries'][number];
 function entry(overrides: Partial<Entry>): Entry {
   return {
     sourceId: 'mina', sourceName: 'Mina', side: 'Player', skillKey: 'skill.mina.stand-proud',
-    skillName: 'Stand Proud', normal: 0, critical: 0, periodic: 0, guard: 0, hits: 0, criticalHits: 0,
+    skillName: 'Rémanence', normal: 0, critical: 0, periodic: 0, guard: 0, hits: 0, criticalHits: 0,
     periodicHits: 0, misses: 0, dodges: 0, immunities: 0, ...overrides,
   };
 }

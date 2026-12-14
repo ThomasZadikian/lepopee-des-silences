@@ -60,7 +60,7 @@ internal sealed record CombatStatusPresentation(
                     + (effect.Key == ThomasTalents.AlteredNeutral ? " Techniques de type neutre." : ""), Polarity: debuff),
             MinaCombatKit.WorldStop when effect.Kind == StatusEffectKind.Stun =>
                 new(Detail: "Passe son prochain tour.", Polarity: debuff),
-            MinaCombatKit.WorldStop => new(Detail: "Stand Proud peut cibler tous les rangs.", Polarity: buff),
+            MinaCombatKit.WorldStop => new(Detail: "Rémanence peut cibler tous les rangs.", Polarity: buff),
             MinaCombatKit.GoldGuard => new([Percent("Dégâts renvoyés", 10)],
                 "Annule la prochaine attaque directe ou la part de Mina dans la prochaine attaque de zone.", buff),
             MinaCombatKit.MiniatureMark => new([Percent("Dégâts infligés à Mina", -25)],

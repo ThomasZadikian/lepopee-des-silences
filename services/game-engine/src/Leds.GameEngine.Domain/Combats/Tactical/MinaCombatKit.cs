@@ -11,6 +11,15 @@ public static class MinaCombatKit
     public const string Restoration = "skill.mina.restoration";
     public const string GoldExperience = "skill.mina.gold-experience";
 
+    public const string EchoName = "Rémanence";
+    public const string SentinelEchoName = "Écho sentinelle";
+    public const string LostBeatName = "Temps dérobé";
+    public const string RecompositionName = "Recomposition";
+    public const string GoldTrailName = "Sillage d’or";
+    public const string BuriedEchoesFamily = "Échos enfouis";
+    public const string OffbeatFamily = "Contretemps";
+    public const string BindingFamily = "Raccommodage";
+
     public const string PrimaryBomb = "mina.bomb";
     public const string SpreadBombPrefix = "mina.bomb.spread.";
     public const string MiniatureMark = "mina.miniature";
@@ -46,7 +55,7 @@ public static class MinaCombatKit
         {
             Miniature => "Marque un ennemi jusqu’à la fin du combat. La prochaine fois qu’il attaque Mina, la miniature explose avant l’attaque et lui inflige la valeur de l’Attaque de Mina. Mina subit 25 % de dégâts en moins sur cette attaque."
                 + (skill.Tags.Contains("mina.killer-queen.5") ? " Après l’explosion, la cible subit tous les 3 tours 25 % des dégâts de l’explosion, jusqu’à la fin du combat." : ""),
-            TheWorld => "Fait passer le prochain tour de chaque ennemi. Stand Proud ignore les rangs jusqu’à la fin du prochain tour de Mina."
+            TheWorld => "Fait passer le prochain tour de chaque ennemi. Rémanence ignore les rangs jusqu’à la fin du prochain tour de Mina."
                 + (skill.Tags.Contains("mina.the-world.5") ? " Chaque coup infligé à un ennemi dont le temps est figé ajoute 5 % de dégâts subis pendant 2 tours." : ""),
             Restoration => "Inflige des dégâts magiques à un ennemi. Pendant 3 tours, la cible ne peut pas changer de rang volontairement et subit 15 % de dégâts en plus."
                 + (skill.Tags.Contains("mina.crazy-diamond.5") ? " Déplace la cible au rang avant à l’impact." : ""),
@@ -73,24 +82,24 @@ public static class MinaCombatKit
         var diamondHeal = talentKeys.Contains("mina.crazy-diamond.2");
         List<CombatantSkill> result =
         [
-            CombatantSkill.Create(StandProud, "Stand Proud", "Damage", diamondHeal ? "AllyOrEnemy" : "SingleEnemy",
+            CombatantSkill.Create(StandProud, EchoName, "Damage", diamondHeal ? "AllyOrEnemy" : "SingleEnemy",
                 "Damage", 12, 0, 18, tags: [world ? "melee" : "ranged", .. talentKeys],
                 category: "Magic", tacticalRange: world ? 1 : 3, emotionalRegister: "Folie"),
         ];
         if (selected.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
         {
             if (talentKeys.Contains("mina.killer-queen.4"))
-                result.Add(CombatantSkill.Create(Miniature, "Stand Proud miniature", "Debuff", "SingleEnemy",
+                result.Add(CombatantSkill.Create(Miniature, SentinelEchoName, "Debuff", "SingleEnemy",
                     "MinaMiniature", 16, 0, 0, tags: talentKeys, category: "Magic", cooldown: 3, emotionalRegister: "Folie"));
             else if (talentKeys.Contains("mina.the-world.4"))
-                result.Add(CombatantSkill.Create(TheWorld, "The World", "Debuff", "Self",
+                result.Add(CombatantSkill.Create(TheWorld, LostBeatName, "Debuff", "Self",
                     "MinaTheWorld", 25, 0, 0, tags: talentKeys, category: "Magic", cooldown: 5, emotionalRegister: "Folie"));
             else if (talentKeys.Contains("mina.crazy-diamond.4"))
-                result.Add(CombatantSkill.Create(Restoration, "Restauration", "Damage", "SingleEnemy",
+                result.Add(CombatantSkill.Create(Restoration, RecompositionName, "Damage", "SingleEnemy",
                     "Damage", 15, 0, 24, tags: ["ranged", .. talentKeys], category: "Magic", tacticalRange: 3, cooldown: 3, emotionalRegister: "Folie"));
         }
         if (talentKeys.Contains("mina.final"))
-            result.Add(CombatantSkill.Create(GoldExperience, "Gold expérience", "Buff", "AllyOrEnemy",
+            result.Add(CombatantSkill.Create(GoldExperience, GoldTrailName, "Buff", "AllyOrEnemy",
                 "MinaGoldExperience", 25, 0, 0, category: "Magic", cooldown: 4, emotionalRegister: "Folie"));
         return result;
     }
@@ -133,15 +142,15 @@ public static class MinaCombatKit
         if (talentKeys.Contains("mina.the-world.1"))
             return
             [
-                new("mina.world.speed", "The World : Vitesse", CombatStat.Speed, 10),
-                new("mina.world.defense", "The World : Défense physique", CombatStat.Defense, 10),
-                new("mina.world.magic-defense", "The World : Défense magique", CombatStat.MagicDefense, 10),
+                new("mina.world.speed", $"{OffbeatFamily} : Vitesse", CombatStat.Speed, 10),
+                new("mina.world.defense", $"{OffbeatFamily} : Défense physique", CombatStat.Defense, 10),
+                new("mina.world.magic-defense", $"{OffbeatFamily} : Défense magique", CombatStat.MagicDefense, 10),
             ];
         if (talentKeys.Contains("mina.crazy-diamond.1"))
             return
             [
-                new("mina.diamond.attack", "Crazy Diamond : Attaque magique", CombatStat.MagicAttack, 25),
-                new("mina.diamond.speed", "Crazy Diamond : Vitesse", CombatStat.Speed, 15),
+                new("mina.diamond.attack", $"{BindingFamily} : Attaque magique", CombatStat.MagicAttack, 25),
+                new("mina.diamond.speed", $"{BindingFamily} : Vitesse", CombatStat.Speed, 15),
             ];
         return [];
     }

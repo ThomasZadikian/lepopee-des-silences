@@ -1235,7 +1235,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             {
                 var reflected = ApplyMinaReactionDamage(goldBattle, owner, actor, amount);
                 logEntries.Add(CreateLog("MinaGoldProtection",
-                    $"Gold expérience annule le coup destiné à {owner.DisplayName} et renvoie {reflected} dégâts.",
+                    $"Sillage d’or annule le coup destiné à {owner.DisplayName} et renvoie {reflected} dégâts.",
                     owner, skill, [owner, actor]));
             }
         }

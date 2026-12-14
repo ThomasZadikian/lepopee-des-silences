@@ -11,13 +11,13 @@ public sealed partial class TacticalCombat
         target.ReplaceStatusEffect(CombatStatusEffect.Rehydrate(
             old.Key, old.DisplayName, old.Kind, old.EmotionalType, old.Stat, old.Magnitude, old.Stacks + 1,
             old.TickInterval, old.NextTickAtTick, old.ExpiresAtTick,
-            stackOrigins: [.. old.StackOrigins, new CombatStatusOrigin(actor.Id.Value, "Stand Proud", actor.DisplayName)]));
+            stackOrigins: [.. old.StackOrigins, new CombatStatusOrigin(actor.Id.Value, MinaCombatKit.EchoName, actor.DisplayName)]));
 
     public void StackMinaSlow(Combatant target, CombatStatusEffect old, Combatant mina) =>
         target.ReplaceStatusEffect(CombatStatusEffect.Rehydrate(
             old.Key, old.DisplayName, old.Kind, old.EmotionalType, old.Stat, old.Magnitude - 10, 1,
             old.TickInterval, old.NextTickAtTick, old.ExpiresAtTick, isMagnitudePercentOfBaseStat: true,
-            stackOrigins: [new CombatStatusOrigin(mina.Id.Value, "Stand Proud", mina.DisplayName)]));
+            stackOrigins: [new CombatStatusOrigin(mina.Id.Value, MinaCombatKit.EchoName, mina.DisplayName)]));
 
     public void TryApplyMinaWorldExposure(Combatant target)
     {
@@ -27,8 +27,8 @@ public sealed partial class TacticalCombat
             || !MinaCombatKit.Talent(mina, "the-world", 5))
             return;
 
-        MinaCombatKit.ApplyStatus(this, target, mina, MinaCombatKit.WorldExposure, "The World : vulnérabilité",
-            5, 2, addMagnitude: true, action: "The World");
+        MinaCombatKit.ApplyStatus(this, target, mina, MinaCombatKit.WorldExposure, "Temps dérobé : vulnérabilité",
+            5, 2, addMagnitude: true, action: MinaCombatKit.LostBeatName);
     }
 
     private void EndMinaActivation(Combatant unit)
@@ -68,7 +68,7 @@ public sealed partial class TacticalCombat
                 var clock = StatusClockFor(adjacent.Id.Value);
                 var before = PeriodicStatusSnapshot.Capture(adjacent, clock);
                 MinaCombatKit.ApplyStatus(this, adjacent, mina, bombKey, "Bombe propagée", amount, 2,
-                    StatusEffectKind.DamageOverTime, tickEveryTurns: 2, action: "Killer Queen");
+                    StatusEffectKind.DamageOverTime, tickEveryTurns: 2, action: MinaCombatKit.BuriedEchoesFamily);
                 var after = PeriodicStatusSnapshot.Capture(adjacent, clock);
                 explosions.Add(new ActivationTicks(adjacent.Id.Value, adjacent.DisplayName, [], after, before));
             }

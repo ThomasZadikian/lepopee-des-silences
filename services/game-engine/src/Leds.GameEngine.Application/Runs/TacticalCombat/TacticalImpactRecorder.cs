@@ -87,8 +87,8 @@ public static class TacticalImpactRecorder
         var creditedReactions = logEntries?.Where(entry => entry.ActorId.HasValue)
             .Select(entry => entry.Type switch
             {
-                CombatSkillEffectResolver.MinaMiniatureExplosionLog => (Entry: entry, Key: MinaCombatKit.Miniature, Name: "Stand Proud miniature"),
-                "MinaGoldProtection" => (Entry: entry, Key: MinaCombatKit.GoldExperience, Name: "Gold expérience"),
+                CombatSkillEffectResolver.MinaMiniatureExplosionLog => (Entry: entry, Key: MinaCombatKit.Miniature, Name: MinaCombatKit.SentinelEchoName),
+                "MinaGoldProtection" => (Entry: entry, Key: MinaCombatKit.GoldExperience, Name: MinaCombatKit.GoldTrailName),
                 "WatcherReflection" => (Entry: entry, Key: "reaction.watcher-shield", Name: "Bouclier réflecteur"),
                 "IvoryHornReflection" => (Entry: entry, Key: "reaction.ivory-horns", Name: "Petites cornes d’ivoire"),
                 _ => (Entry: entry, Key: (string?)null, Name: (string?)null),

@@ -13,7 +13,7 @@ public sealed class PalaceMirrorRulesTests
         var ally = Combatant.CreateAlly("character.mina", "Mina", "Hero", 100);
         var enemy = Combatant.CreateEnemy("enemy.test", "Ennemi", "Enemy", 100);
         var studiousAlly = Combatant.CreateAlly("character.thomas", "Thomas", "Hero", 100);
-        var standProud = CombatantSkill.Create(MinaCombatKit.StandProud, "Stand Proud", "Damage",
+        var standProud = CombatantSkill.Create(MinaCombatKit.StandProud, "Rémanence", "Damage",
             "SingleEnemy", "Damage", 12, 0, 18, emotionalRegister: "Neutral");
         var copy = PalaceMirrorRules.OffensiveCopy(standProud, ally, [enemy]);
         copy.Should().NotBeNull();

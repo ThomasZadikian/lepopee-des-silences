@@ -74,7 +74,7 @@ public static class SideBattleTargeting
             || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
             || IsLeapingStrike(combat, actor, skill, target);
 
-    // A magical base attack still uses melee rank reach. The World keeps Stand Proud's
+    // A magical base attack still uses melee rank reach. Temps dérobé keeps Rémanence's
     // authored reach restriction when CanIgnoreRank does not explicitly override it.
     private static bool UsesOrdinaryRankReach(CombatantSkill skill) =>
         string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)

@@ -28,15 +28,15 @@ const notice = ref<string | null>(null);
 const heroic = ref(false);
 const hoveredRing = ref<number | null>(null);
 const focus = ref<Focus | null>(null);
-const emptyFocus = ref<{ rank: number; lane: string } | null>(null);
 const zoom = ref(100);
 const scroll = ref<HTMLElement | null>(null);
 const atlasId = useId();
-const porteurPrototype = computed(() => !heroic.value && tree.value?.innate.key === 'skill.porteur.counter-guard');
-const isMajor = (rank: number) => porteurPrototype.value && (rank === 4 || rank === 9);
-const porteurColumns = [125, 210, 295, 380, 478, 555, 623, 691, 759, 830];
-const column = (rank: number) => porteurPrototype.value ? porteurColumns[rank]! : atlasColumn(rank);
-const finalPosition = computed(() => porteurPrototype.value
+const classicalAtlas = computed(() => !heroic.value);
+const porteurTalents = computed(() => tree.value?.innate.key === 'skill.porteur.counter-guard');
+const isMajor = (rank: number) => classicalAtlas.value && (rank === 4 || rank === 9);
+const classicalColumns = [125, 210, 295, 380, 478, 555, 623, 691, 759, 830];
+const column = (rank: number) => classicalAtlas.value ? classicalColumns[rank]! : atlasColumn(rank);
+const finalPosition = computed(() => classicalAtlas.value
   ? { x: column(Math.min(9, Math.max(0, rings.value.length - 1))), y: 366 } : atlasFinal);
 const synergies: Record<string, string[]> = {
   'porteur.effroi.4': ['porteur.effroi.1'],
@@ -45,11 +45,10 @@ const synergies: Record<string, string[]> = {
 };
 const symbols = ['◇', '✦', '◈', '✧', '✷', '✧'];
 const detail = computed<Focus | null>(() => {
-  if (emptyFocus.value) return null;
   if (focus.value) return focus.value;
   return tree.value && !heroic.value ? { node: tree.value.innate, type: 'innate' } : null;
 });
-const currentRing = computed(() => hoveredRing.value ?? emptyFocus.value?.rank ?? detail.value?.rank);
+const currentRing = computed(() => hoveredRing.value ?? detail.value?.rank);
 const rings = computed(() => tree.value?.rings ?? []);
 const capstone = computed(() => tree.value?.capstone);
 const heroicPath = computed(() => tree.value ? heroicNodes(tree.value) : []);
@@ -63,7 +62,7 @@ const hasFinal = computed(() => !!capstone.value && selected.value.has(capstone.
 const lanes = computed(() => atlasLanes(rings.value));
 const starPositions = computed(() => {
   const positions = atlasPositions(activeRings.value, heroic.value);
-  return porteurPrototype.value ? positions.map((row, rank) =>
+  return classicalAtlas.value ? positions.map((row, rank) =>
     row.map((point, lane) => ({ ...point, x: column(rank), y: 72 + lane * 60 }))) : positions;
 });
 const pointsByKey = computed(() => new Map(starPositions.value.flatMap(row =>
@@ -74,7 +73,7 @@ const litPoints = computed(() => [atlasAnchor.value, ...starPositions.value.flat
 )]);
 const litPath = computed(() => litPoints.value.map(point => `${point.x},${point.y}`).join(' '));
 const finalLink = computed(() => {
-  if (!porteurPrototype.value || !hasFinal.value) return '';
+  if (!classicalAtlas.value || !hasFinal.value) return '';
   const from = litPoints.value.at(-1)!;
   const to = finalPosition.value;
   // Bend around the other nodes at this tier, rather than threading through unselected talents.
@@ -92,7 +91,7 @@ const prerequisiteLinks = computed(() => {
 });
 const synergyLinks = computed(() => {
   const item = detail.value;
-  if (!porteurPrototype.value || !item) return [];
+  if (!classicalAtlas.value || !porteurTalents.value || !item) return [];
   const to = pointsByKey.value.get(item.node.key);
   return to ? (synergies[item.node.key] ?? []).flatMap(key => {
     const from = pointsByKey.value.get(key);
@@ -132,7 +131,6 @@ function adjustZoom(delta: number) {
 }
 
 function resetAtlas() {
-  emptyFocus.value = null;
   hoveredRing.value = null;
   adjustZoom(0);
   if (scroll.value) scroll.value.scrollLeft = 0;
@@ -150,7 +148,7 @@ const detailLabel = computed(() => {
   if (item.type === 'innate') return 'Talent inné · Toujours actif';
   if (item.type === 'final') return 'Talent final';
   const rank = `Rang ${(item.rank ?? 0) + 1}`;
-  if (porteurPrototype.value) return rank;
+  if (classicalAtlas.value) return rank;
   return `${item.type === 'heroic' ? 'Héroïque' : 'Classique'} · ${rank}`;
 });
 const detailDescription = computed(() => {
@@ -206,23 +204,15 @@ function switchMode(value: boolean) {
 }
 
 function inspectCenter() {
-  emptyFocus.value = null;
   focus.value = heroic.value && capstone.value ? { node: capstone.value, type: 'final' } : null;
 }
 
 function inspectSlot(slot: RunTalentSlotDto, rank: number) {
-  emptyFocus.value = null;
   focus.value = { node: slot.talent, slot, rank, type: heroic.value ? 'heroic' : 'classic' };
 }
 
 function inspectFinal() {
-  emptyFocus.value = null;
   if (capstone.value) focus.value = { node: capstone.value, type: 'final' };
-}
-
-function inspectEmpty(rank: number, lane: string) {
-  focus.value = null;
-  emptyFocus.value = { rank, lane };
 }
 
 function setSelection(keys: string[]) {
@@ -285,7 +275,7 @@ async function save() {
       : 'Aucun membre n’est disponible dans cette traversée.' }}</p>
 
     <form v-else class="talent-loadout" :aria-label="`Talents de ${member?.displayName}`" @submit.prevent="save">
-      <div class="rings-shell" :class="{ 'rings-shell--heroic': heroic, 'rings-shell--porteur': porteurPrototype }">
+      <div class="rings-shell" :class="{ 'rings-shell--heroic': heroic, 'rings-shell--classical': classicalAtlas }">
         <header class="rings-header">
           <div><p class="rings-eyebrow">Constellation · {{ member?.displayName }}</p><h3>L’Atlas des Veilles</h3></div>
           <div class="rings-tabs" role="group" aria-label="Constellation">
@@ -316,12 +306,7 @@ async function save() {
                 <circle v-for="(dot, i) in sky" :key="i" :cx="dot.x" :cy="dot.y" :r="dot.r" :opacity="dot.opacity" class="atlas-dot" />
                 <ellipse class="rings-orbit" cx="452" cy="209" rx="415" ry="156" />
                 <ellipse class="rings-orbit" cx="452" cy="209" rx="324" ry="125" />
-                <template v-if="!porteurPrototype && !heroic && rings.length < starPositions.length">
-                  <rect :x="atlasColumn(rings.length)-34" y="46" :width="atlasColumn(9)-atlasColumn(rings.length)+68"
-                    height="300" rx="12" class="atlas-reserved" />
-                  <text :x="(atlasColumn(rings.length)+atlasColumn(9))/2" y="64" class="atlas-reserved-label">EXTENSION</text>
-                </template>
-                <g v-if="porteurPrototype">
+                <g v-if="classicalAtlas">
                   <rect v-for="rank in [4, 9]" :key="rank" :x="column(rank) - 30" y="40"
                     width="60" height="292" rx="12" class="atlas-major-zone"
                     :class="{ 'atlas-major-zone--reserved': rank >= rings.length }" />
@@ -360,12 +345,8 @@ async function save() {
                     @mouseenter="hoveredRing = rank" @mouseleave="hoveredRing = null" @click="inspectSlot(point.slot, rank)">
                     <span aria-hidden="true">{{ isMajor(rank) ? "✶" : symbols[point.color] }}</span><span class="atlas-node-name">{{ point.slot.talent.name }}</span>
                   </button>
-                  <span v-else-if="porteurPrototype" class="rings-slot atlas-reserved-dot" data-talent-empty-slot
+                  <span v-else class="rings-slot atlas-reserved-dot" data-talent-empty-slot
                     :data-major="isMajor(rank) ? '' : undefined" :style="position(point)" aria-hidden="true" />
-                  <button v-else type="button" class="rings-slot" data-talent-empty-slot :style="position(point)"
-                    :aria-label="`Place réservée : ${point.laneName} · Rang ${rank + 1}`"
-                    :aria-pressed="emptyFocus?.rank === rank && emptyFocus?.lane === point.laneName"
-                    @click="inspectEmpty(rank, point.laneName)" />
                 </template>
               </template>
               <button v-if="capstone && !heroic" type="button" class="rings-star atlas-final"
@@ -387,7 +368,7 @@ async function save() {
                 <p class="rings-stat">+10 % de caractéristiques par talent équipé, en exploration et au combat.</p>
                 <p v-if="block" class="rings-lock">{{ block }}</p>
                 <p v-else-if="displacedCount" class="rings-lock">Ce changement retire aussi {{ displacedCount }}
-                  {{ porteurPrototype ? (displacedCount === 1 ? 'talent d’un palier supérieur.' : 'talents de paliers supérieurs.')
+                  {{ classicalAtlas && porteurTalents ? (displacedCount === 1 ? 'talent d’un palier supérieur.' : 'talents de paliers supérieurs.')
                     : displacedCount === 1 ? 'talent dépendant ou situé au-delà d’un rang vide.' : 'talents dépendants ou situés au-delà d’un rang vide.' }}</p>
                 <p v-if="selected.has(detail.node.key)" class="rings-eyebrow">
                   {{ equipped.has(detail.node.key) ? 'Équipé' : 'À appliquer' }}
@@ -401,17 +382,13 @@ async function save() {
                 </p>
               </template>
             </template>
-            <template v-else-if="emptyFocus"><p class="rings-eyebrow">Emplacement réservé</p>
-              <h4>{{ emptyFocus.lane }} · Rang {{ emptyFocus.rank + 1 }}</h4>
-              <p class="rings-effect">Aucun talent ici. Cet emplacement ne donne ni niveau ni bonus et ne bloque pas la progression actuelle.</p>
-            </template>
             <template v-else><p class="rings-eyebrow">Héroïque</p><h4>Aucun talent héroïque</h4>
               <p class="rings-effect">Ce personnage ne dispose pas encore de talents héroïques.</p></template>
           </aside>
         </div>
 
         <footer class="rings-footer">
-          <span><b>●</b> Équipé <b class="atlas-legend-inactive">●</b> Non équipé <i aria-hidden="true" /> Réservé <em aria-hidden="true">┈</em> {{ porteurPrototype ? 'Synergie facultative' : 'Prérequis' }}</span>
+          <span><b>●</b> Équipé <b class="atlas-legend-inactive">●</b> Non équipé <i aria-hidden="true" /> Réservé <em aria-hidden="true">┈</em> {{ classicalAtlas && porteurTalents ? 'Synergie facultative' : 'Prérequis' }}</span>
           <span>{{ authoredCount }} talents · {{ reservedCount }} places libres</span>
         </footer>
       </div>
@@ -472,7 +449,7 @@ async function save() {
 .rings-stage { width: 100%; min-width: var(--atlas-min-width, 720px); position: relative; isolation: isolate;
   height: calc(var(--atlas-scale, 1) * clamp(330px, 44vh, 430px));
   background: radial-gradient(ellipse at 42% 50%, #27473f, #152e34 54%, #101e22 100%); }
-.rings-shell--porteur .rings-stage { height: calc(var(--atlas-scale, 1) * clamp(320px, 40vh, 394px)); }
+.rings-shell--classical .rings-stage { height: calc(var(--atlas-scale, 1) * clamp(320px, 40vh, 394px)); }
 .rings-shell--heroic .rings-stage { background: radial-gradient(ellipse at center, #5b3329, #32262e 49%, #1c1c23 89%); }
 .rings-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .atlas-grid { fill: none; stroke: #b3dbc8; stroke-width: .8; opacity: .115; }
@@ -480,14 +457,12 @@ async function save() {
 .rings-axis, .rings-orbit { fill: none; stroke: #b9d1bc52; stroke-width: .8; }
 .rings-axis { stroke-dasharray: 1 5; opacity: .68; }
 .rings-orbit--current { stroke: var(--gold); stroke-width: 1.15; opacity: .78; }
-.atlas-reserved { fill: #77948215; stroke: #a4baa476; stroke-dasharray: 2 6; }
-.atlas-rank, .atlas-lane, .atlas-reserved-label {
+.atlas-rank, .atlas-lane {
   fill: #b9c9b9; font: 700 10px system-ui; letter-spacing: .13em; text-anchor: middle;
 }
 .atlas-rank--major { fill: #e8c994; }
 .atlas-rank--active { fill: #ffe2a9; }
 .atlas-lane { text-anchor: start; font-size: 8px; letter-spacing: .05em; }
-.atlas-reserved-label { font-size: 8px; }
 .atlas-family-line { fill: none; stroke: #dcbfff53; stroke-width: .85; }
 .atlas-family-line--1 { stroke: #f6d28e4b; }
 .atlas-family-line--2 { stroke: #9bdbc44b; }
@@ -521,6 +496,7 @@ async function save() {
   text-shadow: 0 1px 3px #0e171c; font: 650 .60rem/1.05 system-ui; text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.rings-shell--classical .atlas-node-name { max-width: 76px; hyphens: auto; overflow-wrap: anywhere; }
 .rings-shell--heroic .atlas-node-name { -webkit-line-clamp: 3; }
 .atlas-node-name small { color: var(--quiet); font-size: .55rem; display: block; margin-top: .13rem; }
 .atlas-final { width: 34px; }

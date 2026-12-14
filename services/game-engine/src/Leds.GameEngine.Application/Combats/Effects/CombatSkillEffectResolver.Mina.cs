@@ -17,10 +17,10 @@ public sealed partial class CombatSkillEffectResolver
         {
             case MinaCombatKit.Miniature:
                 foreach (var target in targets.Where(target => target.Side != actor.Side))
-                    MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.MiniatureMark, "Stand Proud miniature");
+                    MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.MiniatureMark, MinaCombatKit.SentinelEchoName);
                 break;
             case MinaCombatKit.TheWorld:
-                MinaCombatKit.ApplyStatus(battle, actor, actor, MinaCombatKit.WorldStop, "The World : portée", turns: 1,
+                MinaCombatKit.ApplyStatus(battle, actor, actor, MinaCombatKit.WorldStop, "Temps dérobé : portée", turns: 1,
                     action: skill.DisplayName);
                 foreach (var enemy in battle.Enemies.Where(enemy => !enemy.IsDefeated))
                     MinaCombatKit.ApplyStatus(battle, enemy, actor, MinaCombatKit.WorldStop, "Temps figé", turns: 1,
@@ -28,7 +28,7 @@ public sealed partial class CombatSkillEffectResolver
                 break;
             case MinaCombatKit.GoldExperience:
                 if (goldProtectsAtCast)
-                    MinaCombatKit.ApplyStatus(battle, actor, actor, MinaCombatKit.GoldGuard, "Gold expérience : protection",
+                    MinaCombatKit.ApplyStatus(battle, actor, actor, MinaCombatKit.GoldGuard, "Sillage d’or : protection",
                         action: skill.DisplayName);
                 else
                     foreach (var target in targets)
@@ -91,10 +91,10 @@ public sealed partial class CombatSkillEffectResolver
         MinaCombatKit.Consume(attacker, MinaCombatKit.MiniatureMark);
         var dealt = ApplyMinaReactionDamage(battle, mina, attacker, TacticalBasicAttack.Power(mina));
         if (!attacker.IsDefeated && dealt > 0 && MinaCombatKit.Talent(mina, "killer-queen", 5))
-            MinaCombatKit.ApplyStatus(battle, attacker, mina, MinaCombatKit.MiniatureTrace, "Trace du Stand Proud miniature",
+            MinaCombatKit.ApplyStatus(battle, attacker, mina, MinaCombatKit.MiniatureTrace, "Trace de l’Écho sentinelle",
                 MinaCombatKit.Percent(dealt, 25), kind: StatusEffectKind.DamageOverTime,
-                tickEveryTurns: 3, addMagnitude: true, action: "Stand Proud miniature");
-        log.Add(CreateLog(MinaMiniatureExplosionLog, $"Stand Proud miniature explose et inflige {dealt} dégâts à {attacker.DisplayName}.",
+                tickEveryTurns: 3, addMagnitude: true, action: MinaCombatKit.SentinelEchoName);
+        log.Add(CreateLog(MinaMiniatureExplosionLog, $"L’Écho sentinelle explose et inflige {dealt} dégâts à {attacker.DisplayName}.",
             mina, skill, [attacker]));
         return mina;
     }
@@ -107,7 +107,7 @@ public sealed partial class CombatSkillEffectResolver
             || !MinaCombatKit.Talent(mina, "the-world", 3))
             return;
 
-        // Extra slow remains bound to the exact expiration of the original Stand Proud slow.
+        // Extra slow remains bound to the exact expiration of the original Rémanence slow.
         battle.StackMinaSlow(attacker, slow, mina);
     }
 
@@ -124,7 +124,7 @@ public sealed partial class CombatSkillEffectResolver
             {
                 var old = MinaCombatKit.Find(target, MinaCombatKit.PrimaryBomb);
                 if (old is null)
-                    MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.PrimaryBomb, "Bombe de Killer Queen",
+                    MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.PrimaryBomb, "Bombe d’écho",
                         MinaCombatKit.Percent(actualDamage, 50), 3, StatusEffectKind.DamageOverTime, tickEveryTurns: 3,
                         action: skill.DisplayName);
                 else if (MinaCombatKit.Talent(actor, "killer-queen", 3))
@@ -132,9 +132,9 @@ public sealed partial class CombatSkillEffectResolver
             }
             if (MinaCombatKit.Talent(actor, "the-world", 2))
             {
-                MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.WorldSlow, "The World : ralentissement",
+                MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.WorldSlow, "Temps dérobé : ralentissement",
                     -25, 2, stat: CombatStat.Speed, isStatPercent: true, action: skill.DisplayName);
-                MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.WorldWeakness, "The World : dégâts subis",
+                MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.WorldWeakness, "Temps dérobé : dégâts subis",
                     10, 2, action: skill.DisplayName);
             }
         }
@@ -142,7 +142,7 @@ public sealed partial class CombatSkillEffectResolver
         {
             MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.DiamondImmobile, "Immobilisé", -100, 3,
                 stat: CombatStat.Movement, isStatPercent: true, action: skill.DisplayName);
-            MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.DiamondExposure, "Restauration : dégâts subis",
+            MinaCombatKit.ApplyStatus(battle, target, actor, MinaCombatKit.DiamondExposure, "Recomposition : dégâts subis",
                 15, 3, action: skill.DisplayName);
             if (MinaCombatKit.Talent(actor, "crazy-diamond", 5) && battle.PullMinaRestorationTarget(target) is { } change)
                 events?.Add(TacticalCombatEventDto.Move(target.Id.Value, target.DisplayName, change.Rank, change.Previous)

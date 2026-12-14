@@ -848,13 +848,13 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'e1', labels: [{ text: '−3 PV' }] }]);
   });
 
-  it.each([true, false])('keeps Stand Proud as one cast by Mina with one impact (motion: %s)', async motion => {
+  it.each([true, false])('keeps Rémanence as one cast by Mina with one impact (motion: %s)', async motion => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const before = state(), after = state();
     after.enemies[0] = unit('e1', 'Enemy', 'front', 0, 7);
     vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
-      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Stand Proud',
+      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Rémanence',
         targetId: 'e1', impacts: [{ combatantId: 'e1', vitalityDelta: 3, defeated: false, missed: false }] }),
     ]));
     store.setCombat(before);
@@ -871,19 +871,19 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.fighters.map(fighter => [fighter.id, fighter.rank]))
       .toEqual([['ally1', 'back'], ['e1', 'front'], ['ally2', 'middle'], ['e2', 'back']]);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(7);
-    expect(ui.journal.value.filter(row => row.action === 'Stand Proud')).toHaveLength(1);
+    expect(ui.journal.value.filter(row => row.action === 'Rémanence')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1800);
     expect(ui.poseCue.value).toBeNull();
   });
 
-  it('uses the same Stand Proud apparition for an ally without a strike cue', async () => {
+  it('uses the same Rémanence apparition for an ally without a strike cue', async () => {
     vi.useFakeTimers();
     const snapshot = state();
     const after = state();
     snapshot.allies[1] = unit('ally2', 'Player', 'middle', 1, 5);
     after.allies[1] = unit('ally2', 'Player', 'middle', 1, 6);
     vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
-      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Stand Proud',
+      event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', skillName: 'Rémanence',
         targetId: 'ally2', impacts: [{ combatantId: 'ally2', vitalityDelta: -1, defeated: false, missed: false }] }),
     ]));
     useTacticalCombatStore().setCombat(snapshot);
@@ -1023,10 +1023,10 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(before, [
       event({ actorId: 'ally1', skillKey: 'skill.mina.stand-proud', targetId: 'e1',
         impacts: [{ combatantId: 'e1', vitalityDelta: 0, defeated: false, missed: false,
-          appliedEffects: [{ key: 'mina.bomb', name: 'Bombe de Killer Queen', kind: 'DamageOverTime' }] }] }),
+          appliedEffects: [{ key: 'mina.bomb', name: 'Bombe d’écho', kind: 'DamageOverTime' }] }] }),
       event({ kind: 'Tick', actorId: 'e1', skillKey: null, targetId: 'e1',
         impacts: [{ combatantId: 'e1', vitalityDelta: 1, defeated: false, missed: false,
-          periodicEffect: { name: 'Trace du Stand Proud miniature', sourceIds: ['ally1'] } }] }),
+          periodicEffect: { name: 'Trace de l’Écho sentinelle', sourceIds: ['ally1'] } }] }),
     ]));
     useTacticalCombatStore().setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;

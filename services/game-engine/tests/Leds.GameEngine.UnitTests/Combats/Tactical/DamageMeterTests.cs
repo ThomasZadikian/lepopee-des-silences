@@ -18,7 +18,7 @@ public sealed partial class SideBattleTests
         var source = hero.Id.Value;
         CombatDamageRecorder.Record(battle,
         [
-            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Stand Proud", target,
+            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Rémanence", target,
                 [new(target, 8, false, GuardAbsorbed: 4), new(target, 1, true, Critical: true),
                     new(target, 0, false, Missed: true), new(target, 0, false, Dodged: true),
                     new(target, 0, false, Effectiveness: "Immune"), new(target, -3, false),
@@ -26,9 +26,9 @@ public sealed partial class SideBattleTests
             TacticalCombatEventDto.Tick(target, "Veilleur",
                 [new(target, 5, false, PeriodicEffect: new("Bombe", [source, source])),
                     new(target, 2, false, PeriodicEffect: new("Bombe", [source, target]))]),
-            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Stand Proud", target,
+            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Rémanence", target,
                 [new(source, 3, false)]),
-            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Stand Proud", target,
+            TacticalCombatEventDto.Skill(source, "Mina", "stand", "Rémanence", target,
                 [new(source, 2, false, DamageCredit: new(target, "reaction.watcher-shield", "Bouclier réflecteur"))]),
         ]);
         var report = TacticalCombatRuntimeDto.FromDomain(battle).DamageMeter!;
@@ -77,7 +77,7 @@ public sealed partial class SideBattleTests
             ThroughUtc = battle.CreatedAtUtc.AddSeconds(12),
             Partial = false,
             Entries = new[] { new Domain.Combats.Tactical.DamageMeterEntry(hero.Id.Value, "Mina", "Player",
-                "stand", "Stand Proud", Normal: 8, Guard: 2, Hits: 1) },
+                "stand", "Rémanence", Normal: 8, Guard: 2, Hits: 1) },
         });
         saved.TacticalUsedOnceSkillKeysCsv = prefix + Convert.ToBase64String(legacy);
         var reopened = TacticalCombatPersistenceMapper.ToDomain(saved, battle.EmotionalAffinityMatrix);

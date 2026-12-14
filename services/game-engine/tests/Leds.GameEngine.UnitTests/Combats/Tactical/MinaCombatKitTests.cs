@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
@@ -13,6 +14,22 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed class MinaCombatKitTests
 {
+    [Theory]
+    [InlineData("killer-queen", MinaCombatKit.Miniature, "Écho sentinelle")]
+    [InlineData("the-world", MinaCombatKit.TheWorld, "Temps dérobé")]
+    [InlineData("crazy-diamond", MinaCombatKit.Restoration, "Recomposition")]
+    public void AtlasAndBattleExposeTheSameRenamedTechniques(string family, string skillKey, string name)
+    {
+        var tree = HeroTalentTrees.For("character.mina")!;
+        var keys = Enumerable.Range(1, 5).Select(rank => $"mina.{family}.{rank}").Append("mina.final").ToArray();
+        tree.ValidateSelection(keys).Should().Equal(keys);
+        var skills = MinaCombatKit.Skills(keys);
+        skills.Single(skill => skill.Key == MinaCombatKit.StandProud).DisplayName.Should().Be(tree.Innate.Name).And.Be("Rémanence");
+        skills.Single(skill => skill.Key == skillKey).DisplayName.Should().Be(name);
+        tree.Rings[3].Single(slot => slot.Talent.Key == $"mina.{family}.4").Talent.Name.Should().Be(name);
+        skills.Single(skill => skill.Key == MinaCombatKit.GoldExperience).DisplayName.Should().Be(tree.Capstone!.Name).And.Be("Sillage d’or");
+    }
+
     [Fact]
     public void ConstellationKeepsBombAndHealingTogetherAndGrantsOnlyTheChosenTechnique()
     {
@@ -108,7 +125,7 @@ public sealed class MinaCombatKitTests
     public void PrimaryBombSpreadsOnceToAdjacentRanksAndTheSpreadDoesNotRetrigger()
     {
         var (battle, mina, _, enemy, other) = Fight("killer-queen", 2);
-        MinaCombatKit.ApplyStatus(battle, enemy, mina, MinaCombatKit.PrimaryBomb, "Bombe de Killer Queen",
+        MinaCombatKit.ApplyStatus(battle, enemy, mina, MinaCombatKit.PrimaryBomb, "Bombe d’écho",
             20, 3, StatusEffectKind.DamageOverTime, tickEveryTurns: 3);
 
         for (var turn = 0; turn < 30 && enemy.CurrentVitality == enemy.MaxVitality; turn++)
@@ -161,7 +178,7 @@ public sealed class MinaCombatKitTests
     public void PeriodicMiniatureTraceDoesNotReplayTheDetonation()
     {
         var (battle, mina, _, enemy, _) = Fight("killer-queen", 5);
-        MinaCombatKit.ApplyStatus(battle, enemy, mina, MinaCombatKit.MiniatureTrace, "Trace du Stand Proud miniature",
+        MinaCombatKit.ApplyStatus(battle, enemy, mina, MinaCombatKit.MiniatureTrace, "Trace de l’Écho sentinelle",
             5, kind: StatusEffectKind.DamageOverTime, tickEveryTurns: 3);
         for (var turn = 0; turn < 30 && enemy.CurrentVitality == enemy.MaxVitality; turn++)
             battle.AdvanceToNextCombatant();
