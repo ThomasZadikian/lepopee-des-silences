@@ -504,7 +504,7 @@ watch(() => route.params.runId, async () => {
                 </nav>
               </template>
 
-              <RunPartyTalents v-if="atlasOpen" v-model:drafts="atlasDrafts" :motion="graphMotion" />
+              <RunPartyTalents v-if="atlasOpen" class="run-menu-page carnet-paper" v-model:drafts="atlasDrafts" :motion="graphMotion" />
               <section v-if="selectedChapter" v-show="!atlasOpen" class="run-menu-page carnet-paper">
                 <PartyDrawer v-if="bookPage === 'party'" embedded
                   :allies="runStore.currentRun.party?.members ?? null"

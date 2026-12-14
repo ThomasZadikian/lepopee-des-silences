@@ -153,8 +153,8 @@ function pointLabel(kind: string, rank: number) {
 <style scoped>
 .rings-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem 1rem; padding: .8rem 0;
   color: #c9d8cd; font: 500 .78rem/1.45 system-ui; }
-.rings-kicker { margin: 0; color: #edca89; font: 750 .68rem/1.45 system-ui; letter-spacing: .12em; text-transform: uppercase; }
-.rings-content h3 { margin: .2em 0; color: #fff1d2; font: 500 1.65rem/1.15 var(--font-display, Georgia), serif; }
+.rings-kicker { margin: 0; color: var(--gold); font: 750 .68rem/1.45 system-ui; letter-spacing: .12em; text-transform: uppercase; }
+.rings-content h3 { margin: .2em 0; color: var(--ink); font: 500 1.65rem/1.15 var(--font-display, Georgia), serif; }
 .rings-content { flex: 1; position: relative; isolation: isolate; display: grid;
   min-height: max(410px, 67dvh); }
 .rings-panel { min-width: 0; border: 1px solid #8e7b594d; border-radius: .55rem; background: #152327; }
@@ -166,33 +166,34 @@ function pointLabel(kind: string, rank: number) {
 .rings-index ul { display:grid; gap:.3rem; padding:0; margin:.6rem 0 0; list-style:none; }
 .rings-index ul button {
   display:grid; justify-items:start; gap:.05rem; width:100%; padding:.28rem .48rem;
-  text-align:left; color:#e5eee2; background:#1b302e; border:1px solid #83a79665;
+  text-align:left; color:var(--ink); background:var(--panel); border:1px solid var(--line);
   border-radius:.28rem; cursor:pointer;
 }
-.rings-index ul button small { color:#b8cfc0; font-size:.63rem; }
+.rings-index ul button small { color:var(--ink-3); font-size:.63rem; }
 .rings-index ul button strong { line-height:1.2; font-size:.89rem; }
-.rings-index ul button[aria-pressed=true] { border-color:#eed399; color:#fff0c9; background:#344331; }
-.rings-index ul button:hover { background:#314440; }
+.rings-index ul button[aria-pressed=true] { border-color:var(--carnet-edge); color:#fff0c9; background:var(--carnet-forest); }
+.rings-index ul button[aria-pressed=true] small { color:#f0dfb6; }
+.rings-index ul button:not([aria-pressed=true]):hover { background:var(--raise); }
 .rings-map { position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden;
-  background: radial-gradient(ellipse at center,#46716177,transparent 58%), #101d2a; }
+  background: var(--carnet-engraving); }
 .rings-constellation { position: relative; width: min(96%, 78dvh); aspect-ratio: 1; }
 .rings-constellation svg { display: block; width: 100%; height: 100%; }
 .rings-guide { fill:none; stroke:#86ab991f; }
 [data-ring-track] { fill:none; stroke:#92bdab67; stroke-dasharray:1.6 4.5; stroke-width:.9; }
 [data-ring-track].current { stroke:#efd39a; stroke-width:1.5; stroke-dasharray:none; }
 .rings-trail { fill:none; stroke:#f9db9978; stroke-width:1.4; }
-[data-empty-ring] { fill:#14252e; stroke:#8aaf9f80; }
+[data-empty-ring] { fill:var(--carnet-deep); stroke:#8aaf9f80; }
 .rings-star {
   position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
   box-sizing:border-box; width:clamp(24px,3vw,32px); height:clamp(24px,3vw,32px); padding:0;
-  border-radius:50%; border:1px solid #9cd6ba; color:#c8f1dd; background:#163432;
+  border-radius:50%; border:1px solid #9cd6ba; color:#c8f1dd; background:var(--carnet-deep);
   font:750 .75rem system-ui; cursor:pointer; overflow:hidden;
 }
 .rings-star:is(:hover,[aria-pressed=true]) { border-color:#f6d395; color:#262819; background:#f6d395; box-shadow:0 0 13px #f6d39594; }
 .rings-star.rings-core { width:14%; height:14%; border-color:#f6d395; font-size:1.3rem; }
 .rings-star.rings-core img { display:block; width:100%; height:100%; object-fit:cover; background:#1a3030; }
 .rings-star.rings-final:not([aria-pressed=true]) { border-color:#f6d395; color:#f6d395; }
-.rings-detail { color:#eee7d7; margin:.65rem 0; }
-.rings-bonus { padding:.45rem; color:#cae7d8; background:#28423d; border-left:2px solid #8bc3ab; font-size:.78rem; }
+.rings-detail { color:var(--ink); margin:.65rem 0; }
+.rings-bonus { padding:.45rem; color:var(--mint); background:var(--wash-sap); border-left:2px solid var(--sap); font-size:.78rem; }
 button:focus-visible { outline:2px solid #ffe6aa; outline-offset:2px; }
 </style>

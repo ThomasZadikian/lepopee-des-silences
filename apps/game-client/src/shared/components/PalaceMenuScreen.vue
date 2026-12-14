@@ -41,7 +41,7 @@ function handleKey(event: KeyboardEvent) {
 <template>
   <dialog ref="dialog" class="palace-screen"
     :data-talent-atlas="mode === 'menu' ? undefined : mode" :data-run-menu="mode === 'menu' ? screenKey : undefined"
-    :class="{ 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
+    :class="{ 'palace-screen--carnet': mode !== 'enemy', 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
     :aria-labelledby="id" closedby="closerequest"
     @pointerdown.stop @click.stop @keydown.stop="handleKey" @cancel.prevent.stop="emit('close')">
     <div class="atlas-frame">
@@ -70,6 +70,7 @@ function handleKey(event: KeyboardEvent) {
   color: #f5ecd9; color-scheme: dark; background: #0c151c;
   background-image: linear-gradient(120deg, #253833, transparent 56%), radial-gradient(ellipse at 91% 110%, #2f2538, transparent 65%);
 }
+.palace-screen--carnet { background: var(--carnet-leather); }
 .palace-screen::backdrop { background: #070d15; }
 .atlas-frame { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; gap: .55rem; padding: .75rem clamp(.75rem, 1.4vw, 1.5rem); margin: auto; }
 .atlas-masthead { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid #d5bd7f50; padding: 0 0 .55rem; }

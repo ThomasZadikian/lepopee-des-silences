@@ -51,6 +51,8 @@ Source : [styles du Carnet](../../apps/game-client/src/shared/styles/carnet.css)
 
 ### L’Atlas des Veilles
 
+L’Atlas reprend le papier chaud et les commandes vertes du Vestiaire : portraits, actions, légende et fiches flottantes utilisent les mêmes matériaux et couleurs de lecture. Seule la carte reste sombre, comme une gravure verte dans le Carnet. La variante héroïque tire vers l’ambre, sans changer l’interface ; les halos et étoiles restent discrets. Les anneaux ennemis reprennent la gravure et les fiches sur papier, tout en restant en lecture seule.
+
 Dans l’Atlas plein écran accessible via **Équipe → Talents**, l’inné ouvre une carte astrale de **cinq voies de dix rangs**. Le trait doré relie les talents sélectionnés, quelle que soit leur famille. Les pointillés orange entre deux astres identifient un vrai prérequis du talent consulté ; la couleur d’une voie ne fixe aucun verrou. Les talents non équipés sont légèrement grisés, restent inspectables et gardent un nom lisible. Les ronds libres ne sont ni des talents ni des points de progression. Le final reste distinct et accessible après les rangs classiques réellement définis. L’Héroïque s’ouvre sur une carte séparée. Les libellés, le zoom et la sélection sont utilisables au clavier ; la carte est dessinée en SVG, sans WebGL. Un fond commun aux héros et aux ennemis anime quelques étoiles et une nébuleuse en CSS, sans détourner l’attention des astres interactifs ; il respecte le réglage d’animations et le mouvement réduit. Sur la fiche ennemie, les anneaux en lecture seule montrent toujours les seuls talents que le combattant possède.
 
 ## Vérifier avant de décliner

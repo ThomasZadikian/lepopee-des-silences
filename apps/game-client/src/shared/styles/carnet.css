@@ -6,6 +6,8 @@
   --carnet-edge: #ad8b59;
   --carnet-binding: #30291f;
   --carnet-forest: #263d32;
+  --carnet-engraving: radial-gradient(ellipse at 42% 42%, #35483a, #23382e 60%, #142820);
+  --carnet-engraving-gold: radial-gradient(ellipse at 42% 42%, #57462e, #333c2c 60%, #182a21);
   --carnet-deep: #14251e;
   --carnet-parchment: radial-gradient(ellipse at 94% 4%, #fff0c8, #eedab1 58%, #e0c495);
   --carnet-leather: radial-gradient(ellipse at 4% 5%, #48473a, #263b31 64%, #1b2e26);

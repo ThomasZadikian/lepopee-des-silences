@@ -390,7 +390,7 @@ async function save() {
                 <p v-if="currentChoice && currentChoice.talent.key !== detail.node.key && !block" class="rings-preview">
                   Remplace {{ currentChoice.talent.name }}.
                 </p>
-                <button type="button" class="rings-equip" data-talent-equip :disabled="disabled || !!block" @click="equip">
+                <button type="button" class="rings-equip es-btn es-btn--mint" data-talent-equip :disabled="disabled || !!block" @click="equip">
                   {{ selected.has(detail.node.key) ? 'Retirer ce talent' : currentChoice ? 'Remplacer à ce rang' : 'Équiper ce talent' }}
                 </button>
                 <p v-if="pointsAfterEdit !== null && pointsAfterEdit !== selection.length" class="rings-preview">
@@ -432,28 +432,26 @@ async function save() {
 .talent-members, .talent-buttons { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
 .talent-members { margin-bottom: .65rem; }
 .talent-members .es-btn { display: inline-flex; gap: .55rem; min-width: 7rem; min-height: 2.45rem; align-items: center;
-  background: #142628; color: #f0dfc0; border: 1px solid #85704e; }
-.talent-members img { width: 1.8rem; height: 1.8rem; object-fit: cover; border-radius: 50%; background: #2a4039; }
-.talent-members .es-btn:focus-visible { outline: 2px solid #fff0ba; outline-offset: 2px; }
-.talent-members [aria-pressed=true] { background: #294235; color: #fff3d4; border-color: #294235; }
-.talent-empty, .talent-total { color: #dbcdb0; font-size: .85rem; }
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.talent-members img { width: 1.8rem; height: 1.8rem; object-fit: cover; border-radius: 50%; background: var(--carnet-forest); }
+.talent-members [aria-pressed=true] { background: var(--carnet-forest); color: #fff3d4; border-color: var(--carnet-edge); }
+.talent-empty, .talent-total { color: var(--ink-3); font-size: .85rem; }
 .talent-loadout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.rings-shell { flex: 1; display: flex; flex-direction: column; --gold: #eccd91; --quiet: #bbcfc6; --line: #c3ad7750; color: #fff1d8; background: #112021; border: 1px solid #6f684a; border-radius: 12px; box-shadow: inset 0 0 0 3px #f4d39614; overflow: hidden; }
-.rings-shell--heroic { --gold: #ffd2a0; background: #231d24; }
+.rings-shell { flex: 1; display: flex; flex-direction: column; color: var(--ink); background: var(--panel); border: 1px solid var(--carnet-edge); border-radius: 12px; box-shadow: inset 0 0 0 3px #f4d39614; overflow: hidden; }
 .rings-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; padding: .38rem .65rem;
-  border-bottom: 1px solid var(--line); background: #10191b73; }
-.rings-eyebrow { margin: 0; color: var(--gold); font: 700 .66rem/1.35 system-ui; letter-spacing: .10em; text-transform: uppercase; }
+  border-bottom: 1px solid var(--line-soft); background: var(--panel-2); }
+.rings-eyebrow { margin: 0; color: var(--gold); font: 700 .66rem/1.35 var(--caps, sans-serif); letter-spacing: .10em; text-transform: uppercase; }
 .rings-tabs { display: flex; gap: .3rem; }
-.rings-tabs button, .atlas-zoom button, .rings-equip, .atlas-final-badge {
-  color: inherit; background: #182c2b; border: 1px solid var(--line); border-radius: 6px;
+.rings-tabs button, .atlas-zoom button, .atlas-final-badge {
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
   cursor: pointer; font: 650 .77rem/1.25 system-ui; padding: .4rem .59rem;
 }
 .atlas-final-badge { color: var(--gold); }
-.atlas-final-badge small { margin-inline-start: .35rem; color: var(--quiet); font-size: .68rem; }
+.atlas-final-badge small { margin-inline-start: .35rem; color: var(--ink-3); font-size: .68rem; }
 .atlas-final-badge[data-state=equipped], .atlas-final-badge[data-state=draft] { border-color: var(--gold); }
-.rings-tabs [aria-pressed=true] { background: #36493e; border-color: var(--gold); }
+.rings-tabs [aria-pressed=true] { background: var(--carnet-forest); color: #fff3d4; border-color: var(--carnet-edge); }
 .rings-index { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-.rings-index > strong { color: #e8dfcb; font: 500 .81rem/1.3 system-ui; }
+.rings-index > strong { color: var(--ink); font: 650 .81rem/1.3 var(--font); }
 .atlas-zoom { display: flex; gap: .3rem; margin-inline-start: auto; }
 .atlas-zoom button { padding: .23rem .52rem; min-width: 32px; }
 .atlas-zoom button:disabled { opacity: .46; cursor: default; }
@@ -464,20 +462,21 @@ async function save() {
 .atlas-reserved-dot.rings-slot { width: 15px; height: 15px; border: 1px solid #9dbbb58c; background: transparent; pointer-events: none; }
 .atlas-reserved-dot.rings-slot[data-major] { width: 25px; height: 25px; border-color: #dbb977a3; box-shadow: inset 0 0 0 3px #d6b77c15; }
 .atlas-synergy { stroke: #87e2cc; stroke-width: 1.5; stroke-dasharray: 4 5; }
-.atlas-scroll { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: auto; scrollbar-color: #b7ad87 #14282a; }
+.atlas-scroll { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: auto; scrollbar-color: var(--carnet-edge) var(--carnet-deep); }
 .atlas-scroll:focus-visible { outline: 2px solid #fff0ba; outline-offset: -2px; }
 .rings-stage { width: 100%; min-width: var(--atlas-min-width, 720px); position: relative; isolation: isolate; container-type: inline-size;
   min-height: calc(var(--atlas-scale, 1) * max(430px, 58dvh));
-  background: radial-gradient(ellipse at 42% 50%, #213b36, #152a31 54%, #0c171f 100%); }
-.atlas-no-heroics { position: absolute; z-index: 1; top: 72%; inset-inline: .5rem; text-align: center; color: var(--quiet); }
-.rings-shell--heroic .rings-stage { background: radial-gradient(ellipse at center, #5b3329, #32262e 49%, #1c1c23 89%); }
+  --chart-gold: var(--carnet-gold); --chart-ink: #fff0d4; --chart-muted: #d6dac1;
+  background: var(--carnet-engraving); }
+.atlas-no-heroics { position: absolute; z-index: 1; top: 72%; inset-inline: .5rem; text-align: center; color: var(--chart-muted); }
+.rings-shell--heroic .rings-stage { --chart-gold: #ffcf82; background: var(--carnet-engraving-gold); }
 .rings-stage > .atlas-chart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .atlas-grid { fill: none; stroke: #b3dbc8; stroke-width: .8; opacity: .115; }
 .rings-axis, .rings-orbit { fill: none; stroke: #b9d1bc52; stroke-width: .8; }
 .rings-axis { stroke-dasharray: 1 5; opacity: .68; }
-.rings-orbit--current { stroke: var(--gold); stroke-width: 1.15; opacity: .78; }
+.rings-orbit--current { stroke: var(--chart-gold); stroke-width: 1.15; opacity: .78; }
 .atlas-rank, .atlas-lane {
-  fill: #b9c9b9; font: 700 10px system-ui; letter-spacing: .13em; text-anchor: middle;
+  fill: var(--chart-muted); font: 700 10px system-ui; letter-spacing: .13em; text-anchor: middle;
 }
 .atlas-rank--major { fill: #e8c994; }
 .atlas-rank--active { fill: #ffe2a9; }
@@ -486,15 +485,15 @@ async function save() {
 .atlas-family-line--1 { stroke: #f6d28e4b; }
 .atlas-family-line--2 { stroke: #9bdbc44b; }
 .atlas-family-line--3, .atlas-family-line--4 { stroke: #b3cab344; stroke-dasharray: 2 6; }
-.rings-path { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; opacity: .92; }
+.rings-path { fill: none; stroke: var(--chart-gold); stroke-width: 2; stroke-linecap: round; opacity: .92; }
 .atlas-prerequisite { stroke: #ffc09bcf; stroke-width: 1.45; stroke-dasharray: 4 5; }
 .rings-center, .rings-star, .rings-slot { position: absolute; transform: translate(-50%, -50%);
   border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; }
-.rings-center { width: calc(46px * var(--atlas-scale, 1)); aspect-ratio: 1; color: var(--gold); border: 1px solid currentColor; background: #1b3233; }
+.rings-center { width: calc(46px * var(--atlas-scale, 1)); aspect-ratio: 1; color: var(--chart-gold); border: 1px solid currentColor; background: #263b30; }
 .rings-center--final { background: #463128; }
 .rings-center img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.rings-star { --star: #dcbfff; width: calc(30px * var(--atlas-scale, 1)); aspect-ratio: 1; border: 1px solid #839592; color: #abb9b8;
-  background: #253639; font: 650 calc(.97rem * var(--atlas-scale, 1))/1 system-ui; }
+.rings-star { --star: #dcbfff; width: calc(30px * var(--atlas-scale, 1)); aspect-ratio: 1; border: 1px solid #839592; color: #bdc5b6;
+  background: #27392f; font: 650 calc(.97rem * var(--atlas-scale, 1))/1 system-ui; }
 .rings-star--1 { --star: #ecd295; }
 .rings-star--2 { --star: #b6edca; }
 .rings-star--3 { --star: #9ec6e0; }
@@ -502,35 +501,35 @@ async function save() {
 .rings-star--5 { --star: #ffc78f; }
 .rings-star[data-state=equipped] { background: var(--star); border-color: #fae7bc; color: #142220;
   box-shadow: 0 0 .45rem color-mix(in srgb, var(--star) 48%, transparent); }
-.rings-star[data-state=draft] { background: #314643; color: var(--star); border-color: var(--star); box-shadow: 0 0 0 1px var(--star); }
+.rings-star[data-state=draft] { background: #344735; color: var(--star); border-color: var(--star); box-shadow: 0 0 0 1px var(--star); }
 .rings-star[data-state=removed], .rings-star[data-locked=true] { border-style: dashed; }
 .rings-star:hover, .rings-star[aria-pressed=true], .rings-slot:hover, .rings-slot[aria-pressed=true] {
   outline: 1px solid #fff4d5; outline-offset: 3px; z-index: 1;
 }
-.rings-slot, .rings-footer i { width: 18px; height: 18px; border: 1px dashed #92a8a2a3; background: #162a2e; }
+.rings-footer i { border: 1px dashed var(--line); }
 .atlas-node-name {
-  color: #f1e8d8; position: absolute; left: 50%; transform: translateX(-50%);
+  color: var(--chart-ink); position: absolute; left: 50%; transform: translateX(-50%);
   top: calc(100% + 2px); width: max-content; max-width: calc(72px * var(--atlas-scale, 1)); pointer-events: none;
-  text-shadow: 0 1px 3px #0e171c; font: 650 calc(.72rem * var(--atlas-scale, 1))/1.12 system-ui; text-align: center;
+  text-shadow: 0 1px 3px #142820; font: 650 calc(.72rem * var(--atlas-scale, 1))/1.12 system-ui; text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .rings-shell--classical .atlas-node-name { max-width: clamp(calc(72px * var(--atlas-scale, 1)), 8.15cqw, calc(125px * var(--atlas-scale, 1)));
   hyphens: auto; overflow-wrap: anywhere; }
 .rings-shell--heroic .atlas-node-name { -webkit-line-clamp: 3; }
-.rings-detail h4 { font: 500 clamp(1.12rem, 1.8vw, 1.55rem)/1.12 Georgia, serif; margin: .3rem 0 .6rem; }
+.rings-detail h4 { font: 500 clamp(1.12rem, 1.8vw, 1.55rem)/1.12 var(--font-display, Georgia), serif; margin: .3rem 0 .6rem; }
 .rings-effect, .rings-stat, .rings-lock, .rings-preview { font: .9rem/1.5 system-ui; margin: .5rem 0; overflow-wrap: anywhere; }
-.rings-stat, .rings-preview { color: var(--quiet); }
-.rings-lock { color: #ffd4aa; }
-.rings-equip { width: 100%; color: #10251c; background: #c5e1b5; margin-top: .6rem; }
+.rings-stat, .rings-preview { color: var(--ink-3); }
+.rings-lock { color: var(--ember); }
+.rings-equip { width: 100%; margin-top: .6rem; }
 .rings-equip:disabled { opacity: .60; cursor: not-allowed; }
-.rings-shell button:focus-visible { outline: 2px solid #fff0ba; outline-offset: 2px; z-index: 2; }
-.rings-footer { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; padding: .55rem .8rem; color: var(--quiet); border-top: 1px solid var(--line); font: .72rem/1.35 system-ui; }
+.rings-stage button:focus-visible { outline: 2px solid #fff0ba; outline-offset: 2px; z-index: 2; }
+.rings-footer { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; padding: .55rem .8rem; color: var(--ink-3); background: var(--panel-2); border-top: 1px solid var(--line-soft); font: .72rem/1.35 system-ui; }
 .rings-footer i { display: inline-block; border-radius: 50%; vertical-align: middle; margin: 0 .12rem 0 .36rem; width: 8px; height: 8px; }
 .rings-footer b { color: var(--gold); margin-inline-end: .12rem; }
-.rings-footer .atlas-legend-inactive { color: #a2b3b0; margin-inline-start: .36rem; }
-.rings-footer em { color: #ffc09b; font-style: normal; margin-inline-start: .36rem; }
-.talent-actions { background: #16272a; border: 1px solid #a68e5980; border-radius: 8px; margin-top: .65rem; padding: .6rem; position: sticky; bottom: var(--dock-clearance, 0px); z-index: 3; }
+.rings-footer .atlas-legend-inactive { color: var(--ink-4); margin-inline-start: .36rem; }
+.rings-footer em { color: var(--ember); font-style: normal; margin-inline-start: .36rem; }
+.talent-actions { background: var(--panel); border: 1px solid var(--carnet-edge); border-radius: 8px; margin-top: .65rem; padding: .6rem; position: sticky; bottom: var(--dock-clearance, 0px); z-index: 3; }
 .talent-actions p { margin: .4rem 0 0; font-size: .85rem; }
-.talent-actions .es-btn:not(.es-btn--mint) { color: #f2dfba; background: #243b36; border-color: #83704e; }
-.talent-actions [role=alert] { color: #ffc2b0; font-weight: 650; }
+.talent-actions .es-btn:not(.es-btn--mint) { color: var(--ink); background: var(--panel-2); border-color: var(--line); }
+.talent-actions [role=alert] { color: var(--danger); font-weight: 650; }
 </style>

@@ -410,10 +410,13 @@ describe('RunPage session and test controls', () => {
     const view = mountRun('Normal', { party: [mina] });
     await openTeamAtlas(view);
     const atlas = view.get('[data-talent-atlas="hero"]');
+    expect(atlas.classes()).toContain('palace-screen--carnet');
+    expect(atlas.get('.run-talents').classes()).toEqual(expect.arrayContaining(['run-menu-page', 'carnet-paper']));
     expect(view.find('.carnet-spread').exists()).toBe(false);
     expect(atlas.find('.rings-detail').exists()).toBe(false);
     await atlas.get('[data-talent-innate]').trigger('click');
     const detail = atlas.get('.rings-detail');
+    expect(detail.classes()).toContain('carnet-paper');
     expect(detail.text()).toContain('Rémanence');
     expect(detail.attributes('data-atlas-float')).toBe('right');
     expect(detail.element.parentElement).toBe(atlas.get('.atlas-scroll').element.parentElement);
