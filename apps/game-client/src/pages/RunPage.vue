@@ -211,7 +211,10 @@ const atlasDrafts = ref<Record<string, string[]>>({});
 let atlasReturnFocus: HTMLElement | null = null;
 const bookPage = ref<CarnetPage>('party');
 const selectedChapter = computed(() => bookChapter.value && chapters[bookChapter.value]);
-const hasDockSubpages = computed(() => !atlasOpen.value && (selectedChapter.value?.pages.length ?? 0) > 1);
+const dockChapter = computed(() => atlasOpen.value ? 'party' : bookChapter.value);
+const dockPages = computed<readonly CarnetPage[]>(() => dockChapter.value ? chapters[dockChapter.value].pages : []);
+const dockPage = computed(() => atlasOpen.value ? 'talents' : bookPage.value);
+const hasDockSubpages = computed(() => dockPages.value.length > 1);
 function openAtlas(event: MouseEvent) {
   if (atlasOpen.value) return;
   const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -242,10 +245,18 @@ const journalEnabled = computed(() => !!runStore.currentRun?.journalEnabled);
 function openChapter(chapter: Chapter, event?: MouseEvent) {
   if (!bookChapter.value && !atlasOpen.value && event?.currentTarget instanceof HTMLElement)
     event.currentTarget.focus({ preventScroll: true });
-  atlasOpen.value = false;
-  atlasReturnFocus = null;
   bookChapter.value = chapter;
   bookPage.value = chapter === 'journal' && !journalEnabled.value ? 'aide' : chapters[chapter].pages[0];
+  atlasOpen.value = false;
+  atlasReturnFocus = null;
+}
+function openDockPage(page: CarnetPage, event: MouseEvent) {
+  if (page === 'talents') {
+    openAtlas(event);
+    return;
+  }
+  if (atlasOpen.value) openChapter('party');
+  bookPage.value = page;
 }
 function closeBook() { atlasOpen.value = false; bookChapter.value = null; atlasReturnFocus = null; }
 
@@ -499,18 +510,18 @@ watch(() => route.params.runId, async () => {
               :close-label="atlasOpen && selectedChapter ? 'Retour au Carnet' : 'Retour à la traversée'"
               :motion="graphMotion" :stacked-dock="hasDockSubpages" @close="returnFromMenu">
               <template #dock>
-                <nav v-if="selectedChapter && selectedChapter.pages.length > 1" v-show="hasDockSubpages"
+                <nav v-if="hasDockSubpages"
                   class="carnet-tabs run-menu-subdock" aria-label="Pages du chapitre">
-                  <button v-for="page in selectedChapter.pages" :key="page" type="button"
+                  <button v-for="page in dockPages" :key="page" type="button"
                     :data-carnet-page="page"
-                    :aria-current="!atlasOpen && bookPage === page ? 'page' : undefined"
+                    :aria-current="dockPage === page ? 'page' : undefined"
                     :disabled="page === 'journal' && !journalEnabled"
                     :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
-                    @click="page === 'talents' ? openAtlas($event) : bookPage = page">{{ pageLabels[page] }}</button>
+                    @click="openDockPage(page, $event)">{{ pageLabels[page] }}</button>
                 </nav>
                 <nav class="carnet-dock run-menu-dock" aria-label="Chapitres du carnet">
                   <button v-for="(chapter, key) in chapters" :key="key" type="button" :data-run-chapter="key"
-                    :aria-current="!atlasOpen && bookChapter === key ? 'page' : undefined" @click="openChapter(key)">
+                    :aria-current="dockChapter === key ? 'page' : undefined" @click="openChapter(key)">
                     {{ chapter.label }}
                   </button>
                   <button type="button" class="carnet-dock__atlas" data-run-atlas :aria-current="atlasOpen ? 'page' : undefined"

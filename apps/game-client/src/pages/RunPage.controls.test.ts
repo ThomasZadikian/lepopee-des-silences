@@ -342,7 +342,7 @@ describe('RunPage session and test controls', () => {
     await screen.get('[data-carnet-page="talents"]').trigger('click');
     expect(view.findAll('dialog.palace-screen')).toHaveLength(1);
     const atlas = view.get('dialog[data-talent-atlas="hero"]');
-    expect(atlas.get('[data-floating-menu-dock] [aria-current="page"]').text()).toContain('Talents');
+    expect(atlas.get('[data-floating-menu-dock] [data-run-atlas][aria-current="page"]').text()).toContain('Talents');
     await atlas.trigger('keydown', { key: 'Escape' });
     screen = view.get('dialog[data-run-menu="statistiques"]');
     await screen.get('[data-floating-menu-dock] [data-run-atlas]').trigger('click');
@@ -351,6 +351,28 @@ describe('RunPage session and test controls', () => {
     expect(view.findAll('dialog.palace-screen')).toHaveLength(1);
     await view.get('dialog[data-run-menu="besace"]').trigger('keydown', { key: 'Escape' });
     expect(view.find('dialog.palace-screen').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('shows the Équipe subpages even when the Atlas was opened directly from the map', async () => {
+    const view = mountRun('Normal', { party: [mina] });
+    await flushPromises();
+    await view.get('button[data-run-atlas]').trigger('click');
+    const atlas = view.get('dialog[data-talent-atlas="hero"]');
+    const subpages = atlas.get('[aria-label="Pages du chapitre"]');
+    expect(subpages.isVisible()).toBe(true);
+    expect(subpages.findAll('button').map(button => button.text()))
+      .toEqual(['État de l’équipe', 'Statistiques', 'Équipement', 'Talents']);
+    expect(subpages.get('[aria-current="page"]').text()).toBe('Talents');
+    expect(atlas.get('[data-run-chapter="party"]').attributes('aria-current')).toBe('page');
+    expect(atlas.classes()).toContain('palace-screen--stacked-dock');
+    await subpages.get('[data-carnet-page="equipement"]').trigger('click');
+    const equipment = view.get('dialog[data-run-menu="equipement"]');
+    expect(view.findAll('dialog.palace-screen')).toHaveLength(1);
+    expect(equipment.get('[data-carnet-page="equipement"]').attributes('aria-current')).toBe('page');
+    await equipment.get('[data-carnet-page="talents"]').trigger('click');
+    await view.get('[data-talent-atlas="hero"]').trigger('keydown', { key: 'Escape' });
+    expect(view.find('dialog[data-run-menu="equipement"]').exists()).toBe(true);
     view.unmount();
   });
 

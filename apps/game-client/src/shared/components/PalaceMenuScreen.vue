@@ -80,7 +80,7 @@ function handleKey(event: KeyboardEvent) {
 .atlas-back:focus-visible { outline: 2px solid #fff0ba; outline-offset: 3px; }
 .atlas-page { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .palace-screen--docked { --dock-clearance: 4.1rem; scroll-padding-block-end: var(--dock-clearance); }
-.palace-screen--stacked-dock { --dock-clearance: 6.7rem; }
+.palace-screen--stacked-dock { --dock-clearance: 7.5rem; }
 .palace-screen--docked .atlas-frame { padding-block-end: var(--dock-clearance); }
 .palace-screen__dock {
   position: fixed; z-index: 15; inset-block-end: .75rem; inset-inline-start: 50%;

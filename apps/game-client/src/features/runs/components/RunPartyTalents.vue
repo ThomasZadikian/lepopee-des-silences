@@ -529,7 +529,7 @@ async function save() {
 .rings-footer b { color: var(--gold); margin-inline-end: .12rem; }
 .rings-footer .atlas-legend-inactive { color: #a2b3b0; margin-inline-start: .36rem; }
 .rings-footer em { color: #ffc09b; font-style: normal; margin-inline-start: .36rem; }
-.talent-actions { background: #16272a; border: 1px solid #a68e5980; border-radius: 8px; margin-top: .65rem; padding: .6rem; position: sticky; bottom: 0; z-index: 3; }
+.talent-actions { background: #16272a; border: 1px solid #a68e5980; border-radius: 8px; margin-top: .65rem; padding: .6rem; position: sticky; bottom: var(--dock-clearance, 0px); z-index: 3; }
 .talent-actions p { margin: .4rem 0 0; font-size: .85rem; }
 .talent-actions .es-btn:not(.es-btn--mint) { color: #f2dfba; background: #243b36; border-color: #83704e; }
 .talent-actions [role=alert] { color: #ffc2b0; font-weight: 650; }
