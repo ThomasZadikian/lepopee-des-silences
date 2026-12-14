@@ -303,11 +303,11 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // A reconstruction tracks the actual target through a forced formation change.
   const point = fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const trailFrom = cue.kind === 'heroic-accent'
-    ? cue.sourceId ? fallback.value[cue.sourceId]
-      : cue.previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
-        ? { ...unit, rank: cue.previousRank! } : unit), aspect.value)[cue.anchorId] : undefined
-    : undefined;
+  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' ? cue.sourceId : undefined;
+  const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
+  const trailFrom = sourceId ? fallback.value[sourceId]
+    : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
+      ? { ...unit, rank: previousRank } : unit), aspect.value)[cue.anchorId] : undefined;
   return point ? [{ cue, point, row, trailFrom }] : [];
 }));
 const quakeTiming = computed(() => {

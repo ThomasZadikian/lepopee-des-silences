@@ -79,6 +79,7 @@ type ImpactKind = 'damage' | 'heal' | 'guard' | 'miss' | 'dodge' | 'immune' | 's
 type ImpactLabel = { kind: ImpactKind; text: string };
 type ImpactFeedback = { targetId: string; labels: ImpactLabel[]; quality?: ImpactQuality };
 const impactReadMs = 1400;
+export const multiTargetReadMs = (animated: boolean) => animated ? 900 : 620;
 const enemyMenuMs = 600;
 const enemyBrowseMs = 650;
 const enemyLockedMs = 900;
@@ -853,36 +854,87 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         enemyThreats.value = null;
         const journalTarget = standProud === 'gold-guard' ? target : event.targetId ?? targetId;
-        record(journalEvent(event, previous.fighters, label, journalTarget, eventSkillDescription(event, batch)));
-        const summary = impacts.map(({ targetId, labels }) => {
-          const name = previous.fighters.find(unit => unit.id === targetId)?.name;
-          return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
-        }).join(' · ');
-        if (summary) played.message = `${actionText} · ${summary}`;
-        last.value = played;
-        replay.value = settleEvent(replay.value ?? previous, event, batch.after,
+        const publishJournal = () => {
+          record(journalEvent(event, previous.fighters, label, journalTarget, eventSkillDescription(event, batch)));
+          const summary = impacts.map(({ targetId, labels }) => {
+            const name = previous.fighters.find(unit => unit.id === targetId)?.name;
+            return [name, labels.map(effect => effect.text).join(', ')].filter(Boolean).join(' : ');
+          }).join(' · ');
+          if (summary) played.message = `${actionText} · ${summary}`;
+          last.value = played;
+        };
+        // Apply the server event exactly once. Intermediate frames only reveal each target's
+        // final state; they never recompute damage, status rules or a follow-up action.
+        const impactStart: Snapshot = replay.value ?? previous;
+        const settled = settleEvent(impactStart, event, batch.after,
           event.spawnedId ? batch.events.slice(index + 1) : []);
-        if (talentImpacts.length)
-          talentStageCues.value = [...talentStageCues.value, ...talentImpacts.map(effect => ({ ...effect, id: ++talentStageId }))];
+        const sequential = impacts.length > 1;
+        if (!sequential) {
+          publishJournal();
+          replay.value = settled;
+        }
         if (event.kind === 'Move' && event.visual === 'back-jump') poseCue.value = played;
         const groundRelease = event.skillKey === 'skill.hall.sentinel.seal.release'
           || event.skillKey === 'skill.hall.sentinel.gate.release';
         if (groundRelease && event.groundRanks?.length)
           sentinelFracture.value = { id: ++fractureId, ranks: [...event.groundRanks] };
-        const marked = replayedSeals.value ?? [];
-        const seals = marked.filter(seal =>
-          (!groundRelease || seal.casterId !== event.actorId)
-          && (!event.sentinelSeal || seal.casterId !== event.sentinelSeal.casterId)
-          && replay.value?.fighters.some(unit => unit.id === seal.casterId && unit.hp > 0));
-        if (event.sentinelSeal) seals.push(event.sentinelSeal);
-        if (event.sentinelSeal || seals.length !== marked.length) replayedSeals.value = seals;
+        const syncSeals = (atContact: boolean) => {
+          const marked = replayedSeals.value ?? [];
+          const seals = marked.filter(seal =>
+            (!atContact || !groundRelease || seal.casterId !== event.actorId)
+            && (!atContact || !event.sentinelSeal || seal.casterId !== event.sentinelSeal.casterId)
+            && replay.value?.fighters.some(unit => unit.id === seal.casterId && unit.hp > 0));
+          if (atContact && event.sentinelSeal) seals.push(event.sentinelSeal);
+          if ((atContact && event.sentinelSeal) || seals.length !== marked.length) replayedSeals.value = seals;
+        };
+        syncSeals(true);
 
-        if (impacts.length) {
+        const castCues = talentStageCues.value;
+        const publishCues = (effects: typeof talentImpacts) => {
+          if (talentImpacts.length)
+            talentStageCues.value = [...castCues, ...effects.map(effect => ({ ...effect, id: ++talentStageId }))];
+        };
+        const revealImpact = (impact: ImpactFeedback) => {
           impactFeedback.value = {
-            id: ++impactId, actorId: actor.id, label, targets: impacts,
+            id: ++impactId, actorId: actor.id, label, targets: [impact],
             ...(event.kind === 'Tick' && { periodic: true }),
           };
-          if (enemyPreview.value) enemyPreview.value = { ...enemyPreview.value, phase: 'impact', targetId };
+          if (enemyPreview.value)
+            enemyPreview.value = { ...enemyPreview.value, phase: 'impact', targetId: impact.targetId };
+        };
+        let lastEffects = talentImpacts;
+        if (sequential) {
+          const revealed = new Set<string>();
+          const allTargets = new Set(impacts.map(impact => impact.targetId));
+          const finalById = new Map(settled.fighters.map(unit => [unit.id, unit]));
+          for (const [step, impact] of impacts.entries()) {
+            const lastTarget = step === impacts.length - 1;
+            revealed.add(impact.targetId);
+            replay.value = lastTarget ? settled : {
+              ...impactStart,
+              cursor: settled.cursor,
+              fighters: impactStart.fighters.map(unit => revealed.has(unit.id) ? finalById.get(unit.id) ?? unit : unit),
+            };
+            syncSeals(false);
+            lastEffects = talentImpacts.filter(effect => effect.anchorId === impact.targetId
+              || (step === 0 && !allTargets.has(effect.anchorId)));
+            publishCues(lastEffects);
+            revealImpact(impact);
+            if (lastTarget) {
+              publishJournal();
+            } else {
+              const animateTarget = motionEnabled();
+              const hold = Math.max(multiTargetReadMs(animateTarget),
+                ...lastEffects.map(effect => Math.min(1150, talentStageImpactHold(effect, animateTarget))));
+              await nextTick();
+              if (cancelled) return;
+              await wait(hold);
+              if (cancelled) return;
+            }
+          }
+        } else {
+          publishCues(talentImpacts);
+          if (impacts[0]) revealImpact(impacts[0]);
         }
         // Never fast-forward past an enemy event or a resource change when animations
         // are disabled. The next actor cannot open its menu before this hit has read.
@@ -897,7 +949,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           : enemyActing || animatedMotion ? actionDuration : 0;
         const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? animatedMotion ? sentinelFractureMs : 640 : 0,
           talentCast ? animatedMotion ? talentStageDuration(talentCast) - leadMs : 420 : 0,
-          ...talentImpacts.map(effect => talentStageImpactHold(effect, animatedMotion)));
+          ...lastEffects.map(effect => talentStageImpactHold(effect, animatedMotion)));
         if (visualDwellMs) {
           // Wait from the DOM update, not merely from receipt of the API response.
           await nextTick();

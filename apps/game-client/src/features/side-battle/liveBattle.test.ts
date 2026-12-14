@@ -13,10 +13,10 @@ import type {
   TacticalCombatResponse,
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
-import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
+import { liveCommands, multiTargetReadMs, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
 import { commandVitalityCost } from './targetPreview';
 import { faceoffDuration, rarityDuration } from './battleEntrance';
-import { talentStageLead } from './talentStageEffects';
+import { impactTalentEffects, talentStageImpactHold, talentStageLead } from './talentStageEffects';
 import { actionDuration, castLeadMs, motionContactMs, motionDuration, motionTiming } from './poses';
 
 const attack: CombatantSkillRuntimeDto = {
@@ -950,20 +950,25 @@ describe('adaptateur du combat de profil en jeu', () => {
       legalTargetIds: ['ally1', 'ally2', 'e1', 'e2'],
     });
     after.allies = [unit('ally1', 'Player', 'back', 0, 8), unit('ally2', 'Player', 'middle', 1, 6)];
-    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
-      event({ actorId: 'ally1', skillKey: 'skill.mane.compassion', skillName: 'Compassion', targetId: 'ally2', visual: 'staff',
-        impacts: [{ combatantId: 'ally2', vitalityDelta: -1, defeated: false, missed: false },
-          { combatantId: 'ally1', vitalityDelta: -1, defeated: false, missed: false }] }),
-    ]));
+    const compassion = event({ actorId: 'ally1', skillKey: 'skill.mane.compassion', skillName: 'Compassion', targetId: 'ally2', visual: 'staff',
+      impacts: [{ combatantId: 'ally2', vitalityDelta: -1, defeated: false, missed: false },
+        { combatantId: 'ally1', vitalityDelta: -1, defeated: false, missed: false }] });
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [compassion]));
     useTacticalCombatStore().setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
     await ui.apply('skill:skill.mane.compassion', 'ally2');
     expect(ui.poseCue.value).toMatchObject({ actor: 'ally1', target: 'ally2', action: 'cover' });
     await vi.advanceTimersByTimeAsync(motionTiming('staff', true).contactMs);
-    expect(ui.impactFeedback.value?.targets).toMatchObject([
-      { targetId: 'ally2', labels: [{ kind: 'heal', text: '+1 PV' }] },
-      { targetId: 'ally1', labels: [{ kind: 'heal', text: '+1 PV' }] },
-    ]);
+    expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'ally2', labels: [{ kind: 'heal', text: '+1 PV' }] }]);
+    expect(ui.talentStageCues.value.filter(cue => cue.anchorId === 'ally1')).toHaveLength(0);
+    expect(ui.battle.value.fighters.filter(fighter => fighter.side === 'ally').map(f => f.hp)).toEqual([7, 6]);
+    const hold = Math.max(multiTargetReadMs(true), ...impactTalentEffects(compassion)
+      .filter(cue => cue.anchorId === 'ally2').map(cue => Math.min(1150, talentStageImpactHold(cue, true))));
+    await vi.advanceTimersByTimeAsync(hold - 1);
+    expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('ally2');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ui.impactFeedback.value?.targets).toMatchObject([{ targetId: 'ally1', labels: [{ kind: 'heal', text: '+1 PV' }] }]);
+    expect(ui.talentStageCues.value.some(cue => cue.anchorId === 'ally2')).toBe(false);
     expect(ui.journal.value.filter(row => row.action === 'Compassion')).toHaveLength(1);
     expect(ui.battle.value.fighters.filter(fighter => fighter.side === 'ally').map(f => f.hp)).toEqual([8, 6]);
   });
@@ -1523,13 +1528,18 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.fighters.find(unit => unit.id === 'e1')?.hp).toBe(10);
     expect(ui.impactFeedback.value).toBeNull();
     await vi.advanceTimersByTimeAsync(castLeadMs);
-    expect(ui.impactFeedback.value?.targets).toEqual([
+    const feedback = [
       { targetId: 'e1', labels: [{ kind: 'damage', text: '−4 PV' }, { kind: 'guard', text: '3 absorbés' }] },
       { targetId: 'e2', labels: [{ kind: 'guard', text: '+8 garde' }, { kind: 'miss', text: 'Raté' }] },
       { targetId: 'ally2', labels: [{ kind: 'heal', text: '+4 PV' }, { kind: 'status', text: 'Dégâts sur la durée' }] },
       { targetId: 'ally1', labels: [{ kind: 'immune', text: 'Immunisé' }] },
       { targetId: 'e3', labels: [{ kind: 'dodge', text: 'Esquivé' }] },
-    ]);
+    ];
+    for (const [index, target] of feedback.entries()) {
+      if (index) await vi.advanceTimersByTimeAsync(multiTargetReadMs(false));
+      expect(ui.impactFeedback.value?.targets).toEqual([target]);
+      expect(ui.busy.value).toBe(true);
+    }
     await vi.advanceTimersByTimeAsync(1399);
     expect(ui.impactFeedback.value).not.toBeNull();
     await vi.advanceTimersByTimeAsync(1);
@@ -1537,6 +1547,37 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battle.value.last?.message).toContain('e1 : −4 PV, 3 absorbés');
     expect(ui.battle.value.last?.message).toContain('ally2 : +4 PV');
     expect(ui.busy.value).toBe(false);
+  });
+
+  it('finishes each target’s feedback before revealing the next and cancelling cannot leak a later hit', async () => {
+    vi.useFakeTimers();
+    const before = state(), after = state();
+    const store = useTacticalCombatStore();
+    const base = { defeated: false, missed: false };
+    const skill = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'strike', targetId: 'e1', impacts: [
+        { ...base, combatantId: 'e2', vitalityDelta: 2 },
+        { ...base, combatantId: 'e1', vitalityDelta: 4 },
+        { ...base, combatantId: 'e2', vitalityDelta: 1, guardAbsorbed: 3 },
+      ] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true))!;
+    await ui.apply('skill:strike', 'e1');
+    await vi.advanceTimersByTimeAsync(motionTiming(undefined, true).contactMs);
+    expect(ui.impactFeedback.value?.targets).toEqual([
+      { targetId: 'e2', labels: [{ kind: 'damage', text: '−3 PV' }, { kind: 'guard', text: '3 absorbés' }] },
+    ]);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e2')?.hp).toBe(7);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
+    expect(ui.journal.value).toHaveLength(0);
+    await ui.apply('skill:strike', 'e1');
+    expect(skill).toHaveBeenCalledOnce();
+    store.setCombat({ ...before, id: 'next' });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ui.impactFeedback.value).toBeNull();
+    expect(ui.journal.value).toHaveLength(0);
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.hp).toBe(10);
   });
 
   it('keeps critical and affinity independent per target and styles damage absorbed by guard', async () => {
@@ -1557,12 +1598,16 @@ describe('adaptateur du combat de profil en jeu', () => {
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     await ui.apply('skill:strike', 'e1');
     await vi.advanceTimersByTimeAsync(castLeadMs);
-    expect(ui.impactFeedback.value?.targets).toMatchObject([
+    const feedback = [
       { targetId: 'e1', quality: { critical: true, affinity: 'Weak' }, labels: [{ kind: 'damage', text: '−9 PV' }] },
       { targetId: 'e2', quality: { critical: false, affinity: 'Resistant' }, labels: [{ kind: 'guard', text: '4 absorbés' }] },
       { targetId: 'ally1', labels: [{ kind: 'immune', text: 'Immunisé' }] },
-    ]);
-    expect(ui.impactFeedback.value?.targets[2]?.quality).toBeUndefined();
+    ];
+    for (const [index, target] of feedback.entries()) {
+      if (index) await vi.advanceTimersByTimeAsync(multiTargetReadMs(false));
+      expect(ui.impactFeedback.value?.targets).toMatchObject([target]);
+    }
+    expect(ui.impactFeedback.value?.targets[0]?.quality).toBeUndefined();
     expect(ui.journal.value.at(-1)?.results.map(row => row.effects.map(effect => effect.text))).toEqual([
       ['−9 PV', 'Super efficace', 'Coup critique'], ['4 absorbés par la garde', 'Peu efficace'], ['Immunisé'],
     ]);

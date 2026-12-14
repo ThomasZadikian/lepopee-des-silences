@@ -47,3 +47,41 @@ it('replays one source-to-ally accent per server-confirmed heroic guard gain', (
   });
   expect(effects).toEqual([{ kind: 'heroic-accent', anchorId: 'ally', sourceId: 'unit', variant: 'HeroicUnyielding' }]);
 });
+
+describe('choreography follows the resolved effect of the technique', () => {
+  it('distinguishes Judgment’s green healing from the wave’s damage and ignores immunity', () => {
+    const event = resolve('skill.mane.judgement');
+    const template = event.impacts[0]!;
+    event.impacts = [
+      { ...template, combatantId: 'ally', vitalityDelta: -13 },
+      { ...template, combatantId: 'struck', vitalityDelta: 20 },
+      { ...template, combatantId: 'immune', effectiveness: 'Immune' },
+    ];
+    expect(castTalentEffect(event)).toEqual({ kind: 'judgement', anchorId: 'mane' });
+    expect(impactTalentEffects(event)).toEqual([
+      { kind: 'skill-art', anchorId: 'ally', variant: 'mend' },
+      { kind: 'skill-art', anchorId: 'struck', variant: 'wave' },
+    ]);
+  });
+
+  it.each([
+    ['skill.thomas.analyst', 'scan'], ['skill.thomas.alteration', 'prism'],
+    ['skill.porteur.dernier-rempart', 'ward'], ['skill.hall.watcher.lantern', 'lantern'],
+    ['skill.hall.butler.tea', 'tea'], ['skill.hall.plateau.service', 'tray'],
+    ['skill.mina.gold-experience', 'bloom'], ['skill.mina.the-world', 'binding'],
+  ] as const)('gives %s a readable motif for a server-confirmed result', (key, variant) => {
+    expect(impactTalentEffects(resolve(key, {
+      appliedEffects: [{ key: 'applied', name: 'Appliqué', kind: 'Buff' }],
+    }))).toEqual([{ kind: 'skill-art', anchorId: 'unit', variant }]);
+  });
+
+  it('ties a mutual link to its real source and target', () => {
+    expect(impactTalentEffects(resolve('skill.thomas.mutual-link', { guardGranted: 3 })))
+      .toEqual([{ kind: 'skill-art', anchorId: 'unit', variant: 'link', sourceId: 'mane' }]);
+  });
+
+  it('does not slow the chained blows of Rafale or replace existing ground choreography', () => {
+    expect(impactTalentEffects({ ...resolve('skill.porteur.rafale', { vitalityDelta: 9 }), visual: 'flurry' })).toEqual([]);
+    expect(impactTalentEffects({ ...resolve('skill.hall.sentinel.seal.release', { vitalityDelta: 9 }), visual: 'magic' })).toEqual([]);
+  });
+});

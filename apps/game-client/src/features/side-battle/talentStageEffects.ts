@@ -1,3 +1,4 @@
+import { skillArtForImpact, type SkillImpactVariant } from './skillImpactArt';
 import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffects';
 import { spellAnimationMs } from './poses';
 import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '../combat/types/combatContracts';
@@ -22,17 +23,19 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | { kind: 'restoration'; anchorId: string }
   | { kind: 'bomb'; anchorId: string; variant: MinaDetonationDto['kind'] }
-  | { kind: 'glyph'; anchorId: string; variant: MinorGlyph };
+  | { kind: 'glyph'; anchorId: string; variant: MinorGlyph }
+  | { kind: 'skill-art'; anchorId: string; variant: SkillImpactVariant; sourceId?: string };
 export type TalentStageEffect = CastEffect | ImpactEffect;
 export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
-  'last-oath': { lead: 630, duration: 1230 },
-  judgement: { lead: 730, duration: 1240 },
-  'the-world': { lead: 580, duration: 1120 },
-  restoration: { lead: 0, duration: 960 },
-  bomb: { lead: 0, duration: 760 },
-  glyph: { lead: 0, duration: 590 },
+  'last-oath': { lead: 750, duration: 1430 },
+  judgement: { lead: 820, duration: 1450 },
+  'the-world': { lead: 780, duration: 1480 },
+  restoration: { lead: 0, duration: 1110 },
+  bomb: { lead: 0, duration: 890 },
+  glyph: { lead: 0, duration: 720 },
+  'skill-art': { lead: 0, duration: 730 },
   'heroic-accent': { lead: 0, duration: 570 },
 } satisfies Record<TalentStageEffect['kind'], { lead: number; duration: number }>;
 
@@ -97,7 +100,13 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
         case 'skill.mane.pity': if (harmful) variant = 'pity'; break;
         case 'skill.mane.brotherly-love': if (restored || changed) variant = 'brotherly-love'; break;
       }
-      if (variant) effects.push({ kind: 'glyph', anchorId: impact.combatantId, variant });
+      if (variant) {
+        effects.push({ kind: 'glyph', anchorId: impact.combatantId, variant });
+      } else {
+        const art = skillArtForImpact(event, impact);
+        if (art) effects.push({ kind: 'skill-art', anchorId: impact.combatantId, variant: art,
+          ...(art === 'link' && event.actorId !== impact.combatantId ? { sourceId: event.actorId } : {}) });
+      }
     }
   }
   return effects;

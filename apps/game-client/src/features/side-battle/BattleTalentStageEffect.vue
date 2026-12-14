@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import type { BattleAnchors } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
@@ -126,6 +127,8 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
           <ellipse rx="830" ry="431" class="judgement-rim" />
           <ellipse rx="735" ry="392" class="judgement-trail" />
           <path class="judgement-trail" d="M793-168Q837-79 828 18M750 178Q669 267 544 324M568-318Q675-267 726-221" />
+          <circle v-for="angle in clockMarks" :key="angle" class="judgement-spark" cy="-390"
+            :r="angle % 60 === 0 ? 8 : 5" :transform="`scale(1.85 1) rotate(${angle})`" />
         </g>
       </g>
     </svg>
@@ -159,9 +162,15 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
       </svg>
     </template>
 
-    <svg v-else-if="cue.kind === 'glyph'" class="minor-glyph" viewBox="-28 -28 56 56">
-      <path :d="glyphs[cue.variant]" />
-    </svg>
+    <template v-else-if="cue.kind === 'glyph'">
+      <SkillImpactArtwork :variant="cue.variant === 'compassion-heal' ? 'mend'
+        : cue.variant === 'brotherly-love' ? 'ward' : cue.variant === 'pity' ? 'flare' : 'ash'"
+        :point="point" :duration="talentStageDuration(cue)" :animated="animated" />
+      <svg class="minor-glyph" viewBox="-28 -28 56 56"><path :d="glyphs[cue.variant]" /></svg>
+    </template>
+
+    <SkillImpactArtwork v-else-if="cue.kind === 'skill-art'" :variant="cue.variant" :point="point"
+      :trail-from="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
     <svg v-else class="restore-geometry" viewBox="-111 -167 222 183">
       <ellipse class="restore-floor" cy="3" rx="99" ry="10" />
@@ -228,7 +237,8 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .judgement-origin { fill:#2da57540; stroke:#a2ffb6; stroke-width:2; }
 .judgement-origin path { fill:none; }
 .judgement-wave { opacity:.62; }
-.judgement-rim { fill:none; stroke:#a8ffcb; stroke-width:4.5; }
+.judgement-rim { fill:none; stroke:#a8ffcb; stroke-width:4.5; filter:drop-shadow(0 0 6px #64e7a9); }
+.judgement-spark { fill:#bdffd0; opacity:.83; }
 .judgement-trail { fill:none; stroke:#57ffb1; stroke-width:2; opacity:.7; }
 .animated .judgement-origin { animation:judgement-wake var(--fx-duration) ease-out both; }
 .animated .judgement-wave { animation:judgement-wave var(--fx-duration) linear both; }
@@ -246,7 +256,7 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 .animated .time-dial { animation:world-dial var(--fx-duration) ease-out both; }
 @keyframes world-wash { 0%,100% { opacity:0; } 36%,73% { opacity:1; } }
 @keyframes world-band { 0%,100% { opacity:0; transform:translate(-16%,-19%) skewY(-11deg); } 52%,74% { opacity:.29; transform:translate(0,0) skewY(0); } }
-@keyframes world-dial { 0% { opacity:0; transform:rotate(-30deg) scale(.42); } 52%,74% { opacity:.85; transform:rotate(0) scale(1.15); } 100% { opacity:0; transform:rotate(0) scale(1.23); } }
+@keyframes world-dial { 0% { opacity:0; transform:rotate(-30deg) scale(.42); } 52%,78% { opacity:.85; transform:rotate(0) scale(1.15); } 100% { opacity:0; transform:rotate(0) scale(1.23); } }
 
 .minor-glyph {
   position:absolute; width:clamp(35px,5%,76px); left:var(--fx-x); top:var(--fx-center); transform:translate(-50%,-50%);
