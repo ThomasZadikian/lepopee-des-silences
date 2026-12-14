@@ -168,6 +168,23 @@ describe('EnemyBattleDossier', () => {
     view.unmount();
   });
 
+  it('opens the index over the constellation, then closes it when a talent is chosen', async () => {
+    const dto = enemy();
+    dto.combatant.enemyTalents = { level: 1, branchName: null, branchRank: 0, branchSize: 5,
+      talents: [{ name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique.' }] };
+    const view = mount(EnemyBattleDossier, { props: { enemy: dto } });
+    await view.get('[data-enemy-talent-open]').trigger('click');
+    const dialog = view.get('[data-talent-atlas="enemy"]');
+    expect(dialog.find('nav[aria-label="Talents actifs"]').exists()).toBe(false);
+    await dialog.get('.rings-index-toggle').trigger('click');
+    const index = dialog.get('nav[aria-label="Talents actifs"]');
+    expect(index.attributes('data-atlas-float')).toBe('left');
+    await index.get('[data-enemy-talent-index="0"]').trigger('click');
+    expect(dialog.find('nav[aria-label="Talents actifs"]').exists()).toBe(false);
+    expect(dialog.get('[data-enemy-talent-detail]').attributes('data-atlas-float')).toBe('right');
+    view.unmount();
+  });
+
   it('restores focus on the dossier button after escaping the nested view without closing the dossier', async () => {
     const dto = enemy();
     dto.combatant.enemyTalents = { level: 1, branchName: null, branchRank: 0, branchSize: 5,

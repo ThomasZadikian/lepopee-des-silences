@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue';
+import TalentAtlasFloat from '../../../shared/components/TalentAtlasFloat.vue';
+import { oppositeTalentAtlasEdge } from '../../../shared/components/talentAtlasDock';
 import TalentAtlasSky from '../../../shared/components/TalentAtlasSky.vue';
 import { heroPortraitForDefinition } from '../../side-battle/heroPortraits';
 import { useRunStore } from '../stores/runStore';
@@ -32,6 +34,7 @@ const hoveredRing = ref<number | null>(null);
 const focus = ref<Focus | null>(null);
 const detailHeading = ref<HTMLElement>();
 let detailOpener: HTMLElement | null = null;
+const detailSide = ref<'left' | 'right'>('right');
 const zoom = ref(100);
 const scroll = ref<HTMLElement | null>(null);
 const atlasId = useId();
@@ -203,6 +206,7 @@ function inspectCenter(event: MouseEvent) {
 
 async function inspect(event: MouseEvent, item: Focus) {
   detailOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  detailSide.value = oppositeTalentAtlasEdge(detailOpener, scroll.value);
   focus.value = item;
   if (event.detail === 0) {
     await nextTick();
@@ -286,26 +290,24 @@ async function save() {
 
     <form v-else class="talent-loadout" :aria-label="`Talents de ${member?.displayName}`" @submit.prevent="save">
       <div class="rings-shell" :class="{ 'rings-shell--heroic': heroic, 'rings-shell--classical': classicalAtlas }">
-        <header class="rings-header">
-          <div><p class="rings-eyebrow">Constellation</p><h3>{{ member?.displayName }}</h3></div>
+        <header class="rings-toolbar">
           <div class="rings-tabs" role="group" aria-label="Constellation">
             <button type="button" :aria-pressed="!heroic" @click="switchMode(false)">Classique</button>
             <button type="button" :aria-pressed="heroic" @click="switchMode(true)">Héroïque</button>
           </div>
-        </header>
-
-        <div class="rings-index">
-          <span class="rings-eyebrow">{{ heroic ? 'Progression héroïque' : 'Rangs équipés' }}</span>
-          <strong>{{ heroic ? heroicPath.filter(node => selected.has(node.key)).length : classicCount }}
-            / {{ heroic ? heroicPath.length : rings.length }}</strong>
+          <div class="rings-index">
+            <span class="rings-eyebrow">{{ heroic ? 'Progression héroïque' : 'Rangs équipés' }}</span>
+            <strong>{{ heroic ? heroicPath.filter(node => selected.has(node.key)).length : classicCount }}
+              / {{ heroic ? heroicPath.length : rings.length }}</strong>
+          </div>
           <div class="atlas-zoom" role="group" aria-label="Zoom de l’atlas">
             <button type="button" aria-label="Dézoomer" :disabled="zoom === 100" @click="adjustZoom(-25)">−</button>
             <button type="button" aria-label="Réinitialiser le zoom" @click="adjustZoom(0)">{{ zoom }} %</button>
             <button type="button" aria-label="Zoomer" :disabled="zoom === 175" @click="adjustZoom(25)">+</button>
           </div>
-        </div>
+        </header>
 
-        <div class="rings-main" :class="{ 'rings-main--with-detail': !!detail }">
+        <div class="rings-main">
           <div ref="scroll" class="atlas-scroll" tabindex="0" role="region" aria-label="Carte des talents, défilement horizontal">
             <div class="rings-stage" :style="{ width: `${zoom}%`, '--atlas-scale': zoom / 100, '--atlas-min-width': `${720 * zoom / 100}px` }">
               <TalentAtlasSky :motion="motion" :heroic="heroic" />
@@ -370,8 +372,8 @@ async function save() {
             </div>
           </div>
 
-          <aside v-if="detail" class="rings-detail" aria-label="Détail du talent">
-            <button class="rings-detail-close" type="button" aria-label="Fermer le détail du talent" @click="closeDetail">×</button>
+          <TalentAtlasFloat v-if="detail" class="rings-detail" :side="detailSide" label="Détail du talent"
+            close-label="Fermer le détail du talent" @close="closeDetail">
             <div aria-live="polite">
               <p class="rings-eyebrow">{{ detailLabel }}</p>
               <h4 ref="detailHeading" tabindex="-1">{{ detail.node.name }}</h4>
@@ -397,7 +399,7 @@ async function save() {
                 </p>
               </template>
             </div>
-          </aside>
+          </TalentAtlasFloat>
         </div>
 
         <footer class="rings-footer">
@@ -427,7 +429,7 @@ async function save() {
 </template>
 
 <style scoped>
-.run-talents { min-width: 0; container-type: inline-size; display: flex; flex-direction: column; flex: 1; }
+.run-talents { min-width: 0; display: flex; flex-direction: column; flex: 1; }
 .talent-members, .talent-buttons { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
 .talent-members { margin-bottom: .65rem; }
 .talent-members .es-btn { display: inline-flex; gap: .55rem; min-width: 7rem; min-height: 2.45rem; align-items: center;
@@ -439,8 +441,8 @@ async function save() {
 .talent-loadout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .rings-shell { flex: 1; display: flex; flex-direction: column; --gold: #eccd91; --quiet: #bbcfc6; --line: #c3ad7750; color: #fff1d8; background: #112021; border: 1px solid #6f684a; border-radius: 12px; box-shadow: inset 0 0 0 3px #f4d39614; overflow: hidden; }
 .rings-shell--heroic { --gold: #ffd2a0; background: #231d24; }
-.rings-header { display: flex; justify-content: space-between; gap: .7rem; flex-wrap: wrap; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
-.rings-header h3 { margin: .22rem 0 0; font: 500 clamp(1.25rem, 2.4vw, 1.65rem)/1.1 Georgia, serif; }
+.rings-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; padding: .38rem .65rem;
+  border-bottom: 1px solid var(--line); background: #10191b73; }
 .rings-eyebrow { margin: 0; color: var(--gold); font: 700 .66rem/1.35 system-ui; letter-spacing: .10em; text-transform: uppercase; }
 .rings-tabs { display: flex; gap: .3rem; }
 .rings-tabs button, .atlas-zoom button, .rings-equip {
@@ -448,14 +450,12 @@ async function save() {
   cursor: pointer; font: 650 .77rem/1.25 system-ui; padding: .4rem .59rem;
 }
 .rings-tabs [aria-pressed=true] { background: #36493e; border-color: var(--gold); }
-.rings-index { display: flex; align-items: center; gap: .45rem; padding: .35rem .7rem;
-  border-bottom: 1px solid var(--line); background: #10191b73; }
+.rings-index { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .rings-index > strong { color: #e8dfcb; font: 500 .81rem/1.3 system-ui; }
 .atlas-zoom { display: flex; gap: .3rem; margin-inline-start: auto; }
 .atlas-zoom button { padding: .23rem .52rem; min-width: 32px; }
 .atlas-zoom button:disabled { opacity: .46; cursor: default; }
-.rings-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-items: stretch; }
-.rings-main--with-detail { grid-template-columns: minmax(0,1fr) clamp(220px,24%,340px); }
+.rings-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; position: relative; isolation: isolate; }
 .atlas-major-zone { fill: #f0c77c13; stroke: #e2bd688e; }
 .atlas-major-zone--reserved { fill: #f0c77c08; stroke: #e2bd6868; stroke-dasharray: 4 5; }
 .rings-star.atlas-major-node { width: calc(38px * var(--atlas-scale, 1)); border-width: 2px; box-shadow: 0 0 0 2px #f4cb8626; }
@@ -464,8 +464,8 @@ async function save() {
 .atlas-synergy { stroke: #87e2cc; stroke-width: 1.5; stroke-dasharray: 4 5; }
 .atlas-scroll { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: auto; scrollbar-color: #b7ad87 #14282a; }
 .atlas-scroll:focus-visible { outline: 2px solid #fff0ba; outline-offset: -2px; }
-.rings-stage { width: 100%; min-width: var(--atlas-min-width, 720px); position: relative; isolation: isolate;
-  min-height: calc(var(--atlas-scale, 1) * max(406px, 50dvh));
+.rings-stage { width: 100%; min-width: var(--atlas-min-width, 720px); position: relative; isolation: isolate; container-type: inline-size;
+  min-height: calc(var(--atlas-scale, 1) * max(430px, 58dvh));
   background: radial-gradient(ellipse at 42% 50%, #213b36, #152a31 54%, #0c171f 100%); }
 .atlas-no-heroics { position: absolute; z-index: 1; top: 72%; inset-inline: .5rem; text-align: center; color: var(--quiet); }
 .rings-shell--heroic .rings-stage { background: radial-gradient(ellipse at center, #5b3329, #32262e 49%, #1c1c23 89%); }
@@ -513,17 +513,12 @@ async function save() {
   text-shadow: 0 1px 3px #0e171c; font: 650 calc(.72rem * var(--atlas-scale, 1))/1.12 system-ui; text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.rings-shell--classical .atlas-node-name { max-width: calc(81px * var(--atlas-scale, 1)); hyphens: auto; overflow-wrap: anywhere; }
+.rings-shell--classical .atlas-node-name { max-width: clamp(calc(72px * var(--atlas-scale, 1)), 8.15cqw, calc(125px * var(--atlas-scale, 1)));
+  hyphens: auto; overflow-wrap: anywhere; }
 .rings-shell--heroic .atlas-node-name, .atlas-final .atlas-node-name { -webkit-line-clamp: 3; }
 .atlas-node-name small { color: var(--quiet); font-size: calc(.63rem * var(--atlas-scale, 1)); display: block; margin-top: .13rem; }
 .atlas-final { width: calc(38px * var(--atlas-scale, 1)); }
 .atlas-node-title { top: auto; bottom: calc(100% + 5px); color: var(--quiet); letter-spacing: .08em; text-transform: uppercase; }
-.rings-detail { position: relative; min-width: 0; border-left: 1px solid var(--line);
-  padding: 1.05rem; background: radial-gradient(ellipse at 8% 0%, #2f493e80, transparent 70%), #10191b73; }
-.rings-detail-close { position: absolute; right: .6rem; top: .55rem; width: 2rem; height: 2rem;
-  color: #fff0cf; background: #20302f; border: 1px solid var(--line); border-radius: .4rem; cursor: pointer; font-size: 1.2rem; }
-.rings-detail .rings-eyebrow:first-child { padding-right: 1.9rem; }
-.rings-detail h4 { padding-right: 1.55rem; }
 .rings-detail h4 { font: 500 clamp(1.12rem, 1.8vw, 1.55rem)/1.12 Georgia, serif; margin: .3rem 0 .6rem; }
 .rings-effect, .rings-stat, .rings-lock, .rings-preview { font: .9rem/1.5 system-ui; margin: .5rem 0; overflow-wrap: anywhere; }
 .rings-stat, .rings-preview { color: var(--quiet); }
@@ -540,8 +535,4 @@ async function save() {
 .talent-actions p { margin: .4rem 0 0; font-size: .85rem; }
 .talent-actions .es-btn:not(.es-btn--mint) { color: #f2dfba; background: #243b36; border-color: #83704e; }
 .talent-actions [role=alert] { color: #ffc2b0; font-weight: 650; }
-@container (max-width: 900px) {
-  .rings-main { grid-template-columns: minmax(0, 1fr); }
-  .rings-detail { border-left: 0; border-top: 1px solid var(--line); }
-}
 </style>

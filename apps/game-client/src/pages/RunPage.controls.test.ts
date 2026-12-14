@@ -327,7 +327,10 @@ describe('RunPage session and test controls', () => {
     expect(view.find('.carnet-spread').exists()).toBe(false);
     expect(atlas.find('.rings-detail').exists()).toBe(false);
     await atlas.get('[data-talent-innate]').trigger('click');
-    expect(atlas.get('.rings-detail').text()).toContain('Rémanence');
+    const detail = atlas.get('.rings-detail');
+    expect(detail.text()).toContain('Rémanence');
+    expect(detail.attributes('data-atlas-float')).toBe('right');
+    expect(detail.element.parentElement).toBe(atlas.get('.atlas-scroll').element.parentElement);
     await atlas.get('[aria-label="Fermer le détail du talent"]').trigger('click');
     expect(atlas.find('.rings-detail').exists()).toBe(false);
     await atlas.trigger('keydown', { key: 'Escape' });

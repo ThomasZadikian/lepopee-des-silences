@@ -59,10 +59,10 @@ function handleKey(event: KeyboardEvent) {
   background-image: linear-gradient(120deg, #253833, transparent 56%), radial-gradient(ellipse at 91% 110%, #2f2538, transparent 65%);
 }
 .talent-atlas-screen::backdrop { background: #070d15; }
-.atlas-frame { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; gap: .75rem; padding: clamp(.75rem, 2vw, 2rem); max-width: 1920px; margin: auto; }
-.atlas-masthead { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid #d5bd7f50; padding: 0 0 .75rem; }
+.atlas-frame { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100%; gap: .55rem; padding: .75rem clamp(.75rem, 1.4vw, 1.5rem); margin: auto; }
+.atlas-masthead { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid #d5bd7f50; padding: 0 0 .55rem; }
 .atlas-masthead p { margin: 0 0 .28rem; color: #e6c78c; font: 700 .68rem/1.3 system-ui; letter-spacing: .16em; text-transform: uppercase; }
-.atlas-masthead h2 { margin: 0; color: #fff0cf; font: 500 clamp(1.75rem, 3.2vw, 3rem)/1.07 var(--font-display, Georgia), serif; }
+.atlas-masthead h2 { margin: 0; color: #fff0cf; font: 500 clamp(1.65rem, 2.4vw, 2.35rem)/1.07 var(--font-display, Georgia), serif; }
 .atlas-back { border: 1px solid #9c8456; background: #20302f; color: #fff1d2; border-radius: .4rem; padding: .55rem .85rem; cursor: pointer; font: 660 .84rem/1.3 system-ui; }
 .atlas-back:hover { background: #324840; }
 .atlas-back:focus-visible { outline: 2px solid #fff0ba; outline-offset: 3px; }
