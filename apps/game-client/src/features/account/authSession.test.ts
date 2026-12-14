@@ -74,7 +74,7 @@ describe('authSession', () => {
       accountId: 'cached-account',
       sessionId: 'cached-session',
       accessToken: 'cached-access-token',
-      accessTokenExpiresAtUtc: '2026-08-31T13:00:00Z',
+      accessTokenExpiresAtUtc: '2099-08-31T13:00:00Z',
       recoveryCodes: null,
     };
     setAuthenticatedSession(session);
