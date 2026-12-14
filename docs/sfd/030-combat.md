@@ -162,6 +162,8 @@ Appel du Hall dessine un seuil doré aux pieds de chaque renfort au moment où l
 
 Le Grand mannequin distingue sa frappe massive, avec un arc de bois et des échardes au vrai contact, de son balayage près du sol. Rotation mortelle suit la figurine qui tourne et marque chaque impact confirmé séparément. Le ralentissement laisse un cercle bas uniquement sur les cibles que le moteur a réellement ralenties. L’arrivée, les secousses et le rythme des impacts sont inchangés.
 
+Les Attaques natives distinguent la lame, le corps à corps sans arme et la griffe, ainsi que l’énergie du bâton, l’éclat du sceptre et le feuillet du grimoire. L’arme portée sélectionne la silhouette ; aucune arme ne change de règle. Une action de Garde dresse son bouclier au gain confirmé, tandis qu’un coup absorbé fait réagir uniquement la garde du destinataire réel. La Contre-garde se prépare avec un chevron distinct ; lors d’une interception le motif suit le Porteur, et une annulation complète se lit comme une fermeture nette sans éclats. Ces marques n’ajoutent aucun délai entre les frappes.
+
 Un geste générique de base dure 640 ms. Les sorts animés durent 30 % de plus (832 ms pour un geste générique), avec leur tracé et leur point de contact synchronisés en WebGL et SVG. L’Attaque, le déplacement, la navigation et le mode sans animations gardent leur cadence. La silhouette active, sa cible et l’éventuel
 intercepteur passent devant le décor et les combattants inactifs pendant le
 geste, sans changer de rang. Les tracés et chiffres d’impact restent au premier

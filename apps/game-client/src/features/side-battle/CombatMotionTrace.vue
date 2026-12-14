@@ -25,6 +25,7 @@ const tracery = {
   bow: { color: '#eaf2b2', paths: ['M-18 0h35m-7-5 8 5-8 5', 'M-18 0l-5-4m5 4l-5 4'] },
   crossbow: { color: '#dbedff', paths: ['M-10 0h21m-5-4 9 4-9 4Z', 'M-20-5h7m-9 5h8m-6 5h7'] },
   staff: { color: '#acdbe3', paths: ['M-21 7Q-16-16 5-17Q17-17 18-5Q17 5 7 5', 'M-9 13Q6 21 18 7', 'M1-9 5-13l4 4-4 4Z'] },
+  sceptre: { color: '#ffe2a3', paths: ['M-19 18 2-2M-2-9 4-17 12-10 5-1Z', 'M-15-6Q-9-14-2-13M13-1q6 4 6 10'] },
   hammer: { color: '#ffba9a', paths: ['M0-21v12m-5 7 5 5 5-5M-8-1H8v7H-8Z', 'M-20 15h13l5-6 4 6h18', 'm-16 11 5-5m21 0 5 5'] },
   grimoire: { color: '#e5c4ff', paths: ['M0-7q-8-5-17-2V5Q-8 3 0 9Q8 3 17 5V-9Q8-12 0-7v16', 'M-12 15q12 4 24 0M-5-17l5-4 5 4-5 4Z'] },
   magic: { color: '#d8b8ff', paths: ['M0-20 4-5l14 5L4 5 0 20-4 5-14 0l14-5Z', 'M-21-9l3 3m39 12l-3 3'] },

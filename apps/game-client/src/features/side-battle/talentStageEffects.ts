@@ -6,6 +6,7 @@ import type { MinaDetonationDto, SideCombatRank, TacticalCombatEventDto } from '
 import { gainedWatcherMark, watcherSpellImpact, type WatcherSignature } from './watcherSignatureEffects';
 import { hallEnemyImpact, type HallEnemySignature } from './hallEnemyEffects';
 import { hasRecordedEffect } from './battleImpactPresentation';
+import type { GuardSignatureCue } from './guardSignature';
 import { butlerArrival, tacticalSupportImpact, type SupportSignature } from './supportSignatures';
 import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
 import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
@@ -29,6 +30,7 @@ export const heroicGlyphs = {
 type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
+  | GuardSignatureCue
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
   | { kind: 'support-signature'; anchorId: string; variant: SupportSignature; sourceId?: string }
   | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
@@ -47,6 +49,7 @@ const timing = {
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
+  'guard-signature': { lead: 0, duration: 415 },
   'watcher-signature': { lead: 0, duration: 730 },
   'support-signature': { lead: 0, duration: 730 },
   'hall-signature': { lead: 0, duration: 730 },
@@ -61,7 +64,7 @@ const timing = {
 
 export const talentStageDuration = (effect: TalentStageEffect) => spellAnimationMs(timing[effect.kind].duration);
 export const talentStageLead = (effect: CastEffect) => spellAnimationMs(timing[effect.kind].lead);
-export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => motion ? talentStageDuration(effect) : 480;
+export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => effect.kind === 'guard-signature' ? 0 : motion ? talentStageDuration(effect) : 480;
 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {
   if (event.kind !== 'Skill') return;

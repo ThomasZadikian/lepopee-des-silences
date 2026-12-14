@@ -21,10 +21,12 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { nativeStrikeArt } from './nativeStrikeArt';
 import { mannequinSpellArt } from './mannequinSpellArt';
 import { plateauArtFor } from './plateauSignature';
 import { porteurMotionArt } from './porteurSpellArt';
 import { spellCastFootprint } from './spellFootprint';
+import { guardSignatureEffects, type GuardSignatureCue } from './guardSignature';
 import { hitQuality, sentinelPendingEffectKey, type ImpactFeedback, type ImpactLabel, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
 import { isWatcherLanternCast } from './watcherLantern';
@@ -805,12 +807,14 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             && eventTarget(firstRapid) === targetId ? 2 : 1);
         const plateauArt = plateauArtFor(event, targetId);
         const mannequinArt = mannequinSpellArt(event);
+        const nativeArt = nativeStrikeArt(event);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
           ...(spellFootprint && { spellFootprint }),
           ...(porteurArt && { porteurArt }),
           ...(plateauArt && { plateauArt }),
           ...(mannequinArt && { mannequinArt }),
+          ...(nativeArt && { nativeStrikeArt: nativeArt }),
           ...(reading && { reading: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
           ...(flurryChain && { flurryChain }),
@@ -933,10 +937,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         };
         syncSeals(true);
 
+        const guardAccents = guardSignatureEffects(event);
         const castCues = talentStageCues.value;
-        const publishCues = (effects: typeof talentImpacts) => {
-          if (talentImpacts.length)
-            talentStageCues.value = [...castCues, ...effects.map(effect => ({ ...effect, id: ++talentStageId }))];
+        const publishCues = (effects: typeof talentImpacts, guard: GuardSignatureCue[]) => {
+          if (talentImpacts.length || guardAccents.length)
+            talentStageCues.value = [...castCues, ...[...effects, ...guard].map(effect => ({ ...effect, id: ++talentStageId }))];
         };
         const revealImpact = (impact: ImpactFeedback) => {
           impactFeedback.value = {
@@ -962,7 +967,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             syncSeals(false);
             lastEffects = talentImpacts.filter(effect => effect.anchorId === impact.targetId
               || (step === 0 && !allTargets.has(effect.anchorId)));
-            publishCues(lastEffects);
+            // Decorative guard marks follow this exact recipient without adding a hold.
+            publishCues(lastEffects, guardAccents.filter(effect => effect.anchorId === impact.targetId
+              || (step === 0 && !allTargets.has(effect.anchorId))));
             revealImpact(impact);
             if (lastTarget) {
               publishJournal();
@@ -977,7 +984,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             }
           }
         } else {
-          publishCues(talentImpacts);
+          publishCues(talentImpacts, guardAccents);
           if (impacts[0]) revealImpact(impacts[0]);
         }
         // Never fast-forward past an enemy event or a resource change when animations

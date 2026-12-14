@@ -16,6 +16,7 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
+import NativeStrikeVfx from './NativeStrikeVfx.vue';
 import MannequinSpellVfx from './MannequinSpellVfx.vue';
 import PlateauSignatureVfx from './PlateauSignatureVfx.vue';
 import WatcherLanternVfx from './WatcherLanternVfx.vue';
@@ -294,7 +295,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -358,6 +359,26 @@ const plateauContacts = computed(() => {
       variant: art.variant, rebound: continuation && art.contactIds.includes(art.primaryId), duration: 620 } }];
   });
 });
+const nativeWindup = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.nativeStrikeArt;
+  if (!cue || !art) return;
+  const point = points.value[cue.actor], origin = fallback.value[cue.actor], target = fallback.value[cue.target];
+  return point && origin && target ? { point, origin, target, variant: art.variant,
+    duration: cue.timing?.contactMs ?? motionContactMs(cue.motion) } : undefined;
+});
+const nativeContacts = computed(() => {
+  const cue = livePose.value;
+  const art = cue?.nativeStrikeArt;
+  const feedback = live.impactFeedback.value;
+  if (!cue || !art || !feedback || feedback.periodic || cue.actor !== feedback.actorId) return [];
+  return feedback.targets.flatMap(impact => {
+    const point = fallback.value[impact.targetId];
+    return point && art.contacts.includes(impact.targetId)
+      ? [{ key: `${feedback.id}:${impact.targetId}`, props: { point, origin: fallback.value[cue.actor],
+        target: point, variant: art.variant, duration: 540 } }] : [];
+  });
+});
 const mannequinWindup = computed(() => {
   const cue = livePose.value;
   const art = cue?.mannequinArt;
@@ -402,9 +423,10 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
   if (livePose.value?.mannequinArt?.variant === 'rotation-slow' && cue.kind === 'skill-art') return [];
   // A reconstruction tracks the actual target through a forced formation change.
-  const point = fallback.value[cue.anchorId];
+  const point = cue.kind === 'guard-signature' && (cue.variant === 'interpose' || cue.variant === 'cancel')
+    ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' || cue.kind === 'support-signature' ? cue.sourceId : undefined;
+  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' || cue.kind === 'support-signature' || cue.kind === 'guard-signature' ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
@@ -1002,6 +1024,10 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
+      <NativeStrikeVfx v-if="nativeWindup" :key="`native-pose-${poseSerial}`"
+        phase="pose" v-bind="nativeWindup" :animated="motionEnabled" />
+      <NativeStrikeVfx v-for="impact in nativeContacts" :key="`native-impact-${impact.key}`"
+        phase="impact" v-bind="impact.props" :animated="motionEnabled" />
       <MannequinSpellVfx v-if="mannequinWindup" :key="`mannequin-pose-${poseSerial}`"
         phase="pose" v-bind="mannequinWindup" :animated="motionEnabled" />
       <MannequinSpellVfx v-for="impact in mannequinContacts" :key="`mannequin-impact-${impact.key}`"

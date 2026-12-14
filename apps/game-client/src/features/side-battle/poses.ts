@@ -239,6 +239,7 @@ const flurryPhases = {
   closing: { step: flurryCloseStep, swing: flurryCloseSwing },
 };
 const brace = [[0, 0], [.17, .18], [.38, .92], [.68, 1], [.87, .36], [1, 0]] as const;
+const staffPose: Profile = { thrust: .23, sweep: .98, hand: .04, lift: .18, tilt: .12, contact: .47, timing: draw };
 const profiles: Record<CombatMotion, Profile> = {
   fist:       { thrust: .72, sweep: .35, hand: .46, lift: .07, tilt: .13, contact: .96, timing: snap },
   claw:       { thrust: .81, sweep: 1.07, hand: .22, lift: .23, tilt: .18, contact: .79, timing: clawSweep },
@@ -249,7 +250,8 @@ const profiles: Record<CombatMotion, Profile> = {
   greatsword: { thrust: .64, sweep: 1.58, hand: .07, lift: .28, tilt: .26, contact: 1.20, timing: heavy },
   bow:        { thrust: 0, sweep: .52, hand: .25, lift: .018, tilt: .08, contact: .53, timing: draw },
   crossbow:   { thrust: 0, sweep: .20, hand: .20, lift: .03, tilt: .16, contact: .88, timing: snap },
-  staff:      { thrust: .23, sweep: .98, hand: .04, lift: .18, tilt: .12, contact: .47, timing: draw },
+  staff:      staffPose,
+  sceptre:    staffPose,
   hammer:     { thrust: .46, sweep: 1.64, hand: .02, lift: .39, tilt: .31, contact: 1.34, timing: heavy },
   grimoire:   { thrust: 0, sweep: .77, hand: .09, lift: .16, tilt: .04, contact: .33, timing: brace },
   guard:      { thrust: 0, sweep: -.68, hand: -.09, lift: .035, tilt: -.18, contact: 0, timing: brace },

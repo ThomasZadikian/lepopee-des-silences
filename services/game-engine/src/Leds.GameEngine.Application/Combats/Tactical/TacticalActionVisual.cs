@@ -50,7 +50,7 @@ public static class TacticalActionVisual
         var basicStrike = TacticalBasicAttack.IsAnyBasicKey(skill.Key);
         if (basicStrike && !string.IsNullOrWhiteSpace(mainWeaponKey))
             return string.Equals(mainWeaponKey, "item.starter.porteur.weapon", StringComparison.OrdinalIgnoreCase)
-                ? "sword" : FindFamily(mainWeaponKey) ?? Generic;
+                ? "sword" : FindFamily(mainWeaponKey, isWeapon: true) ?? Generic;
 
         foreach (var tag in skill.Tags)
         {
@@ -93,12 +93,19 @@ public static class TacticalActionVisual
             || string.Equals(key, "item.starter.porteur.weapon", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string? FindFamily(string key)
+    private static string? FindFamily(string key, bool isWeapon = false)
     {
         // Key tokens are stable inputs but do not match substrings ("arcanique" is not a bow).
         foreach (var token in key.Split(['.', '-', '_'], StringSplitOptions.RemoveEmptyEntries))
+        {
             if (FamilyCodes.TryGetValue(token, out var family))
                 return family;
+            if (isWeapon && token.Equals("livre", StringComparison.OrdinalIgnoreCase))
+                return "grimoire";
+            if (isWeapon && (token.Equals("sceptre", StringComparison.OrdinalIgnoreCase)
+                || token.Equals("scepter", StringComparison.OrdinalIgnoreCase)))
+                return "sceptre";
+        }
         return null;
     }
 }

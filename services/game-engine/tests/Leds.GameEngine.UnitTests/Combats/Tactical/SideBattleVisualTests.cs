@@ -30,6 +30,10 @@ public sealed partial class SideBattleTests
     [InlineData("item.weapon.marteau-forge", "hammer")]
     [InlineData("item.weapon.baton-silences", "staff")]
     [InlineData("weapon.grimoire-orage", "grimoire")]
+    [InlineData("item.palace-starter.epee", "sword")]
+    [InlineData("item.palace-starter.baton", "staff")]
+    [InlineData("item.palace-starter.livre.rare", "grimoire")]
+    [InlineData("item.palace-starter.sceptre.chromatic.magicdefense", "sceptre")]
     [InlineData("item.weapon.unknown", "generic")]
     public void StrikeVisualUsesMainWeaponFamilyNeverTheDisplayName(string? weapon, string visual)
     {

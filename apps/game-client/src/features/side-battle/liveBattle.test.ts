@@ -783,6 +783,9 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.impactFeedback.value?.targets).toEqual([{ targetId: 'ally1', labels: [
       { kind: 'status', text: 'Interception' }, { kind: 'damage', text: '−3 PV' },
     ] }]);
+    expect(ui.talentStageCues.value).toMatchObject([
+      { kind: 'guard-signature', variant: 'interpose', anchorId: 'ally1', sourceId: 'e1' },
+    ]);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally2')?.hp).toBe(10);
     await vi.advanceTimersByTimeAsync(700);
     expect(ui.poseCue.value).toMatchObject({
@@ -790,6 +793,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     });
     await vi.advanceTimersByTimeAsync(castLeadMs);
     expect(ui.impactFeedback.value).toMatchObject({ actorId: 'ally1', label: 'Riposte', targets: [{ targetId: 'e1' }] });
+    expect(ui.talentStageCues.value.some(cue => cue.kind === 'guard-signature')).toBe(false);
     expect(ui.journal.value.map(entry => entry.action)).toEqual(['Contre-garde', 'Griffe', 'Riposte']);
     expect(ui.battle.value.fighters.find(fighter => fighter.id === 'ally1')?.rank).toBe('back');
     await vi.advanceTimersByTimeAsync(1400);
