@@ -63,7 +63,7 @@ describe('choreography follows the resolved effect of the technique', () => {
 
   it.each([
     ['skill.thomas.alteration', 'prism'],
-    ['skill.porteur.dernier-rempart', 'bastion'], ['skill.porteur.frenesie', 'frenzy'], ['skill.hall.watcher.lantern', 'lantern'],
+    ['skill.porteur.dernier-rempart', 'bastion'], ['skill.porteur.frenesie', 'frenzy'],
     ['skill.hall.plateau.service', 'tray'],
     ['skill.mina.the-world', 'binding'],
   ] as const)('gives %s a readable motif for a server-confirmed result', (key, variant) => {
@@ -91,6 +91,7 @@ describe('choreography follows the resolved effect of the technique', () => {
 
   it('does not slow the chained blows of Rafale or replace existing ground choreography', () => {
     expect(impactTalentEffects({ ...resolve('skill.porteur.rafale', { vitalityDelta: 9 }), visual: 'flurry' })).toEqual([]);
+    expect(impactTalentEffects(resolve('skill.hall.watcher.lantern', { vitalityDelta: 9 }))).toEqual([]);
     expect(impactTalentEffects({ ...resolve('skill.hall.sentinel.seal.release', { vitalityDelta: 9 }), visual: 'magic' })).toEqual([]);
   });
 });

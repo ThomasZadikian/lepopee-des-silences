@@ -18,6 +18,7 @@ export type BattlePose = {
   spellFootprint?: SpellFootprintTone;
   porteurArt?: PorteurMotionArt;
   reading?: true;
+  watcherLantern?: true;
   standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';

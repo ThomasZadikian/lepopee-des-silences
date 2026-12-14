@@ -1,3 +1,4 @@
+import { watcherLanternKey } from './watcherLantern';
 import type { TacticalCombatEventDto, TacticalImpactDto } from '../combat/types/combatContracts';
 
 // A small vocabulary of readable gestures; the resolver still decides what actually lands.
@@ -39,7 +40,7 @@ export const authoredSpellArt = (key: string) => authored.get(key);
 // These moves already have purpose-built choreography, ground decals or apparatus.
 const stagedSeparately = new Set([
   'action.basic.attack', 'action.basic.guard', 'skill.basic.strike', 'skill.basic.guard',
-  'skill.thomas.analyst', 'skill.mina.restoration', 'skill.mina.stand-proud', 'skill.hall.sentinel.seal', 'skill.hall.sentinel.seal.release',
+  watcherLanternKey, 'skill.thomas.analyst', 'skill.mina.restoration', 'skill.mina.stand-proud', 'skill.hall.sentinel.seal', 'skill.hall.sentinel.seal.release',
   'skill.hall.sentinel.gate', 'skill.hall.sentinel.gate.release', 'skill.hall.butler.call', 'skill.porteur.last-oath.riposte',
   'skill.porteur.rafale', 'skill.porteur.counter-guard.riposte', 'skill.porteur.counter-guard.second-riposte',
   'skill.porteur.counter-guard.delayed-riposte',

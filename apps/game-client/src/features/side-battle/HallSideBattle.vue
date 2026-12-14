@@ -16,6 +16,8 @@ import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
 import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
+import WatcherLanternVfx from './WatcherLanternVfx.vue';
+import { hasWatcherBlueFire } from './watcherLantern';
 import CombatMotionTrace from './CombatMotionTrace.vue';
 import StandProudApparition from './StandProudApparition.vue';
 import BattleTalentStageEffect from './BattleTalentStageEffect.vue';
@@ -32,6 +34,7 @@ import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeT
 import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentation';
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenuDeck, reserveInitiativeColumn, type Rect } from './menuPlacement';
+import { combatHudFadeMs } from './combatHudTiming';
 import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveBattle';
 import { commandVitalityCost, targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
@@ -103,7 +106,8 @@ if (typeof window !== 'undefined') {
     else if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) motionOverride.value = false;
   } catch { /* local storage can be disabled */ }
 }
-const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true);
+const live = useLiveSideBattle(() => props.runId, () => motionEnabled.value, true,
+  () => motionEnabled.value && (typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
 const sconcesExtinguished = computed(() => live.hallSconcesExtinguished?.value ?? !!props.room?.hallSconcesExtinguished);
 const battle = live.battle;
 const damageMeter = computed(() => live.damageMeter?.value ?? null);
@@ -286,7 +290,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || cue.porteurArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -319,6 +323,17 @@ const porteurRankContacts = computed(() => {
       ? [{ point, key: `${feedback.id}:${impact.targetId}` }] : [];
   });
 });
+const watcherLantern = computed(() => {
+  const cue = livePose.value;
+  if (!cue?.watcherLantern) return;
+  const source = fallback.value[cue.actor], target = fallback.value[cue.target];
+  if (!source || !target) return;
+  return { source, target, contact: cue.timing?.contactMs ?? motionContactMs(cue.motion) };
+});
+const watcherBurns = computed(() => sceneFighters.value.flatMap(fighter => {
+  const target = points.value[fighter.id];
+  return target && hasWatcherBlueFire(fighter) ? [{ id: fighter.id, target }] : [];
+}));
 const standProud = computed(() => {
   const cue = livePose.value;
   if (!cue?.standProud) return;
@@ -839,7 +854,7 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
-    :data-resolving-action="resolvingAction || undefined"
+    :data-resolving-action="resolvingAction || undefined" :style="{ '--combat-hud-fade': `${combatHudFadeMs}ms` }"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
@@ -930,6 +945,10 @@ onBeforeUnmount(() => {
       </template>
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
+      <WatcherLanternVfx v-if="watcherLantern" :key="`lantern-${poseSerial}`" phase="flight"
+        v-bind="watcherLantern" :animated="motionEnabled" />
+      <WatcherLanternVfx v-for="burn in watcherBurns" :key="`lantern-burn-${burn.id}`" phase="burn"
+        :data-watcher-burn="burn.id" :target="burn.target" :animated="motionEnabled" />
       <StandProudApparition v-if="standProud" :key="`stand-${poseSerial}`" v-bind="standProud" :animated="motionEnabled" />
       <PorteurSpellArtwork v-if="porteurArt" :key="`porteur-art-${poseSerial}`" v-bind="porteurArt" :animated="motionEnabled" />
       <PorteurSpellArtwork v-for="impact in porteurRankContacts" :key="`porteur-impact-${impact.key}`"
@@ -1454,7 +1473,16 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   --chromatic-wheel:conic-gradient(from 25deg,#fba785,#fff098,#9ef6ab,#7fdffd,#ac9eff,#ff9dcc,#fba785);
 }
 /* Preserve measured frame and menu sizes while the replay owns the stage. */
-.side-battle[data-resolving-action] :is(.fighter,.frame-leaders,.turn-deck,.hud > .actions) { visibility:hidden; }
+.side-battle[data-resolving-action] :is(.fighter,.frame-leaders,.turn-deck,.hud > .actions) { visibility:hidden; opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .side-battle:not(.still) :is(.fighter,.frame-leaders,.turn-deck,.hud > .actions) {
+    transition:opacity var(--combat-hud-fade) ease-out, visibility 0s;
+  }
+  .side-battle:not(.still)[data-resolving-action] :is(.fighter,.frame-leaders,.turn-deck,.hud > .actions) {
+    transition:opacity var(--combat-hud-fade) ease-in, visibility 0s linear var(--combat-hud-fade);
+    pointer-events:none;
+  }
+}
 .side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette,.chromatic-aura) { visibility:hidden; }
 .silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }

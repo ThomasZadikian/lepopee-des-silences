@@ -203,6 +203,42 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
+  it('uses the Watcher’s confirmed target for the lantern and shows blue ember only during the live burn', async () => {
+    const { battle, view, poseCue } = sceneFixture();
+    poseCue.value = { actor: 'watcher', target: 'guardian', action: 'enemy', message: '',
+      motion: 'magic', watcherLantern: true };
+    await flushPromises();
+
+    const flight = view.get('[data-watcher-lantern="flight"]');
+    expect(flight.get('.lantern-still').exists()).toBe(true);
+    expect(flight.find('animateMotion').exists()).toBe(false);
+    expect(view.find('[data-watcher-burn]').exists()).toBe(false);
+    expect(view.find('.motion-trace[data-motion="magic"]').exists()).toBe(false);
+
+    const fighter = battle.value.fighters.find(unit => unit.id === 'guardian')!;
+    const burn = { key: 'hall.watcher.blue-fire', kind: 'DamageOverTime', ticksRemaining: 3 } as NonNullable<typeof fighter.periodicEffects>[number];
+    function state(hp: number, periodicEffects: typeof fighter.periodicEffects) {
+      battle.value = { ...battle.value, fighters: battle.value.fighters.map(unit => unit.id === fighter.id
+        ? { ...unit, hp, periodicEffects } : unit) };
+    }
+    poseCue.value = null;
+    state(fighter.hp, [{ ...burn, key: 'unrelated.burn' }]);
+    await flushPromises();
+    expect(view.find('[data-watcher-lantern="flight"]').exists()).toBe(false);
+    expect(view.find('[data-watcher-burn]').exists()).toBe(false);
+
+    state(fighter.hp, [burn]);
+    await flushPromises();
+    expect(view.get('[data-watcher-burn="guardian"][data-watcher-lantern="burn"]').exists()).toBe(true);
+    state(fighter.hp, []);
+    await flushPromises();
+    expect(view.find('[data-watcher-burn]').exists()).toBe(false);
+    state(0, [burn]);
+    await flushPromises();
+    expect(view.find('[data-watcher-burn]').exists()).toBe(false);
+    view.unmount();
+  });
+
   it('keeps the golden protector beside the summoner even with animations on', async () => {
     const { view, poseCue } = sceneFixture();
     await view.setProps({ motion: true });

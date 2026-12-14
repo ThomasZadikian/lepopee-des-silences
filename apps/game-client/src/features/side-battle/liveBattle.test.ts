@@ -14,6 +14,7 @@ import type {
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
 import { liveCommands, multiTargetReadMs, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
+import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { commandVitalityCost } from './targetPreview';
 import { faceoffDuration, rarityDuration } from './battleEntrance';
 import { impactTalentEffects, talentStageImpactHold, talentStageLead } from './talentStageEffects';
@@ -1104,8 +1105,12 @@ describe('adaptateur du combat de profil en jeu', () => {
       event({ actorId: 'ally1', skillKey: key, skillName: 'Rafale', visual: 'sword', targetId: 'e1',
         impacts: [{ combatantId: 'e1', vitalityDelta: damage, defeated: false, missed: false }] }))));
     store.setCombat(before);
-    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion, false, () => motion))!;
     await ui.apply('skill:' + key, 'e1');
+    if (motion) {
+      expect(ui.poseCue.value).toBeNull();
+      await vi.advanceTimersByTimeAsync(combatHudLeadMs);
+    }
     expect(ui.poseCue.value?.motion).toBe('flurry');
     const timing = motionTiming('flurry', motion);
     const lead = timing.contactMs;
@@ -1120,6 +1125,11 @@ describe('adaptateur du combat de profil en jeu', () => {
       expect(ui.resolvingAction.value).toBe(true);
     }
     await vi.advanceTimersByTimeAsync(1400);
+    if (motion) {
+      expect(ui.impactFeedback.value).toBeNull();
+      expect(ui.resolvingAction.value).toBe(true);
+      await vi.advanceTimersByTimeAsync(combatHudTailMs);
+    }
     expect(ui.resolvingAction.value).toBe(false);
   });
 
@@ -1506,6 +1516,45 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(feedback()).toEqual(['−12 PV']);
     await vi.advanceTimersByTimeAsync(1);
     expect(feedback()).toBeUndefined();
+    expect(ui.busy.value).toBe(false);
+  });
+
+  it.each([true, false])('lets the HUD finish fading outside the impact sequence (motion: %s)', async motion => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state(), after = state();
+    vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(after, [
+      event({ actorId: 'ally1', skillKey: 'strike', targetId: 'e1', impacts: [
+        { combatantId: 'e1', vitalityDelta: 2, defeated: false, missed: false },
+        { combatantId: 'e2', vitalityDelta: 3, defeated: false, missed: false },
+      ] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion, false, () => motion))!;
+    await ui.apply('skill:strike', 'e1');
+    expect(ui.resolvingAction.value).toBe(true);
+    if (motion) {
+      expect(ui.poseCue.value).toBeNull();
+      await vi.advanceTimersByTimeAsync(combatHudLeadMs - 1);
+      expect(ui.poseCue.value).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(ui.poseCue.value?.target).toBe('e1');
+    await vi.advanceTimersByTimeAsync(motion ? motionTiming(undefined, true).contactMs : castLeadMs);
+    expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e1');
+    await vi.advanceTimersByTimeAsync(multiTargetReadMs(motion));
+    expect(ui.impactFeedback.value?.targets[0]?.targetId).toBe('e2');
+    expect(ui.resolvingAction.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(ui.impactFeedback.value).toBeNull();
+    if (motion) {
+      expect(ui.resolvingAction.value).toBe(true);
+      expect(ui.poseCue.value).toBeNull();
+      await vi.advanceTimersByTimeAsync(combatHudTailMs - 1);
+      expect(ui.resolvingAction.value).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(ui.resolvingAction.value).toBe(false);
     expect(ui.busy.value).toBe(false);
   });
 

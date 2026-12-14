@@ -1,3 +1,4 @@
+import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
 import {
   useTacticalCombatStore, type SidePlaybackBatch,
@@ -24,6 +25,7 @@ import { porteurMotionArt } from './porteurSpellArt';
 import { spellCastFootprint } from './spellFootprint';
 import { hitQuality, sentinelPendingEffectKey, type ImpactQuality } from './battleImpactPresentation';
 import { journalEvent, journalFighterName, type JournalEntry } from './battleJournal';
+import { isWatcherLanternCast } from './watcherLantern';
 import { isReadingTechnique } from './thomasReading';
 import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuration, talentStageImpactHold,
   talentStageLead, type TalentStageCue } from './talentStageEffects';
@@ -566,7 +568,7 @@ const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', l
 
 export const turnPresentationMs = 2000;
 
-export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false) {
+export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false) {
   const store = useTacticalCombatStore();
   const runs = useRunStore();
   const replay = shallowRef<Snapshot | null>(null);
@@ -646,6 +648,15 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       const timer = globalThis.setTimeout(resolve, ms);
       cancelWait = () => { globalThis.clearTimeout(timer); resolve(); };
     });
+    const waitForHud = async (ms: number) => {
+      await nextTick();
+      if (!cancelled && animateHud()) await wait(ms);
+    };
+    const beginResolution = () => {
+      if (resolvingAction.value) return;
+      resolvingAction.value = true;
+      if (animateHud()) return waitForHud(combatHudLeadMs);
+    };
     onCleanup(() => { cancelled = true; cancelWait?.(); skipTurnPresentation(); });
     enemyThreats.value = null;
     resolvingAction.value = false;
@@ -798,6 +809,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(spellFootprint && { spellFootprint }),
           ...(porteurArt && { porteurArt }),
           ...(reading && { reading: true }),
+          ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
           ...(flurryChain && { flurryChain }),
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
           ...(event.previousRank && { previousRank: event.previousRank }),
@@ -807,10 +819,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           last.value = poseCue.value = played;
           if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
-        if (event.spawnedId) {
+        const showSummon = () => {
+          if (!event.spawnedId) return;
           const summoner = actor.figure === 'grand-mannequin' ? 'Le mannequin' : actor.name;
           summonCue.value = `${summoner} invoque un allié`;
-        }
+        };
         const enemyActing = actor.side === 'enemy' && event.kind !== 'Tick' && !event.automatic;
         const showThreats = () => {
           if (actor.side !== 'enemy' || event.kind !== 'Skill') return;
@@ -857,14 +870,20 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           showThreats();
           await wait(enemyLockedMs);
           if (cancelled) return;
-          resolvingAction.value = true;
+          const fade = beginResolution();
+          if (fade) await fade;
+          if (cancelled) return;
+          showSummon();
           cue('cast', selectedIndex, intendedTargetId);
           if (event.kind !== 'Move') beginPose();
           await wait(leadMs);
           if (cancelled) return;
         } else {
           // Even without motion, keep the focus on the successive result labels.
-          resolvingAction.value = true;
+          const fade = beginResolution();
+          if (fade) await fade;
+          if (cancelled) return;
+          showSummon();
           if (event.kind === 'Ally') {
             supportCue.value = { targetId: target, name: label };
           } else if (event.kind === 'Skill' || event.kind === 'Item') {
@@ -981,9 +1000,15 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
         enemyPreview.value = impactFeedback.value = supportCue.value = summonCue.value = sentinelFracture.value = null;
         talentStageCues.value = [];
-        if (!reactionFollows) resolvingAction.value = false;
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
+        if (!reactionFollows) {
+          if (animateHud()) {
+            await waitForHud(combatHudTailMs);
+            if (cancelled) return;
+          }
+          resolvingAction.value = false;
+        }
         if (impacts.length && !reactionFollows && index + 1 < batch.events.length) {
           // One empty beat before opening the next cast, even on the same target.
           await nextTick();
