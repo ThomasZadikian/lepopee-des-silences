@@ -376,8 +376,8 @@ describe('RunPage session and test controls', () => {
     expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(35);
     expect(view.findAll('button[data-talent-empty-slot]')).toHaveLength(0);
     expect(view.findAll('[data-talent-empty-slot][data-major]')).toHaveLength(7);
-    await inspect('gold');
-    expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
+    await view.get('[data-talent-final]').trigger('click');
+    expect(view.find('[data-talent-equip]').exists()).toBe(false);
     for (const key of ['world.1', 'diamond.2', 'queen.3', 'world.4']) {
       await inspect(key);
       await equip();
@@ -388,10 +388,10 @@ describe('RunPage session and test controls', () => {
     expect(view.findAll('[data-atlas-prerequisite]')).toHaveLength(1);
     expect(view.get('[data-talent-star="queen.3"]').attributes('data-state')).toBe('draft');
     expect(view.get('[data-talent-equip]').attributes('disabled')).toBeDefined();
-    for (const key of ['queen.5', 'gold']) {
-      await inspect(key);
-      await equip();
-    }
+    await inspect('queen.5');
+    await equip();
+    expect(view.get('[data-talent-final]').attributes('data-state')).toBe('draft');
+    expect(view.find('[data-talent-star="gold"]').exists()).toBe(false);
     expect(update).not.toHaveBeenCalled();
     await view.get('form.talent-loadout').trigger('submit');
     await flushPromises();
@@ -430,7 +430,7 @@ describe('RunPage session and test controls', () => {
     expect(view.findAll('[data-talent-column]')).toHaveLength(10);
     expect(view.findAll('[data-talent-lane]')).toHaveLength(5);
     expect(view.findAll('[data-talent-empty-slot]')).toHaveLength(hero.reserves);
-    expect(view.findAll('.atlas-final')).toHaveLength(hero.capstone ? 1 : 0);
+    expect(view.findAll('[data-talent-final]')).toHaveLength(hero.capstone ? 1 : 0);
     view.unmount();
   });
 
@@ -466,8 +466,10 @@ describe('RunPage session and test controls', () => {
     expect(view.get('.rings-detail').text()).not.toContain('Talent mineur');
     await view.get('[data-talent-equip]').trigger('click');
     expect(major.attributes('data-state')).toBe('equipped');
-    expect(view.get('[data-talent-star="gold"]').attributes('data-state')).toBe('equipped');
-    expect(view.get('[data-talent-star="gold"]').text()).toContain('Après R05');
+    expect(view.get('[data-talent-final]').attributes('data-state')).toBe('equipped');
+    await major.trigger('click');
+    await view.get('[data-talent-equip]').trigger('click');
+    expect(view.get('[data-talent-final]').attributes('data-state')).toBe('removed');
     view.unmount();
   });
 

@@ -13,7 +13,7 @@ export function validDraft(tree: RunTalentTreeDto, keys: Iterable<string>): stri
     if (!choice) return accepted;
     accepted.push(choice.talent.key);
   }
-  if (!tree.capstone || !candidates.has(tree.capstone.key)) return accepted;
+  if (!tree.capstone) return accepted;
   accepted.push(tree.capstone.key);
   for (const node of heroicNodes(tree)) {
     if (!candidates.has(node.key)) break;

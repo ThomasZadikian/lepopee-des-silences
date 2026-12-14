@@ -39,8 +39,12 @@ public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTal
             ordered.Add(choices[0].Talent.Key);
         }
 
-        if (ordered.Count == rings.Count && Capstone is { } capstone && keys.Contains(capstone.Key))
+        // The final is part of the complete classic build, not a separately equipped node.
+        // Old clients may still send its key; accept either shape without counting it twice.
+        var automaticFinal = false;
+        if (ordered.Count == rings.Count && Capstone is { } capstone)
         {
+            automaticFinal = !keys.Contains(capstone.Key);
             ordered.Add(capstone.Key);
             foreach (var node in heroicPath)
             {
@@ -49,13 +53,13 @@ public sealed record HeroTalentTree(HeroTalentNode Innate, IReadOnlyList<HeroTal
             }
         }
 
-        if (ordered.Count != keys.Count)
+        if (ordered.Count != keys.Count + (automaticFinal ? 1 : 0))
             throw InvalidSelection();
         return ordered;
     }
 
     private static ConflictException InvalidSelection() =>
-        new("Choisis un talent par anneau, dans l’ordre, et respecte ses prérequis. Le talent final nécessite les cinq anneaux classiques ; les talents héroïques se suivent après le final.");
+        new("Choisis un talent par anneau, dans l’ordre, et respecte ses prérequis. Le talent final est débloqué automatiquement après les cinq anneaux classiques ; les talents héroïques se suivent après le final.");
 }
 
 public static class HeroTalentTrees

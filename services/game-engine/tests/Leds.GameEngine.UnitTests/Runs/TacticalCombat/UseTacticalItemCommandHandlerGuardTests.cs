@@ -93,6 +93,37 @@ public sealed class UseTacticalItemCommandHandlerGuardTests
     }
 
     [Fact]
+    public async Task GroupTeaHealsLivingAlliesAcrossRanksWhenOneIsKnockedOut()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        static Combatant Ally(string key, string name, int speed) =>
+            Combatant.Create(CombatantId.New(), key, name, CombatantSide.Player,
+                "Support", 100, 100, 0, 0, 100, 0, speed: speed, maxMana: 100);
+        var actor = Ally("player.self", "Porteur", 20);
+        var living = Ally("ally.mane", "Mané", 15);
+        var defeated = Ally("ally.mina", "Mina", 10);
+        var enemy = Combatant.CreateEnemy("enemy.test", "Ennemi", "Enemy", 100, speed: 5);
+        var battle = TacticalCombat.Create(CombatId.New(), run.Id, run.CurrentRoom.Id, run.CurrentRoom.Nodes.First().Id,
+            [(actor, new(SideBattleRank.Front, 0)), (living, new(SideBattleRank.Back, 0)), (defeated, new(SideBattleRank.Middle, 0))],
+            [(enemy, new(SideBattleRank.Front, 0))], DateTime.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        run.StartTacticalCombat(battle);
+        defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+        battle.OnCombatantDefeated(defeated.Id.Value);
+        living.ApplyVitalityDamage(60);
+        living.SpendMana(60);
+        var tea = RunItem.Create(TacticalCombat.ButlerTeaItem, "Reste de thé", "Test", RunItemType.Consumable, default, 2,
+            RunItemEffectType.HealAndManaRestorePercent, 35, tacticalAreaShape: "Map");
+        run.AddRunItem(tea);
+
+        await Handler(Repo(run)).Handle(Command(run.Id.Value, tea.Id.Value), default);
+
+        living.CurrentVitality.Should().Be(75);
+        living.Mana.Should().Be(75);
+        defeated.CurrentVitality.Should().Be(0);
+        tea.Quantity.Should().Be(1);
+    }
+
+    [Fact]
     public async Task PochesCousuesHidesConsumablesAndRejectsDirectUseWithoutConsumingTheItem()
     {
         var run = RunWithCombat();

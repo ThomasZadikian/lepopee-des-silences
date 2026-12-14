@@ -53,6 +53,30 @@ public sealed partial class SideBattleTests
     }
 
     [Fact]
+    public void CounterGuardProtectsALivingAllyWhileAnotherIsKnockedOut()
+    {
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
+        var alive = Ally("ally", "Mina", "Support", 100, speed: 5);
+        var defeated = Ally("other", "Mané", "Support", 100, speed: 4);
+        var strike = Skill("test.counter-guard-with-knockout", "Physical");
+        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [strike], speed: 10);
+        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        var combat = Make([(porteur, SideBattleRank.Front), (alive, SideBattleRank.Middle), (defeated, SideBattleRank.Back)],
+            [(enemy, SideBattleRank.Front)]);
+        defeated.ApplyVitalityDamage(defeated.CurrentVitality);
+        combat.OnCombatantDefeated(defeated.Id.Value);
+
+        combat.ArmCounterGuard(porteur.Id.Value);
+        combat.AdvanceToNextCombatant();
+        var result = new CombatSkillEffectResolver().Resolve(combat, enemy, strike, [alive]);
+        result.AllyRedirects.Should().ContainSingle().Which.ProtectedId.Should().Be(alive.Id.Value);
+        result.FollowUpEvents.Should().ContainSingle(e => e.SkillKey == TacticalCombat.CounterGuardRiposteKey);
+        alive.CurrentVitality.Should().Be(100);
+        defeated.CurrentVitality.Should().Be(0);
+    }
+
+    [Fact]
     public void UnspentCounterGuardExpiresAtTheStartOfThePorteursNextActivation()
     {
         var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);

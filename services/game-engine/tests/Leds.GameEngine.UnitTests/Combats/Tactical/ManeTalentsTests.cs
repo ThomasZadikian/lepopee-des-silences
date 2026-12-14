@@ -212,24 +212,29 @@ public sealed class ManeTalentsTests
             battle.StatusClockFor(ally.Id.Value) + 2 * CombatTime.TicksPerTurn + 1);
     }
 
-    [Fact]
-    public void JudgementRestoresBothResourcesWithoutAnEnemyTargetSelection()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void JudgementRestoresBothResourcesWithoutAnEnemyTargetSelection(bool allyKnockedOut)
     {
         var (battle, mane, ally, enemy, _) = Fight(3, final: true);
         var judgement = Skill(mane, ManeTalents.Judgement);
         mane.ApplyVitalityDamage(50);
-        ally.ApplyVitalityDamage(50);
+        ally.ApplyVitalityDamage(allyKnockedOut ? ally.CurrentVitality : 50);
         mane.SpendMana(50);
-        ally.SpendMana(50);
+        if (!allyKnockedOut) ally.SpendMana(50);
+        var allyMana = ally.Mana;
 
         SideBattleTargeting.LegalCenters(battle, mane, judgement).Should().Equal(mane);
         var targets = SideBattleTargeting.ResolveTargets(battle, mane, judgement, mane.Id.Value);
-        targets.Should().Contain(ally).And.Contain(enemy);
+        targets.Should().Contain(enemy);
+        if (allyKnockedOut) targets.Should().NotContain(ally);
+        else targets.Should().Contain(ally);
         new CombatSkillEffectResolver().Resolve(battle, mane, judgement, targets);
         mane.Mana.Should().Be(50);
         mane.CurrentVitality.Should().Be(75);
-        ally.Mana.Should().Be(75);
-        ally.CurrentVitality.Should().Be(62);
+        ally.Mana.Should().Be(allyKnockedOut ? allyMana : 75);
+        ally.CurrentVitality.Should().Be(allyKnockedOut ? 0 : 62);
     }
 
     [Fact]

@@ -6,7 +6,6 @@ export const atlasRanks = 10;
 const laneCount = 5;
 const numeral = ['I', 'II', 'III', 'IV', 'V'];
 export const atlasOrigin = { x: 52, y: 354 };
-export const atlasFinal = { x: 852, y: 205 };
 export const atlasHeroicOrigin = { x: 50, y: 206 };
 
 export function atlasColumn(rank: number) {

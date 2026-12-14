@@ -63,6 +63,7 @@ public sealed class ChangeRunTalentsTests
         var tree = HeroTalentTrees.For("character.player.self")!;
         string[] mixed = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
             "porteur.deni.4", "porteur.deni.5", "porteur.final"];
+        tree.ValidateSelection(mixed[..5]).Should().Equal(mixed);
         tree.ValidateSelection(mixed).Should().Equal(mixed);
         mixed[3] = "porteur.rupture.4";
         tree.ValidateSelection(mixed).Should().Equal(mixed);
@@ -71,6 +72,23 @@ public sealed class ChangeRunTalentsTests
         HeroTalentTrees.CounterGuardFor(mixed).Should().Be(CounterGuardTalents.Designation
             | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
             | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy);
+    }
+
+    [Theory]
+    [InlineData("character.player.self")]
+    [InlineData("character.mina")]
+    [InlineData("character.mane")]
+    [InlineData("character.thomas")]
+    public void FifthClassicRankAutomaticallyGrantsTheFinalExactlyOnce(string hero)
+    {
+        var tree = HeroTalentTrees.For(hero)!;
+        var classic = tree.Rings.Select(ring => ring[0].Talent.Key).ToArray();
+        var expected = classic.Append(tree.Capstone!.Key);
+        tree.ValidateSelection(classic[..4]).Should().Equal(classic[..4]);
+        tree.ValidateSelection(classic).Should().Equal(expected);
+        tree.ValidateSelection(expected.ToArray()).Should().Equal(expected);
+        if (tree.Heroic is { } heroic)
+            tree.ValidateSelection([..classic, heroic.Key]).Should().Equal(expected.Append(heroic.Key));
     }
 
     [Fact]
@@ -105,7 +123,8 @@ public sealed class ChangeRunTalentsTests
                 foreach (var slot in extensions)
                 {
                     string[] extension = [.. prefix, slot.Talent.Key];
-                    tree.ValidateSelection(extension).Should().Equal(extension);
+                    var expected = extension.Length == tree.Rings.Count ? extension.Append(tree.Capstone!.Key) : extension;
+                    tree.ValidateSelection(extension).Should().Equal(expected);
                     next.Add(extension);
                 }
             }
@@ -127,7 +146,7 @@ public sealed class ChangeRunTalentsTests
             stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
         var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
         var selected = new[] { "porteur.rupture.1", "porteur.effroi.3", "porteur.effroi.4",
-            "porteur.effroi.2", "porteur.deni.5" }.Append(tree.Capstone!.Key)
+            "porteur.effroi.2", "porteur.deni.5" }
             .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
             .ToArray();
         var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
