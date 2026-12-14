@@ -97,7 +97,7 @@ public sealed record CombatantRuntimeDto(
             Evasion: combatant.EffectiveEvasion,
             CriticalChanceBonusPercent: combatant.EffectiveCriticalChanceBonusPercent,
             StatusEffects: combatant.StatusEffects
-                .Where(e => e.Key != Combatant.EquipmentEvasionKey && !TacticalCombat.IsPrivateWatcherMarker(e.Key))
+                .Where(e => e.Key != Combatant.EquipmentEvasionKey && !TacticalCombat.IsPrivateWatcherMarker(e.Key) && !ManeTalents.IsPrivateStatus(e.Key))
                 .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
                 .Select(e => periodic.GetValueOrDefault(e.Key) ?? CombatantStatusEffectDto.FromNonVitalitySnapshot(
                     NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick), resolveCaster))

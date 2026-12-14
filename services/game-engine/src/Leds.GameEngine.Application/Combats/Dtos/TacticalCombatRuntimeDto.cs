@@ -248,9 +248,16 @@ public sealed record TacticalCombatRuntimeDto(
         // Only the active allied actor's predictions are used. Don't inflate every
         // response with forecasts for skills the player cannot select on this turn.
         var forecasts = combat.ActiveCombatantId == actor.Id.Value && actor.Side == CombatantSide.Player
-            ? targets.Select(target => CombatSkillEffectResolver.PreviewTarget(combat, actor, skill, target))
-                .OfType<TacticalTargetPreviewDto>().ToArray()
+            ? targets.Select(Forecast).OfType<TacticalTargetPreviewDto>().ToArray()
             : [];
+
+        TacticalTargetPreviewDto? Forecast(Combatant target)
+        {
+            var forecast = CombatSkillEffectResolver.PreviewTarget(combat, actor, skill, target);
+            if (forecast is null || skill.Key != ManeTalents.Compassion) return forecast;
+            var cost = CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, target);
+            return forecast with { EffectiveManaCost = cost, VitalitySacrifice = Math.Max(0, cost - actor.Mana) * 2 };
+        }
         return dto with
         {
             LegalTargetIds = [.. targets.Select(target => target.Id.Value)],

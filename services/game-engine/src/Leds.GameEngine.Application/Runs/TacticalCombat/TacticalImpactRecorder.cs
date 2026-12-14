@@ -88,6 +88,7 @@ public static class TacticalImpactRecorder
             .Select(entry => entry.Type switch
             {
                 CombatSkillEffectResolver.MinaMiniatureExplosionLog => (Entry: entry, Key: MinaCombatKit.Miniature, Name: MinaCombatKit.SentinelEchoName),
+                "ManeVengeanceReaction" => (Entry: entry, Key: ManeTalents.Vengeance, Name: "Vengeance"),
                 "MinaGoldProtection" => (Entry: entry, Key: MinaCombatKit.GoldExperience, Name: MinaCombatKit.GoldTrailName),
                 "WatcherReflection" => (Entry: entry, Key: "reaction.watcher-shield", Name: "Bouclier réflecteur"),
                 "IvoryHornReflection" => (Entry: entry, Key: "reaction.ivory-horns", Name: "Petites cornes d’ivoire"),

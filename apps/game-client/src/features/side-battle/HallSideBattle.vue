@@ -29,7 +29,7 @@ import { criticalHitLabel, impactAffinityLabels } from './battleImpactPresentati
 import { combatRanks, rankLabels } from './ranks';
 import { actionMenuAnchor, placeActionMenuDeck, reserveInitiativeColumn, type Rect } from './menuPlacement';
 import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveBattle';
-import { targetPreviewLabel } from './targetPreview';
+import { commandVitalityCost, targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
 import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
@@ -643,8 +643,9 @@ function chooseLive(command: LiveCommand) {
 async function liveAct(command: LiveCommand, target?: string) {
   if (command.disabled || live.busy.value) return;
   let confirmSacrifice = false;
-  if (command.requiresVitalityConfirmation) {
-    confirmSacrifice = window.confirm(`Mana insuffisante. Cette action coûte ${command.vitalitySacrifice ?? 'de la'} PV. Continuer ?`);
+  const sacrifice = commandVitalityCost(command, target);
+  if (sacrifice > 0) {
+    confirmSacrifice = window.confirm(`Mana insuffisante. Cette action coûte ${sacrifice} PV. Continuer ?`);
     if (!confirmSacrifice) return;
   }
   if (command.registerChoices?.length && !command.registerChoices.includes(registerChoice.value)) return;

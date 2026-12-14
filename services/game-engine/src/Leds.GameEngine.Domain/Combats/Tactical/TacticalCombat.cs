@@ -433,12 +433,13 @@ public sealed partial class TacticalCombat : ICombatContext
         var watcherPeriodicTransfers = new List<ActivationTicks>();
         var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant)
             * WatcherIncomingMultiplier(combatant) * ButlerIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
-            WatcherProtector(combatant) is not null ? SharePeriodicDamage : null,
+            WatcherProtector(combatant) is not null || ManeTalents.Effect(combatant, ManeTalents.Soothing) is not null ? SharePeriodicDamage : null,
             status => status.FirstStackSourceId is { } sourceId && AllCombatants.FirstOrDefault(unit => unit.Id.Value == sourceId) is { } source
                 ? ButlerOutgoingMultiplier(source) : 1m);
 
         int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
         {
+            incoming = ManeTalents.ReduceNextPeriodicDamage(combatant, incoming);
             if (WatcherProtector(combatant) is not { } watcher) return incoming;
             var transferred = WatcherSharedAmount(watcher, Math.Min(combatant.CurrentVitality, Math.Max(0, incoming - combatant.Guard)));
             if (transferred <= 0) return incoming;

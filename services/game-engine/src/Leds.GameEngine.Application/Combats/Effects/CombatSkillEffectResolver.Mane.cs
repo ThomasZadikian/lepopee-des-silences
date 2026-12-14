@@ -21,15 +21,15 @@ public sealed partial class CombatSkillEffectResolver
             case ManeTalents.Compassion:
                 var center = targets.First();
                 if (center.Side == actor.Side)
-                    ResolveManeHealingCompassion(battle, actor, skill,
+                    ResolveManeHealingCompassion(battle, actor, skill, center,
                         ManeTalents.ExpandTargets(battle, actor, skill, center) ?? targets, log);
                 else
                     ResolveManeOffensiveCompassion(battle, actor, skill, center, log, redirects, events);
                 break;
             case ManeTalents.Vengeance:
                 ManeTalents.ApplyStatus(battle, actor, actor, skill, ManeTalents.VengeanceArmed, "Vengeance",
-                    StatusEffectKind.StatModifier, ManeTalents.Has(skill, 1, 5) ? 2 : 1, ManeTalents.VengeanceTurns);
-                log.Add(CreateLog("StatusApplied", "Vengeance réagit aux coups contre les alliés sous soin sur la durée.",
+                    StatusEffectKind.StatModifier, 1, ManeTalents.VengeanceTurns);
+                log.Add(CreateLog("StatusApplied", "Vengeance réagit au premier coup direct qui retire des PV à un allié.",
                     actor, skill, [actor]));
                 break;
             case ManeTalents.Pity:
@@ -45,32 +45,39 @@ public sealed partial class CombatSkillEffectResolver
     }
 
     private static void ResolveManeHealingCompassion(TacticalCombat battle, Combatant actor, CombatantSkill skill,
-        IReadOnlyCollection<Combatant> targets, List<CombatLogEntryDto> log)
+        Combatant center, IReadOnlyCollection<Combatant> targets, List<CombatLogEntryDto> log)
     {
+        if (battle.HealingBlocked) return;
         var healSkill = ManeTalents.HealForm(skill, ManeTalents.CompassionHealingPercent(skill));
         foreach (var target in targets.Where(target => !target.IsDefeated))
         {
-            var clock = battle.StatusClockFor(target.Id.Value);
-            var alreadyRegenerating = target.StatusEffects.Any(effect =>
-                effect is { Kind: StatusEffectKind.HealOverTime, IsPeriodic: true } && !effect.IsExpired(clock));
-            if (!battle.HealingBlocked)
-            {
-                ResolveHeal(battle, actor, healSkill, [target], log);
-                if (ManeTalents.Has(skill, 1, 2))
-                    ApplyManeRegeneration(battle, actor, skill, target,
-                        ManeTalents.Percent(CombatHealingMath.ForSkill(actor, healSkill, target), 50), log);
-                if (ManeTalents.Has(skill, 1, 3) && alreadyRegenerating)
-                    RestoreManeMana(actor, skill, target, 10, log);
-            }
+            var lowVitality = (long)target.CurrentVitality * 100 < (long)target.MaxVitality * 35;
+            var before = target.CurrentVitality;
+            ResolveHeal(battle, actor, healSkill, [target], log);
+            var primary = target == center;
+            if (primary && ManeTalents.Has(skill, 1, 2))
+                ApplyManeRegeneration(battle, actor, skill, target,
+                    ManeTalents.Percent(CombatHealingMath.ForSkill(actor, healSkill, target), 50), log);
+            if (target.CurrentVitality <= before) continue;
 
             if (ManeTalents.Has(skill, 3, 2))
-            {
                 ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.CompassionGuard, "Protection de Compassion",
                     StatusEffectKind.StatModifier, 5, 2, stat: CombatStat.IncomingDamageReductionPercent);
-                TryGrantManeFocus(battle, target, actor, skill, log);
+
+            if (!primary) continue;
+            if (ManeTalents.Has(skill, 1, 3) && target != actor && (long)target.Mana * 2 < target.MaxMana)
+                RestoreManeMana(actor, skill, target, ManeTalents.Percent(target.MaxMana, 10), log);
+            if (ManeTalents.Has(skill, 3, 3) && lowVitality)
+            {
+                target.GainGuard(5);
+                log.Add(CreateLog("GuardGranted", $"Sursis : {target.DisplayName} gagne 5 garde.", actor, skill, [target]));
             }
-            if (ManeTalents.Has(skill, 3, 3))
-                RestoreManeMana(actor, skill, target, 2, log);
+            if (ManeTalents.Has(skill, 1, 5))
+                ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.Soothing, "Apaisement",
+                    StatusEffectKind.StatModifier, 25, 2);
+            if (ManeTalents.Has(skill, 3, 5))
+                ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.JoinedFocus, "Confiance",
+                    StatusEffectKind.StatModifier, 25, 2, stat: CombatStat.Focus, baseStatPercent: true);
         }
     }
 
@@ -107,12 +114,25 @@ public sealed partial class CombatSkillEffectResolver
         var directVitality = before.CurrentVitality - struck.CurrentVitality;
         var directGuard = before.Guard - struck.Guard;
         TryApplyCompassionBurn(battle, actor, skill, struck, directVitality, log);
+        var defeated = directVitality > 0 && struck.IsDefeated;
         var splash = ManeTalents.Percent(directVitality + directGuard, 25);
-        if (splash <= 0 || !ManeTalents.Has(skill, 2, 1)) return;
-        foreach (var secondary in candidates.Where(candidate => candidate != center && candidate != struck && !candidate.IsDefeated))
+        if (splash > 0 && ManeTalents.Has(skill, 2, 1))
         {
-            var inflicted = ApplyManeFixedDamage(battle, actor, secondary, skill, splash, log);
-            TryApplyCompassionBurn(battle, actor, skill, secondary, inflicted, log);
+            foreach (var secondary in candidates.Where(candidate => candidate != center && candidate != struck && !candidate.IsDefeated))
+            {
+                var inflicted = ApplyManeFixedDamage(battle, actor, secondary, skill, splash, log);
+                TryApplyCompassionBurn(battle, actor, skill, secondary, inflicted, log);
+                defeated |= inflicted > 0 && secondary.IsDefeated;
+            }
+        }
+
+        if (defeated && !actor.IsDefeated && !battle.HealingBlocked && ManeTalents.Has(skill, 2, 5))
+        {
+            var weakest = battle.Allies.Where(ally => !ally.IsDefeated)
+                .OrderBy(ally => (decimal)ally.CurrentVitality / ally.MaxVitality)
+                .ThenBy(ally => battle.PositionOf(ally.Id.Value).Slot).FirstOrDefault();
+            if (weakest is not null)
+                ResolveHeal(battle, actor, ManeTalents.HealForm(skill, 5), [weakest], log);
         }
     }
 
@@ -120,7 +140,8 @@ public sealed partial class CombatSkillEffectResolver
         Combatant target, int directVitality, List<CombatLogEntryDto> log)
     {
         if (target.IsDefeated || directVitality <= 0 || !ManeTalents.Has(skill, 2, 2)) return;
-        var perTurn = Math.Max(1, ManeTalents.Percent(directVitality, 10));
+        var perTurn = ManeTalents.Percent(directVitality, 10);
+        if (perTurn == 0) return;
         ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.CompassionBurn, "Compassion",
             StatusEffectKind.DamageOverTime, perTurn, ManeTalents.CompassionBurnTurns);
         log.Add(CreateLog("StatusApplied", $"{target.DisplayName} subit {perTurn} dégâts par tour pendant 3 tours.",
@@ -132,8 +153,8 @@ public sealed partial class CombatSkillEffectResolver
     {
         var hits = ResolveDamage(battle, actor, ManeTalents.DamageForm(skill), [target], log, redirects,
             allowCounterGuard: true, out _, talentEvents: events);
-        if (!target.IsDefeated || actor.IsDefeated || !hits.Contains(target.Id.Value) || !ManeTalents.Has(skill, 2, 5)) return;
-        RestoreManeMana(actor, skill, actor, 25, log);
+        if (!target.IsDefeated || actor.IsDefeated || !hits.Contains(target.Id.Value)) return;
+        RestoreManeMana(actor, skill, actor, 10, log);
         if (!battle.HealingBlocked)
             ResolveHeal(battle, actor, ManeTalents.HealForm(skill, 5), battle.Allies, log);
     }
@@ -146,7 +167,6 @@ public sealed partial class CombatSkillEffectResolver
             ResolveHeal(battle, actor, ManeTalents.HealForm(skill, 25), [target], log);
         ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.LoveGuard, "Amour fraternel",
             StatusEffectKind.StatModifier, 10, 2, stat: CombatStat.IncomingDamageReductionPercent);
-        TryGrantManeFocus(battle, target, actor, skill, log);
     }
 
     private void ResolveManeJudgement(TacticalCombat battle, Combatant actor, CombatantSkill skill,
@@ -156,46 +176,37 @@ public sealed partial class CombatSkillEffectResolver
         if (!battle.HealingBlocked)
             ResolveHeal(battle, actor, ManeTalents.HealForm(skill, 25), allies, log);
         foreach (var ally in allies)
-            RestoreManeMana(actor, skill, ally, 25, log);
+            RestoreManeMana(actor, skill, ally, ManeTalents.Percent(ally.MaxMana, 25), log);
         var enemies = battle.Enemies.Where(enemy => !enemy.IsDefeated).ToArray();
         if (enemies.Length > 0)
             ResolveDamage(battle, actor, ManeTalents.DamageForm(skill), enemies, log, redirects,
                 allowCounterGuard: true, out _, talentEvents: events);
     }
 
-    private static void TryGrantManeFocus(TacticalCombat battle, Combatant target, Combatant actor,
-        CombatantSkill skill, List<CombatLogEntryDto> log)
-    {
-        if (!ManeTalents.Has(skill, 3, 5)
-            || ManeTalents.Effect(target, ManeTalents.CompassionGuard) is null
-            || ManeTalents.Effect(target, ManeTalents.LoveGuard) is null) return;
-        ManeTalents.ApplyStatus(battle, target, actor, skill, ManeTalents.JoinedFocus, "Compassion et Amour fraternel",
-            StatusEffectKind.StatModifier, 25, 3, stat: CombatStat.Focus, baseStatPercent: true);
-        log.Add(CreateLog("StatusApplied", $"{target.DisplayName} gagne 25 % de focus pendant 3 tours.",
-            actor, skill, [target]));
-    }
-
     private static void ManeReactWithVengeance(TacticalCombat battle, Combatant attacker, Combatant ally,
-        CombatantSkill triggeringSkill, int vitalityDamage, int guard, List<CombatLogEntryDto> log,
-        List<TacticalCombatEventDto>? events)
+        List<CombatLogEntryDto> log)
     {
-        if (attacker.Side != CombatantSide.Enemy || ally.Side != CombatantSide.Player || attacker.IsDefeated
-            || vitalityDamage + guard <= 0 || battle.HealingBlocked) return;
+        if (attacker.Side != CombatantSide.Enemy || ally.Side != CombatantSide.Player || attacker.IsDefeated)
+            return;
         var caster = battle.Allies.FirstOrDefault(unit => !unit.IsDefeated
-            && ManeTalents.Effect(unit, ManeTalents.VengeanceArmed) is not null);
-        if (caster is null) return;
-        var clock = battle.StatusClockFor(ally.Id.Value);
-        var amount = ally.StatusEffects.Where(effect => effect.Kind == StatusEffectKind.HealOverTime
-                && effect.IsPeriodic && effect.NextTickAtTick <= effect.ExpiresAtTick && !effect.IsExpired(clock))
-            .Sum(effect => effect.PeekPerTickAmount(ally.MaxVitality));
-        if (amount <= 0) return;
+            && ManeTalents.Effect(unit, ManeTalents.VengeanceArmed) is not null
+            && ManeTalents.Effect(unit, ManeTalents.VengeanceSpent) is null);
+        var vengeance = caster?.Skills.FirstOrDefault(known => known.Key == ManeTalents.Vengeance);
+        if (caster is null || vengeance is null) return;
 
-        var vengeance = caster.Skills.FirstOrDefault(known => known.Key == ManeTalents.Vengeance);
-        if (vengeance is null) return;
+        var clock = battle.StatusClockFor(ally.Id.Value);
+        var nextActivation = clock + CombatTime.TicksPerTurn;
+        var nextHealing = battle.HealingBlocked ? 0 : ally.StatusEffects.Where(effect => effect.Kind == StatusEffectKind.HealOverTime
+                && effect.IsPeriodic && effect.NextTickAtTick <= nextActivation
+                && effect.NextTickAtTick <= effect.ExpiresAtTick && !effect.IsExpired(clock))
+            .Sum(effect => effect.PeekPerTickAmount(ally.MaxVitality));
+        var amount = Math.Max(ManeTalents.Percent(ally.MaxVitality, 3), nextHealing);
+        caster.ApplyStatusEffect(CombatStatusEffect.Create(ManeTalents.VengeanceSpent, "Vengeance utilisée",
+            StatusEffectKind.StatModifier, battle.StatusClockFor(caster.Id.Value), CombatTime.TicksPerTurn));
+        if (amount <= 0) return;
+        log.Add(CreateLog("ManeVengeanceReaction", $"Vengeance riposte contre {attacker.DisplayName}.",
+            caster, vengeance, [attacker]));
         ApplyManeFixedDamage(battle, caster, attacker, vengeance, amount, log);
-        if (!attacker.IsDefeated && ManeTalents.Effect(caster, ManeTalents.VengeanceArmed)?.Magnitude == 2)
-            ManeTalents.ApplyStatus(battle, attacker, caster, vengeance, ManeTalents.VengeanceWound, "Blessure de Vengeance",
-                StatusEffectKind.DamageOverTime, 1, 5, percentOfMax: true);
     }
 
     private static int ApplyManeFixedDamage(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill,
@@ -222,11 +233,11 @@ public sealed partial class CombatSkillEffectResolver
         return hp;
     }
 
-    private static void RestoreManeMana(Combatant caster, CombatantSkill skill, Combatant target, int percent,
+    private static void RestoreManeMana(Combatant caster, CombatantSkill skill, Combatant target, int mana,
         List<CombatLogEntryDto> log)
     {
         if (target.IsDefeated || target.MaxMana == int.MaxValue) return;
-        var amount = Math.Min(target.MaxMana - target.Mana, ManeTalents.Percent(target.MaxMana, percent));
+        var amount = Math.Min(target.MaxMana - target.Mana, mana);
         if (amount <= 0) return;
         target.GainMana(amount);
         log.Add(CreateLog("ManaRestored", $"{target.DisplayName} récupère {amount} mana.", caster, skill, [target]));

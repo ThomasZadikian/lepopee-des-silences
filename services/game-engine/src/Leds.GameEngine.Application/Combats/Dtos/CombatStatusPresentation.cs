@@ -42,10 +42,8 @@ internal sealed record CombatStatusPresentation(
                 { Detail = "Ne se cumule pas avec la Protection arrière liée au rang." },
             ManeTalents.LoveGuard => new(
                 [Percent("Dégâts subis", -effect.Magnitude), Percent("Dégâts infligés", 10)], Polarity: buff),
-            ManeTalents.VengeanceArmed => new(Detail: effect.Magnitude == 2
-                ? "Un ennemi qui touche un allié sous soin sur la durée subit la valeur de son prochain soin, puis perd 1 % de ses PV max par tour pendant 5 tours."
-                : "Un ennemi qui touche un allié sous soin sur la durée subit des dégâts égaux à la valeur de son prochain soin.",
-                Polarity: buff),
+            ManeTalents.VengeanceArmed => new(Detail: ManeTalents.VengeanceDescription, Polarity: buff),
+            ManeTalents.Soothing => new([Percent("Prochain dégât périodique subi", -effect.Magnitude)], Polarity: buff),
             MinaCombatKit.DiamondImmobile => regular with
                 { Detail = "Empêche le changement volontaire de rang. Les autres actions restent possibles.", Polarity = debuff },
             MinaCombatKit.DiamondDrift => new(Detail: "Avance ou recule d’un rang au début de son tour.", Polarity: debuff),

@@ -14,6 +14,7 @@ import type {
   TacticalCombatRuntimeDto,
 } from '../combat/types/combatContracts';
 import { liveCommands, openingSnapshot, settleEvent, useLiveSideBattle } from './liveBattle';
+import { commandVitalityCost } from './targetPreview';
 import { faceoffDuration, rarityDuration } from './battleEntrance';
 import { talentStageLead } from './talentStageEffects';
 import { actionDuration, castLeadMs, motionContactMs, motionDuration, motionTiming } from './poses';
@@ -438,6 +439,30 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(opening.fighters.filter(unit => unit.side === 'ally').map(unit => unit.rank)).toEqual(['front', 'middle']);
     const resolved = settleEvent(opening, hit, after);
     expect(resolved.fighters.filter(unit => unit.side === 'ally').map(unit => unit.rank)).toEqual(['middle', 'back']);
+  });
+
+  it('shows and confirms the Compassion mana sacrifice for the chosen side only', async () => {
+    const initial = state();
+    initial.allies[0]!.combatant.mana = 15;
+    initial.allies[0]!.combatant.skills = [{
+      ...attack, key: 'skill.mane.compassion', displayName: 'Compassion', manaCost: 14, effectiveManaCost: 14,
+      targetingType: 'AllyOrEnemy', legalTargetIds: ['ally1', 'e1'],
+      targetPreviews: [
+        { targetId: 'ally1', kind: 'Heal', amount: 5, effectiveManaCost: 17, vitalitySacrifice: 4 },
+        { targetId: 'e1', kind: 'Damage', amount: 12, effectiveManaCost: 14, vitalitySacrifice: 0 },
+      ],
+    }];
+    const command = liveCommands(initial).find(entry => entry.key === 'skill:skill.mane.compassion')!;
+    expect(command.manaRange).toEqual([14, 17]);
+    expect(commandVitalityCost(command, 'ally1')).toBe(4);
+    expect(commandVitalityCost(command, 'e1')).toBe(0);
+    useTacticalCombatStore().setCombat(initial);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    const useSkill = vi.spyOn(combatApi, 'useTacticalSkill').mockResolvedValue(response(initial));
+    await ui.apply(command.key, 'ally1', false);
+    expect(useSkill).not.toHaveBeenCalled();
+    await ui.apply(command.key, 'e1', false);
+    expect(useSkill).toHaveBeenCalledWith('run', 'skill.mane.compassion', 'e1', false, 'ally1');
   });
 
   it('uses the server target list, resource costs and KO revive targets', () => {

@@ -120,14 +120,16 @@ public sealed class UseTacticalSkillCommandHandler
                 $"« {skill.DisplayName} » est encore en recharge pour "
                 + $"{combat.RemainingCooldown(actorId, skill.Key)} activation(s).");
 
-        var effectiveManaCost = isNativeAction ? 0 : Math.Max(
-            0,
-            (int)Math.Round(
-                // EffectiveSkillCostReductionPercent is negative for a beneficial reduction
-                // (e.g. -5 for Mina's "Protection de Him'Lit"), so adding it (not subtracting)
-                // is what shrinks the cost.
-                skill.ManaCost * (1.0 + actor.EffectiveSkillCostReductionPercent / 100.0))
-            + actor.EffectiveFlatManaCostBonus);
+        var target = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
+            ? actorId
+            : request.TargetCombatantId;
+        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, target);
+
+        if (target is null || targets.Count == 0)
+            throw new ConflictException("Aucune cible valide dans la zone visée.");
+
+        var effectiveManaCost = isNativeAction ? 0
+            : CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, targets.First());
         var missingMana = Math.Max(0, effectiveManaCost - actor.Mana);
         var vitalityCost = missingMana * 2;
         if (vitalityCost > 0 && !request.ConfirmVitalitySacrifice)
@@ -136,14 +138,6 @@ public sealed class UseTacticalSkillCommandHandler
                 $"Confirmation requise : « {skill.DisplayName} » consommera "
                 + $"{vitalityCost} Vitalité pour remplacer {missingMana} Mana manquante.");
         }
-
-        var target = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
-            ? actorId
-            : request.TargetCombatantId;
-        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, target);
-
-        if (target is null || targets.Count == 0)
-            throw new ConflictException("Aucune cible valide dans la zone visée.");
 
         // Relevé avant résolution : le noyau partagé n'annonce pas ses chiffres, on les mesure.
         var observed = combat.Allies.Concat(combat.Enemies).ToArray();

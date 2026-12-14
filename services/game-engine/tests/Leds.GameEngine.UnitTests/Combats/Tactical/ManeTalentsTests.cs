@@ -10,10 +10,48 @@ namespace Leds.GameEngine.UnitTests.Combats.Tactical;
 
 public sealed class ManeTalentsTests
 {
+    [Fact]
+    public void EveryMixedManéBuildCanChooseItsOwnMajorAndUnlockJudgement()
+    {
+        var tree = Leds.GameEngine.Application.Runs.ChangeRunTalents.HeroTalentTrees.For("character.mane")!;
+        var builds = tree.Rings.Aggregate(new List<string[]> { Array.Empty<string>() },
+            (prefixes, rank) => prefixes.SelectMany(prefix => rank.Select(slot => prefix.Append(slot.Talent.Key).ToArray())).ToList());
+        builds.Should().HaveCount(243);
+        foreach (var build in builds)
+        {
+            tree.ValidateSelection([.. build, ManeTalents.Final]).Should().HaveCount(6);
+            ManeTalents.Skills(build[..4]).Select(skill => skill.Key).Should().Equal(ManeTalents.Compassion);
+            ManeTalents.Skills([.. build, ManeTalents.Final]).Should().HaveCount(3);
+        }
+        tree.Heroic.Should().BeNull();
+    }
+
+    [Fact]
+    public void VengeanceWithoutHealingOverTimeReactsOnceUntilManésNextTurn()
+    {
+        var (battle, mane, ally, enemy, other) = Fight(1, mixed: [
+            ManeTalents.Node(3, 1), ManeTalents.Node(2, 2), ManeTalents.Node(3, 3),
+            ManeTalents.Node(2, 5), ManeTalents.Node(1, 4)
+        ]);
+        var resolver = new CombatSkillEffectResolver();
+        resolver.Resolve(battle, mane, Skill(mane, ManeTalents.Vengeance), [mane]);
+        ally.GainGuard(30);
+        resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally]);
+        enemy.CurrentVitality.Should().Be(enemy.MaxVitality, "garde seule : pas de riposte");
+        ally.ApplyDamage(ally.Guard);
+        resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [ally]);
+        enemy.CurrentVitality.Should().Be(enemy.MaxVitality - 3);
+        resolver.Resolve(battle, other, TacticalBasicAttack.Descriptor, [ally]);
+        other.CurrentVitality.Should().Be(other.MaxVitality, "une riposte par fenêtre de Mané");
+        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != mane.Id.Value);
+        resolver.Resolve(battle, other, TacticalBasicAttack.Descriptor, [ally]);
+        other.CurrentVitality.Should().Be(other.MaxVitality - 3);
+    }
+
     [Theory]
-    [InlineData(1, 30, 1.15)]
-    [InlineData(3, 16, 1.10)]
-    public void MixedCompassionCombinesItsCostsAndPotency(int firstBranch, int heal, double damage)
+    [InlineData(1, 20)]
+    [InlineData(3, 6)]
+    public void MixedCompassionRespectsTheChosenHealingMode(int firstBranch, int heal)
     {
         var skills = ManeTalents.Skills([
             ManeTalents.Node(firstBranch, 1), ManeTalents.Node(1, 2), ManeTalents.Node(2, 3),
@@ -22,42 +60,53 @@ public sealed class ManeTalentsTests
         skills.Select(skill => skill.Key).Should().Equal(
             ManeTalents.Compassion, ManeTalents.Pity, ManeTalents.Judgement);
         var innate = skills.Single(skill => skill.Key == ManeTalents.Compassion);
-        innate.ManaCost.Should().Be(20);
+        innate.ManaCost.Should().Be(14);
+        ManeTalents.ExtraManaForTarget(innate, allyTarget: true).Should().Be(3);
+        ManeTalents.ExtraManaForTarget(innate, allyTarget: false).Should().Be(3);
         ManeTalents.CompassionHealingPercent(innate).Should().Be(heal);
-        ManeTalents.CompassionAttackMultiplier(innate).Should().Be((decimal)damage);
+        ManeTalents.CompassionAttackMultiplier(innate).Should().Be(1.15m);
         ManeTalents.Description(innate).Should().Contain($"{heal} %").And.Contain("soin calculé");
     }
 
     [Fact]
-    public void LoadoutOnlyGrantsRankFourTechniqueAndFinalWhenPathIsComplete()
+    public void CompassionCostAndPreviewDependOnWhichSideIsTargeted()
     {
-        ManeTalents.Skills([ManeTalents.Node(1, 2), ManeTalents.Final]).Select(skill => skill.Key)
-            .Should().Equal(ManeTalents.Compassion);
-        ManeTalents.Skills(Path(1, 3)).Select(skill => skill.Key).Should().Equal(ManeTalents.Compassion);
-        ManeTalents.Skills(Path(1, 4)).Select(skill => skill.Key).Should().Equal(ManeTalents.Compassion, ManeTalents.Vengeance);
-        ManeTalents.Skills([.. Path(2, 5), ManeTalents.Final]).Select(skill => skill.Key)
-            .Should().Equal(ManeTalents.Compassion, ManeTalents.Pity, ManeTalents.Judgement);
+        var (battle, mane, ally, enemy, _) = Fight(1, mixed: [
+            ManeTalents.Node(1, 1), ManeTalents.Node(1, 2), ManeTalents.Node(3, 3),
+            ManeTalents.Node(3, 5), ManeTalents.Node(3, 4)
+        ]);
+        mane.SpendMana(85);
+        var compassion = Skill(mane, ManeTalents.Compassion);
+        var dto = Leds.GameEngine.Application.Combats.Dtos.TacticalCombatRuntimeDto.FromDomain(battle);
+        var previews = dto.Allies.Single(unit => unit.Combatant.Id == mane.Id.Value)
+            .Combatant.Skills.Single(skill => skill.Key == compassion.Key).TargetPreviews!;
+        previews.Single(target => target.TargetId == ally.Id.Value).EffectiveManaCost.Should().Be(17);
+        previews.Single(target => target.TargetId == ally.Id.Value).VitalitySacrifice.Should().Be(4);
+        previews.Single(target => target.TargetId == enemy.Id.Value).EffectiveManaCost.Should().Be(14);
+        previews.Single(target => target.TargetId == enemy.Id.Value).VitalitySacrifice.Should().Be(0);
+        new CombatSkillEffectResolver().Resolve(battle, mane, compassion, [enemy]);
+        mane.Mana.Should().Be(1);
+        mane.CurrentVitality.Should().Be(mane.MaxVitality);
     }
 
     [Fact]
-    public void CompassionHealsAndArmedVengeanceUsesNextHealingTickAfterReload()
+    public void VengeanceUsesBetterScheduledHealingAndDoesNotConsumeItAfterReload()
     {
         var (battle, mane, ally, enemy, _) = Fight(1);
         var resolver = new CombatSkillEffectResolver();
         var compassion = Skill(mane, ManeTalents.Compassion);
         var vengeance = Skill(mane, ManeTalents.Vengeance);
         ally.ApplyVitalityDamage(50);
-        ally.SpendMana(50);
+        ally.SpendMana(51);
 
-        SideBattleTargeting.LegalCenters(battle, mane, compassion).Should().Contain(ally).And.Contain(enemy);
         resolver.Resolve(battle, mane, compassion, [ally]);
         ally.CurrentVitality.Should().Be(58);
         mane.Mana.Should().Be(83);
-        ally.Mana.Should().Be(50, "the current cast does not count as a pre-existing HoT");
-        resolver.Resolve(battle, mane, compassion, [ally]);
-        ally.Mana.Should().Be(60);
+        ally.Mana.Should().Be(59, "below half mana is sufficient without a pre-existing HoT");
+        ManeTalents.ApplyStatus(battle, ally, mane, compassion, "test.mane.strong-hot", "Soin fort",
+            StatusEffectKind.HealOverTime, 5, 2);
         resolver.Resolve(battle, mane, vengeance, [mane]);
-        mane.Mana.Should().Be(48);
+        mane.Mana.Should().Be(65);
 
         var restored = TacticalCombatPersistenceMapper.ToDomain(TacticalCombatPersistenceMapper.ToEntity(battle, battle.RunId.Value),
             battle.EmotionalAffinityMatrix);
@@ -65,14 +114,10 @@ public sealed class ManeTalentsTests
         var restoredEnemy = restored.Enemies.Single(unit => unit.Id == enemy.Id);
         var before = restoredEnemy.CurrentVitality;
         resolver.Resolve(restored, restoredEnemy, TacticalBasicAttack.Descriptor, [restoredAlly]);
-        (before - restoredEnemy.CurrentVitality).Should().Be(2, "the next regeneration tick is 1 base PV plus 1 remainder PV");
-        var wound = ManeTalents.Effect(restoredEnemy, ManeTalents.VengeanceWound)!;
-        wound.IsMagnitudePercentOfMax.Should().BeTrue();
-        wound.Magnitude.Should().Be(1);
-        (wound.ExpiresAtTick - restored.StatusClockFor(restoredEnemy.Id.Value)).Should().Be(5 * CombatTime.TicksPerTurn);
+        (before - restoredEnemy.CurrentVitality).Should().Be(7, "the next healing is two from Compassion plus five from a separate HoT");
         var hot = restoredAlly.StatusEffects.Where(effect => effect.Kind == StatusEffectKind.HealOverTime).ToArray();
         hot.Sum(effect => effect.ConsumeDueTicks(restored.StatusClockFor(restoredAlly.Id.Value) + 5 * CombatTime.TicksPerTurn))
-            .Should().Be(9);
+            .Should().Be(19);
     }
 
     [Fact]
@@ -88,8 +133,8 @@ public sealed class ManeTalentsTests
         var splash = secondaryInitial - other.CurrentVitality;
         direct.Should().BeGreaterThan(0);
         splash.Should().Be(ManeTalents.Percent(direct, 25));
-        ManeTalents.Effect(enemy, ManeTalents.CompassionBurn)!.Magnitude.Should().Be(Math.Max(1, ManeTalents.Percent(direct, 10)));
-        ManeTalents.Effect(other, ManeTalents.CompassionBurn)!.Magnitude.Should().Be(Math.Max(1, ManeTalents.Percent(splash, 10)));
+        ManeTalents.Effect(enemy, ManeTalents.CompassionBurn)!.Magnitude.Should().Be(ManeTalents.Percent(direct, 10));
+        ManeTalents.Effect(other, ManeTalents.CompassionBurn)!.Magnitude.Should().Be(ManeTalents.Percent(splash, 10));
     }
 
     [Fact]
@@ -105,7 +150,7 @@ public sealed class ManeTalentsTests
         var manaDuringAttempt = Landed(battle, mane, pity, enemy, manaBeforeCast: 50);
         enemy.IsDefeated.Should().BeTrue();
         other.IsDefeated.Should().BeFalse();
-        (mane.Mana - manaDuringAttempt).Should().Be(5, "Pitié costs 20 before the 25-mana KO refund");
+        (mane.Mana - manaDuringAttempt).Should().Be(-10, "Pitié costs 20 before the 10-mana KO refund");
         ally.CurrentVitality.Should().BeInRange(64, 65);
     }
 
@@ -126,19 +171,21 @@ public sealed class ManeTalentsTests
         var (battle, mane, ally, enemy, _) = Fight(3);
         var resolver = new CombatSkillEffectResolver();
         var compassion = Skill(mane, ManeTalents.Compassion);
+        ally.ApplyVitalityDamage(40);
         resolver.Resolve(battle, mane, compassion, [ally]);
         resolver.Resolve(battle, mane, Skill(mane, ManeTalents.BrotherlyLove), [ally]);
+        var healedVitality = ally.CurrentVitality;
         ManeTalents.ApplyStatus(battle, ally, enemy, compassion, "test.mane.incoming-dot", "Dégâts de test",
             StatusEffectKind.DamageOverTime, 20, 1);
 
         battle.AdvanceToNextCombatant();
 
         battle.ActiveCombatantId.Should().Be(ally.Id.Value);
-        ally.CurrentVitality.Should().Be(73, "the protections multiply: round(20 × .95 × .90) = 17");
+        ally.CurrentVitality.Should().Be(healedVitality - 17, "the protections multiply: round(20 × .95 × .90) = 17");
     }
 
     [Fact]
-    public void GroupPathAffectsLivingAlliesAndActivatesFocusWithBothProtections()
+    public void GroupHealingProtectsAndFocusStaysOnTheChosenTarget()
     {
         var (battle, mane, ally, enemy, _) = Fight(3);
         var resolver = new CombatSkillEffectResolver();
@@ -154,15 +201,15 @@ public sealed class ManeTalentsTests
         targets.Should().Equal(ally, mane);
         SideBattleTargeting.ResolveTargets(battle, mane, compassion, enemy.Id.Value).Should().Equal(enemy);
         resolver.Resolve(battle, mane, compassion, targets);
-        ally.CurrentVitality.Should().Be(71);
-        mane.CurrentVitality.Should().Be(60);
-        ally.Mana.Should().Be(72);
-        mane.Mana.Should().Be(59);
+        ally.CurrentVitality.Should().Be(67);
+        mane.CurrentVitality.Should().Be(56);
+        ally.Mana.Should().Be(70);
+        mane.Mana.Should().Be(61);
         ally.EffectiveFocus.Should().Be(25);
         ManeTalents.IncomingDamageMultiplier(ally).Should().Be(.855m);
         ManeTalents.DirectDamageMultiplier(ally, enemy).Should().Be(1.10m);
         ManeTalents.Effect(ally, ManeTalents.JoinedFocus)!.ExpiresAtTick.Should().Be(
-            battle.StatusClockFor(ally.Id.Value) + 3 * CombatTime.TicksPerTurn + 1);
+            battle.StatusClockFor(ally.Id.Value) + 2 * CombatTime.TicksPerTurn + 1);
     }
 
     [Fact]
@@ -183,6 +230,45 @@ public sealed class ManeTalentsTests
         mane.CurrentVitality.Should().Be(75);
         ally.Mana.Should().Be(75);
         ally.CurrentVitality.Should().Be(62);
+    }
+
+    [Fact]
+    public void SursisAndApaisementAreIndependentAndOnlyAffectTheChosenAlly()
+    {
+        var (battle, mane, ally, enemy, _) = Fight(1, mixed: [
+            ManeTalents.Node(3, 1), ManeTalents.Node(1, 2), ManeTalents.Node(3, 3),
+            ManeTalents.Node(1, 5), ManeTalents.Node(1, 4)
+        ]);
+        var compassion = Skill(mane, ManeTalents.Compassion);
+        ally.ApplyVitalityDamage(65);
+        mane.ApplyVitalityDamage(20);
+        new CombatSkillEffectResolver().Resolve(battle, mane, compassion, [ally]);
+        ally.CurrentVitality.Should().Be(30);
+        mane.CurrentVitality.Should().Be(86);
+        ally.Guard.Should().Be(5);
+        mane.Guard.Should().Be(0);
+        ManeTalents.Effect(mane, ManeTalents.CompassionRegeneration).Should().BeNull();
+        ManeTalents.Effect(ally, ManeTalents.Soothing).Should().NotBeNull();
+        ManeTalents.ApplyStatus(battle, ally, enemy, compassion, "test.apaisement.dot", "Venin",
+            StatusEffectKind.DamageOverTime, 20, 2);
+        battle.AdvanceToNextCombatant();
+        ManeTalents.Effect(ally, ManeTalents.Soothing).Should().BeNull();
+        ally.CurrentVitality.Should().Be(21, "plus un soin périodique, puis 15 dégâts dont 5 sur la garde");
+        do battle.AdvanceToNextCombatant(); while (battle.ActiveCombatantId != ally.Id.Value);
+        ally.CurrentVitality.Should().Be(2, "le second DoT inflige ses 20 dégâts");
+    }
+
+    [Fact]
+    public void MercyTriggersOnDirectCompassionKnockoutButNotOnOtherAllies()
+    {
+        var (battle, mane, ally, enemy, _) = Fight(2);
+        ally.ApplyVitalityDamage(50);
+        mane.ApplyVitalityDamage(15);
+        enemy.ApplyVitalityDamage(enemy.CurrentVitality - 1);
+        Landed(battle, mane, Skill(mane, ManeTalents.Compassion), enemy);
+        enemy.IsDefeated.Should().BeTrue();
+        ally.CurrentVitality.Should().Be(44);
+        mane.CurrentVitality.Should().Be(85);
     }
 
     private static int Landed(TacticalCombat battle, Combatant actor, CombatantSkill skill, Combatant target,
@@ -206,10 +292,10 @@ public sealed class ManeTalentsTests
     private static CombatantSkill Skill(Combatant actor, string key) => actor.Skills.Single(skill => skill.Key == key);
 
     private static (TacticalCombat Battle, Combatant Mane, Combatant Ally, Combatant Enemy, Combatant Other) Fight(
-        int branch, bool final = false)
+        int branch, bool final = false, string[]? mixed = null)
     {
         var run = TestGameEngineFactory.CreateRun();
-        var path = Path(branch, 5);
+        var path = mixed ?? Path(branch, 5);
         var mane = Combatant.Create(CombatantId.New(), "ally.mane", "Mané", CombatantSide.Player,
             "GlassCannon", 100, 100, 0, 0, 100, 0, ManeTalents.Skills(final ? [.. path, ManeTalents.Final] : path),
             attackPower: 15, defense: 10, speed: 20, maxMana: 100, magicAttack: 14, sourceDefinitionKey: "character.mane");

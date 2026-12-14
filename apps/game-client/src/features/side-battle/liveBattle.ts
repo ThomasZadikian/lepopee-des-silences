@@ -27,6 +27,8 @@ import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuratio
 
 export const basicAttackKey = 'action.basic.attack';
 export const basicGuardKey = 'action.basic.guard';
+import { commandVitalityCost } from './targetPreview';
+
 const basicMotionSkills = new Set([basicAttackKey, basicGuardKey, 'skill.basic.strike', 'skill.basic.guard']);
 const basicAttackDetail = (category?: string) => category === 'Magic'
   ? 'Attaque magique gratuite. Les dégâts bruts suivent l’attaque magique effective ; la garde et les protections peuvent les absorber ou les détourner.'
@@ -45,6 +47,7 @@ export type LiveCommand = {
   disabled: boolean;
   unavailableReason?: string;
   manaCost?: number;
+  manaRange?: readonly [number, number];
   chargeCost?: number;
   quantity?: number;
   register?: string | null;
@@ -163,6 +166,10 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
   const manaCost = skill.effectiveManaCost ?? skill.manaCost;
   const cooldown = actor.skillCooldowns[skill.key] ?? 0;
   const vitalitySacrifice = Math.max(0, manaCost - actor.combatant.mana) * 2;
+  const targetManaCosts = (skill.targetPreviews ?? []).flatMap(target =>
+    target.effectiveManaCost == null ? [] : [target.effectiveManaCost]);
+  const minMana = targetManaCosts.length ? Math.min(...targetManaCosts) : manaCost;
+  const maxMana = targetManaCosts.length ? Math.max(...targetManaCosts) : manaCost;
   const damage = skill.skillType === 'Damage';
   const authored = catalogDescription(combat, skill.key);
   const description = skill.key === basicGuardKey
@@ -180,7 +187,7 @@ function skillCommand(combat: TacticalCombatRuntimeDto, actor: TacticalCombatant
     unavailableReason,
     disabled: Boolean(unavailableReason) || actor.hasActed || cooldown > 0 || combat.usedOnceSkillKeys.includes(skill.key)
       || actor.combatant.charge < skill.chargeCost || (!needsTarget && !targetIds.length),
-    manaCost, chargeCost: skill.chargeCost,
+    manaCost: minMana, ...(maxMana > minMana ? { manaRange: [minMana, maxMana] as const } : {}), chargeCost: skill.chargeCost,
     ...(cooldown > 0 && { cooldown: { remaining: cooldown, total: Math.max(skill.cooldown, cooldown) } }),
     requiresVitalityConfirmation: vitalitySacrifice > 0, vitalitySacrifice,
   };
@@ -931,7 +938,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (!id || !combat || busy.value || terminal.value) return;
     const actor = activeUnit(combat);
     const command = commands.value.find(entry => entry.key === key);
-    if (!actor || !command || command.disabled || (command.requiresVitalityConfirmation && !confirmVitalitySacrifice)) return;
+    if (!actor || !command || command.disabled || (commandVitalityCost(command, targetIdOrRank) > 0 && !confirmVitalitySacrifice)) return;
     if (command.registerChoices?.length && (!chosenRegister || !command.registerChoices.includes(chosenRegister))) return;
     if (key === 'pass') return store.endTurn(id, actor.combatant.id);
     if (key === 'move') {

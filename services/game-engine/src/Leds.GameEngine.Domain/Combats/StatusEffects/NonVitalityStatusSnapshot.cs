@@ -29,7 +29,7 @@ public sealed record NonVitalityStatusSnapshot(
 
     public static IReadOnlyList<NonVitalityStatusSnapshot> Capture(Combatant holder, int statusClock) =>
         [.. holder.StatusEffects.Where(effect => !PeriodicStatusSnapshot.IsVitalityOverTime(effect)
-                && !Tactical.TacticalCombat.IsPrivateWatcherMarker(effect.Key))
+                && !Tactical.TacticalCombat.IsPrivateWatcherMarker(effect.Key) && !Tactical.ManeTalents.IsPrivateStatus(effect.Key))
             .Select(effect => FromEffect(effect, holder, statusClock))];
 
     public static bool StateChanged(

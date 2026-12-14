@@ -28,6 +28,8 @@ export type TacticalTargetPreviewDto = {
   targetId: string;
   isLeapingStrike?: boolean;
   redirectedToName?: string | null;
+  effectiveManaCost?: number | null;
+  vitalitySacrifice?: number | null;
   kind: 'Damage' | 'Heal';
   amount: number;
   effectiveness?: 'Weak' | 'Resistant' | 'Immune' | null;

@@ -79,6 +79,8 @@ public static class HeroTalentTrees
         "porteur.effroi.2" => 4, // Déplacement défensif is useful at A4 without another talent.
         "porteur.effroi.3" => 2, // Bond precedes Hyper attentif.
         "porteur.effroi.4" => 3,
+        var mane when Enumerable.Range(1, 3).Any(branch => ManeTalents.Node(branch, 4) == mane) => 5,
+        var mane when Enumerable.Range(1, 3).Any(branch => ManeTalents.Node(branch, 5) == mane) => 4,
         _ => originalRank
     };
 
@@ -90,10 +92,6 @@ public static class HeroTalentTrees
         "mina.the-world.5" => ["mina.the-world.4"],
         "mina.crazy-diamond.3" => ["mina.crazy-diamond.2"],
         "mina.crazy-diamond.5" => ["mina.crazy-diamond.4"],
-        "mane.branch-1.5" => ["mane.branch-1.4"],
-        "mane.branch-2.5" => ["mane.branch-2.4"],
-        "mane.branch-3.3" => ["mane.branch-3.1"],
-        "mane.branch-3.5" => ["mane.branch-3.2", "mane.branch-3.4"],
         "thomas.branch-2.2" => ["thomas.branch-2.1"],
         "thomas.branch-2.3" => ["thomas.branch-2.2"],
         "thomas.branch-2.5" => ["thomas.branch-2.4"],
@@ -161,24 +159,24 @@ public static class HeroTalentTrees
     private static readonly HeroTalentTree Mane = new(
         new("skill.mane.compassion", "Compassion", "Soigne un allié de 15 % de ses PV max ou inflige des dégâts magiques de Rupture à un ennemi (puissance 16). Coût : 14 mana."),
         [
-            Branch("Branche 1", "mane.branch-1",
-                ("Compassion renforcée", "Ajoute 5 points au soin de Compassion (en pourcentage des PV max de la cible) et augmente ses dégâts de 5 %."),
-                ("Soin sur la durée", "Ajoute un soin égal à 50 % du soin calculé, réparti sur 5 tours. Coûte 3 mana de plus."),
-                ("Restauration de mana", "Soigner un allié déjà sous un soin sur la durée lui rend 10 % de son mana max."),
-                ("Vengeance", "Pendant 3 tours de Mané, un ennemi qui touche directement un allié sous soin sur la durée subit l’équivalent de son prochain soin périodique. Coût : 18 mana. Recharge : 3 tours."),
-                ("Vengeance prolongée", "Un ennemi touché par Vengeance perd 1 % de ses PV max par tour pendant 5 tours.")),
-            Branch("Branche 2", "mane.branch-2",
-                ("Dégâts de rang", "Les autres ennemis du rang de la cible subissent 25 % des dégâts infligés par Compassion."),
-                ("Dégâts sur la durée", "Chaque ennemi touché par Compassion subit 10 % des PV qu’il a perdus par tour pendant 3 tours."),
-                ("Compassion amplifiée", "Ajoute 10 points au soin de Compassion (en pourcentage des PV max de la cible) et augmente ses dégâts de 10 %. Coûte 3 mana de plus."),
-                ("Pitié", "Inflige des dégâts magiques de Rupture (puissance 34) à l’ennemi vivant aux PV restants les plus bas. Coût : 20 mana. Recharge : 2 tours."),
-                ("Coup fatal de Pitié", "Si Pitié met sa cible K.-O., Mané récupère 25 % de son mana max et chaque allié vivant récupère 5 % de ses PV max.")),
-            Branch("Branche 3", "mane.branch-3",
-                ("Soin de groupe", "En mode soin, chaque allié vivant récupère 6 % de ses PV max."),
-                ("Protection du groupe", "Les alliés soignés par Compassion subissent 5 % de dégâts en moins pendant 2 tours."),
-                ("Soin de groupe renforcé", "Chaque allié vivant récupère 10 % de ses PV max et 2 % de son mana max. Coûte 4 mana de plus."),
-                ("Amour fraternel", "Soigne un allié de 25 % de ses PV max. Pendant 2 tours, il subit −10 % de dégâts et inflige +10 % de dégâts. Coût : 25 mana. Recharge : 3 tours."),
-                ("Focus combiné", "Un allié qui bénéficie des deux protections gagne 25 % de focus pendant 3 tours."))
+            Branch("Réconfort", "mane.branch-1",
+                ("Réconfort", "Compassion soigne la cible principale de 5 % de ses PV max supplémentaires."),
+                ("Soin sur la durée", "Ajoute à la cible choisie la moitié du soin calculé, répartie sur ses 5 prochains tours. Le supplément reste sur elle avec Soin partagé. Sur un allié : +3 mana."),
+                ("Restauration de mana", "Soigner un autre allié sous la moitié de son mana lui rend 10 % de son mana max."),
+                ("Vengeance", ManeTalents.VengeanceDescription),
+                ("Apaisement", "La cible choisie qui récupère des PV avec Compassion subit 25 % de dégâts de moins sur son prochain dégât périodique. Expire après 2 de ses tours.")),
+            Branch("Miséricorde", "mane.branch-2",
+                ("Onde de rang", "Les autres ennemis du rang de la cible subissent 25 % des dégâts infligés par Compassion."),
+                ("Blessure persistante", "Chaque ennemi touché subit, durant 3 de ses tours, 10 % des PV que l’impact lui a retirés."),
+                ("Compassion amplifiée", "Sur un ennemi, Compassion inflige 15 % de dégâts supplémentaires pour 3 mana de plus. Aucun surcoût en soin."),
+                ("Pitié", ManeTalents.PityDescription),
+                ("Miséricorde", "Si Compassion met un ennemi K.-O., une fois par lancer, l’allié vivant au plus faible pourcentage de PV récupère 5 % de ses PV max.")),
+            Branch("Union", "mane.branch-3",
+                ("Soin partagé", "En soin, Compassion rend 6 % de ses PV max à chaque allié vivant à la place du soin monocible."),
+                ("Protection du groupe", "Chaque allié qui récupère réellement des PV grâce à Compassion subit 5 % de dégâts en moins pendant ses 2 prochains tours."),
+                ("Sursis", "Si la cible choisie est sous 35 % de ses PV avant le soin de Compassion, elle gagne aussi 5 points de garde."),
+                ("Amour fraternel", ManeTalents.BrotherlyLoveDescription),
+                ("Confiance", "Si le soin de Compassion rend effectivement des PV à la cible choisie, elle gagne 25 % de focus pendant 2 tours."))
         ],
         new("mane.final", "Jugement", "Rend 25 % des PV et du mana max à tous les alliés vivants. Inflige des dégâts magiques de Rupture (puissance 30) à tous les ennemis vivants. Coût : 25 mana. Recharge : 4 tours."));
 

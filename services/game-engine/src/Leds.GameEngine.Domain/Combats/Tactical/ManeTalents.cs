@@ -17,7 +17,11 @@ public static class ManeTalents
     public const string LoveGuard = "mane.brotherly-love.guard";
     public const string JoinedFocus = "mane.brotherly-love.focus";
     public const string VengeanceArmed = "mane.vengeance.armed";
-    public const string VengeanceWound = "mane.vengeance.wound";
+    public const string VengeanceSpent = "mane.vengeance.spent";
+    public const string Soothing = "mane.compassion.soothing";
+    public const string VengeanceDescription = "Pendant 3 tours de Mané, réplique au premier ennemi qui retire des PV à un allié par un coup direct entre deux tours de Mané. Inflige 3 % des PV max de l’allié ou la valeur de ses soins au prochain tour si elle est supérieure. Ne consomme pas ces soins. Coût : 18 mana. Recharge : 3 tours.";
+    public const string PityDescription = "Inflige des dégâts magiques à l’ennemi vivant aux PV restants les plus bas. Sur un K.-O. infligé par Pitié, Mané récupère 10 mana et les alliés vivants récupèrent 5 % de leurs PV max. Coût : 20 mana. Recharge : 2 tours.";
+    public const string BrotherlyLoveDescription = "Soigne un allié de 25 % de ses PV max. Pendant ses 2 prochains tours, il subit −10 % de dégâts et inflige +10 % de dégâts. Coût : 25 mana. Recharge : 3 tours.";
     public const int CompassionBasePower = 16;
     public const int PityBasePower = 34;
     public const int JudgementBasePower = 30;
@@ -37,15 +41,11 @@ public static class ManeTalents
     public static IReadOnlyCollection<CombatantSkill> Skills(IReadOnlyCollection<string> talentKeys)
     {
         var tags = ClassicalTalentLoadout.Read(talentKeys, KnownTalentKeys);
-        var extraMana = (tags.Contains(Node(1, 2)) ? 3 : 0)
-            + (tags.Contains(Node(2, 3)) ? 3 : 0)
-            + (tags.Contains(Node(3, 3)) ? 4 : 0);
-
         List<CombatantSkill> skills =
         [
-            Create(Compassion, "Compassion", "AllyOrEnemy", "ManeCompassion", 14 + extraMana, CompassionBasePower, tags)
+            Create(Compassion, "Compassion", "AllyOrEnemy", "ManeCompassion", 14, CompassionBasePower, tags)
         ];
-        if (tags.Length >= ClassicalTalentLoadout.TechniqueRequiredPoints)
+        if (tags.Length == ClassicalTalentLoadout.FinalRequiredPoints)
         {
             if (tags.Contains(Node(1, 4)))
                 skills.Add(Create(Vengeance, "Vengeance", "Self", "ManeVengeance", 18, 0, tags, cooldown: 3));
@@ -69,19 +69,23 @@ public static class ManeTalents
 
     public static bool Has(CombatantSkill skill, int branch, int rank) => skill.Tags.Contains(Node(branch, rank));
 
-    public static int CompassionHealingPercent(CombatantSkill skill)
-    {
-        // Group healing replaces the 15% base, but does not erase any additive
-        // healing talent picked on a different ring.
-        var basePercent = !Has(skill, 3, 1) ? 15 : Has(skill, 3, 3) ? 10 : 6;
-        return basePercent + (Has(skill, 1, 1) ? 5 : 0) + (Has(skill, 2, 3) ? 10 : 0);
-    }
+    public static int CompassionHealingPercent(CombatantSkill skill) =>
+        Has(skill, 3, 1) ? 6 : Has(skill, 1, 1) ? 20 : 15;
 
-    private static int CompassionDamageBonus(CombatantSkill skill) =>
-        (Has(skill, 1, 1) ? 5 : 0) + (Has(skill, 2, 3) ? 10 : 0);
+    public static int ExtraManaForTarget(CombatantSkill skill, bool allyTarget) =>
+        skill.Key == Compassion && skill.ManaCost > 0 && (allyTarget ? Has(skill, 1, 2) : Has(skill, 2, 3)) ? 3 : 0;
 
     public static decimal CompassionAttackMultiplier(CombatantSkill skill) =>
-        1m + CompassionDamageBonus(skill) / 100m;
+        Has(skill, 2, 3) ? 1.15m : 1m;
+
+    public static bool IsPrivateStatus(string key) => key == VengeanceSpent;
+
+    public static int ReduceNextPeriodicDamage(Combatant target, int incoming)
+    {
+        if (incoming <= 0 || Effect(target, Soothing) is null) return incoming;
+        target.RemoveStatusEffect(Soothing);
+        return Percent(incoming, 75);
+    }
 
     public static IEnumerable<Combatant> PityTargets(TacticalCombat battle, Combatant actor) =>
         battle.Allies.Concat(battle.Enemies)
@@ -164,13 +168,9 @@ public static class ManeTalents
         return skill.Key switch
         {
             Compassion => DescribeCompassion(skill),
-            Vengeance => "Pendant 3 tours, quand un ennemi touche un allié qui bénéficie d’un soin sur la durée, "
-                + "il subit l’équivalent d’un tour de ces soins."
-                + (Has(skill, 1, 5) ? " Il perd ensuite 1 % de ses PV max par tour pendant 5 tours." : ""),
-            Pity => "Inflige des dégâts magiques à l’ennemi vivant qui a le moins de PV restants."
-                + (Has(skill, 2, 5) ? " Si Pitié met la cible K.-O., Mané récupère 25 % de son mana max et les alliés récupèrent 5 % de leurs PV max." : ""),
-            BrotherlyLove => "Rend 25 % de ses PV max à un allié. Pendant 2 tours, cet allié subit 10 % de dégâts en moins et en inflige 10 % de plus."
-                + (Has(skill, 3, 5) ? " Si cet allié bénéficie aussi de la protection de Compassion, il gagne 25 % de focus pendant 3 tours." : ""),
+            Vengeance => VengeanceDescription,
+            Pity => PityDescription,
+            BrotherlyLove => BrotherlyLoveDescription,
             Judgement => "Rend 25 % de leurs PV et de leur mana max aux alliés vivants. Inflige des dégâts magiques à tous les ennemis vivants.",
             _ => null
         };
@@ -180,15 +180,16 @@ public static class ManeTalents
     {
         var recipient = Has(skill, 3, 1) ? "à chaque allié vivant" : "à l’allié ciblé";
         var description = $"Rend {CompassionHealingPercent(skill)} % de ses PV max {recipient}. Sur un ennemi, inflige des dégâts magiques.";
-        var damageBonus = CompassionDamageBonus(skill);
-        if (damageBonus > 0)
-            description += $" Dégâts de Compassion : +{damageBonus} %.";
-        if (Has(skill, 1, 2)) description += " Ajoute la moitié du soin calculé, répartie sur les 5 prochains tours.";
-        if (Has(skill, 1, 3)) description += " Une cible bénéficiant déjà d’un soin sur la durée récupère 10 % de son mana max.";
+        if (Has(skill, 2, 3)) description += " Sur un ennemi : +15 % de dégâts, +3 mana.";
+        if (Has(skill, 1, 2)) description += " Sur un allié : ajoute à la cible la moitié du soin calculé, répartie sur 5 tours, pour 3 mana de plus.";
+        if (Has(skill, 1, 3)) description += " Un autre allié soigné, sous la moitié de son mana, récupère 10 % de son mana max.";
         if (Has(skill, 2, 1)) description += " Les autres ennemis du rang reçoivent 25 % des dégâts infligés à la cible.";
-        if (Has(skill, 2, 2)) description += " Chaque ennemi touché subit, par tour pendant 3 tours, 10 % des dégâts que Compassion lui a infligés.";
-        if (Has(skill, 3, 2)) description += " Les alliés soignés subissent 5 % de dégâts en moins pendant 2 tours.";
-        if (Has(skill, 3, 3)) description += " Chaque allié récupère aussi 2 % de son mana max.";
+        if (Has(skill, 2, 2)) description += " Chaque ennemi touché subit, par tour pendant 3 tours, 10 % des PV que le coup lui a retirés.";
+        if (Has(skill, 3, 2)) description += " Les alliés qui récupèrent des PV subissent 5 % de dégâts en moins pendant 2 tours.";
+        if (Has(skill, 3, 3)) description += " La cible choisie sous 35 % de PV avant le soin reçoit 5 points de garde.";
+        if (Has(skill, 1, 5)) description += " Après un soin effectif sur la cible choisie, réduit de 25 % son prochain dégât périodique dans les 2 tours.";
+        if (Has(skill, 2, 5)) description += " Si Compassion met un ennemi K.-O., une fois par lancer, soigne l’allié au plus faible pourcentage de PV pour 5 % de ses PV max.";
+        if (Has(skill, 3, 5)) description += " Un soin effectif sur la cible choisie lui donne +25 % de focus pour 2 tours.";
         return description;
     }
 }

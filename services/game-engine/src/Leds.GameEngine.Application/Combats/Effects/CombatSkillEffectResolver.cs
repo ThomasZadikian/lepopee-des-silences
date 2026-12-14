@@ -87,7 +87,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         // Players pay mana/charge to cast (enemies cast freely); affordability was
         // already validated for player-side actors.
         var goldProtectsAtCast = skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor);
-        var payment = ConsumeResources(combat, actor, skill);
+        var payment = ConsumeResources(combat, actor, skill, targets.First());
         if (payment.IsLethal)
             skill = skill.WithPowerMultiplier(1.5);
         var leapBattle = combat as TacticalCombat;
@@ -423,11 +423,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         return true;
     }
 
-    private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill)
+    private static ResourcePayment ConsumeResources(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
     {
         if (combat is TacticalCombat && (TacticalBasicAttack.Is(skill) || TacticalBasicGuard.Is(skill)))
             return new ResourcePayment(0, false);
-        var manaCost = EffectiveManaCost(combat, actor, skill);
+        var manaCost = EffectiveManaCost(combat, actor, skill, target);
         var reductionPercent = actor.EffectiveSkillCostReductionPercent;
         var chargeCost = ApplyCostReduction(skill.ChargeCost, reductionPercent);
 
@@ -448,7 +448,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         return new ResourcePayment(vitalityCost, isLethal);
     }
 
-    private static int EffectiveManaCost(ICombatContext combat, Combatant actor, CombatantSkill skill)
+    internal static int EffectiveManaCost(ICombatContext combat, Combatant actor, CombatantSkill skill, Combatant? target = null)
     {
         // Mina's "Protection de Him'Lit" (-5%, permanent) is the only source of this
         // today — see Combatant.EffectiveSkillCostReductionPercent.
@@ -467,7 +467,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         {
             flatManaCostBonus -= 2;
         }
-        return Math.Max(0, ApplyCostReduction(skill.ManaCost, reductionPercent) + flatManaCostBonus);
+        var baseCost = skill.ManaCost + (target is null ? 0 : ManeTalents.ExtraManaForTarget(skill, target.Side == actor.Side));
+        return Math.Max(0, ApplyCostReduction(baseCost, reductionPercent) + flatManaCostBonus);
     }
 
     private static int ApplyCostReduction(int baseCost, int reductionPercent) =>
@@ -861,6 +862,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             if (actor.IsDefeated) return hitTargetIds;
         }
 
+        Combatant? vengeanceTarget = null;
         foreach (var intendedTarget in targets)
         {
             if (intendedTarget.IsDefeated || (actorStartedAlive && actor.IsDefeated)) continue;
@@ -1158,7 +1160,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             {
                 WatcherObserveDamage(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 ApplyWatcherAttack(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
-                ManeReactWithVengeance(battle, actor, target, skill, vitalityDamage, absorbed, logEntries, talentEvents);
+                if (vitalityDamage > 0 && actor.Side == CombatantSide.Enemy
+                    && target.Side == CombatantSide.Player)
+                    vengeanceTarget ??= target;
                 ObserveMinaImpact(battle, actor, target, skill, vitalityDamage + absorbed, talentEvents);
                 WatcherReflect(battle, actor, target, skill, vitalityDamage, absorbed, logEntries);
                 ApplyPlateauHit(battle, actor, target, skill, guardBefore, absorbed, vitalityDamage, talentEvents, logEntries);
@@ -1259,6 +1263,9 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                     ally, skill, [ally]));
             }
         }
+
+        if (vengeanceTarget is not null && combat is TacticalCombat vengeanceBattle)
+            ManeReactWithVengeance(vengeanceBattle, actor, vengeanceTarget, logEntries);
 
         if (steadfastTriggered && combat is TacticalCombat afterHit && afterHit.CounterGuardPorteur is { } protectedPorteur)
             afterHit.ApplySteadfastGuard(protectedPorteur);
@@ -1424,7 +1431,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         if (effect is not ("Damage" or "Heal") || target.IsDefeated)
             return null;
 
-        var missingMana = Math.Max(0, EffectiveManaCost(combat, actor, skill) - actor.Mana);
+        var missingMana = Math.Max(0, EffectiveManaCost(combat, actor, skill, target) - actor.Mana);
         if (missingMana > 0 && missingMana * 2 >= actor.CurrentVitality)
             skill = skill.WithPowerMultiplier(1.5);
 
