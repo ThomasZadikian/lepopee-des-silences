@@ -187,6 +187,7 @@ describe('RunPage session and test controls', () => {
 
   it.each(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const)(
     'validates the Hall rest without duplicate recovery (%s)', async (mode) => {
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.94);
       const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
       const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
       const view = mountRun('Normal');
@@ -217,7 +218,8 @@ describe('RunPage session and test controls', () => {
 
         if (mode !== 'disabled' && mode !== 'resume') {
           const dialogue = view.get('[aria-label="Halte au feu du Hall"]');
-          expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest.mp4');
+          expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest/solo-mane.mp4');
+          expect(dialogue.attributes('data-rest-scene')).toBe('solo-mane');
           expect(progress).not.toHaveBeenCalled();
           await (mode === 'cancel' ? dialogue : dialogue.get('video')).trigger(mode === 'progress-fails' ? 'ended' : mode);
           await flushPromises();
@@ -237,7 +239,7 @@ describe('RunPage session and test controls', () => {
         expect(view.find('.room-passage').exists()).toBe(false);
       } finally {
         view.unmount();
-        [play, pause, enter, resolve, progress, get].forEach(mock => mock.mockRestore());
+        [random, play, pause, enter, resolve, progress, get].forEach(mock => mock.mockRestore());
       }
     },
   );

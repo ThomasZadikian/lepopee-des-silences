@@ -67,6 +67,34 @@ describe('RoomPassage', () => {
     } finally { view.unmount(); }
   });
 
+  it.each([
+    ['groupe', 'cinematics/hall-rest.mp4'],
+    ['duo-porteur-mina', 'cinematics/hall-rest/duo-porteur-mina.mp4'],
+    ['duo-thomas-mane', 'cinematics/hall-rest/duo-thomas-mane.mp4'],
+    ['duo-porteur-mane', 'cinematics/hall-rest/duo-porteur-mane.mp4'],
+    ['duo-mina-mane', 'cinematics/hall-rest/duo-mina-mane.mp4'],
+    ['solo-porteur', 'cinematics/hall-rest/solo-porteur.mp4'],
+    ['solo-mina', 'cinematics/hall-rest/solo-mina.mp4'],
+    ['solo-thomas', 'cinematics/hall-rest/solo-thomas.mp4'],
+    ['solo-mane', 'cinematics/hall-rest/solo-mane.mp4'],
+  ].map(([id, path], index) => ({ id, path, draw: (index + 0.5) / 9 })))(
+    'can play $id without changing the selection mid-clip',
+    async ({ id, path, draw }) => {
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      const random = vi.spyOn(Math, 'random').mockReturnValue(draw);
+      const view = mount(RoomPassage, { props: { variant: 'rest' } });
+      try {
+        expect(view.get('dialog').attributes('data-rest-scene')).toBe(id);
+        expect(view.get('video').attributes('src')).toContain(path!);
+        random.mockReturnValue((draw + 0.37) % 1);
+        await view.get('video').trigger('playing');
+        view.get('video').element.currentTime = 1;
+        await view.get('video').trigger('timeupdate');
+        expect(view.get('video').attributes('src')).toContain(path!);
+      } finally { view.unmount(); }
+    },
+  );
+
   it('releases the opening if playback freezes even with repeated timeupdate events', async () => {
     vi.useFakeTimers();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();

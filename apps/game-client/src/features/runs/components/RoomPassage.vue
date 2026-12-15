@@ -2,16 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
+import { chooseHallRestScene } from './hallRestScenes';
 
 const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' }>(), { variant: 'passage' });
 
-const restUrl = `${import.meta.env.BASE_URL}cinematics/hall-rest.mp4`;
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition' },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction' },
-  rest: { url: restUrl, label: 'Halte au feu du Hall', skip: 'Passer la scène' },
 };
-const clip = computed(() => videos[props.variant]);
+// The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
+const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
+const clip = computed(() => restShot.value
+  ? { url: `${import.meta.env.BASE_URL}${restShot.value.path}`, label: 'Halte au feu du Hall', skip: 'Passer la scène' }
+  : videos[props.variant === 'opening' ? 'opening' : 'passage']);
 
 const emit = defineEmits<{ finish: [] }>();
 const dialog = ref<HTMLDialogElement>();
@@ -74,7 +77,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" @cancel.prevent="finish">
+  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish">
     <video ref="video" :src="clip.url" playsinline preload="auto" aria-hidden="true"
       @playing.once="playing" @timeupdate="playbackProgress" @ended="finish" @error="finish" />
     <button type="button" autofocus @click="finish">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
