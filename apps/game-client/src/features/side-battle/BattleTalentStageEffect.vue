@@ -4,12 +4,14 @@ import PorteurSpellArtwork from './PorteurSpellArtwork.vue';
 import WatcherSignature from './WatcherSignature.vue';
 import SupportSignatureFx from './SupportSignatureFx.vue';
 import GuardSignatureFx from './GuardSignatureFx.vue';
+import TrainingDummySignature from './TrainingDummySignature.vue';
 import HallEnemySignature from './HallEnemySignature.vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
 import BattleReadingTrace from './BattleReadingTrace.vue';
 import ManeSpellSignature from './ManeSpellSignature.vue';
 import MinaSignatureImpact from './MinaSignatureImpact.vue';
+import TeaItemSignature from './TeaItemSignature.vue';
 import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
@@ -174,6 +176,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <WatcherSignature v-else-if="cue.kind === 'watcher-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
+    <TrainingDummySignature v-else-if="cue.kind === 'training-signature'" :variant="cue.variant" :target="point"
+      :duration="talentStageDuration(cue)" :animated="animated" />
+
     <HallEnemySignature v-else-if="cue.kind === 'hall-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
@@ -181,6 +186,10 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
       :duration="talentStageDuration(cue)" :animated="animated" />
 
     <MinaSignatureImpact v-else-if="cue.kind === 'mina-signature'" :variant="cue.variant" :point="point"
+      :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <TeaItemSignature v-else-if="cue.kind === 'tea-item-cast' || cue.kind === 'tea-item-mend'"
+      :phase="cue.kind === 'tea-item-cast' ? 'cast' : 'mend'" :point="point"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
     <PorteurSpellArtwork v-else-if="cue.kind === 'skill-art' && (cue.variant === 'bastion' || cue.variant === 'frenzy')"

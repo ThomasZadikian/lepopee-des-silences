@@ -9,9 +9,12 @@ import { hasRecordedEffect } from './battleImpactPresentation';
 import type { GuardSignatureCue } from './guardSignature';
 import { butlerArrival, tacticalSupportImpact, type SupportSignature } from './supportSignatures';
 import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
+import { trainingSpellImpact, type TrainingSignature } from './trainingSignatures';
 import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
 
-type CastEffect = { kind: 'judgement' | 'the-world'; anchorId: string }
+const teaItemKey = 'item.hall.butler-tea';
+
+type CastEffect = { kind: 'judgement' | 'the-world' | 'tea-item-cast'; anchorId: string }
   | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
 type MinorGlyph = 'compassion-heal' | 'compassion-damage';
 type ManeSignatureVariant = 'vengeance-armed' | 'vengeance-retaliation' | 'pity' | 'brotherly-love';
@@ -30,11 +33,13 @@ export const heroicGlyphs = {
 type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
+  | { kind: 'tea-item-mend'; anchorId: string }
   | GuardSignatureCue
   | { kind: 'oath-contact'; anchorId: string }
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
   | { kind: 'support-signature'; anchorId: string; variant: SupportSignature; sourceId?: string }
   | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
+  | { kind: 'training-signature'; anchorId: string; variant: TrainingSignature }
   | { kind: 'hall-signature'; anchorId: string; variant: HallEnemySignature; sourceId?: string }
   | { kind: 'mane-signature'; anchorId: string; variant: ManeSignatureVariant }
   | { kind: 'mina-signature'; anchorId: string; variant: MinaSignatureVariant }
@@ -47,6 +52,8 @@ export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
   'last-oath': { lead: 750, duration: 1430 },
+  'tea-item-cast': { lead: 480, duration: 850 },
+  'tea-item-mend': { lead: 0, duration: 670 },
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
@@ -54,6 +61,7 @@ const timing = {
   'oath-contact': { lead: 0, duration: 550 },
   'watcher-signature': { lead: 0, duration: 730 },
   'support-signature': { lead: 0, duration: 730 },
+  'training-signature': { lead: 0, duration: 690 },
   'hall-signature': { lead: 0, duration: 730 },
   'mane-signature': { lead: 0, duration: 1010 },
   'mina-signature': { lead: 0, duration: 1000 },
@@ -69,6 +77,7 @@ export const talentStageLead = (effect: CastEffect) => spellAnimationMs(timing[e
 export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => effect.kind === 'guard-signature' || effect.kind === 'oath-contact' ? 0 : motion ? talentStageDuration(effect) : 480;
 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {
+  if (event.kind === 'Item' && event.skillKey === teaItemKey) return { kind: 'tea-item-cast', anchorId: event.actorId };
   if (event.kind !== 'Skill') return;
   if (event.skillKey === lastOathRiposteKey && event.targetId) return {
     kind: 'last-oath', anchorId: event.targetId,
@@ -79,6 +88,10 @@ export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | un
 }
 
 export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect[] {
+  if (event.kind === 'Item' && event.skillKey === teaItemKey) return event.impacts
+    .filter(impact => impact.vitalityDelta < 0 && !impact.vitalityCapacityOnly
+      && !impact.defeated && !impact.missed && !impact.dodged && impact.effectiveness !== 'Immune')
+    .map(impact => ({ kind: 'tea-item-mend', anchorId: impact.combatantId }));
   const effects: ImpactEffect[] = [];
   const arrived = butlerArrival(event);
   if (arrived) effects.push({ kind: 'support-signature', anchorId: arrived, variant: 'arrival', sourceId: event.actorId });
@@ -176,6 +189,12 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
       if (support !== undefined) {
         if (support) effects.push({ kind: 'support-signature', anchorId: impact.combatantId, variant: support,
           ...(event.actorId !== impact.combatantId ? { sourceId: event.actorId } : {}) });
+        continue;
+      }
+
+      const training = trainingSpellImpact(event, impact);
+      if (training !== undefined) {
+        if (training) effects.push({ kind: 'training-signature', anchorId: impact.combatantId, variant: training });
         continue;
       }
 
