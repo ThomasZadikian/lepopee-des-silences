@@ -156,6 +156,7 @@ public sealed class InfiniteWayRunGraphTests
         next.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
         while (room.AvailableNodes.First().EventType != NodeEventType.Exit)
             SelectFirst(room);
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run, room.AvailableNodes.Single().Id);
         run.ConfirmRoomExit(room.AvailableNodes.Single().Id, next);
         Assert.True(run.CanOpenEntranceMerchant);
         run.SelectNode(next.AvailableNodes.First().Id.Value);

@@ -89,6 +89,7 @@ public sealed class DeterministicRunGeneratorTests
             exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
             var definition = catalog.RoomDefinitions.Single(r => r.Key == exit.ExitDestinationRoomKey);
             var next = await generator.GenerateSpecificRoomAsync(run, definition);
+            if (depth == 1) HallExitGuardTestSetup.DefeatGuardForTraversal(run, exit.Id);
             run.ConfirmRoomExit(exit.Id, next);
             run.CurrentRoomIndex.Should().Be(depth);
             run.CurrentRoom.Id.Should().NotBe(old.Id);

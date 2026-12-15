@@ -9,7 +9,7 @@ export interface CinematicDialogueCue {
 
 type Hero = 'porteur' | 'mina' | 'thomas' | 'mane';
 function placeholder(
-  speakerId: Hero,
+  speakerId: Hero | 'npc.himlit' | 'npc.elise',
   expression: 'neutral' | 'pensive' | 'alert' | 'reassuring',
   kind: 'speech' | 'thought' = 'speech',
 ): PalaceDialogueLine {
@@ -32,6 +32,17 @@ export const roomPassageDialogue: readonly CinematicDialogueCue[] = [{
 export const palaceOpeningDialogue: readonly CinematicDialogueCue[] = [{
   atSeconds: 7.5,
   lines: [placeholder('mina', 'alert'), placeholder('thomas', 'pensive'), placeholder('mane', 'reassuring'), placeholder('porteur', 'neutral')],
+}];
+
+/** First Hall exit: runtime-only dialogue, aligned to the two held shots. */
+export const hallHimlitDialogue: readonly CinematicDialogueCue[] = [{
+  atSeconds: 4.5,
+  lines: [placeholder('npc.himlit', 'neutral'), placeholder('npc.elise', 'neutral'),
+    placeholder('porteur', 'neutral'), placeholder('mina', 'neutral')],
+}, {
+  atSeconds: 9.5,
+  lines: [placeholder('npc.himlit', 'neutral'), placeholder('porteur', 'neutral'),
+    placeholder('mane', 'neutral'), placeholder('thomas', 'neutral')],
 }];
 
 export const hallRestDialogue: Record<HallRestSceneId, readonly CinematicDialogueCue[]> = {

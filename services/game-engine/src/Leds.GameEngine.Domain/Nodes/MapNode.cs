@@ -263,10 +263,12 @@ public sealed class MapNode
         CombatRiskTier = tier;
     }
 
-    public void ResetAvailability()
+    public void ResetAvailability() => ResetAvailability(preserveEventChoice: false);
+
+    internal void ResetAvailability(bool preserveEventChoice)
     {
         State = NodeState.Available;
-        ChosenEventOptionId = null;
+        if (!preserveEventChoice) ChosenEventOptionId = null;
     }
 
     public void ChooseEventOption(string choiceId)

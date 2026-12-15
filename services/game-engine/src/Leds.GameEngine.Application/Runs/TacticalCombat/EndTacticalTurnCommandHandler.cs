@@ -93,12 +93,7 @@ public sealed class EndTacticalTurnCommandHandler
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(
             run, combat, _clock.UtcNow, cancellationToken);
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
-
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),

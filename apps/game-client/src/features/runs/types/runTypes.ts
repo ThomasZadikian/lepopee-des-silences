@@ -124,6 +124,8 @@ export type RoomDto = {
   hallSconcesExtinguished?: boolean;
   canOpenEntranceMerchant?: boolean;
   canUseHallExitRest?: boolean;
+  /** Only the first Hall in a normal traversal can require a guarded exit. */
+  hallExitGuard?: 'Waiting' | 'Defeated' | null;
   hallTreasures?: HallTreasureDto[];
 };
 
@@ -384,6 +386,13 @@ export type GetPermanentItemCandidatesResponse = {
 export type ConfirmPermanentItemSelectionResponse = {
   runId: string;
   confirmedItemDefinitionKeys: string[];
+};
+
+export type ConfirmRoomExitResponse = {
+  run: RunDto;
+  hallExitGuardStarted?: boolean;
+  tacticalCombat?: import('../../combat/types/combatContracts').TacticalCombatRuntimeDto | null;
+  tacticalEvents?: import('../../combat/types/combatContracts').TacticalCombatEventDto[] | null;
 };
 
 export type RunResponse =

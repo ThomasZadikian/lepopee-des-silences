@@ -465,6 +465,43 @@ describe('RunPage session and test controls', () => {
     } finally { view.unmount(); progress.mockRestore(); }
   });
 
+  it.each([true, false])('opens the exit guard once and gates the arena only for his fresh introduction (started=%s)', async (guardStarted) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const combatStore = useTacticalCombatStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    const progress = vi.spyOn(runApi, 'progressRun');
+    try {
+      const room = { ...store.currentRun!.currentRoom, hallExitGuard: 'Waiting' as const };
+      store.currentRun = { ...store.currentRun!, currentRoom: room };
+      const pending = Promise.withResolvers<Awaited<ReturnType<typeof runApi.confirmRoomExit>>>();
+      exit.mockReturnValueOnce(pending.promise);
+      await view.get('[data-test="room-exit"]').trigger('click');
+      await view.get('[data-test="room-exit"]').trigger('click');
+      expect(exit).toHaveBeenCalledExactlyOnceWith('run-1', 'out');
+      expect(view.find('[data-hall-himlit-intro]').exists()).toBe(false);
+      pending.resolve({ run: { ...store.currentRun!, activeCombatId: 'hall-guard' },
+        tacticalCombat: { id: 'hall-guard', status: 'Active' } as TacticalCombatRuntimeDto,
+        tacticalEvents: [], hallExitGuardStarted: guardStarted });
+      await flushPromises();
+
+      if (guardStarted) {
+        expect(view.find('[data-test="battle-mounted"]').exists()).toBe(false);
+        const passage = view.get('[data-hall-himlit-intro]');
+        expect(passage.get('video').attributes('src')).toContain('hall-himlit-intro.mp4');
+        expect(combatStore.sidePlaybackBatch?.after.id).toBe('hall-guard');
+        await passage.trigger('cancel');
+        await flushPromises();
+      } else expect(combatStore.sidePlaybackBatch).toBeNull();
+
+      expect(view.find('[data-test="battle-mounted"]').exists()).toBe(true);
+      expect(view.find('[data-hall-himlit-intro]').exists()).toBe(false);
+      expect(progress).not.toHaveBeenCalled();
+    } finally { view.unmount(); exit.mockRestore(); progress.mockRestore(); play.mockRestore(); pause.mockRestore(); }
+  });
+
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});

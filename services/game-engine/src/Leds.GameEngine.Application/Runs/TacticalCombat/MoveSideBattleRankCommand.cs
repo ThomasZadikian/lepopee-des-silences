@@ -49,9 +49,7 @@ public sealed class MoveSideBattleRankCommandHandler(
         var now = clock.UtcNow;
         CombatDamageRecorder.Record(combat, following.Events);
         var reward = await resolution.ApplyOutcomeAsync(run, combat, now, cancellationToken);
-        await runs.UpdateAsync(run, cancellationToken);
-        if (reward is not null)
-            await rewards.AddAsync(run.Id, reward, cancellationToken);
+        await runs.SaveTacticalOutcomeAsync(rewards, run, reward, cancellationToken);
 
         var movement = new CombatLogEntryDto(now.UtcDateTime, "TacticalMove",
             $"{actor.DisplayName} change de rang.",

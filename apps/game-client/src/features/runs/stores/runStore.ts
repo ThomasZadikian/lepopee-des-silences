@@ -681,25 +681,44 @@ export const useRunStore = defineStore('run', () => {
   // Room exit
   // -------------------------------------------------------------------------
 
-  /** "Valider la sortie" — walks the party through a confirmed room exit. No boss dependency. */
-  async function confirmRoomExit(nodeId: string) {
-    if (!currentRun.value) return;
+  /** Confirms the exit or receives its already-resolved combat opening. */
+  async function confirmRoomExit(nodeId: string): Promise<boolean> {
+    const from = currentRun.value;
+    if (!from || isConfirmingRoomExit.value) return false;
 
     isConfirmingRoomExit.value = true;
     error.value = null;
+    const stillAtExit = () => currentRun.value?.id === from.id
+      && currentRun.value.currentRoom.id === from.currentRoom.id;
 
     try {
-      const response = await runApi.confirmRoomExit(currentRun.value.id, nodeId);
+      const response = await runApi.confirmRoomExit(from.id, nodeId);
       const run = unwrapRunResponse(response);
-
+      if (!stillAtExit()) return false;
+      const opened = response.tacticalCombat ?? (run.activeCombatId
+        ? await combatApi.getCurrentTacticalCombat(run.id) : null);
+      if (!stillAtExit()) return false;
+      const newGuard = response.hallExitGuardStarted === true && opened !== null;
+      if (opened) {
+        const tactical = useTacticalCombatStore();
+        tactical.setCombat(opened);
+        if (newGuard) {
+          if (opened.status !== 'Active' && response.tacticalEvents?.length) {
+            terminalOpening.value = { runId: run.id, combatId: opened.id };
+          }
+          tactical.playOpening(response.tacticalEvents ?? [], opened);
+        }
+      }
       currentRun.value = run;
       lastOutcome.value = null;
       resetNpcDialogue();
       lastChoiceResult.value = null;
+      return newGuard;
     } catch (caught) {
-      error.value = caught instanceof Error
+      if (stillAtExit()) error.value = caught instanceof Error
         ? caught.message
         : 'Impossible de franchir cette sortie.';
+      return false;
     } finally {
       isConfirmingRoomExit.value = false;
     }

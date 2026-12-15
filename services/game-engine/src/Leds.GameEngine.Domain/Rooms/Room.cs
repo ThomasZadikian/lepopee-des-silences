@@ -82,6 +82,21 @@ public sealed class Room
 
     public NodeId? CurrentNodeId => _currentNodeId;
 
+    // Stored on the Exit node through the existing persisted event-choice field. Only a
+    // completed tactical battle writes this marker; resolving/rewinding the graph cannot earn it.
+    private const string HallExitGuardVictory = "hall-exit-guard-victory";
+    public bool HallExitGuardDefeated => _nodes.Any(IsDefeatedHallGuardExit);
+
+    internal static bool IsDefeatedHallGuardExit(MapNode node) =>
+        node.EventType == NodeEventType.Exit && node.ChosenEventOptionId == HallExitGuardVictory;
+
+    internal void RecordHallExitGuardVictory()
+    {
+        if (CurrentResolvedNode is not { EventType: NodeEventType.Exit } exit)
+            throw new DomainException("Le combat de Him’Lit doit être résolu sur la porte.");
+        exit.ChooseEventOption(HallExitGuardVictory);
+    }
+
     public const string HallCatalogKey = "room.halldentree";
     public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
     public bool HallSconcesExtinguished { get; private set; }
@@ -159,7 +174,8 @@ public sealed class Room
     }
 
     public IReadOnlyCollection<MapNode> AvailableNodes => State == RoomState.Active
-        ? _nodes.Where(n => n.State == NodeState.Available && IsReachable(n)).ToArray()
+        ? _nodes.Where(n => (n.State == NodeState.Available && IsReachable(n))
+            || (n.Id == _currentNodeId && n.State == NodeState.Resolved && IsDefeatedHallGuardExit(n))).ToArray()
         : [];
 
     private bool IsReachable(MapNode node) =>
@@ -310,7 +326,7 @@ public sealed class Room
         {
             foreach (var node in _nodes)
             {
-                node.ResetAvailability();
+                node.ResetAvailability(preserveEventChoice: IsDefeatedHallGuardExit(node));
             }
 
             _currentNodeId = null;

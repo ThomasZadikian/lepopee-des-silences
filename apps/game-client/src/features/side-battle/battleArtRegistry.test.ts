@@ -109,6 +109,7 @@ describe('habillages procéduraux des combats du Hall', () => {
     const figure = battleFigureFor('npc.himlit', 'enemy', 'canon.enemy.himlit');
     expect(figure).toBe('himlit');
     expect(battleFigureFor('boss.final.himlit', 'enemy')).toBe(figure);
+    expect(battleFigureFor('canon.enemy.himlit.weakened', 'enemy')).toBe(figure);
     expect(battleFigureIsBoss(figure, 'Duelist')).toBe(true);
     expect(enemyPortrait(figure)).toEqual({
       face: expect.stringContaining('himlit-face.webp'),

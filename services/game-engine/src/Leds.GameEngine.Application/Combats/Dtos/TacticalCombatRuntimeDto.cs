@@ -102,6 +102,8 @@ public sealed record TacticalCombatRuntimeDto(
             if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
+        if (combat.Enemies.Any(enemy => enemy.SourceKey == Run.HallExitGuardEnemyKey))
+            descriptions[Runs.ConfirmRoomExit.HallExitGuardEncounter.LungeKey] = Runs.ConfirmRoomExit.HallExitGuardEncounter.LungeDescription;
         return descriptions.Count == 0 ? null : descriptions;
     }
 

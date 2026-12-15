@@ -119,6 +119,11 @@ const plotted = computed(() => {
     }))];
 });
 const doors = computed(() => plotted.value.filter(point => point.door));
+const hallExitGuard = computed(() => {
+  const door = doors.value[0];
+  return isHall.value && props.room.hallExitGuard === 'Waiting' && door ? door : null;
+});
+const hallExitGuardFigure = computed(() => hallExitGuard.value ? miniatureFor('canon.enemy.himlit') : undefined);
 const flatLanding = computed(() => {
   const anchors = doors.value.map(door => door.x);
   const a = Math.min(50, ...anchors) - 5, b = Math.max(50, ...anchors) + 5;
@@ -342,6 +347,23 @@ onBeforeUnmount(() => {
           ref="merchantCart" class="entrance-caravan"
           :style="{ top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
           :busy="busy" @open="emit('openMerchant')" />
+        <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
+          :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + 13}%` }">
+          <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
+            @click="choose(hallExitGuard.node)" aria-label="Affronter Him’Lit">
+            <svg v-if="hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
+              <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
+                :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
+            </svg>
+            <span>Him’Lit</span>
+          </button>
+          <div v-else class="hall-exit-guard__waiting" aria-label="Him’Lit garde la sortie" role="img">
+            <svg v-if="hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
+              <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
+                :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
+            </svg>
+          </div>
+        </div>
         <HallExitCamp v-if="isHall && room.canUseHallExitRest && doors[0] && !advance"
           class="hall-exit-camp" :style="{ left: `${doors[0].x + 12}%`, top: `${doors[0].y + 13}%` }"
           :motion="motion" :busy="busy" @rest="emit('restAtExit')" />
@@ -475,6 +497,14 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-treasure--motion .treasure-halo,.hall-treasure--motion .treasure-spark{animation:treasure-shimmer 1.8s ease-in-out infinite alternate}
 @keyframes treasure-shimmer{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hall-treasure .treasure-halo,.hall-treasure .treasure-spark{animation:none}}
+.hall-exit-guard{position:absolute;z-index:3;transform:translate(-50%,-95%)}
+.hall-exit-guard svg{display:block;position:static;width:auto;height:clamp(54px,9vh,84px);margin:auto;
+  filter:drop-shadow(0 3px 4px #100e20) drop-shadow(0 0 6px #b9a2ff80)}
+.hall-exit-guard button{display:grid;justify-items:center;gap:2px;cursor:pointer;background:none;border:0;color:#f6e5ff}
+.hall-exit-guard button:disabled{cursor:wait}
+.hall-exit-guard button span{font:650 .7rem system-ui;padding:.19rem .48rem;border-radius:.35rem;background:#251937e8;border:1px solid #aa91ce}
+.hall-exit-guard button:focus-visible{outline:2px solid #efcfff;outline-offset:3px}
+.hall-exit-guard button:hover:not(:disabled) svg,.hall-exit-guard button:focus-visible svg{filter:drop-shadow(0 0 8px #cbbbff)}
 .hall-exit-camp{position:absolute;z-index:3;transform:translate(-50%,-68%)}
 .entrance-caravan{position:absolute;left:34%;z-index:2;transform:translate(-50%,-60%)}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.route-overlay[data-renderer="three"] .point.reachable,.route-overlay[data-renderer="three"] .point.active{margin-top:11px}

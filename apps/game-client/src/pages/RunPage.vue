@@ -55,6 +55,7 @@ providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
+const hallExitIntro = ref<'pending' | 'playing' | null>(null);
 type TreasureScene = { status: 'entering' }
   | { status: 'playing'; hero: HallTreasureHero; amount: number }
   | { status: 'collected'; amount: number };
@@ -447,22 +448,35 @@ function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
-  if (!from || roomPassage.value || treasureScene.value || runStore.isConfirmingRoomExit) return;
+  if (!from || roomPassage.value || hallExitIntro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
   const routeId = route.params.runId;
   const animate = motionForPassage();
   closeBook();
   // Defer the destination's arrival card until the confirmed passage has finished.
   roomPassage.value = 'pending';
+  // Gate the combat renderer *before* the POST can make the combat phase visible.
+  // The arena takes ownership of the stored playback batch only after the film.
+  if (normalHall(from)) hallExitIntro.value = 'pending';
   try {
-    await runStore.confirmRoomExit(nodeId);
+    const guardStarted = await runStore.confirmRoomExit(nodeId);
+    if (!mounted || route.params.runId !== routeId) return;
     const to = runStore.currentRun;
+    if (guardStarted && normalHall(from) && to?.id === from.id
+      && to.currentRoom.id === from.currentRoom.id && runStore.gameplayPhase === 'Combat') {
+      hallExitIntro.value = 'playing';
+      void loadHallSideBattle().catch(() => { /* Keep the component’s normal loading/error path. */ });
+      return;
+    }
     if (animate && motionForPassage() && route.params.runId === routeId && !runStore.error
       && to?.id === from.id && to.status === 'Active' && to.currentRoom.id !== from.currentRoom.id
       && runStore.gameplayPhase === 'Map') {
       roomPassage.value = 'playing';
     }
   } finally {
-    if (roomPassage.value === 'pending') roomPassage.value = null;
+    if (mounted && route.params.runId === routeId) {
+      if (roomPassage.value === 'pending') roomPassage.value = null;
+      if (hallExitIntro.value === 'pending') hallExitIntro.value = null;
+    }
   }
 }
 
@@ -666,6 +680,7 @@ onMounted(() => {
 });
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
+  hallExitIntro.value = null;
   restScene.value = null;
   exitCampRoomId.value = null;
   treasureScene.value = null;
@@ -693,6 +708,11 @@ watch(() => route.params.runId, async () => {
 
       <HallCombatHandoff v-if="handoff && graphMotion && (spiralCovering || !isCombatPhase || !tacticalCombatStore.combat)"
         :direction="handoff.direction" :frame="handoff.frame" />
+
+      <Teleport to="body">
+        <RoomPassage v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
+          :motion="motionForPassage()" :room-number="runStore.currentRun.currentRoomNumber" @finish="hallExitIntro = null" />
+      </Teleport>
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
@@ -951,6 +971,7 @@ watch(() => route.params.runId, async () => {
       </template>
 
       <!-- ── Combat phase ── -->
+      <div v-else-if="isCombatPhase && hallExitIntro" class="hall-guard-curtain" aria-hidden="true" />
       <template v-else-if="isCombatPhase && tacticalCombatStore.combat">
         <HallSideBattle
           :key="tacticalCombatStore.combat.id"
@@ -1065,6 +1086,7 @@ watch(() => route.params.runId, async () => {
 </template>
 
 <style scoped>
+.hall-guard-curtain { position:fixed; inset:0; background:#000; }
 .phase-veil {
   position: absolute;
   z-index: 8990;

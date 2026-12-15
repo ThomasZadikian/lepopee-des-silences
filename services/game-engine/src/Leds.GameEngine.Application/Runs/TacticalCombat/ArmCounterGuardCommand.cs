@@ -68,9 +68,7 @@ public sealed class ArmCounterGuardCommandHandler(
         CombatDamageRecorder.Record(combat, following.Events);
         run.SyncProtagonistCombatResources(porteur);
         var offer = await outcomes.ApplyOutcomeAsync(run, combat, clock.UtcNow, cancellationToken);
-        await runs.UpdateAsync(run, cancellationToken);
-        if (offer is not null)
-            await rewards.AddAsync(run.Id, offer, cancellationToken);
+        await runs.SaveTacticalOutcomeAsync(rewards, run, offer, cancellationToken);
 
         return new TacticalCombatResponse(RunDto.FromDomain(run),
             TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),

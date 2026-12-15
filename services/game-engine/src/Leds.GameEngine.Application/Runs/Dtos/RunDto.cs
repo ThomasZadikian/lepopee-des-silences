@@ -78,6 +78,7 @@ public sealed record RunDto(
             {
                 CanOpenEntranceMerchant = run.CanOpenEntranceMerchant,
                 CanUseHallExitRest = run.CanUseHallExitRest,
+                HallExitGuard = !run.HasHallExitGuard ? null : run.MustDefeatHallExitGuard ? "Waiting" : "Defeated",
                 HallTreasures = run.VisibleHallTreasureNodeIds()
                     .Select(id => new HallTreasureDto(id.Value, run.CanClaimHallTreasure(id))).ToArray()
             };

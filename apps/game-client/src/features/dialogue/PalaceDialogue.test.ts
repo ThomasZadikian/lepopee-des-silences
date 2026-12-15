@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import PalaceDialogue from './PalaceDialogue.vue';
 import type { PalaceDialogueLine } from './palaceDialogue';
+import { heroPortraitForDefinition } from '../side-battle/heroPortraits';
 
 const first: PalaceDialogueLine = { speakerId: 'mane', text: 'PLACEHOLDER 01', expression: 'pensive', kind: 'thought' };
 const second: PalaceDialogueLine = { speakerId: 'mina', text: 'PLACEHOLDER 02', expression: 'unavailable' };
@@ -24,6 +25,17 @@ describe('L’Écho', () => {
     expect(view.get('[data-dialogue-active]').text()).toContain(second.text);
     expect(view.get('img').attributes('src')).toContain('mina-figure.webp');
     expect(view.findAll('img')).toHaveLength(1);
+  });
+
+  it('uses the dedicated Écho portraits for both speakers of the Hall encounter', async () => {
+    expect(heroPortraitForDefinition('character.elise')?.face).toContain('elise-face.webp');
+    const view = mount(PalaceDialogue, { props: { line: { speakerId: 'npc.himlit', text: 'PLACEHOLDER' } } });
+    expect(view.get('[data-dialogue-active]').text()).toContain('Him’Lit');
+    expect(view.get('img').attributes('src')).toContain('himlit-figure.webp');
+    await view.setProps({ line: { speakerId: 'npc.elise', text: 'PLACEHOLDER' } });
+    expect(view.get('[data-dialogue-active]').text()).toContain('Élise');
+    expect(view.get('img').attributes('src')).toContain('elise-figure.webp');
+    view.unmount();
   });
 
   it('does not lend the Porteur to an unknown NPC or another speaker with the same name', () => {

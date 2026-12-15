@@ -2,14 +2,15 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RoomPassage from './RoomPassage.vue';
+import { hallHimlitDialogue } from './cinematicDialogue';
 
 const echo = {
   props: ['line', 'previous'],
   emits: ['advance'],
   template: `<button class="echo-test" data-dialogue-advance @click="$emit('advance')">{{ line.text }}</button>`,
 };
-const mountClip = (variant: 'passage' | 'opening' | 'rest' = 'passage') =>
-  mount(RoomPassage, { props: { variant }, global: { stubs: { PalaceDialogue: echo } } });
+const mountClip = (variant: 'passage' | 'opening' | 'rest' | 'hall-himlit' = 'passage', motion = true) =>
+  mount(RoomPassage, { props: { variant, motion }, global: { stubs: { PalaceDialogue: echo } } });
 const lines = (view: VueWrapper) => view.findComponent(echo);
 async function seek(view: VueWrapper, second: number) {
   const media = view.get('video');
@@ -28,6 +29,46 @@ describe('RoomPassage', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it.each(['playback', 'error', 'still'] as const)('shows both four-line Him’Lit exchanges once (%s)', async (mode) => {
+    vi.useFakeTimers();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const view = mountClip('hall-himlit', mode !== 'still');
+    try {
+      if (mode === 'playback') {
+        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4');
+        await seek(view, hallHimlitDialogue[0]!.atSeconds - .1);
+        expect(lines(view).exists()).toBe(false);
+        await seek(view, hallHimlitDialogue[0]!.atSeconds + .01);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(play).toHaveBeenCalledTimes(1);
+      } else if (mode === 'error') await view.get('video').trigger('error');
+      else expect(view.find('video').exists()).toBe(false);
+      await view.vm.$nextTick();
+
+      for (const [exchange, speakers] of [
+        ['npc.himlit', 'npc.elise', 'porteur', 'mina'],
+        ['npc.himlit', 'porteur', 'mane', 'thomas'],
+      ].entries()) {
+        for (const [index, speakerId] of speakers.entries()) {
+          expect(lines(view).props('line')).toMatchObject({ speakerId, text: 'PLACEHOLDER' });
+          expect(lines(view).props('previous')?.speakerId).toBe(speakers[index - 1]);
+          await view.get('.echo-test').trigger('click');
+        }
+        if (mode === 'playback') {
+          expect(lines(view).exists()).toBe(false);
+          expect(view.emitted('finish')).toBeUndefined();
+          if (!exchange) {
+            await seek(view, hallHimlitDialogue[1]!.atSeconds - .1);
+            expect(lines(view).exists()).toBe(false);
+            await seek(view, hallHimlitDialogue[1]!.atSeconds + .01);
+          } else await view.get('video').trigger('ended');
+        }
+      }
+      expect(view.emitted('finish')).toHaveLength(1);
+      if (mode === 'still') expect(play).not.toHaveBeenCalled();
+    } finally { view.unmount(); }
+  });
 
   it('tries audio, then retries muted if autoplay policy blocks it', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play')

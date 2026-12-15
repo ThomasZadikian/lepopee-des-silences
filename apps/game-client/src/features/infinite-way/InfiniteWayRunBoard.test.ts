@@ -34,6 +34,24 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+  it('shows Him’Lit in front of the gate and uses the same exit when it becomes reachable', async () => {
+    const hall = { ...room([memory]), hallExitGuard: 'Waiting' as const };
+    const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
+    try {
+      const marker = '[data-hall-exit-guard]';
+      expect(view.get(marker).find('button').exists()).toBe(false);
+      expect(view.get(marker).find('[aria-label="Him’Lit garde la sortie"]').exists()).toBe(true);
+      await view.setProps({ room: { ...hall, availableNodes: [exit] } });
+      await view.get(marker).get('button').trigger('click');
+      expect(view.emitted('exit')).toEqual([[exit.id]]);
+      expect(view.emitted('enter')).toBeUndefined();
+      await view.setProps({ room: { ...hall, availableNodes: [exit], hallExitGuard: 'Defeated' } });
+      expect(view.find(marker).exists()).toBe(false);
+      await view.get('.reachable button').trigger('click');
+      expect(view.emitted('exit')).toEqual([[exit.id], [exit.id]]);
+    } finally { view.unmount(); }
+  });
+
   it('shows the server’s rarest enemy, including the real Butler model in the SVG fallback', async () => {
     const fight = node('special', 'Combat', 0, []);
     const view = mount(InfiniteWayRunBoard, { props: { room: room([fight], [fight]), busy: false } });

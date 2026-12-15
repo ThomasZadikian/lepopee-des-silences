@@ -28,6 +28,7 @@ export const hallEnemyFigures = {
 const enemies = new Map([
   ...Object.entries(hallEnemyFigures),
   ['canon.enemy.himlit', 'himlit'],
+  ['canon.enemy.himlit.weakened', 'himlit'],
   ['boss.final.himlit', 'himlit'],
   ['canon.enemy.echo-politesse', 'echo-politesse'],
   ['developer.enemy.grand-mannequin', 'grand-mannequin'],

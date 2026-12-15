@@ -20,9 +20,13 @@ const identities: ReadonlyMap<string, string> = new Map([
   ['mane', 'mane-canon'], ['canon.enemy.majordome', 'majordome'], ['npc.majordome', 'majordome'],
   ['canon.enemy.sentinelle-seuil', 'sentinelle-seuil'], ['canon.enemy.porteur-plateau', 'porteur-plateau'],
   ['canon.enemy.veilleur-tapis', 'veilleur-tapis'],
+  ['elise', 'elise-canon'], ['npc.elise', 'elise-canon'], ['character.elise', 'elise-canon'],
+  ['npc.himlit', 'himlit'], ['canon.enemy.himlit', 'himlit'], ['boss.final.himlit', 'himlit'],
+  ['canon.enemy.himlit.weakened', 'himlit'],
 ]);
 const names = new Map([
   ['porteur', 'Le Porteur'], ['mina', 'Mina'], ['thomas', 'Thomas'], ['mane-canon', 'Mané'],
+  ['elise-canon', 'Élise'], ['himlit', 'Him’Lit'],
   ['majordome', 'Le Majordome'], ['sentinelle-seuil', 'La Sentinelle du Seuil'],
   ['porteur-plateau', 'Le Porteur de Plateau'], ['veilleur-tapis', 'Le Veilleur'],
 ]);

@@ -18,7 +18,7 @@ namespace Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 /// "Valider la sortie" — replaces the old EnterInterlude + MoveToNextRoom pair. Walking onto
 /// an Exit node (see NodeEventType.Exit) and confirming it generates the destination room —
 /// lazily, only now, never at the moment the current room's exits were fixed — and performs
-/// the transition. No longer requires the room's boss to be defeated.
+/// the transition. At the first Hall door the same interaction opens its guard encounter first.
 /// </summary>
 public sealed class ConfirmRoomExitCommandHandler
     : IRequestHandler<ConfirmRoomExitCommand, ConfirmRoomExitResponse>
@@ -27,20 +27,21 @@ public sealed class ConfirmRoomExitCommandHandler
     private readonly IRunGenerator _runGenerator;
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
-    private readonly IClock? _clock;
+    private readonly HallExitGuardEncounter? _hallGuard;
 
     public ConfirmRoomExitCommandHandler(
         IRunRepository runRepository,
         IRunGenerator runGenerator,
         ICatalogContentGateway catalogContentGateway,
         IAmbientPalaceLawPromulgator palaceLawPromulgator,
-        IClock? clock = null)
+        IClock? clock = null,
+        HallExitGuardEncounter? hallGuard = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
         _catalogContentGateway = catalogContentGateway;
         _palaceLawPromulgator = palaceLawPromulgator;
-        _clock = clock;
+        _hallGuard = hallGuard;
     }
 
     public async Task<ConfirmRoomExitResponse> Handle(
@@ -63,6 +64,14 @@ public sealed class ConfirmRoomExitCommandHandler
         {
             throw new DomainException("This node is not an exit.");
         }
+
+        if (run.MustDefeatHallExitGuard)
+            return await (_hallGuard ?? throw new InvalidOperationException("Hall exit guard is not configured."))
+                .OpenAsync(run, exitNode.Id, cancellationToken);
+
+        // Valider avant de générer un nouveau Hall, y compris si un butin reste à valider.
+        if (run.HasActiveCombat || run.HasPendingRewardOffer || !leftRoom.AvailableNodes.Contains(exitNode))
+            throw new DomainException("Cette sortie n’est pas encore accessible.");
 
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the
         // catalog can change between when this exit was placed and when it's confirmed.
@@ -117,7 +126,7 @@ public sealed class ConfirmRoomExitCommandHandler
 
     private static bool HasResolvedCombatNode(Room room)
     {
-        return room.Nodes.Any(node =>
+        return room.HallExitGuardDefeated || room.Nodes.Any(node =>
             node.State == NodeState.Resolved &&
             node.EventType is NodeEventType.Combat or NodeEventType.Elite
                 or NodeEventType.RoomBoss or NodeEventType.FinalBoss);

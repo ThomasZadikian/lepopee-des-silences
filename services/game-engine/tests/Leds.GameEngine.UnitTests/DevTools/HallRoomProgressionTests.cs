@@ -8,6 +8,7 @@ using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
@@ -34,6 +35,12 @@ public sealed class HallRoomProgressionTests
         var service = new DevToolsRunDebugService(repository, generator, catalog,
             Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law.Object);
 
+        var stopped = await service.AdvanceRoomsAsync(run.Id.Value, 10);
+        stopped.Run.CurrentRoomNumber.Should().Be(1);
+        stopped.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        stopped.Run.CurrentRoom.AvailableNodes.Should().ContainSingle(n => n.Type == "Exit");
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
+
         var eleven = await service.AdvanceRoomsAsync(run.Id.Value, 10);
         eleven.Run.CurrentRoomNumber.Should().Be(11);
         eleven.Run.EnemyRoomStatBonusPercent.Should().Be(20);
@@ -56,6 +63,7 @@ public sealed class HallRoomProgressionTests
         var law = new Mock<IAmbientPalaceLawPromulgator>();
         law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
         var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
         for (var expected = 2; expected <= 13; expected++)
         {
@@ -74,6 +82,40 @@ public sealed class HallRoomProgressionTests
         }
         run.FloorIndex.Should().Be(1);
         law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
+    }
+
+    [Fact]
+    public async Task Hall_guard_requires_its_own_tactical_victory_and_a_settled_event()
+    {
+        var (run, _, _, _) = await CreateHallRunAsync();
+        var exit = HallExitGuardTestSetup.WalkToExit(run);
+
+        Assert.Throws<DomainException>(() => run.ConfirmRoomExit(exit, BuildRoom(1)));
+        var battle = HallExitGuardTestSetup.StartGuard(run, exit, "canon.enemy.himlit");
+        Assert.Throws<DomainException>(() => run.StartTacticalCombat(battle));
+        Assert.Throws<DomainException>(run.ResolveCurrentEvent);
+        run.HasActiveCombat.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Hall_guard_cannot_be_a_fleeable_combat_and_is_not_resolved_by_a_loss()
+    {
+        var (fleeableRun, _, _, _) = await CreateHallRunAsync();
+        var invalid = HallExitGuardTestSetup.StartGuard(fleeableRun,
+            HallExitGuardTestSetup.WalkToExit(fleeableRun), allowFlee: true);
+        Assert.Throws<DomainException>(() => fleeableRun.StartTacticalCombat(invalid));
+
+        var (run, _, _, _) = await CreateHallRunAsync();
+        var battle = HallExitGuardTestSetup.StartGuard(run, HallExitGuardTestSetup.WalkToExit(run));
+        run.StartTacticalCombat(battle);
+        Assert.Throws<DomainException>(run.EscapeActiveCombat);
+        Assert.Throws<DomainException>(() => run.CompleteActiveCombat(battle.Id));
+        battle.Allies.Single().MarkDefeated();
+        battle.FailIfAllAlliesDefeated();
+        run.FailActiveCombat(DateTimeOffset.UtcNow);
+        run.Outcome.Should().Be(RunOutcome.Defeat);
+        run.CurrentRoom.HallExitGuardDefeated.Should().BeFalse();
+        run.CurrentRoomIndex.Should().Be(0);
     }
 
     private static async Task<(Run, StubRunRepository, IRunGenerator, ICatalogContentGateway)> CreateHallRunAsync()

@@ -14,6 +14,9 @@ using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Rewards.Dtos;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.HallTreasure;
 using Leds.GameEngine.Application.IntegrationEvents;
@@ -486,7 +489,13 @@ public sealed class DevToolsEndpointTests
         exitNode.Type.Should().Be("Exit");
         using var exit = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
         exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
-        var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
+        var fight = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        fight.HallExitGuardStarted.Should().BeTrue();
+        fight.Run.CurrentRoomNumber.Should().Be(1);
+        await WinAndSettleHallGuardAsync(client, path, fight);
+        using var passage = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
+        passage.StatusCode.Should().Be(HttpStatusCode.OK, because: await passage.Content.ReadAsStringAsync());
+        var next = (await passage.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
         next.CurrentRoomNumber.Should().Be(2);
         next.EnemyRoomStatBonusPercent.Should().Be(2);
     }
@@ -510,6 +519,7 @@ public sealed class DevToolsEndpointTests
         first.ActiveModifiers!.Should().ContainSingle(modifier => modifier.SourceKey == firstLaw.Key);
 
         var path = $"/api/v2/runs/{first.Id}";
+        await DefeatHallGuardForUnrelatedProgressionAsync(client, first.Id);
         RunDto next;
         if (quickAdvance)
         {
@@ -520,19 +530,6 @@ public sealed class DevToolsEndpointTests
         }
         else
         {
-            using (var scope = _factory.Services.CreateScope())
-            {
-                var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
-                var run = (await repository.GetByIdAsync(new RunId(first.Id), CancellationToken.None))!;
-                while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
-                {
-                    run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
-                    run.ResolveCurrentEvent();
-                    run.ProgressCurrentRoom();
-                }
-                await repository.UpdateAsync(run, CancellationToken.None);
-            }
-
             var exitNode = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run
                 .CurrentRoom.AvailableNodes.Single(node => node.Type == "Exit");
             using var exit = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
@@ -698,6 +695,142 @@ public sealed class DevToolsEndpointTests
         exit.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task FirstHallDoorReusesGuardAcrossReloadAndRequiresActualVictoryAndLootSettlement()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true);
+        var started = (await StartRunAsync(client)).Run;
+        started.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        var path = $"/api/v2/runs/{started.Id}";
+        var exitNode = started.CurrentRoom.Nodes.Single(n => n.Type == "Exit");
+        var door = $"{path}/nodes/{exitNode.Id}/exit";
+        using var early = await client.PostAsync(door, null);
+        early.IsSuccessStatusCode.Should().BeFalse("the actual final path must be reached first");
+
+        using var advance = await client.PostAsync($"/api/dev/v2/runs/{started.Id}/advance-room", null);
+        advance.StatusCode.Should().Be(HttpStatusCode.OK, because: await advance.Content.ReadAsStringAsync());
+        var stopped = (await advance.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!;
+        stopped.Run.CurrentRoomNumber.Should().Be(1);
+        stopped.Run.CurrentRoom.AvailableNodes.Should().ContainSingle().Which.Id.Should().Be(exitNode.Id);
+
+        using var open = await client.PostAsync(door, null);
+        open.StatusCode.Should().Be(HttpStatusCode.OK, because: await open.Content.ReadAsStringAsync());
+        var fight = (await open.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        fight.HallExitGuardStarted.Should().BeTrue();
+        fight.Run.CurrentRoom.Id.Should().Be(started.CurrentRoom.Id);
+        fight.Run.CurrentRoom.State.Should().Be("NodeSelected");
+        fight.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        fight.Run.EnemyRoomStatBonusPercent.Should().Be(0);
+        fight.Run.ActiveCombatId.Should().Be(fight.TacticalCombat!.Id);
+        var enemy = fight.TacticalCombat.Enemies.Should().ContainSingle().Which.Combatant;
+        enemy.SourceDefinitionKey.Should().Be(Run.HallExitGuardEnemyKey);
+        enemy.Skills.Should().ContainSingle().Which.Key.Should().Be("skill.hall.himlit.weakened.lunge");
+        fight.TacticalCombat.CanFlee.Should().BeFalse();
+
+        var resumed = (await client.GetFromJsonAsync<TacticalCombatRuntimeDto>($"{path}/tactical-combat"))!;
+        resumed.Id.Should().Be(fight.TacticalCombat.Id);
+        resumed.Enemies.Single().Combatant.Id.Should().Be(enemy.Id);
+        using var repeat = await client.PostAsync(door, null);
+        repeat.StatusCode.Should().Be(HttpStatusCode.OK, because: await repeat.Content.ReadAsStringAsync());
+        var replay = (await repeat.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        replay.HallExitGuardStarted.Should().BeFalse();
+        replay.TacticalEvents.Should().BeNull();
+        replay.TacticalCombat!.Id.Should().Be(resumed.Id);
+
+        using var flee = await client.PostAsJsonAsync($"{path}/tactical-combat/flee",
+            new { ActorId = resumed.ActiveCombatantId });
+        flee.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await WinAndSettleHallGuardAsync(client, path, fight);
+        var cleared = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        cleared.ActiveCombatId.Should().BeNull();
+        cleared.CurrentRoom.HallExitGuard.Should().Be("Defeated");
+        cleared.CurrentRoom.AvailableNodes.Should().ContainSingle().Which.Id.Should().Be(exitNode.Id);
+
+        using var exit = await client.PostAsync(door, null);
+        exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
+        var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        next.HallExitGuardStarted.Should().BeFalse();
+        next.TacticalCombat.Should().BeNull();
+        next.Run.CurrentRoomNumber.Should().Be(2);
+        next.Run.CurrentRoom.Id.Should().NotBe(started.CurrentRoom.Id);
+        next.Run.CurrentRoom.HallExitGuard.Should().BeNull();
+        next.Run.EnemyRoomStatBonusPercent.Should().Be(2);
+
+        using var oldDoor = await client.PostAsync(door, null);
+        oldDoor.IsSuccessStatusCode.Should().BeFalse("retrying the old doorway cannot advance again");
+    }
+
+    private async Task WinAndSettleHallGuardAsync(
+        HttpClient client, string path, ConfirmRoomExitResponse fight)
+    {
+        var battle = fight.TacticalCombat!;
+        var target = battle.Enemies.Single().Combatant.Id;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            // Shorten the actual combat without faking a victory or bypassing the action API.
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(fight.Run.Id), CancellationToken.None))!;
+            var enemy = run.RequireActiveTacticalCombat().Enemies.Single();
+            enemy.ApplyDamage(enemy.CurrentVitality + enemy.Guard - 1);
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+
+        TacticalCombatResponse? victory = null;
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var actor = battle.Allies.Single(ally => ally.Combatant.Id == battle.ActiveCombatantId);
+            using var action = await client.PostAsJsonAsync($"{path}/tactical-combat/skill",
+                new { SkillKey = "action.basic.attack", TargetCombatantId = target, ActorId = actor.Combatant.Id });
+            action.StatusCode.Should().Be(HttpStatusCode.OK, because: await action.Content.ReadAsStringAsync());
+            var result = (await action.Content.ReadFromJsonAsync<TacticalCombatResponse>())!;
+            battle = result.Combat;
+            if (battle.Status == "Completed")
+            {
+                victory = result;
+                break;
+            }
+        }
+        victory.Should().NotBeNull();
+        victory!.Run.PendingRewardOfferId.Should().NotBeNull();
+        victory.Run.CurrentRoom.HallExitGuard.Should().Be("Defeated");
+        victory.Run.CurrentRoom.State.Should().Be("NodeResolved");
+        var exitId = fight.Run.CurrentRoom.Nodes.Single(n => n.Type == "Exit").Id;
+        using var premature = await client.PostAsync($"{path}/nodes/{exitId}/exit", null);
+        premature.IsSuccessStatusCode.Should().BeFalse("unfinished rewards must not permit the room transition");
+
+        var reward = (await client.GetFromJsonAsync<RewardOfferDto>($"{path}/rewards/pending"))!;
+        reward.DefeatedEnemies.Should().ContainSingle();
+        using var selection = await client.PostAsJsonAsync($"{path}/rewards/select",
+            new { ChoiceId = reward.Choices.Single().Id });
+        selection.StatusCode.Should().Be(HttpStatusCode.OK, because: await selection.Content.ReadAsStringAsync());
+        using var progress = await client.PostAsync($"{path}/progress", null);
+        progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
+    }
+
+    private async Task DefeatHallGuardForUnrelatedProgressionAsync(HttpClient client, Guid id)
+    {
+        Guid exit;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(id), CancellationToken.None))!;
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            exit = run.CurrentRoom.AvailableNodes.Single().Id.Value;
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+        var path = $"/api/v2/runs/{id}";
+        using var entry = await client.PostAsync($"{path}/nodes/{exit}/exit", null);
+        entry.StatusCode.Should().Be(HttpStatusCode.OK, because: await entry.Content.ReadAsStringAsync());
+        var fight = (await entry.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        await WinAndSettleHallGuardAsync(client, path, fight);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -707,6 +840,7 @@ public sealed class DevToolsEndpointTests
         var run = await StartRunAsync(client);
         var path = $"/api/v2/runs/{run.Run.Id}";
         var debugPath = $"/api/dev/v2/runs/{run.Run.Id}";
+        await DefeatHallGuardForUnrelatedProgressionAsync(client, run.Run.Id);
         using var first = await client.PostAsJsonAsync($"{debugPath}/advance-rooms", new { Count = 10 });
         first.StatusCode.Should().Be(HttpStatusCode.OK, because: await first.Content.ReadAsStringAsync());
         var eleven = (await first.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!.Run;

@@ -63,7 +63,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<Combats.Tactical.ITacticalCombatFactory, Combats.Tactical.TacticalCombatFactory>();
         services.AddScoped<Combats.Tactical.ITacticalEnemyTurnDriver, Combats.Tactical.TacticalEnemyTurnDriver>();
         services.AddScoped<IDevToolsRunDebugService, DevToolsRunDebugService>();
-        services.AddScoped<ICombatResolutionService, CombatResolutionService>(); 
+        services.AddScoped<ICombatResolutionService, CombatResolutionService>();
+        services.AddScoped<Runs.ConfirmRoomExit.HallExitGuardEncounter>();
 
         return services;
     }

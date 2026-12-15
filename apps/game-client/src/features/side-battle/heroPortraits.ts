@@ -9,6 +9,9 @@ import thomasFigure from '../../assets/hero-portraits/thomas-figure.webp';
 import maneFace from '../../assets/hero-portraits/mane-face.webp';
 import maneFigure from '../../assets/hero-portraits/mane-figure.webp';
 
+import eliseFace from '../../assets/hero-portraits/elise-face.webp';
+import eliseFigure from '../../assets/hero-portraits/elise-figure.webp';
+
 type Portrait = Readonly<{ face: string; figure: string; bust?: string }>;
 
 const portraits = new Map<string, Portrait>([
@@ -16,6 +19,7 @@ const portraits = new Map<string, Portrait>([
   ['mina', { face: minaFace, figure: minaFigure }],
   ['thomas', { face: thomasFace, figure: thomasFigure }],
   ['mane-canon', { face: maneFace, figure: maneFigure }],
+  ['elise-canon', { face: eliseFace, figure: eliseFigure }],
 ]);
 
 /** UI illustrations only: never consumed by a stage, rig or map renderer. */

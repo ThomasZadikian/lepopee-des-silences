@@ -116,6 +116,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var run = await GetRunAsync(runId, cancellationToken);
         var advanced = 0;
+        var pathChanged = false;
         string? blocked = null;
 
         for (var i = 0; i < count; i++)
@@ -143,6 +144,12 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
                 run.SelectNode(node.Id.Value);
                 run.ResolveCurrentEvent();
                 run.ProgressCurrentRoom();
+                pathChanged = true;
+            }
+            if (run.MustDefeatHallExitGuard)
+            {
+                blocked = "Him’Lit garde la porte. Termine le combat pour franchir le seuil.";
+                break;
             }
             var exitNode = exitPath[^1];
             var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
@@ -159,7 +166,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             advanced++;
         }
 
-        if (advanced > 0)
+        if (advanced > 0 || pathChanged)
             await _runRepository.UpdateAsync(run, cancellationToken);
 
         var progress = advanced switch
@@ -430,11 +437,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         combat.CompleteIfAllEnemiesDefeated();
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new DevToolsCombatDebugResult("Enemies killed.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
@@ -454,11 +457,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         combat.CompleteIfAllEnemiesDefeated();
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new DevToolsCombatDebugResult("Enemies killed.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
@@ -504,9 +503,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             reward = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
         }
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (reward is not null)
-            await _rewardOfferRepository.AddAsync(run.Id, reward, cancellationToken);
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, reward, cancellationToken);
 
         return new DevToolsCombatDebugResult("Combatant vitals updated.", TacticalCombatRuntimeDto.FromDomain(combat));
     }

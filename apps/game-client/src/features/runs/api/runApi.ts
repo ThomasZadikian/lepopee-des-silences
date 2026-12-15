@@ -4,6 +4,7 @@ import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
 import type {
   ConfirmPermanentItemSelectionResponse,
+  ConfirmRoomExitResponse,
   DeveloperTrainingScenario,
   DeveloperTrainingSelection,
   DeveloperTrainingSetup,
@@ -95,10 +96,9 @@ export const runApi = {
     );
   },
 
-  /** "Valider la sortie" — walks the party through a confirmed room exit (see NodeDto's
-   * exitDestinationRoomKey/exitDestinationDisplayName). No boss dependency anymore. */
+  /** Confirms the exit or opens its required encounter in the same room. */
   confirmRoomExit(runId: string, nodeId: string) {
-    return gameEngineApi.post<RunResponse>(
+    return gameEngineApi.post<ConfirmRoomExitResponse>(
       `/api/v2/runs/${runId}/nodes/${nodeId}/exit`,
     );
   },

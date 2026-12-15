@@ -170,7 +170,11 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
     private async Task<RewardOffer> CreateRewardOfferAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)
     {
-        var eventType = CampaignCombatEvent.Normalize(combatNode?.EventType ?? NodeEventType.Combat);
+        // The threshold encounter is a room boss fought on a physical Exit; the Exit
+        // itself is not a reward profile and must never be passed to risk scaling.
+        var eventType = combatNode?.EventType == NodeEventType.Exit && run.HasHallExitGuard
+            ? NodeEventType.RoomBoss
+            : CampaignCombatEvent.Normalize(combatNode?.EventType ?? NodeEventType.Combat);
         var source = eventType switch
         {
             NodeEventType.RoomBoss => RewardSource.RoomBoss,

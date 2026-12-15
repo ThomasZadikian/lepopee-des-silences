@@ -4,19 +4,22 @@ import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
-import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
+import { hallHimlitDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
 import { hallTreasureScenes, type HallTreasureHero } from './hallTreasureScenes';
 
 const props = withDefaults(defineProps<{
-  variant?: 'passage' | 'opening' | 'rest' | 'treasure';
+  variant?: 'passage' | 'opening' | 'rest' | 'treasure' | 'hall-himlit';
+  motion?: boolean;
   roomNumber?: number;
   treasureHero?: HallTreasureHero;
-}>(), { variant: 'passage', treasureHero: 'porteur' });
+}>(), { variant: 'passage', treasureHero: 'porteur', motion: true });
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
+  'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4`,
+    label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
 } as const;
 
 // The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
@@ -171,9 +174,12 @@ onMounted(() => {
   } catch {
     dialog.value?.setAttribute('open', '');
   }
+  if (!props.motion) { fallbackDialogue(); return; }
   watchProgress(props.variant === 'passage' ? 2200 : 6000);
   void playVideo();
 });
+
+watch(() => props.motion, enabled => { if (!enabled) fallbackDialogue(); });
 
 onBeforeUnmount(() => {
   finished = true;
@@ -185,13 +191,14 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id"
-    :data-treasure-scene="variant === 'treasure' || undefined" @cancel.prevent="finish()">
-    <video ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
-      :muted="variant === 'treasure'"
+    :data-treasure-scene="variant === 'treasure' || undefined"
+    :data-hall-himlit-intro="variant === 'hall-himlit' || undefined" @cancel.prevent="finish()">
+    <video v-if="motion" ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
+      :muted="variant === 'treasure' || variant === 'hall-himlit'"
       :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
     <div v-if="line" class="room-passage__dialogue">
-      <PalaceDialogue :line="line" :previous="previous" @advance="advanceDialogue" />
+      <PalaceDialogue :line="line" :previous="previous" :motion="motion ? undefined : false" @advance="advanceDialogue" />
     </div>
     <button ref="skip" class="room-passage__skip" type="button" autofocus @click="finish()">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
   </dialog>
