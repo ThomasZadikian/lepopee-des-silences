@@ -16,6 +16,8 @@
 
 Une sortie confirmée qui crée une nouvelle instance de salle (même un retour dans un nouveau Hall) joue la vidéo universelle en anime 2D (4,6 s, 60 images/s) avant l’annonce de loi et météo. Les choix dans la même salle, une sortie refusée et la reprise d’une sauvegarde ne jouent pas cette vidéo. Échap ou **Passer la transition** révèle la nouvelle salle sans annuler le passage. Sans animations, en mode mouvements réduits ou si la vidéo ne peut pas être lue, la traversée continue directement.
 
+**Direction future, non implémentée :** à la génération d’une pièce, les emplacements des nœuds et la répartition des événements qui leur sont liés pourront varier, sauf exceptions propres à la pièce. L’emplacement fixe du Repos dans le Hall actuel n’est pas une règle générale.
+
 ## Ce que les événements exécutent
 
 | Événement | Résolution dans le jeu |
@@ -24,7 +26,7 @@ Une sortie confirmée qui crée une nouvelle instance de salle (même un retour 
 | Objet | Génère une offre à résoudre ; la sélection et la contrainte de place sont traitées par le moteur, pas par l’icône du nœud. |
 | Marchand (Île d’essai, ancien graphe) | Ouvre le Comptoir au-dessus du graphe. En campagne, le Comptoir des nouvelles pièces est une interaction d’entrée hors graphe. |
 | Souvenir | Affiche l’écho narratif résolu ; ne pas le confondre avec une quête scénarisée qui en ouvrirait une autre. |
-| Repos | Rend **25 % des PV et du mana maximum** à chaque membre encore debout, sans dépasser ses maxima ni ranimer les K.O. Le soin est enregistré lors de la résolution du nœud : le rechargement rouvre la scène sans rendre de ressources une seconde fois. Aucun combat, butin ou achat. Dans le Hall, les quatre héros conversent autour d’un petit feu ; le bouton de reprise est disponible immédiatement et la scène reste fixe si les animations sont coupées. |
+| Repos | Rend **25 % des PV et du mana maximum** à chaque membre encore debout, sans dépasser ses maxima ni ranimer les K.O. Le soin est enregistré lors de la résolution du nœud : le rechargement rouvre la scène sans rendre de ressources une seconde fois. Aucun combat, butin ou achat. Dans le Hall, la scène reprend les quatre portraits officiels en pied autour du feu, avec des mouvements discrets ; le bouton de reprise est disponible immédiatement et la scène reste fixe si les animations sont coupées. |
 | Malédiction / Loi | Choix réel pour les événements prévus par leur résolveur ; distinguer la loi du Palais active ou révélée à l’entrée du Hall d’un embranchement toujours présent dans la topologie. |
 | Combat, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
 | Sortie | Confirme la transition vers la salle de destination ; aucune récompense n’est déduite d’un portail en tant que tel. |
