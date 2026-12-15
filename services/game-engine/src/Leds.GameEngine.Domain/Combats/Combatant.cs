@@ -400,10 +400,15 @@ public sealed class Combatant
     // resources already include the bonus and are persisted in existing fields.
     internal void ApplyStartingStatBonus(int percent)
     {
-        if (percent == 0) return;
         ArgumentOutOfRangeException.ThrowIfNegative(percent);
-        BaseStatSnapshot = BaseStatSnapshot.WithStartingStatBonus(percent);
-        RuntimeState.ApplyStartingStatBonus(percent);
+        ApplyStartingStatFactor(1m + percent / 100m);
+    }
+
+    private void ApplyStartingStatFactor(decimal factor)
+    {
+        if (factor == 1m) return;
+        BaseStatSnapshot = BaseStatSnapshot.WithStartingStatFactor(factor);
+        RuntimeState.ApplyStartingStatFactor(factor);
         BaseMaxVitality = BaseStatSnapshot.MaxVitality;
         BaseGuard = BaseStatSnapshot.StartingGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
@@ -528,12 +533,15 @@ public sealed class Combatant
             rarity: rarity);
         if (talentLoadout is not null)
             enemy.RestoreEnemyTalents(talentLoadout);
-        var statBonus = (talentLoadout?.Progression ?? talents).StatBonusPercent
-            + enemy.RarityStatBonusPercent + roomStatBonusPercent;
-        enemy.ApplyStartingStatBonus(statBonus);
+        var progressionPercent = (talentLoadout?.Progression ?? talents).StatBonusPercent + enemy.RarityStatBonusPercent;
+        ArgumentOutOfRangeException.ThrowIfNegative(roomStatBonusPercent);
+        // Talent and rarity share one additive block. The room scales that block.
+        // Keep the product exact until each stat (including evasion) is rounded.
+        var factor = (1m + progressionPercent / 100m) * (1m + roomStatBonusPercent / 100m);
+        enemy.ApplyStartingStatFactor(factor);
         if (startingEvasion > 0)
             enemy.ApplyStatusEffect(CombatStatusEffect.Create(EquipmentEvasionKey, "Esquive", StatusEffectKind.StatModifier,
-                0, 1, (int)Math.Round(startingEvasion * (100m + statBonus) / 100m, MidpointRounding.AwayFromZero),
+                0, 1, CombatTalentProgression.ScaleByFactor(startingEvasion, factor),
                 stat: CombatStat.Evasion, isPermanent: true));
         return enemy;
     }

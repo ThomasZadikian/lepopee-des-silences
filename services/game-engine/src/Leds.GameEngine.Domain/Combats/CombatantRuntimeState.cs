@@ -105,14 +105,14 @@ public sealed class CombatantRuntimeState
             tookPowerfulHitSinceLastAction);
     }
 
-    internal void ApplyStartingStatBonus(int percent)
+    internal void ApplyStartingStatFactor(decimal factor)
     {
-        CurrentVitality = CombatTalentProgression.Scale(CurrentVitality, percent);
-        CurrentGuard = CombatTalentProgression.Scale(CurrentGuard, percent);
-        CurrentFocus = CombatTalentProgression.Scale(CurrentFocus, percent);
-        CurrentMana = CombatTalentProgression.Scale(CurrentMana, percent);
-        MaxMana = CombatTalentProgression.Scale(MaxMana, percent);
-        CurrentCharge = Math.Min(5m, Math.Round(CurrentCharge * (1m + percent / 100m), 1, MidpointRounding.AwayFromZero));
+        CurrentVitality = CombatTalentProgression.ScaleByFactor(CurrentVitality, factor);
+        CurrentGuard = CombatTalentProgression.ScaleByFactor(CurrentGuard, factor);
+        CurrentFocus = CombatTalentProgression.ScaleByFactor(CurrentFocus, factor);
+        CurrentMana = CombatTalentProgression.ScaleByFactor(CurrentMana, factor);
+        MaxMana = CombatTalentProgression.ScaleByFactor(MaxMana, factor);
+        CurrentCharge = Math.Min(5m, Math.Round(CurrentCharge * factor, 1, MidpointRounding.AwayFromZero));
     }
 
     public void ApplyDamage(int amount)

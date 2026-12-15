@@ -91,7 +91,12 @@ Un joueur peut changer le rang de son unité active : le déplacement consomme s
 
 L’inné est gratuit : un personnage n’ayant que l’inné est niveau 1, sans bonus. Chaque talent effectivement déverrouillé ajoute **+10 % aux caractéristiques de base**, y compris le final et chaque rang héroïque. Cinq talents puis le final donnent six points, le niveau 7 et +60 %. Un arbre de trois talents peut s’arrêter à niveau 4, ou niveau 5 avec son final. C’est la même règle pour les héros, les ennemis et les boss ; un ennemi sans progression déclarée n’a pas de niveau affiché. Le premier point [héroïque du Porteur](060-porteur-et-talents.md#héroïque--dernier-serment-et-sa-progression) donne le niveau 8, Dernier serment et un bonus total de +70 %. Les rangs suivants renforcent les techniques existantes et portent ce bonus à +160 % au niveau 17.
 
-La rareté de l’ennemi est indépendante de son niveau. Les bonus sont **additifs sur la base**, pas multipliés entre eux, et ne changent ni les coûts, ni les recharges, ni les règles des sorts.
+La rareté de l’ennemi est indépendante de son niveau. Les **talents et la rareté s’additionnent dans un même facteur** ; la progression des pièces multiplie ensuite le résultat. Les pourcentages sont exprimés ci-dessous en décimales (60 % = 0,60).
+
+- **Héros** : `stat de départ = arrondi(stat équipée × (1 + talents))`. La stat équipée comprend la base et les bonus de l’équipement ; l’esquive fixe de l’équipement n’est pas amplifiée par les talents. Les passifs propres à une technique et les modificateurs de combat s’appliquent séparément selon ce qu’ils modifient.
+- **Ennemis** : `stat de départ = arrondi(stat de base × (1 + talents + rareté) × (1 + 0,02 × pièces franchies))`. Aucun arrondi ne sépare les deux facteurs. Le facteur de pièce vaut 1 en salle 1 et 1,18 en salle 10. Les ennemis du Hall n’ont pas le Vestiaire des héros : leur base vient de leur profil. L’atelier n’augmente pas la difficulté par pièce.
+
+Ces facteurs ne modifient ni les coûts ni les recharges. Les bonus de dégâts ne deviennent pas des bonus de caractéristiques. Une rencontre déjà créée conserve ses valeurs à la reprise.
 
 En traversée normale, il n’y a qu’un nœud **Combat** hors boss. La rareté est
 affichée sur chaque ennemi et indépendante du danger de la rencontre. Chaque

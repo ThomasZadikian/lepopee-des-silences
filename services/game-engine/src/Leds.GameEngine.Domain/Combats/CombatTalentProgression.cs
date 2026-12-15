@@ -29,5 +29,8 @@ public readonly record struct CombatTalentProgression
     public int StatBonusPercent => StatPercentPerPoint * Points;
 
     public static int Scale(int value, int percent)
-        => value == int.MaxValue ? value : (int)Math.Round(value * (1m + percent / 100m), MidpointRounding.AwayFromZero);
+        => ScaleByFactor(value, 1m + percent / 100m);
+
+    internal static int ScaleByFactor(int value, decimal factor)
+        => value == int.MaxValue ? value : (int)Math.Round(value * factor, MidpointRounding.AwayFromZero);
 }

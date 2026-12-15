@@ -111,6 +111,7 @@ describe('RunPage session and test controls', () => {
 
     const modifiers = view.get('[aria-label="Modificateurs"]');
     expect(modifiers.text()).toContain('Progression des salles');
+    expect(modifiers.text()).toContain('Caractéristiques ennemies après talents et rareté');
     expect(modifiers.get('dd').text()).toMatch(/^\+18\s*%$/);
     expect(view.text()).not.toContain('Éteindre les bougies');
 

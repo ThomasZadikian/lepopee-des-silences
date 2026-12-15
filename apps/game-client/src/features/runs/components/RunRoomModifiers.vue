@@ -11,7 +11,7 @@ defineProps<{ enemyBonusPercent: number }>();
         <dd><strong>+{{ enemyBonusPercent }}&nbsp;%</strong></dd>
       </div>
     </dl>
-    <small>Caractéristiques de base des ennemis</small>
+    <small>Caractéristiques ennemies après talents et rareté</small>
   </aside>
 </template>
 
