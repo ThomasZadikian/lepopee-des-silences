@@ -76,7 +76,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -183,6 +183,87 @@ describe('RunPage session and test controls', () => {
       expect(view.find('[aria-label="Butin du combat"]').exists()).toBe(reward);
       expect(store.gameplayPhase).toBe(reward ? 'Reward' : 'Map');
     } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it.each(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const)(
+    'validates the Hall rest without duplicate recovery (%s)', async (mode) => {
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+      const view = mountRun('Normal');
+      const store = useRunStore();
+      const node = { id: 'campfire', type: 'Rest', row: 1, state: 'Available' } as RunDto['currentRoom']['nodes'][number];
+      const initial = { ...store.currentRun!, currentRoom: { ...currentRoom, nodes: [node], availableNodes: [node] } };
+      store.currentRun = initial;
+      const selected = { ...initial, currentRoom: { ...initial.currentRoom, state: 'NodeSelected' } };
+      const resolved = { ...selected, currentRoom: {
+        ...selected.currentRoom, state: 'NodeResolved', currentNodeDepth: 1, nodes: [{ ...node, state: 'Resolved' }],
+      } };
+      const enter = vi.spyOn(runApi, 'enterNode').mockResolvedValue({ run: selected } as Awaited<ReturnType<typeof runApi.enterNode>>);
+      const resolve = vi.spyOn(runApi, 'resolveCurrentEvent').mockResolvedValue({
+        run: resolved, outcome: {
+          nodeId: node.id, primaryEventType: 'Rest', resolutionKind: 'RestResolved', requiresPlayerChoice: false,
+        },
+      } as Awaited<ReturnType<typeof runApi.resolveCurrentEvent>>);
+      const progress = vi.spyOn(runApi, 'progressRun').mockResolvedValue({
+        run: { ...resolved, currentRoom: { ...resolved.currentRoom, state: 'Active' } },
+      } as Awaited<ReturnType<typeof runApi.progressRun>>);
+      if (mode === 'progress-fails') progress.mockRejectedValueOnce(new Error('Traversée indisponible'));
+      const get = vi.spyOn(runApi, 'getRun').mockResolvedValue({ run: resolved } as Awaited<ReturnType<typeof runApi.getRun>>);
+      try {
+        if (mode === 'disabled') await view.get('[data-test="disable-motion"]').trigger('click');
+        if (mode === 'resume') await store.loadRun(initial.id);
+        else await view.get('[data-test="rest-node"]').trigger('click');
+        await flushPromises();
+
+        if (mode !== 'disabled' && mode !== 'resume') {
+          const dialogue = view.get('[aria-label="Halte au feu du Hall"]');
+          expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest.mp4');
+          expect(progress).not.toHaveBeenCalled();
+          await (mode === 'cancel' ? dialogue : dialogue.get('video')).trigger(mode === 'progress-fails' ? 'ended' : mode);
+          await flushPromises();
+        }
+        if (mode === 'progress-fails') {
+          expect(view.find('.room-passage').exists()).toBe(false);
+          expect(view.get('[data-rest-return] [role="alert"]').text()).toContain('Traversée indisponible');
+          await view.get('[data-rest-return] button').trigger('click');
+          await flushPromises();
+        }
+        expect(progress).toHaveBeenCalledTimes(mode === 'progress-fails' ? 2 : 1);
+        expect(resolve).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);
+        expect(enter).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);
+        expect(play).toHaveBeenCalledTimes(mode === 'disabled' || mode === 'resume' ? 0 : 1);
+        expect(store.gameplayPhase).toBe('Map');
+        expect(store.currentRoom?.nodes[0]?.state).toBe('Resolved');
+        expect(view.find('.room-passage').exists()).toBe(false);
+      } finally {
+        view.unmount();
+        [play, pause, enter, resolve, progress, get].forEach(mock => mock.mockRestore());
+      }
+    },
+  );
+
+  it.each([
+    ['DeveloperCombatTraining', 'room.halldentree', false],
+    ['Normal', 'room.galerie', false],
+    ['Normal', 'room.halldentree', true],
+  ] as const)('leaves other rest outcomes interactive (%s, %s, choice: %s)', async (mode, roomKey, choice) => {
+    const view = mountRun(mode);
+    const store = useRunStore();
+    const progress = vi.spyOn(runApi, 'progressRun');
+    try {
+      await view.get('[data-test="disable-motion"]').trigger('click');
+      store.currentRun = { ...store.currentRun!, currentRoom: { ...currentRoom, catalogRoomKey: roomKey, state: 'NodeResolved' } };
+      store.lastOutcome = {
+        nodeId: 'other-rest', primaryEventType: 'Rest', resolutionKind: 'RestResolved',
+        title: 'Une autre halte', description: 'Le groupe reprend son souffle.', requiresPlayerChoice: choice,
+      } as NonNullable<typeof store.lastOutcome>;
+      await flushPromises();
+
+      expect(view.find('.room-passage').exists()).toBe(false);
+      expect(view.text()).toContain('Une autre halte');
+      expect(progress).not.toHaveBeenCalled();
+      expect(store.gameplayPhase).toBe('EventOutcome');
+    } finally { view.unmount(); progress.mockRestore(); }
   });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {

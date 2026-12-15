@@ -17,7 +17,7 @@ import EventOutcomePanel from '../features/events/components/EventOutcomePanel.v
 import RestOutcomePanel from '../features/events/components/RestOutcomePanel.vue';
 import MerchantPanel from '../features/events/components/MerchantPanel.vue';
 import NpcDialoguePanel from '../features/events/components/NpcDialoguePanel.vue';
-import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
+import { isChoiceOutcome, type CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
 import TeamHubPage from './TeamHubPage.vue';
 import GroundPickupDialog from '../features/runs/components/GroundPickupDialog.vue';
 import JournalModal from '../features/runs/components/JournalModal.vue';
@@ -55,6 +55,7 @@ const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
   if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
+  if (!enabled && restScene.value === 'playing') void finishRestScene();
   if (!enabled) clearHandoff();
 });
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
@@ -128,12 +129,66 @@ function revealHandoff(passage: Handoff) {
 function normalHall(run: RunDto | null | undefined): run is RunDto {
   return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
 }
+// Pause only a confirmed, non-interactive rest in the normal Hall. The server
+// has already recorded the recovery before the film starts; finishing only
+// returns the resolved node to exploration.
+type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
+const restScene = ref<RestScene | null>(null);
+const restRetry = ref<HTMLButtonElement>();
+const restOutcomeKey = computed(() => {
+  const run = runStore.currentRun;
+  const outcome = runStore.lastOutcome;
+  if (!normalHall(run) || run.currentRoom.state !== 'NodeResolved'
+    || runStore.gameplayPhase !== 'EventOutcome' || outcome?.resolutionKind !== 'RestResolved'
+    || isChoiceOutcome(outcome)) return null;
+  return `${run.id}:${run.currentRoom.id}:${outcome.nodeId}`;
+});
+let mounted = true;
+
+async function finishRestScene() {
+  const key = restOutcomeKey.value;
+  if (!mounted || !key || runStore.isLoading || restScene.value === 'returning') return;
+  restScene.value = 'returning';
+  await runStore.continueAfterOutcome();
+  if (!mounted || restScene.value !== 'returning') return;
+  if (restOutcomeKey.value === key) {
+    // The movie has already finished. Retry only the traversal request.
+    restScene.value = 'retry';
+    await nextTick();
+    restRetry.value?.focus({ preventScroll: true });
+    return;
+  }
+  restScene.value = null;
+  await nextTick();
+  if (runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
+}
+
+watch([restOutcomeKey, () => runStore.isLoading], ([key, loading]) => {
+  // A loaded game may have already healed but not yet advanced the graph.
+  // Resume from the stored result without replaying the scene or granting healing again.
+  if (key && !loading && restScene.value === null) void finishRestScene();
+}, { immediate: true });
+
+async function enterHallRest(nodeId: string, from: RunDto) {
+  const routeId = route.params.runId;
+  restScene.value = 'entering';
+  await runStore.enterNode(nodeId);
+  if (!mounted || restScene.value !== 'entering' || route.params.runId !== routeId) return;
+  if (restOutcomeKey.value !== `${from.id}:${from.currentRoom.id}:${nodeId}`) {
+    restScene.value = null;
+    return;
+  }
+  if (motionForPassage() && !runStore.error) restScene.value = 'playing';
+  else await finishRestScene();
+}
+
 async function handleNodeEnter(nodeId: string) {
-  if (runStore.isLoading || spiralCovering.value) return;
+  if (runStore.isLoading || spiralCovering.value || restScene.value) return;
   const from = runStore.currentRun;
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
   const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
+  if (normalHall(from) && node?.type === 'Rest') return enterHallRest(nodeId, from);
   const passage = normalHall(from) && node?.type === 'Combat' && motionForPassage()
     ? startHandoff('entry', from) : null;
   // Fetch the arena while the room winds in, rather than after it disappears.
@@ -407,6 +462,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  mounted = false;
   clearHandoff();
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
   if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
@@ -499,6 +555,7 @@ onMounted(() => {
 });
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
+  restScene.value = null;
   clearHandoff();
   await loadRunFromRoute();
 });
@@ -522,7 +579,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage || spiralCovering"
+        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage || !!restScene || spiralCovering"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -536,7 +593,7 @@ watch(() => route.params.runId, async () => {
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
@@ -682,14 +739,18 @@ watch(() => route.params.runId, async () => {
           </NodeOverlay>
         </Teleport>
 
+        <Teleport to="body">
+          <RoomPassage v-if="restScene === 'playing' && restOutcomeKey" variant="rest" @finish="finishRestScene" />
+        </Teleport>
+
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay
-          v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome"
+          v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
           :size="runStore.lastOutcome.resolutionKind === 'RestResolved' ? 'wide' : 'card'"
           :motion="graphMotion"
         >
           <RestOutcomePanel
-            v-if="runStore.lastOutcome.resolutionKind === 'RestResolved'"
+            v-if="runStore.lastOutcome.resolutionKind === 'RestResolved' && !isChoiceOutcome(runStore.lastOutcome)"
             :outcome="runStore.lastOutcome"
             :busy="runStore.isLoading"
             :motion="graphMotion"
@@ -711,6 +772,17 @@ watch(() => route.params.runId, async () => {
             @continue="runStore.continueAfterOutcome"
             @select-choice="handleSelectChoice"
           />
+        </NodeOverlay>
+
+        <NodeOverlay v-else-if="restOutcomeKey && restScene === 'retry'" size="card" :motion="graphMotion" immediate>
+          <section class="rest-return" data-rest-return role="dialog" aria-modal="true" aria-labelledby="rest-return-title"
+            @keydown.tab.prevent="restRetry?.focus()">
+            <h2 id="rest-return-title">Repos enregistré</h2>
+            <p v-if="runStore.error" role="alert">{{ runStore.error }}</p>
+            <button ref="restRetry" type="button" class="es-btn" :disabled="runStore.isLoading" @click="finishRestScene">
+              Réessayer de reprendre la traversée
+            </button>
+          </section>
         </NodeOverlay>
 
         <!-- Suite de Marchand/Loi/Malédiction/Repos/Souvenir — forme C, écho -->
@@ -883,6 +955,7 @@ watch(() => route.params.runId, async () => {
   height: 100%;
 }
 
+.rest-return { display:grid; justify-items:center; gap:12px; padding:24px; text-align:center; }
 .phase-map--blocked {
   pointer-events: none;
 }

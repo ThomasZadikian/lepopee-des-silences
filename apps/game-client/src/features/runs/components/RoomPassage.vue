@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 
-const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' }>(), { variant: 'passage' });
+const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' }>(), { variant: 'passage' });
+
+const restUrl = `${import.meta.env.BASE_URL}cinematics/hall-rest.mp4`;
+const videos = {
+  passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition' },
+  opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction' },
+  rest: { url: restUrl, label: 'Halte au feu du Hall', skip: 'Passer la scène' },
+};
+const clip = computed(() => videos[props.variant]);
 
 const emit = defineEmits<{ finish: [] }>();
 const dialog = ref<HTMLDialogElement>();
@@ -11,7 +19,7 @@ const video = ref<HTMLVideoElement>();
 let deadline: ReturnType<typeof setTimeout>;
 let finished = false;
 let lastPlaybackTime: number | undefined;
-const OPENING_STALL_MS = 5000;
+const VIDEO_STALL_MS = 5000;
 
 function finish() {
   if (finished) return;
@@ -22,19 +30,19 @@ function finish() {
 
 function playing() {
   clearTimeout(deadline);
-  if (props.variant === 'opening') lastPlaybackTime = video.value?.currentTime;
-  deadline = setTimeout(finish, props.variant === 'opening' ? OPENING_STALL_MS : 6500);
+  if (props.variant !== 'passage') lastPlaybackTime = video.value?.currentTime;
+  deadline = setTimeout(finish, props.variant === 'passage' ? 6500 : VIDEO_STALL_MS);
 }
 
 function playbackProgress() {
-  // Unlike the short passage, the introduction has no absolute cut-off.
+  // Full cutscenes have no absolute cut-off while the video is playing.
   // Only actual progress buys more time; a frozen clip still releases the player.
   if (finished || lastPlaybackTime === undefined) return;
   const time = video.value?.currentTime;
   if (time === undefined || time <= lastPlaybackTime) return;
   lastPlaybackTime = time;
   clearTimeout(deadline);
-  deadline = setTimeout(finish, OPENING_STALL_MS);
+  deadline = setTimeout(finish, VIDEO_STALL_MS);
 }
 
 onMounted(async () => {
@@ -42,7 +50,7 @@ onMounted(async () => {
   try {
     if (typeof dialog.value?.showModal === 'function') dialog.value.showModal();
     else dialog.value?.setAttribute('open', '');
-    deadline = setTimeout(finish, props.variant === 'opening' ? 6000 : 2200);
+    deadline = setTimeout(finish, props.variant === 'passage' ? 2200 : 6000);
     try {
       await media.play();
     } catch (error) {
@@ -66,10 +74,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="room-passage" :aria-label="variant === 'opening' ? 'L’Ouverture du Palais' : 'Passage vers la salle suivante'" @cancel.prevent="finish">
-    <video ref="video" :src="variant === 'opening' ? openingUrl : passageUrl" playsinline preload="auto" aria-hidden="true"
+  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" @cancel.prevent="finish">
+    <video ref="video" :src="clip.url" playsinline preload="auto" aria-hidden="true"
       @playing.once="playing" @timeupdate="playbackProgress" @ended="finish" @error="finish" />
-    <button type="button" autofocus @click="finish">{{ variant === 'opening' ? 'Passer l’introduction' : 'Passer la transition' }} <kbd aria-hidden="true">Échap</kbd></button>
+    <button type="button" autofocus @click="finish">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
   </dialog>
 </template>
 
