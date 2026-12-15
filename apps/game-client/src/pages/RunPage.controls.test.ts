@@ -221,6 +221,7 @@ describe('RunPage session and test controls', () => {
       await flushPromises();
       expect(view.find('.room-passage').exists()).toBe(false);
       expect(store.error).toBe('Sortie indisponible');
+      expect(view.get('.map-action-error').text()).toContain('Sortie indisponible');
       await view.get('[data-test="disable-motion"]').trigger('click');
       exit.mockResolvedValueOnce({ run: {
         ...store.currentRun!, currentRoom: { ...currentRoom, id: 'cinema-no-motion', activeClimate: 'Rain' },

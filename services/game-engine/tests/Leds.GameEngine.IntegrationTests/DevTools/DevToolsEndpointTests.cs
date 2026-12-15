@@ -8,6 +8,19 @@ using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
 
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
+using Leds.GameEngine.Application.Runs.GetRunById;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.UnitTests.Common;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace Leds.GameEngine.IntegrationTests.DevTools;
 
 [Collection("GameEngineApi")]
@@ -402,6 +415,54 @@ public sealed class DevToolsEndpointTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Hall_run_can_leave_room_eleven_and_reload_at_twelve(bool throughDoor)
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true);
+        var run = await StartRunAsync(client);
+        var path = $"/api/v2/runs/{run.Run.Id}";
+        var debugPath = $"/api/dev/v2/runs/{run.Run.Id}";
+        using var first = await client.PostAsJsonAsync($"{debugPath}/advance-rooms", new { Count = 10 });
+        first.StatusCode.Should().Be(HttpStatusCode.OK, because: await first.Content.ReadAsStringAsync());
+        var eleven = (await first.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!.Run;
+        eleven.CurrentRoomNumber.Should().Be(11);
+        eleven.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+
+        if (throughDoor)
+        {
+            // Stand at the door using the real generated graph and persisted run,
+            // without making the HTTP test play five full battles.
+            using var scope = _factory.Services.CreateScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var atDoor = (await repository.GetByIdAsync(new RunId(run.Run.Id), CancellationToken.None))!;
+            while (atDoor.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                atDoor.SelectNode(atDoor.CurrentRoom.AvailableNodes.First().Id.Value);
+                atDoor.ResolveCurrentEvent();
+                atDoor.ProgressCurrentRoom();
+            }
+            var exitId = atDoor.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit).Id.Value;
+            await repository.UpdateAsync(atDoor, CancellationToken.None);
+            using var exit = await client.PostAsync($"{path}/nodes/{exitId}/exit", null);
+            exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
+            (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run.CurrentRoomNumber.Should().Be(12);
+        }
+        else
+        {
+            using var next = await client.PostAsync($"{debugPath}/advance-room", null);
+            next.StatusCode.Should().Be(HttpStatusCode.OK, because: await next.Content.ReadAsStringAsync());
+            (await next.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!.Run.CurrentRoomNumber.Should().Be(12);
+        }
+
+        var reloaded = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        reloaded.CurrentRoomNumber.Should().Be(12);
+        reloaded.EnemyRoomStatBonusPercent.Should().Be(22);
+        reloaded.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+        reloaded.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
+    }
+
+    [Theory]
     [InlineData("Calme", 1)]
     [InlineData("Tendu", 2)]
     [InlineData("Dangereux", 3)]
@@ -462,7 +523,8 @@ public sealed class DevToolsEndpointTests
         bool enabled,
         bool includeToken,
         string? token = null,
-        string? role = "Developer")
+        string? role = "Developer",
+        bool hallFixture = false)
     {
         _factory.ResetDatabase();
 
@@ -480,6 +542,20 @@ public sealed class DevToolsEndpointTests
                     ["DevTools:Token"] = Token
                 });
             });
+            if (hallFixture)
+            {
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<ICatalogContentGateway>();
+                    services.AddSingleton<ICatalogContentGateway>(new StubCatalogContentGateway
+                    {
+                        RoomDefinitions = [new CatalogRoomDefinition(Room.HallCatalogKey, "Hall", "", null,
+                            "Palais intérieur", "Common", "Welcome", 0, int.MaxValue, 1, null, null, null,
+                            null, null, false, "palais", true, false, [])],
+                        WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", Room.HallCatalogKey)]
+                    });
+                });
+            }
         }).CreateClient();
 
         if (includeToken)

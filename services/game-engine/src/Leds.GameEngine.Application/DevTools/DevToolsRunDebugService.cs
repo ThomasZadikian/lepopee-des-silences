@@ -120,19 +120,27 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var run = await GetRunAsync(runId, cancellationToken);
         var advanced = 0;
+        string? blocked = null;
 
         for (var i = 0; i < count; i++)
         {
-            if (IsClosed(run) || run.CurrentDepth >= 10)
+            // The limit is a batch size, not a limit on the run's depth.
+            blocked = IsClosed(run) ? "Cette traversée est terminée."
+                : run.HasActiveCombat ? "Termine le combat en cours."
+                : run.HasPendingRewardOffer ? "Décide d’abord quoi faire du butin."
+                : run.CurrentRoom.State != RoomState.Active ? "Reviens à l’exploration de la salle."
+                : null;
+            if (blocked is not null)
                 break;
 
             // The authorized developer command skips events, not the graph's links.
             // Use the ordinary room transition after replaying a path with no effects.
-            if (run.HasActiveCombat || run.HasPendingRewardOffer || run.CurrentRoom.State != RoomState.Active)
-                break;
             var exitPath = FindExitPath(run.CurrentRoom);
             if (exitPath.Count == 0)
+            {
+                blocked = "Aucun chemin accessible ne mène à une sortie.";
                 break;
+            }
 
             foreach (var node in exitPath.SkipLast(1))
             {
@@ -147,10 +155,17 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             advanced++;
         }
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
+        if (advanced > 0)
+            await _runRepository.UpdateAsync(run, cancellationToken);
 
+        var progress = advanced switch
+        {
+            0 => "Aucune salle franchie.",
+            1 => "1 salle franchie.",
+            _ => $"{advanced} salles franchies."
+        };
         return new DevToolsRunDebugResult(
-            advanced == 1 ? "Advanced 1 room." : $"Advanced {advanced} rooms.",
+            blocked is null ? progress : $"{progress} {blocked}",
             RunDto.FromDomain(run));
     }
 

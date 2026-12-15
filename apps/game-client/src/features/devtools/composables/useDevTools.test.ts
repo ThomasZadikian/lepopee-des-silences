@@ -120,6 +120,13 @@ describe('useDevTools', () => {
     expect(devTools.error.value).toBeNull();
   });
 
+  it('can show the actual result of a partial room advance', async () => {
+    const devTools = useDevTools();
+    devTools.saveToken('test-token');
+    await devTools.runAction(async () => ({ message: '2 salles franchies.' }), result => result.message);
+    expect(devTools.message.value).toBe('2 salles franchies.');
+  });
+
   it('runAction sets error on action failure', async () => {
     const action = vi.fn().mockRejectedValue(new Error('Action failed'));
     const devTools = useDevTools();

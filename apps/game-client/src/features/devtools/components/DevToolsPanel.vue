@@ -90,7 +90,7 @@ function refreshPsyche() {
   }, 'Psyché chargée.');
 }
 
-async function execute(action: (token: string) => Promise<unknown>, successMessage: string) {
+async function execute<Result>(action: (token: string) => Promise<Result>, successMessage: string | ((result: Result) => string)) {
   const ok = await devTools.runAction(action, successMessage);
   if (ok) await refreshServerState();
 }
@@ -110,7 +110,7 @@ function clearToken() {
 }
 
 function advanceRoom() {
-  void execute((token) => devToolsApi.advanceRoom(token, props.runId), 'Room avancee.');
+  void execute((token) => devToolsApi.advanceRoom(token, props.runId), result => result.message);
 }
 
 function addAlly(companionNpcKey: string) {
@@ -132,7 +132,7 @@ function addItem(itemDefinitionKey: string, quantity: number) {
 }
 
 function advanceRooms(count: number) {
-  void execute((token) => devToolsApi.advanceRooms(token, props.runId, count), `${count} rooms avancees.`);
+  void execute((token) => devToolsApi.advanceRooms(token, props.runId, count), result => result.message);
 }
 
 function forcePalaceState(state: PalaceRoomStateKey) {

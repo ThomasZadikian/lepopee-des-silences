@@ -524,6 +524,9 @@ watch(() => route.params.runId, async () => {
         <div class="phase-map" :inert="!!merchantOffer || !!roomPassage || spiralCovering"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
+          <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
+            {{ runStore.error }}
+          </p>
           <!-- Map canvas -->
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
             <InfiniteWayRunBoard
@@ -901,6 +904,14 @@ watch(() => route.params.runId, async () => {
   to { opacity:0; transform:scale(1.3,1); }
 }
 .phase-map__canvas:focus, [aria-label="Butin du combat"]:focus { outline: none; }
+
+.map-action-error {
+  position:absolute; z-index:14; inset:auto 12px 94px; margin:0 auto;
+  width:fit-content; max-width:min(38rem, calc(100% - 24px));
+  padding:.55rem .85rem; border:1px solid #d68379; border-radius:.4rem;
+  background:#39242df5; color:#ffe8de; font-size:.875rem; overflow-wrap:anywhere;
+  pointer-events:none;
+}
 
 .phase-map__canvas {
   height: 100%;

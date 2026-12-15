@@ -68,7 +68,7 @@ export function useDevTools() {
     }
   }
 
-  async function runAction(action: (token: string) => Promise<unknown>, successMessage: string) {
+  async function runAction<Result>(action: (token: string) => Promise<Result>, successMessage: string | ((result: Result) => string)) {
     if (!hasToken.value) {
       error.value = 'Token devtools absent.';
       return false;
@@ -78,8 +78,8 @@ export function useDevTools() {
     error.value = null;
     message.value = null;
     try {
-      await action(token.value);
-      message.value = successMessage;
+      const result = await action(token.value);
+      message.value = typeof successMessage === 'function' ? successMessage(result) : successMessage;
       return true;
     } catch (caught) {
       error.value = caught instanceof Error ? caught.message : 'Action devtools echouee.';
