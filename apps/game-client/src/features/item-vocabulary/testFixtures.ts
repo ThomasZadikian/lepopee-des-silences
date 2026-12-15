@@ -58,7 +58,6 @@ export const TEST_ITEM_EFFECT_TYPES: ItemEffectTypeCatalog = {
     { code: 'forceweatherorage', displayName: "Invoque l'Orage", glyph: '⚡', color: 'oklch(0.75 0.12 260)' },
     { code: 'forceweatheraccalmie', displayName: "Invoque l'Accalmie", glyph: '❋', color: 'oklch(0.86 0.06 200)' },
     { code: 'rerollweather', displayName: 'Relance la météo', glyph: '↻', color: 'oklch(0.84 0.09 190)' },
-    { code: 'grantteamskillpoints', displayName: "Points de compétence d'équipe", glyph: '✶', color: 'oklch(0.85 0.11 85)' },
     { code: 'granttemporaryskill', displayName: 'Sort temporaire', glyph: '◈', color: 'oklch(0.82 0.10 305)' },
   ],
 };

@@ -53,7 +53,6 @@ function state(status: TacticalCombatRuntimeDto['status'] = 'Active'): TacticalC
     allies: [unit('ally1', 'Player', 'back', 0), unit('ally2', 'Player', 'middle', 1, 0)],
     enemies: [unit('e1', 'Enemy', 'front', 0), unit('e2', 'Enemy', 'back', 1)],
     canFlee: true, usableBattleItems: [potion], usedOnceSkillKeys: [],
-    riskTier: 'Tendu',
   };
 }
 const response = (combat: TacticalCombatRuntimeDto, events: TacticalCombatEventDto[] = []): TacticalCombatResponse =>

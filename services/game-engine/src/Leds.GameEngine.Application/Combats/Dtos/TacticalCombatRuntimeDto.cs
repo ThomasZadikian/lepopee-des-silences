@@ -26,15 +26,6 @@ public sealed record TacticalCombatantRuntimeDto(
 public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
     IReadOnlyList<TacticalTargetPreviewDto>? TargetPreviews = null, string? UnavailableReason = null, string Category = "Physical");
 
-public sealed record AllySupportTargetDto(Guid TargetId, Guid ProtectorId, string ProtectorName);
-
-public sealed record AllySupportDto(
-    string DisplayName,
-    int RemainingUses,
-    IReadOnlyList<AllySupportTargetDto> LegalTargets,
-    string? UnavailableReason,
-    AllySupportTargetDto? ActiveProtection);
-
 public sealed record DelayedRiposteTargetDto(Guid ProtectedId, int TriggerRound);
 
 public sealed record CounterGuardDto(Guid PorteurId, bool Active, bool Available, string? UnavailableReason,
@@ -62,11 +53,8 @@ public sealed record TacticalCombatRuntimeDto(
     IReadOnlyCollection<CombatUsableItemDto> UsableBattleItems,
     IReadOnlyCollection<string> UsedOnceSkillKeys,
     bool CanFlee,
-    string RiskTier,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyDictionary<string, string>? SkillDescriptions = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AllySupportDto? AllySupport = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     CounterGuardDto? CounterGuard = null,
     bool? HallSconcesExtinguished = null,
@@ -94,8 +82,6 @@ public sealed record TacticalCombatRuntimeDto(
             UsableBattleItems: [.. items.Select(item => ProjectItem(combat, activeAlly, item))],
             UsedOnceSkillKeys: [.. combat.UsedOnceSkillKeys],
             CanFlee: combat.CanFlee,
-            RiskTier: combat.RiskTier.ToString(),
-            AllySupport: ProjectAllySupport(combat),
             CounterGuard: ProjectCounterGuard(combat),
             SkillDescriptions: MergeSkillDescriptions(combat),
             HallSconcesExtinguished: combat.HallSconcesExtinguished,
@@ -161,21 +147,6 @@ public sealed record TacticalCombatRuntimeDto(
             MobileRanks: reason is null && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.MobileGuard)
                 && !MinaCombatKit.BlocksRankMovement(porteur)
                 ? Enum.GetValues<SideBattleRank>().Select(SideBattleRanks.WireName).ToArray() : null);
-    }
-
-    private static AllySupportDto? ProjectAllySupport(TacticalCombat combat)
-    {
-        if (!combat.AllySupportGranted) return null;
-        var unavailable = combat.AllySupportUnavailableReason(combat.ActiveCombatantId ?? Guid.Empty);
-        AllySupportTargetDto[] targets = unavailable is not null ? []
-            : [.. combat.Allies.Select(target => (target, protector: combat.AllySupportProtectorFor(target)))
-                .Where(pair => pair.protector is not null)
-                .Select(pair => new AllySupportTargetDto(pair.target.Id.Value, pair.protector!.Id.Value, pair.protector.DisplayName))];
-        var active = combat.Status == CombatStatus.Active && combat.ActiveInterception is { } ward
-            && combat.Allies.FirstOrDefault(ally => ally.Id.Value == ward.ProtectorId) is { } protector
-            ? new AllySupportTargetDto(ward.ProtectedId, ward.ProtectorId, protector.DisplayName) : null;
-        return new AllySupportDto(Events.HallAllySupport.DisplayName, combat.AllySupportUsed ? 0 : 1,
-            targets, unavailable, active);
     }
 
     private static TacticalCombatantRuntimeDto Project(

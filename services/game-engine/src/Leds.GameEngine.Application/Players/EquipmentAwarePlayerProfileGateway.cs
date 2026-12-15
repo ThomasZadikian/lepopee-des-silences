@@ -105,21 +105,6 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
     public Task ClaimNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, Guid? sourceRunId, CancellationToken cancellationToken)
         => _inner.ClaimNpcOfferingAsync(playerId, npcKey, offeringKey, sourceRunId, cancellationToken);
 
-    public async Task<PlayerProfileView> RecruitCompanionAsync(
-        Guid playerId, string companionDefinitionKey, string displayName,
-        int maxVitality, int attackPower, int defense, int startingGuard,
-        int speed, int initiative, int focus, int mana, int charge,
-        IReadOnlyCollection<string> skillKeys,
-        CancellationToken cancellationToken,
-        int magicAttack = 0, int magicDefense = 0)
-        => await EnrichAsync(
-            await _inner.RecruitCompanionAsync(
-                playerId, companionDefinitionKey, displayName, maxVitality, attackPower, defense,
-                startingGuard, speed, initiative, focus, mana, charge, skillKeys,
-                cancellationToken,
-                magicAttack, magicDefense),
-            cancellationToken);
-
     public async Task<PlayerProfileView> AdvanceMainStoryAsync(
         Guid playerId, MainStoryAdvanceView progress, CancellationToken cancellationToken)
         => await EnrichAsync(await _inner.AdvanceMainStoryAsync(playerId, progress, cancellationToken), cancellationToken);

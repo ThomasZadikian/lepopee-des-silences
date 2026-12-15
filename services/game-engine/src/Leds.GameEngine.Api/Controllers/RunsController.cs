@@ -498,19 +498,6 @@ public sealed class RunsController : ControllerBase
             runId, playerId, request.ActorId, request.ProtectedId, request.DestinationRank), cancellationToken));
     }
 
-    [HttpPost("{runId:guid}/tactical-combat/ally")]
-    [Authorize]
-    public async Task<ActionResult<TacticalCombatResponse>> CallAllySupport(
-        Guid runId, [FromBody] CallAllySupportRequest request, CancellationToken cancellationToken)
-    {
-        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(subject, out var playerId))
-            return Unauthorized();
-
-        return Ok(await _sender.Send(new CallAllySupportCommand(
-            runId, playerId, request.ActorId, request.TargetCombatantId), cancellationToken));
-    }
-
     /// <summary>
     /// Utilise un objet de l’inventaire partagé et consomme l’action.
     /// </summary>
@@ -633,6 +620,5 @@ public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid Liqu
 public sealed record ChangeRunEquipmentRequest(Guid? ItemId, string? UpgradeFromKey = null);
 public sealed record ChangeRunTalentsRequest(IReadOnlyCollection<string>? TalentKeys);
 
-public sealed record CallAllySupportRequest(Guid ActorId, Guid TargetCombatantId);
 
 public sealed record ArmCounterGuardRequest([property: JsonRequired] Guid ActorId, Guid? ProtectedId = null, string? DestinationRank = null);

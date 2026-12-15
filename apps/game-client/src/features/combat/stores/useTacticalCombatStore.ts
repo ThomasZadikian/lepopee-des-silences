@@ -81,8 +81,6 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     execute(() => combatApi.useTacticalItem(runId, itemId, targetId, actorId));
   const armCounterGuard = (runId: string, actorId: string, destinationRank?: string) =>
     execute(() => combatApi.armCounterGuard(runId, actorId, ...(destinationRank ? [destinationRank] as const : [])));
-  const callAlly = (runId: string, targetId: string, actorId: string) =>
-    execute(() => combatApi.callAlly(runId, targetId, actorId));
   const endTurn = (runId: string, actorId: string) =>
     execute(() => combatApi.endTacticalTurn(runId, actorId), true);
 
@@ -99,5 +97,5 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
   }
 
   return { combat, sidePlaybackBatch, error, isExecuting,
-    setCombat, clearCombat, flee, moveToRank, useSkill, useItem, armCounterGuard, callAlly, endTurn, playOpening, takeEntrance };
+    setCombat, clearCombat, flee, moveToRank, useSkill, useItem, armCounterGuard, endTurn, playOpening, takeEntrance };
 });

@@ -45,7 +45,10 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException("No compatible enemy definitions were found for encounter composition.");
         }
 
-        if (context.InfiniteWayRoll is { } roll && context.EncounterType is "Combat" or "Elite" or "Rare")
+        if (context.EncounterType is "Elite" or "Rare")
+            context = context with { EncounterType = "Combat" };
+
+        if (context.InfiniteWayRoll is { } roll && context.EncounterType == "Combat")
             return ComposeInfiniteWay(context, roll);
 
         context = context with { AvailableEnemies = context.AvailableEnemies
@@ -55,7 +58,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException($"Invalid risk level: {context.RiskLevel}. Risk level must be between 1 and 5.");
         }
 
-        var knownTypes = new[] { "Combat", "Elite", "Rare", "RoomBoss", "FinalBoss" };
+        var knownTypes = new[] { "Combat", "RoomBoss", "FinalBoss" };
         if (!knownTypes.Contains(context.EncounterType, StringComparer.OrdinalIgnoreCase))
         {
             throw new DomainException($"Unknown encounter type: {context.EncounterType}.");
@@ -70,13 +73,9 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             throw new DomainException("No compatible enemy definitions were found for encounter composition.");
         }
 
-        string? preferredEnemyKey = null;
-
         var selected = context.EncounterType switch
         {
             "Combat" => SelectCombatEnemies(eligible, budget, context),
-            "Elite" => SelectEliteEnemies(eligible, budget, context, out preferredEnemyKey),
-            "Rare" => SelectRareEnemies(eligible, out preferredEnemyKey),
             "RoomBoss" => SelectRoomBossEnemies(eligible),
             "FinalBoss" => SelectRoomBossEnemies(eligible),
             _ => SelectCombatEnemies(eligible, budget, context),
@@ -91,8 +90,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         return new EncounterCompositionResult(
             DifficultyBudget: budget,
             EnemyCount: selected.Count,
-            SelectedEnemies: selected,
-            PreferredEnemyKey: preferredEnemyKey);
+            SelectedEnemies: selected);
     }
 
     private static EncounterCompositionResult ComposeInfiniteWay(
@@ -110,7 +108,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         if (context.IsHallButlerEncounter && residents.FirstOrDefault(e => e.Key == TacticalCombat.ButlerKey
                 && e.Tags.Contains("hall-campaign", StringComparer.OrdinalIgnoreCase)) is { } butler
             && residents.FirstOrDefault(e => e.Key == TacticalCombat.PlateauDefinition) is { } server)
-            return new EncounterCompositionResult(0, 3, [butler, server, server], null);
+            return new EncounterCompositionResult(0, 3, [butler, server, server]);
 
         residents = residents.Where(e => e.Key != TacticalCombat.ButlerKey).ToArray();
         // A rebuilt Hall must not randomly reintroduce obsolete enemies from a
@@ -177,7 +175,7 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
                 selected = [unique, ..Enumerable.Range(0, count - 1).Select(i => escortOrder[i % escortOrder.Length])];
             }
         }
-        return new EncounterCompositionResult(0, selected.Length, selected, null);
+        return new EncounterCompositionResult(0, selected.Length, selected);
     }
 
     private static bool IsPublishedHallResident(CatalogEnemyDefinition enemy) => enemy.Key switch
@@ -191,13 +189,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
     private static int CalculateBudget(EncounterCompositionContext context)
     {
         var budget = BaseBudgetByRiskLevel.GetValueOrDefault(context.RiskLevel, 4);
-
-        budget += context.EncounterType switch
-        {
-            "Elite" => 2,
-            "Rare" => 1,
-            _ => 0,
-        };
 
         // Depth/RoomIndex is no longer a difficulty axis — risk tier alone drives budget now.
 
@@ -312,75 +303,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         // Fatal : le plafond plein (7). C'est le seul palier qui peut submerger une équipe de
         // quatre en nombre — la contrepartie du pari que représente « provoquer le destin ».
         return MaxEnemiesPerEncounter;
-    }
-
-    // Elite = one strong "preferred" enemy (gets a stat bonus applied later, see
-    // EnemyStatScaler/CombatEncounterDraftGenerator) optionally escorted by a STRICTLY
-    // weaker enemy. Unlike the old logic, the escort is never allowed to be an equal or
-    // stronger pick — if no strictly-weaker candidate fits the budget, the Elite fields alone.
-    private static IReadOnlyCollection<CatalogEnemyDefinition> SelectEliteEnemies(
-        List<CatalogEnemyDefinition> eligible, int budget, EncounterCompositionContext context,
-        out string? preferredEnemyKey)
-    {
-        var preferred = eligible
-            .FirstOrDefault(e => e.Tags.Contains("elite", StringComparer.OrdinalIgnoreCase)
-                              || string.Equals(e.Archetype, "Elite", StringComparison.OrdinalIgnoreCase));
-
-        preferred ??= eligible
-            .OrderByDescending(e => e.BaseDifficulty)
-            .ThenBy(e => e.Key, StringComparer.Ordinal)
-            .First();
-
-        preferredEnemyKey = preferred.Key;
-
-        var remaining = budget - GetEncounterCost(preferred);
-
-        // L'escorte suit le palier de risque, comme une rencontre ordinaire : l'Elite occupe une
-        // place, le reste de l'effectif autorisé peut l'accompagner. Elle restait auparavant
-        // bornée à un seul accompagnateur, ce qui rendait un nœud Elite systématiquement moins
-        // fourni qu'un combat normal de même palier — d'autant plus depuis que le plafond est
-        // monté à MaxEnemiesPerEncounter.
-        var maxEscorts = Math.Max(0, GetMaxEnemiesForEarlyRun(context) - 1);
-
-        var squad = new List<CatalogEnemyDefinition> { preferred };
-
-        // Strictement plus faible que l'Elite : l'escorte ne doit jamais lui voler la vedette,
-        // ni transformer le nœud en combat à deux menaces équivalentes.
-        var candidates = eligible
-            .Where(e => e.Key != preferred.Key && e.BaseDifficulty < preferred.BaseDifficulty)
-            .OrderByDescending(e => e.BaseDifficulty)
-            .ThenBy(e => e.Key, StringComparer.Ordinal);
-
-        foreach (var candidate in candidates)
-        {
-            if (squad.Count - 1 >= maxEscorts)
-                break;
-
-            var candidateCost = GetEncounterCost(candidate);
-            if (candidateCost > remaining)
-                continue;
-
-            squad.Add(candidate);
-            remaining -= candidateCost;
-        }
-
-        return squad;
-    }
-
-    // Rare = always exactly one enemy, keyed off the Catalog-owned Rarity field.
-    private static IReadOnlyCollection<CatalogEnemyDefinition> SelectRareEnemies(
-        List<CatalogEnemyDefinition> eligible, out string? preferredEnemyKey)
-    {
-        var preferred = eligible
-            .FirstOrDefault(e => string.Equals(e.Rarity, "Rare", StringComparison.OrdinalIgnoreCase));
-
-        if (preferred is null)
-            throw new DomainException(
-                "Catalog returned no eligible enemy explicitly authored with Rare rarity.");
-
-        preferredEnemyKey = preferred.Key;
-
-        return [preferred];
     }
 
     private static IReadOnlyCollection<CatalogEnemyDefinition> SelectRoomBossEnemies(

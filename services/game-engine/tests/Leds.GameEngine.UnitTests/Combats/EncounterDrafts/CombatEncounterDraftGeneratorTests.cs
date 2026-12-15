@@ -452,8 +452,10 @@ public sealed class CombatEncounterDraftGeneratorTests
         draft.Enemies.Should().Contain(e => e.EnemyKey == ResistanceInterieure.Key);
     }
 
-    [Fact]
-    public async Task GenerateAsync_ShouldApplyEliteStatBonus_OnlyToThePreferredEnemy()
+    [Theory]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public async Task GenerateAsync_ShouldNotApplyLegacyEncounterStatBonus(string historicalLabel)
     {
         var preferredEnemy = ResistanceInterieure with { AttackPower = 10, Defense = 10 };
         var escortEnemy = FragmentDoute with { AttackPower = 10, Defense = 10 };
@@ -465,10 +467,9 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new EncounterCompositionResult(
                 DifficultyBudget: 5,
                 EnemyCount: 2,
-                SelectedEnemies: new[] { preferredEnemy, escortEnemy },
-                PreferredEnemyKey: preferredEnemy.Key));
+                SelectedEnemies: new[] { preferredEnemy, escortEnemy }));
 
-        var context = DefaultContext with { EncounterType = "Elite" };
+        var context = DefaultContext with { EncounterType = historicalLabel };
         var generator = CreateGenerator(gateway, policy);
 
         var draft = await generator.GenerateAsync(context);
@@ -476,12 +477,9 @@ public sealed class CombatEncounterDraftGeneratorTests
         var preferred = draft.Enemies.Single(e => e.EnemyKey == preferredEnemy.Key);
         var escort = draft.Enemies.Single(e => e.EnemyKey == escortEnemy.Key);
 
-        // The preferred pick receives both the two-enemy group scaling (0.92) and the
-        // Elite bonus (1.5): ceil(10 * 0.92 * 1.5) = 14.
-        preferred.AttackPower.Should().Be(14);
-        preferred.Defense.Should().Be(14);
-
-        // The escort receives group scaling, but no Elite bonus.
+        draft.EncounterType.Should().Be("Combat");
+        preferred.AttackPower.Should().Be(10);
+        preferred.Defense.Should().Be(10);
         escort.AttackPower.Should().Be(10);
         escort.Defense.Should().Be(10);
     }

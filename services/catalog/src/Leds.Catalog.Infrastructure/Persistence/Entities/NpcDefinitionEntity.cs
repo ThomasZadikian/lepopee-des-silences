@@ -21,7 +21,6 @@ public sealed class NpcDefinitionEntity
     public string EmotionalAffinity { get; set; } = string.Empty;
     public bool IsRecurring { get; set; }
     public string? PersonaJson { get; set; }
-    public string WoundsJson { get; set; } = "[]";
     public string? DialogueGraphJson { get; set; }
     public string EncounterKeysJson { get; set; } = "[]";
 

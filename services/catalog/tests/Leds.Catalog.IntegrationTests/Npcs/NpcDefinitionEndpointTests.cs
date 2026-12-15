@@ -61,7 +61,6 @@ public sealed class NpcDefinitionEndpointTests
         int? MinDepth, int? MaxDepth,
         string EmotionalAffinity, bool IsRecurring,
         object? Persona, object? DialogueGraph,
-        IReadOnlyCollection<object> Wounds,
         IReadOnlyCollection<string> EncounterKeys,
         IReadOnlyCollection<string> BoundRoomKeys,
         IReadOnlyCollection<object> Offerings);

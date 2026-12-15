@@ -404,6 +404,73 @@ public sealed class DevToolsEndpointTests
         payload.Run.MarkovMatrixVersion.Should().Be(run.Run.MarkovMatrixVersion);
     }
 
+    [Fact]
+    public async Task HallRestRecoversOnceAndStillLeadsThroughTheNormalExit()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
+        var started = await StartRunAsync(client);
+        var path = $"/api/v2/runs/{started.Run.Id}";
+
+        Guid restId;
+        int expectedHp;
+        int expectedMana;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            var room = run.CurrentRoom;
+            var rest = room.Nodes.Single(node => node.EventType == NodeEventType.Rest);
+            restId = rest.Id.Value;
+            var ancestors = new HashSet<NodeId>();
+            void WalkBack(NodeId id)
+            {
+                if (!ancestors.Add(id)) return;
+                foreach (var parent in room.GetNode(id).ParentNodeIds) WalkBack(parent);
+            }
+            WalkBack(rest.Id);
+            // Set up the state after four battles, following only legal nodes from the real graph.
+            while (!room.AvailableNodes.Any(node => node.Id == rest.Id))
+            {
+                run.SelectNode(room.AvailableNodes.First(node => ancestors.Contains(node.Id)).Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            run.ApplyVitalityLoss(run.MaxHp / 2);
+            run.PlayerState.SpendMana(run.PlayerState.Mana / 2);
+            expectedHp = run.CurrentHp + (int)Math.Round(run.MaxHp * 0.25);
+            expectedMana = Math.Min(run.PlayerState.MaxMana, run.PlayerState.Mana + (int)Math.Round(run.PlayerState.MaxMana * 0.25));
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+
+        using var enter = await client.PostAsync($"{path}/nodes/{restId}/enter", null);
+        enter.StatusCode.Should().Be(HttpStatusCode.OK, because: await enter.Content.ReadAsStringAsync());
+        using var resolution = await client.PostAsync($"{path}/current-event/resolve", null);
+        resolution.StatusCode.Should().Be(HttpStatusCode.OK, because: await resolution.Content.ReadAsStringAsync());
+        var outcome = (await resolution.Content.ReadFromJsonAsync<Leds.GameEngine.Application.Runs.ResolveCurrentEvent.ResolveCurrentEventResponse>())!;
+        outcome.Outcome.ResolutionKind.Should().Be("RestResolved");
+        outcome.Run.CurrentRoom.State.Should().Be("NodeResolved");
+        outcome.Run.PendingRewardOfferId.Should().BeNull();
+        using var duplicate = await client.PostAsync($"{path}/current-event/resolve", null);
+        duplicate.IsSuccessStatusCode.Should().BeFalse();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            run.CurrentHp.Should().Be(expectedHp);
+            run.PlayerState.Mana.Should().Be(expectedMana);
+        }
+        using var progress = await client.PostAsync($"{path}/progress", null);
+        progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
+        var reloaded = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        var exitNode = reloaded.CurrentRoom.AvailableNodes.Should().ContainSingle().Which;
+        exitNode.Type.Should().Be("Exit");
+        using var exit = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
+        exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
+        var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
+        next.CurrentRoomNumber.Should().Be(2);
+        next.EnemyRoomStatBonusPercent.Should().Be(2);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -452,22 +519,14 @@ public sealed class DevToolsEndpointTests
         reloaded.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
     }
 
-    [Theory]
-    [InlineData("Calme", 1)]
-    [InlineData("Tendu", 2)]
-    [InlineData("Dangereux", 3)]
-    [InlineData("Perilleux", 4)]
-    [InlineData("Fatal", 5)]
-    public async Task StartCombatScenario_ShouldLaunchARealTacticalCombatAtRequestedRisk(
-        string riskTier,
-        int expectedRiskLevel)
+    [Fact]
+    public async Task StartCombatScenario_ShouldLaunchARealUnratedTacticalCombat()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
+        var run = await StartRunAsync(client);
 
-        var response = await client.PostAsJsonAsync(
-            $"/api/dev/v2/runs/{run.Run.Id}/combat-scenarios/start",
-            new { RiskTier = riskTier });
+        var response = await client.PostAsync(
+            $"/api/dev/v2/runs/{run.Run.Id}/combat-scenarios/start", null);
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
@@ -475,7 +534,8 @@ public sealed class DevToolsEndpointTests
 
         payload.Should().NotBeNull();
         payload!.Run.ActiveCombatId.Should().NotBeNull();
-        payload.EncounterDraft.RiskLevel.Should().Be(expectedRiskLevel);
+        payload.EncounterDraft.RiskLevel.Should().Be(0);
+        payload.EncounterDraft.DifficultyMultiplier.Should().Be(1);
         payload.Combat.Id.Should().Be(payload.Run.ActiveCombatId!.Value.ToString());
         payload.Combat.Enemies.Should().NotBeEmpty();
     }
@@ -484,13 +544,13 @@ public sealed class DevToolsEndpointTests
     public async Task StartCombatScenario_ShouldRejectASecondCombatWhileOneIsActive()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
+        var run = await StartRunAsync(client);
         var endpoint = $"/api/dev/v2/runs/{run.Run.Id}/combat-scenarios/start";
 
-        var first = await client.PostAsJsonAsync(endpoint, new { RiskTier = "Tendu" });
+        var first = await client.PostAsync(endpoint, null);
         first.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var second = await client.PostAsJsonAsync(endpoint, new { RiskTier = "Fatal" });
+        var second = await client.PostAsync(endpoint, null);
 
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

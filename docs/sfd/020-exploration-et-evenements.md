@@ -1,13 +1,13 @@
 # SFD-020 · Exploration Infinite Way et Hall
 
-> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+> La boucle du Hall est ouverte avec le lanceur local. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md) pour le périmètre et les autres configurations.
 
 **Périmètre :** graphe et interactions de la traversée normale. Le Hall est la référence visuelle ; les autres salles n’ont pas nécessairement sa topologie ni sa richesse de décor.
 
 ## Choisir un chemin
 
 - Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
-- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** nœuds de combat, puis la porte **Retour au Hall**. Le Comptoir est une **carriole cliquable à gauche de l’Entrée**, à côté du parcours et sans lien avec ses nœuds. On peut l’ignorer ou ouvrir, discuter et refermer sans avancer. Elle n’est plus accessible dès le premier choix et il n’y a pas de marchand à la sortie. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe. Objet, Repos, Souvenir et Présence ne sont pas réactivés par le Comptoir. Pour une traversée déjà entamée, le changement de carte s’applique à la prochaine pièce générée.
+- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** choix, puis la porte **Retour au Hall**. Dans la dernière rangée, un nœud **Repos** remplace un combat ; depuis chacun de ses deux parents, un combat reste possible. Le Comptoir est une **carriole cliquable à gauche de l’Entrée**, à côté du parcours et sans lien avec ses nœuds. On peut l’ignorer ou ouvrir, discuter et refermer sans avancer. Elle n’est plus accessible dès le premier choix et il n’y a pas de marchand à la sortie. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe. Le Comptoir ne réactive pas les événements Objet, Souvenir, Présence ou Malédiction. Pour une traversée déjà entamée, le changement de carte s’applique à la prochaine pièce générée.
 - Le graphe du Hall est matérialisé par des **Médaillons vivants** disposés sur son sol. Chaque combat accessible montre l’adversaire le plus rare annoncé par le moteur ; sans aperçu, seul le sceau neutre apparaît. Le survol ou le focus nomme la rencontre sous la scène, éclaire l’approche et montre les deux suites directes par des sceaux, sans les déverrouiller. En WebGL, figurines et tracés sont des éléments de la pièce et le décor les masque normalement. Le rendu SVG conserve les mêmes positions et les mêmes choix. L’Île des développeurs garde sa présentation propre.
 - Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat. Dans le Hall WebGL, le décor est recalculé à la définition de la profondeur atteinte, avec un budget de pixels borné ; la caméra et les zones cliquables conservent le même point de fuite. Pas de recalcul haute définition à chaque image du mouvement. Un lissage de contours (FXAA) s’applique à l’image mise en cache du décor, avant les flammes animées et l’agrandissement à l’écran. Il n’est recalculé que lorsque le décor est redessiné et ne filtre pas l’interface.
 - La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
@@ -20,11 +20,11 @@ Une sortie confirmée qui crée une nouvelle instance de salle (même un retour 
 
 | Événement | Résolution dans le jeu |
 | --- | --- |
-| Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Le Majordome ne se trouve pas dans la boucle de test actuelle. Une silhouette d’aperçu n’est pas systématiquement une garantie d’identité pour les autres rencontres. |
+| Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Ce type de nœud n’est pas généré dans le Hall actuel. Le Majordome rencontré en combat est une définition distincte. |
 | Objet | Génère une offre à résoudre ; la sélection et la contrainte de place sont traitées par le moteur, pas par l’icône du nœud. |
 | Marchand (Île d’essai, ancien graphe) | Ouvre le Comptoir au-dessus du graphe. En campagne, le Comptoir des nouvelles pièces est une interaction d’entrée hors graphe. |
 | Souvenir | Affiche l’écho narratif résolu ; ne pas le confondre avec une quête scénarisée qui en ouvrirait une autre. |
-| Repos | Résultat narratif « Respiration du Palais ». Le résolveur et la branche actuelle de résolution n’appliquent pas de récupération de ressources démontrée pour ce nœud, malgré le texte de l’écran. |
+| Repos | Rend **25 % des PV et du mana maximum** à chaque membre encore debout, sans dépasser ses maxima ni ranimer les K.O. Le soin est enregistré lors de la résolution du nœud : le rechargement rouvre la scène sans rendre de ressources une seconde fois. Aucun combat, butin ou achat. Dans le Hall, les quatre héros conversent autour d’un petit feu ; le bouton de reprise est disponible immédiatement et la scène reste fixe si les animations sont coupées. |
 | Malédiction / Loi | Choix réel pour les événements prévus par leur résolveur ; distinguer la loi du Palais active ou révélée à l’entrée du Hall d’un embranchement toujours présent dans la topologie. |
 | Combat, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
 | Sortie | Confirme la transition vers la salle de destination ; aucune récompense n’est déduite d’un portail en tant que tel. |
@@ -51,8 +51,9 @@ La terrasse de l’Île est hors canon. Depuis le Hall d’une traversée normal
 ## Vérification fonctionnelle
 
 1. Dans une campagne locale, compter six départs de type Combat. Ouvrir puis fermer la carriole : les mêmes six nœuds restent disponibles. Emprunter un chemin et vérifier que le Comptoir disparaît jusqu’à l’entrée suivante.
-2. Vérifier la lisibilité et la persistance des appliques dans la même instance, puis sa remise à l’état initial au passage de la porte.
-3. Dans l’Île, lancer les deux adversaires de la [SFD-100](100-adversaires-atelier-du-hall.md), contrôler les branches, le rang annoncé par le Sceau et l’action Attaque même sans sort choisi.
+2. Sur un chemin relié au Repos, vérifier le choix entre Repos et combat, la récupération du groupe hors K.O., puis la sortie, avec et sans rechargement.
+3. Vérifier la lisibilité et la persistance des appliques dans la même instance, puis sa remise à l’état initial au passage de la porte.
+4. Dans l’Île, lancer les deux adversaires de la [SFD-100](100-adversaires-atelier-du-hall.md), contrôler les branches, le rang annoncé par le Sceau et l’action Attaque même sans sort choisi.
 
 ## Sources de vérité
 

@@ -1,7 +1,7 @@
 namespace Leds.Catalog.Domain.Npcs;
 
 // The authored combat kit a recruited companion fights with — only meaningful on an
-// NpcOffering whose Kind is Companion. Mirrors the stat/skill shape RecruitCompanionAsync
+// NpcOffering whose Kind is Companion. Defines the Hall starter roster statistics
 // already accepts on the game-engine side, so this flows straight through unchanged.
 public sealed record CompanionKitSpec(
     int MaxVitality,

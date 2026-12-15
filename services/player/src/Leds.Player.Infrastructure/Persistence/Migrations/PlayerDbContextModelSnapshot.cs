@@ -226,12 +226,6 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                         .HasColumnName("skill_keys_json")
                         .HasComment("Legacy compatibility column. Use player_character_skills for data-model-0.1.");
 
-                    b.Property<int>("StatPointsInvested")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("stat_points_invested");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -428,52 +422,6 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                     b.ToTable("player_character_stat_blocks", (string)null);
                 });
 
-            modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerNpcReputationScoreEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("CurrentDialogueNodeKey")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("current_dialogue_node_key");
-
-                    b.Property<string>("NpcKey")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("npc_key");
-
-                    b.Property<Guid>("PlayerProfileId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("player_profile_id");
-
-                    b.Property<int>("Score")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("score");
-
-                    b.Property<int>("TimesMet")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("times_met");
-
-                    b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at_utc");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PlayerProfileId", "NpcKey")
-                        .IsUnique();
-
-                    b.ToTable("player_npc_reputation_scores", (string)null);
-                });
-
             modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerPermanentItemEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -666,18 +614,6 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("total_runs_started");
-
-                    b.Property<int>("TotalStatPointsEarned")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("total_stat_points_earned");
-
-                    b.Property<int>("UnspentStatPoints")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("unspent_stat_points");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -971,17 +907,6 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
                     b.Navigation("PlayerCharacter");
                 });
 
-            modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerNpcReputationScoreEntity", b =>
-                {
-                    b.HasOne("Leds.Player.Infrastructure.Persistence.Entities.PlayerProfileEntity", "PlayerProfile")
-                        .WithMany("NpcReputationScores")
-                        .HasForeignKey("PlayerProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("PlayerProfile");
-                });
-
             modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerPermanentItemEntity", b =>
                 {
                     b.HasOne("Leds.Player.Infrastructure.Persistence.Entities.PlayerProfileEntity", "PlayerProfile")
@@ -1045,8 +970,6 @@ namespace Leds.Player.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Leds.Player.Infrastructure.Persistence.Entities.PlayerProfileEntity", b =>
                 {
                     b.Navigation("Characters");
-
-                    b.Navigation("NpcReputationScores");
 
                     b.Navigation("PermanentItems");
 

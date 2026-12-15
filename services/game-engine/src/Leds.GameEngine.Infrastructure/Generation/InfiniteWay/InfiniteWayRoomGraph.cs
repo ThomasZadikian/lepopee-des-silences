@@ -47,18 +47,15 @@ public static class InfiniteWayRoomGraph
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
 
-        MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
+        MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents, bool hallRest = false)
         {
             // The normal-run entrance counter is an interaction, not a graph node.
-            eventType = isHall || (!training && eventType == NodeEventType.Merchant)
+            eventType = (isHall && !hallRest) || (!training && eventType == NodeEventType.Merchant)
                 ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
-            var risk = !training && MapNode.IsCombatFlavored(eventType) ? 0
-                : eventType == NodeEventType.RoomBoss ? 85
-                : eventType == NodeEventType.Combat && depth == 0 ? 14
+            var risk = MapNode.IsCombatFlavored(eventType) ? 0
                 : stream.Next(profile.RiskMin, profile.RiskMax);
             return MapNode.Create(eventType, risk, NodeGenerationHeuristics.PickRewardProfile(eventType, profile, stream),
-                row, x, parents, isBoss: eventType == NodeEventType.RoomBoss,
-                combatRiskTier: training ? NodeGenerationHeuristics.DeriveCombatRiskTier(eventType, risk) : null);
+                row, x, parents, isBoss: eventType == NodeEventType.RoomBoss);
         }
 
         NodeEventType Pick(NodeEventType fallback) =>
@@ -127,7 +124,7 @@ public static class InfiniteWayRoomGraph
             var landing = new List<MapNode>
             {
                 Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id]),
-                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id]),
+                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id], hallRest: true),
                 Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
                 Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
             };

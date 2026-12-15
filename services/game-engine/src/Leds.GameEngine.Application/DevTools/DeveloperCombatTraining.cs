@@ -124,7 +124,7 @@ public static class DeveloperCombatTraining
             throw new ArgumentException("Only a playable Porteur can enter the combat training.", nameof(selected));
 
         var node = MapNode.Create(NodeEventType.Combat, riskLevel: 20, rewardProfile: "training.no-loot",
-            row: 0, lane: 0, parentNodeIds: [], combatRiskTier: RiskTier.Tendu);
+            row: 0, lane: 0, parentNodeIds: []);
         var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
         room.AttachCatalogBinding(new CatalogRoomBinding("room.developer-island.training", "Île · Atelier de combat",
             "Affrontement d’essai, sans équipement ni récompense.", null, null, null, null, false));
@@ -209,7 +209,7 @@ public static class DeveloperCombatTraining
         if (rearAlly is not null)
             allies.Add((CreateAlly(rearAlly, basicSkills, "Support"), new SideBattlePosition(SideBattleRank.Back, 2)));
         var combat = TacticalCombat.Create(CombatId.New(), run.Id, room.Id, node.Id,
-            allies, enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Tendu,
+            allies, enemies, now.UtcDateTime, canFlee: false, riskTier: RiskTier.Unrated,
             emotionalAffinityMatrix: TrainingAffinities, counterGuardTalents: talents, talentTechniquesOnly: true);
         if (bossScenario) combat.InitializeTrainingBossAura();
         run.StartTacticalCombat(combat);

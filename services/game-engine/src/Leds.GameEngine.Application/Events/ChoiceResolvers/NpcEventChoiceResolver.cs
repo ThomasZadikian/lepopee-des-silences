@@ -68,7 +68,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
             return Fade(choiceId);
         }
 
-        var choice = HallAllySupport.Choices(run, npc, node).FirstOrDefault(c =>
+        var choice = HallAllySupport.IsRequestChoice(choiceId) ? null : node.Choices.FirstOrDefault(c =>
             string.Equals(c.Key, choiceId, StringComparison.OrdinalIgnoreCase));
 
         if (choice is null)
@@ -181,7 +181,9 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
         var offering = npc.Offerings?.FirstOrDefault(o =>
             string.Equals(o.Key, consequence.OfferingKey, StringComparison.OrdinalIgnoreCase));
 
-        if (offering is null || !RequirementsMet(offering.UnlockConditions, relationship, run))
+        if (offering is null
+            || string.Equals(offering.Kind, "Companion", StringComparison.OrdinalIgnoreCase)
+            || !RequirementsMet(offering.UnlockConditions, relationship, run))
         {
             return new NarrativeFragmentDto(npc.DisplayName, "Rien ne se produit.");
         }
@@ -237,32 +239,6 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
 
                 await _playerProfileGateway.AwardCurrencyAsync(run.PlayerId, currencyAmount, cancellationToken);
                 return $"+{currencyAmount} Éclats du Palais.";
-
-            case "Companion":
-                if (string.IsNullOrWhiteSpace(offering.TargetKey))
-                {
-                    return "Rien ne se produit.";
-                }
-
-                var kit = offering.CompanionKit
-                    ?? throw new DomainException(
-                        $"Companion offering '{offering.Key}' has no Catalog kit.");
-                await _playerProfileGateway.RecruitCompanionAsync(
-                    run.PlayerId, offering.TargetKey, npc.DisplayName,
-                    maxVitality: kit.MaxVitality,
-                    attackPower: kit.AttackPower,
-                    defense: kit.Defense,
-                    startingGuard: kit.StartingGuard,
-                    speed: kit.Speed,
-                    initiative: kit.Initiative,
-                    focus: kit.Focus,
-                    mana: kit.Mana,
-                    charge: kit.Charge,
-                    skillKeys: kit.SkillKeys,
-                    cancellationToken,
-                    magicAttack: kit.MagicAttack,
-                    magicDefense: kit.MagicDefense);
-                return $"{npc.DisplayName} se joint à vous, désormais — pour de bon.";
 
             case "Item":
                 if (string.IsNullOrWhiteSpace(offering.TargetKey))

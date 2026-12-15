@@ -231,20 +231,6 @@ export type TacticalCombatantRuntimeDto = {
   skillCooldowns: Record<string, number>;
 };
 
-export type AllySupportTargetDto = {
-  targetId: string;
-  protectorId: string;
-  protectorName: string;
-};
-
-export type AllySupportDto = {
-  displayName: string;
-  remainingUses: number;
-  legalTargets: AllySupportTargetDto[];
-  unavailableReason?: string | null;
-  activeProtection?: AllySupportTargetDto | null;
-};
-
 export type CounterGuardDto = {
   firmGuard?: boolean;
   mobileRanks?: string[] | null;
@@ -297,7 +283,6 @@ export type TacticalCombatRuntimeDto = {
   allies: TacticalCombatantRuntimeDto[];
   enemies: TacticalCombatantRuntimeDto[];
   usableBattleItems: CombatUsableItemDto[];
-  allySupport?: AllySupportDto | null;
   counterGuard?: CounterGuardDto | null;
   hallSconcesExtinguished?: boolean | null;
   sentinelSeals?: Array<{ casterId: string; ranks: Array<'front' | 'middle' | 'back'>; safeRank?: 'front' | 'middle' | 'back' | null }>;
@@ -307,7 +292,6 @@ export type TacticalCombatRuntimeDto = {
   /** Une retraite est possible dans cette rencontre (le rang d’arrière reste requis). */
   canFlee: boolean;
   /** Palier figé à l'ouverture ; il ne baisse pas avec les morts. */
-  riskTier: 'Unrated' | 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
 };
 
 /** Ce qu'un combattant a encaissé, à l'endroit où il l'a encaissé. */

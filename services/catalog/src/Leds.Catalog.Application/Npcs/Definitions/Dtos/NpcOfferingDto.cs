@@ -17,7 +17,7 @@ public sealed record NpcOfferingDto(
         offering.TargetKey,
         offering.Amount,
         offering.IsMajor,
-        offering.UnlockConditions.Select(DialogueRequirementDto.FromDomain).ToArray(),
+        DialogueRequirementDto.FromDomainList(offering.UnlockConditions),
         offering.CompanionKit is null ? null : CompanionKitSpecDto.FromDomain(offering.CompanionKit));
 }
 

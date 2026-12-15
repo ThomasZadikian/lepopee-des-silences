@@ -18,7 +18,7 @@ const state: TacticalCombatRuntimeDto = {
       incomingAffinities: [], statusEffects: [effect, { ...effect, kind: 'StatModifier', key: 'attack-up' }],
     },
   }],
-  riskTier: 'Calme', usableBattleItems: [], usedOnceSkillKeys: [], canFlee: false,
+  usableBattleItems: [], usedOnceSkillKeys: [], canFlee: false,
 };
 const tick: TacticalCombatEventDto = {
   kind: 'Tick', actorId: 'target', actorName: 'Sentinelle', skillKey: null, skillName: null, impacts: [{

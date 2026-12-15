@@ -490,6 +490,22 @@ export const useRunStore = defineStore('run', () => {
       currentRun.value = run;
       resetNpcDialogue();
 
+      const room = run.currentRoom;
+      // The recovery was saved with the node. Refresh the scene, not the action.
+      const rest = room?.state === 'NodeResolved' && room.nodes?.find(node =>
+        node.row === room.currentNodeDepth && node.state === 'Resolved' && node.type === 'Rest');
+      lastOutcome.value = rest ? {
+        nodeId: rest.id,
+        eventTypes: ['Rest'],
+        primaryEventType: 'Rest',
+        resolutionKind: 'RestResolved',
+        riskLevel: rest.riskLevel,
+        rewardProfile: rest.rewardProfile,
+        title: 'Une halte au coin du feu',
+        description: 'La récupération est déjà enregistrée. Tu peux reprendre la traversée.',
+        requiresPlayerChoice: false,
+      } : null;
+
       const tactical = useTacticalCombatStore();
       if (run.activeCombatId) {
         tactical.setCombat(await combatApi.getCurrentTacticalCombat(run.id));

@@ -45,7 +45,7 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
   plus au tirage lorsque le bestiaire reconstruit est présent. Rareté et talents
   suivent les règles de la campagne, pas les réglages de l’atelier. Les nœuds
   n’ont plus de classe de danger ni de bonus liés à cette classe.
-- Cinq combats, puis **Retour au Hall** : une nouvelle instance donne +2 % des
+- Quatre combats, puis un dernier choix (combat ou Repos sur les chemins concernés), puis **Retour au Hall** : une nouvelle instance donne +2 % des
   caractéristiques de base aux nouveaux ennemis, sans cumul supplémentaire
   lors d’une reprise. **Attaque** fonctionne sans équipement ni sort attribué.
   Aucun PNJ rencontré sur le graphe. Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est équipé en commun à l’ouverture d’une nouvelle traversée normale ; ses paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.

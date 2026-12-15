@@ -39,6 +39,7 @@ public sealed class EventContentResolver : IEventContentResolver
                 $"Node event type '{context.EventType}' is not resolved through the standard node event content pipeline."));
         }
 
+        context = context with { EventType = CampaignCombatEvent.Normalize(context.EventType) };
         var matchingStrategies = _strategies
             .Where(strategy => strategy.SupportedEventTypes.Contains(context.EventType))
             .ToArray();

@@ -9,8 +9,6 @@ public sealed class PlayerProfileEntity
     public int TotalRunsCompleted { get; set; }
     public int TotalRunsFailed { get; set; }
     public int TotalRunsAbandoned { get; set; }
-    public int UnspentStatPoints { get; set; }
-    public int TotalStatPointsEarned { get; set; }
     public int PalaceShardCount { get; set; }
     // Preserved historical balance for the retired currency. No longer read or updated by gameplay.
     public int HimLitShardCount { get; set; }
@@ -29,5 +27,4 @@ public sealed class PlayerProfileEntity
     public List<PlayerPermanentUnlockEntity> PermanentUnlocks { get; set; } = [];
     public List<PlayerPermanentItemEntity> PermanentItems { get; set; } = [];
     public List<PlayerRunStatisticEntity> RunStatistics { get; set; } = [];
-    public List<PlayerNpcReputationScoreEntity> NpcReputationScores { get; set; } = [];
 }

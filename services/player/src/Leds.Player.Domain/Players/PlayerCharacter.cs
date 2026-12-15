@@ -40,7 +40,6 @@ public sealed class PlayerCharacter
         StatBlock = snapshot.StatBlock;
         _skills = snapshot.Skills.ToList();
         _items = snapshot.Items?.ToList() ?? [];
-        StatPointsInvested = snapshot.StatPointsInvested;
         ArchetypeKey = snapshot.ArchetypeKey;
         ArchivedAtUtc = snapshot.ArchivedAtUtc;
     }
@@ -57,7 +56,6 @@ public sealed class PlayerCharacter
 
     /// <summary>Historical value retained only to rehydrate pre-baseline saves. No current
     /// domain operation can increase it.</summary>
-    public int StatPointsInvested { get; private set; }
     public int MaxVitality => StatBlock.MaxVitality;
     public int BaseMana => StatBlock.Mana;
     public int BaseCharge => StatBlock.Charge;
@@ -435,7 +433,6 @@ public sealed record PlayerCharacterSnapshot
     public required PlayerCharacterStatBlock StatBlock { get; init; }
     public required IReadOnlyCollection<PlayerCharacterSkill> Skills { get; init; }
     public IReadOnlyCollection<PlayerCharacterItem>? Items { get; init; }
-    public int StatPointsInvested { get; init; }
     public string? ArchetypeKey { get; init; }
     public DateTimeOffset? ArchivedAtUtc { get; init; }
 }

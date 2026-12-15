@@ -1,6 +1,5 @@
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.Combats;
-using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 
@@ -47,7 +46,6 @@ public sealed record RunDto(
     PlayerRuntimeStateDto? PlayerState,
     IReadOnlyCollection<RunModifierDto>? ActiveModifiers = null,
     RunPartySnapshotDto? Party = null,
-    IReadOnlyCollection<PalacePublicIndicatorDto>? PalaceIndicators = null,
     bool JournalEnabled = false,
     IReadOnlyCollection<RunJournalEntryDto>? JournalEntries = null,
     bool LawDenialEnabled = false,
@@ -65,10 +63,7 @@ public sealed record RunDto(
     int EnemyRoomStatBonusPercent = 0,
     Guid? DeveloperSourceRunId = null)
 {
-    public static RunDto FromDomain(
-        Run run,
-        IReadOnlyCollection<PalaceIndicator>? palaceIndicators = null,
-        IReadOnlyCollection<PalacePublicIndicatorDto>? projectedPalaceIndicators = null)
+    public static RunDto FromDomain(Run run)
     {
         var weather = RoomWeather.ModifierFor(run.CurrentRoomId.Value, run.RunModifiers);
         var activeModifiers = run.RunModifiers
@@ -78,11 +73,6 @@ public sealed record RunDto(
             .Select(RunModifierDto.FromDomain)
             .ToArray();
 
-        var publicIndicators = projectedPalaceIndicators?.ToArray()
-            ?? (palaceIndicators ?? [])
-                .Where(indicator => !indicator.IsExpired)
-                .Select(PalacePublicIndicatorDto.FromDomain)
-                .ToArray();
         var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems)
             with { CanOpenEntranceMerchant = run.CanOpenEntranceMerchant };
 
@@ -109,7 +99,6 @@ public sealed record RunDto(
             PlayerState: PlayerRuntimeStateDto.FromDomain(run),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
             Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
-            PalaceIndicators: publicIndicators,
             JournalEnabled: run.JournalEnabled,
             JournalEntries: run.JournalEntries.Select(RunJournalEntryDto.FromDomain).ToArray(),
             LawDenialEnabled: run.LawDenialEnabled,
@@ -154,47 +143,6 @@ public sealed record RunJournalEntryDto(
         entry.RoomIndex + 1,
         entry.RoomDisplayName,
         entry.Text);
-}
-
-public sealed record PalacePublicIndicatorDto(
-    string Key,
-    string Label,
-    string? Description,
-    string? Category,
-    string? Level,
-    string? Tone,
-    string? Source)
-{
-    public static PalacePublicIndicatorDto FromDomain(PalaceIndicator indicator)
-    {
-        ArgumentNullException.ThrowIfNull(indicator);
-
-        var publicIntensity = NormalizePublicIntensity(indicator.Intensity);
-
-        return new PalacePublicIndicatorDto(
-            indicator.IndicatorKey,
-            indicator.DisplayLabel,
-            indicator.NarrativeText,
-            Category: null,
-            Level: publicIntensity.Level,
-            Tone: publicIntensity.Tone,
-            Source: "run");
-    }
-
-    private static (string? Level, string? Tone) NormalizePublicIntensity(string intensity)
-    {
-        var normalized = intensity.Trim().ToLowerInvariant();
-
-        return normalized switch
-        {
-            "low" or "medium" or "high" or "critical" => (normalized, null),
-            "calm" or "stable" => (null, "calm"),
-            "unstable" or "tense" => (null, "unstable"),
-            "danger" or "dangerous" => (null, "danger"),
-            "mystery" or "unknown" => (null, "mystery"),
-            _ => (null, null)
-        };
-    }
 }
 
 public sealed record RunModifierDto(

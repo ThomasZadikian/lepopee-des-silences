@@ -242,7 +242,6 @@ public sealed class Run
         bool journalEnabled = false,
         bool lawDenialEnabled = false,
         int? lawDenialLastUsedRoomIndex = null,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -293,7 +292,6 @@ public sealed class Run
         JournalEnabled = journalEnabled;
         LawDenialEnabled = lawDenialEnabled;
         LawDenialLastUsedRoomIndex = lawDenialLastUsedRoomIndex;
-        ReputationGainBonusPercent = reputationGainBonusPercent;
         HimLitProtectionEnabled = himLitProtectionEnabled;
         HealingBonusPercent = healingBonusPercent;
         CaliceInfiniEnabled = caliceInfiniEnabled;
@@ -773,13 +771,6 @@ public sealed class Run
     public int GuardBonusPercent { get; private set; }
 
     /// <summary>
-    /// Percentage bonus applied to positive NPC relationship-score gains (e.g. Mina's
-    /// "Peluche de Mina", owned — not equipped). Never applied to penalties (transgressions).
-    /// Computed from the current equipment.
-    /// </summary>
-    public int ReputationGainBonusPercent { get; }
-
-    /// <summary>
     /// True when the player owns Mina's legendary "Protection de Him'Lit" — computed once at
     /// <see cref="StartNew"/> time from the player's profile, like <see cref="JournalEnabled"/>.
     /// Drives both a tighter Him'Lit boss-room interval (room generation) and an innate combat
@@ -861,7 +852,6 @@ public sealed class Run
         int guardBonusPercent = 0,
         bool journalEnabled = false,
         bool lawDenialEnabled = false,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -930,7 +920,6 @@ public sealed class Run
             guardBonusPercent: guardBonusPercent,
             journalEnabled: journalEnabled,
             lawDenialEnabled: lawDenialEnabled,
-            reputationGainBonusPercent: reputationGainBonusPercent,
             himLitProtectionEnabled: himLitProtectionEnabled,
             healingBonusPercent: healingBonusPercent,
             caliceInfiniEnabled: caliceInfiniEnabled,
@@ -1044,6 +1033,30 @@ public sealed class Run
         // The room's boss no longer locks anything shut once defeated — Run stays Active
         // whichever node was just resolved (see Room.ResolveSelectedNodeEvent, Run.ConfirmRoomExit).
         CurrentRoom.ResolveSelectedNodeEvent();
+    }
+
+    public const int RestRecoveryPercent = 25;
+
+    public void ResolveCurrentRest()
+    {
+        if (CurrentRoom.CurrentSelectedNode?.EventType != NodeEventType.Rest || HasActiveCombat)
+            throw new DomainException("Aucun repos n’est disponible ici.");
+
+        // Resolve first: a retry cannot reapply care to a node already closed.
+        ResolveCurrentEvent();
+
+        if (!PlayerState.IsDefeated)
+        {
+            var vitality = PercentOf(PlayerState.MaxVitality, RestRecoveryPercent);
+            if (vitality > 0)
+                PlayerState.Heal(vitality);
+            var mana = PercentOf(PlayerState.MaxMana, RestRecoveryPercent);
+            PlayerState.GainMana(Math.Min(mana, PlayerState.MaxMana - PlayerState.Mana));
+            CurrentHp = PlayerState.CurrentVitality;
+        }
+
+        foreach (var member in (PlayerSnapshot?.Characters ?? []).Skip(1).Where(member => member.CurrentVitality > 0))
+            ApplyItemEffectToCompanion(member, RunItemEffectType.HealAndManaRestorePercent, RestRecoveryPercent);
     }
 
     public void ProgressCurrentRoom()
@@ -2987,7 +3000,6 @@ public sealed class Run
         IEnumerable<RunJournalEntry>? journalEntries = null,
         bool lawDenialEnabled = false,
         int? lawDenialLastUsedRoomIndex = null,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -3006,7 +3018,7 @@ public sealed class Run
     {
         var firstRoom = rooms.First();
 
-        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, reputationGainBonusPercent, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
+        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
         foreach (var room in rooms.Skip(1))
         {
             run._rooms.Add(room);

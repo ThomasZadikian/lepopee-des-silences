@@ -27,7 +27,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                 .ThenInclude(c => c.Items)
             .Include(p => p.PermanentUnlocks)
             .Include(p => p.PermanentItems)
-            .Include(p => p.NpcReputationScores)
             .FirstOrDefaultAsync(p => p.Id == id.Value, cancellationToken);
 
         return entity is null ? null : ToDomain(entity);
@@ -45,7 +44,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                 .ThenInclude(c => c.Items)
             .Include(p => p.PermanentUnlocks)
             .Include(p => p.PermanentItems)
-            .Include(p => p.NpcReputationScores)
             .FirstOrDefaultAsync(p => p.Id == profile.Id.Value, cancellationToken);
 
         if (existing is null)
@@ -70,8 +68,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             TotalRunsCompleted = profile.Progression.TotalRunsCompleted,
             TotalRunsFailed = profile.Progression.TotalRunsFailed,
             TotalRunsAbandoned = profile.Progression.TotalRunsAbandoned,
-            UnspentStatPoints = profile.Progression.UnspentStatPoints,
-            TotalStatPointsEarned = profile.Progression.TotalStatPointsEarned,
             PalaceShardCount = profile.Progression.PalaceShardCount,
             MainStorySequenceKey = profile.MainStoryProgress.SequenceKey,
             MainStorySequenceVersion = profile.MainStoryProgress.SequenceVersion,
@@ -92,7 +88,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                 MaxVitality = c.MaxVitality,
                 BaseMana = c.BaseMana,
                 BaseCharge = c.BaseCharge,
-                StatPointsInvested = c.StatPointsInvested,
                 SkillKeysJson = JsonSerializer.Serialize(c.SkillKeys),
                 CharacterType = c.CharacterType,
                 Status = c.Status,
@@ -106,7 +101,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             }).ToList(),
             PermanentUnlocks = profile.PermanentUnlocks.Select(u => ToPermanentUnlockEntity(u, profile.Id.Value)).ToList(),
             PermanentItems = profile.PermanentItems.Select(i => ToPermanentItemEntity(i, profile.Id.Value)).ToList(),
-            NpcReputationScores = profile.NpcReputationScores.Select(s => ToNpcReputationScoreEntity(s, profile.Id.Value)).ToList()
         };
     }
 
@@ -117,8 +111,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         existing.TotalRunsCompleted = incoming.Progression.TotalRunsCompleted;
         existing.TotalRunsFailed = incoming.Progression.TotalRunsFailed;
         existing.TotalRunsAbandoned = incoming.Progression.TotalRunsAbandoned;
-        existing.UnspentStatPoints = incoming.Progression.UnspentStatPoints;
-        existing.TotalStatPointsEarned = incoming.Progression.TotalStatPointsEarned;
         existing.PalaceShardCount = incoming.Progression.PalaceShardCount;
         existing.MainStorySequenceKey = incoming.MainStoryProgress.SequenceKey;
         existing.MainStorySequenceVersion = incoming.MainStoryProgress.SequenceVersion;
@@ -147,7 +139,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                     MaxVitality = character.MaxVitality,
                     BaseMana = character.BaseMana,
                     BaseCharge = character.BaseCharge,
-                    StatPointsInvested = character.StatPointsInvested,
                     SkillKeysJson = JsonSerializer.Serialize(character.SkillKeys),
                     CharacterType = character.CharacterType,
                     Status = character.Status,
@@ -169,7 +160,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             existingCharacter.MaxVitality = character.MaxVitality;
             existingCharacter.BaseMana = character.BaseMana;
             existingCharacter.BaseCharge = character.BaseCharge;
-            existingCharacter.StatPointsInvested = character.StatPointsInvested;
             existingCharacter.SkillKeysJson = JsonSerializer.Serialize(character.SkillKeys);
             existingCharacter.CharacterType = character.CharacterType;
             existingCharacter.Status = character.Status;
@@ -184,7 +174,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
 
         UpdatePermanentUnlocks(existing, incoming);
         UpdatePermanentItems(existing, incoming);
-        UpdateNpcReputationScores(existing, incoming);
     }
 
     private void UpdatePermanentUnlocks(PlayerProfileEntity existing, PlayerProfile incoming)
@@ -222,27 +211,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         }
     }
 
-    private void UpdateNpcReputationScores(PlayerProfileEntity existing, PlayerProfile incoming)
-    {
-        var existingByKey = existing.NpcReputationScores
-            .ToDictionary(s => s.NpcKey, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var score in incoming.NpcReputationScores)
-        {
-            if (existingByKey.TryGetValue(score.NpcKey, out var existingScore))
-            {
-                existingScore.Score = score.Score;
-                existingScore.TimesMet = score.TimesMet;
-                existingScore.CurrentDialogueNodeKey = score.CurrentDialogueNodeKey;
-                existingScore.UpdatedAtUtc = score.UpdatedAtUtc;
-                continue;
-            }
-
-            var newScore = ToNpcReputationScoreEntity(score, incoming.Id.Value);
-            existing.NpcReputationScores.Add(newScore);
-            _context.Add(newScore);
-        }
-    }
 
     private void UpdateItems(PlayerCharacterEntity existingCharacter, PlayerCharacter character)
     {
@@ -379,7 +347,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                 StatBlock = statBlock,
                 Skills = skills,
                 Items = items,
-                StatPointsInvested = c.StatPointsInvested,
                 ArchetypeKey = c.ArchetypeKey,
                 ArchivedAtUtc = c.ArchivedAtUtc
             });
@@ -392,8 +359,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             entity.TotalRunsCompleted,
             entity.TotalRunsFailed,
             entity.TotalRunsAbandoned,
-            entity.UnspentStatPoints,
-            entity.TotalStatPointsEarned,
             entity.PalaceShardCount);
 
         var mainStoryProgress = MainStoryProgress.Rehydrate(
@@ -416,10 +381,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
                 i.OriginKind is null ? null : new PlayerItemOrigin(i.OriginKind, i.OriginRoomName, i.OriginActorName)))
             .ToList();
 
-        var npcReputationScores = entity.NpcReputationScores
-            .Select(s => NpcReputationScore.Rehydrate(
-                s.NpcKey, s.Score, s.TimesMet, s.CurrentDialogueNodeKey, s.UpdatedAtUtc))
-            .ToList();
 
         return PlayerProfile.Rehydrate(new PlayerProfileSnapshot
         {
@@ -432,7 +393,6 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
             MainStoryProgress = mainStoryProgress,
             PermanentUnlocks = permanentUnlocks,
             PermanentItems = permanentItems,
-            NpcReputationScores = npcReputationScores
         });
     }
 
@@ -515,17 +475,4 @@ public sealed class EfPlayerProfileRepository : IPlayerProfileRepository
         };
     }
 
-    private static PlayerNpcReputationScoreEntity ToNpcReputationScoreEntity(NpcReputationScore score, Guid playerProfileId)
-    {
-        return new PlayerNpcReputationScoreEntity
-        {
-            Id = Guid.NewGuid(),
-            PlayerProfileId = playerProfileId,
-            NpcKey = score.NpcKey,
-            Score = score.Score,
-            TimesMet = score.TimesMet,
-            CurrentDialogueNodeKey = score.CurrentDialogueNodeKey,
-            UpdatedAtUtc = score.UpdatedAtUtc
-        };
-    }
 }

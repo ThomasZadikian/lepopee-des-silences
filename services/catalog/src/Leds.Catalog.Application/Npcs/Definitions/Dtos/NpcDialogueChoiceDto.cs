@@ -12,7 +12,7 @@ public sealed record NpcDialogueChoiceDto(
     public static NpcDialogueChoiceDto FromDomain(NpcDialogueChoice c) => new(
         c.Key,
         c.Label,
-        c.Requirements.Select(DialogueRequirementDto.FromDomain).ToArray(),
-        c.Consequences.Select(DialogueConsequenceDto.FromDomain).ToArray(),
+        DialogueRequirementDto.FromDomainList(c.Requirements),
+        DialogueConsequenceDto.FromDomainList(c.Consequences),
         c.NextNodeKey);
 }

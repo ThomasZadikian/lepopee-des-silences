@@ -19,8 +19,6 @@ public sealed class PlayerProfileEntityConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.TotalRunsCompleted).HasColumnName("total_runs_completed").HasDefaultValue(0);
         builder.Property(p => p.TotalRunsFailed).HasColumnName("total_runs_failed").HasDefaultValue(0);
         builder.Property(p => p.TotalRunsAbandoned).HasColumnName("total_runs_abandoned").HasDefaultValue(0);
-        builder.Property(p => p.UnspentStatPoints).HasColumnName("unspent_stat_points").HasDefaultValue(0);
-        builder.Property(p => p.TotalStatPointsEarned).HasColumnName("total_stat_points_earned").HasDefaultValue(0);
         builder.Property(p => p.PalaceShardCount).HasColumnName("palace_shard_count").HasDefaultValue(0);
         builder.Property(p => p.HimLitShardCount).HasColumnName("him_lit_shard_count").HasDefaultValue(0);
         builder.Property(p => p.MainStorySequenceKey).HasColumnName("main_story_sequence_key").HasMaxLength(160);

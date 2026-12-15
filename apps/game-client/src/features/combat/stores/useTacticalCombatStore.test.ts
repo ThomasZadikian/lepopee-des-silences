@@ -19,7 +19,7 @@ vi.mock('../api/combatApi', () => ({
 const state = (id = 'combat'): TacticalCombatRuntimeDto => ({
   id, status: 'Active', roundNumber: 1, activeCombatantId: 'ally',
   initiativeOrder: ['ally', 'enemy'], allies: [], enemies: [], usableBattleItems: [],
-  usedOnceSkillKeys: [], canFlee: true, riskTier: 'Calme',
+  usedOnceSkillKeys: [], canFlee: true,
 });
 
 const hit: TacticalCombatEventDto = {

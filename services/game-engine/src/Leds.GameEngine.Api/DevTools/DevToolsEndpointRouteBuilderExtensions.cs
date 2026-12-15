@@ -50,11 +50,10 @@ public static class DevToolsEndpointRouteBuilderExtensions
 
         group.MapPost("/runs/{runId:guid}/combat-scenarios/start", async Task<Ok<DevToolsCombatScenarioResult>> (
             Guid runId,
-            DevToolsStartCombatScenarioRequest request,
             IDevToolsRunDebugService service,
             CancellationToken cancellationToken) =>
         {
-            var result = await service.StartCombatScenarioAsync(runId, request.RiskTier, cancellationToken);
+            var result = await service.StartCombatScenarioAsync(runId, cancellationToken);
             return TypedResults.Ok(result);
         });
 
@@ -197,7 +196,6 @@ public sealed record DevToolsStatusResponse(bool Enabled, string Environment);
 
 public sealed record DevToolsAdvanceRoomsRequest(int Count);
 
-public sealed record DevToolsStartCombatScenarioRequest(string RiskTier);
 
 
 public sealed record DevToolsSetClimateRequest(string Climate);

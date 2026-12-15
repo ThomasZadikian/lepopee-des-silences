@@ -4,7 +4,6 @@ using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Domain.Combats;
-using Leds.GameEngine.Application.PalaceLaws.Ports;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
@@ -13,7 +12,6 @@ using Leds.GameEngine.Application.Rewards.SelectReward;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.GetRunById;
-using Leds.GameEngine.Application.Runs.PalaceIndicators;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rewards;
@@ -45,15 +43,7 @@ public sealed class CurrentRoomIndexHandlerTests
             .Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = new Mock<IPalaceIndicatorRepository>();
-        palaceIndicatorRepository
-            .Setup(r => r.GetByRunIdAsync(run.Id.Value, CancellationToken.None))
-            .ReturnsAsync([]);
-
-        var handler = new GetRunByIdQueryHandler(
-            repository.Object,
-            palaceIndicatorRepository.Object,
-            new PalacePublicIndicatorProjectionService());
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),

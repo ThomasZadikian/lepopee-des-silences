@@ -26,7 +26,6 @@ public sealed class StubPlayerProfileGateway : IPlayerProfileGateway
     public List<(Guid PlayerId, Guid CharacterId, IReadOnlyCollection<string> ItemDefinitionKeys, Guid? SourceRunId)> AddedPermanentItems { get; } = [];
     public List<(Guid PlayerId, string ItemDefinitionKey, string LiquidDefinitionKey)> SetPermanentItemContents { get; } = [];
     public List<(Guid PlayerId, string ItemDefinitionKey)> ClearedPermanentItemContents { get; } = [];
-    public List<(Guid PlayerId, string CompanionDefinitionKey, string DisplayName, IReadOnlyCollection<string> SkillKeys)> RecruitedCompanions { get; } = [];
 
     public void SeedClaimedOffering(Guid playerId, string npcKey, string offeringKey)
         => _claimedOfferings.Add(Key(playerId, npcKey, offeringKey));
@@ -141,18 +140,6 @@ public sealed class StubPlayerProfileGateway : IPlayerProfileGateway
         _claimedOfferings.Add(Key(playerId, npcKey, offeringKey));
         ClaimedOfferings.Add((playerId, npcKey, offeringKey, sourceRunId));
         return Task.CompletedTask;
-    }
-
-    public Task<PlayerProfileView> RecruitCompanionAsync(
-        Guid playerId, string companionDefinitionKey, string displayName,
-        int maxVitality, int attackPower, int defense, int startingGuard,
-        int speed, int initiative, int focus, int mana, int charge,
-        IReadOnlyCollection<string> skillKeys,
-        CancellationToken cancellationToken,
-        int magicAttack = 0, int magicDefense = 0)
-    {
-        RecruitedCompanions.Add((playerId, companionDefinitionKey, displayName, skillKeys));
-        return Task.FromResult(EmptyProfile(playerId));
     }
 
     public Task<PlayerProfileView> AdvanceMainStoryAsync(

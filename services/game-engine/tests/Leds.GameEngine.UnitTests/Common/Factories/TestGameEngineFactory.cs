@@ -131,7 +131,6 @@ public static class TestGameEngineFactory
     public static Run CreateRun(
         NodeEventType targetInitialEventType = NodeEventType.Combat,
         bool lawDenialEnabled = false,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         bool caliceInfiniEnabled = false,
         RunMode mode = RunMode.Normal)
@@ -146,7 +145,6 @@ public static class TestGameEngineFactory
             initialRoom: room,
             startedAt: DateTimeOffset.UtcNow,
             lawDenialEnabled: lawDenialEnabled,
-            reputationGainBonusPercent: reputationGainBonusPercent,
             himLitProtectionEnabled: himLitProtectionEnabled,
             caliceInfiniEnabled: caliceInfiniEnabled,
             emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create(),

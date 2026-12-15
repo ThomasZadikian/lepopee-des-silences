@@ -6,7 +6,6 @@ public sealed class PlayerProfile
 {
     private readonly List<PlayerPermanentUnlock> _permanentUnlocks;
     private readonly List<PlayerPermanentItem> _permanentItems;
-    private readonly List<NpcReputationScore> _npcReputationScores;
 
     private PlayerProfile(PlayerProfileSnapshot snapshot)
     {
@@ -20,7 +19,6 @@ public sealed class PlayerProfile
         UpdatedAtUtc = snapshot.UpdatedAtUtc;
         _permanentUnlocks = snapshot.PermanentUnlocks?.ToList() ?? [];
         _permanentItems = snapshot.PermanentItems?.ToList() ?? [];
-        _npcReputationScores = snapshot.NpcReputationScores?.ToList() ?? [];
     }
 
     public PlayerId Id { get; }
@@ -32,7 +30,6 @@ public sealed class PlayerProfile
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public IReadOnlyCollection<PlayerPermanentUnlock> PermanentUnlocks => _permanentUnlocks.AsReadOnly();
     public IReadOnlyCollection<PlayerPermanentItem> PermanentItems => _permanentItems.AsReadOnly();
-    public IReadOnlyCollection<NpcReputationScore> NpcReputationScores => _npcReputationScores.AsReadOnly();
 
     public static PlayerProfile Create(string displayName, DateTimeOffset createdAtUtc)
     {
@@ -266,34 +263,6 @@ public sealed class PlayerProfile
         Touch(now);
     }
 
-    public void RecruitCompanion(
-        string companionDefinitionKey,
-        string displayName,
-        PlayerCharacterStatBlock statBlock,
-        IReadOnlyCollection<string> skillKeys,
-        DateTimeOffset now)
-    {
-        if (Roster.Characters.Any(c =>
-                string.Equals(c.DefinitionKey, companionDefinitionKey, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(c.CharacterType, "Companion", StringComparison.OrdinalIgnoreCase)))
-            return;
-
-        var skills = skillKeys
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(key => PlayerCharacterSkill.Create(key, now, "npc-offering", isEquipped: true))
-            .ToArray();
-
-        var companion = PlayerCharacter.Create(
-            companionDefinitionKey,
-            displayName,
-            statBlock,
-            skills,
-            characterType: "Companion");
-
-        Roster.AddCharacter(companion);
-        Touch(now);
-    }
-
     public void Touch(DateTimeOffset updatedAtUtc)
     {
         UpdatedAtUtc = updatedAtUtc;
@@ -325,33 +294,6 @@ public sealed class PlayerProfile
             Touch(now);
     }
 
-    public void UpsertNpcReputationScores(IReadOnlyCollection<NpcReputationScore> scores, DateTimeOffset now)
-    {
-        foreach (var score in scores)
-        {
-            var existing = _npcReputationScores.FirstOrDefault(s =>
-                string.Equals(s.NpcKey, score.NpcKey, StringComparison.OrdinalIgnoreCase));
-
-            if (existing is null)
-            {
-                _npcReputationScores.Add(score);
-            }
-            else
-            {
-                existing.ApplyDelta(
-                    score.Score - existing.Score,
-                    score.TimesMet - existing.TimesMet,
-                    score.CurrentDialogueNodeKey,
-                    now);
-            }
-        }
-
-        Touch(now);
-    }
-
-    public NpcReputationScore? GetNpcReputationScore(string npcKey) =>
-        _npcReputationScores.FirstOrDefault(s =>
-            string.Equals(s.NpcKey, npcKey, StringComparison.OrdinalIgnoreCase));
 
     public void LearnSkill(PlayerCharacterId characterId, string skillKey, string? source, DateTimeOffset now)
     {
@@ -435,5 +377,4 @@ public sealed record PlayerProfileSnapshot
     public MainStoryProgress? MainStoryProgress { get; init; }
     public IReadOnlyCollection<PlayerPermanentUnlock>? PermanentUnlocks { get; init; }
     public IReadOnlyCollection<PlayerPermanentItem>? PermanentItems { get; init; }
-    public IReadOnlyCollection<NpcReputationScore>? NpcReputationScores { get; init; }
 }

@@ -37,7 +37,7 @@ public sealed class InfiniteWayRunGraphTests
                 Assert.Equal(2, room.AvailableNodes.Count);
                 Assert.All(room.AvailableNodes, child =>
                 {
-                    Assert.True(child.EventType == NodeEventType.Combat);
+                    Assert.Contains(child.EventType, new[] { NodeEventType.Combat, NodeEventType.Rest });
                     Assert.Equal(row, child.Row);
                     Assert.Contains(room.CurrentNodeId!.Value, child.ParentNodeIds);
                 });
@@ -62,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersWithoutMerchantNodesOrOtherPeacefulEvents(bool hasBoss)
+    public void HallHasSixLayersAndExactlyOneOptionalRestJustBeforeTheExit(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -93,7 +93,12 @@ public sealed class InfiniteWayRunGraphTests
             }
         }
 
-        Assert.DoesNotContain(room.Nodes, node => node.EventType == NodeEventType.Merchant);
+        var rest = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Rest);
+        Assert.Equal(4, rest.Row);
+        Assert.All(rest.ParentNodeIds, parent =>
+            Assert.Contains(rows[4], node => node.EventType == NodeEventType.Combat && node.ParentNodeIds.Contains(parent)));
+        Assert.All(room.Nodes.Where(node => node.Id != rest.Id && node.Row < 5),
+            node => Assert.Equal(NodeEventType.Combat, node.EventType));
         Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
     }
 

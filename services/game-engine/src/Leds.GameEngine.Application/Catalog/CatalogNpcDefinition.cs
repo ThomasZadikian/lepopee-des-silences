@@ -14,7 +14,6 @@ public sealed record CatalogNpcDefinition(
     bool IsRecurring = false,
     CatalogNpcPersona? Persona = null,
     CatalogNpcDialogueGraph? DialogueGraph = null,
-    IReadOnlyCollection<CatalogNpcWound>? Wounds = null,
     IReadOnlyCollection<string>? EncounterKeys = null,
     IReadOnlyCollection<string>? BoundRoomKeys = null,
     IReadOnlyCollection<CatalogNpcOffering>? Offerings = null);

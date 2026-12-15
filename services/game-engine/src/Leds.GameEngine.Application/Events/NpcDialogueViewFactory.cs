@@ -38,8 +38,8 @@ public static class NpcDialogueViewFactory
                 EncounterActive: false);
         }
 
-        var choices = HallAllySupport.Choices(run, npc, node)
-            .Where(c => RequirementsMet(c.Requirements, relationship, run))
+        var choices = node.Choices
+            .Where(c => !HallAllySupport.IsRequestChoice(c.Key) && RequirementsMet(c.Requirements, relationship, run))
             .Select(c => new NodeEventChoiceDto(c.Key, c.Label, string.Empty))
             .ToArray();
 

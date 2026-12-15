@@ -13,19 +13,11 @@ namespace Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 
 public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerator, IHallEncounterPreviewProvider
 {
-    // BALANCE KNOB — stat bonus applied ONLY to the Elite/Rare "preferred" enemy pick
-    // (EncounterCompositionResult.PreferredEnemyKey), multiplicatively on top of the base
-    // per-tier DifficultyMultiplier every enemy already gets. An Elite's escort (if any) —
-    // always a strictly weaker enemy, see EncounterCompositionPolicy.SelectEliteEnemies —
-    // never receives this bonus, only the preferred pick does.
-    private const double EliteStatMultiplier = 1.5;
-    private const double RareStatMultiplier = 1.25;
-
     // BALANCE KNOB — diversifier la composition des combats (plan d'intégration Claude Design,
     // Chantier 6) : à effectif égal augmenté (voir EncounterCompositionPolicy), chaque ennemi
     // individuel est affaibli en proportion, pour que « plus d'ennemis » ne se traduise pas en
-    // « combat plus dur » mais en « combat plus varié ». Solo (le cas le plus fréquent — la
-    // plupart des combats à faible risque, tout Elite/Rare/Boss) n'est jamais affecté : le
+    // « combat plus dur » mais en « combat plus varié ». Solo (le cas le plus fréquent — dont
+    // les combats de boss) n'est jamais affecté : le
     // multiplicateur ne s'active qu'à partir de deux ennemis engagés ensemble.
     private static readonly IReadOnlyDictionary<int, double> GroupSizeStatMultiplierByCount =
         new Dictionary<int, double>
@@ -65,13 +57,13 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         var infiniteWayRoll = context.InfiniteWayEncounterSeed is { } seed
             ? new InfiniteWayEncounterRoll(seed, context.RunId, context.NodeId)
             : null;
-        var encounterType = infiniteWayRoll is not null && context.EncounterType is "Rare" or "Elite"
+        var encounterType = context.EncounterType is "Rare" or "Elite"
             ? "Combat" : context.EncounterType;
         var encounterRisk = infiniteWayRoll is not null ? (int)RiskTier.Unrated : context.RiskLevel;
         // Unrated boss encounters still use the authored boss pool. The legacy catalogue
         // endpoint filters that pool with a category-specific lookup value, not node risk.
         var selectionLevel = encounterRisk == (int)RiskTier.Unrated && infiniteWayRoll is null
-            ? (int)RiskTier.Fatal : encounterRisk;
+            ? (encounterType is "RoomBoss" or "FinalBoss" ? 5 : 2) : encounterRisk;
         var availableEnemies = infiniteWayRoll is not null
             ? await _catalogContentGateway.ListActiveEnemyDefinitionsAsync(cancellationToken)
             : await _catalogContentGateway.ListCompatibleEnemyDefinitionsAsync(
@@ -114,16 +106,6 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         var enemies = selected
             .Select((e, index) =>
             {
-                // Only the Elite/Rare "preferred" pick gets a stat bonus — never its escort.
-                var preferredBonus = infiniteWayRoll is null && e.Key == compositionResult.PreferredEnemyKey
-                    ? encounterType switch
-                    {
-                        "Elite" => EliteStatMultiplier,
-                        "Rare" => RareStatMultiplier,
-                        _ => 1.0,
-                    }
-                    : 1.0;
-
                 // Reconstructed canonical keys may still exist in old catalogues with
                 // incompatible skills. Only the published definitions opt into these recipes.
                 var hasAuthoredKit = e.Key switch
@@ -137,7 +119,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
                     : infiniteWayRoll is null || !hasAuthoredKit ? null : _campaignProfiles?.Select(
                     e.Key, e.SkillKeys, encounterRisk, infiniteWayRoll.Seed, context.RunId, context.NodeId, index,
                     context.HeroLevel, butlerBuild is null ? null : butlerBuild.Talents.Progression.Level - 2);
-                var statMultiplier = build is null ? preferredBonus * groupSizeMultiplier : 1.0;
+                var statMultiplier = build is null ? groupSizeMultiplier : 1.0;
                 var activeSkillKeys = build?.SkillKeys ?? e.SkillKeys;
 
                 return new CombatEncounterDraftEnemy(

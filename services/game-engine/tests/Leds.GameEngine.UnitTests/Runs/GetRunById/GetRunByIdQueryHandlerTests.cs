@@ -1,10 +1,7 @@
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Common.Exceptions;
-using Leds.GameEngine.Application.PalaceLaws.Ports;
 using Leds.GameEngine.Application.Runs.GetRunById;
-using Leds.GameEngine.Application.Runs.PalaceIndicators;
-using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Moq;
@@ -23,8 +20,7 @@ public sealed class GetRunByIdQueryHandlerTests
             .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),
@@ -60,8 +56,7 @@ public sealed class GetRunByIdQueryHandlerTests
             .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),
@@ -90,8 +85,7 @@ public sealed class GetRunByIdQueryHandlerTests
             .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),
@@ -111,8 +105,7 @@ public sealed class GetRunByIdQueryHandlerTests
             .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),
@@ -131,8 +124,7 @@ public sealed class GetRunByIdQueryHandlerTests
             .Setup(repo => repo.GetByIdAsync(new RunId(runId), CancellationToken.None))
             .ReturnsAsync((Run?)null);
 
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var act = () => handler.Handle(
             new GetRunByIdQuery(runId),
@@ -143,85 +135,4 @@ public sealed class GetRunByIdQueryHandlerTests
             .WithMessage($"Run with id '{runId}' was not found.");
     }
 
-    [Fact]
-    public async Task Handle_ShouldReturnPublicPalaceIndicators_WhenIndicatorsExist()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        var indicator = PalaceIndicator.Create(
-            run.Id.Value,
-            "palace.whispers",
-            "Murmures du Palais",
-            "Le Palais observe la traversée.",
-            "high",
-            sourceDecisionId: Guid.NewGuid());
-
-        var repository = new Mock<IRunRepository>();
-        repository
-            .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
-            .ReturnsAsync(run);
-
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository([indicator]);
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
-
-        var response = await handler.Handle(
-            new GetRunByIdQuery(run.Id.Value),
-            CancellationToken.None);
-
-        response.Run.PalaceIndicators.Should().ContainSingle();
-        var publicIndicator = response.Run.PalaceIndicators!.Single();
-        publicIndicator.Key.Should().Be("palace.whispers");
-        publicIndicator.Label.Should().Be("Murmures du Palais");
-        publicIndicator.Description.Should().Be("Le Palais observe la traversée.");
-        publicIndicator.Level.Should().Be("high");
-        publicIndicator.Source.Should().Be("run");
-    }
-
-    [Fact]
-    public async Task Handle_ShouldReturnProjectedPublicPalaceIndicators_FromRunState()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        run.ActivatePalaceLaw(PalaceLaw.Create(
-            "law-silence-v1",
-            "Loi du Silence",
-            "v1",
-            [PalaceLawDomain.Narrative]));
-
-        var repository = new Mock<IRunRepository>();
-        repository
-            .Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None))
-            .ReturnsAsync(run);
-
-        var palaceIndicatorRepository = CreatePalaceIndicatorRepository();
-        var handler = CreateHandler(repository.Object, palaceIndicatorRepository.Object);
-
-        var response = await handler.Handle(
-            new GetRunByIdQuery(run.Id.Value),
-            CancellationToken.None);
-
-        response.Run.PalaceIndicators.Should().ContainSingle(indicator =>
-            indicator.Key == "law:law-silence-v1" &&
-            indicator.Category == "law" &&
-            indicator.Source == "law");
-    }
-
-    private static GetRunByIdQueryHandler CreateHandler(
-        IRunRepository runRepository,
-        IPalaceIndicatorRepository palaceIndicatorRepository)
-    {
-        return new GetRunByIdQueryHandler(
-            runRepository,
-            palaceIndicatorRepository,
-            new PalacePublicIndicatorProjectionService());
-    }
-
-    private static Mock<IPalaceIndicatorRepository> CreatePalaceIndicatorRepository(
-        IReadOnlyCollection<PalaceIndicator>? indicators = null)
-    {
-        var repository = new Mock<IPalaceIndicatorRepository>();
-        repository
-            .Setup(repo => repo.GetByRunIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(indicators ?? []);
-
-        return repository;
-    }
 }

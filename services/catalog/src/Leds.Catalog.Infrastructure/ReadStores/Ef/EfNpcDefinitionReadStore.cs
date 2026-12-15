@@ -45,7 +45,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
 
         var persona = DeserializeOrNull<NpcPersona>(entity.PersonaJson);
         var dialogueGraph = DeserializeOrNull<NpcDialogueGraph>(entity.DialogueGraphJson);
-        var wounds = JsonSerializer.Deserialize<List<NpcWound>>(entity.WoundsJson, JsonOptions) ?? [];
         var encounterKeys = JsonSerializer.Deserialize<List<string>>(entity.EncounterKeysJson, JsonOptions) ?? [];
         var boundRoomKeys = JsonSerializer.Deserialize<List<string>>(entity.BoundRoomKeysJson, JsonOptions) ?? [];
         var offerings = JsonSerializer.Deserialize<List<NpcOffering>>(entity.OfferingsJson ?? "[]", JsonOptions) ?? [];
@@ -64,7 +63,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
             affinity,
             persona,
             dialogueGraph,
-            wounds,
             encounterKeys,
             entity.IsRecurring,
             boundRoomKeys,

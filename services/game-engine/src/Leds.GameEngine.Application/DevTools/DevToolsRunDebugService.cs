@@ -62,13 +62,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
     public async Task<DevToolsCombatScenarioResult> StartCombatScenarioAsync(
         Guid runId,
-        string riskTier,
         CancellationToken cancellationToken = default)
     {
-        if (!Enum.TryParse<RiskTier>(riskTier, ignoreCase: true, out var parsedRiskTier)
-            || parsedRiskTier is < RiskTier.Calme or > RiskTier.Fatal)
-            throw new DomainException($"Unsupported combat risk tier '{riskTier}'.");
-
         var run = await GetRunAsync(runId, cancellationToken);
         if (run.HasActiveCombat)
             throw new DomainException("A combat is already active in this run.");
@@ -80,8 +75,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var node = run.CurrentRoom.AvailableNodes.FirstOrDefault(node => node.EventType == NodeEventType.Combat)
             ?? throw new DomainException("The current room has no available standard combat node.");
 
-        if (run.Mode != RunMode.Normal)
-            node.SetCombatRiskTier(parsedRiskTier);
         run.SelectNode(node.Id.Value);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
@@ -95,7 +88,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             ?? throw new DomainException("The selected developer scenario did not start a tactical combat.");
 
         return new DevToolsCombatScenarioResult(
-            run.Mode == RunMode.Normal ? "Standard campaign combat started." : $"Standard combat started at risk tier {parsedRiskTier}.",
+            "Standard combat started.",
             resolved.Run,
             draft,
             combat,

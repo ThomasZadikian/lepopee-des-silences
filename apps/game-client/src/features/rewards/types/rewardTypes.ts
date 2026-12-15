@@ -1,15 +1,5 @@
 import type { RunDto } from '../../runs/types/runTypes';
 
-export type CombatScalingDto = {
-  combatTier: string;
-  baseRisk: number;
-  actualRisk: number;
-  riskDelta: number;
-  difficultyMultiplier: number;
-  rewardPowerMultiplier: number;
-  riskBand: string;
-};
-
 export type RewardChoiceDto = {
   id: string;
   rewardType: string;
@@ -70,7 +60,6 @@ export type RewardOfferDto = {
   state?: string;
   choices?: RewardChoiceDto[];
   selectedChoiceId?: string | null;
-  combatScaling?: CombatScalingDto | null;
   defeatedEnemies?: DefeatedEnemySummaryDto[];
   bonusLoot?: BonusLootEntryDto[];
   palaceShardsAwarded?: number;

@@ -4,7 +4,6 @@ import {
   useTacticalCombatStore, type SidePlaybackBatch,
 } from '../combat/stores/useTacticalCombatStore';
 import type {
-  AllySupportTargetDto,
   CombatantSkillRuntimeDto,
   CombatantStatusEffectDto,
   TacticalCombatantRuntimeDto,
@@ -52,7 +51,6 @@ export type LiveCommand = {
   needsTarget: boolean;
   unavailableTargetIds: string[];
   targetPreviews?: TacticalTargetPreviewDto[] | null;
-  allyTargets?: AllySupportTargetDto[];
   disabled: boolean;
   unavailableReason?: string;
   manaCost?: number;
@@ -276,19 +274,7 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       unavailableReason: guard.unavailableReason ?? undefined,
     });
   }
-  if (combat.allySupport) {
-    const support = combat.allySupport;
-    const targetIds = support.legalTargets.map(target => target.targetId);
-    commands.push({
-      key: 'ally', label: support.displayName,
-      description: 'Dépense l’action. Redirige un coup physique avant le prochain tour de la cible.',
-      action: 'cover', targetIds, needsTarget: true, allyTargets: support.legalTargets,
-      unavailableTargetIds: combat.allies.filter(unit => unit.combatant.status !== 'Defeated'
-        && !targetIds.includes(unit.combatant.id)).map(unit => unit.combatant.id),
-      disabled: support.remainingUses === 0 || !targetIds.length || Boolean(support.unavailableReason),
-      quantity: support.remainingUses, unavailableReason: support.unavailableReason ?? undefined,
-    });
-  }
+
   if (combat.canFlee) commands.push({
     key: 'flee', label: 'Fuir', description: 'L’équipe quitte le combat sans récupérer de récompense.',
     action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: actor.hasActed,
@@ -309,7 +295,6 @@ function otherEffects(effects: readonly CombatantStatusEffectDto[] | undefined) 
 function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
   const order = new Map(combat.initiativeOrder.map((id, i) => [id, i]));
   const guard = combat.status === 'Active' ? combat.counterGuard : undefined;
-  const guardian = combat.status === 'Active' ? combat.allySupport?.activeProtection : undefined;
   const openingReady = guard?.delayedRiposteTargets?.some(mark => mark.protectedId === guard.porteurId);
   const fighters = ([['ally', combat.allies], ['enemy', combat.enemies]] as const).flatMap(([side, units]) =>
     units.map((unit): Fighter => {
@@ -329,7 +314,6 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         counterGuardPrimed: guard?.active && guard.porteurId === entity.id || undefined,
         counterGuardFirm: guard?.firmGuard && guard.porteurId === entity.id || undefined,
         secondOpeningReady: openingReady && guard?.porteurId === entity.id || undefined,
-        guardianProtectedBy: guardian?.targetId === entity.id ? { id: guardian.protectorId, name: guardian.protectorName } : undefined,
         slot: unit.slot, maxHp: entity.maxVitality,
         hp: entity.status === 'Defeated' ? 0 : entity.currentVitality,
         mana: entity.mana, maxMana: entity.maxMana, charge: entity.charge, guard: entity.guard,
@@ -470,14 +454,10 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
   const counterGuardId = state.counterGuard?.porteurId;
   const porteur = fighters.find(unit => unit.id === counterGuardId);
   const armed = event.kind === 'Skill' && (event.skillKey === counterGuardKey || event.skillKey === lastOathSkillKey);
-  const redirected = new Map(event.allyRedirects?.map(redirect => [redirect.protectedId, redirect]));
   const counterGuardConsumed = event.allyRedirects?.some(redirect => redirect.kind === 'CounterGuard');
-  const allyProtector = event.kind === 'Ally' && event.allyProtectorId
-    ? fighters.find(unit => unit.id === event.allyProtectorId && unit.hp > 0) : undefined;
   return fighters.map(unit => {
     if (unit.side !== 'ally') return unit;
-    const interception = redirected.get(unit.id);
-    let { counterGuardPrimed, secondOpeningReady, guardianProtectedBy } = unit;
+    let { counterGuardPrimed, secondOpeningReady } = unit;
     if (unit.id === counterGuardId) {
       if (counterGuardConsumed || event.counterGuardExpired || !porteur?.hp) counterGuardPrimed = undefined;
       if (armed && porteur?.hp) counterGuardPrimed = true;
@@ -491,21 +471,12 @@ function withReplayedAllyProtection(fighters: Fighter[], event: TacticalCombatEv
       if ((event.actorId === unit.id && (event.skillKey === delayedRiposteKey || event.secondOpeningExpired))
         || resolveGained || !porteur?.hp) secondOpeningReady = undefined;
     }
-    if (allyProtector && event.targetId === unit.id) {
-      guardianProtectedBy = { id: allyProtector.id, name: allyProtector.name };
-    } else if (guardianProtectedBy && ((interception && !interception.kind) || interception?.kind === 'Guardian'
-      || (event.actorId === unit.id && event.kind !== 'Ally')
-      || !fighters.some(protector => protector.id === guardianProtectedBy?.id && protector.hp > 0))) {
-      guardianProtectedBy = undefined;
-    }
     if (!unit.hp) {
       counterGuardPrimed = undefined;
       secondOpeningReady = undefined;
-      guardianProtectedBy = undefined;
     }
     return counterGuardPrimed === unit.counterGuardPrimed && secondOpeningReady === unit.secondOpeningReady
-      && guardianProtectedBy === unit.guardianProtectedBy
-      ? unit : { ...unit, counterGuardPrimed, secondOpeningReady, guardianProtectedBy };
+      ? unit : { ...unit, counterGuardPrimed, secondOpeningReady };
   });
 }
 
@@ -612,7 +583,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const enemyPreview = shallowRef<Announcement | null>(null);
   const enemyThreats = shallowRef<{ actorId: string; targetIds: string[] } | null>(null);
   const summonCue = shallowRef<string | null>(null);
-  const supportCue = shallowRef<{ targetId: string; name: string } | null>(null);
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; periodic?: true; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
@@ -661,7 +631,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     onCleanup(() => { cancelled = true; cancelWait?.(); skipTurnPresentation(); });
     enemyThreats.value = null;
     resolvingAction.value = false;
-    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = supportCue.value = summonCue.value = null;
+    replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     openingPhase.value = null;
     replayedSeals.value = sentinelFracture.value = null;
@@ -891,9 +861,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (fade) await fade;
           if (cancelled) return;
           showSummon();
-          if (event.kind === 'Ally') {
-            supportCue.value = { targetId: target, name: label };
-          } else if (event.kind === 'Skill' || event.kind === 'Item') {
+          if (event.kind === 'Skill' || event.kind === 'Item') {
             showThreats();
             beginPose();
             await wait(leadMs);
@@ -1008,7 +976,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           await wait(visualDwellMs);
           if (cancelled) return;
         }
-        enemyPreview.value = impactFeedback.value = supportCue.value = summonCue.value = sentinelFracture.value = null;
+        enemyPreview.value = impactFeedback.value = summonCue.value = sentinelFracture.value = null;
         talentStageCues.value = [];
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
@@ -1070,7 +1038,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (key === basicAttackKey) await store.useSkill(id, basicAttackKey, target.combatant.id, false, actor.combatant.id);
     else if (key.startsWith('skill:')) await store.useSkill(id, key.slice('skill:'.length), target.combatant.id, confirmVitalitySacrifice, actor.combatant.id,
       ...(chosenRegister ? [chosenRegister] as const : []));
-    else if (key === 'ally') await store.callAlly(id, target.combatant.id, actor.combatant.id);
     else if (key.startsWith('item:')) await store.useItem(id, key.slice('item:'.length), target.combatant.id, actor.combatant.id);
   }
 
@@ -1089,12 +1056,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (id && slot && !busy.value) await store.endTurn(id, slot.id);
   }
 
-  const activeProtection = computed(() => {
-    const target = battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.guardianProtectedBy);
-    return target?.guardianProtectedBy
-      ? { targetId: target.id, protectorId: target.guardianProtectedBy.id, protectorName: target.guardianProtectedBy.name }
-      : null;
-  });
   const activeCounterGuard = computed(() => battle.value.fighters.find(fighter => fighter.hp > 0 && fighter.counterGuardPrimed)?.id ?? null);
   const enemyRoster = computed(() => live.value?.enemies ?? []);
   const damageMeter = computed(() => live.value?.damageMeter ?? null);
@@ -1135,5 +1096,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

@@ -179,7 +179,6 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
 
         result.Processed.Should().BeTrue();
         profile.Progression.TotalRunsCompleted.Should().Be(1);
-        profile.NpcReputationScores.Should().BeEmpty();
     }
 
     [Fact]

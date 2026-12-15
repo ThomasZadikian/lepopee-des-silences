@@ -60,17 +60,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             run.PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys ?? []);
 
         var selectedNode = room.GetNode(nodeId);
-        // Normal traversals do not derive an AI setting from their node.
-        var eventType = run.Mode == RunMode.Normal
-            ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType;
-        var riskTier = run.Mode == RunMode.Normal ? RiskTier.Unrated : eventType switch
-        {
-            NodeEventType.RoomBoss or NodeEventType.FinalBoss => RiskTier.Fatal,
-            NodeEventType.Elite => RiskTier.Dangereux,
-            NodeEventType.Rare => (RiskTier)Math.Max(
-                (int)RiskTier.Tendu, (int)(selectedNode.CombatRiskTier ?? RiskTier.Tendu)),
-            _ => selectedNode.CombatRiskTier ?? RiskTier.Tendu
-        };
+        var eventType = CampaignCombatEvent.Normalize(selectedNode.EventType);
         return TacticalCombat.Create(
             combatId,
             run.Id,
@@ -90,14 +80,13 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             roster.TapisPropreEnabled,
             roster.ThirdCupHealCorruptionEnabled,
             eventType == NodeEventType.Combat && run.Mode != RunMode.DeveloperCombatTraining,
-            riskTier,
+            RiskTier.Unrated,
             equipment,
             roster.FalaiseWindEnabled,
             roster.PresentationsEnabled,
             roster.MiroirEnabled,
             roster.ForgottenSkillKey,
             run.EmotionalAffinityMatrix,
-            Events.HallAllySupport.Granted(run),
             counterGuardTalents: porteurTalents,
             heroKits: heroKits,
             talentTechniquesOnly: true,

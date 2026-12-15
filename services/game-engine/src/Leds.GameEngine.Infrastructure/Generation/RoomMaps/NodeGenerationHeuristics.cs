@@ -1,10 +1,9 @@
 using Leds.GameEngine.Application.RoomMaps;
-using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
 
 namespace Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 
-/// <summary>Common event weights and risk bands for Infinite Way.</summary>
+/// <summary>Common event weights and reward profiles for Infinite Way.</summary>
 public static class NodeGenerationHeuristics
 {
     public static NodeEventType PickWeightedNodeType(RoomTypeGenerationProfile profile, Random random)
@@ -37,26 +36,14 @@ public static class NodeGenerationHeuristics
         return type switch
         {
             NodeEventType.Combat => "combat-common",
-            NodeEventType.Elite => "elite",
             NodeEventType.Rest => "rest-safe",
             NodeEventType.Item => "item-common",
             NodeEventType.Npc => "narrative",
             NodeEventType.Merchant => "merchant",
             NodeEventType.Law => "law",
             NodeEventType.Curse => "curse",
-            NodeEventType.Rare => "rare",
             _ => "standard"
         };
     }
 
-    /// <summary>
-    /// Combat danger tier is the sole difficulty axis, derived from the same generation roll —
-    /// but only meaningful for combat-flavored nodes ("le risque n'a de sens que pour les combats").
-    /// </summary>
-    public static RiskTier? DeriveCombatRiskTier(NodeEventType type, int riskLevel)
-    {
-        return MapNode.IsCombatFlavored(type)
-            ? (RiskTier)Math.Clamp(riskLevel / 20 + 1, 1, 5)
-            : null;
-    }
 }

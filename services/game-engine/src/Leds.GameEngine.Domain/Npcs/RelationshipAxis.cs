@@ -1,9 +1,7 @@
 namespace Leds.GameEngine.Domain.Npcs;
 
 /// <summary>
-/// Secondary relationship dimensions tracked alongside <see cref="NpcRelationship.RelationshipScore"/>
-/// and its wound states — SFD Système global de dialogues §4.1: the axes coexist with the
-/// existing score/wounds, they do not replace either.
+/// Dimensions of NPC disposition used by authored dialogue.
 /// </summary>
 public enum RelationshipAxis
 {

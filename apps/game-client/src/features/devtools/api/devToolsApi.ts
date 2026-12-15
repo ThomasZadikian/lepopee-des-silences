@@ -2,7 +2,6 @@ import { HttpError, httpRequest } from '../../../shared/api/httpClient';
 import { getAccessToken } from '../../account/authSession';
 import type {
   DevToolsCombatResponse,
-  DevToolsCombatRiskTier,
   DevToolsCombatScenarioResponse,
   DevToolsRunResponse,
   DevToolsStatusResponse,
@@ -98,11 +97,10 @@ export const devToolsApi = {
     return post<DevToolsRunResponse>(token, `/api/dev/v2/runs/${runId}/curses/clear`);
   },
 
-  startCombatScenario(token: string, runId: string, riskTier: DevToolsCombatRiskTier = 'Tendu') {
+  startCombatScenario(token: string, runId: string) {
     return post<DevToolsCombatScenarioResponse>(
       token,
       `/api/dev/v2/runs/${runId}/combat-scenarios/start`,
-      { riskTier },
     );
   },
 

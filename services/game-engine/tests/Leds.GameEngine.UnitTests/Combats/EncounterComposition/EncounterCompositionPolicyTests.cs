@@ -195,10 +195,8 @@ public sealed class EncounterCompositionPolicyTests
         var visitor = FragileEnemy with { Key = "generic", MinRiskLevel = 1, MaxRiskLevel = 5 };
         var result = Policy.Compose(CreateContext(5, encounterType, enemies: [dummy, guardian, rare, visitor], roomKey: room));
         result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key != visitor.Key);
-        if (encounterType == "Rare")
-            result.PreferredEnemyKey.Should().Be(rare.Key);
-        if (encounterType == "Elite")
-            result.PreferredEnemyKey.Should().Be(guardian.Key);
+        var standard = Policy.Compose(CreateContext(5, "Combat", enemies: [dummy, guardian, rare, visitor], roomKey: room));
+        result.Should().BeEquivalentTo(standard);
     }
 
     [Fact]
@@ -270,7 +268,6 @@ public sealed class EncounterCompositionPolicyTests
             roomKey: room) with { InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty) };
 
         var result = Policy.Compose(context);
-        result.PreferredEnemyKey.Should().BeNull();
         result.Should().BeEquivalentTo(Policy.Compose(context with { EncounterType = "Combat" }));
         result.EnemyCount.Should().BeInRange(1, 3);
     }
@@ -460,31 +457,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     [Fact]
-    public void Compose_ShouldIncreaseBudget_ForElite()
-    {
-        var combatContext = CreateContext(riskLevel: 3, encounterType: "Combat");
-        var eliteContext = CreateContext(riskLevel: 3, encounterType: "Elite", enemies: [EliteEnemy]);
-
-        var combatResult = Policy.Compose(combatContext);
-        var eliteResult = Policy.Compose(eliteContext);
-
-        eliteResult.DifficultyBudget.Should().Be(combatResult.DifficultyBudget + 2);
-    }
-
-    [Fact]
-    public void Compose_ShouldIncreaseBudget_ForRare()
-    {
-        var combatContext = CreateContext(riskLevel: 3, encounterType: "Combat");
-        var rareEnemy = GuardEnemy with { Rarity = "Rare" };
-        var rareContext = CreateContext(riskLevel: 3, encounterType: "Rare", enemies: [rareEnemy]);
-
-        var combatResult = Policy.Compose(combatContext);
-        var rareResult = Policy.Compose(rareContext);
-
-        rareResult.DifficultyBudget.Should().Be(combatResult.DifficultyBudget + 1);
-    }
-
-    [Fact]
     public void Compose_ShouldNotIncreaseBudget_ForDeepRoom()
     {
         // Depth/RoomIndex is no longer a difficulty axis — risk tier alone drives budget.
@@ -520,28 +492,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     [Fact]
-    public void Compose_ShouldSelectAtMostTwoEnemies_ForElite()
-    {
-        var context = CreateContext(riskLevel: 5, encounterType: "Elite", enemies: [EliteEnemy, GuardEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.EnemyCount.Should().BeLessThanOrEqualTo(2);
-    }
-
-    [Fact]
-    public void Compose_ShouldSelectExactlyOneEnemy_ForRare()
-    {
-        // Rare is always solo now — never brings a second enemy, unlike the old logic.
-        var rareEnemy = GuardEnemy with { Rarity = "Rare" };
-        var context = CreateContext(riskLevel: 5, encounterType: "Rare", enemies: [rareEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.EnemyCount.Should().Be(1);
-    }
-
-    [Fact]
     public void Compose_ShouldSelectOneEnemy_ForRoomBoss()
     {
         var context = CreateContext(riskLevel: 5, encounterType: "RoomBoss", enemies: [HighDifficultyEnemy]);
@@ -563,91 +513,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     // --- Archetypes ---
-
-    [Fact]
-    public void Compose_ShouldPreferEliteEnemy_ForEliteEncounter_WhenAvailable()
-    {
-        var context = CreateContext(
-            riskLevel: 4,
-            encounterType: "Elite",
-            enemies: [GuardEnemy, EliteEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == EliteEnemy.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldPreferTaggedEliteEnemy_ForEliteEncounter_WhenAvailable()
-    {
-        var context = CreateContext(
-            riskLevel: 4,
-            encounterType: "Elite",
-            enemies: [GuardEnemy, TaggedEliteEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == TaggedEliteEnemy.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldRejectRareEncounter_WhenCatalogHasNoRarityTaggedEnemy()
-    {
-        var context = CreateContext(
-            riskLevel: 3,
-            encounterType: "Rare",
-            enemies: [GuardEnemy, SupportEnemy]);
-
-        var act = () => Policy.Compose(context);
-
-        act.Should().Throw<DomainException>().WithMessage("*explicitly authored with Rare rarity*");
-    }
-
-    [Fact]
-    public void Compose_ShouldPreferRarityTaggedEnemy_ForRareEncounter()
-    {
-        var rareTagged = GuardEnemy with { Key = "enemy.rare-tagged.v1", Rarity = "Rare" };
-        var context = CreateContext(
-            riskLevel: 3,
-            encounterType: "Rare",
-            enemies: [SupportEnemy, rareTagged]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().ContainSingle().Which.Key.Should().Be(rareTagged.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldEscortEliteWithAStrictlyWeakerEnemy_WhenOneFitsTheBudget()
-    {
-        var weaker = FragileEnemy with { Key = "enemy.weaker.v1", BaseDifficulty = 1 };
-        var context = CreateContext(
-            riskLevel: 5,
-            encounterType: "Elite",
-            enemies: [EliteEnemy, weaker]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == EliteEnemy.Key);
-        result.SelectedEnemies.Should().Contain(e => e.Key == weaker.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldFieldEliteAlone_WhenNoStrictlyWeakerEnemyIsEligible()
-    {
-        // An equal-difficulty candidate must never be picked as an escort — only a
-        // strictly weaker one — so with no weaker enemy in the pool, Elite fields alone.
-        // (No "elite" tag/archetype here so it can't itself be picked as the preferred pick.)
-        var equallyStrong = GuardEnemy with { Key = "enemy.equally-strong.v1", BaseDifficulty = 10 };
-        var context = CreateContext(
-            riskLevel: 5,
-            encounterType: "Elite",
-            enemies: [EliteEnemy, equallyStrong]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().ContainSingle().Which.Key.Should().Be(EliteEnemy.Key);
-    }
 
     [Fact]
     public void Compose_ShouldUseCatalogMenace_ToStayWithinBudget()

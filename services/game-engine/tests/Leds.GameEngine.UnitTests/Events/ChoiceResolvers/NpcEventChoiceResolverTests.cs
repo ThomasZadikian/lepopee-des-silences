@@ -314,7 +314,7 @@ public sealed class NpcEventChoiceResolverTests
     }
 
     [Fact]
-    public async Task ResolveAsync_ShouldRecruitCompanion_WhenCompanionOfferingIsTaken()
+    public async Task ResolveAsync_ShouldNotRecruitFromLegacyCompanionOffering()
     {
         var (run, node) = CreateRunWithActiveOfferingGiver();
         var context = new CurrentEventChoiceResolutionContext(run, run.CurrentRoom, node, "take-companion");
@@ -324,10 +324,7 @@ public sealed class NpcEventChoiceResolverTests
         var result = await sut.ResolveAsync(context);
 
         result.Accepted.Should().BeTrue();
-        playerProfileGateway.RecruitedCompanions.Should().ContainSingle(
-            c => c.PlayerId == run.PlayerId
-                && c.CompanionDefinitionKey == "character.test-companion"
-                && c.SkillKeys.Contains("skill.basic.guard"));
+        playerProfileGateway.ClaimedOfferings.Should().BeEmpty();
     }
 
 }

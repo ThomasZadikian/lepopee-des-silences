@@ -2280,12 +2280,6 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasDefaultValue("Standard")
                         .HasColumnName("progression_mode");
 
-                    b.Property<int>("ReputationGainBonusPercent")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("reputation_gain_bonus_percent");
-
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")

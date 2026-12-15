@@ -45,7 +45,6 @@ export type Fighter = {
   counterGuardPrimed?: boolean;
   counterGuardFirm?: boolean;
   secondOpeningReady?: boolean;
-  guardianProtectedBy?: { id: string; name: string };
   slot?: number;
   mana?: number; maxMana?: number; guard?: number; charge?: number;
   attackRegister?: EmotionalRegisterCode;
@@ -84,6 +83,5 @@ export function hasRearProtectionAura(fighter: Fighter): boolean {
 /** All active protections share one silhouette outline per living ally. */
 export function hasAllyProtectionAura(fighter: Fighter): boolean {
   return fighter.side === 'ally' && fighter.hp > 0 && (fighter.isRearProtected === true
-    || fighter.counterGuardPrimed || fighter.secondOpeningReady
-    || fighter.guardianProtectedBy !== undefined);
+    || fighter.counterGuardPrimed === true || fighter.secondOpeningReady === true);
 }

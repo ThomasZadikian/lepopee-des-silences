@@ -894,17 +894,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
 
             var goldShielded = combat is TacticalCombat && actor.Side != target.Side
                 && MinaCombatKit.Find(target, MinaCombatKit.GoldGuard) is not null;
-            if (!goldShielded && combat is TacticalCombat sideBattle && actor.Side == CombatantSide.Enemy
-                && string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
-                && sideBattle.RedirectPhysicalHit(target) is { } protector)
-            {
-                allyRedirects.Add(new AllyRedirectDto(target.Id.Value, protector.Id.Value));
-                logEntries.Add(CreateLog("AllyIntercepted",
-                    $"La Gardienne du seuil détourne le coup contre {target.DisplayName} vers {protector.DisplayName}.",
-                    actor, skill, [target, protector]));
-                target = protector;
-            }
-            else if (!goldShielded && allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
+            if (!goldShielded && allowCounterGuard && TacticalCombat.CanCounterGuardInterceptStrike(skill, targets.Count)
                 && combat is TacticalCombat counterGuard
                 && counterGuard.TryInterceptCounterGuardHit(actor, target, skill) is { } reaction)
             {

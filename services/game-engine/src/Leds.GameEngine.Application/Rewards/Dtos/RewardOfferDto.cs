@@ -1,4 +1,3 @@
-using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Runs;
 using RewardTypeCode = Leds.GameEngine.Domain.Rewards.RewardType;
@@ -11,7 +10,6 @@ public sealed record RewardOfferDto(
     string State,
     IReadOnlyCollection<RewardChoiceDto> Choices,
     Guid? SelectedChoiceId,
-    CombatScalingDto? CombatScaling,
     IReadOnlyCollection<DefeatedEnemySummaryDto> DefeatedEnemies,
     IReadOnlyCollection<BonusLootEntryDto> BonusLoot,
     int PalaceShardsAwarded = 0,
@@ -25,7 +23,6 @@ public sealed record RewardOfferDto(
             offer.State.ToString(),
             offer.Choices.Select(RewardChoiceDto.FromDomain).ToArray(),
             offer.SelectedChoiceId?.Value,
-            offer.CombatScaling is { } s ? CombatScalingDto.FromDomain(s) : null,
             offer.DefeatedEnemies.Select(DefeatedEnemySummaryDto.FromDomain).ToArray(),
             offer.BonusLoot.Select(BonusLootEntryDto.FromDomain).ToArray(), offer.PalaceShardsAwarded, MerchantTrade.IsMerchant(offer));
     }
@@ -107,24 +104,4 @@ public sealed record RewardChoiceDto(
         return Enum.GetNames<RunItemRarity>().FirstOrDefault(name =>
             string.Equals(name, rarityCode, StringComparison.OrdinalIgnoreCase));
     }
-}
-
-/// <summary>
-/// Exposes the combat risk-scaling metadata attached to a combat reward offer.
-/// Useful for future item-generation pipelines and for test assertions.
-/// </summary>
-public sealed record CombatScalingDto(
-    string CombatTier,
-    string RiskTier,
-    double DifficultyMultiplier,
-    double LootMultiplier,
-    int EclatsBaseAmount)
-{
-    public static CombatScalingDto FromDomain(CombatRiskProfile profile) =>
-        new(
-            profile.Tier.ToString(),
-            profile.RiskTier.ToString(),
-            profile.DifficultyMultiplier,
-            profile.LootMultiplier,
-            profile.EclatsBaseAmount);
 }

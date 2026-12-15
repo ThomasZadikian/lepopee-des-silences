@@ -76,7 +76,6 @@ public static class RunPersistenceMapper
             SuspendedSevereLawModifierIdsJson = run.SuspendedSevereLawModifierIds.Count > 0
                 ? JsonSerializer.Serialize(run.SuspendedSevereLawModifierIds)
                 : null,
-            ReputationGainBonusPercent = run.ReputationGainBonusPercent,
             HimLitProtectionEnabled = run.HimLitProtectionEnabled,
             HealingBonusPercent = run.HealingBonusPercent,
             CaliceInfiniEnabled = run.CaliceInfiniEnabled,
@@ -440,7 +439,7 @@ public static class RunPersistenceMapper
         var emotionalAffinityMatrix = DeserializeEmotionalAffinityMatrix(entity);
         var mode = Enum.TryParse<RunMode>(entity.Mode, out var runMode) ? runMode : RunMode.Normal;
         var activeTacticalCombat = entity.ActiveCombat is not null
-            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix, ignoreRiskTier: mode == RunMode.Normal)
+            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix, ignoreRiskTier: true)
             : null;
 
         var playerState = entity.PlayerState is not null
@@ -450,7 +449,7 @@ public static class RunPersistenceMapper
         var runItems = entity.InventoryItems.Select(item => ToDomainRunItem(item)).ToList();
 
         var runModifiers = entity.RunModifiers
-            .Where(modifier => modifier.Type != "PalaceCombatMemory")
+            .Where(modifier => modifier.Type is not ("PalaceCombatMemory" or "ReputationChangeDoubled" or "WoundHealingBlocked"))
             .Select(m => RunModifier.Rehydrate(
                 new RunModifierId(m.Id),
                 Enum.Parse<RunModifierType>(m.Type),
@@ -528,7 +527,6 @@ public static class RunPersistenceMapper
             technicalRecoveryState: Enum.TryParse<TechnicalRecoveryState>(entity.TechnicalRecoveryState, out var recoveryState)
                 ? recoveryState
                 : TechnicalRecoveryState.None,
-            reputationGainBonusPercent: entity.ReputationGainBonusPercent,
             himLitProtectionEnabled: entity.HimLitProtectionEnabled,
             healingBonusPercent: entity.HealingBonusPercent,
             caliceInfiniEnabled: entity.CaliceInfiniEnabled,
@@ -1002,8 +1000,6 @@ public static class RunPersistenceMapper
 
     private sealed record NpcRelationshipSnapshot(
         string NpcKey,
-        int RelationshipScore,
-        Dictionary<string, WoundState> WoundStates,
         List<string> Flags,
         int TimesMet,
         string? CurrentDialogueNodeKey,
@@ -1014,8 +1010,6 @@ public static class RunPersistenceMapper
     {
         var snapshots = relationships.Select(r => new NpcRelationshipSnapshot(
             r.NpcKey,
-            r.RelationshipScore,
-            r.WoundStates.ToDictionary(kv => kv.Key, kv => kv.Value),
             r.Flags.ToList(),
             r.TimesMet,
             r.CurrentDialogueNodeKey,
@@ -1036,8 +1030,6 @@ public static class RunPersistenceMapper
             {
                 run.RehydrateNpcRelationship(NpcRelationship.Rehydrate(
                     snapshot.NpcKey,
-                    snapshot.RelationshipScore,
-                    snapshot.WoundStates,
                     snapshot.Flags,
                     snapshot.TimesMet,
                     snapshot.CurrentDialogueNodeKey,

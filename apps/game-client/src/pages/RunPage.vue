@@ -14,6 +14,7 @@ import DevToolsLauncher from '../features/devtools/components/DevToolsLauncher.v
 import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
 import EventChoiceResultPanel from '../features/events/components/EventChoiceResultPanel.vue';
 import EventOutcomePanel from '../features/events/components/EventOutcomePanel.vue';
+import RestOutcomePanel from '../features/events/components/RestOutcomePanel.vue';
 import MerchantPanel from '../features/events/components/MerchantPanel.vue';
 import NpcDialoguePanel from '../features/events/components/NpcDialoguePanel.vue';
 import type { CurrentEventChoiceResultDto } from '../features/events/types/eventTypes';
@@ -684,10 +685,19 @@ watch(() => route.params.runId, async () => {
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
         <NodeOverlay
           v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome"
-          size="card"
+          :size="runStore.lastOutcome.resolutionKind === 'RestResolved' ? 'wide' : 'card'"
+          :motion="graphMotion"
         >
+          <RestOutcomePanel
+            v-if="runStore.lastOutcome.resolutionKind === 'RestResolved'"
+            :outcome="runStore.lastOutcome"
+            :busy="runStore.isLoading"
+            :motion="graphMotion"
+            :in-hall="runStore.currentRoom?.catalogRoomKey === 'room.halldentree'"
+            @continue="runStore.continueAfterOutcome"
+          />
           <LawResolutionPanel
-            v-if="runStore.lastOutcome.resolutionKind === 'PalaceLawOffered'"
+            v-else-if="runStore.lastOutcome.resolutionKind === 'PalaceLawOffered'"
             :outcome="runStore.lastOutcome"
             :is-loading="runStore.isLoading"
             :active-laws="runStore.currentRun.activePalaceLaws"

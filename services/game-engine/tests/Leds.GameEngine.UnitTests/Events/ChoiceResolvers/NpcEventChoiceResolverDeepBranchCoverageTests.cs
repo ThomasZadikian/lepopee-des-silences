@@ -102,8 +102,6 @@ public sealed class NpcEventChoiceResolverDeepBranchCoverageTests
         return new NpcEventChoiceResolver(catalog.Object, player.Object);
     }
 
-    private static CatalogNpcDefinition Npc(IReadOnlyCollection<CatalogNpcWound>? wounds) =>
-        new("npc.test", "NPC", "Description", [], [], [], Wounds: wounds);
 
     private static CatalogRewardCurseEntry Entry(
         IReadOnlyCollection<CatalogRewardCurseAvailability>? availability = null,

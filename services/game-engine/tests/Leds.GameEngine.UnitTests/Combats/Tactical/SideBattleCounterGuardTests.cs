@@ -306,36 +306,4 @@ public sealed partial class SideBattleTests
             new(run.Id.Value, run.PlayerId, porteur.Id.Value), default))
             .Should().ThrowAsync<ConflictException>();
     }
-
-    [Fact]
-    public void SpecificGardienneProtectionTakesPrecedenceWithoutConsumingCounterGuard()
-    {
-        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 100, speed: 20);
-        var guard = Ally("guard", "Mané", "Guard", 100, speed: 15);
-        var rear = Ally("rear", "Mina", "Support", 100, speed: 5);
-        var strike = Skill("test.shared-ward", "Physical");
-        var enemy = Combatant.CreateEnemy("e", "Sentinelle", "Guard", 100, [strike], speed: 10);
-        enemy.ApplyEquipmentCombatModifiers(100, 0, 0);
-        var combat = Make([(porteur, SideBattleRank.Back), (guard, SideBattleRank.Front), (rear, SideBattleRank.Back)],
-            [(enemy, SideBattleRank.Front)], allySupport: true);
-        combat.ArmCounterGuard(porteur.Id.Value);
-        combat.AdvanceToNextCombatant();
-        combat.CallAllySupport(guard.Id.Value, rear.Id.Value);
-        combat.AdvanceToNextCombatant();
-
-        var resolver = new CombatSkillEffectResolver();
-        var first = resolver.Resolve(combat, enemy, strike, [rear]);
-
-        first.AllyRedirects.Should().ContainSingle()
-            .Which.Should().Be(new AllyRedirectDto(rear.Id.Value, guard.Id.Value));
-        first.FollowUpEvents.Should().BeNull();
-        combat.ActiveInterception.Should().BeNull();
-        combat.CounterGuardProtectorId.Should().Be(porteur.Id.Value);
-
-        var second = resolver.Resolve(combat, enemy, strike, [rear]);
-        second.AllyRedirects.Should().ContainSingle()
-            .Which.Should().Be(new AllyRedirectDto(rear.Id.Value, porteur.Id.Value, "CounterGuard"));
-        combat.CounterGuardProtectorId.Should().BeNull();
-    }
-
 }

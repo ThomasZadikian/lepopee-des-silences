@@ -60,17 +60,6 @@ public enum RunModifierType
     /// symmetric) is boosted +20% for the floor. See CombatFactory.ApplyAllyHealingBonus.</summary>
     AllyHealingBonus = 27,
 
-    /// <summary>"Loi du Nom Retenu" (law.nom-retenu) — every NPC reputation change for the
-    /// floor (both gains AND losses/transgressions) is doubled. See
-    /// Run.ScaleReputationGain.</summary>
-    ReputationChangeDoubled = 28,
-
-    /// <summary>"Loi du Témoin" (law.temoin) — armed NPC wounds cannot be soothed for the
-    /// floor, neither by a dialogue act ("SootheWound") nor by score threshold
-    /// ("RefreshWounds") — worsening (arming/rupturing) is unaffected. See
-    /// NpcEventChoiceResolver's IsWoundHealingBlocked check.</summary>
-    WoundHealingBlocked = 29,
-
     /// <summary>"Loi du Silence Dû" (law.silence-du) — both sides: Physical-category
     /// skills deal +8% damage, and every Player-side skill cast costs +2 flat mana. See
     /// CombatFactory.ApplySilenceDuBundle.</summary>

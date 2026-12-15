@@ -17,7 +17,6 @@ export type DevToolsCombatResponse = {
   combat: TacticalCombatRuntimeDto;
 };
 
-export type DevToolsCombatRiskTier = 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
 
 export type DevToolsCombatScenarioResponse = {
   message: string;

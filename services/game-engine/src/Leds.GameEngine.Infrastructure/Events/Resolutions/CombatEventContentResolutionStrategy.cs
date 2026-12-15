@@ -20,21 +20,13 @@ public sealed class CombatEventContentResolutionStrategy : IEventContentResoluti
     private const string TemplateVersion = "1.0";
 
     public IReadOnlyCollection<NodeEventType> SupportedEventTypes { get; } =
-        new[] { NodeEventType.Combat, NodeEventType.Elite };
+        new[] { NodeEventType.Combat };
 
     public Task<Result<ResolvedNodeEventContent>> ResolveAsync(
         EventContentResolutionContext context,
         CancellationToken cancellationToken = default)
     {
-        ResolvedNodeEventContent content = context.EventType == NodeEventType.Elite
-            ? new ResolvedEliteEventContent(
-                EventTemplateKey: DefaultEventTemplateKey,
-                EventTemplateVersion: TemplateVersion,
-                Tags: [],
-                EnemyTemplateKey: DefaultEnemyTemplateKey,
-                EnemyTemplateVersion: TemplateVersion,
-                RiskLevel: context.RiskLevel)
-            : new ResolvedCombatEventContent(
+        ResolvedNodeEventContent content = new ResolvedCombatEventContent(
                 EventTemplateKey: DefaultEventTemplateKey,
                 EventTemplateVersion: TemplateVersion,
                 Tags: [],

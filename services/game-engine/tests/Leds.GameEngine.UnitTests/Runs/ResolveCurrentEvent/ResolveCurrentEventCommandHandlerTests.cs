@@ -131,6 +131,55 @@ public sealed class ResolveCurrentEventCommandHandlerTests
     }
 
     [Fact]
+    public async Task Rest_RecoversLivingPartyOnceWithoutRevivingOrOpeningLoot()
+    {
+        var run = Run.StartNew(Guid.NewGuid(), "rest-test", Room.InfiniteWayLayout, "test",
+            TestGameEngineFactory.CreateThresholdRoom(NodeEventType.Rest), DateTimeOffset.UtcNow,
+            maxHp: 100, currentHp: 100, mana: 40, maxMana: 40,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+        TestGameEngineFactory.EnterNode(run, run.CurrentRoom.AvailableNodes.Single(node => node.EventType == NodeEventType.Rest));
+        var stats = RunCharacterStatSnapshot.Create(100, 12, 7, 0, 10, 10, 0, 40, 0);
+        RunCharacterSnapshot Member(string key) =>
+            RunCharacterSnapshot.Create(Guid.NewGuid(), key, key, stats, [], emotionalRegisterCode: "Neutral");
+        var porteur = Member("character.player.self");
+        var mina = Member("character.mina");
+        var thomas = Member("character.thomas");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur",
+            [porteur, mina, thomas], DateTimeOffset.UtcNow));
+        var maxHp = run.PlayerState.MaxVitality;
+        var maxMana = run.PlayerState.MaxMana;
+        run.ApplyVitalityLoss(maxHp / 2);
+        run.PlayerState.SpendMana(maxMana / 2);
+        var beforeHp = run.PlayerState.CurrentVitality;
+        var beforeMana = run.PlayerState.Mana;
+        mina.UpdateCurrentResources(97, 2);
+        thomas.UpdateCurrentResources(0, 2);
+
+        var repository = new Mock<IRunRepository>();
+        repository.Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None)).ReturnsAsync(run);
+        var handler = CreateHandler(repository, CreateDispatcherMock(NodeEventResolutionKind.RestResolved));
+        var request = new ResolveCurrentEventCommand(run.Id.Value);
+
+        var response = await handler.Handle(request, CancellationToken.None);
+
+        response.Outcome.ResolutionKind.Should().Be("RestResolved");
+        response.Run.CurrentRoom.State.Should().Be(RoomState.NodeResolved.ToString());
+        run.PendingRewardOfferId.Should().BeNull();
+        run.CurrentHp.Should().Be(beforeHp + (int)Math.Round(maxHp * 0.25));
+        run.PlayerState.Mana.Should().Be(beforeMana + (int)Math.Round(maxMana * 0.25));
+        mina.CurrentVitality.Should().Be(100);
+        mina.CurrentMana.Should().Be(12);
+        thomas.CurrentVitality.Should().Be(0);
+        thomas.CurrentMana.Should().Be(2);
+
+        await FluentActions.Awaiting(() => handler.Handle(request, CancellationToken.None))
+            .Should().ThrowAsync<Leds.GameEngine.Domain.Common.DomainException>();
+        run.CurrentHp.Should().Be(beforeHp + (int)Math.Round(maxHp * 0.25));
+        mina.CurrentMana.Should().Be(12);
+        repository.Verify(repo => repo.UpdateAsync(run, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_ShouldThrowNotFoundException_WhenRunDoesNotExist()
     {
         var runId = Guid.NewGuid();

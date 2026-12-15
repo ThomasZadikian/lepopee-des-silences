@@ -110,7 +110,7 @@ Le Grimoire et les sorts hors talents sont décommissionnés : il n’y a plus d
 
 ## Choisir un allié en exploration
 
-- Le sélecteur de Statistiques et d’Équipement affiche toute l’équipe de la traversée. Un compagnon limité à la traversée reste sélectionnable pour consulter son état et équiper ses objets ; le vestiaire du Hall réassocie les héros par définition Catalogue à la traversée suivante. Un compagnon recruté via une offre de PNJ rejoint le profil et participe aux prochaines traversées selon la composition de départ.
+- Le sélecteur de Statistiques et d’Équipement affiche toute l’équipe de la traversée. Un compagnon limité à la traversée reste sélectionnable pour consulter son état et équiper ses objets ; le vestiaire du Hall réassocie les héros par définition Catalogue à la traversée suivante. Les offres des PNJ ne recrutent plus de compagnon permanent.
 - La Besace propose un destinataire vivant pour les baumes et consommables de mana compatibles. Les PV et le mana sont modifiés sur ce membre uniquement, puis conservés pour le prochain combat. Un objet de charge de traversée cible le protagoniste ; un objet de réanimation se joue en combat sur un allié K.O.
 
 ### Éclats du Palais à la victoire

@@ -38,7 +38,6 @@ public sealed class AccountPrivacyAndSettingsTests
             MainStoryProgress = profile.MainStoryProgress,
             PermanentUnlocks = profile.PermanentUnlocks,
             PermanentItems = profile.PermanentItems,
-            NpcReputationScores = profile.NpcReputationScores
         });
         var identity = UserIdentity.RegisterForAccount(
             profile.Id.Value,

@@ -7,7 +7,7 @@ namespace Leds.GameEngine.Domain.Protocol;
 /// occurrence, advancing <see cref="LocalRuleState"/> as a side effect. Deliberately stops short
 /// of APPLYING a consequence (moving an NPC, closing a path, starting combat) — that orchestration
 /// belongs to the Application layer, the same split already used for
-/// <see cref="Npcs.NpcRelationship"/>'s FractureEvaluator (computes) vs NpcConsequenceApplier
+/// LocalRuleEvaluator (computes) vs NpcConsequenceApplier
 /// (applies).
 /// </summary>
 public static class LocalRuleEvaluator

@@ -170,13 +170,9 @@ public sealed class CombatResolutionService : ICombatResolutionService
 
     private async Task<RewardOffer> CreateRewardOfferAsync(Run run, ICombatContext combat, MapNode? combatNode, CancellationToken cancellationToken)
     {
-        var eventType = combatNode?.EventType ?? NodeEventType.Combat;
-        if (run.Mode == RunMode.Normal)
-            eventType = CampaignCombatEvent.Normalize(eventType);
+        var eventType = CampaignCombatEvent.Normalize(combatNode?.EventType ?? NodeEventType.Combat);
         var source = eventType switch
         {
-            NodeEventType.Rare => RewardSource.Rare,
-            NodeEventType.Elite => RewardSource.Elite,
             NodeEventType.RoomBoss => RewardSource.RoomBoss,
             NodeEventType.FinalBoss => RewardSource.RoomBoss,
             _ => RewardSource.Combat
@@ -185,7 +181,7 @@ public sealed class CombatResolutionService : ICombatResolutionService
         return await _rewardOfferFactory.CreateCombatRewardOfferAsync(
             source,
             eventType,
-            run.Mode == RunMode.Normal ? (int)RiskTier.Unrated : (int)(combatNode?.CombatRiskTier ?? RiskTier.Tendu),
+            (int)RiskTier.Unrated,
             combat.Enemies,
             run.Seed,
             run.Id.Value,

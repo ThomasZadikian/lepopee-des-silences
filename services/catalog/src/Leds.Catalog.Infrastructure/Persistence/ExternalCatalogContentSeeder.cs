@@ -143,7 +143,6 @@ public sealed class ExternalCatalogContentSeeder
             : EmotionalRegisterCatalog.CodeOf(EmotionalRegisterCatalog.Parse(item.EmotionalAffinity));
         e.IsRecurring = item.IsRecurring;
         e.PersonaJson = item.Persona is null ? null : JsonSerializer.Serialize(item.Persona, JsonOptions);
-        e.WoundsJson = JsonSerializer.Serialize(item.Wounds ?? [], JsonOptions);
         e.DialogueGraphJson = item.DialogueGraph is null ? null : JsonSerializer.Serialize(item.DialogueGraph, JsonOptions);
         e.EncounterKeysJson = JsonSerializer.Serialize(item.EncounterKeys ?? [], JsonOptions);
         e.UpdatedAtUtc = now;
@@ -202,7 +201,6 @@ public sealed class ExternalCatalogContentSeeder
         string? EmotionalAffinity,
         bool IsRecurring,
         NpcPersona? Persona,
-        List<NpcWound>? Wounds,
         NpcDialogueGraph? DialogueGraph,
         IReadOnlyList<string>? EncounterKeys);
 

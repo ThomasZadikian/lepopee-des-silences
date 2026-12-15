@@ -9,16 +9,12 @@ public sealed class PlayerProgression
         int totalRunsCompleted,
         int totalRunsFailed,
         int totalRunsAbandoned,
-        int unspentStatPoints,
-        int totalStatPointsEarned,
         int palaceShardCount)
     {
         TotalRunsStarted = totalRunsStarted;
         TotalRunsCompleted = totalRunsCompleted;
         TotalRunsFailed = totalRunsFailed;
         TotalRunsAbandoned = totalRunsAbandoned;
-        UnspentStatPoints = unspentStatPoints;
-        TotalStatPointsEarned = totalStatPointsEarned;
         PalaceShardCount = palaceShardCount;
     }
 
@@ -26,10 +22,6 @@ public sealed class PlayerProgression
     public int TotalRunsCompleted { get; private set; }
     public int TotalRunsFailed { get; private set; }
     public int TotalRunsAbandoned { get; private set; }
-    /// <summary>Historical save compatibility only; permanent stat-point progression is retired.</summary>
-    public int UnspentStatPoints { get; private set; }
-    /// <summary>Historical save compatibility only; permanent stat-point progression is retired.</summary>
-    public int TotalStatPointsEarned { get; private set; }
 
     /// <summary>
     /// "Éclats du Palais" — the player's persistent currency (John's rare offering).
@@ -38,7 +30,7 @@ public sealed class PlayerProgression
 
     public static PlayerProgression CreateDefault()
     {
-        return new PlayerProgression(0, 0, 0, 0, 0, 0, 0);
+        return new PlayerProgression(0, 0, 0, 0, 0);
     }
 
     public void IncrementRunsStarted() => TotalRunsStarted++;
@@ -55,11 +47,9 @@ public sealed class PlayerProgression
         int totalRunsCompleted,
         int totalRunsFailed,
         int totalRunsAbandoned = 0,
-        int unspentStatPoints = 0,
-        int totalStatPointsEarned = 0,
         int palaceShardCount = 0)
     {
-        return new PlayerProgression(totalRunsStarted, totalRunsCompleted, totalRunsFailed, totalRunsAbandoned, unspentStatPoints, totalStatPointsEarned, palaceShardCount);
+        return new PlayerProgression(totalRunsStarted, totalRunsCompleted, totalRunsFailed, totalRunsAbandoned, palaceShardCount);
     }
 
     /// <summary>

@@ -6,7 +6,6 @@ using Leds.Player.Application.Players.SpendCurrency;
 using Leds.Player.Application.Players.ClaimNpcOffering;
 using Leds.Player.Application.Players.ClearPermanentItemContent;
 using Leds.Player.Application.Players.HasClaimedNpcOffering;
-using Leds.Player.Application.Players.RecruitCompanion;
 using Leds.Player.Application.Players.SetPermanentItemContent;
 using Leds.Player.Application.Players.UnlockSkill;
 using Leds.Player.Application.Players.AdvanceMainStory;
@@ -72,25 +71,6 @@ public sealed class InternalPlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UnlockSkillCommand(playerId, characterId, skillKey, request?.Source ?? "devtools");
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{playerId:guid}/companions/{companionKey}/recruit")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> RecruitCompanion(
-        Guid playerId,
-        string companionKey,
-        [FromBody] RecruitCompanionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new RecruitCompanionCommand(
-            playerId, companionKey, request.DisplayName,
-            request.MaxVitality, request.AttackPower, request.Defense, request.StartingGuard,
-            request.Speed, request.Initiative, request.Focus, request.Mana, request.Charge,
-            request.SkillKeys, request.MagicAttack, request.MagicDefense);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -212,21 +192,6 @@ public sealed record AwardCurrencyRequest([property: JsonRequired] int Amount);
 public sealed record SpendCurrencyRequest([property: JsonRequired] int Amount);
 
 public sealed record UnlockSkillRequest(string? Source);
-
-public sealed record RecruitCompanionRequest(
-    string DisplayName,
-    [property: JsonRequired] int MaxVitality,
-    [property: JsonRequired] int AttackPower,
-    [property: JsonRequired] int Defense,
-    [property: JsonRequired] int StartingGuard,
-    [property: JsonRequired] int Speed,
-    [property: JsonRequired] int Initiative,
-    [property: JsonRequired] int Focus,
-    [property: JsonRequired] int Mana,
-    [property: JsonRequired] int Charge,
-    IReadOnlyCollection<string> SkillKeys,
-    int MagicAttack = 0,
-    int MagicDefense = 0);
 
 public sealed record SourceRunRequest(Guid? SourceRunId);
 

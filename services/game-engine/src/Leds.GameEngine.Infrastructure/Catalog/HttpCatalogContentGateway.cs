@@ -1368,7 +1368,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             IsRecurring: source.IsRecurring,
             Persona: source.Persona is null ? null : MapNpcPersona(source.Persona),
             DialogueGraph: source.DialogueGraph is null ? null : MapNpcDialogueGraph(source.DialogueGraph),
-            Wounds: (source.Wounds ?? []).Select(MapNpcWound).ToArray(),
             EncounterKeys: source.EncounterKeys ?? [],
             BoundRoomKeys: source.BoundRoomKeys ?? [],
             Offerings: (source.Offerings ?? []).Select(MapNpcOffering).ToArray());
@@ -1386,13 +1385,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
 
     private static CatalogNpcPersona MapNpcPersona(CatalogNpcPersonaHttpResponse s) =>
         new(s.Tone, s.Register, s.Needs ?? [], s.Offerings ?? []);
-
-    private static CatalogNpcTransgression MapNpcTransgression(CatalogNpcTransgressionHttpResponse s) =>
-        new(s.WoundKey, s.TriggerFlag, s.RelationshipPenalty);
-
-    private static CatalogNpcWound MapNpcWound(CatalogNpcWoundHttpResponse s) =>
-        new(s.Key, s.WoundRegister, s.Reversibility, s.TenseThreshold, s.RuptureThreshold,
-            (s.Transgressions ?? []).Select(MapNpcTransgression).ToArray(), s.RupturedNarrativeKey);
 
     private static CatalogDialogueRequirement MapDialogueRequirement(CatalogDialogueRequirementHttpResponse s) =>
         new(s.Kind, s.FlagKey, s.WoundKey, s.RequiredWoundState, s.RequiredRelationshipScore);
@@ -1774,7 +1766,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         bool IsRecurring,
         CatalogNpcPersonaHttpResponse? Persona,
         CatalogNpcDialogueGraphHttpResponse? DialogueGraph,
-        IReadOnlyCollection<CatalogNpcWoundHttpResponse>? Wounds,
         IReadOnlyCollection<string>? EncounterKeys,
         IReadOnlyCollection<string>? BoundRoomKeys,
         IReadOnlyCollection<CatalogNpcOfferingHttpResponse>? Offerings);
@@ -1807,20 +1798,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string Register,
         IReadOnlyCollection<string>? Needs,
         IReadOnlyCollection<string>? Offerings);
-
-    private sealed record CatalogNpcTransgressionHttpResponse(
-        string WoundKey,
-        string TriggerFlag,
-        int RelationshipPenalty);
-
-    private sealed record CatalogNpcWoundHttpResponse(
-        string Key,
-        string WoundRegister,
-        string Reversibility,
-        int TenseThreshold,
-        int RuptureThreshold,
-        IReadOnlyCollection<CatalogNpcTransgressionHttpResponse>? Transgressions,
-        string? RupturedNarrativeKey);
 
     private sealed record CatalogDialogueRequirementHttpResponse(
         string Kind,

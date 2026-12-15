@@ -101,9 +101,7 @@ public sealed class ResolveCurrentEventCommandHandler
         var resolutionResult = _nodeEventResolverDispatcher.Resolve(resolutionContext);
 
         var isCombat = resolutionResult.ResolutionKind is NodeEventResolutionKind.CombatStarted
-            or NodeEventResolutionKind.EliteEncounterStarted
             or NodeEventResolutionKind.RoomBossEncounterStarted
-            or NodeEventResolutionKind.RareCombatStarted
             or NodeEventResolutionKind.FinalBossEncounterStarted;
 
         CombatEncounterDraftDto? encounterDraftDto = null;
@@ -121,14 +119,13 @@ public sealed class ResolveCurrentEventCommandHandler
             {
                 resolvedContent = await ResolveEventContentAsync(run, room, selectedNode, cancellationToken);
 
-                // Combat/Elite/RoomBoss/RareCombat content carries a legacy EnemyTemplateKey that
+                // Combat/RoomBoss content carries a legacy EnemyTemplateKey that
                 // used to seed a throwaway single-enemy CombatInstance just to mint a CombatId —
                 // the real encounter (enemies, stats, skills) always comes from the draft generated
                 // below via ListCompatibleEnemyDefinitionsAsync, so that legacy catalog round-trip
                 // was pure overhead (and broke entirely once the legacy EnemyTemplate content
                 // stopped being seeded). Mint the id directly instead.
-                if (resolvedContent is not (ResolvedCombatEventContent or ResolvedEliteEventContent
-                    or ResolvedRoomBossEventContent or ResolvedRareCombatEventContent))
+                if (resolvedContent is not (ResolvedCombatEventContent or ResolvedRoomBossEventContent))
                 {
                     throw new DomainException(
                         "Expected combat, elite, room boss, or rare combat event content but got a different type.");
@@ -238,6 +235,10 @@ public sealed class ResolveCurrentEventCommandHandler
             run.ResolveCurrentEvent();
             selectedNode.ChooseEventOption("item");
         }
+        else if (resolutionResult.ResolutionKind == NodeEventResolutionKind.RestResolved)
+        {
+            run.ResolveCurrentRest();
+        }
         else if (selectedNode.EventType == NodeEventType.Merchant)
         {
             var merchantRewardOffer = await _rewardOfferFactory.CreateMerchantRewardOfferAsync(
@@ -344,45 +345,13 @@ public sealed class ResolveCurrentEventCommandHandler
         var encounterType = resolutionResult.ResolutionKind switch
         {
             NodeEventResolutionKind.CombatStarted => "Combat",
-            NodeEventResolutionKind.EliteEncounterStarted => "Elite",
             NodeEventResolutionKind.RoomBossEncounterStarted => "RoomBoss",
-            NodeEventResolutionKind.RareCombatStarted => "Rare",
             NodeEventResolutionKind.FinalBossEncounterStarted => "FinalBoss",
             _ => "Combat"
         };
 
-        if (run.Mode == RunMode.Normal && encounterType is "Elite" or "Rare")
-            encounterType = nameof(NodeEventType.Combat);
-
-        // Persisted or debug node tiers have no effect on a normal traversal.
         var campaign = run.Mode == RunMode.Normal;
-        var generatedRiskTier = selectedNode.CombatRiskTier
-            ?? Leds.GameEngine.Domain.Combats.RiskTier.Tendu;
-
-        var enemyCount = campaign ? 1 : encounterType switch
-        {
-            "Elite" => 1,
-            "Rare" => 1,
-            "RoomBoss" => 1,
-            "FinalBoss" => 1,
-            _ => generatedRiskTier switch
-            {
-                Leds.GameEngine.Domain.Combats.RiskTier.Calme => 2,
-                Leds.GameEngine.Domain.Combats.RiskTier.Tendu => 3,
-                Leds.GameEngine.Domain.Combats.RiskTier.Dangereux
-                    or Leds.GameEngine.Domain.Combats.RiskTier.Perilleux => 4,
-                _ => 5
-            }
-        };
-        var catalogRiskLevel = campaign ? (int)Leds.GameEngine.Domain.Combats.RiskTier.Unrated : encounterType switch
-        {
-            "Elite" => (int)Leds.GameEngine.Domain.Combats.RiskTier.Dangereux,
-            "RoomBoss" or "FinalBoss" => (int)Leds.GameEngine.Domain.Combats.RiskTier.Fatal,
-            "Rare" => Math.Max(
-                (int)Leds.GameEngine.Domain.Combats.RiskTier.Tendu,
-                (int)generatedRiskTier),
-            _ => (int)generatedRiskTier
-        };
+        var enemyCount = campaign || encounterType != nameof(NodeEventType.Combat) ? 1 : 3;
 
         // Scale the encounter from the active run's equipped talent loadouts, not account progression.
         var highestTalentLevel = campaign && run.PlayerSnapshot is { } party
@@ -397,7 +366,7 @@ public sealed class ResolveCurrentEventCommandHandler
             NodeId: selectedNode.Id.Value,
             RoomType: room.RoomType.ToString(),
             RoomIndex: room.Depth,
-            RiskLevel: catalogRiskLevel,
+            RiskLevel: 0,
             EncounterType: encounterType,
             EnemyCount: Math.Min(enemyCount, TacticalCombatFactory.MaxSideBattleEnemies),
             NodeDepth: selectedNode.Row,
@@ -467,10 +436,8 @@ public sealed class ResolveCurrentEventCommandHandler
             RoomDepth: room.Depth,
             NodeDepth: selectedNode.Row,
             EventOrder: 1,
-            EventType: run.Mode == RunMode.Normal
-                ? CampaignCombatEvent.Normalize(selectedNode.EventType) : selectedNode.EventType,
-            RiskLevel: run.Mode == RunMode.Normal && MapNode.IsCombatFlavored(selectedNode.EventType)
-                ? 0 : selectedNode.RiskLevel,
+            EventType: CampaignCombatEvent.Normalize(selectedNode.EventType),
+            RiskLevel: MapNode.IsCombatFlavored(selectedNode.EventType) ? 0 : selectedNode.RiskLevel,
             RewardProfile: selectedNode.RewardProfile,
             ActivePalaceLawKeys: run.ActivePalaceLaws
                 .Where(law => !law.IsConsumed)

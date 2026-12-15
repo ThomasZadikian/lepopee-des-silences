@@ -21,7 +21,6 @@ public interface INpcDefinition : ICatalogContent
 
     NpcDialogueGraph? DialogueGraph { get; }
 
-    IReadOnlyCollection<NpcWound> Wounds { get; }
 
     IReadOnlyCollection<string> EncounterKeys { get; }
 

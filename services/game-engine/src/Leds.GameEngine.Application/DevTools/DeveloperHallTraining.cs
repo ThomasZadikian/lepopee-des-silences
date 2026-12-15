@@ -43,7 +43,7 @@ public static class DeveloperHallTraining
             throw new ArgumentException(error, nameof(setup));
 
         var node = MapNode.Create(NodeEventType.Combat, riskLevel: 20, rewardProfile: "training.no-loot",
-            row: 0, lane: 0, parentNodeIds: [], combatRiskTier: RiskTier.Tendu);
+            row: 0, lane: 0, parentNodeIds: []);
         var room = Room.Create(0, RoomType.Threshold, "Neutral", bossProfile: null, nodes: [node]);
         room.AttachCatalogBinding(new CatalogRoomBinding("room.developer-island.training", "Île · Atelier de combat",
             "Essai isolé avec l’équipe du Hall.", null, null, null, null, false));

@@ -22,7 +22,7 @@ const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
   Combat: ['Combat', '✷', 'veilleur'],
   RoomBoss: ['Gardien', '✷', 'veilleur'], FinalBoss: ['Gardien final', '✷', 'veilleur'],
-  Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '◔', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
+  Item: ['Objet', '✦', 'salon'], Rest: ['Repos', '♨', 'the'], Npc: ['Rencontre', '◈', 'majordome'],
   Merchant: ['Marchand', '¤', 'majordome'], Curse: ['Malédiction', '✧', 'tapis'], Memory: ['Mémoire', '▤', 'registre'],
 };
 type Plotted = { id: string; x: number; y: number; miniatureScale?: number; door?: boolean; asset: string; name: string; glyph: string; node?: NodeDto; encounter?: HallEncounterPreview };
@@ -37,7 +37,7 @@ const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
 let advanceTimer: ReturnType<typeof setTimeout> | undefined;
 const hallHints: Record<string, string> = {
-  Rest: 'Une halte pour reprendre des forces.',
+  Rest: 'Récupère jusqu’à 25 % des PV et du mana maximum des alliés debout. Aucun butin.',
   Npc: 'Une rencontre et un choix à faire.',
   Item: 'Un objet à découvrir.',
   Memory: 'Un fragment du Palais à découvrir.',
@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
           :data-encounter-enemy="(!isHall || reachable.has(point.id)) ? point.encounter?.enemyKey : undefined"
           :data-encounter-rarity="(!isHall || reachable.has(point.id)) ? point.encounter?.rarity : undefined"
           :style="{ left: `${point.x}%`, top: `${point.y}%`,
-            '--seal-color': reachable.has(point.id) && point.encounter ? itemRarityMeta(point.encounter.rarity).color : undefined }">
+            '--seal-color': point.node?.type === 'Rest' ? '#f2b871' : reachable.has(point.id) && point.encounter ? itemRarityMeta(point.encounter.rarity).color : undefined }">
           <span v-if="isHall && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
             class="floor-seal" aria-hidden="true" />
           <svg v-if="renderer === 'flat' && point.encounter && (!isHall || reachable.has(point.id))" class="encounter-miniature"

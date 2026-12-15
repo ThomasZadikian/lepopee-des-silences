@@ -36,7 +36,6 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
     case 'ChargeRestore':
     case 'NextCombatGuard':
     case 'TeamSpeedBonus':
-    case 'GrantTeamSkillPoints':
     case 'GrantTemporarySkill':
       return 'sap';
     case 'Guard':

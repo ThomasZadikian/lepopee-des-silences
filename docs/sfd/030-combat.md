@@ -97,7 +97,7 @@ adversaire ordinaire a son propre tirage, stable pour la graine, la traversée,
 le nœud et sa place dans la composition. Reprendre le nœud ou consulter son
 aperçu ne relance aucun tirage. Le Majordome reste Rare avec ses deux
 accompagnateurs Communs ; boss et atelier gardent leur fonctionnement dédié.
-Les anciens libellés de rencontre Rare/Élite ne créent plus ni groupe ni prime distincte.
+Les anciens libellés de rencontre Rare/Élite sont ramenés à Combat : aucun profil, groupe, bonus ni prime distincte. L’ancien niveau de danger d’un nœud ne pilote plus le combat ni le raccourci de l’Île des développeurs. Le profil de boss et la rareté individuelle restent indépendants.
 
 | Rareté de l’ennemi | Chance par adversaire ordinaire | Bonus de statistiques |
 | --- | ---: | ---: |
@@ -145,16 +145,6 @@ Source : [agrégation](../../services/game-engine/src/Leds.GameEngine.Applicatio
 - [Domaine de combat](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/TacticalCombat.cs), [rangs](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleRank.cs), [ciblage et zones](../../services/game-engine/src/Leds.GameEngine.Domain/Combats/Tactical/SideBattleTargeting.cs), [commandes HTTP](../../services/game-engine/src/Leds.GameEngine.Api/Controllers/RunsController.cs).
 - [Orchestration du rendu](../../apps/game-client/src/features/side-battle/liveBattle.ts), [journal](../../apps/game-client/src/features/side-battle/BattleJournal.vue), [verdict](../../apps/game-client/src/features/side-battle/BattleVerdict.vue).
 - [Tests serveur de combat de côté](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Combats/Tactical/SideBattleTests.cs), [tests d’API](../../services/game-engine/tests/Leds.GameEngine.IntegrationTests/Runs/SideBattleEndpointTests.cs), [tests de lecture client](../../apps/game-client/src/features/side-battle/liveBattle.test.ts).
-
-### Allié : la Gardienne du seuil
-
-Dans une traversée normale, la Présence du Hall permet de **parler à la Gardienne du seuil** pendant le dialogue du Majordome. L’option est facultative ; elle accorde un soutien pour cette traversée, pas un membre permanent. Reprendre ou quitter/reprendre une salle conserve ce lien pour la même traversée. Une nouvelle traversée ne le conserve pas.
-
-- **Allié → Gardienne du seuil** emploie l’action du personnage actif. Un appel partagé par combat, sans personnage ni tour ajouté à l’initiative.
-- Le serveur propose les alliés vivants qui ont un autre allié vivant strictement devant eux. Il choisit le rang le plus avancé, puis le premier emplacement de ce rang. Le survol nomme ce protecteur avant confirmation. Toute restriction d’action, notamment l’Éloge Funèbre, reste applicable.
-- Le premier coup physique direct réussi contre la cible est redirigé vers ce protecteur. Une esquive, un sort magique et un effet périodique ne déclenchent pas le soutien. La défense, les affinités et la garde du destinataire réel s’appliquent normalement. La protection expire au début de la prochaine activation de la cible, ou si le protecteur est vaincu ou ne se tient plus devant la cible.
-- L’intervention apparaît sans ajouter un combattant à la scène ni à l’initiative ; le journal attribue le coup au bon destinataire. Une sauvegarde de combat conserve l’utilisation et l’éventuelle interception encore armée.
-
 
 ## Mise en scène des frappes
 

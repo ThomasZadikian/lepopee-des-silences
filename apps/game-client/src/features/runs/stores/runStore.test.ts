@@ -446,6 +446,28 @@ describe('useRunStore actions', () => {
     expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('run-1');
   });
 
+  it('reopens the campfire after reloading a resolved rest without granting recovery again', async () => {
+    const store = useRunStore();
+    const resting = { id: 'run-rest', status: 'Active', currentRoom: {
+      state: 'NodeResolved', currentNodeDepth: 4, nodes: [
+        { id: 'campfire', row: 4, type: 'Rest', state: 'Resolved' },
+      ],
+    } } as RunDto;
+    vi.mocked(runApi.getRun).mockResolvedValue(resting);
+    vi.mocked(runApi.progressRun).mockResolvedValue({
+      ...resting, currentRoom: { ...resting.currentRoom, state: 'Active' },
+    });
+
+    await store.loadRun(resting.id);
+    expect(store.gameplayPhase).toBe('EventOutcome');
+    expect(store.lastOutcome?.resolutionKind).toBe('RestResolved');
+    expect(runApi.resolveCurrentEvent).not.toHaveBeenCalled();
+
+    await store.continueAfterOutcome();
+    expect(runApi.progressRun).toHaveBeenCalledOnce();
+    expect(store.gameplayPhase).toBe('Map');
+  });
+
   it('clearCurrentRun resets all run state', () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1' } as any;

@@ -324,7 +324,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             return utilityPlans[0];
 
         return offensivePlans
-            .OrderByDescending(p => SkillPriority(combat, actor, p.Skill))
+            .OrderByDescending(p => SkillPriority(actor, p.Skill))
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
             .FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
     }
@@ -444,28 +444,16 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private static bool IsGuard(CombatantSkill skill) => skill.SkillType == "Guard" || skill.EffectType == "Guard";
 
     private static double SkillPriority(
-        TacticalCombat combat,
         Combatant actor,
         CombatantSkill skill)
     {
-        var rare = skill.IsUltimate
-            || skill.Tags.Any(tag =>
-                string.Equals(tag, "Rare", StringComparison.OrdinalIgnoreCase));
-        var rareMultiplier = combat.RiskTier switch
-        {
-            RiskTier.Calme => rare ? 0.6 : 1.0,
-            RiskTier.Tendu => rare ? 0.9 : 1.0,
-            RiskTier.Dangereux or RiskTier.Perilleux => rare ? 1.25 : 1.0,
-            RiskTier.Fatal => rare ? 1.6 : 1.0,
-            _ => 1.0
-        };
         var familyAggression = actor.Archetype.ToLowerInvariant() switch
         {
             "rupture" or "skirmisher" or "bruiser" => 1.15,
             "support" or "guard" => 0.9,
             _ => 1.0
         };
-        return skill.BasePower * rareMultiplier * familyAggression;
+        return skill.BasePower * familyAggression;
     }
 
     private static EnemySkillPlan? BuildPlan(
@@ -482,7 +470,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (skill.Key == TacticalCombat.TrainingBossRotation && actor.Mana < skill.ManaCost) return null;
         var missingMana = Math.Max(0, skill.ManaCost - actor.Mana);
         var lethalSacrifice = missingMana * 2 >= actor.CurrentVitality && missingMana > 0;
-        if (lethalSacrifice && !MayChooseLethalSacrifice(combat, actor))
+        if (lethalSacrifice)
             return null;
 
         var center = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
@@ -492,21 +480,6 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         if (targets.Count == 0 || (IsGuard(skill) && targets.All(target => target.Guard > 0)))
             return null;
         return new EnemySkillPlan(skill, center, targets);
-    }
-
-    private static bool MayChooseLethalSacrifice(
-        TacticalCombat combat,
-        Combatant actor)
-    {
-        if ((int)combat.RiskTier < (int)RiskTier.Dangereux)
-            return false;
-
-        var familyAllowsSacrifice = actor.Archetype.ToLowerInvariant() switch
-        {
-            "support" or "guard" or "fragile" => combat.RiskTier == RiskTier.Fatal,
-            _ => true
-        };
-        return familyAllowsSacrifice;
     }
 
     /// <summary>

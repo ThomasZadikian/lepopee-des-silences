@@ -8,7 +8,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
     private readonly List<string> _tags;
     private readonly List<string> _compatibleRoomTypes;
     private readonly List<string> _compatibleRoomClimates;
-    private readonly List<NpcWound> _wounds;
     private readonly List<string> _encounterKeys;
     private readonly List<string> _boundRoomKeys;
     private readonly List<NpcOffering> _offerings;
@@ -28,7 +27,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
         EmotionalRegister emotionalAffinity,
         NpcPersona? persona,
         NpcDialogueGraph? dialogueGraph,
-        IReadOnlyCollection<NpcWound> wounds,
         IReadOnlyCollection<string> encounterKeys,
         bool isRecurring,
         IReadOnlyCollection<string> boundRoomKeys,
@@ -38,7 +36,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
         _tags = tags.ToList();
         _compatibleRoomTypes = compatibleRoomTypes.ToList();
         _compatibleRoomClimates = compatibleRoomClimates.ToList();
-        _wounds = wounds.ToList();
         _encounterKeys = encounterKeys.ToList();
         _boundRoomKeys = boundRoomKeys.ToList();
         _offerings = offerings.ToList();
@@ -67,7 +64,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
 
     public NpcDialogueGraph? DialogueGraph { get; }
 
-    public IReadOnlyCollection<NpcWound> Wounds => _wounds.AsReadOnly();
 
     public IReadOnlyCollection<string> EncounterKeys => _encounterKeys.AsReadOnly();
 
@@ -91,7 +87,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
         EmotionalRegister emotionalAffinity = EmotionalRegister.Neutral,
         NpcPersona? persona = null,
         NpcDialogueGraph? dialogueGraph = null,
-        IReadOnlyCollection<NpcWound>? wounds = null,
         IReadOnlyCollection<string>? encounterKeys = null,
         bool isRecurring = false,
         IReadOnlyCollection<string>? boundRoomKeys = null,
@@ -114,7 +109,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
             emotionalAffinity,
             persona,
             dialogueGraph,
-            wounds?.ToArray() ?? [],
             encounterKeys?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],
             isRecurring,
             boundRoomKeys?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],

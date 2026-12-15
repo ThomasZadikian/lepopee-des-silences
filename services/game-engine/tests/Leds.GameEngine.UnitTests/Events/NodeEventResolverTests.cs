@@ -49,25 +49,6 @@ public sealed class NodeEventResolverTests
     }
 
     // ---------------------------------------------------------------------------
-    // Elite
-    // ---------------------------------------------------------------------------
-
-    [Fact]
-    public void ResolveCurrentEvent_ShouldReturnEliteOutcome_WhenNodeTypeIsElite()
-    {
-        var dto = ResolveDto(new EliteNodeEventResolver(), NodeEventType.Elite);
-
-        dto.NodeId.Should().NotBeEmpty();
-        dto.PrimaryEventType.Should().Be(NodeEventType.Elite.ToString());
-        dto.ResolutionKind.Should().Be(NodeEventResolutionKind.EliteEncounterStarted.ToString());
-        dto.RiskLevel.Should().BeGreaterThanOrEqualTo(0).And.BeLessThanOrEqualTo(100);
-        dto.RewardProfile.Should().NotBeNullOrWhiteSpace();
-        dto.Title.Should().NotBeNullOrWhiteSpace();
-        dto.Description.Should().NotBeNullOrWhiteSpace();
-        dto.RequiresPlayerChoice.Should().BeFalse();
-    }
-
-    // ---------------------------------------------------------------------------
     // Item
     // ---------------------------------------------------------------------------
 
@@ -87,25 +68,6 @@ public sealed class NodeEventResolverTests
     }
 
     // ---------------------------------------------------------------------------
-    // Rare
-    // ---------------------------------------------------------------------------
-
-    [Fact]
-    public void ResolveCurrentEvent_ShouldReturnRareOutcome_WhenNodeTypeIsRare()
-    {
-        var dto = ResolveDto(new RareNodeEventResolver(), NodeEventType.Rare);
-
-        dto.NodeId.Should().NotBeEmpty();
-        dto.PrimaryEventType.Should().Be(NodeEventType.Rare.ToString());
-        dto.ResolutionKind.Should().Be(NodeEventResolutionKind.RareCombatStarted.ToString());
-        dto.RiskLevel.Should().BeGreaterThanOrEqualTo(0).And.BeLessThanOrEqualTo(100);
-        dto.RewardProfile.Should().NotBeNullOrWhiteSpace();
-        dto.Title.Should().NotBeNullOrWhiteSpace();
-        dto.Description.Should().NotBeNullOrWhiteSpace();
-        dto.RequiresPlayerChoice.Should().BeFalse();
-    }
-
-    // ---------------------------------------------------------------------------
     // Non-regression — combat type isolation
     // ---------------------------------------------------------------------------
 
@@ -116,25 +78,6 @@ public sealed class NodeEventResolverTests
 
         dto.ResolutionKind.Should().NotBe(NodeEventResolutionKind.RareCombatStarted.ToString(),
             because: "Item nodes grant rewards directly, they are not rare combats.");
-    }
-
-    [Fact]
-    public void RareNode_ShouldNotReturnDirectItemReward()
-    {
-        var dto = ResolveDto(new RareNodeEventResolver(), NodeEventType.Rare);
-
-        dto.ResolutionKind.Should().NotBe(NodeEventResolutionKind.RewardGranted.ToString(),
-            because: "Rare is a combat encounter, not a direct reward node.");
-    }
-
-    [Fact]
-    public void EliteNode_ShouldRemainCombatType()
-    {
-        var dto = ResolveDto(new EliteNodeEventResolver(), NodeEventType.Elite);
-
-        dto.ResolutionKind.Should().Be(NodeEventResolutionKind.EliteEncounterStarted.ToString(),
-            because: "Elite nodes must remain a distinct combat tier from Rare.");
-        dto.ResolutionKind.Should().NotBe(NodeEventResolutionKind.RareCombatStarted.ToString());
     }
 
     [Fact]
@@ -291,28 +234,26 @@ public sealed class NodeEventResolverTests
     // Cross-type invariants
     // ---------------------------------------------------------------------------
 
-    [Fact]
-    public void AllResolvers_ShouldProduceDistinctResolutionKinds_ForCombatEliteAndRoomBoss()
+    [Theory]
+    [InlineData(NodeEventType.Elite)]
+    [InlineData(NodeEventType.Rare)]
+    public void OldEncounterLabels_ShouldResolveAsOrdinaryCombatWithoutAffectingBosses(NodeEventType legacyType)
     {
-        var combatKind = new CombatNodeEventResolver()
-            .Resolve(CreateContext(NodeEventType.Combat)).ResolutionKind;
-        var eliteKind = new EliteNodeEventResolver()
-            .Resolve(CreateContext(NodeEventType.Elite)).ResolutionKind;
-        var roomBossKind = new RoomBossNodeEventResolver()
-            .Resolve(CreateContext(NodeEventType.RoomBoss)).ResolutionKind;
-
-        combatKind.Should().NotBe(eliteKind);
-        eliteKind.Should().NotBe(roomBossKind);
-        combatKind.Should().NotBe(roomBossKind);
+        var dispatcher = new NodeEventResolverDispatcher([new CombatNodeEventResolver(), new RoomBossNodeEventResolver()]);
+        var context = CreateContext(legacyType);
+        var outcome = ResolvedNodeEventOutcomeDto.FromResult(context.Node, dispatcher.Resolve(context));
+        outcome.PrimaryEventType.Should().Be(nameof(NodeEventType.Combat));
+        outcome.ResolutionKind.Should().Be(nameof(NodeEventResolutionKind.CombatStarted));
+        outcome.RiskLevel.Should().Be(0);
+        dispatcher.Resolve(CreateContext(NodeEventType.RoomBoss)).ResolutionKind.Should()
+            .Be(NodeEventResolutionKind.RoomBossEncounterStarted);
     }
 
     [Fact]
     public void AllResolvers_ShouldRegisterCorrectEventType()
     {
         new CombatNodeEventResolver().EventType.Should().Be(NodeEventType.Combat);
-        new EliteNodeEventResolver().EventType.Should().Be(NodeEventType.Elite);
         new ItemNodeEventResolver().EventType.Should().Be(NodeEventType.Item);
-        new RareNodeEventResolver().EventType.Should().Be(NodeEventType.Rare);
         new RestNodeEventResolver().EventType.Should().Be(NodeEventType.Rest);
         new MerchantNodeEventResolver().EventType.Should().Be(NodeEventType.Merchant);
         new NpcNodeEventResolver().EventType.Should().Be(NodeEventType.Npc);

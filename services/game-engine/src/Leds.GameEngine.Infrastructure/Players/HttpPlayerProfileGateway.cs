@@ -193,25 +193,6 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
         EnsureSuccess(response, playerId);
     }
 
-    public async Task<PlayerProfileView> RecruitCompanionAsync(
-        Guid playerId, string companionDefinitionKey, string displayName,
-        int maxVitality, int attackPower, int defense, int startingGuard,
-        int speed, int initiative, int focus, int mana, int charge,
-        IReadOnlyCollection<string> skillKeys,
-        CancellationToken cancellationToken,
-        int magicAttack = 0, int magicDefense = 0)
-    {
-        var response = await _httpClient.PostAsJsonAsync(
-            $"/api/v2/internal/players/{playerId}/companions/{companionDefinitionKey}/recruit",
-            new RecruitCompanionRequestBody(
-                displayName, maxVitality, attackPower, defense, startingGuard,
-                speed, initiative, focus, mana, charge, skillKeys,
-                magicAttack, magicDefense),
-            cancellationToken);
-
-        return await ReadProfileAsync(response, playerId, cancellationToken);
-    }
-
     public async Task<PlayerProfileView> AdvanceMainStoryAsync(
         Guid playerId, MainStoryAdvanceView progress, CancellationToken cancellationToken)
     {
@@ -335,21 +316,6 @@ public sealed class HttpPlayerProfileGateway : IPlayerProfileGateway
     private sealed record SpendCurrencyRequestBody(int Amount);
 
     private sealed record SpendCurrencyResponse(bool Succeeded);
-
-    private sealed record RecruitCompanionRequestBody(
-        string DisplayName,
-        int MaxVitality,
-        int AttackPower,
-        int Defense,
-        int StartingGuard,
-        int Speed,
-        int Initiative,
-        int Focus,
-        int Mana,
-        int Charge,
-        IReadOnlyCollection<string> SkillKeys,
-        int MagicAttack = 0,
-        int MagicDefense = 0);
 
     private sealed record UnlockSkillRequestBody(string Source);
 

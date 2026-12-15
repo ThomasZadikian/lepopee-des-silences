@@ -45,8 +45,7 @@ public static class TacticalEnemyAi
                 Candidate = a,
                 Score = ScoreTarget(
                     a,
-                    combat.DistanceBetween(actorId, a.Id.Value),
-                    combat.RiskTier),
+                    combat.DistanceBetween(actorId, a.Id.Value)),
             })
             .OrderByDescending(x => x.Score)
             // Départage stable : sans lui, deux cibles au même score dépendraient de l'ordre
@@ -57,23 +56,13 @@ public static class TacticalEnemyAi
             .FirstOrDefault();
     }
 
-    private static double ScoreTarget(Combatant target, int distance, RiskTier riskTier)
+    private static double ScoreTarget(Combatant target, int distance)
     {
         var woundedness = target.MaxVitality <= 0
             ? 0
             : 1.0 - (target.CurrentVitality / (double)target.MaxVitality);
 
-        var aggression = riskTier switch
-        {
-            RiskTier.Calme => 0.8,
-            RiskTier.Tendu => 1.0,
-            RiskTier.Dangereux or RiskTier.Perilleux => 1.2,
-            RiskTier.Fatal => 1.4,
-            _ => 1.0
-        };
-        return (woundedness * WoundWeight * aggression)
-               + (RoleAppetiteFor(target.Archetype) * aggression)
-               - (distance * DistancePenalty / aggression);
+        return (woundedness * WoundWeight) + RoleAppetiteFor(target.Archetype) - (distance * DistancePenalty);
     }
 
 }
