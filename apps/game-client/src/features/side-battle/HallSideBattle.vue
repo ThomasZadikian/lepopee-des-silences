@@ -438,7 +438,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // A survival cue follows the Porteur while he is between his rank and the protected ally.
   const followsFighter = (cue.kind === 'guard-signature' && followsInterposingGuard(cue.variant))
     || (cue.kind === 'heroic-accent' && (cue.variant === 'HeroicLastBreath' || cue.variant === 'HeroicSecondWind'));
-  const point = followsFighter ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
+  const point = cue.kind === 'watcher-pull' ? points.value[cue.anchorId] : followsFighter ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
   const sourceId = 'sourceId' in cue ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
@@ -462,6 +462,8 @@ const impactFootprints = computed(() => {
   if (!feedback) return [];
   const cue = livePose.value;
   return feedback.targets.flatMap(impact => {
+    if (live.talentStageCues?.value?.some(effect => effect.kind === 'reflection-signature' && effect.anchorId === impact.targetId
+      && (effect.phase === 'return' || effect.variant === 'gold'))) return [];
     const local = live.talentStageCues?.value?.find(effect => effect.anchorId === impact.targetId
       && ['skill-art', 'bomb', 'restoration', 'glyph', 'heroic-accent', 'mane-signature', 'mina-signature', 'hall-signature', 'watcher-signature', 'support-signature'].includes(effect.kind));
     let base: SpellFootprintTone | undefined = !feedback.periodic && cue?.actor === feedback.actorId ? cue?.spellFootprint : undefined;

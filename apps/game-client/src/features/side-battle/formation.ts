@@ -236,6 +236,8 @@ export function projectSpellFootprint(fighters: readonly Fighter[], aspect: numb
 export type BattleSpellFootprint = NonNullable<ReturnType<typeof projectSpellFootprint>>;
 
 export function combatMotion(action: Battle['last'], actor: { x: number; z: number }, target: { x: number; z: number }, progress: number) {
+  if (action?.watcherPull) return { ...actionPose('pass', progress), x: 0, z: 0,
+    tilt: Math.sin(Math.PI * progress) * .17, recoil: 0 };
   const motion = motionForCue(action);
   const pose = actionPose(action?.reading ? 'cover' : action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
   if (action?.reading) return { ...pose, x: 0, z: 0, lift: 0, tilt: 0, recoil: 0 };
@@ -282,10 +284,12 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
     pose = combatMotion(cue,
       { x: original.x + (a?.x ?? 0), z: original.z + (a?.z ?? 0) },
       { x: destination.x + (b?.x ?? 0), z: destination.z + (b?.z ?? 0) }, progress);
-    const previous = cue.motion === 'back-jump' && cue.previousRank
+    const previous = (cue.motion === 'back-jump' || cue.watcherPull) && cue.previousRank
       ? fighterPosition(fighters, { ...attacker, rank: cue.previousRank }) : undefined;
-    const jump = previous ? (previous.x - original.x) * (1 - progress * progress * (3 - 2 * progress)) : 0;
-    offsets[attacker.id] = { x: jump + pose.x + (a?.x ?? 0), z: pose.z + (a?.z ?? 0), lift: pose.lift };
+    const traveling = 1 - progress * progress * (3 - 2 * progress);
+    const shiftX = previous ? (previous.x - original.x) * traveling : 0;
+    const shiftZ = cue.watcherPull && previous ? (previous.z - original.z) * traveling : 0;
+    offsets[attacker.id] = { x: shiftX + pose.x + (a?.x ?? 0), z: shiftZ + pose.z + (a?.z ?? 0), lift: pose.lift };
     if (attacker.id !== target.id)
       offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
   }

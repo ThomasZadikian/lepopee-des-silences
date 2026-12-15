@@ -18,4 +18,5 @@ public sealed record CombatSkillEffectResolution(
     IReadOnlyList<AllyRedirectDto>? AllyRedirects = null,
     IReadOnlyList<TacticalImpactDto>? PrimaryImpacts = null,
     IReadOnlyList<TacticalCombatEventDto>? FollowUpEvents = null,
-    IReadOnlyList<TacticalCombatEventDto>? PrimaryEvents = null);
+    IReadOnlyList<TacticalCombatEventDto>? PrimaryEvents = null,
+    Guid? HallSconcesExtinguishedBy = null);

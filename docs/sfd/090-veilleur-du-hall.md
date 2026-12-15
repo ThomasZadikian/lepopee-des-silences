@@ -30,6 +30,8 @@ rafraîchit leur durée. Ce passif reste lorsque l’Inquisition remplace le Reg
 
 ## Branches
 
+Quand **Regard clairvoyant** attire effectivement un héros, un fil suit sa silhouette depuis le Veilleur pendant le glissement vers l’avant. Une cible déjà au premier rang ne rejoue pas le déplacement. Le changement de rang est celui enregistré par le moteur.
+
 | Rang | Vigie | Inquisition | Clairvoyance |
 |---|---|---|---|
 | 1 | Le Regard soigne aussi 5 % des PV max de l’allié. | Remplace le Regard par une frappe physique de Déni (puissance 17, 15 mana, 1 tour complet de recharge). | Le Regard pose un bouclier consommé par le premier coup direct encaissé. Il renvoie 5 % de ce que la cible a encaissé en PV et garde. |

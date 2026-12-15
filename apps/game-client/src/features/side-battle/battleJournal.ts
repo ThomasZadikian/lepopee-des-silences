@@ -1,6 +1,7 @@
 import type { TacticalCombatEventDto } from '../combat/types/combatContracts';
 import { criticalHitLabel, hitQuality, impactAffinityLabels, sentinelPendingEffectKey } from './battleImpactPresentation';
 import { heroicGlyphs } from './talentStageEffects';
+import { orderedReflectionImpacts, reflectionLabel } from './reflectionEffects';
 import type { Fighter } from './battle';
 
 export type JournalEffect = {
@@ -53,9 +54,10 @@ export function journalEvent(event: TacticalCombatEventDto, fighters: Fighter[],
           effects: [{ text: 'Contre-garde préparée jusqu’au prochain tour du Porteur', tone: 'note' }] }]
       : event.kind === 'Ally' && event.allyProtectorId
       ? [{ target: name(event.allyProtectorId) ?? 'Allié', effects: [{ text: 'Couvre la cible jusqu’à son prochain tour', tone: 'note' }] }]
-      : [...event.impacts.map(impact => {
+      : [...orderedReflectionImpacts(event.impacts).map(impact => {
       const effects: JournalEffect[] = [];
       const add = (text: string, tone: JournalEffect['tone'] = 'note') => effects.push({ text, tone });
+      for (const cue of impact.reflectionCues ?? []) add(reflectionLabel(cue));
       for (const redirect of event.allyRedirects ?? [])
         if (redirect.protectorId === impact.combatantId)
           add(redirectText(redirect));

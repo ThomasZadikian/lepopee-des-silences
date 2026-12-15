@@ -56,7 +56,12 @@ public sealed record TacticalImpactDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool Dodged = false,
     [property: System.Text.Json.Serialization.JsonIgnore]
-    TacticalDamageCredit? DamageCredit = null);
+    TacticalDamageCredit? DamageCredit = null,
+    /// <summary>Resolved shield and reflected-contact cues; they never add a damage event.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalReflectionCueDto>? ReflectionCues = null);
+
+public sealed record TacticalReflectionCueDto(string Kind, string Phase, Guid OtherId);
 
 public sealed record TacticalDamageCredit(Guid SourceId, string SkillKey, string SkillName);
 
@@ -116,7 +121,12 @@ public sealed record TacticalCombatEventDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool SecondOpeningExpired = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<HeroicCombatCueDto>? HeroicCues = null)
+    IReadOnlyList<HeroicCombatCueDto>? HeroicCues = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? WatcherPullSourceId = null,
+    // The hall changed on this action, at the confirmed impact on this fighter.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? HallSconcesExtinguishedBy = null)
 {
     public const string TurnKind = "Turn";
     public const string MoveKind = "Move";

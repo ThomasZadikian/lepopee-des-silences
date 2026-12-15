@@ -100,6 +100,13 @@ public static class TacticalImpactRecorder
                 .Select(id => (Target: id, Credit: new TacticalDamageCredit(item.Entry.ActorId!.Value, item.Key!, item.Name!))))
             .ToLookup(item => item.Target, item => item.Credit);
 
+        var reflections = logEntries?.Select(entry => entry.Reflection).OfType<ResolvedReflectionPresentation>()
+            .SelectMany(cue => cue.Returned
+                ? new[] { (Id: cue.ProtectedId, Cue: new TacticalReflectionCueDto(cue.Kind, "shield", cue.AttackerId)),
+                    (Id: cue.AttackerId, Cue: new TacticalReflectionCueDto(cue.Kind, "return", cue.ProtectedId)) }
+                : [(Id: cue.ProtectedId, Cue: new TacticalReflectionCueDto(cue.Kind, "shield", cue.AttackerId))])
+            .ToLookup(item => item.Id, item => item.Cue);
+
         var impacts = new List<TacticalImpactDto>();
 
         foreach (var snapshot in before)
@@ -143,7 +150,8 @@ public static class TacticalImpactRecorder
             // porte seul la preuve qu'il s'est passé quelque chose. Une immunité laisse aussi
             // la vitalité intacte (dégâts annulés à zéro) mais reste un événement à afficher —
             // sans cette clause, un coup immunisé ne produirait aucun impact du tout.
-            if (delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
+            var reflectionCues = reflections?[snapshot.CombatantId].Distinct().ToArray() is { Length: > 0 } cues ? cues : null;
+            if (reflectionCues is null && delta == 0 && !newlyDefeated && !missed && !dodged && guardAbsorbed == 0 && effectiveness != "Immune"
                 && guardGranted == 0 && applied.Length == 0 && !periodicChanged && !nonVitalityChanged && !maxChanged)
                 continue;
 
@@ -161,7 +169,8 @@ public static class TacticalImpactRecorder
                 Critical: !missed && !dodged && effectiveness != "Immune" && (delta > 0 && !maxChanged || guardAbsorbed > 0)
                     && criticalIds?.Contains(snapshot.CombatantId) == true,
                 Dodged: dodged,
-                DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null));
+                DamageCredit: creditedReactions?[snapshot.CombatantId].Distinct().Take(2).ToArray() is [var credit] ? credit : null,
+                ReflectionCues: reflectionCues));
         }
 
         return impacts;
@@ -259,11 +268,13 @@ public static class TacticalImpactRecorder
                 .Distinct()
                 .Select(kind => new MinaDetonationDto(activation.CombatantId, kind))
                 .ToArray();
-            if (impacts.Length > 0 || activation.CounterGuardExpired || activation.SecondOpeningExpired || detonations.Length > 0)
+            if (impacts.Length > 0 || activation.CounterGuardExpired || activation.SecondOpeningExpired || detonations.Length > 0
+                || activation.HallSconcesExtinguishedBy.HasValue)
                 events.Add(TacticalCombatEventDto.Tick(activation.CombatantId, activation.Name, impacts)
                     with
                     {
                         CounterGuardExpired = activation.CounterGuardExpired,
+                        HallSconcesExtinguishedBy = activation.HallSconcesExtinguishedBy,
                         SecondOpeningExpired = activation.SecondOpeningExpired,
                         MinaDetonations = detonations.Length == 0 ? null : detonations,
                     });

@@ -47,7 +47,10 @@ public sealed partial class CombatSkillEffectResolver
             var impacts = TacticalImpactRecorder.Diff(before, fighters, hitLog, combat);
             events.Add(TacticalCombatEventDto.Skill(actor.Id.Value, actor.DisplayName, skill.Key, skill.DisplayName,
                 target.Id.Value, impacts, visual: TacticalActionVisual.ForSkill(skill)) with
-                { HeroicCues = TacticalImpactRecorder.HeroicCues(hitLog, "HeroicFlurry") });
+                {
+                    HeroicCues = TacticalImpactRecorder.HeroicCues(hitLog, "HeroicFlurry"),
+                    HallSconcesExtinguishedBy = HallSconcesExtinguishedBy(hitLog),
+                });
             log.AddRange(hitLog);
             if (!finalHit)
                 before = TacticalImpactRecorder.Capture(fighters, includeStateEffects: true, combat: combat);

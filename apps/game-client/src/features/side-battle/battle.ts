@@ -25,6 +25,7 @@ export type BattlePose = {
   nativeStrikeArt?: NativeStrikeArt;
   reading?: true;
   watcherLantern?: true;
+  watcherPull?: true;
   standProud?: StandProudVariant;
   previousRank?: CombatRank;
   riposteChain?: 'opening' | 'closing';

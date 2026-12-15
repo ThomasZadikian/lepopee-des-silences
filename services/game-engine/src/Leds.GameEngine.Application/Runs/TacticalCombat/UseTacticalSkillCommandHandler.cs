@@ -183,7 +183,11 @@ public sealed class UseTacticalSkillCommandHandler
                 impacts, allyRedirects: resolution.AllyRedirects,
                 visual: leapingStrike ? TacticalActionVisual.Leap
                     : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor)))
-                with { HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding") });
+                with
+                {
+                    HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),
+                    HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
+                });
         }
 
         var directEvents = events.ToArray();
@@ -240,6 +244,7 @@ public sealed class UseTacticalSkillCommandHandler
                     visual: TacticalActionVisual.ForSkill(mirrorSkill)) with
                 {
                     MinaDetonations = TacticalImpactRecorder.ActionDetonations(mirrorResolution.LogEntries),
+                    HallSconcesExtinguishedBy = mirrorResolution.HallSconcesExtinguishedBy,
                 });
                 if (mirrorResolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
             }
@@ -302,7 +307,11 @@ public sealed class UseTacticalSkillCommandHandler
             strike.DisplayName, target.Id.Value, reaction.PrimaryImpacts
                 ?? TacticalImpactRecorder.Diff(before, observed, reaction.LogEntries, battle),
             allyRedirects: reaction.AllyRedirects, visual: "fist") with
-            { Automatic = true, MinaDetonations = TacticalImpactRecorder.ActionDetonations(reaction.LogEntries) });
+            {
+                Automatic = true,
+                MinaDetonations = TacticalImpactRecorder.ActionDetonations(reaction.LogEntries),
+                HallSconcesExtinguishedBy = reaction.HallSconcesExtinguishedBy,
+            });
         if (reaction.FollowUpEvents is { } followUp) events.AddRange(followUp);
     }
 

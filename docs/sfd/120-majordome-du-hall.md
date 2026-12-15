@@ -20,4 +20,6 @@ La victoire donne deux **Éclats de forge du Palais** et un **Reste de thé**. I
 
 La silhouette (costume, monocle, haut-de-forme et bâton) est générée en relief Three.js ou en SVG. L’entrée ajoute une révérence pendant le déplacement ; les techniques ont leurs propres gestes.
 
+Quand la chute d’un allié modifie **Entourage**, la garde du Majordome s’ouvre visuellement après cette chute, y compris si elle est due à un dégât sur la durée. Un accent doré distingue le cas où la mort sous Révérence augmente aussi son attaque. Aucun effet ne se rejoue sur un bonus déjà actif.
+
 L’Écho affiche « Bienvenu chez moi ! » au premier tour du Majordome, après l’introduction, l’avertissement de rareté et le portrait de tour, avant sa sélection d’action. La réplique ne se rejoue pas à la reprise d’une sauvegarde. Lorsque l’Appel du Hall fait réellement entrer un ou deux renforts, il annonce « Venez m’aider, mes amis ! » une fois pour cet appel. Le combat attend **Continuer** avant la sélection d’action pour le salut, et avant le geste et l’apparition des renforts pour l’invocation. Ce délai de lecture est laissé au joueur, y compris sans animations. L’Écho affiche la réplique précédente si le joueur en a vu une dans ce combat. Le serveur a déjà résolu les actions : la pause n’ajoute ni décision ni effet, et la lecture reprend au même événement.

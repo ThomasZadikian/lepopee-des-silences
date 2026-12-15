@@ -206,6 +206,7 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 ThreatenedTargetIds = threatened.Length > 0 && sealCue is null ? threatened : null,
                 SentinelSeal = sealCue,
                 MinaDetonations = Runs.TacticalCombat.TacticalImpactRecorder.ActionDetonations(resolution.LogEntries),
+                HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
             });
         if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 

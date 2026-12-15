@@ -1,3 +1,5 @@
+using Leds.GameEngine.Domain.Combats.StatusEffects;
+
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
 public sealed partial class TacticalCombat
@@ -54,19 +56,26 @@ public sealed partial class TacticalCombat
     public void ApplyButlerTeaExposure(Combatant target, Combatant butler) =>
         ApplyWatcherStatus(target, butler, ButlerExposure, "Thé brûlant", 10, 3, action: "Un peu de thé ?");
 
-    private void OnButlerEscortDefeated(Combatant defeated)
+    private void OnButlerEscortDefeated(Combatant defeated, List<ActivationTicks>? activationEvents)
     {
         if (defeated.Side != CombatantSide.Enemy || !defeated.IsDefeated) return;
         foreach (var butler in _enemies.Where(e => e != defeated && !e.IsDefeated && HasButlerTalent(e, 2)))
         {
             var once = $"hall.butler.death:{butler.Id.Value:N}:{defeated.Id.Value:N}";
             if (!_usedOnceSkillKeys.Add(once)) continue;
+            var clock = StatusClockFor(butler.Id.Value);
+            var before = activationEvents is null ? null : NonVitalityStatusSnapshot.Capture(butler, clock);
             ApplyWatcherStatus(butler, butler, ButlerLoss, "Entourage · dégâts reçus", 5, add: true);
-            if (WatcherStatus(defeated, ButlerInspired)?.FirstStackSourceId != butler.Id.Value) continue;
-            ApplyWatcherStatus(butler, butler, "hall.butler.loss-physical", "Entourage · attaque physique", 5,
-                add: true, stat: StatusEffects.CombatStat.AttackPower, asPercent: true);
-            ApplyWatcherStatus(butler, butler, "hall.butler.loss-magic", "Entourage · attaque magique", 5,
-                add: true, stat: StatusEffects.CombatStat.MagicAttack, asPercent: true);
+            if (WatcherStatus(defeated, ButlerInspired)?.FirstStackSourceId == butler.Id.Value)
+            {
+                ApplyWatcherStatus(butler, butler, "hall.butler.loss-physical", "Entourage · attaque physique", 5,
+                    add: true, stat: CombatStat.AttackPower, asPercent: true);
+                ApplyWatcherStatus(butler, butler, "hall.butler.loss-magic", "Entourage · attaque magique", 5,
+                    add: true, stat: CombatStat.MagicAttack, asPercent: true);
+            }
+            if (before is not null)
+                activationEvents?.Add(new ActivationTicks(butler.Id.Value, butler.DisplayName, [],
+                    NonVitalityEffectsAfter: NonVitalityStatusSnapshot.Capture(butler, clock), NonVitalityEffectsBefore: before));
         }
     }
 

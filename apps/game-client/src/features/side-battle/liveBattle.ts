@@ -1,4 +1,5 @@
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
+import { hallReactionEffects, watcherPull } from './hallReactionEffects';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
 import {
   useTacticalCombatStore, type SidePlaybackBatch,
@@ -36,6 +37,7 @@ import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuratio
 
 export const basicAttackKey = 'action.basic.attack';
 export const basicGuardKey = 'action.basic.guard';
+import { orderedReflectionImpacts, reflectionLabel } from './reflectionEffects';
 import { commandVitalityCost } from './targetPreview';
 
 const basicMotionSkills = new Set([basicAttackKey, basicGuardKey, 'skill.basic.strike', 'skill.basic.guard']);
@@ -377,7 +379,7 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
     targets.set(targetId, entry);
     return entry;
   }
-  for (const impact of event.impacts) {
+  for (const impact of orderedReflectionImpacts(event.impacts)) {
     const entry = feedbackFor(impact.combatantId);
     if (!impact.vitalityCapacityOnly) {
       entry.damage += Math.max(0, impact.vitalityDelta);
@@ -393,6 +395,8 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
       critical: Boolean(entry.quality?.critical || quality.critical),
       affinity: entry.quality?.affinity ?? quality.affinity,
     };
+    for (const cue of impact.reflectionCues ?? [])
+      entry.statuses.set(`reflection:${cue.kind}:${cue.phase}`, reflectionLabel(cue));
     for (const status of impact.appliedEffects ?? []) {
       if (status.key === sentinelPendingEffectKey) continue;
       const label = status.kind === 'DamageOverTime' ? 'Dégâts sur la durée'
@@ -411,6 +415,14 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
       feedbackFor(change.combatantId).statuses.set('counter-guard-rank',
         change.combatantId === redirect.protectedId ? `Repli : ${rankLabels[change.rank]}` : `Rang : ${rankLabels[change.rank]}`);
     }
+  }
+  // The escort's outcome is read before the Majordome's resulting posture.
+  const entourage = hallReactionEffects(event).filter(effect => effect.kind === 'butler-entourage');
+  for (const effect of entourage) {
+    const feedback = feedbackFor(effect.anchorId);
+    feedback.statuses.set('butler-entourage', effect.strengthened ? 'Entourage · exposé et renforcé' : 'Entourage · exposé');
+    targets.delete(effect.anchorId);
+    targets.set(effect.anchorId, feedback);
   }
   const counterProtectors = new Set(event.allyRedirects?.filter(redirect => redirect.kind === 'CounterGuard')
     .map(redirect => redirect.protectorId));
@@ -595,6 +607,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   });
   type Seals = NonNullable<TacticalCombatRuntimeDto['sentinelSeals']>;
   const replayedSeals = shallowRef<Seals | null>(null);
+  const replayedSconces = shallowRef<boolean | null>(null);
   const sentinelFracture = shallowRef<{ id: number; ranks: SideCombatRank[] } | null>(null);
   let fractureId = 0;
   const talentStageCues = shallowRef<TalentStageCue[]>([]);
@@ -672,7 +685,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     openingPhase.value = null;
-    replayedSeals.value = sentinelFracture.value = battleDialogue.value = null;
+    replayedSeals.value = sentinelFracture.value = battleDialogue.value = replayedSconces.value = null;
     talentStageCues.value = [];
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
@@ -710,6 +723,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     // Replay the announced terrain, not the server's already resolved end
     // state, so a Sceau appears on its cast and fractures only on release.
     replayedSeals.value = batch.before?.sentinelSeals ?? [];
+    // Opening batches have no prior snapshot. Only a confirmed cue rewinds
+    // an already-dark room; resume without playback keeps the saved state.
+    replayedSconces.value = batch.before?.hallSconcesExtinguished
+      ?? (batch.events.some(event => event.hallSconcesExtinguishedBy) ? false : batch.after.hallSconcesExtinguished ?? null);
     const outgoing = before.fighters.find(unit => unit.id === batch.before?.activeCombatantId);
     if (batch.passed && outgoing) record({
       actor: journalFighterName(before.fighters, outgoing.id) ?? outgoing.name,
@@ -744,7 +761,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           side: outgoing.side, action: 'Le groupe bat en retraite', results: [],
         });
         if (outgoing && note) last.value = { actor: outgoing.id, target: outgoing.id, action: 'pass', message: note };
-        replay.value = replayedSeals.value = null;
+        replay.value = replayedSeals.value = replayedSconces.value = null;
         return;
       }
       replay.value = before;
@@ -779,6 +796,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
+        const forcedPull = watcherPull(event);
         const rapid = event.skillKey === rafaleSkillKey;
         const previousEvent = batch.events[index - 1];
         const rapidContinues = rapid && previousEvent?.skillKey === event.skillKey && previousEvent.actorId === actor.id
@@ -800,12 +818,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           record(journalEvent({ ...event, impacts: [] }, previous.fighters, ''));
         // Full-health regeneration and expiry still update the badge, but are
         // not an attack beat or a separate zero-impact line in the journal.
-        if (event.kind === 'Tick' && !impacts.length && !talentImpacts.length) {
+        if (event.kind === 'Tick' && !impacts.length && !talentImpacts.length && !event.hallSconcesExtinguishedBy) {
           replay.value = settleEvent(previous, event, batch.after);
           continue;
         }
         const rank = event.rank;
-        const label = event.skillKey === delayedRiposteKey ? 'Seconde ouverture'
+        const label = forcedPull ? 'Attiré à l’avant' : event.skillKey === delayedRiposteKey ? 'Seconde ouverture'
           : event.kind === 'Move' ? rank ? `Se déplace : ${rankLabels[rank]}` : 'Se déplace'
           : event.skillName || (event.kind === 'Tick' ? 'Effet en cours' : event.kind === 'Item' ? 'Utilise un objet' : 'Attaque');
         const selectedTarget = targetId ?? actor.id;
@@ -851,6 +869,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(mannequinArt && { mannequinArt }),
           ...(nativeArt && { nativeStrikeArt: nativeArt }),
           ...(reading && { reading: true }),
+          ...(forcedPull && { watcherPull: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),
           ...(flurryChain && { flurryChain }),
           ...(motion && { motion }), ...(interpose && { interpose }), ...(standProud && { standProud }),
@@ -959,7 +978,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           publishJournal();
           replay.value = settled;
         }
-        if (event.kind === 'Move' && event.visual === 'back-jump') poseCue.value = played;
+        if (event.kind === 'Move' && (event.visual === 'back-jump' || forcedPull)) poseCue.value = played;
         const groundRelease = event.skillKey === 'skill.hall.sentinel.seal.release'
           || event.skillKey === 'skill.hall.sentinel.gate.release';
         if (groundRelease && event.groundRanks?.length)
@@ -981,7 +1000,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (talentImpacts.length || guardAccents.length)
             talentStageCues.value = [...castCues, ...[...effects, ...guard].map(effect => ({ ...effect, id: ++talentStageId }))];
         };
+        const sconcesCue = event.hallSconcesExtinguishedBy;
+        if (sconcesCue && !impacts.some(impact => impact.targetId === sconcesCue))
+          replayedSconces.value = true; // authoritative transition, even without separately displayed damage
         const revealImpact = (impact: ImpactFeedback) => {
+          if (sconcesCue === impact.targetId) replayedSconces.value = true;
           impactFeedback.value = {
             id: ++impactId, actorId: actor.id, label, targets: [impact],
             ...(event.kind === 'Tick' && { periodic: true }),
@@ -1033,7 +1056,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const reactionFollows = keepAttackPose || nextEvent?.skillKey === delayedRiposteKey;
         const dwellMs = rapidFollows || spinFollows ? animatedMotion ? timing.durationMs - leadMs : rapidFeedbackMs
           : chained && animatedMotion ? timing.durationMs - leadMs
-          : event.visual === 'back-jump' && animatedMotion ? timing.durationMs
+          : (event.visual === 'back-jump' || forcedPull) && animatedMotion ? timing.durationMs
           : event.kind === 'Ally' || event.spawnedId ? 1000 : impacts.length ? (reactionFollows ? 700 : impactReadMs)
           : enemyActing || animatedMotion ? actionDuration : 0;
         const visualDwellMs = Math.max(dwellMs, sentinelFracture.value ? animatedMotion ? sentinelFractureMs : 640 : 0,
@@ -1066,7 +1089,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         }
       }
       resolvingAction.value = false;
-      replay.value = replayedSeals.value = null;
+      replay.value = replayedSeals.value = replayedSconces.value = null;
     })();
   }, { immediate: true });
 
@@ -1162,7 +1185,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       })),
     };
   });
-  const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
+  const hallSconcesExtinguished = computed(() => replayedSconces.value ?? live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,

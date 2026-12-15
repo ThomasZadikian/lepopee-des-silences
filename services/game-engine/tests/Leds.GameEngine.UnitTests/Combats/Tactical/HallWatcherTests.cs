@@ -1,4 +1,7 @@
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
@@ -28,10 +31,14 @@ public sealed class HallWatcherTests
         resolver.Resolve(fight, watcher, Skill(TacticalCombat.WatcherVigil, "WatcherVigil", "Self"), [watcher]);
         fight.WatcherSharedAmount(watcher, 40).Should().Be(20);
         TacticalCombat.WatcherIncomingMultiplier(watcher).Should().Be(1.50m);
+        room.HallSconcesExtinguished.Should().BeFalse();
         var action = Land(fight, hero, Skill("skill.fixture.hit", "Damage", "SingleEnemy", 40), escort);
+        action.HallSconcesExtinguishedBy.Should().Be(watcher.Id.Value);
         action.LogEntries.Should().Contain(entry => entry.Type == "WatcherProtection");
         watcher.CurrentVitality.Should().BeLessThan(watcher.MaxVitality);
         room.HallSconcesExtinguished.Should().BeTrue();
+        var next = Land(fight, hero, Skill("skill.fixture.hit", "Damage", "SingleEnemy", 20), escort);
+        next.HallSconcesExtinguishedBy.Should().BeNull();
         watcher.ApplyVitalityDamage(watcher.CurrentVitality);
         fight.OnCombatantDefeated(watcher.Id.Value);
         fight.WatcherProtector(escort).Should().BeNull();
@@ -67,19 +74,56 @@ public sealed class HallWatcherTests
         escort.IsDefeated.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DirectAndSharedPeriodicDamageIdentifyTheSconceImpact(bool throughAlly)
+    {
+        var (fight, _, watcher, escort, room) = Battle("Vigie", 3);
+        new CombatSkillEffectResolver().Resolve(fight, watcher,
+            Skill(TacticalCombat.WatcherWard, "WatcherWard", "SingleAlly"), [escort]);
+        var holder = throughAlly ? escort : watcher;
+        var turn = CombatTime.TicksPerTurn;
+        holder.ApplyStatusEffect(CombatStatusEffect.Create("test.fire", "Braise", StatusEffectKind.DamageOverTime,
+            fight.StatusClockFor(holder.Id.Value), turn * 3, magnitude: 25, tickInterval: turn));
+        room.HallSconcesExtinguished.Should().BeFalse();
+        for (var i = 0; i < 4 && !room.HallSconcesExtinguished; i++)
+            fight.AdvanceToNextCombatant();
+        room.HallSconcesExtinguished.Should().BeTrue();
+        var evt = TacticalImpactRecorder.BuildTickEvents(fight).Should()
+            .ContainSingle(action => action.HallSconcesExtinguishedBy.HasValue).Which;
+        evt.HallSconcesExtinguishedBy.Should().Be(watcher.Id.Value);
+        evt.Impacts.Should().Contain(impact => impact.CombatantId == watcher.Id.Value && (impact.VitalityDelta > 0 || impact.GuardAbsorbed > 0));
+    }
+
     [Fact]
     public void ClairvoyancePullsAndMakesOnlyMarkedAttackersGetStrongerReflection()
     {
         var (fight, hero, watcher, escort, _) = Battle("Clairvoyance", 5);
         var resolver = new CombatSkillEffectResolver();
-        resolver.Resolve(fight, watcher, Skill(TacticalCombat.WatcherSight, "WatcherSight", "SingleEnemy"), [hero]);
+        var pull = resolver.Resolve(fight, watcher, Skill(TacticalCombat.WatcherSight, "WatcherSight", "SingleEnemy"), [hero])
+            .FollowUpEvents.Should().ContainSingle().Which;
+        pull.Kind.Should().Be("Move");
+        pull.ActorId.Should().Be(hero.Id.Value);
+        pull.WatcherPullSourceId.Should().Be(watcher.Id.Value);
+        pull.PreviousRank.Should().NotBe(pull.Rank);
+        resolver.Resolve(fight, watcher, Skill(TacticalCombat.WatcherSight, "WatcherSight", "SingleEnemy"), [hero])
+            .FollowUpEvents.Should().BeNullOrEmpty();
         fight.RankOf(hero).Should().Be(SideBattleRank.Front);
         TacticalCombat.WatcherIncomingMultiplier(hero).Should().Be(1.04m);
         hero.EffectiveSpeed.Should().Be(18);
         resolver.Resolve(fight, watcher, Skill(TacticalCombat.WatcherWard, "WatcherWard", "SingleAlly"), [escort]);
         var old = hero.CurrentVitality;
         var enemyOld = escort.CurrentVitality;
-        Land(fight, hero, Skill("skill.fixture.hit", "Damage", "SingleEnemy", 40), escort);
+        Combatant[] observed = [hero, watcher, escort];
+        var before = TacticalImpactRecorder.Capture(observed, true, fight);
+        var attack = Land(fight, hero, Skill("skill.fixture.hit", "Damage", "SingleEnemy", 40), escort);
+        var impacts = TacticalImpactRecorder.Diff(before, observed, attack.LogEntries, fight);
+        impacts.Single(impact => impact.CombatantId == hero.Id.Value).ReflectionCues.Should()
+            .Equal(new TacticalReflectionCueDto("watcher", "return", escort.Id.Value));
+        impacts.Single(impact => impact.CombatantId == escort.Id.Value).ReflectionCues.Should()
+            .Equal(new TacticalReflectionCueDto("watcher", "shield", hero.Id.Value));
+        impacts.Where(impact => impact.CombatantId == watcher.Id.Value).Should().OnlyContain(impact => impact.ReflectionCues == null);
         var netDamage = enemyOld - escort.CurrentVitality;
         (old - hero.CurrentVitality).Should().Be(TacticalCombat.WatcherPercent(netDamage + 2, 15));
         TacticalCombat.WatcherStatus(escort, TacticalCombat.WatcherMirror).Should().BeNull();

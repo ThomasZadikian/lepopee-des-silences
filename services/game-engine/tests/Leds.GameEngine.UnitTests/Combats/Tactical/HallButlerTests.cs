@@ -6,6 +6,8 @@ using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
@@ -132,6 +134,27 @@ public sealed class HallButlerTests
         fight.OnCombatantDefeated(second.Id.Value);
         fight.ButlerDamageMultiplier(hero, butler).Should().Be(1.10m);
         butler.EffectiveAttackPower.Should().Be(raised);
+    }
+
+    [Fact]
+    public void LethalPeriodicTickPublishesEntourageOnlyAfterTheEscortDies()
+    {
+        var (fight, _, butler, escort, _) = Battle(2);
+        fight.InspireButlerCamp(escort, butler);
+        var turn = CombatTime.TicksPerTurn;
+        escort.ApplyStatusEffect(CombatStatusEffect.Create("test.venom", "Venin", StatusEffectKind.DamageOverTime,
+            fight.StatusClockFor(escort.Id.Value), turn * 3, magnitude: 1200, tickInterval: turn));
+        for (var i = 0; i < 4 && !escort.IsDefeated; i++)
+            fight.AdvanceToNextCombatant();
+        var events = TacticalImpactRecorder.BuildTickEvents(fight).ToList();
+        var defeat = events.FindIndex(evt => evt.ActorId == escort.Id.Value && evt.Impacts.Any(impact => impact.Defeated));
+        var consequence = events.FindIndex(evt => evt.ActorId == butler.Id.Value);
+        defeat.Should().BeGreaterThanOrEqualTo(0);
+        consequence.Should().BeGreaterThan(defeat);
+        var stance = events[consequence].Impacts.Should().ContainSingle().Which;
+        stance.VitalityDelta.Should().Be(0);
+        stance.NonVitalityEffectsBefore.Should().BeEmpty();
+        stance.NonVitalityEffectsAfter.Should().Contain(effect => effect.Key == "hall.butler.loss-physical");
     }
 
     [Fact]

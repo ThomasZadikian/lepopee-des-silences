@@ -1,3 +1,4 @@
+import { hallReactionEffects, type HallReactionEffect } from './hallReactionEffects';
 import { periodicSignatures, type PeriodicSignature } from './periodicSignatureFx';
 import { skillArtForImpact, type SkillImpactVariant } from './skillImpactArt';
 import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffects';
@@ -13,6 +14,8 @@ import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasR
 import { thomasTechniqueEffects, type ThomasTechniqueEffect } from './thomasTechniqueEffects';
 import { trainingSpellImpact, type TrainingSignature } from './trainingSignatures';
 import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
+
+import { reflectionEffects, type ReflectionEffect } from './reflectionEffects';
 
 const teaItemKey = 'item.hall.butler-tea';
 
@@ -37,8 +40,10 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | { kind: 'tea-item-mend'; anchorId: string }
+  | ReflectionEffect
   | GuardSignatureCue
   | PeriodicSignature
+  | HallReactionEffect
   | { kind: 'oath-contact'; anchorId: string }
   | ThomasTechniqueEffect
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
@@ -56,6 +61,8 @@ export type TalentStageEffect = CastEffect | ImpactEffect;
 export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
+  'watcher-pull': { lead: 0, duration: 540 },
+  'butler-entourage': { lead: 0, duration: 630 },
   'periodic-signature': { lead: 0, duration: 540 },
   'sentinel-windup': { lead: 675, duration: 970 },
   'last-oath': { lead: 750, duration: 1430 },
@@ -65,6 +72,7 @@ const timing = {
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
   'thomas-signature': { lead: 0, duration: 730 },
+  'reflection-signature': { lead: 0, duration: 610 },
   'guard-signature': { lead: 0, duration: 415 },
   'oath-contact': { lead: 0, duration: 550 },
   'watcher-signature': { lead: 0, duration: 730 },
@@ -111,7 +119,7 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
     .filter(impact => impact.vitalityDelta < 0 && !impact.vitalityCapacityOnly
       && !impact.defeated && !impact.missed && !impact.dodged && impact.effectiveness !== 'Immune')
     .map(impact => ({ kind: 'tea-item-mend', anchorId: impact.combatantId }));
-  const effects: ImpactEffect[] = periodicSignatures(event);
+  const effects: ImpactEffect[] = [...periodicSignatures(event), ...hallReactionEffects(event), ...reflectionEffects(event)];
   const arrived = butlerArrival(event);
   if (arrived) effects.push({ kind: 'support-signature', anchorId: arrived, variant: 'arrival', sourceId: event.actorId });
   for (const cue of event.heroicCues ?? []) {
@@ -163,6 +171,8 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
   if (thomas) return [...effects, ...thomas];
   if (event.kind === 'Skill') {
     for (const impact of event.impacts) {
+      // The originator's loss is a resolved counter from elsewhere, not a second contact by this skill.
+      if (impact.combatantId === event.actorId && impact.reflectionCues?.some(cue => cue.phase === 'return')) continue;
       if (impact.missed || impact.dodged || impact.effectiveness === 'Immune' || impact.vitalityCapacityOnly) continue;
       const harmful = impact.vitalityDelta > 0 || (impact.guardAbsorbed ?? 0) > 0;
       if (event.skillKey === lastOathRiposteKey) {

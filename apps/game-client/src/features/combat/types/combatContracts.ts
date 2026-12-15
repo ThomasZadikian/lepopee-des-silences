@@ -294,6 +294,8 @@ export type TacticalCombatRuntimeDto = {
   /** Palier figé à l'ouverture ; il ne baisse pas avec les morts. */
 };
 
+export type ReflectionCueDto = { kind: 'gold' | 'watcher'; phase: 'shield' | 'return'; otherId: string };
+
 /** Ce qu'un combattant a encaissé, à l'endroit où il l'a encaissé. */
 export type TacticalImpactDto = {
   combatantId: string;
@@ -320,6 +322,8 @@ export type TacticalImpactDto = {
   critical?: boolean;
   periodicEffect?: { name: string; sourceIds: string[]; effectKey?: string | null } | null;
   sharedProtectionFor?: string[] | null;
+  /** Confirmed presentation only; PV/guard stay in their ordinary impact fields. */
+  reflectionCues?: ReflectionCueDto[] | null;
   appliedEffects?: { key: string; name: string; kind: string }[] | null;
   /** Snapshot at the impact. An empty array explicitly removes all periodic badges. */
   periodicEffectsAfter?: CombatantStatusEffectDto[] | null;
@@ -361,8 +365,11 @@ export type TacticalCombatEventDto = {
   counterGuardExpired?: boolean;
   secondOpeningExpired?: boolean;
   heroicCues?: { key: string; targetId: string }[] | null;
+  hallSconcesExtinguishedBy?: string | null;
   /** Exact caster and advertised ranks after a seal-preparation action. */
   sentinelSeal?: { casterId: string; ranks: SideCombatRank[]; safeRank?: SideCombatRank | null } | null;
+  /** The Watcher whose technique actually forced this Move. */
+  watcherPullSourceId?: string | null;
   /** Actual ground impact, including empty ranks with no damage entries. */
   groundRanks?: SideCombatRank[] | null;
   /** Intended targets selected before the action resolves, excluding incidental impacts. */

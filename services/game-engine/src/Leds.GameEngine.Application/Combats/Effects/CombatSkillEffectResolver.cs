@@ -245,6 +245,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 leapBattle!.ApplyLeapingStrikeExposure(actor);
         }
 
+        // Capture the cause before merging logs from follow-up actions such as a riposte.
+        var extinguishedBy = HallSconcesExtinguishedBy(logEntries);
         IReadOnlyList<TacticalImpactDto>? primaryImpacts = null;
         List<TacticalCombatEventDto> followUp = watcherEvents;
         if (possibleRiposte is { } tactical && observed is not null && beforeCast is not null)
@@ -308,7 +310,7 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         }
 
         return new CombatSkillEffectResolution(logEntries, allyRedirects.Count > 0 ? allyRedirects : null,
-            primaryImpacts, followUp.Count > 0 ? followUp : null);
+            primaryImpacts, followUp.Count > 0 ? followUp : null, HallSconcesExtinguishedBy: extinguishedBy);
     }
 
     internal (IReadOnlyList<TacticalCombatEventDto> Events, IReadOnlyList<CombatLogEntryDto> Log)? ResolveDelayedRiposte(
@@ -363,7 +365,8 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
         {
             ThreatenedTargetIds = [.. row.Select(enemy => enemy.Id.Value)],
             Automatic = true,
-            HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise", "HeroicUnyielding")
+            HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise", "HeroicUnyielding"),
+            HallSconcesExtinguishedBy = HallSconcesExtinguishedBy(log),
         };
         var events = new List<TacticalCombatEventDto> { sweep };
         if (combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.BulwarkWave))
@@ -401,7 +404,11 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
             DamagedEnemies(before, fighters, log, combat, [enemy]).Length > 0, log);
         var evt = TacticalCombatEventDto.Skill(porteur.Id.Value, porteur.DisplayName, skill.Key, skill.DisplayName,
             enemy.Id.Value, TacticalImpactRecorder.Diff(before, fighters, log, combat), visual: TacticalActionVisual.Riposte)
-            with { HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise") };
+            with
+            {
+                HeroicCues = TacticalImpactRecorder.HeroicCues(log, "HeroicReprise"),
+                HallSconcesExtinguishedBy = HallSconcesExtinguishedBy(log),
+            };
         return ((evt, log), rallied);
     }
 
@@ -1231,7 +1238,10 @@ public sealed partial class CombatSkillEffectResolver : ICombatSkillEffectResolv
                 var reflected = ApplyMinaReactionDamage(goldBattle, owner, actor, amount);
                 logEntries.Add(CreateLog("MinaGoldProtection",
                     $"Sillage d’or annule le coup destiné à {owner.DisplayName} et renvoie {reflected} dégâts.",
-                    owner, skill, [owner, actor]));
+                    owner, skill, [owner, actor]) with
+                {
+                    Reflection = new("gold", owner.Id.Value, actor.Id.Value, Returned: reflected > 0),
+                });
             }
         }
 

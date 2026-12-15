@@ -180,8 +180,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const hit = isTarget ? offsets.recoil : 0;
       const step = isAttacking ? offsets.x : 0;
       const depth = isAttacking ? offsets.z : 0;
-      const before = active?.previousFighter && isAttacking
-        ? fighterPosition(fighters, active.previousFighter) : undefined;
+      const before = isAttacking && active?.action.watcherPull && active.action.previousRank
+        ? fighterPosition(fighters, { ...fighter, rank: active.action.previousRank })
+        : active?.previousFighter && isAttacking ? fighterPosition(fighters, active.previousFighter) : undefined;
       const settle = 1 - progress * progress * (3 - 2 * progress);
       const shiftX = before ? (before.x - pos.x) * settle : 0;
       const shiftZ = before ? (before.z - pos.z) * settle : 0;
@@ -199,7 +200,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ + (entry?.z ?? 0));
       const isInterposed = fighter.id === interpose?.id;
-      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.riposteChain || active?.action.flurryChain)
+      const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.watcherPull || active?.action.riposteChain || active?.action.flurryChain)
         && (progress < 1 || keepsMotionPose(active?.action));
       if (isInterposed || followsActor) {
         displaced ??= {};

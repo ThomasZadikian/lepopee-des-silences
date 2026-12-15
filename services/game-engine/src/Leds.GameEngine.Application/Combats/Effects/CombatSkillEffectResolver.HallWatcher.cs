@@ -44,7 +44,7 @@ public sealed partial class CombatSkillEffectResolver
                     stat: CombatStat.Speed, asPercent: true, action: skill.DisplayName);
                 if (TacticalCombat.WatcherTalent(actor, "Clairvoyance", 4) && battle.WatcherPull(target) is { } change)
                     events.Add(TacticalCombatEventDto.Move(target.Id.Value, target.DisplayName, change.Rank, change.Previous)
-                        with { Automatic = true });
+                        with { Automatic = true, WatcherPullSourceId = actor.Id.Value });
                 log.Add(CreateLog("StatusApplied", $"{target.DisplayName} est dévoilé : +4 % de dégâts subis, −10 % de vitesse.", actor, skill, [target]));
                 break;
         }
@@ -86,13 +86,18 @@ public sealed partial class CombatSkillEffectResolver
             log.Add(CreateLog("StatusApplied", $"L’Inquisition de {target.DisplayName} est renouvelée pour 3 tours.", actor, skill, [target]));
     }
 
+    internal const string HallSconcesExtinguishedLog = "HallSconcesExtinguished";
+
+    private static Guid? HallSconcesExtinguishedBy(IEnumerable<CombatLogEntryDto> actionLog) =>
+        actionLog.FirstOrDefault(entry => entry.Type == HallSconcesExtinguishedLog)?.ActorId;
+
     private static void WatcherObserveDamage(TacticalCombat battle, Combatant actor, Combatant target, CombatantSkill skill,
         int hp, int guard, List<CombatLogEntryDto> log)
     {
         if (hp + guard <= 0) return;
         battle.RecordWatcherThreat(actor, hp);
         if (battle.WatcherObserveAllyDamage(target))
-            log.Add(CreateLog("HallSconcesExtinguished", "Le Veilleur éteint les bougies du Hall : −10 % de précision pour les deux camps.", target, skill, []));
+            log.Add(CreateLog(HallSconcesExtinguishedLog, "Le Veilleur éteint les bougies du Hall : −10 % de précision pour les deux camps.", target, skill, []));
     }
 
     private static void WatcherReflect(TacticalCombat battle, Combatant attacker, Combatant target, CombatantSkill skill,
@@ -108,8 +113,13 @@ public sealed partial class CombatSkillEffectResolver
         var amount = TacticalCombat.WatcherPercent(hp + guard, percent);
         if (amount > 0)
         {
+            var before = attacker.CurrentVitality + attacker.Guard;
             attacker.ApplyDamage(amount);
-            log.Add(CreateLog("WatcherReflection", $"Le bouclier réflecteur renvoie {amount} dégâts à {attacker.DisplayName}.", watcher, skill, [attacker]));
+            var returned = attacker.CurrentVitality + attacker.Guard < before;
+            log.Add(CreateLog("WatcherReflection", $"Le bouclier réflecteur renvoie {amount} dégâts à {attacker.DisplayName}.", watcher, skill, [attacker]) with
+            {
+                Reflection = returned ? new("watcher", target.Id.Value, attacker.Id.Value, Returned: true) : null,
+            });
             if (attacker.IsDefeated)
             {
                 battle.RegisterCombatantDefeated();

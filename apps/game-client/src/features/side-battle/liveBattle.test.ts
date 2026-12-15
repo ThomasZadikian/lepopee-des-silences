@@ -75,6 +75,51 @@ describe('adaptateur du combat de profil en jeu', () => {
     vi.useRealTimers();
   });
 
+  it.each([true, false])('keeps Hall candles lit until the Veilleur’s recorded impact is displayed (motion=%s)', async (motion) => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = { ...state(), hallSconcesExtinguished: false };
+    const after = { ...before, hallSconcesExtinguished: true };
+    const hit = (combatantId: string) => ({ combatantId, vitalityDelta: 1, defeated: false });
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
+      event({ skillName: 'Auparavant', impacts: [hit('ally1')] }),
+      event({ actorId: 'ally1', targetId: 'e2', automatic: true, skillName: 'Ricochet',
+        impacts: [hit('e2'), hit('e1')], hallSconcesExtinguishedBy: 'e1' }),
+      event({ skillName: 'Après', impacts: [hit('ally1')] }),
+    ]));
+    store.setCombat(before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    const states: Array<[string, boolean | null | undefined]> = [];
+    scope.run(() => watch(ui.impactFeedback, feedback => {
+      if (feedback) states.push([feedback.targets[0]!.targetId, ui.hallSconcesExtinguished.value]);
+    }));
+    await ui.apply('pass');
+    expect(store.combat?.hallSconcesExtinguished).toBe(true);
+    expect(ui.hallSconcesExtinguished.value).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(states).toEqual([['ally1', false], ['e2', false], ['e1', true], ['ally1', true]]);
+    expect(ui.hallSconcesExtinguished.value).toBe(true);
+  });
+
+  it('rewinds the lighting in an opening batch with a cue, but preserves an already-dark resumed encounter', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const saved = { ...state(), hallSconcesExtinguished: true };
+    store.setCombat(saved);
+    store.playOpening([event({ actorId: 'ally1', targetId: 'e1', hallSconcesExtinguishedBy: 'e1',
+      impacts: [{ combatantId: 'e1', vitalityDelta: 1, defeated: false }] })], saved);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    expect(ui.presenting.value).toBe(true);
+    expect(ui.hallSconcesExtinguished.value).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(ui.hallSconcesExtinguished.value).toBe(true);
+
+    store.setCombat(saved);
+    await nextTick();
+    expect(ui.presenting.value).toBe(false);
+    expect(ui.hallSconcesExtinguished.value).toBe(true);
+  });
+
   it('holds input and enemy playback during their turn cards, but not for automatic reactions', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();

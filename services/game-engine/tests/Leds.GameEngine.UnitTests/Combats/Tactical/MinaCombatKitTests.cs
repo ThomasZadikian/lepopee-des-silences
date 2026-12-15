@@ -267,12 +267,49 @@ public sealed class MinaCombatKitTests
         MinaCombatKit.Find(mina, MinaCombatKit.GoldHeal).Should().BeNull();
 
         var enemyBefore = enemy.CurrentVitality;
-        resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [mina, ally]);
+        Combatant[] observed = [enemy, mina, ally];
+        var before = TacticalImpactRecorder.Capture(observed, true, battle);
+        var attack = resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [mina, ally]);
+        var impacts = TacticalImpactRecorder.Diff(before, observed, attack.LogEntries, battle);
+        impacts.Single(impact => impact.CombatantId == mina.Id.Value).ReflectionCues.Should()
+            .Equal(new TacticalReflectionCueDto("gold", "shield", enemy.Id.Value));
+        impacts.Single(impact => impact.CombatantId == enemy.Id.Value).ReflectionCues.Should()
+            .Equal(new TacticalReflectionCueDto("gold", "return", mina.Id.Value));
+        impacts.Single(impact => impact.CombatantId == ally.Id.Value).ReflectionCues.Should().BeNull();
 
         mina.CurrentVitality.Should().Be(9);
         ally.CurrentVitality.Should().Be(100 - enemy.EffectiveAttackPower);
         enemy.CurrentVitality.Should().Be(enemyBefore - MinaCombatKit.Percent(enemy.EffectiveAttackPower, 10));
         MinaCombatKit.Find(mina, MinaCombatKit.GoldGuard).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(20, 2)]
+    [InlineData(1, 0)]
+    public void GoldShieldConfirmsCancellationEvenIfNoReturnLands(int attackPower, int expectedGuardLost)
+    {
+        var (battle, mina, _, enemy, _) = Fight("crazy-diamond", 5, final: true);
+        var resolver = new CombatSkillEffectResolver();
+        mina.ApplyVitalityDamage(mina.CurrentVitality - 9);
+        resolver.Resolve(battle, mina, Skill(mina, MinaCombatKit.GoldExperience), [mina]);
+        enemy.ApplyStatusEffect(CombatStatusEffect.Create("test.attack", "Attack modifier",
+            StatusEffectKind.StatModifier, 0, 0, magnitude: attackPower - 20, stat: CombatStat.AttackPower, isPermanent: true));
+        enemy.GainGuard(10);
+
+        Combatant[] observed = [enemy, mina];
+        var before = TacticalImpactRecorder.Capture(observed, true, battle);
+        var hit = resolver.Resolve(battle, enemy, TacticalBasicAttack.Descriptor, [mina]);
+        var impacts = TacticalImpactRecorder.Diff(before, observed, hit.LogEntries, battle);
+
+        impacts.Single(impact => impact.CombatantId == mina.Id.Value).ReflectionCues.Should()
+            .Equal(new TacticalReflectionCueDto("gold", "shield", enemy.Id.Value));
+        mina.CurrentVitality.Should().Be(9);
+        enemy.Guard.Should().Be(10 - expectedGuardLost);
+        if (expectedGuardLost == 0)
+            impacts.Should().NotContain(impact => impact.CombatantId == enemy.Id.Value);
+        else
+            impacts.Single(impact => impact.CombatantId == enemy.Id.Value).ReflectionCues.Should()
+                .Equal(new TacticalReflectionCueDto("gold", "return", mina.Id.Value));
     }
 
     [Fact]

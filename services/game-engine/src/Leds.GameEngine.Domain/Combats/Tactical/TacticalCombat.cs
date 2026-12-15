@@ -28,7 +28,7 @@ public sealed partial class TacticalCombat : ICombatContext
         int? MaxVitalityBefore = null,
         int? MaxVitalityAfter = null,
         int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null,
-        bool SecondOpeningExpired = false);
+        bool SecondOpeningExpired = false, Guid? HallSconcesExtinguishedBy = null);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -250,12 +250,14 @@ public sealed partial class TacticalCombat : ICombatContext
     /// Cela évite les incohérences où un combattant mort pourrait encore avoir son tour.
     /// </summary>
     /// <param name="combatantId">L'ID du combattant vaincu.</param>
-    public void OnCombatantDefeated(Guid combatantId)
+    public void OnCombatantDefeated(Guid combatantId) => OnCombatantDefeated(combatantId, activationEvents: null);
+
+    private void OnCombatantDefeated(Guid combatantId, List<ActivationTicks>? activationEvents)
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
         CleanTrainingBossEffects(defeated);
-        OnButlerEscortDefeated(defeated);
+        OnButlerEscortDefeated(defeated, activationEvents);
         OnWatcherDefeated(defeated);
         defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
         defeated.RemoveStatusEffect(SteadfastGuardKey);
@@ -447,21 +449,23 @@ public sealed partial class TacticalCombat : ICombatContext
             var guardBefore = watcher.Guard;
             var dealt = (int)Math.Round(transferred * WatcherIncomingMultiplier(watcher), MidpointRounding.AwayFromZero);
             if (dealt > 0) watcher.ApplyDamage(dealt);
-            WatcherObserveAllyDamage(watcher);
+            var shareExtinguishedSconces = WatcherObserveAllyDamage(watcher);
             watcherPeriodicTransfers.Add(new ActivationTicks(watcher.Id.Value, watcher.DisplayName,
                 [new(WatcherProtected, "Regard protecteur", StatusEffectKind.DamageOverTime, dealt, false,
-                    effect.StackSourceIds, hpBefore - watcher.CurrentVitality, watcher.IsDefeated, guardBefore - watcher.Guard)]));
+                    effect.StackSourceIds, hpBefore - watcher.CurrentVitality, watcher.IsDefeated, guardBefore - watcher.Guard)],
+                HallSconcesExtinguishedBy: shareExtinguishedSconces ? watcher.Id.Value : null));
             if (watcher.IsDefeated)
             {
                 RegisterCombatantDefeated();
-                OnCombatantDefeated(watcher.Id.Value);
+                OnCombatantDefeated(watcher.Id.Value, watcherPeriodicTransfers);
             }
             return incoming - transferred;
         }
+        var tickExtinguishedSconces = false;
         foreach (var tick in statusTicks.Where(tick => tick.Kind == StatusEffectKind.DamageOverTime
             && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
         {
-            WatcherObserveAllyDamage(combatant);
+            tickExtinguishedSconces |= WatcherObserveAllyDamage(combatant);
             TryApplyMinaWorldExposure(combatant);
             if (tick.StackSourceIds.OfType<Guid>().FirstOrDefault() is var caster && caster != Guid.Empty
                 && AllCombatants.FirstOrDefault(c => c.Id.Value == caster) is { } source)
@@ -483,13 +487,14 @@ public sealed partial class TacticalCombat : ICombatContext
             var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
             if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired
-                || secondOpeningExpired || forcedRankMove is not null)
+                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
                     nonVitalityChanged ? nonVitalityBefore : null,
                     CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove,
-                    SecondOpeningExpired: secondOpeningExpired));
+                    SecondOpeningExpired: secondOpeningExpired,
+                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null));
             _activationStatusTicks.AddRange(watcherPeriodicTransfers);
             _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
         }
@@ -499,7 +504,7 @@ public sealed partial class TacticalCombat : ICombatContext
         {
             RecordActivation();
             RegisterCombatantDefeated();
-            OnCombatantDefeated(combatantId);
+            OnCombatantDefeated(combatantId, _activationStatusTicks);
             CompleteIfAllEnemiesDefeated();
             FailIfAllAlliesDefeated();
             if (Status == CombatStatus.Active)

@@ -5,6 +5,7 @@ import WatcherSignature from './WatcherSignature.vue';
 import SupportSignatureFx from './SupportSignatureFx.vue';
 import GuardSignatureFx from './GuardSignatureFx.vue';
 import TrainingDummySignature from './TrainingDummySignature.vue';
+import HallReactionFx from './HallReactionFx.vue';
 import PeriodicSignatureFx from './PeriodicSignatureFx.vue';
 import SentinelWindupFx from './SentinelWindupFx.vue';
 import HallEnemySignature from './HallEnemySignature.vue';
@@ -16,6 +17,7 @@ import ManeSpellSignature from './ManeSpellSignature.vue';
 import MinaSignatureImpact from './MinaSignatureImpact.vue';
 import TeaItemSignature from './TeaItemSignature.vue';
 import HeroicSurvivalFx from './HeroicSurvivalFx.vue';
+import ReflectiveReactionFx from './ReflectiveReactionFx.vue';
 import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
 import { heroicGlyphs, talentStageDuration, talentStageLead, type TalentStageCue } from './talentStageEffects';
@@ -178,6 +180,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <ThomasTechniqueFx v-else-if="cue.kind === 'thomas-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
+    <ReflectiveReactionFx v-else-if="cue.kind === 'reflection-signature'" :variant="cue.variant" :phase="cue.phase"
+      :target="point" :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
+
     <GuardSignatureFx v-else-if="cue.kind === 'guard-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
@@ -188,6 +193,11 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
     <TrainingDummySignature v-else-if="cue.kind === 'training-signature'" :variant="cue.variant" :target="point"
+      :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <HallReactionFx v-else-if="cue.kind === 'watcher-pull' || cue.kind === 'butler-entourage'"
+      :variant="cue.kind" :target="point" :source="trailFrom"
+      :strengthened="cue.kind === 'butler-entourage' && cue.strengthened"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
     <PeriodicSignatureFx v-else-if="cue.kind === 'periodic-signature'" :variant="cue.variant" :offset="cue.offset"
