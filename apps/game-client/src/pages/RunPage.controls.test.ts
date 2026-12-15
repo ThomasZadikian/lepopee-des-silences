@@ -268,6 +268,14 @@ describe('RunPage session and test controls', () => {
       const progress = vi.spyOn(runApi, 'progressRun').mockResolvedValue({
         run: { ...resolved, currentRoom: { ...resolved.currentRoom, state: 'Active' } },
       } as Awaited<ReturnType<typeof runApi.progressRun>>);
+      let finishProgress: (() => void) | undefined;
+      if (mode === 'ended') {
+        progress.mockImplementationOnce(() => new Promise(resolve => {
+          finishProgress = () => resolve({
+            run: { ...resolved, currentRoom: { ...resolved.currentRoom, state: 'Active' } },
+          } as Awaited<ReturnType<typeof runApi.progressRun>>);
+        }));
+      }
       if (mode === 'progress-fails') progress.mockRejectedValueOnce(new Error('Traversée indisponible'));
       const get = vi.spyOn(runApi, 'getRun').mockResolvedValue({ run: resolved } as Awaited<ReturnType<typeof runApi.getRun>>);
       try {
@@ -313,6 +321,11 @@ describe('RunPage session and test controls', () => {
             if (mode !== 'error') {
               expect(progress).not.toHaveBeenCalled();
               await movie.trigger('ended');
+              if (mode === 'ended') {
+                expect(view.find('.room-passage').exists()).toBe(false);
+                expect(view.find('[data-rest-exit-fade]').exists()).toBe(true);
+                finishProgress?.();
+              }
             }
           }
           await flushPromises();
@@ -323,6 +336,7 @@ describe('RunPage session and test controls', () => {
           await view.get('[data-rest-return] button').trigger('click');
           await flushPromises();
         }
+        expect(view.find('[data-rest-exit-fade]').exists()).toBe(false);
         expect(progress).toHaveBeenCalledTimes(mode === 'progress-fails' ? 2 : 1);
         expect(resolve).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);
         expect(enter).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);

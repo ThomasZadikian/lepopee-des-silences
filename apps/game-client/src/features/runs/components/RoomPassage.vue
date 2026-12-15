@@ -5,7 +5,7 @@ import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
-import { chooseHallRestScene } from './hallRestScenes';
+import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
 
 const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest'; roomNumber?: number }>(), { variant: 'passage' });
 
@@ -17,7 +17,7 @@ const videos = {
 const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
 const clip = computed(() => restShot.value
   ? {
-      url: `${import.meta.env.BASE_URL}${restShot.value.path}`,
+      url: `${import.meta.env.BASE_URL}${restShot.value.path}?v=${HALL_REST_MEDIA_REVISION}`,
       label: 'Halte au feu du Hall',
       skip: 'Passer la scène',
       cues: hallRestDialogue[restShot.value.id],
@@ -27,7 +27,7 @@ const clip = computed(() => restShot.value
 const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber
   ? `${clip.value.label} · Salle ${props.roomNumber}` : clip.value.label);
 
-const emit = defineEmits<{ finish: [] }>();
+const emit = defineEmits<{ finish: [fromBlack: boolean] }>();
 const dialog = ref<HTMLDialogElement>();
 const video = ref<HTMLVideoElement>();
 const skip = ref<HTMLButtonElement>();
@@ -59,13 +59,13 @@ function watchProgress(timeout: number) {
   deadline = setTimeout(fallbackDialogue, timeout);
 }
 
-function finish() {
+function finish(fromBlack = false) {
   if (finished) return;
   finished = true;
   clearDeadline();
   activeCue.value = undefined;
   video.value?.pause();
-  emit('finish');
+  emit('finish', fromBlack);
 }
 
 function openCue(cue: CinematicDialogueCue) {
@@ -147,7 +147,7 @@ function advanceDialogue() {
 function ended() {
   // A final cue can be crossed without a last timeupdate on some media implementations.
   if (activeCue.value || clip.value.cues[nextCueIndex]) fallbackDialogue();
-  else finish();
+  else finish(props.variant === 'rest' && !mediaUnavailable.value);
 }
 
 onMounted(() => {
@@ -170,14 +170,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish">
+  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish()">
     <video ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
       :class="{ 'rest-video': variant === 'rest', 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
     <div v-if="line" class="room-passage__dialogue">
       <PalaceDialogue :line="line" :previous="previous" @advance="advanceDialogue" />
     </div>
-    <button ref="skip" class="room-passage__skip" type="button" autofocus @click="finish">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
+    <button ref="skip" class="room-passage__skip" type="button" autofocus @click="finish()">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
   </dialog>
 </template>
 

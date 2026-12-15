@@ -1,5 +1,10 @@
-/** All nine 60 fps edits share the opening and closing compositions and settle before this cue. */
-export const HALL_REST_TIMING = { durationSeconds: 5.8, dialogueAtSeconds: 2.85 } as const;
+/** Shared 60 fps edit: dialogue at the settled portrait, then a two-second push into the fire. */
+export const HALL_REST_TIMING = {
+  durationSeconds: 7.75, dialogueAtSeconds: 2.85, fireZoomAtSeconds: 5.03, fadeOutAtSeconds: 7.03,
+} as const;
+
+// The MP4s live under public/ and have no build fingerprint.
+export const HALL_REST_MEDIA_REVISION = 'embers-outro' as const;
 
 /** Stable scene IDs link dialogue to the selected cut independently of its media file. */
 export const hallRestScenes = [

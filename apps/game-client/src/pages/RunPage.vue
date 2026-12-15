@@ -62,6 +62,7 @@ watch(graphMotion, (enabled) => {
   if (!enabled) {
     clearHandoff();
     stopRestFade();
+    restExitBlack.value = false;
   }
 });
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
@@ -141,6 +142,7 @@ function normalHall(run: RunDto | null | undefined): run is RunDto {
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
 const restScene = ref<RestScene | null>(null);
 const restFadeVisible = ref(false);
+const restExitBlack = ref(false);
 const restFadeMs = 340;
 let endRestFade: (() => void) | undefined;
 
@@ -174,28 +176,36 @@ const restOutcomeKey = computed(() => {
 });
 let mounted = true;
 
-async function finishRestScene() {
+async function revealAfterRest() {
+  // Retain full black across the native dialog closing and the map rendering.
+  await nextTick();
+  restExitBlack.value = false;
+}
+
+async function finishRestScene(fromBlack = false) {
   if (exitCampRoomId.value) {
+    restExitBlack.value = fromBlack && motionForPassage();
     exitCampRoomId.value = null;
     restScene.value = null;
-    await nextTick();
+    await revealAfterRest();
     if (mounted && runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
     return;
   }
   const key = restOutcomeKey.value;
   if (!mounted || !key || runStore.isLoading || restScene.value === 'returning') return;
+  restExitBlack.value = fromBlack && motionForPassage();
   restScene.value = 'returning';
   await runStore.continueAfterOutcome();
   if (!mounted || restScene.value !== 'returning') return;
   if (restOutcomeKey.value === key) {
     // The movie has already finished. Retry only the traversal request.
     restScene.value = 'retry';
-    await nextTick();
+    await revealAfterRest();
     restRetry.value?.focus({ preventScroll: true });
     return;
   }
   restScene.value = null;
-  await nextTick();
+  await revealAfterRest();
   if (runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
 }
 
@@ -505,7 +515,7 @@ watch(
   (phase, previous) => {
     if (!previous || phase === previous) return;
     if (phase !== 'Map') closeBook();
-    if (handoff.value || restFadeVisible.value) { phaseVeilVisible.value = false; return; }
+    if (handoff.value || restFadeVisible.value || restExitBlack.value) { phaseVeilVisible.value = false; return; }
     phaseVeilKey.value += 1;
     phaseVeilVisible.value = true;
     if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
@@ -613,6 +623,7 @@ watch(() => route.params.runId, async () => {
   roomPassage.value = null;
   restScene.value = null;
   exitCampRoomId.value = null;
+  restExitBlack.value = false;
   stopRestFade();
   clearHandoff();
   await loadRunFromRoute();
@@ -804,6 +815,9 @@ watch(() => route.params.runId, async () => {
             <div v-if="restFadeVisible" class="rest-fade" data-rest-fade aria-hidden="true"
               :style="{ '--rest-fade-ms': `${restFadeMs - 40}ms` }" />
           </Transition>
+          <Transition name="rest-exit">
+            <div v-if="restExitBlack" class="rest-exit-black" data-rest-exit-fade aria-hidden="true" />
+          </Transition>
           <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
         </Teleport>
 
@@ -843,7 +857,7 @@ watch(() => route.params.runId, async () => {
             @keydown.tab.prevent="restRetry?.focus()">
             <h2 id="rest-return-title">Repos enregistré</h2>
             <p v-if="runStore.error" role="alert">{{ runStore.error }}</p>
-            <button ref="restRetry" type="button" class="es-btn" :disabled="runStore.isLoading" @click="finishRestScene">
+            <button ref="restRetry" type="button" class="es-btn" :disabled="runStore.isLoading" @click="finishRestScene()">
               Réessayer de reprendre la traversée
             </button>
           </section>
@@ -1019,14 +1033,18 @@ watch(() => route.params.runId, async () => {
   height: 100%;
 }
 
-.rest-fade {
+.rest-fade, .rest-exit-black {
   position: fixed; inset: 0; z-index: 8991;
   background: #000; pointer-events: none;
+}
+.rest-exit-leave-active { transition: opacity 380ms ease-out; }
+.rest-exit-leave-to { opacity: 0; }
+.rest-fade {
   animation: rest-fade-cover var(--rest-fade-ms, 300ms) ease-in-out both;
 }
 .rest-fade-leave-active { animation: rest-fade-cover 180ms ease-out reverse both; }
 @keyframes rest-fade-cover { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .rest-fade { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rest-fade, .rest-exit-black { display: none; } }
 
 .rest-return { display:grid; justify-items:center; gap:12px; padding:24px; text-align:center; }
 .phase-map--blocked {

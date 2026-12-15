@@ -196,6 +196,9 @@ describe('RoomPassage', () => {
         }
         expect(lines(view).exists()).toBe(false);
         expect(view.get('video').attributes('src')).toContain(path!);
+        expect(view.emitted('finish')).toBeUndefined();
+        await view.get('video').trigger('ended');
+        expect(view.emitted('finish')).toEqual([[true]]);
       } finally { view.unmount(); }
     },
   );
