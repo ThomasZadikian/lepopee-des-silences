@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
-import { heroPortraitForDefinition } from '../../side-battle/heroPortraits';
-import PalaceWardrobePortrait from '../../runs/components/team-management/PalaceWardrobePortrait.vue';
 
 const props = defineProps<{
   dialogue: NpcDialogueViewDto | null;
@@ -16,119 +16,101 @@ const emit = defineEmits<{
   continue: [];
 }>();
 
-const speaker = computed(() => props.dialogue?.speaker ?? 'Une présence');
-// A speaker is identified by the Catalogue, never by display name.
-const illustratedHero = computed(() => {
-  const key = props.dialogue?.speakerDefinitionKey ?? props.dialogue?.npcKey;
-  return key && heroPortraitForDefinition(key) ? key : null;
-});
-const lines = computed(() => props.dialogue?.lines ?? []);
+const lines = computed(() => (props.dialogue?.lines ?? []).filter((line) => line.trim()));
 const choices = computed(() => props.dialogue?.choices ?? []);
 
-// ── Bubble history ───────────────────────────────────────────────────────────
-// Chaque réplique devient une bulle qui reste affichée — les précédentes s'estompent
-// mais ne disparaissent pas — au lieu de s'écraser à chaque nouvelle ligne/nœud.
-type Bubble = { id: number; kind: 'npc' | 'player'; text: string };
-const bubbles = ref<Bubble[]>([]);
-let bubbleSeq = 0;
-let lastNpcKey: string | null | undefined;
+// Keep only the current reply and its immediate predecessor. Snapshot speaker
+// identity when a reply starts so the next dialogue node cannot rename it.
+const activeLine = ref<PalaceDialogueLine>();
+const previousLine = ref<PalaceDialogueLine>();
+let lastNpcKey: string | undefined;
 
-const historyEl = ref<HTMLElement | null>(null);
-function scrollToLatest() {
-  void nextTick(() => {
-    if (historyEl.value) historyEl.value.scrollTop = historyEl.value.scrollHeight;
-  });
+function showLine(line: PalaceDialogueLine) {
+  previousLine.value = activeLine.value;
+  activeLine.value = line;
 }
 
-function pushBubble(kind: Bubble['kind'], text: string) {
-  if (!text) return;
-  bubbles.value = [...bubbles.value, { id: bubbleSeq++, kind, text }];
-  scrollToLatest();
-}
-
-// ── Typewriter (ligne en cours de frappe, pas encore une bulle scellée) ──────
 const typingText = ref('');
 const lineIndex = ref(0);
 const typing = ref(false);
 const showChoices = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
-function clearTimer() { if (timer) { clearInterval(timer); timer = undefined; } }
+const visibleLine = computed(() => activeLine.value && (typing.value
+  ? { ...activeLine.value, text: typingText.value }
+  : activeLine.value));
 
-function typeLine(text: string) {
+function clearTimer() { if (timer !== undefined) { clearInterval(timer); timer = undefined; } }
+
+function finishLine() {
   clearTimer();
-  typing.value = true;
+  typing.value = false;
   typingText.value = '';
-  let i = 0;
-  timer = setInterval(() => {
-    i++;
-    typingText.value = text.slice(0, i);
-    scrollToLatest();
-    if (i >= text.length) {
-      clearTimer();
-      typing.value = false;
-      pushBubble('npc', typingText.value);
-      typingText.value = '';
-      afterLine();
-    }
-  }, 26);
-}
-
-function afterLine() {
   if (lineIndex.value >= lines.value.length - 1 && !props.ended) {
     showChoices.value = true;
   }
 }
 
-function startNode() {
-  lineIndex.value = 0;
-  showChoices.value = false;
-  if (lines.value.length) typeLine(lines.value[0]);
-  else if (!props.ended) showChoices.value = true;
+function typeLine(text: string) {
+  const dialogue = props.dialogue;
+  if (!dialogue) return;
+  clearTimer();
+  showLine({
+    speakerId: dialogue.speakerDefinitionKey || dialogue.npcKey,
+    speakerName: dialogue.speaker,
+    text,
+  });
+  typing.value = true;
+  typingText.value = '';
+  const characters = [...text];
+  let index = 0;
+  timer = setInterval(() => {
+    typingText.value += characters[index++];
+    if (index >= characters.length) finishLine();
+  }, 26);
 }
 
 function advance() {
   if (props.isLoading) return;
   if (typing.value) {
-    clearTimer();
-    typing.value = false;
-    const fullLine = lines.value[lineIndex.value] ?? '';
-    pushBubble('npc', fullLine);
-    typingText.value = '';
-    afterLine();
-    return;
-  }
-  if (lineIndex.value < lines.value.length - 1) {
-    lineIndex.value++;
-    typeLine(lines.value[lineIndex.value]);
+    finishLine();
+  } else if (lineIndex.value < lines.value.length - 1) {
+    typeLine(lines.value[++lineIndex.value]);
   }
 }
 
 function pick(choiceId: string) {
-  if (props.isLoading) return;
-  const choice = choices.value.find((c) => c.choiceId === choiceId);
-  if (choice) pushBubble('player', choice.label);
+  if (props.isLoading || !showChoices.value) return;
+  const choice = choices.value.find((candidate) => candidate.choiceId === choiceId);
+  if (!choice) return;
+  showLine({ speakerId: 'player', speakerName: 'Toi', text: choice.label });
   showChoices.value = false;
   emit('selectChoice', choiceId);
 }
 
-const canAdvance = computed(() => typing.value || lineIndex.value < lines.value.length - 1);
+const canAdvance = computed(() => !props.ended && (typing.value || lineIndex.value < lines.value.length - 1));
 
 watch(() => props.dialogue, (dialogue) => {
-  if (!dialogue) return;
-  // Une nouvelle rencontre (PNJ différent, ou reprise après une rencontre déjà refermée)
-  // efface l'historique — un nouveau nœud de la même rencontre s'y ajoute.
-  if (dialogue.npcKey !== lastNpcKey) {
-    bubbles.value = [];
-    bubbleSeq = 0;
-    lastNpcKey = dialogue.npcKey;
+  clearTimer();
+  typing.value = false;
+  lineIndex.value = 0;
+  showChoices.value = false;
+  if (!dialogue || dialogue.npcKey !== lastNpcKey) {
+    // When the server closes the encounter, keep the last exchange visible
+    // alongside its consequences until the player leaves.
+    if (dialogue || !props.ended) {
+      activeLine.value = undefined;
+      previousLine.value = undefined;
+    }
   }
-  startNode();
+  lastNpcKey = dialogue?.npcKey;
+  if (lines.value.length) typeLine(lines.value[0]);
+  else if (dialogue && !props.ended) showChoices.value = true;
 }, { immediate: true });
-watch(() => props.ended, (v) => { if (v) showChoices.value = false; });
+watch(() => props.ended, (ended) => { if (ended) showChoices.value = false; });
 
 function onKey(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.code !== 'Space') return;
+  if (!canAdvance.value || e.defaultPrevented || e.code !== 'Space') return;
   if (e.target instanceof Element && e.target.closest('button, input, select, textarea, a, [contenteditable]')) return;
   e.preventDefault();
   advance();
@@ -139,64 +121,29 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 
 <template>
   <div class="npc-root">
-    <!-- The figure -->
-    <div class="npc-figure">
-      <PalaceWardrobePortrait v-if="illustratedHero" :key="illustratedHero" :definition-key="illustratedHero" class="npc-hero-portrait" />
-      <svg v-else viewBox="0 0 300 480" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-        <defs>
-          <linearGradient id="npcFigGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="rgba(40,30,70,.65)" />
-            <stop offset="1" stop-color="rgba(10,8,20,.9)" />
-          </linearGradient>
-        </defs>
-        <g class="npc-silhouette">
-          <path d="M150 60 C120 60 108 86 108 120 C108 150 92 168 86 210
-                   C80 250 70 300 64 470 L236 470 C230 300 220 250 214 210
-                   C208 168 192 150 192 120 C192 86 180 60 150 60 Z" />
-        </g>
-        <g transform="translate(150 96)">
-          <ellipse class="npc-mask" rx="26" ry="32" />
-          <circle class="npc-eyes" cx="-9" cy="-2" r="2.6" />
-          <circle class="npc-eyes" cx="9" cy="-2" r="2.6" />
-        </g>
-      </svg>
-      <span class="npc-figure__name">{{ speaker }}</span>
-    </div>
-
-    <!-- Dialogue column, centered -->
     <div class="npc-wrap carnet-paper">
-      <div ref="historyEl" class="npc-history"
-           @click="advance" @keydown.enter.self.prevent.stop="advance" @keydown.space.self.prevent.stop="advance">
-        <div
-          v-for="(bubble, i) in bubbles"
-          :key="bubble.id"
-          class="npc-bubble"
-          :class="[
-            bubble.kind === 'player' ? 'npc-bubble--player' : 'npc-bubble--npc',
-            (i < bubbles.length - 1 || typing) && 'npc-bubble--dim',
-          ]"
-        >
-          <span class="npc-bubble__speaker">{{ bubble.kind === 'player' ? 'Toi' : speaker }}</span>
-          <p class="npc-bubble__text">{{ bubble.text }}</p>
-        </div>
+      <div v-if="visibleLine" class="npc-history" :class="{ 'npc-history--typing': typing }"
+           @click="canAdvance && advance()" @keydown.enter.self.prevent.stop="canAdvance && advance()"
+           @keydown.space.self.prevent.stop="canAdvance && advance()">
+        <PalaceDialogue
+          :line="visibleLine"
+          :previous="previousLine"
+          :advanceable="canAdvance"
+          :announcing="!typing"
+          :advance-label="typing ? 'Afficher la réplique' : 'Continuer'"
+          :disabled="isLoading"
+          @advance="advance"
+        />
+      </div>
+      <p v-else-if="!dialogue && !ended" class="npc-empty">Une présence</p>
 
-        <div v-if="typing" class="npc-bubble npc-bubble--npc">
-          <span class="npc-bubble__speaker">{{ speaker }}</span>
-          <p class="npc-bubble__text">{{ typingText }}<span class="npc-caret">▌</span></p>
-        </div>
-
-        <div v-if="echoes && echoes.length" class="npc-echoes">
-          <p
-            v-for="(echo, i) in echoes"
-            :key="'echo-' + i"
-            class="npc-echo"
-            :style="{ animationDelay: (i * 90) + 'ms' }"
-          >{{ echo.text }}</p>
-        </div>
-
-        <button v-if="canAdvance && !ended" type="button" class="npc-cont" :disabled="isLoading" @click.stop="advance">
-          {{ typing ? 'Afficher la réplique' : 'Continuer ▾' }}
-        </button>
+      <div v-if="echoes.length" class="npc-echoes">
+        <p
+          v-for="(echo, i) in echoes"
+          :key="i"
+          class="npc-echo"
+          :style="{ animationDelay: (i * 90) + 'ms' }"
+        >{{ echo.text }}</p>
       </div>
 
       <!-- Choices -->
@@ -239,68 +186,20 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 
 <style scoped>
 .npc-root {
-  position: relative; width: 100%; height: 100%; overflow: hidden;
+  position: relative; width: 100%; height: 100%; overflow-y: auto;
+  display: flex; flex-direction: column;
   color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased;
 }
-/* Figure — asset du PNJ, un peu à gauche du centre */
-.npc-figure { position: absolute; top: 6vh; left: 30%; transform: translateX(-50%); width: 280px; height: 60vh; z-index: 2; display: flex; flex-direction: column; align-items: center; }
-.npc-figure svg { width: 100%; height: 100%; overflow: visible; }
-.npc-figure .npc-hero-portrait { flex:1; min-height:0; }
-.npc-silhouette {
-  fill: url(#npcFigGrad); stroke: var(--mint-dim); stroke-width: 1; opacity: .85;
-  animation: npcSway 7s ease-in-out infinite; transform-origin: center bottom;
-}
-@keyframes npcSway { 0%,100% { transform: rotate(-.6deg) translateY(0); } 50% { transform: rotate(.6deg) translateY(-6px); } }
-.npc-mask { fill: none; stroke: var(--mint-dim); stroke-width: 1.4; opacity: .9; animation: npcBreathe 4s ease-in-out infinite; }
-@keyframes npcBreathe { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
-.npc-eyes { fill: var(--mint-dim); }
-
-.npc-figure__name {
-  margin-top: 8px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-/* Dialogue column — centrée, sans fond hors la carte */
 .npc-wrap {
-  position: relative; z-index: 5; height: 100%; width: min(560px, 46vw);
-  margin-left: auto; margin-right: 8vw;
-  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end;
-  padding: 0 0 6vh; gap: 14px;
+  width: min(940px, 100%);
+  box-sizing: border-box;
+  margin: auto auto 0;
+  padding: clamp(8px, 3vh, 32px) 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
 }
-
-.npc-history {
-  max-height: 50vh;
-  overflow-y: auto;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.npc-bubble { transition: opacity .4s ease; }
-.npc-bubble--dim { opacity: .45; }
-.npc-bubble--player { align-self: flex-end; text-align: right; max-width: 82%; }
-
-.npc-bubble__speaker { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--mint-dim); opacity: .85; margin-bottom: 6px; }
-.npc-bubble--player .npc-bubble__speaker { color: var(--ink-4); }
-
-.npc-bubble__text {
-  margin: 0; padding: 10px 14px;
-  background: rgba(12, 13, 18, 0.55);
-  font-family: var(--font-display); font-size: 18px; line-height: 1.5; color: var(--ink); font-style: italic; min-height: 1.4em;
-}
-.npc-bubble--player .npc-bubble__text { color: var(--ink-2); font-size: 14px; background: rgba(12, 13, 18, 0.4); }
-
-.npc-caret { display: inline-block; width: .5ch; color: var(--mint-dim); animation: npcBlink 1s steps(1) infinite; }
-@keyframes npcBlink { 50% { opacity: 0; } }
-.npc-echoes { margin-top: 6px; }
+.npc-history--typing { cursor: pointer; }
+.npc-echoes, .npc-choices, .npc-end { width: min(560px, 100%); align-self: flex-end; }
 .npc-echo { margin: 0 0 6px; padding-left: 12px; border-left: 2px solid var(--mint-dim); color: var(--ink-3); font-size: 13px; line-height: 1.55; opacity: 0; animation: npcRise .5s ease forwards; }
-.npc-cont { align-self: flex-end; border: 0; background: transparent; padding: .2rem; cursor: pointer; color: var(--ink-4); font-size: 12px; animation: npcBob 1.4s ease-in-out infinite; }
-@keyframes npcBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 
 /* Choices */
 .npc-choices { display: flex; flex-direction: column; gap: 8px; }
@@ -333,11 +232,6 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
 .npc-exit:hover:not(:disabled) .npc-exit__a { transform: translateX(5px); color: var(--mint-dim); }
 
 @media (prefers-reduced-motion: reduce) {
-  .npc-cont { animation: none; }
-}
-
-@media (max-width: 900px) {
-  .npc-figure { left: 18%; width: 200px; }
-  .npc-wrap { width: min(460px, 60vw); margin-right: 4vw; }
+  .npc-echo, .npc-choice, .npc-exit { animation: none; opacity: 1; transform: none; }
 }
 </style>

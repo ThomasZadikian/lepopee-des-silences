@@ -286,6 +286,72 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(live.summonCue.value).toBeNull();
   });
 
+  it.each([true, false])('greets a new Majordome encounter once with motion=%s, without replaying on resume', async (motion) => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const saved = state();
+    saved.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.majordome';
+    saved.enemies[0]!.combatant.displayName = 'Le Majordome';
+    saved.enemies[0]!.combatant.rarity = 'Rare';
+    store.setCombat(saved);
+    store.playOpening([], saved);
+
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    expect(ui.battleDialogue.value).toEqual({ line: { speakerId: 'majordome', speakerName: 'Le Majordome',
+      text: 'Bienvenu chez moi !', expression: 'welcoming' } });
+    await vi.advanceTimersByTimeAsync(faceoffDuration(motion) + rarityDuration(motion, 'rare'));
+    expect(ui.battleDialogue.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+
+    store.setCombat(saved);
+    await nextTick();
+    scope.stop();
+    scope = effectScope();
+    const reopened = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    expect(reopened.battleDialogue.value).toBeNull();
+    expect(reopened.presenting.value).toBe(false);
+  });
+
+  it('only lets the real Majordome announce confirmed reinforcements, once for each cast, echoing the previous line', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const before = state();
+    before.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.majordome';
+    before.enemies[0]!.combatant.displayName = 'Le Majordome';
+    before.enemies[1]!.combatant.displayName = 'Le Majordome'; // name alone is not identity
+    const after = { ...before, enemies: [...before.enemies, unit('servant-1', 'Enemy', 'front', 2),
+      unit('servant-2', 'Enemy', 'front', 3), unit('servant-3', 'Enemy', 'front', 4),
+      unit('impostor-servant', 'Enemy', 'front', 1)] };
+    const call = (details: Partial<TacticalCombatEventDto> = {}) => event({ skillKey: 'skill.hall.butler.call', ...details });
+    const spawn = (id: string, details: Partial<TacticalCombatEventDto> = {}) =>
+      call({ spawnedId: id, targetId: id, automatic: true, ...details });
+    const acted = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
+      call(), // no vacant slot, so no confirmed reinforcement
+      event({ kind: 'Turn', actorId: 'e2' }),
+      spawn('impostor-servant', { actorId: 'e2' }), // impostor, even with the same skill key
+      event({ kind: 'Turn', actorId: 'e1' }),
+      call(), spawn('servant-1'), spawn('servant-2'),
+      event({ kind: 'Turn', actorId: 'e1' }),
+      call(), spawn('servant-3'), spawn('servant-3'),
+    ]));
+    store.setCombat(before);
+    store.playOpening([], before);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
+    const seen: NonNullable<typeof ui.battleDialogue.value>[] = [];
+    scope.run(() => watch(ui.battleDialogue, dialogue => { if (dialogue) seen.push(dialogue); }, { immediate: true }));
+    await vi.runAllTimersAsync();
+    await ui.apply('pass');
+    await vi.runAllTimersAsync();
+    expect(acted).toHaveBeenCalledOnce();
+    expect(seen.map(dialogue => [dialogue.line.text, dialogue.previous?.text])).toEqual([
+      ['Bienvenu chez moi !', undefined],
+      ['Venez m’aider, mes amis !', 'Bienvenu chez moi !'],
+      ['Venez m’aider, mes amis !', 'Venez m’aider, mes amis !'],
+    ]);
+    expect(ui.battleDialogue.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+  });
+
   it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {
     const snapshot = state();
     snapshot.counterGuard = { porteurId: 'ally1', active: false, available: true, rearProtection: true };

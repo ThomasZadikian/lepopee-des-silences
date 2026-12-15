@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import portrait from '@/assets/npc-portraits/marchande-du-hall.webp';
 import SigilIcon from '@/shared/components/SigilIcon.vue';
+import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
 const props = defineProps<{
@@ -19,6 +21,14 @@ const tabs: View[] = ['Acheter', 'Vendre', 'Discuter'];
 const view = ref<View>('Discuter');
 const selectedId = ref<string | null>(null);
 const knowsHall = ref(false);
+const hallQuestion = 'Qu’est-ce qu’on raconte dans le Hall ?';
+const previousMerchantLine: PalaceDialogueLine = { speakerId: 'player', speakerName: 'Toi', text: hallQuestion };
+const merchantLine = computed<PalaceDialogueLine>(() => ({
+  speakerId: 'marchande-hall',
+  speakerName: 'La marchande du Palais',
+  text: knowsHall.value ? 'Le Hall a ses habitudes : certains soirs, même les portes semblent écouter.'
+    : 'Avant de reprendre la route, dis-moi : tu cherches quelque chose ou tu veux te délester ?',
+}));
 const exit = computed(() => props.offer.choices?.find(o => o.payloadKey === 'decline:merchant'));
 const options = computed(() => (props.offer.choices ?? []).filter(o =>
   view.value === 'Vendre' ? o.rewardType === 'MerchantSale'
@@ -88,10 +98,8 @@ onMounted(() => panel.value?.focus());
         </nav>
 
         <div v-if="view === 'Discuter'" class="merchant__talk">
-          <blockquote><small>La marchande du Palais</small>
-            {{ knowsHall ? '« Le Hall a ses habitudes : certains soirs, même les portes semblent écouter. »'
-              : '« Avant de reprendre la route, dis-moi : tu cherches quelque chose ou tu veux te délester ? »' }}
-          </blockquote>
+          <PalaceDialogue class="merchant__echo" :line="merchantLine" :previous="knowsHall ? previousMerchantLine : null"
+            compact portrait-presented :advanceable="false" />
           <button type="button" :disabled="busy" @click="show('Acheter')">
             Montre-moi ce que tu as. <span>Acheter →</span>
           </button>
@@ -99,7 +107,7 @@ onMounted(() => panel.value?.focus());
             J’ai quelques objets à te proposer. <span>Vendre →</span>
           </button>
           <button v-if="!knowsHall" type="button" :disabled="busy" @click="knowsHall = true">
-            Qu’est-ce qu’on raconte dans le Hall ? <span>Discuter →</span>
+            {{ hallQuestion }} <span>Discuter →</span>
           </button>
           <button v-else type="button" :disabled="busy" @click="knowsHall = false">Revenir à la conversation.</button>
         </div>
@@ -189,9 +197,7 @@ onMounted(() => panel.value?.focus());
 .merchant__tabs button[aria-pressed=true]::before { content:'◆'; color:var(--gold); margin-right:6px; font-size:.67rem; }
 .merchant__talk button { width:100%; min-height:44px; margin-bottom:7px; text-align:left; display:flex; justify-content:space-between; gap:8px; }
 .merchant__talk button span { color:var(--gold); flex:none; }
-.merchant__talk blockquote { margin:0 0 14px; padding:12px 16px; border-left:2px solid var(--gold);
-  background:linear-gradient(90deg,#825f3134,transparent); font:italic clamp(18px,2.1vw,27px)/1.33 var(--serif); }
-.merchant__talk blockquote small { margin-bottom:6px; }
+.merchant__echo { margin-bottom:14px; }
 .merchant__columns { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
 .merchant__list { list-style:none; margin:0; padding:0 4px 0 2px; display:grid; align-content:start; gap:7px; max-height:37dvh; overflow:auto; }
 .merchant__list button { display:grid; grid-template-columns:33px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; text-align:left; }

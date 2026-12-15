@@ -47,15 +47,16 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const enemyThreats = ref<ReturnType<typeof useLiveSideBattle>['enemyThreats']['value']>(null);
   const impactFeedback = ref<ReturnType<typeof useLiveSideBattle>['impactFeedback']['value']>(null);
   const poseCue = shallowRef<ReturnType<typeof useLiveSideBattle>['poseCue']['value']>(null);
+  const battleDialogue = shallowRef<ReturnType<typeof useLiveSideBattle>['battleDialogue']['value']>(null);
   const journal = ref<JournalEntry[]>([]);
   const damageMeter = ref<DamageMeterDto | null>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, battleDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
+  return { view, battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, battleDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -95,6 +96,34 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get('.side-battle').attributes('data-resolving-action')).toBeUndefined();
     expect(card().attributes('inert')).toBeUndefined();
     expect(deck().attributes('inert')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('renders the battle Echo inside the combat dialog without an advance control or an empty previous reply', async () => {
+    const {view, battleDialogue, presenting} = liveSetup();
+    const line = { speakerId: 'majordome', text: 'Bienvenu chez moi !', expression: 'welcoming' };
+    presenting.value = true;
+    battleDialogue.value = { line };
+    await flushPromises();
+
+    const echo = view.get('dialog.side-battle > .combat-dialogue');
+    expect(echo.get('[data-dialogue-active]').text()).toContain('Bienvenu chez moi !');
+    expect(echo.get('img').attributes('src')).toContain('majordome-welcoming.webp');
+    expect(echo.find('[data-dialogue-previous]').exists()).toBe(false);
+    expect(echo.find('button').exists()).toBe(false);
+    expect(view.get('[data-skip-entrance]').exists()).toBe(true);
+
+    presenting.value = false;
+    battleDialogue.value = {
+      line: {...line, text: 'Venez m’aider, mes amis !', expression: 'calling'}, previous: line,
+    };
+    await flushPromises();
+    expect(echo.get('[data-dialogue-active]').text()).toContain('Venez m’aider, mes amis !');
+    expect(echo.get('img').attributes('src')).toContain('majordome-calling.webp');
+    expect(echo.get('[data-dialogue-previous]').text()).toContain('Bienvenu chez moi !');
+    battleDialogue.value = null;
+    await flushPromises();
+    expect(view.find('.combat-dialogue').exists()).toBe(false);
     view.unmount();
   });
 

@@ -40,6 +40,31 @@ vi.mock('../features/runs/stores/runStore', () => ({
   useRunStore: () => runStore,
 }));
 
+async function finishPalaceOpening(mode: 'movie' | 'error') {
+  const film = document.body.querySelector('video')!;
+  if (mode === 'movie') {
+    film.currentTime = 8;
+    film.dispatchEvent(new Event('timeupdate'));
+  } else film.dispatchEvent(new Event('error'));
+  await flushPromises();
+
+  expect(document.body.querySelector('[data-dialogue-previous]')).toBeNull();
+  for (const speaker of ['Mina', 'Thomas', 'Mané', 'Le Porteur']) {
+    const active = document.body.querySelector('[data-dialogue-active]');
+    expect(active?.textContent).toContain(speaker);
+    expect(active?.textContent).toContain('PLACEHOLDER');
+    expect(router.push).not.toHaveBeenCalled();
+    active!.querySelector<HTMLButtonElement>('[data-dialogue-advance]')!.click();
+    await flushPromises();
+  }
+  expect(document.body.querySelector('[data-dialogue-active]')).toBeNull();
+  if (mode === 'movie') {
+    expect(router.push).not.toHaveBeenCalled();
+    film.dispatchEvent(new Event('ended'));
+    await flushPromises();
+  }
+}
+
 describe('ThresholdPage tactical-only flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -72,9 +97,8 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).toHaveBeenCalledWith();
     expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
     expect(router.push).not.toHaveBeenCalled();
-    document.body.querySelector('video')!.dispatchEvent(new Event('ended'));
-    await flushPromises();
-    expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
+    await finishPalaceOpening('movie');
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
   });
 
   it('opens the Hall loop without showing the preparation for other rooms', async () => {
@@ -89,9 +113,8 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(runStore.startRun).toHaveBeenCalledWith();
     expect(document.body.querySelector('video')?.getAttribute('src')).toContain('palace-opening.mp4');
     expect(router.push).not.toHaveBeenCalled();
-    document.body.querySelector('video')!.dispatchEvent(new Event('ended'));
-    await flushPromises();
-    expect(router.push).toHaveBeenCalledWith('/run/run-tactical');
+    await finishPalaceOpening('error');
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/run/run-tactical');
   });
 
   it('starts without offering obsolete difficulty forecasts outside the Hall too', async () => {

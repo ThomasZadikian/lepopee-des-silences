@@ -23,6 +23,19 @@ describe('Comptoir du Hall', () => {
     expect(wrapper.emitted('select')).toEqual([['buy']]);
   });
 
+  it('affiche l’Écho dans Discuter sans ajouter de second portrait ni écrire dans la partie', async () => {
+    const wrapper = open();
+    expect(wrapper.find('[data-dialogue-previous]').exists()).toBe(false);
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('Avant de reprendre la route');
+    await button(wrapper, 'Qu’est-ce qu’on raconte').trigger('click');
+    expect(wrapper.get('[data-dialogue-previous]').text()).toContain('Qu’est-ce qu’on raconte dans le Hall ?');
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('Le Hall a ses habitudes');
+    expect(wrapper.findAll('img')).toHaveLength(1);
+    expect(wrapper.emitted('select')).toBeUndefined();
+    await button(wrapper, 'Revenir à la conversation').trigger('click');
+    expect(wrapper.find('[data-dialogue-previous]').exists()).toBe(false);
+  });
+
   it('bloque un achat trop cher et affiche la description', async () => {
     const wrapper = open({ balance: 149 });
     await button(wrapper, 'Acheter').trigger('click');

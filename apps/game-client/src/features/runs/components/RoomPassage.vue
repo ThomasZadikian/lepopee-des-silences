@@ -1,76 +1,161 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
+import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene } from './hallRestScenes';
 
 const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' }>(), { variant: 'passage' });
 
 const videos = {
-  passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition' },
-  opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction' },
+  passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
+  opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
 };
 // The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
 const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
 const clip = computed(() => restShot.value
-  ? { url: `${import.meta.env.BASE_URL}${restShot.value.path}`, label: 'Halte au feu du Hall', skip: 'Passer la scène' }
+  ? {
+      url: `${import.meta.env.BASE_URL}${restShot.value.path}`,
+      label: 'Halte au feu du Hall',
+      skip: 'Passer la scène',
+      cues: hallRestDialogue[restShot.value.id],
+    }
   : videos[props.variant === 'opening' ? 'opening' : 'passage']);
 
 const emit = defineEmits<{ finish: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const video = ref<HTMLVideoElement>();
-let deadline: ReturnType<typeof setTimeout>;
+const skip = ref<HTMLButtonElement>();
+const activeCue = ref<CinematicDialogueCue>();
+const lineIndex = ref(0);
+const mediaUnavailable = ref(false);
+const line = computed(() => activeCue.value?.lines[lineIndex.value]);
+const previous = computed(() => activeCue.value?.lines[lineIndex.value - 1]);
+watch(activeCue, (cue) => {
+  if (finished) return;
+  if (cue) dialog.value?.querySelector<HTMLButtonElement>('[data-dialogue-advance]')?.focus({ preventScroll: true });
+  else if (document.activeElement === document.body) skip.value?.focus({ preventScroll: true });
+}, { flush: 'post' });
+
+let nextCueIndex = 0;
+let deadline: ReturnType<typeof setTimeout> | undefined;
 let finished = false;
-let lastPlaybackTime: number | undefined;
+let lastPlaybackTime = 0;
 const VIDEO_STALL_MS = 5000;
+
+function clearDeadline() {
+  clearTimeout(deadline);
+  deadline = undefined;
+}
+
+function watchProgress(timeout: number) {
+  clearDeadline();
+  deadline = setTimeout(fallbackDialogue, timeout);
+}
 
 function finish() {
   if (finished) return;
   finished = true;
-  clearTimeout(deadline);
+  clearDeadline();
+  activeCue.value = undefined;
+  video.value?.pause();
   emit('finish');
 }
 
-function playing() {
-  clearTimeout(deadline);
-  if (props.variant !== 'passage') lastPlaybackTime = video.value?.currentTime;
-  deadline = setTimeout(finish, props.variant === 'passage' ? 6500 : VIDEO_STALL_MS);
+function openCue(cue: CinematicDialogueCue) {
+  nextCueIndex++;
+  clearDeadline();
+  activeCue.value = cue;
+  lineIndex.value = 0;
+  if (!mediaUnavailable.value) video.value?.pause();
 }
 
-function playbackProgress() {
-  // Full cutscenes have no absolute cut-off while the video is playing.
-  // Only actual progress buys more time; a frozen clip still releases the player.
-  if (finished || lastPlaybackTime === undefined) return;
-  const time = video.value?.currentTime;
-  if (time === undefined || time <= lastPlaybackTime) return;
-  lastPlaybackTime = time;
-  clearTimeout(deadline);
-  deadline = setTimeout(finish, VIDEO_STALL_MS);
+function fallbackDialogue() {
+  if (finished || mediaUnavailable.value) return;
+  mediaUnavailable.value = true;
+  clearDeadline();
+  if (!activeCue.value) {
+    const next = clip.value.cues[nextCueIndex];
+    if (next) openCue(next);
+    else finish();
+  }
+  video.value?.pause();
 }
 
-onMounted(async () => {
-  const media = video.value!;
+async function playVideo() {
+  const media = video.value;
+  if (!media || finished || mediaUnavailable.value) return;
   try {
-    if (typeof dialog.value?.showModal === 'function') dialog.value.showModal();
-    else dialog.value?.setAttribute('open', '');
-    deadline = setTimeout(finish, props.variant === 'passage' ? 2200 : 6000);
     try {
       await media.play();
     } catch (error) {
-      if (finished) return;
-      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') throw error;
+      if (finished || mediaUnavailable.value || activeCue.value) return;
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError' || media.muted) throw error;
       // Some browsers do not retain the exit click's permission across the API call.
       media.muted = true;
       await media.play();
     }
   } catch {
-    finish();
+    // An earlier play() can reject after a cue has already paused the media intentionally.
+    if (!activeCue.value) fallbackDialogue();
   }
+}
+
+function playing() {
+  // A queued playing/timeupdate event must not restart the watchdog while the player reads.
+  if (finished || mediaUnavailable.value || activeCue.value) return;
+  watchProgress(VIDEO_STALL_MS);
+}
+
+function playbackProgress() {
+  if (finished || mediaUnavailable.value || activeCue.value) return;
+  const time = video.value?.currentTime;
+  if (time === undefined || time <= lastPlaybackTime) return;
+  lastPlaybackTime = time;
+  const next = clip.value.cues[nextCueIndex];
+  if (next && time >= next.atSeconds) openCue(next);
+  else watchProgress(VIDEO_STALL_MS);
+}
+
+function advanceDialogue() {
+  const cue = activeCue.value;
+  if (finished || !cue) return;
+  if (lineIndex.value + 1 < cue.lines.length) {
+    lineIndex.value++;
+    return;
+  }
+  activeCue.value = undefined;
+  if (mediaUnavailable.value) {
+    const next = clip.value.cues[nextCueIndex];
+    if (next) openCue(next);
+    else finish();
+    return;
+  }
+  watchProgress(VIDEO_STALL_MS);
+  void playVideo();
+}
+
+function ended() {
+  // A final cue can be crossed without a last timeupdate on some media implementations.
+  if (activeCue.value || clip.value.cues[nextCueIndex]) fallbackDialogue();
+  else finish();
+}
+
+onMounted(() => {
+  try {
+    if (typeof dialog.value?.showModal === 'function') dialog.value.showModal();
+    else dialog.value?.setAttribute('open', '');
+  } catch {
+    dialog.value?.setAttribute('open', '');
+  }
+  watchProgress(props.variant === 'passage' ? 2200 : 6000);
+  void playVideo();
 });
 
 onBeforeUnmount(() => {
   finished = true;
-  clearTimeout(deadline);
+  clearDeadline();
   video.value?.pause();
   dialog.value?.close?.();
 });
@@ -78,9 +163,12 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish">
-    <video ref="video" :src="clip.url" playsinline preload="auto" aria-hidden="true"
-      @playing.once="playing" @timeupdate="playbackProgress" @ended="finish" @error="finish" />
-    <button type="button" autofocus @click="finish">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
+    <video ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
+      @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
+    <div v-if="line" class="room-passage__dialogue">
+      <PalaceDialogue :line="line" :previous="previous" @advance="advanceDialogue" />
+    </div>
+    <button ref="skip" class="room-passage__skip" type="button" autofocus @click="finish">{{ clip.skip }} <kbd aria-hidden="true">Échap</kbd></button>
   </dialog>
 </template>
 
@@ -91,11 +179,20 @@ onBeforeUnmount(() => {
 }
 .room-passage::backdrop { background: #000; }
 .room-passage video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.room-passage button {
-  position: absolute; right: 1.5rem; bottom: 1.5rem; cursor: pointer;
+.room-passage video[hidden] { display: none; }
+.room-passage__dialogue {
+  position: absolute; z-index: 1;
+  inset-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  bottom: max(clamp(1rem, 7vh, 4rem), env(safe-area-inset-bottom));
+  max-width: min(76vw, 58rem); margin-inline: auto;
+}
+@media (max-width: 650px) { .room-passage__dialogue { max-width: none; } }
+.room-passage__skip {
+  position: absolute; z-index: 2; cursor: pointer;
+  right: max(1.5rem, env(safe-area-inset-right)); top: max(1.5rem, env(safe-area-inset-top));
   padding: .65rem .9rem; border: 1px solid #977b63; border-radius: 5px;
   color: #fff0d3; background: #141927; font: 600 .85rem/1.3 system-ui;
 }
-.room-passage button:focus-visible { outline: 2px solid #ffe6b9; outline-offset: 3px; }
-.room-passage kbd { color: #e4c294; padding-left: .5em; }
+.room-passage__skip:focus-visible { outline: 2px solid #ffe6b9; outline-offset: 3px; }
+.room-passage__skip kbd { color: #e4c294; padding-left: .5em; }
 </style>

@@ -221,7 +221,28 @@ describe('RunPage session and test controls', () => {
           expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest/solo-mane.mp4');
           expect(dialogue.attributes('data-rest-scene')).toBe('solo-mane');
           expect(progress).not.toHaveBeenCalled();
-          await (mode === 'cancel' ? dialogue : dialogue.get('video')).trigger(mode === 'progress-fails' ? 'ended' : mode);
+          const movie = dialogue.get('video');
+          if (mode === 'cancel') await dialogue.trigger('cancel');
+          else {
+            if (mode === 'error') {
+              await movie.trigger('error');
+              expect(movie.attributes('hidden')).toBeDefined();
+            } else {
+              movie.element.currentTime = 1.8;
+              await movie.trigger('timeupdate');
+            }
+            expect(dialogue.get('[data-dialogue-active]').text()).toContain('PLACEHOLDER');
+            expect(dialogue.find('[data-dialogue-previous]').exists()).toBe(false);
+            expect(progress).not.toHaveBeenCalled();
+            await dialogue.get('[data-dialogue-advance]').trigger('click');
+            expect(dialogue.get('[data-dialogue-previous]').text()).toContain('Mané');
+            expect(progress).not.toHaveBeenCalled();
+            await dialogue.get('[data-dialogue-advance]').trigger('click');
+            if (mode !== 'error') {
+              expect(progress).not.toHaveBeenCalled();
+              await movie.trigger('ended');
+            }
+          }
           await flushPromises();
         }
         if (mode === 'progress-fails') {
@@ -233,7 +254,9 @@ describe('RunPage session and test controls', () => {
         expect(progress).toHaveBeenCalledTimes(mode === 'progress-fails' ? 2 : 1);
         expect(resolve).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);
         expect(enter).toHaveBeenCalledTimes(mode === 'resume' ? 0 : 1);
-        expect(play).toHaveBeenCalledTimes(mode === 'disabled' || mode === 'resume' ? 0 : 1);
+        expect(play).toHaveBeenCalledTimes(
+          mode === 'disabled' || mode === 'resume' ? 0 : mode === 'ended' || mode === 'progress-fails' ? 2 : 1,
+        );
         expect(store.gameplayPhase).toBe('Map');
         expect(store.currentRoom?.nodes[0]?.state).toBe('Resolved');
         expect(view.find('.room-passage').exists()).toBe(false);
@@ -284,13 +307,24 @@ describe('RunPage session and test controls', () => {
         await flushPromises();
         expect(view.find('.room-passage video').exists()).toBe(true);
         expect(view.find('.law-arrival').exists()).toBe(false);
-        await (event === 'ended' ? view.get('.room-passage video') : view.get('.room-passage')).trigger(event!);
+        const passage = view.get('.room-passage');
+        const movie = passage.get('video');
+        movie.element.currentTime = 2.2;
+        await movie.trigger('timeupdate');
+        expect(passage.get('[data-dialogue-active]').text()).toContain('PLACEHOLDER');
+        expect(view.find('.law-arrival').exists()).toBe(false);
+        if (event === 'ended') {
+          await passage.get('[data-dialogue-advance]').trigger('click');
+          await passage.get('[data-dialogue-advance]').trigger('click');
+          expect(view.find('.law-arrival').exists()).toBe(false);
+          await movie.trigger('ended');
+        } else await passage.trigger('cancel');
         expect(view.find('.room-passage').exists()).toBe(false);
         expect(view.get('.law-arrival').text()).toContain('Météo du Palais');
         await view.get('.law-arrival').trigger('cancel');
       }
       expect(exit).toHaveBeenCalledTimes(2);
-      expect(play).toHaveBeenCalledTimes(2);
+      expect(play).toHaveBeenCalledTimes(3);
     } finally { view.unmount(); exit.mockRestore(); play.mockRestore(); pause.mockRestore(); }
   });
 

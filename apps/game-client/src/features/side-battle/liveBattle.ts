@@ -14,6 +14,7 @@ import type {
 } from '../combat/types/combatContracts';
 import { rankAreaLabel } from '../combat/rankArea';
 import { useRunStore } from '../runs/stores/runStore';
+import type { PalaceDialogueLine } from '../dialogue/palaceDialogue';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
@@ -536,6 +537,24 @@ export function settleEvent(snapshot: Snapshot, event: TacticalCombatEventDto, s
   return { fighters: withReplayedAllyProtection(withReplayedRearProtection(fighters, state), event, state), cursor, round: Math.min(snapshot.round || 1, state.roundNumber) };
 }
 
+const butlerDefinitionKey = 'canon.enemy.majordome';
+const butlerCallKey = 'skill.hall.butler.call';
+const butlerLines = {
+  welcoming: 'Bienvenu chez moi !',
+  calling: 'Venez m’aider, mes amis !',
+} as const;
+
+function isButler(unit: TacticalCombatantRuntimeDto) {
+  return unit.combatant.sourceDefinitionKey === butlerDefinitionKey;
+}
+
+function isButlerCall(event: TacticalCombatEventDto | undefined, butlerId: string | undefined) {
+  return butlerId !== undefined && event?.actorId === butlerId
+    && event.kind === 'Skill' && event.skillKey === butlerCallKey;
+}
+
+type BattleDialogue = { line: PalaceDialogueLine; previous?: PalaceDialogueLine };
+
 const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
 
 export const turnPresentationMs = 2000;
@@ -583,6 +602,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const enemyPreview = shallowRef<Announcement | null>(null);
   const enemyThreats = shallowRef<{ actorId: string; targetIds: string[] } | null>(null);
   const summonCue = shallowRef<string | null>(null);
+  const battleDialogue = shallowRef<BattleDialogue | null>(null);
+  let previousDialogue: PalaceDialogueLine | undefined;
+  function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
+    const line: PalaceDialogueLine = { speakerId: 'majordome', speakerName, text: butlerLines[expression], expression };
+    battleDialogue.value = { line, ...(previousDialogue && { previous: previousDialogue }) };
+    previousDialogue = line;
+  }
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; periodic?: true; targets: ImpactFeedback[] } | null>(null);
   let impactId = 0;
@@ -634,12 +660,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = summonCue.value = null;
     entranceStartedAt.value = null;
     openingPhase.value = null;
-    replayedSeals.value = sentinelFracture.value = null;
+    replayedSeals.value = sentinelFracture.value = battleDialogue.value = null;
     talentStageCues.value = [];
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
       journalEncounter = encounter;
+      previousDialogue = undefined;
       shownAllyTurn = '';
       journal.value = [];
       last.value = null;
@@ -650,6 +677,16 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     }
     const before = openingSnapshot(batch);
     const firstEntry = store.takeEntrance(batch.after.id);
+    const butlerId = (batch.before ?? batch.after).enemies.find(isButler)?.combatant.id;
+    const butler = before.fighters.find(fighter => fighter.id === butlerId && fighter.hp > 0);
+    const enemyIds = new Set(batch.after.enemies.map(({ combatant }) => combatant.id));
+    const knownFighterIds = new Set(before.fighters.map(fighter => fighter.id));
+    const butlerArrivals = new Set<number>();
+    for (const [index, event] of batch.events.entries()) {
+      if (!event.spawnedId || knownFighterIds.has(event.spawnedId)) continue;
+      knownFighterIds.add(event.spawnedId);
+      if (isButlerCall(event, butlerId) && enemyIds.has(event.spawnedId)) butlerArrivals.add(index);
+    }
     if (firstEntry) shownAllyTurn = '';
     // Replay the announced terrain, not the server's already resolved end
     // state, so a Sceau appears on its cast and fractures only on release.
@@ -663,6 +700,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       if (firstEntry && before.fighters.some(fighter => fighter.hp > 0 && fighter.side === 'enemy')) {
         replay.value = before;
         openingPhase.value = 'faceoff';
+        if (butler) showButlerDialogue('welcoming', butler.name);
         const motion = motionEnabled();
         entranceStartedAt.value = motion ? performance.now() : null;
         let skipped = false;
@@ -678,7 +716,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         stopEntrance = undefined;
-        openingPhase.value = null;
+        openingPhase.value = battleDialogue.value = null;
       }
       if (batch.events.length === 0) {
         const note = batch.logEntries?.at(-1)?.message;
@@ -711,6 +749,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey || event.skillKey === lastOathRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
         const nextEvent = batch.events[index + 1];
+        // Appel du Hall emits a primary cast followed by one or two consecutive automatic arrivals.
+        // Confirm the reinforcement before speaking; keep the same line across both arrival beats.
+        const butlerCall = isButlerCall(event, butlerId);
+        const nextButlerArrival = butlerArrivals.has(index + 1);
+        const butlerCalling = butlerArrivals.has(index) || (!event.spawnedId && nextButlerArrival);
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
@@ -797,6 +840,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
         const showSummon = () => {
+          if (butlerCall) {
+            if (butlerCalling && !battleDialogue.value) showButlerDialogue('calling', actor.name);
+            return;
+          }
           if (!event.spawnedId) return;
           const summoner = actor.figure === 'grand-mannequin' ? 'Le mannequin' : actor.name;
           summonCue.value = `${summoner} invoque un allié`;
@@ -977,6 +1024,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = summonCue.value = sentinelFracture.value = null;
+        if (!nextButlerArrival) battleDialogue.value = null;
         talentStageCues.value = [];
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
@@ -1096,5 +1144,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

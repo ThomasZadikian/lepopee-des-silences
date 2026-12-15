@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import NpcDialoguePanel from './NpcDialoguePanel.vue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
 
-vi.useFakeTimers();
+enableAutoUnmount(afterEach);
 
 function mountPanel(
   dialogue: NpcDialogueViewDto | null = null,
@@ -32,7 +32,11 @@ describe('NpcDialoguePanel', () => {
   };
 
   beforeEach(() => {
-    vi.clearAllTimers();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders without crashing', () => {
@@ -40,15 +44,53 @@ describe('NpcDialoguePanel', () => {
     expect(wrapper.exists()).toBe(true);
   });
 
-  it('uses the entire figure only when the speaker is an identified hero', async () => {
-    const wrapper = mountPanel({ ...baseDialogue, speaker: 'Mina', speakerDefinitionKey: 'character.mina' });
-    expect(wrapper.get('.npc-figure img').attributes('src')).toContain('mina-figure');
+  it('uses full portraits by stable catalogue identity, not display name', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, speaker: 'Nom visible', speakerDefinitionKey: 'character.mina' });
+    expect(wrapper.get('img').attributes('src')).toContain('mina-figure');
     await wrapper.setProps({ dialogue: { ...baseDialogue, npcKey: 'character.thomas' } });
-    expect(wrapper.get('.npc-figure img').attributes('src')).toContain('thomas-figure');
+    expect(wrapper.get('img').attributes('src')).toContain('thomas-figure');
     await wrapper.setProps({ dialogue: { ...baseDialogue, speaker: 'Mina' } });
-    expect(wrapper.find('.npc-figure img').exists()).toBe(false);
-    expect(wrapper.find('.npc-silhouette').exists()).toBe(true);
+    expect(wrapper.find('img').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Mina');
     wrapper.unmount();
+  });
+
+  it('only shows the immediate prior line, with no row before the first', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, lines: ['Première.', 'Deuxième.', 'Troisième.'] });
+    expect(wrapper.find('[data-dialogue-previous]').exists()).toBe(false);
+
+    for (let index = 0; index < 5; index++) {
+      await wrapper.get('[data-dialogue-advance]').trigger('click');
+    }
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('Troisième.');
+    expect(wrapper.findAll('[data-dialogue-previous]')).toHaveLength(1);
+    expect(wrapper.get('[data-dialogue-previous]').text()).toContain('Deuxième.');
+    expect(wrapper.text()).not.toContain('Première.');
+  });
+
+  it('uses the selected reply as the prior line in the next node and clears it for another encounter', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, lines: ['La question ?'] });
+    await wrapper.get('[data-dialogue-advance]').trigger('click');
+    await wrapper.get('.npc-choice').trigger('click');
+    await wrapper.setProps({ dialogue: {
+      ...baseDialogue, nodeKey: 'follow-up', speaker: 'Autre voix', lines: ['La réponse.'],
+    } });
+    await wrapper.get('[data-dialogue-advance]').trigger('click');
+    expect(wrapper.get('[data-dialogue-previous]').text()).toContain('Oui, je cherche la vérité.');
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('La réponse.');
+
+    await wrapper.setProps({ dialogue: { ...baseDialogue, npcKey: 'npc.other' } });
+    expect(wrapper.find('[data-dialogue-previous]').exists()).toBe(false);
+  });
+
+  it('keeps the previous speaker name when the voice changes in an encounter', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, speaker: 'Première voix', lines: ['Une phrase.'] });
+    await wrapper.get('[data-dialogue-advance]').trigger('click');
+    await wrapper.setProps({ dialogue: {
+      ...baseDialogue, nodeKey: 'second', speaker: 'Seconde voix', lines: ['Encore une phrase.'],
+    } });
+    expect(wrapper.get('[data-dialogue-previous]').text()).toContain('Première voix');
+    expect(wrapper.get('[data-dialogue-previous]').text()).not.toContain('Seconde voix');
   });
 
   it('displays the speaker name', () => {
@@ -58,7 +100,7 @@ describe('NpcDialoguePanel', () => {
 
   it('starts typewriter effect on mount', async () => {
     const wrapper = mountPanel(baseDialogue);
-    expect(wrapper.find('.npc-caret').exists()).toBe(true);
+    expect(wrapper.find('.npc-history--typing').exists()).toBe(true);
   });
 
   it('shows choices after all lines are typed', async () => {
@@ -79,6 +121,23 @@ describe('NpcDialoguePanel', () => {
     await wrapper.find('.npc-choice').trigger('click');
     expect(wrapper.emitted('selectChoice')).toBeDefined();
     expect(wrapper.emitted('selectChoice')![0][0]).toBe('c1');
+  });
+
+  it('keeps the last exchange, consequence and exit when the server closes the encounter', async () => {
+    const wrapper = mountPanel({ ...baseDialogue, lines: ['La question ?'] });
+    await wrapper.get('[data-dialogue-advance]').trigger('click');
+    await wrapper.get('.npc-choice').trigger('click');
+    await wrapper.setProps({
+      dialogue: null,
+      ended: true,
+      echoes: [{ speaker: "L'Ombre", text: 'Conséquence du choix.' }],
+    });
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('Oui, je cherche la vérité.');
+    expect(wrapper.get('[data-dialogue-previous]').text()).toContain('La question ?');
+    expect(wrapper.text()).toContain('Conséquence du choix.');
+    expect(wrapper.find('[data-dialogue-advance]').exists()).toBe(false);
+    await wrapper.get('.npc-exit').trigger('click');
+    expect(wrapper.emitted('continue')).toHaveLength(1);
   });
 
   it('shows continue button when dialogue is ended', () => {
@@ -144,14 +203,23 @@ describe('NpcDialoguePanel', () => {
     const wrapper = mountPanel(baseDialogue);
     const history = wrapper.get('.npc-history');
     expect(history.attributes('tabindex')).toBeUndefined();
-    const advance = wrapper.get('button.npc-cont');
+    const advance = wrapper.get('button[data-dialogue-advance]');
     expect(advance.text()).toContain('Afficher la réplique');
     await advance.trigger('click');
     expect(wrapper.text()).toContain('Bienvenue dans le Palais.');
     expect(advance.text()).toContain('Continuer');
     await advance.trigger('click');
-    expect(wrapper.find('.npc-caret').exists()).toBe(true);
+    expect(wrapper.find('.npc-history--typing').exists()).toBe(true);
     wrapper.unmount();
+  });
+
+  it('prevents clicking or using Space to reveal a line while loading', async () => {
+    const wrapper = mountPanel(baseDialogue, [], false, true);
+    expect(wrapper.get('[data-dialogue-advance]').attributes('disabled')).toBeDefined();
+    await wrapper.get('.npc-history').trigger('click');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).not.toContain('Bienvenue dans le Palais.');
   });
 
   it('handles space key for advancing', async () => {
@@ -159,6 +227,7 @@ describe('NpcDialoguePanel', () => {
     const event = new KeyboardEvent('keydown', { code: 'Space' });
     window.dispatchEvent(event);
     await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-dialogue-active]').text()).toContain('Bienvenue dans le Palais.');
   });
 
   it('cleans up timer on unmount', () => {
@@ -170,6 +239,8 @@ describe('NpcDialoguePanel', () => {
   it('handles empty lines array', () => {
     const dialogue = { ...baseDialogue, lines: [] };
     const wrapper = mountPanel(dialogue);
-    expect(wrapper.exists()).toBe(true);
+    expect(wrapper.find('[data-dialogue-previous]').exists()).toBe(false);
+    expect(wrapper.find('[data-dialogue-active]').exists()).toBe(false);
+    expect(wrapper.findAll('.npc-choice')).toHaveLength(2);
   });
 });

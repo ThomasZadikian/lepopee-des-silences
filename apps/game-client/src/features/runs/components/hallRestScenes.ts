@@ -1,4 +1,4 @@
-/** Stable scene IDs will let future dialogue attach to a shot independently of its media file. */
+/** Stable scene IDs let dialogue attach to a shot independently of its media file. */
 export const hallRestScenes = [
   { id: 'groupe', path: 'cinematics/hall-rest.mp4' },
   { id: 'duo-porteur-mina', path: 'cinematics/hall-rest/duo-porteur-mina.mp4' },
@@ -10,6 +10,8 @@ export const hallRestScenes = [
   { id: 'solo-thomas', path: 'cinematics/hall-rest/solo-thomas.mp4' },
   { id: 'solo-mane', path: 'cinematics/hall-rest/solo-mane.mp4' },
 ] as const;
+
+export type HallRestSceneId = (typeof hallRestScenes)[number]["id"];
 
 export function chooseHallRestScene() {
   return hallRestScenes[Math.floor(Math.random() * hallRestScenes.length)]!;
