@@ -76,7 +76,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="exit-camp" @click="$emit(\'rest-at-exit\')">Halte du seuil</button><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -183,6 +183,37 @@ describe('RunPage session and test controls', () => {
       expect(view.find('[aria-label="Butin du combat"]').exists()).toBe(reward);
       expect(store.gameplayPhase).toBe(reward ? 'Reward' : 'Map');
     } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it.each([true, false])('uses the outside camp without entering a node or progressing (motion=%s)', async (motion) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const initial = { ...store.currentRun!, currentRoom: { ...currentRoom, canUseHallExitRest: true } };
+    store.currentRun = initial;
+    const rest = vi.spyOn(runApi, 'useHallExitRest').mockResolvedValue(
+      { ...initial, currentRoom: { ...initial.currentRoom, canUseHallExitRest: false } },
+    );
+    const advance = vi.spyOn(runApi, 'progressRun');
+    const enter = vi.spyOn(runApi, 'enterNode');
+    try {
+      if (!motion) await view.get('[data-test="disable-motion"]').trigger('click');
+      await view.get('[data-test="exit-camp"]').trigger('click');
+      await flushPromises();
+
+      if (motion) await view.get('[aria-label="Halte au feu du Hall"]').trigger('cancel');
+      await flushPromises();
+      expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
+      expect(view.find('[data-test="room-exit"]').exists()).toBe(true);
+      expect(store.gameplayPhase).toBe('Map');
+      expect(store.currentRoom?.id).toBe(currentRoom.id);
+      expect(rest).toHaveBeenCalledExactlyOnceWith(initial.id, currentRoom.id);
+      expect(advance).not.toHaveBeenCalled();
+      expect(enter).not.toHaveBeenCalled();
+      await view.get('[data-test="exit-camp"]').trigger('click');
+      expect(rest).toHaveBeenCalledTimes(1);
+    } finally { view.unmount(); play.mockRestore(); pause.mockRestore(); }
   });
 
   it.each(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const)(

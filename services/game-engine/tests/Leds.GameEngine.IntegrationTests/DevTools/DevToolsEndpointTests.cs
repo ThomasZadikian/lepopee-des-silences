@@ -419,7 +419,7 @@ public sealed class DevToolsEndpointTests
             var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
             var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
             var room = run.CurrentRoom;
-            var rest = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).MaxBy(node => node.Row)!;
+            var rest = room.Nodes.Single(node => node.EventType == NodeEventType.Rest);
             restId = rest.Id.Value;
             var ancestors = new HashSet<NodeId>();
             void WalkBack(NodeId id)
@@ -428,7 +428,7 @@ public sealed class DevToolsEndpointTests
                 foreach (var parent in room.GetNode(id).ParentNodeIds) WalkBack(parent);
             }
             WalkBack(rest.Id);
-            // Set up the state before the final choice, following only legal nodes from the real graph.
+            // Reach the optional middle rest using only legal nodes from the real graph.
             while (!room.AvailableNodes.Any(node => node.Id == rest.Id))
             {
                 run.SelectNode(room.AvailableNodes.First(node => ancestors.Contains(node.Id)).Id.Value);
@@ -461,6 +461,18 @@ public sealed class DevToolsEndpointTests
         }
         using var progress = await client.PostAsync($"{path}/progress", null);
         progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
         var reloaded = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
         var exitNode = reloaded.CurrentRoom.AvailableNodes.Should().ContainSingle().Which;
         exitNode.Type.Should().Be("Exit");
@@ -469,6 +481,60 @@ public sealed class DevToolsEndpointTests
         var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
         next.CurrentRoomNumber.Should().Be(2);
         next.EnemyRoomStatBonusPercent.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task HallExitCampIsOptionalHealsOnceAndDoesNotAdvanceTheGraph()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
+        var started = await StartRunAsync(client);
+        var path = $"/api/v2/runs/{started.Run.Id}";
+        var camp = $"{path}/rooms/{started.Run.CurrentRoom.Id}/exit-rest";
+        using var early = await client.PostAsync(camp, null);
+        early.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        int expectedHp;
+        Guid doorId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            var room = run.CurrentRoom;
+            while (room.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                run.SelectNode(room.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            room.Nodes.Where(n => n.EventType == NodeEventType.Rest).Should().ContainSingle()
+                .Which.Row.Should().BeInRange(1, 3);
+            doorId = room.AvailableNodes.Single().Id.Value;
+            run.ApplyVitalityLoss(run.MaxHp / 2);
+            expectedHp = run.CurrentHp + (int)Math.Round(run.MaxHp * 0.25);
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+
+        var ready = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        ready.CurrentRoom.CanUseHallExitRest.Should().BeTrue();
+        using var used = await client.PostAsync(camp, null);
+        used.StatusCode.Should().Be(HttpStatusCode.OK, because: await used.Content.ReadAsStringAsync());
+        using var duplicate = await client.PostAsync(camp, null);
+        duplicate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var reloaded = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        reloaded.CurrentRoom.Id.Should().Be(ready.CurrentRoom.Id);
+        reloaded.CurrentRoom.CurrentNodeDepth.Should().Be(ready.CurrentRoom.CurrentNodeDepth);
+        reloaded.CurrentRoom.State.Should().Be(ready.CurrentRoom.State);
+        reloaded.CurrentRoom.AvailableNodes.Should().ContainSingle().Which.Id.Should().Be(doorId);
+        reloaded.CurrentRoom.CanUseHallExitRest.Should().BeFalse();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            run.CurrentHp.Should().Be(expectedHp);
+        }
+        using var exit = await client.PostAsync($"{path}/nodes/{doorId}/exit", null);
+        exit.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Theory]

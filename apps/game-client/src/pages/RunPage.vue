@@ -137,6 +137,7 @@ function normalHall(run: RunDto | null | undefined): run is RunDto {
 // returns the resolved node to exploration.
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
 const restScene = ref<RestScene | null>(null);
+const exitCampRoomId = ref<string | null>(null);
 const restRetry = ref<HTMLButtonElement>();
 const restOutcomeKey = computed(() => {
   const run = runStore.currentRun;
@@ -149,6 +150,13 @@ const restOutcomeKey = computed(() => {
 let mounted = true;
 
 async function finishRestScene() {
+  if (exitCampRoomId.value) {
+    exitCampRoomId.value = null;
+    restScene.value = null;
+    await nextTick();
+    if (mounted && runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
+    return;
+  }
   const key = restOutcomeKey.value;
   if (!mounted || !key || runStore.isLoading || restScene.value === 'returning') return;
   restScene.value = 'returning';
@@ -171,6 +179,23 @@ watch([restOutcomeKey, () => runStore.isLoading], ([key, loading]) => {
   // Resume from the stored result without replaying the scene or granting healing again.
   if (key && !loading && restScene.value === null) void finishRestScene();
 }, { immediate: true });
+
+async function restAtHallExit() {
+  const from = runStore.currentRun;
+  if (!normalHall(from) || !from.currentRoom.canUseHallExitRest || restScene.value || runStore.isLoading) return;
+
+  restScene.value = 'entering';
+  const used = await runStore.useHallExitRest();
+  if (!mounted || restScene.value !== 'entering' || runStore.currentRun?.currentRoom.id !== from.currentRoom.id) return;
+  if (!used) {
+    restScene.value = null;
+    return;
+  }
+
+  exitCampRoomId.value = from.currentRoom.id;
+  if (motionForPassage()) restScene.value = 'playing';
+  else await finishRestScene();
+}
 
 async function enterHallRest(nodeId: string, from: RunDto) {
   const routeId = route.params.runId;
@@ -559,6 +584,7 @@ onMounted(() => {
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
   restScene.value = null;
+  exitCampRoomId.value = null;
   clearHandoff();
   await loadRunFromRoute();
 });
@@ -595,6 +621,7 @@ watch(() => route.params.runId, async () => {
               :show-menu-controls="false"
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
+              @rest-at-exit="restAtHallExit"
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
@@ -744,7 +771,7 @@ watch(() => route.params.runId, async () => {
         </Teleport>
 
         <Teleport to="body">
-          <RoomPassage v-if="restScene === 'playing' && restOutcomeKey" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
+          <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->

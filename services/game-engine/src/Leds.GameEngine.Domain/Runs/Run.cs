@@ -1044,7 +1044,26 @@ public sealed class Run
 
         // Resolve first: a retry cannot reapply care to a node already closed.
         ResolveCurrentEvent();
+        RecoverFromRest();
+    }
 
+    public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal
+        && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
+        && !HasActiveCombat && !HasPendingRewardOffer && !CurrentRoom.HallExitRestUsed
+        && CurrentRoom.AvailableNodes.Any(node => node.EventType == NodeEventType.Exit)
+        // Older saved maps already offer their own rest on the last row.
+        && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Rest && node.Row == CurrentRoom.MaxNodeDepth - 1);
+
+    public void UseHallExitRest()
+    {
+        if (!CanUseHallExitRest)
+            throw new DomainException("Le feu de sortie n’est pas disponible.");
+        CurrentRoom.RecordHallExitRest();
+        RecoverFromRest();
+    }
+
+    private void RecoverFromRest()
+    {
         if (!PlayerState.IsDefeated)
         {
             var vitality = PercentOf(PlayerState.MaxVitality, RestRecoveryPercent);

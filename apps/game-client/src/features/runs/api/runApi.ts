@@ -68,6 +68,10 @@ export const runApi = {
     );
   },
 
+  useHallExitRest(runId: string, roomId: string) {
+    return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/exit-rest`);
+  },
+
   getOpenRun(playerId: string) {
     return gameEngineApi.get<GetOpenRunResponse>(
       `/api/v2/runs/open?playerId=${encodeURIComponent(playerId)}`,

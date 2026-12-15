@@ -28,6 +28,7 @@ public sealed class RoomEntity
 
     public bool HallSconcesExtinguished { get; set; }
     public bool EntranceMerchantTraded { get; set; }
+    public bool HallExitRestUsed { get; set; }
 
     public Guid? CurrentNodeId { get; set; }
 

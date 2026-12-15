@@ -62,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndTwoOptionalRests(bool hasBoss)
+    public void HallHasSixLayersAndOneOptionalRestNode(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -94,9 +94,8 @@ public sealed class InfiniteWayRunGraphTests
         }
 
         var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).OrderBy(node => node.Row).ToArray();
-        Assert.Equal(2, rests.Length);
-        Assert.InRange(rests[0].Row, 1, 3);
-        Assert.Equal(4, rests[1].Row);
+        Assert.InRange(Assert.Single(rests).Row, 1, 3);
+        Assert.All(rows[4], node => Assert.Equal(NodeEventType.Combat, node.EventType));
         Assert.All(room.Nodes.Where(node => node.EventType != NodeEventType.Rest && node.Row < 5),
             node => Assert.Equal(NodeEventType.Combat, node.EventType));
         Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
@@ -112,7 +111,7 @@ public sealed class InfiniteWayRunGraphTests
         var seeds = Enumerable.Range(0, 60).ToArray();
         var positions = seeds.Select(seed => Positions(Create(seed: seed))).ToArray();
         Assert.Equal(new[] { 1, 2, 3 }, positions.Select(nodes => nodes[0].Row).Distinct().Order());
-        Assert.True(positions.Select(nodes => nodes[^1].Lane).Distinct().Count() > 1);
+        Assert.True(positions.Select(nodes => nodes[0].Lane).Distinct().Count() > 1);
 
         foreach (var seed in seeds)
         {

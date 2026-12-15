@@ -74,7 +74,7 @@ public sealed record RunDto(
             .ToArray();
 
         var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems)
-            with { CanOpenEntranceMerchant = run.CanOpenEntranceMerchant };
+            with { CanOpenEntranceMerchant = run.CanOpenEntranceMerchant, CanUseHallExitRest = run.CanUseHallExitRest };
 
         return new RunDto(
             run.Id.Value,

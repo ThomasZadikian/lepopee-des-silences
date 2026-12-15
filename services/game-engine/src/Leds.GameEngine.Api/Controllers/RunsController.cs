@@ -1,5 +1,7 @@
+using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.EntranceMerchant;
+using Leds.GameEngine.Application.Runs.HallRest;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Events;
@@ -101,6 +103,16 @@ public sealed class RunsController : ControllerBase
         var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
         return Ok(await _sender.Send(new OpenEntranceMerchantCommand(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/rooms/{roomId:guid}/exit-rest")]
+    public async Task<ActionResult<RunDto>> UseHallExitRest(
+        Guid runId, Guid roomId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new UseHallExitRestCommand(runId, roomId, playerId), cancellationToken));
     }
 
     [HttpGet("open")]

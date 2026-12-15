@@ -88,6 +88,10 @@ public sealed class Room
 
     public bool EntranceMerchantTraded { get; private set; }
 
+    public bool HallExitRestUsed { get; private set; }
+
+    internal void RecordHallExitRest() => HallExitRestUsed = true;
+
     internal void RecordEntranceMerchantTrade() => EntranceMerchantTraded = true;
 
     public void SetHallSconces(bool extinguished)
@@ -281,13 +285,15 @@ public sealed class Room
         NodeId? currentNodeId,
         IEnumerable<LocalRuleState>? localRuleStates = null,
         bool hallSconcesExtinguished = false,
-        bool entranceMerchantTraded = false)
+        bool entranceMerchantTraded = false,
+        bool hallExitRestUsed = false)
     {
         var room = new Room(id, depth, roomType, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
         room._currentNodeId = currentNodeId;
         room.HallSconcesExtinguished = hallSconcesExtinguished;
         room.EntranceMerchantTraded = entranceMerchantTraded;
+        room.HallExitRestUsed = hallExitRestUsed;
         return room;
     }
 }

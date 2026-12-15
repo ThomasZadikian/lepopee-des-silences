@@ -120,6 +120,7 @@ export type RoomDto = {
   groundItems: GroundItemDto[];
   hallSconcesExtinguished?: boolean;
   canOpenEntranceMerchant?: boolean;
+  canUseHallExitRest?: boolean;
 };
 
 export type RunDto = {

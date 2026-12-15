@@ -294,6 +294,7 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.CurrentNodeId = incomingRoom.CurrentNodeId;
             existingRoom.HallSconcesExtinguished = incomingRoom.HallSconcesExtinguished;
             existingRoom.EntranceMerchantTraded = incomingRoom.EntranceMerchantTraded;
+            existingRoom.HallExitRestUsed = incomingRoom.HallExitRestUsed;
 
             UpdateNodes(existingRoom, incomingRoom);
         }

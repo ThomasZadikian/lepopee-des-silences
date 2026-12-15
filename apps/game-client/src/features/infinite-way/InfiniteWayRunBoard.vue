@@ -11,12 +11,13 @@ import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
 import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
+import HallExitCamp from './HallExitCamp.vue';
 import IslandScenerySvg from './IslandScenerySvg.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[] }>(), { showMenuControls: true });
-const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: [] }>();
+const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: [] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -330,6 +331,9 @@ onBeforeUnmount(() => {
           ref="merchantCart" class="entrance-caravan"
           :style="{ top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
           :busy="busy" @open="emit('openMerchant')" />
+        <HallExitCamp v-if="isHall && room.canUseHallExitRest && doors[0] && !advance"
+          class="hall-exit-camp" :style="{ left: `${doors[0].x + 12}%`, top: `${doors[0].y + 13}%` }"
+          :motion="motion" :busy="busy" @rest="emit('restAtExit')" />
       </div>
     <aside class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall, surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
@@ -414,6 +418,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .depth-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
 .view,.shade,svg,.island-scenery{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
+.hall-exit-camp{position:absolute;z-index:3;transform:translate(-50%,-68%)}
 .entrance-caravan{position:absolute;left:34%;z-index:2;transform:translate(-50%,-60%)}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.route-overlay[data-renderer="three"] .point.reachable,.route-overlay[data-renderer="three"] .point.active{margin-top:11px}
 .point button:focus-visible,.tools button:focus-visible{outline:2px solid #fff3cc;outline-offset:3px}.reading{margin:0;color:#d4c3df;font-size:11px}.still *{animation:none!important}

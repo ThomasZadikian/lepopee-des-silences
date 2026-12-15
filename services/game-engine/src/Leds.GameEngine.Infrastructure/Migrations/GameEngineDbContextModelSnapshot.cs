@@ -1628,6 +1628,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("entrance_merchant_traded");
 
+                    b.Property<bool>("HallExitRestUsed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("hall_exit_rest_used");
+
                     b.Property<bool>("HallSconcesExtinguished")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

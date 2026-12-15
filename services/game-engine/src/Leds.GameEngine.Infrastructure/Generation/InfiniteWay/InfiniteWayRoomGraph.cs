@@ -47,8 +47,7 @@ public static class InfiniteWayRoomGraph
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
 
-        // One optional rest on a middle row and one on the landing. A single
-        // rest per row keeps a combat available from every incoming branch.
+        // One optional rest in the graph; the exit camp is a separate interaction.
         var restRow = isHall ? stream.Next(1, 4) : -1;
         var restIndex = restRow switch
         {
@@ -60,10 +59,7 @@ public static class InfiniteWayRoomGraph
         // Leave the boss slot untouched when a Hall profile provides one.
         if (restRow == 2 && boss is not null && restIndex >= 1)
             restIndex++;
-        var landingRestIndex = isHall ? stream.Next(4) : -1;
-
-        bool IsHallRest(int row, int index) => row == restRow && index == restIndex
-            || row == 4 && index == landingRestIndex;
+        bool IsHallRest(int row, int index) => row == restRow && index == restIndex;
 
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents, bool hallRest = false)
         {
@@ -142,10 +138,10 @@ public static class InfiniteWayRoomGraph
             };
             var landing = new List<MapNode>
             {
-                Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id], IsHallRest(4, 0)),
-                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id], IsHallRest(4, 1)),
-                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id], IsHallRest(4, 2)),
-                Event(NodeEventType.Combat, 4, 9, [gallery[3].Id], IsHallRest(4, 3))
+                Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id]),
+                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id]),
+                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
+                Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
             };
             depthExtension.AddRange(gallery);
             depthExtension.AddRange(landing);

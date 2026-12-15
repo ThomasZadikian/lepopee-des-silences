@@ -618,6 +618,19 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
+  async function useHallExitRest() {
+    const run = currentRun.value;
+    if (!run?.currentRoom.canUseHallExitRest || gameplayPhase.value !== 'Map' || isLoading.value) return false;
+    let used = false;
+    await execute(async () => {
+      const updated = await runApi.useHallExitRest(run.id, run.currentRoom.id);
+      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
+      currentRun.value = updated;
+      used = true;
+    });
+    return used;
+  }
+
   async function selectReward(optionId: string) {
     if (!currentRun.value || !pendingRewardOffer.value) return;
 
@@ -1004,6 +1017,7 @@ export const useRunStore = defineStore('run', () => {
     loadPendingReward,
     selectReward,
     openEntranceMerchant,
+    useHallExitRest,
     handleCombatCompleted,
     handleCombatFailed,
     handleCombatEscaped,
