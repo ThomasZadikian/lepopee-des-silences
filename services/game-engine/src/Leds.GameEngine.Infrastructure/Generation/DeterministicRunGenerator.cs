@@ -89,7 +89,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         var depth = run.CurrentDepth + 1;
         var (type, themeKey, selected) = await ResolveNextRoomAsync(run, depth, cancellationToken);
         var definition = selected ?? await ResolveThemeDefinitionAsync(run, depth, themeKey, cancellationToken);
-        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, type, depth),
+        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, definition, type, depth),
             definition, cancellationToken);
     }
 
@@ -102,7 +102,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
 
         var depth = run.CurrentDepth + 1;
         var type = MapThemeToScaffold(destination.Theme);
-        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, type, depth),
+        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, destination, type, depth),
             destination, cancellationToken);
     }
 
@@ -115,8 +115,12 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             ?? throw new InvalidOperationException("Le Catalogue ne fournit aucune pièce pour Infinite Way.");
     }
 
-    private PalaceRoomState ResolveNextPalaceState(Run run, RoomType roomType, int nextRoomDepth)
+    private PalaceRoomState ResolveNextPalaceState(Run run, CatalogRoomDefinition destination, RoomType roomType, int nextRoomDepth)
     {
+        // The normal Hall now reacts through tactical memory, not hidden room states.
+        if (run.Mode == RunMode.Normal && destination.Key == Room.HallCatalogKey)
+            return PalaceRoomState.Neutral;
+
         var matrixVersion = string.IsNullOrWhiteSpace(run.MarkovMatrixVersion)
             ? MarkovMatrixVersion
             : run.MarkovMatrixVersion;

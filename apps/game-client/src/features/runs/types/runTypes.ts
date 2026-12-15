@@ -132,6 +132,11 @@ export type RoomDto = {
   canOpenEntranceMerchant?: boolean;
 };
 
+export interface PalaceMemoryDto {
+  label: string;
+  description: string;
+}
+
 export type RunDto = {
   id: string;
   playerId: string;
@@ -160,6 +165,7 @@ export type RunDto = {
   currentRoomNumber: number;
   /** Server-projected bonus on enemy base stats from completed rooms alone. */
   enemyRoomStatBonusPercent?: number;
+  palaceMemory?: PalaceMemoryDto | null;
   currentRoom: RoomDto;
   rooms: RoomDto[];
   pendingRewardOfferId?: string | null;

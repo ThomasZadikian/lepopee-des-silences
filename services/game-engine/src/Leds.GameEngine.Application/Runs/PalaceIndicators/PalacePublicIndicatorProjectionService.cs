@@ -32,7 +32,7 @@ public sealed class PalacePublicIndicatorProjectionService : IPalacePublicIndica
             indicators.Add(ProjectActiveClimate(activeClimate));
         }
 
-        if (run.CurrentRoom.PalaceState != PalaceRoomState.Neutral)
+        if (!run.PalaceMemoryAvailable && run.CurrentRoom.PalaceState != PalaceRoomState.Neutral)
         {
             indicators.Add(ProjectPalaceRoomState(run.CurrentRoom.PalaceState));
         }

@@ -186,4 +186,5 @@ public enum RunModifierType
     ThresholdLanternReveal = 47,
     HealingBlocked = 48,
     FalaiseWind = 49,
+    PalaceCombatMemory = 50,
 }

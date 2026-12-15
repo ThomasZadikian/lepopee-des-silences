@@ -12,7 +12,7 @@ using Leds.GameEngine.Domain.Selection;
 
 namespace Leds.GameEngine.Domain.Runs;
 
-public sealed class Run
+public sealed partial class Run
 {
     /// <summary>
     /// Base run-bag capacity (SFD "Système d'équipement et sac permanent" § 5) — raised by
@@ -1246,6 +1246,7 @@ public sealed class Run
         ActiveCombatId = combat.Id;
         _activeTacticalCombat = combat;
         combat.BindHallSconces(CurrentRoom);
+        combat.BindPalaceMemory(PalaceMemoryAvailable, PalaceMemory);
     }
 
     /// <summary>
@@ -1299,6 +1300,7 @@ public sealed class Run
             throw new DomainException("Active combat must be completed before resolving combat victory.");
         }
 
+        RecordPalaceCombatMemory(_activeTacticalCombat!);
         OnCombatWon();
 
         ActiveCombatId = null;
@@ -2302,6 +2304,7 @@ public sealed class Run
         // The Lantern belongs to the whole traversal, not the room economy.
         // Rewinding the path must neither destroy an unused charge nor refund a spent one.
         _runModifiers.RemoveAll(mod => !snapshotModifierIds.Contains(mod.Id.Value)
+            && mod.Type != RunModifierType.PalaceCombatMemory
             && !IsThresholdLanternCharge(mod)
             && !(mod.Type == RunModifierType.ThresholdLanternReveal && mod.SourceType == ThresholdLanternSource));
 
@@ -3046,6 +3049,8 @@ public sealed class Run
         {
             run._runModifiers.AddRange(runModifiers.Where(modifier => !RetiredPalaceLaws.Contains(modifier.SourceKey)));
         }
+
+        activeTacticalCombat?.BindPalaceMemory(run.PalaceMemoryAvailable, run.PalaceMemory);
 
         if (suspendedSevereLawModifierIds is not null)
         {

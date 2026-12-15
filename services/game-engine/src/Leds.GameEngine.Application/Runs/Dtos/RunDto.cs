@@ -63,7 +63,8 @@ public sealed record RunDto(
     StoryRunOverlayDto? Story = null,
     string Mode = "Normal",
     int EnemyRoomStatBonusPercent = 0,
-    Guid? DeveloperSourceRunId = null)
+    Guid? DeveloperSourceRunId = null,
+    PalaceMemoryDto? PalaceMemory = null)
 {
     public static RunDto FromDomain(
         Run run,
@@ -73,7 +74,7 @@ public sealed record RunDto(
         var weather = RoomWeather.ModifierFor(run.CurrentRoomId.Value, run.RunModifiers);
         var activeModifiers = run.RunModifiers
             .Where(m => !m.IsConsumed && m.Type is not RunModifierType.ThresholdLanternCharge
-                and not RunModifierType.ThresholdLanternReveal)
+                and not RunModifierType.ThresholdLanternReveal and not RunModifierType.PalaceCombatMemory)
             .Where(m => m.Type != RunModifierType.RoomClimate || (m.Id == weather?.Id && m.Value > 0))
             .Select(RunModifierDto.FromDomain)
             .ToArray();
@@ -126,7 +127,8 @@ public sealed record RunDto(
             Mode: run.Mode.ToString(),
             EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
                 run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
-            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run));
+            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run),
+            PalaceMemory: PalaceMemoryDto.FromDomain(run));
     }
 }
 

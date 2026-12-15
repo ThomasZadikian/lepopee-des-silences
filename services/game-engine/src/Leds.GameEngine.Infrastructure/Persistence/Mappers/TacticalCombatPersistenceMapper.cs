@@ -28,12 +28,16 @@ public static class TacticalCombatPersistenceMapper
     private const string CounterGuardFocusPrefix = SupportPrefix + "counter-guard-focus:";
     private const string CounterGuardTalentsPrefix = SupportPrefix + "counter-guard-talents:";
     private const string EnemyTalentPrefix = SupportPrefix + "enemy-talents-v1:";
+    private const string PalaceFormationPrefix = SupportPrefix + "palace-formation-v1:";
     private const string DamageMeterPrefix = SupportPrefix + "damage-meter-v1:";
     private const string CounterGuardDelayedPrefix = SupportPrefix + "counter-guard-delayed:";
 
     private static IEnumerable<string> SupportMarkers(TacticalCombat combat)
     {
         yield return DamageMeterPrefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(combat.DamageMeter.Snapshot()));
+        if (combat.PalaceFormationActions > 0)
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"{PalaceFormationPrefix}{combat.PalaceFormationActions}:{combat.PalaceGroupedFrontActions}");
         if (combat.AllySupportGranted) yield return SupportGranted;
         if (combat.AllySupportUsed) yield return SupportUsed;
         if (combat.ActiveInterception is { } ward)
@@ -256,6 +260,13 @@ public static class TacticalCombatPersistenceMapper
         var snapshot = meter is null ? null : JsonSerializer.Deserialize<DamageMeterSnapshot>(
             Convert.FromBase64String(meter[DamageMeterPrefix.Length..]));
         combat.DamageMeter.Restore(snapshot);
+        var formation = storedKeys.FirstOrDefault(key => key.StartsWith(PalaceFormationPrefix, StringComparison.Ordinal));
+        var samples = formation?[PalaceFormationPrefix.Length..].Split(':');
+        if (samples is { Length: 2 }
+            && int.TryParse(samples[0], NumberStyles.None, CultureInfo.InvariantCulture, out var actions)
+            && int.TryParse(samples[1], NumberStyles.None, CultureInfo.InvariantCulture, out var grouped)
+            && actions >= grouped)
+            combat.RestorePalaceFormationSamples(actions, grouped);
         return combat;
     }
 

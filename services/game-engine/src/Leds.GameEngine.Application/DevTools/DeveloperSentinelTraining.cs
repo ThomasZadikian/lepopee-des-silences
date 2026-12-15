@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.DevTools;
 
@@ -128,7 +129,14 @@ public static class DeveloperSentinelTraining
         if (combat.CanPrepareSentinelSeal(actor))
         {
             if (actor.EnemyTalents?.FinalUnlocked == true) yield return (Gate, primary);
-            yield return (Seal(TacticalCombat.SentinelSealManaCost(actor)), primary);
+            var seal = Seal(TacticalCombat.SentinelSealManaCost(actor));
+            if (combat.PalaceMemoryAtStart == PalaceMemoryState.RemembersFront
+                && combat.RankOf(primary) != SideBattleRank.Front)
+            {
+                foreach (var target in byRank.Where(unit => combat.RankOf(unit) == SideBattleRank.Front))
+                    yield return (seal, target);
+            }
+            yield return (seal, primary);
         }
 
         if (TacticalCombat.HasSentinelTalent(actor, TacticalCombat.SentinelVerdict, 4))
