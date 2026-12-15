@@ -410,7 +410,7 @@ describe('ciblage et inspection directement dans la scène', () => {
   it('shows the boss rarity in a focusable corner badge and keeps level separate', async () => {
     const { view, battle } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
-      ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7, rarityStatBonusPercent: 40 }
+      ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7, rarityStatBonusPercent: 125 }
       : fighter.id === 'clay' ? { ...fighter, rarity: 'Rare' } : fighter) };
     await flushPromises();
     const card = view.get('[data-fighter-id="watcher"]');
@@ -419,13 +419,30 @@ describe('ciblage et inspection directement dans la scène', () => {
     await badge.trigger('focus');
     expect(card.get('[role="tooltip"]').text()).toContain('Dangerosité : Épique.');
     expect(card.get('[role="tooltip"]').text()).toContain('souvent plus puissants');
-    expect(card.get('[role="tooltip"]').text()).toContain('+40 %');
+    expect(card.get('[role="tooltip"]').text()).toContain('+125 %');
     await badge.trigger('keydown', { key: 'Escape' });
     expect(card.find('[role="tooltip"]').exists()).toBe(false);
     expect(card.get('.fighter-level').text()).toBe('Niv. 7');
     expect(card.find('.fighter-meta .fighter-level').exists()).toBe(false);
     expect(view.findAll('.fighter-rarity')).toHaveLength(2);
     expect(view.get('[data-fighter-id="clay"] .fighter-rarity').text()).toBe('Rare');
+    view.unmount();
+  });
+
+  it.each([
+    ['Legendary', 175, '+55 %'],
+    ['Chromatic', 225, '+90 %'],
+  ] as const)('uses the server bonus for the %s tooltip without another percentage', async (rarity, bonus, old) => {
+    const { view, battle } = sceneFixture();
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
+      ? { ...fighter, rarity, rarityStatBonusPercent: bonus } : fighter) };
+    await flushPromises();
+    const card = view.get('[data-fighter-id="watcher"]');
+    await card.get('button.fighter-rarity').trigger('focus');
+    const tooltip = card.get('[role="tooltip"]').text();
+    expect(tooltip).toContain(`+${bonus} %`);
+    expect(tooltip).not.toContain(old);
+    expect(tooltip.match(/\d+ %/g)).toEqual([`${bonus} %`]);
     view.unmount();
   });
 

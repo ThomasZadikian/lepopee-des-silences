@@ -19,7 +19,7 @@ public sealed class DeveloperEnemyTalentTrainingTests
     [Theory]
     [InlineData("dummy-1", "Common", 65, 12, 8, 28)]
     [InlineData("dummy-deni-7", "Common", 104, 19, 13, 37)]
-    [InlineData("dummy-epic-deni-7", "Epic", 130, 24, 16, 42)]
+    [InlineData("dummy-epic-deni-7", "Epic", 185, 34, 23, 49)]
     public void ReferenceBuildsMatchTheFixedDamageCalibration(string scenario, string rarity,
         int hp, int attack, int defense, int expectedDamage)
     {
@@ -99,10 +99,11 @@ public sealed class DeveloperEnemyTalentTrainingTests
     [Theory]
     [InlineData(null, 0)]
     [InlineData("Common", 0)]
-    [InlineData("Uncommon", 15)]
-    [InlineData("Rare", 25)]
-    [InlineData("Epic", 40)]
-    [InlineData(" Legendary ", 55)]
+    [InlineData("Uncommon", 25)]
+    [InlineData("Rare", 75)]
+    [InlineData("Epic", 125)]
+    [InlineData(" Legendary ", 175)]
+    [InlineData("Chromatic", 225)]
     [InlineData("MiniBoss", 0)]
     public void EnemyRarityUsesAnIndependentAdditivePercentageOfBase(string? rarity, int bonus)
     {

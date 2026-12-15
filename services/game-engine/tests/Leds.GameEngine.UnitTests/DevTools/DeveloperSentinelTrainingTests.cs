@@ -27,7 +27,7 @@ public sealed class DeveloperSentinelTrainingTests
         beginner.NaturalEmotionalType.Should().Be(EmotionalType.Effroi);
 
         var advanced = DeveloperSentinelTraining.Create(7, branch, "Legendary");
-        advanced.MaxVitality.Should().Be(226);
+        advanced.MaxVitality.Should().Be(352);
         advanced.EnemyTalents!.BranchName.Should().Be(branchName);
         advanced.EnemyTalents.Progression.Level.Should().Be(7);
         advanced.Skills.Select(skill => skill.Key).Should().Equal(TacticalCombat.SentinelSealKey, technique, TacticalCombat.SentinelGateKey);

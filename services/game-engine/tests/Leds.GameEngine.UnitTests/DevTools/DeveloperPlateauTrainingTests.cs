@@ -22,7 +22,7 @@ public sealed class DeveloperPlateauTrainingTests
         beginner.MaxVitality.Should().Be(75);
 
         var plateau = DeveloperPlateauTraining.Create(7, branch, "Epic");
-        plateau.MaxVitality.Should().Be(150);
+        plateau.MaxVitality.Should().Be(214);
         plateau.EnemyTalents!.Progression.Level.Should().Be(7);
         plateau.EnemyTalents.InitialRank.Should().Be(SideBattleRank.Middle);
         plateau.Skills.Select(skill => skill.Key).Should()

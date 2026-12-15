@@ -79,11 +79,11 @@ public sealed class Combatant
     }
     public int RarityStatBonusPercent => Rarity?.ToLowerInvariant() switch
     {
-        "uncommon" => 15,
-        "rare" => 25,
-        "epic" => 40,
-        "legendary" => 55,
-        "chromatic" => 90,
+        "uncommon" => 25,
+        "rare" => 75,
+        "epic" => 125,
+        "legendary" => 175,
+        "chromatic" => 225,
         _ => 0,
     };
     public EmotionalType NaturalEmotionalType { get; }

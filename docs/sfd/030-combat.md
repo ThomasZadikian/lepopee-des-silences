@@ -109,19 +109,18 @@ Les anciens libellés de rencontre Rare/Élite sont ramenés à Combat : aucun p
 | Rareté de l’ennemi | Chance par adversaire ordinaire | Bonus de statistiques |
 | --- | ---: | ---: |
 | Commun | 64,7 % | +0 % |
-| Non commun | 22 % | +15 % |
-| Rare | 9 % | +25 % |
-| Épique | 3 % | +40 % |
-| Légendaire | 1,2 % | +55 % |
-| Chromatique | 0,1 % | +90 % |
+| Non commun | 22 % | +25 % |
+| Rare | 9 % | +75 % |
+| Épique | 3 % | +125 % |
+| Légendaire | 1,2 % | +175 % |
+| Chromatique | 0,1 % | +225 % |
 
-Le bonus Chromatique vaut **+55 points (Légendaire) + 35 points**, avant les
-bonus de talents et de salles. En victoire normale, chaque Chromatique vaincu
+Le bonus de rareté Chromatique est **+225 % au total** : il ne s’ajoute pas au bonus Légendaire. En victoire normale, chaque Chromatique vaincu
 donne ses 30 Éclats du Palais et un **Éclat chromatique** garanti. Ce dernier
 apparaît dans le **Butin bonus**, dans la Besace si possible ou au sol en cas de
 manque de place. Fuite, défaite et entraînement ne donnent pas cette récompense.
 
-Exemple : un boss épique avec six points de talent commence à 200 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
+Exemple : un boss épique avec six points de talent commence à 285 % de sa base en salle 1. Un ennemi légendaire au même niveau commence à 335 % de sa base. Le niveau et la rareté ne modifient pas les règles de portée et les bonus ne sont pas un effet temporaire.
 ## Compteur de dégâts
 
 **Compteur de dégâts**, à côté du journal, ouvre une fenêtre dédiée. Au verdict (victoire, défaite, fuite), elle est accessible via **Voir les dégâts**. Elle ne dépense aucune action et n’est pas soumise au Carnet de bord. Alliés et ennemis sont séparés ; les dégâts non attribuables sont consultables à part. Pour chaque combattant et technique, le total correspond aux **PV réellement retirés**, sans excédent sur un K.-O., dégâts simulés, soins ni variation de capacité. La garde absorbée est comptée séparément. Le détail distingue impacts directs ordinaires et critiques, dégâts sur la durée, ratés, esquives et immunités. Une zone ou une rafale peut donner plusieurs impacts. La vitalité perdue par redirection ou partage est comptée sur les vrais destinataires sans ajouter de dégâts à la cible épargnée.

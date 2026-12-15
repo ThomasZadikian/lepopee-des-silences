@@ -73,8 +73,8 @@ const rarityDetails = {
   uncommon: { label: 'Non commun', description: 'Les ennemis non communs sont moins fréquents que les ennemis communs.' },
   rare: { label: 'Rare', description: 'Les ennemis rares sont peu fréquents et souvent plus puissants que les autres.' },
   epic: { label: 'Épique', description: 'Les ennemis épiques sont rares et souvent plus puissants que les autres.' },
-  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont très rares et possèdent un bonus de 55 % sur leurs caractéristiques de base.' },
-  chromatic: { label: 'Chromatique', description: 'Un ennemi chromatique bénéficie de +90 % sur ses caractéristiques de base. Vaincu en traversée, il donne un Éclat chromatique.' },
+  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont très rares et nettement plus puissants.' },
+  chromatic: { label: 'Chromatique', description: 'Un ennemi chromatique vaincu en traversée donne un Éclat chromatique.' },
 } as const;
 function danger(fighter: Fighter) {
   const code = fighter.rarity?.trim().toLowerCase();

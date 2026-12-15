@@ -24,11 +24,11 @@ public sealed class DeveloperBossTrainingTests
         var boss = combat.Enemies.Single(enemy => enemy.Rarity == "Epic");
         var dto = CombatantRuntimeDto.FromDomain(boss, 0, combat.EmotionalAffinityMatrix);
         (boss.MaxVitality, boss.Guard, boss.Mana, boss.EffectiveFocus, boss.EffectiveSpeed)
-            .Should().Be((500, 20, 300, 10, 20));
+            .Should().Be((713, 29, 428, 14, 29));
         (boss.EffectiveAttackPower, boss.EffectiveDefense, boss.EffectiveMagicAttack, boss.EffectiveMagicDefense)
-            .Should().Be((50, 50, 70, 70));
+            .Should().Be((71, 71, 100, 100));
         dto.NaturalEmotionalRegister.Should().Be("effroi");
-        dto.RarityStatBonusPercent.Should().Be(40);
+        dto.RarityStatBonusPercent.Should().Be(125);
         dto.EnemyTalents!.Talents.Should().HaveCount(7);
         (dto.EnemyTalents.Level, dto.EnemyTalents.TalentPoints, dto.EnemyTalents.TalentStatBonusPercent)
             .Should().Be((7, 6, 60));
@@ -54,7 +54,7 @@ public sealed class DeveloperBossTrainingTests
 
         hero.GainGuard(11);
         var baseDamage = TestDirectDamage.Neutral(battle, boss, hero, strike);
-        baseDamage.Should().BeInRange(47, 64);
+        baseDamage.Should().Be(66);
         var result = new CombatSkillEffectResolver().Resolve(battle, boss, strike, [hero]);
         var rolledDamage = result.LogEntries.Any(entry => entry.Type == "CriticalHit")
             ? TestDirectDamage.Scale(baseDamage, 1.6) : baseDamage;
@@ -69,7 +69,7 @@ public sealed class DeveloperBossTrainingTests
         var run = Open();
         var combat = run.RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
-        boss.ApplyVitalityDamage(boss.MaxVitality / 2);
+        boss.ApplyVitalityDamage(boss.MaxVitality - boss.MaxVitality / 2);
         var resolver = new CombatSkillEffectResolver();
         var skill = combat.Protagonist!.Skills.Single(skill => skill.Key == "skill.basic.guard");
         var waiting = resolver.Resolve(combat, combat.Protagonist, skill, [combat.Protagonist]);
@@ -110,8 +110,8 @@ public sealed class DeveloperBossTrainingTests
         tremor.Impacts.Single(hit => hit.CombatantId == boss.Id.Value).VitalityDelta.Should().Be(boss.MaxVitality / 50);
         tremor.Impacts.Should().OnlyContain(hit => hit.GuardAbsorbed == 0 && hit.VitalityDelta > 0);
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
-        boss.EffectiveAttackPower.Should().Be(50);
-        boss.EffectiveDefense.Should().Be(50);
+        boss.EffectiveAttackPower.Should().Be(71);
+        boss.EffectiveDefense.Should().Be(71);
         resolver.Resolve(combat, combat.Protagonist!, skill, [combat.Protagonist!]).FollowUpEvents.Should().BeNull();
     }
 
@@ -121,7 +121,7 @@ public sealed class DeveloperBossTrainingTests
         var combat = Open().RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
         var driver = new TacticalEnemyTurnDriver(new CombatSkillEffectResolver(), Mock.Of<IClock>(), []);
-        combat.AdvanceToNextCombatant();
+        combat.ActiveCombatantId.Should().Be(boss.Id.Value);
         var events = driver.PlayWhileEnemyHasInitiative(combat).Events;
         var spin = events.Where(evt => evt.SkillKey == TacticalCombat.TrainingBossRotation).ToArray();
         spin.Select(evt => evt.Visual).Should().Equal("spin", "spin-hit", "spin-last");
@@ -129,7 +129,7 @@ public sealed class DeveloperBossTrainingTests
         spin.Should().OnlyContain(evt => evt.Impacts.All(hit => hit.CombatantId == mina.Id.Value));
         foreach (var strike in spin)
             strike.ThreatenedTargetIds.Should().Equal(mina.Id.Value);
-        boss.Mana.Should().Be(280);
+        boss.Mana.Should().Be(408);
         combat.RankOf(boss).Should().Be(SideBattleRank.Middle);
         combat.RemainingCooldown(boss.Id.Value, TacticalCombat.TrainingBossRotation).Should().Be(4);
         combat.Allies.Where(ally => combat.RankOf(ally) != SideBattleRank.Front)
@@ -139,7 +139,7 @@ public sealed class DeveloperBossTrainingTests
     }
 
     [Fact]
-    public void ForcedShieldRequiresTheBackAndWeaknessAccumulatesSeventyFiveAtTheFront()
+    public void ForcedShieldRequiresTheBackAndWeaknessAccumulatesFifteenPercentAtTheFront()
     {
         var combat = Open().RequireActiveTacticalCombat();
         var boss = combat.TrainingBoss!;
@@ -147,8 +147,9 @@ public sealed class DeveloperBossTrainingTests
         shield.Should().NotBeNull().And.NotBe(boss);
         combat.MoveTrainingBoss(SideBattleRank.Front);
         combat.TrainingBossShieldFor(boss).Should().BeNull();
+        var threshold = (int)Math.Ceiling(boss.MaxVitality * 0.15m);
         combat.TryWeakenTrainingBoss(boss, 35).Should().BeNull();
-        combat.TryWeakenTrainingBoss(boss, 39).Should().BeNull();
+        combat.TryWeakenTrainingBoss(boss, threshold - 36).Should().BeNull();
         combat.TryWeakenTrainingBoss(boss, 1).Should().NotBeNull();
         combat.RankOf(boss).Should().Be(SideBattleRank.Back);
         boss.IsStunned.Should().BeTrue();
@@ -171,12 +172,13 @@ public sealed class DeveloperBossTrainingTests
         var before = run.RequireActiveTacticalCombat();
         var boss = before.TrainingBoss!;
         before.MoveTrainingBoss(SideBattleRank.Front);
+        var threshold = (int)Math.Ceiling(boss.MaxVitality * 0.15m);
         before.TryWeakenTrainingBoss(boss, 40).Should().BeNull();
         var after = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
-        after.TryWeakenTrainingBoss(after.TrainingBoss!, 35).Should().NotBeNull();
+        after.TryWeakenTrainingBoss(after.TrainingBoss!, threshold - 40).Should().NotBeNull();
 
         before.ReboundTrainingBoss();
-        before.TryWeakenTrainingBoss(boss, 75).Should().BeNull();
+        before.TryWeakenTrainingBoss(boss, threshold).Should().BeNull();
         before.MoveTrainingBoss(SideBattleRank.Front);
         before.TryWeakenTrainingBoss(boss, 35).Should().BeNull();
     }
@@ -210,7 +212,10 @@ public sealed class DeveloperBossTrainingTests
         var battle = Open().RequireActiveTacticalCombat();
         var boss = battle.TrainingBoss!;
         var hero = battle.Protagonist!;
-        hero.ApplyEquipmentCombatModifiers(10, 0, 0);
+        foreach (var _ in battle.InitiativeOrder.TakeWhile(id => id != hero.Id.Value).ToArray())
+            battle.AdvanceToNextCombatant();
+        battle.ActiveCombatantId.Should().Be(hero.Id.Value);
+        hero.ApplyEquipmentCombatModifiers(100, 0, 0);
         var strike = hero.Skills.Single(skill => skill.Key == "skill.basic.strike");
         var shield = battle.TrainingBossShieldFor(boss)!;
         var forecast = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(unit => unit.Combatant.Id == hero.Id.Value)
@@ -223,14 +228,14 @@ public sealed class DeveloperBossTrainingTests
         (redirect.ProtectedId, redirect.ProtectorId, redirect.Kind).Should().Be((boss.Id.Value, shield.Id.Value, "BossShield"));
         var actual = result.PrimaryImpacts!.Single(hit => hit.CombatantId == shield.Id.Value);
         actual.VitalityDelta.Should().BeGreaterThan(0);
-        boss.CurrentVitality.Should().Be(500);
-        boss.Guard.Should().Be(20);
+        boss.CurrentVitality.Should().Be(713);
+        boss.Guard.Should().Be(29);
     }
 
     [Theory]
-    [InlineData(0, false, 1, 0, 350)]
-    [InlineData(3, false, 4, 30, 425)]
-    [InlineData(3, true, 5, 40, 450)]
+    [InlineData(0, false, 1, 0, 563)]
+    [InlineData(3, false, 4, 30, 638)]
+    [InlineData(3, true, 5, 40, 663)]
     public void ShorterBossTreesUseTheSameLevelsAndOnlyTheirUnlockedTalents(
         int rank, bool final, int level, int bonus, int vitality)
     {

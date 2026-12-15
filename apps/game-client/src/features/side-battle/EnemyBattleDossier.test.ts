@@ -98,7 +98,7 @@ describe('EnemyBattleDossier', () => {
     const dto = enemy();
     const innate = { name: 'Frappe de bois', kind: 'Innate', detail: 'Attaque physique innée.' } as const;
     dto.combatant.rarity = 'Rare';
-    dto.combatant.rarityStatBonusPercent = 25;
+    dto.combatant.rarityStatBonusPercent = 75;
     dto.talentStatBonusPercent = 10;
     dto.combatant.enemyTalents = { level: 2, branchName: 'Déni', branchRank: 1, branchSize: 5,
       talents: [innate, { name: 'Arc-bouté', kind: 'Branch', detail: 'Donne 6 points de garde.' }] };
@@ -107,7 +107,7 @@ describe('EnemyBattleDossier', () => {
     expect(view.get('.dossier-talents').text()).toContain('Branche : Déni');
     expect(view.get('.dossier-talents').text()).toContain('1/5 talents');
     expect(view.get('.dossier-talents').text()).toContain('Talents : +10 % aux caractéristiques de base');
-    expect(view.text()).toContain('Rareté : +25 %');
+    expect(view.text()).toContain('Rareté : +75 %');
     expect(view.find('dialog').exists()).toBe(false);
     expect(view.text()).not.toContain('Donne 6 points de garde.');
     await view.get('[data-enemy-talent-open]').trigger('click');

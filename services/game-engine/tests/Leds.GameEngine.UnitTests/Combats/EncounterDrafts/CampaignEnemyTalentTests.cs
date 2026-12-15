@@ -24,9 +24,9 @@ namespace Leds.GameEngine.UnitTests.Combats.EncounterDrafts;
 public sealed class CampaignEnemyTalentTests
 {
     [Theory]
-    [InlineData(1, 81, "skill.fixture.strike", 1)]
-    [InlineData(3, 94, "skill.fixture.upgrade", 2)]
-    [InlineData(7, 120, "skill.fixture.upgrade", 3)]
+    [InlineData(1, 114, "skill.fixture.strike", 1)]
+    [InlineData(3, 127, "skill.fixture.upgrade", 2)]
+    [InlineData(7, 153, "skill.fixture.upgrade", 3)]
     public void NormalEncounterUsesSelectedTierAndPersistsTheActualBuild(
         int level, int expectedHp, string firstSkill, int skillCount)
     {

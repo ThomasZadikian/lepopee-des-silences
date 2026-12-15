@@ -171,9 +171,12 @@ public sealed class CombatEncounterDraftGeneratorTests
     }
 
     [Theory]
-    [InlineData("Rare", 25)]
     [InlineData("Common", 0)]
-    [InlineData("Chromatic", 90)]
+    [InlineData("Uncommon", 25)]
+    [InlineData("Rare", 75)]
+    [InlineData("Epic", 125)]
+    [InlineData("Legendary", 175)]
+    [InlineData("Chromatic", 225)]
     public async Task GenerateAsync_ShouldPreserveCatalogRarityThroughCombatPersistence(string rarity, int expectedPercent)
     {
         var definition = FragmentDoute with { Rarity = rarity };

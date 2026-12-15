@@ -62,7 +62,7 @@ public sealed class DeveloperCombatTrainingTests
         battle.Protagonist!.MaxVitality.Should().Be(150);
         battle.Allies.Should().HaveCount(3);
         battle.Enemies.Select(enemy => enemy.Rarity).Should().Equal("Rare", "Epic", "Legendary");
-        battle.Enemies.Select(enemy => enemy.MaxVitality).Should().Equal(101, 500, 101);
+        battle.Enemies.Select(enemy => enemy.MaxVitality).Should().Equal(133, 713, 179);
         battle.RankOf(battle.TrainingBoss!).Should().Be(SideBattleRank.Back);
 
         var reloaded = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run)).RequireActiveTacticalCombat();
@@ -84,8 +84,8 @@ public sealed class DeveloperCombatTrainingTests
         var enemy = reloaded.Enemies.Single();
 
         enemy.Rarity.Should().Be("Chromatic");
-        enemy.RarityStatBonusPercent.Should().Be(90);
-        enemy.MaxVitality.Should().Be(124);
+        enemy.RarityStatBonusPercent.Should().Be(225);
+        enemy.MaxVitality.Should().Be(211);
     }
 
     [Fact]

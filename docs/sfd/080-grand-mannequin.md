@@ -6,7 +6,7 @@
 
 Grand mannequin, registre **Effroi**. L’exemple ci-dessous utilise un boss **Épique niv. 7** et deux mannequins communs niv. 1. Le configurateur laisse choisir ses compagnons et leur nombre, ainsi que son niveau et sa rareté. L’aura violette signale le boss, pas un niveau ni tous les ennemis épiques. Il arrive à l’arrière, accompagné de deux mannequins d’entraînement à l’avant (65 PV chacun dans ce scénario). Son arrivée fait trembler le sol sans dégâts.
 
-Les valeurs ci-dessous sont les **bases**, avant bonus. L’arbre complet ajoute +60 % et la rareté Épique +40 %. Ce boss démarre donc à **500 PV**, avec **50** dans chaque caractéristique physique, **70** dans chaque caractéristique magique, **20** en Vitesse et en Garde, **300** en Mana, **10** en Focus et en Mouvement.
+Les valeurs ci-dessous sont les **bases**, avant bonus. L’arbre complet ajoute +60 % et la rareté Épique +125 %. Ce boss démarre donc à **713 PV**, avec **71** dans chaque caractéristique physique, **100** dans chaque caractéristique magique, **29** en Vitesse et en Garde, **428** en Mana, **14** en Focus et en Mouvement.
 
 | PV | Attaque et Défense physiques | Attaque et Défense magiques | Vitesse | Garde | Mana initial / max | Focus | Mouvement |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -14,7 +14,7 @@ Les valeurs ci-dessous sont les **bases**, avant bonus. L’arbre complet ajoute
 
 ## Référentiel jouable
 
-La Frappe de bois massive garde sa puissance **20**. Cocher **Équipe renforcée** pour comparer avec le profil à 220 PV et 19 de Défense, distinct du Porteur de départ (100 PV, 6 de Défense). Sans garde, critique ni autre effet et avec la Terreur : **49–67 PV** contre le profil renforcé et **62–84 PV** contre le profil de départ.
+La Frappe de bois massive garde sa puissance **20**. Cocher **Équipe renforcée** pour comparer avec le profil à 220 PV et 19 de Défense, distinct du Porteur de départ (100 PV, 6 de Défense). Sans garde, critique ni autre effet et avec la Terreur : **69 PV** contre le profil renforcé et **80 PV** contre le profil de départ.
 
 Dans l’atelier uniquement : Coup de poing de puissance **14** ; Soin d’exercice à **20 % des PV max de la cible**, avec une activation complète de recharge.
 
