@@ -253,6 +253,7 @@ public static class RunPersistenceMapper
             HallSconcesExtinguished = room.HallSconcesExtinguished,
             EntranceMerchantTraded = room.EntranceMerchantTraded,
             HallExitRestUsed = room.HallExitRestUsed,
+            HallTreasureState = (int)room.TreasureState,
             Nodes = room.Nodes.Select(node => ToEntity(node, room.Id.Value)).ToList(),
             LocalRuleStates = room.LocalRuleStates.Select(rs => ToEntity(rs, room.Id.Value)).ToList()
         };
@@ -594,7 +595,8 @@ public static class RunPersistenceMapper
             nodes,
             entity.CurrentNodeId is { } currentNodeId ? new NodeId(currentNodeId) : null,
             localRuleStates,
-            entity.HallSconcesExtinguished, entity.EntranceMerchantTraded, entity.HallExitRestUsed);
+            entity.HallSconcesExtinguished, entity.EntranceMerchantTraded, entity.HallExitRestUsed,
+            (HallTreasureState)entity.HallTreasureState);
 
         if (!string.IsNullOrWhiteSpace(entity.CatalogRoomKey))
         {

@@ -631,6 +631,20 @@ export const useRunStore = defineStore('run', () => {
     return used;
   }
 
+  async function claimHallTreasure(nodeId: string) {
+    const run = currentRun.value;
+    if (!run?.currentRoom.canClaimHallTreasure || run.currentRoom.hallTreasureNodeId !== nodeId
+      || gameplayPhase.value !== 'Map' || isLoading.value) return false;
+    let claimed = false;
+    await execute(async () => {
+      const updated = await runApi.claimHallTreasure(run.id, run.currentRoom.id, nodeId);
+      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
+      currentRun.value = updated;
+      claimed = true;
+    });
+    return claimed;
+  }
+
   async function selectReward(optionId: string) {
     if (!currentRun.value || !pendingRewardOffer.value) return;
 
@@ -1018,6 +1032,7 @@ export const useRunStore = defineStore('run', () => {
     selectReward,
     openEntranceMerchant,
     useHallExitRest,
+    claimHallTreasure,
     handleCombatCompleted,
     handleCombatFailed,
     handleCombatEscaped,

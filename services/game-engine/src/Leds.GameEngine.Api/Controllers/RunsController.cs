@@ -2,6 +2,7 @@ using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs;
 using Leds.GameEngine.Application.Runs.EntranceMerchant;
 using Leds.GameEngine.Application.Runs.HallRest;
+using Leds.GameEngine.Application.Runs.HallTreasure;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Events;
@@ -113,6 +114,16 @@ public sealed class RunsController : ControllerBase
         var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
         return Ok(await _sender.Send(new UseHallExitRestCommand(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/rooms/{roomId:guid}/treasure/{nodeId:guid}")]
+    public async Task<ActionResult<RunDto>> ClaimHallTreasure(
+        Guid runId, Guid roomId, Guid nodeId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new ClaimHallTreasureCommand(runId, roomId, nodeId, playerId), cancellationToken));
     }
 
     [HttpGet("open")]

@@ -22,7 +22,9 @@ public sealed record RoomDto(
     IReadOnlyCollection<GroundItemDto>? GroundItems = null,
     bool HallSconcesExtinguished = false,
     bool CanOpenEntranceMerchant = false,
-    bool CanUseHallExitRest = false)
+    bool CanUseHallExitRest = false,
+    Guid? HallTreasureNodeId = null,
+    bool CanClaimHallTreasure = false)
 {
     public static RoomDto FromDomain(
         Room room,

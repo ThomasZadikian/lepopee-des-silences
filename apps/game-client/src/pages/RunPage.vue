@@ -488,6 +488,17 @@ const merchantOffer = computed(() => {
     ? offer : null;
 });
 
+const treasureReceipt = ref(false);
+let treasureReceiptTimer: ReturnType<typeof setTimeout> | undefined;
+async function claimHallTreasure(nodeId: string) {
+  if (!await runStore.claimHallTreasure(nodeId)) return;
+  treasureReceipt.value = true;
+  clearTimeout(treasureReceiptTimer);
+  treasureReceiptTimer = setTimeout(() => { treasureReceipt.value = false; }, 4200);
+  await nextTick();
+  mapSurface.value?.focus({ preventScroll: true });
+}
+
 const merchantReceipt = ref<string | null>(null);
 let merchantReceiptTimer: ReturnType<typeof setTimeout> | null = null;
 async function selectMerchantChoice(id: string) {
@@ -527,6 +538,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  clearTimeout(treasureReceiptTimer);
   mounted = false;
   stopRestFade();
   clearHandoff();
@@ -662,6 +674,7 @@ watch(() => route.params.runId, async () => {
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
               @rest-at-exit="restAtHallExit"
+              @claim-treasure="claimHallTreasure"
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
@@ -686,8 +699,8 @@ watch(() => route.params.runId, async () => {
             </InfiniteWayRunBoard>
           </div>
           <Transition name="fade">
-            <p v-if="runStore.groundPickupNotice || merchantReceipt" class="ground-pickup-notice" role="status">
-              {{ runStore.groundPickupNotice || merchantReceipt }}
+            <p v-if="runStore.groundPickupNotice || merchantReceipt || (isMapPhase && treasureReceipt)" class="ground-pickup-notice" role="status">
+              {{ runStore.groundPickupNotice || merchantReceipt || 'Trésor ramassé · PLACEHOLDER (aucun objet ajouté)' }}
             </p>
           </Transition>
           <Teleport to="body">

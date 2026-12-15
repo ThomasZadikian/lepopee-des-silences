@@ -90,6 +90,28 @@ public sealed class Room
 
     public bool HallExitRestUsed { get; private set; }
 
+    public HallTreasureState TreasureState { get; private set; }
+
+    /// <summary>One stable site beside an intermediate combat; never a graph node itself.</summary>
+    internal MapNode? HallTreasureSite()
+    {
+        if (!IsEntranceHall) return null;
+        var sites = _nodes.Where(node => node.EventType == NodeEventType.Combat && node.Row is >= 1 and <= 3)
+            .OrderBy(node => node.Row).ThenBy(node => node.Lane).ThenBy(node => node.Id.Value).ToArray();
+        if (sites.Length == 0) return null;
+        var index = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(Id.Value.ToByteArray());
+        return sites[index % (uint)sites.Length];
+    }
+
+    internal void UnlockHallTreasureAfterCombat()
+    {
+        if (TreasureState == HallTreasureState.WaitingForVictory && CurrentNodeId is { } current
+            && HallTreasureSite()?.Id == current)
+            TreasureState = HallTreasureState.Available;
+    }
+
+    internal void RecordHallTreasureClaim() => TreasureState = HallTreasureState.Claimed;
+
     internal void RecordHallExitRest() => HallExitRestUsed = true;
 
     internal void RecordEntranceMerchantTrade() => EntranceMerchantTraded = true;
@@ -286,7 +308,8 @@ public sealed class Room
         IEnumerable<LocalRuleState>? localRuleStates = null,
         bool hallSconcesExtinguished = false,
         bool entranceMerchantTraded = false,
-        bool hallExitRestUsed = false)
+        bool hallExitRestUsed = false,
+        HallTreasureState treasureState = HallTreasureState.WaitingForVictory)
     {
         var room = new Room(id, depth, roomType, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
@@ -294,6 +317,7 @@ public sealed class Room
         room.HallSconcesExtinguished = hallSconcesExtinguished;
         room.EntranceMerchantTraded = entranceMerchantTraded;
         room.HallExitRestUsed = hallExitRestUsed;
+        room.TreasureState = treasureState;
         return room;
     }
 }

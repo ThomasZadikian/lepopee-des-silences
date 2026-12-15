@@ -1047,6 +1047,34 @@ public sealed class Run
         RecoverFromRest();
     }
 
+    public NodeId? VisibleHallTreasureNodeId
+    {
+        get
+        {
+            if (Status != RunStatus.Active || Mode != RunMode.Normal
+                || CurrentRoom.TreasureState == HallTreasureState.Claimed
+                || CurrentRoom.HallTreasureSite() is not { } site) return null;
+            // Do not advertise a missed side stop or a fight the party has fled.
+            if (CurrentRoom.CurrentNodeId.HasValue && site.Row <= CurrentRoom.CurrentNodeDepth
+                && (CurrentRoom.CurrentNodeId != site.Id
+                    || site.State == NodeState.Resolved && CurrentRoom.TreasureState != HallTreasureState.Available))
+                return null;
+            return site.Id;
+        }
+    }
+
+    public bool CanClaimHallTreasure => CurrentRoom.TreasureState == HallTreasureState.Available
+        && VisibleHallTreasureNodeId is { } site && CurrentRoom.CurrentNodeId == site
+        && CurrentRoom.State == RoomState.Active && !HasActiveCombat && !HasPendingRewardOffer;
+
+    public void ClaimHallTreasure(NodeId nodeId)
+    {
+        if (!CanClaimHallTreasure || CurrentRoom.CurrentNodeId != nodeId)
+            throw new DomainException("Le trésor est accessible après la victoire, tant que tu es sur ce nœud.");
+        // Prototype: record pickup once, without an item, currency or Catalogue lookup.
+        CurrentRoom.RecordHallTreasureClaim();
+    }
+
     public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal
         && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
         && !HasActiveCombat && !HasPendingRewardOffer && !CurrentRoom.HallExitRestUsed
@@ -1332,6 +1360,7 @@ public sealed class Run
         }
 
         OnCombatWon();
+        if (Mode == RunMode.Normal) CurrentRoom.UnlockHallTreasureAfterCombat();
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;

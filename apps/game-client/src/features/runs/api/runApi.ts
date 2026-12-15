@@ -72,6 +72,10 @@ export const runApi = {
     return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/exit-rest`);
   },
 
+  claimHallTreasure(runId: string, roomId: string, nodeId: string) {
+    return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/treasure/${nodeId}`);
+  },
+
   getOpenRun(playerId: string) {
     return gameEngineApi.get<GetOpenRunResponse>(
       `/api/v2/runs/open?playerId=${encodeURIComponent(playerId)}`,

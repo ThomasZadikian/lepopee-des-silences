@@ -82,6 +82,24 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('shows the optional treasure early but only allows pickup at the cleared combat', async () => {
+    const fight = node('treasure-fight', 'Combat', 1, ['m']);
+    const entrance = { ...room([memory], [memory, fight]), hallTreasureNodeId: fight.id };
+    const view = mount(InfiniteWayRunBoard, { props: { room: entrance, busy: false } });
+    const treasure = '[data-hall-treasure]';
+    expect(view.get(treasure).find('button').exists()).toBe(false);
+    expect(view.findAll('.reachable button')).toHaveLength(1);
+    await view.setProps({ room: { ...entrance, canClaimHallTreasure: true } });
+    await view.get(treasure + ' button').trigger('click');
+    expect(view.emitted('claimTreasure')).toEqual([[fight.id]]);
+    expect(view.emitted('enter')).toBeUndefined();
+    await view.setProps({ busy: true });
+    expect(view.get(treasure + ' button').attributes('disabled')).toBeDefined();
+    await view.setProps({ room: { ...entrance, hallTreasureNodeId: undefined } });
+    expect(view.find(treasure).exists()).toBe(false);
+    view.unmount();
+  });
+
   it('places the Hall choices on the scene and previews exactly two legal continuations without moving', async () => {
     const fight = node('fight', 'Combat', 0, []);
     const left = node('left', 'Combat', 1, ['fight']);

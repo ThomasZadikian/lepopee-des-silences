@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { HallEncounterPreview, NodeDto, RoomDto } from '../runs/types/runTypes';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
@@ -17,7 +17,7 @@ import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
 const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[] }>(), { showMenuControls: true });
-const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: [] }>();
+const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -83,6 +83,16 @@ const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy
 
 const hallFloor = computed(() => isHall.value ? hallFloorLayout(props.room.nodes) : []);
 const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
+const treasureArt = useId();
+const treasureLight = useId();
+const treasure = computed(() => {
+  const id = props.room.hallTreasureNodeId;
+  const site = id && floorById.value.get(id);
+  if (!id || !site || !isHall.value) return null;
+  const offset = site.x > 0 ? -.88 : .88;
+  const position = projectHallFloor({ x: site.x + offset, z: site.z + .55 }, canvasAspect.value);
+  return { id, ...position, scale: Math.max(.58, 1 - .12 * site.row) };
+});
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
   const maximum = lastRow.value;
@@ -345,6 +355,35 @@ onBeforeUnmount(() => {
               pathLength="1" vector-effect="non-scaling-stroke" />
           </template>
         </svg>
+        <div v-if="treasure" class="hall-treasure" data-hall-treasure
+          :class="{ 'hall-treasure--ready': room.canClaimHallTreasure, 'hall-treasure--motion': motion }"
+          :style="{ left: `${treasure.x}%`, top: `${treasure.y}%`, '--treasure-scale': treasure.scale }">
+          <button v-if="room.canClaimHallTreasure" type="button" :disabled="busy || !!advance"
+            aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.id)">
+            <svg viewBox="0 0 42 38" aria-hidden="true">
+              <use :href="`#${treasureArt}`" />
+            </svg>
+          </button>
+          <svg v-else viewBox="0 0 42 38" role="img" aria-label="Trésor à ramasser après le combat">
+            <use :href="`#${treasureArt}`" />
+          </svg>
+          <svg class="treasure-defs" width="0" height="0" aria-hidden="true">
+            <defs>
+              <radialGradient :id="treasureLight">
+                <stop stop-color="#ffda85" stop-opacity=".85" />
+                <stop offset="1" stop-color="#f8a144" stop-opacity="0" />
+              </radialGradient>
+              <g :id="treasureArt">
+                <ellipse cx="21" cy="31" rx="18" ry="5" fill="#17101d" opacity=".7" />
+                <ellipse class="treasure-halo" cx="21" cy="23" rx="21" ry="15" :fill="`url(#${treasureLight})`" />
+                <path d="M12 25 21 13 30 25 21 33Z" style="fill:#d78a45;stroke:#ffe0a2;stroke-width:1;opacity:1" />
+                <path d="M12 25 21 22 30 25 21 33Z" style="fill:#a65a3c;stroke:none;opacity:1" />
+                <path d="M21 13 21 22 30 25Z" style="fill:#fff1ba;stroke:none;opacity:1" />
+                <path class="treasure-spark" d="M21 2v10m-5-5h10M32 13v5m-2.5-2.5h5" style="stroke:#fff1bd;stroke-width:1.25;stroke-linecap:round;opacity:1" />
+              </g>
+            </defs>
+          </svg>
+        </div>
         <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
             foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
@@ -383,6 +422,7 @@ onBeforeUnmount(() => {
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
+          <span v-if="treasure?.id === previewPoint.id">Un trésor brille à côté. Il sera accessible après la victoire.</span>
           <span v-if="previewPoint.encounter">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
@@ -418,6 +458,17 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .depth-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
 .view,.shade,svg,.island-scenery{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
+.hall-treasure{position:absolute;z-index:1;transform:translate(-50%,-83%) scale(var(--treasure-scale,1));transform-origin:50% 83%}
+.hall-treasure > svg,.hall-treasure button svg{position:static;display:block;width:clamp(28px,4.7vw,58px);height:auto;overflow:visible}
+.hall-treasure--ready{z-index:3}
+.hall-treasure .treasure-defs{position:absolute;width:0;height:0}
+.hall-treasure button{pointer-events:auto;background:none;border:0;border-radius:12px;padding:2px;cursor:pointer}
+.hall-treasure button:disabled{pointer-events:none}
+.hall-treasure button:hover:not(:disabled),.hall-treasure button:focus-visible{filter:drop-shadow(0 0 5px #ffe4a8)}
+.hall-treasure button:focus-visible{outline:2px solid #ffe4a8;outline-offset:2px}
+.hall-treasure--motion .treasure-halo,.hall-treasure--motion .treasure-spark{animation:treasure-shimmer 1.8s ease-in-out infinite alternate}
+@keyframes treasure-shimmer{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hall-treasure .treasure-halo,.hall-treasure .treasure-spark{animation:none}}
 .hall-exit-camp{position:absolute;z-index:3;transform:translate(-50%,-68%)}
 .entrance-caravan{position:absolute;left:34%;z-index:2;transform:translate(-50%,-60%)}
 .point{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:1}.point button,.locked{font:inherit;background:#21152ddd;border:1px solid #644f73;color:#e5d8ed;padding:4px 7px;border-radius:7px;display:block;text-align:center}.point button{cursor:pointer;color:var(--aqua);border-color:#9bd9c5;min-width:76px}.point button:hover:not(:disabled){background:#40354f}.point button:disabled{opacity:.62;cursor:wait}.point span span,.point button span{margin-right:4px}.point small{display:block;color:#ecd1b9;font-size:9px}.point.reachable,.point.active{z-index:2}.point.active .locked{color:var(--gold);border-color:var(--gold)}.point.visited .locked{color:#f3d9ae}.route-overlay[data-renderer="three"] .point.reachable,.route-overlay[data-renderer="three"] .point.active{margin-top:11px}

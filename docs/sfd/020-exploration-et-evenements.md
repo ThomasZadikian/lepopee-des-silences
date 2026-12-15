@@ -20,6 +20,12 @@ Une sortie confirmée qui crée une nouvelle instance de salle (même un retour 
 
 La **Halte du seuil** est un feu de camp cliquable à droite de la porte, visible dès que celle-ci est accessible. Comme la carriole, c’est une interaction hors graphe : ni déplacement, ni validation d’un nœud, ni changement de pièce. Elle utilise la même récupération, le même fondu et les mêmes scènettes que le Repos. Le moteur enregistre le soin une fois par Hall ; fermer ou passer le film laisse la porte utilisable. On peut ignorer ce feu. Les cartes enregistrées avec un Repos sur la dernière rangée gardent leur ancien comportement jusqu’au prochain Hall.
 
+### Trésor facultatif du Hall (prototype)
+
+En traversée normale, un éclat doré est visible dès l’entrée, près d’un combat des deuxième à quatrième rangées. Son emplacement est stable par instance du Hall, y compris après rechargement. Ce n’est ni un nœud, ni du butin de combat : le combat et les embranchements restent inchangés. Le survol du combat annonce l’opportunité sans montrer le contenu.
+
+Le bouton **Ramasser le trésor** est accessible une fois le combat associé remporté et son bilan fermé, et tant que l’équipe reste sur ce nœud. Fuir ou emprunter un autre chemin ne permet pas de le récupérer. Le joueur peut l’ignorer. Le ramassage ne dure qu’un clic et ne fait ni avancer ni rouvrir le combat. Le moteur le mémorise une fois pour cette instance. Le retour « PLACEHOLDER » ne crée ni objet, ni monnaie, ni récompense de secours et ne touche pas à la Besace.
+
 ## Ce que les événements exécutent
 
 | Événement | Résolution dans le jeu |

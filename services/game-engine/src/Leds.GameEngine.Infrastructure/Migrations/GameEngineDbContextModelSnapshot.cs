@@ -1640,6 +1640,12 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("hall_sconces_extinguished");
 
+                    b.Property<int>("HallTreasureState")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("hall_treasure_state");
+
                     b.Property<string>("LawPoolKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")

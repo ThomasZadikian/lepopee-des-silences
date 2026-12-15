@@ -121,6 +121,8 @@ export type RoomDto = {
   hallSconcesExtinguished?: boolean;
   canOpenEntranceMerchant?: boolean;
   canUseHallExitRest?: boolean;
+  hallTreasureNodeId?: string | null;
+  canClaimHallTreasure?: boolean;
 };
 
 export type RunDto = {

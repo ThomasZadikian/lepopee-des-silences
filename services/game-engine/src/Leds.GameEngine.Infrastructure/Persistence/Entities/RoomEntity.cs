@@ -30,6 +30,8 @@ public sealed class RoomEntity
     public bool EntranceMerchantTraded { get; set; }
     public bool HallExitRestUsed { get; set; }
 
+    public int HallTreasureState { get; set; }
+
     public Guid? CurrentNodeId { get; set; }
 
     public RunEntity? Run { get; set; }

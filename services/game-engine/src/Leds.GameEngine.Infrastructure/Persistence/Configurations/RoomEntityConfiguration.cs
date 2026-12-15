@@ -37,6 +37,7 @@ public sealed class RoomEntityConfiguration : IEntityTypeConfiguration<RoomEntit
 
         builder.Property(room => room.EntranceMerchantTraded).HasColumnName("entrance_merchant_traded").HasDefaultValue(false);
         builder.Property(room => room.HallExitRestUsed).HasColumnName("hall_exit_rest_used").HasDefaultValue(false);
+        builder.Property(room => room.HallTreasureState).HasColumnName("hall_treasure_state").HasDefaultValue(0);
         builder.Property(room => room.HallSconcesExtinguished).HasColumnName("hall_sconces_extinguished").HasDefaultValue(false);
         builder.Property(room => room.CurrentNodeId).HasColumnName("current_node_id");
 

@@ -484,6 +484,84 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
+    public async Task HallTreasureRequiresTheAssociatedVictoryAndPersistsWithoutLootOrMovement()
+    {
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
+        var started = await StartRunAsync(client);
+        var initial = started.Run.CurrentRoom;
+        var site = initial.Nodes.Single(node => node.Id == initial.HallTreasureNodeId);
+        site.Type.Should().Be("Combat");
+        site.Row.Should().BeInRange(1, 3);
+        initial.CanClaimHallTreasure.Should().BeFalse();
+        var path = $"/api/v2/runs/{started.Run.Id}";
+        var treasure = $"{path}/rooms/{initial.Id}/treasure/{site.Id}";
+        using var early = await client.PostAsync(treasure, null);
+        early.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            run.VisibleHallTreasureNodeId!.Value.Value.Should().Be(site.Id);
+            var room = run.CurrentRoom;
+            var target = new NodeId(site.Id);
+            var ancestors = new HashSet<NodeId>();
+            void WalkBack(NodeId id)
+            {
+                if (!ancestors.Add(id)) return;
+                foreach (var parent in room.GetNode(id).ParentNodeIds) WalkBack(parent);
+            }
+            WalkBack(target);
+            while (room.AvailableNodes.All(node => node.Id != target))
+            {
+                run.SelectNode(room.AvailableNodes.First(node => ancestors.Contains(node.Id)).Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+
+        using var enter = await client.PostAsync($"{path}/nodes/{site.Id}/enter", null);
+        enter.StatusCode.Should().Be(HttpStatusCode.OK, because: await enter.Content.ReadAsStringAsync());
+        using var resolve = await client.PostAsync($"{path}/current-event/resolve", null);
+        resolve.StatusCode.Should().Be(HttpStatusCode.OK, because: await resolve.Content.ReadAsStringAsync());
+        using var during = await client.PostAsync(treasure, null);
+        during.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+            var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
+            var combat = run.RequireActiveTacticalCombat();
+            foreach (var enemy in combat.Enemies) enemy.ApplyDamage(int.MaxValue);
+            combat.CompleteIfAllEnemiesDefeated();
+            run.CompleteActiveCombat();
+            run.CanClaimHallTreasure.Should().BeFalse("the player has not yet returned to exploration");
+            await repository.UpdateAsync(run, CancellationToken.None);
+        }
+
+        using var progress = await client.PostAsync($"{path}/progress", null);
+        progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
+        var ready = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        ready.CurrentRoom.CanClaimHallTreasure.Should().BeTrue();
+        using var wrongNode = await client.PostAsync($"{path}/rooms/{initial.Id}/treasure/{Guid.NewGuid()}", null);
+        wrongNode.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var claimed = await client.PostAsync(treasure, null);
+        claimed.StatusCode.Should().Be(HttpStatusCode.OK, because: await claimed.Content.ReadAsStringAsync());
+        using var duplicate = await client.PostAsync(treasure, null);
+        duplicate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var after = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        after.CurrentRoom.HallTreasureNodeId.Should().BeNull();
+        after.CurrentRoom.CanClaimHallTreasure.Should().BeFalse();
+        after.CurrentRoom.Id.Should().Be(ready.CurrentRoom.Id);
+        after.CurrentRoom.CurrentNodeDepth.Should().Be(ready.CurrentRoom.CurrentNodeDepth);
+        after.CurrentRoom.AvailableNodes.Select(node => node.Id).Should()
+            .Equal(ready.CurrentRoom.AvailableNodes.Select(node => node.Id));
+        after.InventoryItems.Should().BeEquivalentTo(ready.InventoryItems);
+        after.PendingRewardOfferId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task HallExitCampIsOptionalHealsOnceAndDoesNotAdvanceTheGraph()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
