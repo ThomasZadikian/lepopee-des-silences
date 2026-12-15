@@ -28,10 +28,10 @@ const sides = computed(() => [
   { key: 'ally', label: 'Ton équipe', units: allies.value },
   { key: 'enemy', label: 'Adversaires', units: enemies.value },
 ] as const);
-const rosterFit = computed(() => {
-  const { height, width } = openingPortraitFit([allies.value, enemies.value]);
+function rosterFit(units: readonly Fighter[]) {
+  const { height, width } = openingPortraitFit(units);
   return { '--tallest-portrait': height, '--widest-roster': width, '--portrait-overlap': OPENING_PORTRAIT_OVERLAP };
-});
+}
 function portraitStyle(unit: Fighter, index: number) {
   const { height, width } = openingPortraitSize(unit);
   return { '--delay': `${110 + 80 * index}ms`, '--rank': ranks[unit.rank], '--portrait-height': height, '--portrait-width': width };
@@ -41,7 +41,7 @@ function portraitStyle(unit: Fighter, index: number) {
 <template>
   <div class="encounter-intro" :class="{ still: !motion }" :data-opening-phase="phase" :style="{ '--phase-ms': `${phaseMs}ms` }"
     :data-featured="phase === 'rarity' ? featured?.rarity : undefined">
-    <div v-if="phase === 'faceoff'" class="opening-faceoff" :style="rosterFit">
+    <div v-if="phase === 'faceoff'" class="opening-faceoff">
       <span class="opening-band" aria-hidden="true" />
       <svg class="opening-lines" viewBox="0 0 1024 576" preserveAspectRatio="none" fill="none" aria-hidden="true">
         <path d="M35 83V38h57m896 45V38h-57M35 493v45h57m896-45v45h-57" />
@@ -56,7 +56,7 @@ function portraitStyle(unit: Fighter, index: number) {
       </div>
       <div v-for="group in sides" :key="group.key" class="opening-group" :data-side="group.key"
         role="group" :aria-label="group.label">
-        <ul class="opening-roster">
+        <ul class="opening-roster" :style="rosterFit(group.units)">
           <li v-for="(unit, index) in group.units" :key="unit.id" :data-opening-unit="unit.id"
             :style="portraitStyle(unit, index)">
             <TurnActorPortrait :fighter="unit" />

@@ -123,21 +123,36 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('gives both camps the same portrait sizing and preserves the stone sentinel scale', async () => {
+  it('keeps hero portraits at the same scale opposite one or three high-level enemies', async () => {
     const { battle, view, presenting } = sceneFixture();
-    battle.value = { ...battle.value, fighters: battle.value.fighters
-      .filter(f => f.side === 'ally' || f.id === 'watcher')
-      .map(f => f.id === 'watcher' ? { ...f, figure: 'sentinelle-seuil', rank: 'back' } : f) };
+    const portraits = { pilgrim: 'porteur', guardian: 'mane-canon', scribe: 'thomas', wayfinder: 'mina',
+      watcher: 'sentinelle-seuil', clay: 'veilleur-tapis', mask: 'porteur-plateau' };
+    const roster = battle.value.fighters.map(fighter => ({
+      ...fighter, figure: portraits[fighter.id as keyof typeof portraits] ?? fighter.figure,
+    }));
+    battle.value = { ...battle.value, fighters: roster.filter(f => f.side === 'ally' || f.id === 'watcher') };
     presenting.value = true;
     await flushPromises();
 
-    const faceoff = view.get<HTMLElement>('.opening-faceoff');
-    const hero = faceoff.get<HTMLElement>('[data-opening-unit="pilgrim"]');
-    const sentinel = faceoff.get<HTMLElement>('[data-opening-unit="watcher"]');
-    const size = (el: HTMLElement) => Number(el.style.getPropertyValue('--portrait-height'));
-    expect(size(sentinel.element)).toBeGreaterThan(1.15 * size(hero.element));
-    expect(Number(faceoff.element.style.getPropertyValue('--tallest-portrait'))).toBe(size(sentinel.element));
+    const faceoff = view.get('.opening-faceoff');
+    const allyLineup = faceoff.get<HTMLElement>('[data-side="ally"] .opening-roster');
+    const foeLineup = faceoff.get<HTMLElement>('[data-side="enemy"] .opening-roster');
+    const hero = allyLineup.get<HTMLElement>('[data-opening-unit="pilgrim"]');
+    const sentinel = foeLineup.get<HTMLElement>('[data-opening-unit="watcher"]');
+    const height = (el: HTMLElement) => Number(el.style.getPropertyValue('--portrait-height'));
+    expect(height(sentinel.element)).toBeGreaterThan(1.15 * height(hero.element));
     expect(sentinel.get('img').attributes('src')).toContain('sentinelle-figure');
+    const fit = (el: HTMLElement) => ['--tallest-portrait', '--widest-roster'].map(k => Number(el.style.getPropertyValue(k)));
+    const allyFit = fit(allyLineup.element);
+    const foeFit = fit(foeLineup.element);
+    expect(allyFit).toEqual(foeFit);
+    expect(allyFit[0]).toBeGreaterThan(0);
+
+    battle.value = { ...battle.value, fighters: roster.map(f => f.side === 'enemy' ? { ...f, level: 7 } : f) };
+    await flushPromises();
+    expect(fit(allyLineup.element)).toEqual(allyFit);
+    expect(fit(foeLineup.element)[0]).toBeGreaterThan(foeFit[0]!);
+    expect(fit(foeLineup.element)[1]).toBeGreaterThan(foeFit[1]!);
     view.unmount();
   });
 

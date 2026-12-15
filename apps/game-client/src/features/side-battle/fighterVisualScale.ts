@@ -31,8 +31,7 @@ export function fighterVisualHeight(fighter: Fighter) {
 }
 
 // Natural alpha-cropped WebP frame aspect ratios. The SVG fallback is measured
-// from its viewBox. Budget both camps together so a wide lone opponent is not
-// shrunk next to four narrower portraits.
+// from its viewBox. These dimensions apply only to the introduction.
 const portraitAspects: Readonly<Record<string, number>> = {
   porteur: 235 / 512, thomas: 346 / 512, 'mane-canon': 344 / 512, mina: 423 / 512,
   majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
@@ -49,13 +48,21 @@ export function openingPortraitSize(fighter: Fighter) {
 
 export const OPENING_PORTRAIT_OVERLAP = .12;
 
-export function openingPortraitFit(sides: readonly (readonly Fighter[])[]) {
-  let height = 1, width = 1;
-  for (const units of sides) {
-    const sizes = units.map(openingPortraitSize);
-    height = Math.max(height, ...sizes.map(size => size.height));
-    width = Math.max(width, sizes.reduce((n, size) => n + size.width, 0)
-      - OPENING_PORTRAIT_OVERLAP * Math.max(0, sizes.length - 1));
-  }
-  return { height, width };
+function openingRosterWidth(widths: readonly number[]) {
+  return widths.reduce((total, width) => total + width, 0)
+    - OPENING_PORTRAIT_OVERLAP * Math.max(0, widths.length - 1);
+}
+
+// Use one stable reference scale (the four heroes in the standard frame).
+// Only a camp that exceeds that frame is fitted down, never its opponents.
+const openingReferenceWidth = openingRosterWidth(Object.entries(heroHeights)
+  .map(([figure, height]) => height * portraitAspects[figure]!));
+const openingReferenceHeight = 1.46;
+
+export function openingPortraitFit(units: readonly Fighter[]) {
+  const sizes = units.map(openingPortraitSize);
+  return {
+    height: Math.max(openingReferenceHeight, ...sizes.map(size => size.height)),
+    width: Math.max(openingReferenceWidth, openingRosterWidth(sizes.map(size => size.width))),
+  };
 }

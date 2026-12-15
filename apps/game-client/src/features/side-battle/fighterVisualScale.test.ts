@@ -42,13 +42,21 @@ describe('combat figure proportions', () => {
     expect(openingPortraitSize({ ...porteur, level: 1 })).toEqual(openingPortraitSize(porteur));
   });
 
-  it('fits the same tallest portrait and widest camp regardless of the sides’ position', () => {
+  it('shares a reference scale for ordinary lineups without enlarging a lone unit', () => {
     const heroes = [unit('porteur', 'ally'), unit('mina', 'ally'), unit('thomas', 'ally'), unit('mane-canon', 'ally')];
-    const enemies = [unit('sentinelle-seuil', 'enemy', 7), unit('veilleur-lanterne', 'enemy', 6),
-      unit('porteur-plateau', 'enemy', 5)];
-    const budget = openingPortraitFit([heroes, enemies]);
-    expect(budget.height).toBeCloseTo(fighterVisualHeight(enemies[0]!));
-    expect(budget.width).toBeGreaterThan(budget.height);
-    expect(openingPortraitFit([enemies, heroes])).toEqual(budget);
+    const sentinel = unit('sentinelle-seuil', 'enemy');
+    expect(openingPortraitFit(heroes)).toEqual(openingPortraitFit([sentinel]));
+    expect(openingPortraitFit(heroes.slice(0, 1))).toEqual(openingPortraitFit(heroes));
+  });
+
+  it('fits a crowded lineup to its own frame while keeping the size differences within it', () => {
+    const sentinel = unit('sentinelle-seuil', 'enemy', 7);
+    const enemies = [sentinel, unit('veilleur-lanterne', 'enemy', 6), unit('porteur-plateau', 'enemy', 5)];
+    const budget = openingPortraitFit(enemies);
+    expect(budget.height).toBeCloseTo(openingPortraitSize(sentinel).height);
+    expect(budget.width).toBeGreaterThan(openingPortraitFit([sentinel]).width);
+    const reversed = openingPortraitFit([...enemies].reverse());
+    expect(reversed.height).toBe(budget.height);
+    expect(reversed.width).toBeCloseTo(budget.width);
   });
 });
