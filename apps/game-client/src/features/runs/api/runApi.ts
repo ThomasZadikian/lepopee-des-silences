@@ -9,6 +9,7 @@ import type {
   DeveloperTrainingSetup,
   GetOpenRunResponse,
   HallEncounterPreviewsResponse,
+  HallTreasureClaimResponse,
   GetPermanentItemCandidatesResponse,
   ResolveCurrentEventResponse,
   RunResponse,
@@ -73,7 +74,7 @@ export const runApi = {
   },
 
   claimHallTreasure(runId: string, roomId: string, nodeId: string) {
-    return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/treasure/${nodeId}`);
+    return gameEngineApi.post<HallTreasureClaimResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/treasure/${nodeId}`);
   },
 
   getOpenRun(playerId: string) {

@@ -254,14 +254,16 @@ describe('RunPage session and test controls', () => {
       const view = mountRun('Normal', { party });
       const store = useRunStore();
       const initial = { ...store.currentRun!, currentRoom: {
-        ...currentRoom, hallTreasureNodeId: 'site', canClaimHallTreasure: true,
+        ...currentRoom, hallTreasures: [{ nodeId: 'site', canClaim: true }, { nodeId: 'later', canClaim: false }],
       } };
       store.currentRun = initial;
       let complete!: () => void;
       const claim = vi.spyOn(runApi, 'claimHallTreasure').mockImplementation(async () => {
         await new Promise<void>(resolve => { complete = resolve; });
         if (mode === 'refused') throw new Error('Ce trésor n’est plus disponible.');
-        return { ...initial, currentRoom: { ...initial.currentRoom, hallTreasureNodeId: null, canClaimHallTreasure: false } };
+        return { run: { ...initial, currentRoom: {
+          ...initial.currentRoom, hallTreasures: [{ nodeId: 'later', canClaim: false }],
+        } }, palaceShardsAwarded: 15 };
       });
       const advance = vi.spyOn(runApi, 'progressRun');
       const enter = vi.spyOn(runApi, 'enterNode');
@@ -296,10 +298,10 @@ describe('RunPage session and test controls', () => {
         expect(view.get('.phase-map').attributes('inert')).toBeUndefined();
         if (mode === 'refused') {
           expect(view.get('.map-action-error').text()).toContain('Ce trésor n’est plus disponible.');
-          expect(store.currentRoom?.canClaimHallTreasure).toBe(true);
+          expect(store.currentRoom?.hallTreasures).toEqual(initial.currentRoom.hallTreasures);
         } else {
-          expect(view.get('.ground-pickup-notice').text()).toContain('PLACEHOLDER');
-          expect(store.currentRoom?.canClaimHallTreasure).toBe(false);
+          expect(view.get('.ground-pickup-notice').text()).toContain('+15 Éclats du Palais');
+          expect(store.currentRoom?.hallTreasures).toEqual([{ nodeId: 'later', canClaim: false }]);
         }
         expect(store.currentRoom?.id).toBe(initial.currentRoom.id);
         expect(advance).not.toHaveBeenCalled();

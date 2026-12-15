@@ -1047,32 +1047,36 @@ public sealed class Run
         RecoverFromRest();
     }
 
-    public NodeId? VisibleHallTreasureNodeId
+    public const int HallTreasurePalaceShards = 15;
+
+    public IEnumerable<NodeId> VisibleHallTreasureNodeIds()
     {
-        get
+        if (Status != RunStatus.Active || Mode != RunMode.Normal || CurrentRoom.State != RoomState.Active)
+            yield break;
+
+        foreach (var site in CurrentRoom.HallTreasureSites())
         {
-            if (Status != RunStatus.Active || Mode != RunMode.Normal
-                || CurrentRoom.TreasureState == HallTreasureState.Claimed
-                || CurrentRoom.HallTreasureSite() is not { } site) return null;
+            var state = CurrentRoom.HallTreasureStateOf(site.Id);
+            if (state == HallTreasureState.Claimed) continue;
             // Do not advertise a missed side stop or a fight the party has fled.
             if (CurrentRoom.CurrentNodeId.HasValue && site.Row <= CurrentRoom.CurrentNodeDepth
                 && (CurrentRoom.CurrentNodeId != site.Id
-                    || site.State == NodeState.Resolved && CurrentRoom.TreasureState != HallTreasureState.Available))
-                return null;
-            return site.Id;
+                    || site.State == NodeState.Resolved && state != HallTreasureState.Available))
+                continue;
+            yield return site.Id;
         }
     }
 
-    public bool CanClaimHallTreasure => CurrentRoom.TreasureState == HallTreasureState.Available
-        && VisibleHallTreasureNodeId is { } site && CurrentRoom.CurrentNodeId == site
-        && CurrentRoom.State == RoomState.Active && !HasActiveCombat && !HasPendingRewardOffer;
+    public bool CanClaimHallTreasure(NodeId nodeId) => CurrentRoom.CurrentNodeId == nodeId
+        && !HasActiveCombat && !HasPendingRewardOffer && VisibleHallTreasureNodeIds().Contains(nodeId)
+        && CurrentRoom.HallTreasureStateOf(nodeId) == HallTreasureState.Available;
 
     public void ClaimHallTreasure(NodeId nodeId)
     {
-        if (!CanClaimHallTreasure || CurrentRoom.CurrentNodeId != nodeId)
+        if (!CanClaimHallTreasure(nodeId))
             throw new DomainException("Le trésor est accessible après la victoire, tant que tu es sur ce nœud.");
-        // Prototype: record pickup once, without an item, currency or Catalogue lookup.
-        CurrentRoom.RecordHallTreasureClaim();
+        CurrentRoom.RecordHallTreasureClaim(nodeId);
+        AppendJournalEntry($"Trésor ramassé : +{HallTreasurePalaceShards} Éclats du Palais.");
     }
 
     public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal

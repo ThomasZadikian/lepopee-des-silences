@@ -90,27 +90,54 @@ public sealed class Room
 
     public bool HallExitRestUsed { get; private set; }
 
-    public HallTreasureState TreasureState { get; private set; }
+    // Existing prototype saves keep their first site's collected/unlocked state.
+    public HallTreasureState LegacyTreasureState { get; private set; }
 
-    /// <summary>One stable site beside an intermediate combat; never a graph node itself.</summary>
-    internal MapNode? HallTreasureSite()
+    private readonly Dictionary<Guid, HallTreasureState> _treasureStates = [];
+    public IReadOnlyDictionary<Guid, HallTreasureState> TreasureStates =>
+        new System.Collections.ObjectModel.ReadOnlyDictionary<Guid, HallTreasureState>(_treasureStates);
+
+    private MapNode[]? _hallTreasureSites;
+    private NodeId? _legacyTreasureSiteId;
+
+    /// <summary>A deterministic, uniform count of 2–5 distinct combat sites, never graph nodes of their own.</summary>
+    internal IReadOnlyList<MapNode> HallTreasureSites()
     {
-        if (!IsEntranceHall) return null;
-        var sites = _nodes.Where(node => node.EventType == NodeEventType.Combat && node.Row is >= 1 and <= 3)
+        if (!IsEntranceHall) return [];
+        if (_hallTreasureSites is not null) return _hallTreasureSites;
+
+        var candidates = _nodes.Where(node => node.EventType == NodeEventType.Combat && node.Row is >= 1 and <= 3)
             .OrderBy(node => node.Row).ThenBy(node => node.Lane).ThenBy(node => node.Id.Value).ToArray();
-        if (sites.Length == 0) return null;
-        var index = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(Id.Value.ToByteArray());
-        return sites[index % (uint)sites.Length];
+        if (candidates.Length == 0) return _hallTreasureSites = [];
+
+        var seed = Id.Value.ToByteArray();
+        int count = 2 + (seed[4] & 3);
+        if (LegacyTreasureState != HallTreasureState.WaitingForVictory)
+        {
+            var index = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(seed);
+            _legacyTreasureSiteId = candidates[index % (uint)candidates.Length].Id;
+        }
+
+        // Hash-based ordering is stable under framework upgrades, enumeration order and reloads.
+        _hallTreasureSites = candidates.OrderByDescending(node => node.Id == _legacyTreasureSiteId)
+            .ThenBy(node => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                [..seed, ..node.Id.Value.ToByteArray()])), StringComparer.Ordinal)
+            .Take(count).ToArray();
+        return _hallTreasureSites;
     }
+
+    internal HallTreasureState HallTreasureStateOf(NodeId nodeId) =>
+        _treasureStates.TryGetValue(nodeId.Value, out var state) ? state
+        : nodeId == _legacyTreasureSiteId ? LegacyTreasureState : HallTreasureState.WaitingForVictory;
 
     internal void UnlockHallTreasureAfterCombat()
     {
-        if (TreasureState == HallTreasureState.WaitingForVictory && CurrentNodeId is { } current
-            && HallTreasureSite()?.Id == current)
-            TreasureState = HallTreasureState.Available;
+        if (CurrentNodeId is { } current && HallTreasureSites().Any(site => site.Id == current)
+            && HallTreasureStateOf(current) == HallTreasureState.WaitingForVictory)
+            _treasureStates[current.Value] = HallTreasureState.Available;
     }
 
-    internal void RecordHallTreasureClaim() => TreasureState = HallTreasureState.Claimed;
+    internal void RecordHallTreasureClaim(NodeId nodeId) => _treasureStates[nodeId.Value] = HallTreasureState.Claimed;
 
     internal void RecordHallExitRest() => HallExitRestUsed = true;
 
@@ -309,7 +336,8 @@ public sealed class Room
         bool hallSconcesExtinguished = false,
         bool entranceMerchantTraded = false,
         bool hallExitRestUsed = false,
-        HallTreasureState treasureState = HallTreasureState.WaitingForVictory)
+        HallTreasureState legacyTreasureState = HallTreasureState.WaitingForVictory,
+        IReadOnlyDictionary<Guid, HallTreasureState>? treasureStates = null)
     {
         var room = new Room(id, depth, roomType, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
@@ -317,7 +345,12 @@ public sealed class Room
         room.HallSconcesExtinguished = hallSconcesExtinguished;
         room.EntranceMerchantTraded = entranceMerchantTraded;
         room.HallExitRestUsed = hallExitRestUsed;
-        room.TreasureState = treasureState;
+        room.LegacyTreasureState = legacyTreasureState;
+        if (treasureStates is not null)
+        {
+            foreach (var (nodeId, treasureState) in treasureStates)
+                room._treasureStates.Add(nodeId, treasureState);
+        }
         return room;
     }
 }

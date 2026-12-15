@@ -78,8 +78,8 @@ public sealed record RunDto(
             {
                 CanOpenEntranceMerchant = run.CanOpenEntranceMerchant,
                 CanUseHallExitRest = run.CanUseHallExitRest,
-                HallTreasureNodeId = run.VisibleHallTreasureNodeId?.Value,
-                CanClaimHallTreasure = run.CanClaimHallTreasure
+                HallTreasures = run.VisibleHallTreasureNodeIds()
+                    .Select(id => new HallTreasureDto(id.Value, run.CanClaimHallTreasure(id))).ToArray()
             };
 
         return new RunDto(

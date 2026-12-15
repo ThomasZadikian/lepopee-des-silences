@@ -55,7 +55,10 @@ providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
-const treasureScene = ref<{ status: 'entering' } | { status: 'playing'; hero: HallTreasureHero } | null>(null);
+type TreasureScene = { status: 'entering' }
+  | { status: 'playing'; hero: HallTreasureHero; amount: number }
+  | { status: 'collected'; amount: number };
+const treasureScene = ref<TreasureScene | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
@@ -491,37 +494,41 @@ const merchantOffer = computed(() => {
     ? offer : null;
 });
 
-const treasureReceipt = ref(false);
+const treasureReceipt = ref<number | null>(null);
 let treasureReceiptTimer: ReturnType<typeof setTimeout> | undefined;
 async function finishTreasureScene(fromBlack = false) {
-  if (!mounted || !treasureScene.value) return;
+  const scene = treasureScene.value;
+  if (!mounted || !scene || scene.status === 'entering') return;
+  const roomId = runStore.currentRoom?.id;
   sceneExitBlack.value = fromBlack && motionForPassage();
   treasureScene.value = null;
   await revealAfterScene();
-  if (!mounted || runStore.gameplayPhase !== 'Map') return;
-  treasureReceipt.value = true;
+  if (!mounted || runStore.gameplayPhase !== 'Map' || roomId !== runStore.currentRoom?.id) return;
+  treasureReceipt.value = scene.amount;
   clearTimeout(treasureReceiptTimer);
-  treasureReceiptTimer = setTimeout(() => { treasureReceipt.value = false; }, 4200);
+  treasureReceiptTimer = setTimeout(() => { treasureReceipt.value = null; }, 4200);
   mapSurface.value?.focus({ preventScroll: true });
 }
 
 async function claimHallTreasure(nodeId: string) {
   const run = runStore.currentRun;
-  if (!normalHall(run) || run.currentRoom.hallTreasureNodeId !== nodeId || !run.currentRoom.canClaimHallTreasure
+  if (!normalHall(run) || !run.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
     || runStore.gameplayPhase !== 'Map' || runStore.isLoading || treasureScene.value || restScene.value || roomPassage.value) return;
   const routeId = route.params.runId;
+  clearTimeout(treasureReceiptTimer);
+  treasureReceipt.value = null;
   treasureScene.value = { status: 'entering' };
-  const [claimed] = await Promise.all([runStore.claimHallTreasure(nodeId), startSceneFade()]);
+  const [amount] = await Promise.all([runStore.claimHallTreasure(nodeId), startSceneFade()]);
   if (!mounted || routeId !== route.params.runId || treasureScene.value?.status !== 'entering') return;
   stopSceneFade();
-  if (!claimed || runStore.currentRun?.id !== run.id || runStore.currentRoom?.id !== run.currentRoom.id
+  if (amount === null || runStore.currentRun?.id !== run.id || runStore.currentRoom?.id !== run.currentRoom.id
     || runStore.gameplayPhase !== 'Map') {
     treasureScene.value = null;
     return;
   }
   const hero = motionForPassage() ? chooseHallTreasureHero(runStore.currentRun.party?.members ?? []) : undefined;
-  if (hero) treasureScene.value = { status: 'playing', hero };
-  else await finishTreasureScene();
+  treasureScene.value = hero ? { status: 'playing', hero, amount } : { status: 'collected', amount };
+  if (!hero) await finishTreasureScene();
 }
 
 const merchantReceipt = ref<string | null>(null);
@@ -661,7 +668,7 @@ watch(() => route.params.runId, async () => {
   restScene.value = null;
   exitCampRoomId.value = null;
   treasureScene.value = null;
-  treasureReceipt.value = false;
+  treasureReceipt.value = null;
   clearTimeout(treasureReceiptTimer);
   sceneExitBlack.value = false;
   stopSceneFade();
@@ -727,8 +734,10 @@ watch(() => route.params.runId, async () => {
             </InfiniteWayRunBoard>
           </div>
           <Transition name="fade">
-            <p v-if="runStore.groundPickupNotice || merchantReceipt || (isMapPhase && treasureReceipt)" class="ground-pickup-notice" role="status">
-              {{ runStore.groundPickupNotice || merchantReceipt || 'Trésor ramassé · PLACEHOLDER (aucun objet ajouté)' }}
+            <p v-if="runStore.groundPickupNotice || merchantReceipt || (isMapPhase && treasureReceipt !== null)" class="ground-pickup-notice" role="status">
+              {{ isMapPhase && treasureReceipt !== null
+                ? `Trésor ramassé · +${treasureReceipt} Éclats du Palais`
+                : runStore.groundPickupNotice || merchantReceipt }}
             </p>
           </Transition>
           <Teleport to="body">

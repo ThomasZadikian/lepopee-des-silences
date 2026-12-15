@@ -253,7 +253,8 @@ public static class RunPersistenceMapper
             HallSconcesExtinguished = room.HallSconcesExtinguished,
             EntranceMerchantTraded = room.EntranceMerchantTraded,
             HallExitRestUsed = room.HallExitRestUsed,
-            HallTreasureState = (int)room.TreasureState,
+            HallTreasureState = (int)room.LegacyTreasureState,
+            HallTreasureStatesJson = room.TreasureStates.Count == 0 ? null : JsonSerializer.Serialize(room.TreasureStates),
             Nodes = room.Nodes.Select(node => ToEntity(node, room.Id.Value)).ToList(),
             LocalRuleStates = room.LocalRuleStates.Select(rs => ToEntity(rs, room.Id.Value)).ToList()
         };
@@ -596,7 +597,9 @@ public static class RunPersistenceMapper
             entity.CurrentNodeId is { } currentNodeId ? new NodeId(currentNodeId) : null,
             localRuleStates,
             entity.HallSconcesExtinguished, entity.EntranceMerchantTraded, entity.HallExitRestUsed,
-            (HallTreasureState)entity.HallTreasureState);
+            (HallTreasureState)entity.HallTreasureState,
+            entity.HallTreasureStatesJson is { } treasureStates
+                ? JsonSerializer.Deserialize<Dictionary<Guid, HallTreasureState>>(treasureStates) : null);
 
         if (!string.IsNullOrWhiteSpace(entity.CatalogRoomKey))
         {

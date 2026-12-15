@@ -1646,6 +1646,10 @@ namespace Leds.GameEngine.Infrastructure.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("hall_treasure_state");
 
+                    b.Property<string>("HallTreasureStatesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("hall_treasure_states_json");
+
                     b.Property<string>("LawPoolKey")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)")

@@ -118,7 +118,7 @@ public sealed class RunsController : ControllerBase
 
     [Authorize]
     [HttpPost("{runId:guid}/rooms/{roomId:guid}/treasure/{nodeId:guid}")]
-    public async Task<ActionResult<RunDto>> ClaimHallTreasure(
+    public async Task<ActionResult<ClaimHallTreasureResponse>> ClaimHallTreasure(
         Guid runId, Guid roomId, Guid nodeId, CancellationToken cancellationToken)
     {
         var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);

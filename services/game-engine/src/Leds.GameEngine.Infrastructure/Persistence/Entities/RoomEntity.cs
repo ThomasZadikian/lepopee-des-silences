@@ -31,6 +31,7 @@ public sealed class RoomEntity
     public bool HallExitRestUsed { get; set; }
 
     public int HallTreasureState { get; set; }
+    public string? HallTreasureStatesJson { get; set; }
 
     public Guid? CurrentNodeId { get; set; }
 

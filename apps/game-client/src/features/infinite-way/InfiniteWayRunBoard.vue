@@ -83,16 +83,16 @@ const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy
 
 const hallFloor = computed(() => isHall.value ? hallFloorLayout(props.room.nodes) : []);
 const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
-const treasureArt = useId();
-const treasureLight = useId();
-const treasure = computed(() => {
-  const id = props.room.hallTreasureNodeId;
-  const site = id && floorById.value.get(id);
-  if (!id || !site || !isHall.value) return null;
-  const offset = site.x > 0 ? -.88 : .88;
-  const position = projectHallFloor({ x: site.x + offset, z: site.z + .55 }, canvasAspect.value);
-  return { id, ...position, scale: Math.max(.58, 1 - .12 * site.row) };
-});
+const treasureSvgId = useId();
+const treasures = computed(() => !isHall.value ? [] : (props.room.hallTreasures ?? []).flatMap(site => {
+  const floor = floorById.value.get(site.nodeId);
+  if (!floor) return [];
+  const offset = floor.x > 0 ? -.88 : .88;
+  const position = projectHallFloor({ x: floor.x + offset, z: floor.z + .55 }, canvasAspect.value);
+  const svgId = `${treasureSvgId}-${site.nodeId}`;
+  return [{ ...site, ...position, scale: Math.max(.58, 1 - .12 * floor.row),
+    artId: `${svgId}-art`, lightId: `${svgId}-light` }];
+}));
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
   const maximum = lastRow.value;
@@ -355,27 +355,27 @@ onBeforeUnmount(() => {
               pathLength="1" vector-effect="non-scaling-stroke" />
           </template>
         </svg>
-        <div v-if="treasure" class="hall-treasure" data-hall-treasure
-          :class="{ 'hall-treasure--ready': room.canClaimHallTreasure, 'hall-treasure--motion': motion }"
+        <div v-for="treasure in treasures" :key="treasure.nodeId" class="hall-treasure" :data-hall-treasure="treasure.nodeId"
+          :class="{ 'hall-treasure--ready': treasure.canClaim, 'hall-treasure--motion': motion }"
           :style="{ left: `${treasure.x}%`, top: `${treasure.y}%`, '--treasure-scale': treasure.scale }">
-          <button v-if="room.canClaimHallTreasure" type="button" :disabled="busy || !!advance"
-            aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.id)">
+          <button v-if="treasure.canClaim" type="button" :disabled="busy || !!advance"
+            aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.nodeId)">
             <svg viewBox="0 0 42 38" aria-hidden="true">
-              <use :href="`#${treasureArt}`" />
+              <use :href="`#${treasure.artId}`" />
             </svg>
           </button>
           <svg v-else viewBox="0 0 42 38" role="img" aria-label="Trésor à ramasser après le combat">
-            <use :href="`#${treasureArt}`" />
+            <use :href="`#${treasure.artId}`" />
           </svg>
           <svg class="treasure-defs" width="0" height="0" aria-hidden="true">
             <defs>
-              <radialGradient :id="treasureLight">
+              <radialGradient :id="treasure.lightId">
                 <stop stop-color="#ffda85" stop-opacity=".85" />
                 <stop offset="1" stop-color="#f8a144" stop-opacity="0" />
               </radialGradient>
-              <g :id="treasureArt">
+              <g :id="treasure.artId">
                 <ellipse cx="21" cy="31" rx="18" ry="5" fill="#17101d" opacity=".7" />
-                <ellipse class="treasure-halo" cx="21" cy="23" rx="21" ry="15" :fill="`url(#${treasureLight})`" />
+                <ellipse class="treasure-halo" cx="21" cy="23" rx="21" ry="15" :fill="`url(#${treasure.lightId})`" />
                 <path d="M12 25 21 13 30 25 21 33Z" style="fill:#d78a45;stroke:#ffe0a2;stroke-width:1;opacity:1" />
                 <path d="M12 25 21 22 30 25 21 33Z" style="fill:#a65a3c;stroke:none;opacity:1" />
                 <path d="M21 13 21 22 30 25Z" style="fill:#fff1ba;stroke:none;opacity:1" />
@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
-          <span v-if="treasure?.id === previewPoint.id">Un trésor brille à côté. Il sera accessible après la victoire.</span>
+          <span v-if="treasures.some(site => site.nodeId === previewPoint?.id)">Un trésor brille à côté. Il sera accessible après la victoire.</span>
           <span v-if="previewPoint.encounter">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
           <span>{{ isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'

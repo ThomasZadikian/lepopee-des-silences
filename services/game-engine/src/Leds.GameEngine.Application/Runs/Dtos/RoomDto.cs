@@ -23,8 +23,7 @@ public sealed record RoomDto(
     bool HallSconcesExtinguished = false,
     bool CanOpenEntranceMerchant = false,
     bool CanUseHallExitRest = false,
-    Guid? HallTreasureNodeId = null,
-    bool CanClaimHallTreasure = false)
+    IReadOnlyCollection<HallTreasureDto>? HallTreasures = null)
 {
     public static RoomDto FromDomain(
         Room room,
@@ -76,3 +75,5 @@ public sealed record GroundItemDto(
         item.Quantity,
         RunItemOriginDto.FromDomain(item.Origin));
 }
+
+public sealed record HallTreasureDto(Guid NodeId, bool CanClaim);

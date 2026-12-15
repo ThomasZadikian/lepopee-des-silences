@@ -82,21 +82,29 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
-  it('shows the optional treasure early but only allows pickup at the cleared combat', async () => {
+  it('shows multiple optional treasures, with only the treasure of the cleared combat claimable', async () => {
     const fight = node('treasure-fight', 'Combat', 1, ['m']);
-    const entrance = { ...room([memory], [memory, fight]), hallTreasureNodeId: fight.id };
+    const later = { ...node('later-fight', 'Combat', 2, [fight.id]), lane: 8 };
+    const locked = [{ nodeId: fight.id, canClaim: false }, { nodeId: later.id, canClaim: false }];
+    const entrance = { ...room([memory], [memory, fight, later]), hallTreasures: locked };
     const view = mount(InfiniteWayRunBoard, { props: { room: entrance, busy: false } });
     const treasure = '[data-hall-treasure]';
-    expect(view.get(treasure).find('button').exists()).toBe(false);
+    expect(view.findAll(treasure)).toHaveLength(2);
+    expect(view.findAll(treasure + ' button')).toHaveLength(0);
     expect(view.findAll('.reachable button')).toHaveLength(1);
-    await view.setProps({ room: { ...entrance, canClaimHallTreasure: true } });
+    expect(view.findAll(treasure).map(marker => marker.attributes('style'))).not.toEqual([
+      view.get(treasure).attributes('style'), view.get(treasure).attributes('style'),
+    ]);
+    await view.setProps({ room: { ...entrance, hallTreasures: [{ ...locked[0]!, canClaim: true }, locked[1]!] } });
+    expect(view.findAll(treasure + ' button')).toHaveLength(1);
     await view.get(treasure + ' button').trigger('click');
     expect(view.emitted('claimTreasure')).toEqual([[fight.id]]);
     expect(view.emitted('enter')).toBeUndefined();
     await view.setProps({ busy: true });
     expect(view.get(treasure + ' button').attributes('disabled')).toBeDefined();
-    await view.setProps({ room: { ...entrance, hallTreasureNodeId: undefined } });
-    expect(view.find(treasure).exists()).toBe(false);
+    await view.setProps({ room: { ...entrance, hallTreasures: [locked[1]!] } });
+    expect(view.findAll(treasure)).toHaveLength(1);
+    expect(view.find(treasure + ' button').exists()).toBe(false);
     view.unmount();
   });
 

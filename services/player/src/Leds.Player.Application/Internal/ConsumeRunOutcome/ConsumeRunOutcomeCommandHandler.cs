@@ -49,6 +49,13 @@ public sealed class ConsumeRunOutcomeCommandHandler
                 credit?.Amount, now, cancellationToken);
         }
 
+        if (request.EventType == "HallTreasurePalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<HallTreasurePalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.NodeId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
+
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
 
         if (payload is null)
@@ -109,6 +116,7 @@ public sealed class ConsumeRunOutcomeCommandHandler
         return new(true, null);
     }
 
+    private sealed record HallTreasurePalaceShardPayload(Guid NodeId, Guid PlayerId, int Amount);
     private sealed record MerchantSalePalaceShardPayload(Guid OfferId, Guid PlayerId, int Amount);
     private sealed record CombatPalaceShardPayload(Guid CombatId, Guid PlayerId, int Amount);
 }

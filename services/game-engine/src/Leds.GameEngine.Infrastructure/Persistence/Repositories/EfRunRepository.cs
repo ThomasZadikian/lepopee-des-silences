@@ -296,6 +296,7 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.EntranceMerchantTraded = incomingRoom.EntranceMerchantTraded;
             existingRoom.HallExitRestUsed = incomingRoom.HallExitRestUsed;
             existingRoom.HallTreasureState = incomingRoom.HallTreasureState;
+            existingRoom.HallTreasureStatesJson = incomingRoom.HallTreasureStatesJson;
 
             UpdateNodes(existingRoom, incomingRoom);
         }

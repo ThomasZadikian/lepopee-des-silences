@@ -58,18 +58,17 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PalaceShardCreditIsAppliedExactlyOnceWithoutChangingRunCounters(bool isMerchant)
+    [InlineData("CombatVictoryPalaceShardsIntegrationEvent", "CombatId", 30)]
+    [InlineData("MerchantSalePalaceShardsIntegrationEvent", "OfferId", 30)]
+    [InlineData("HallTreasurePalaceShardsIntegrationEvent", "NodeId", 15)]
+    public async Task PalaceShardCreditIsAppliedExactlyOnceWithoutChangingRunCounters(string eventType, string idField, int amount)
     {
         var profile = PlayerProfile.Create("Test Player", DateTimeOffset.UtcNow);
         var combatId = Guid.NewGuid();
-        var eventType = isMerchant ? "MerchantSalePalaceShardsIntegrationEvent" : "CombatVictoryPalaceShardsIntegrationEvent";
-        var idField = isMerchant ? "OfferId" : "CombatId";
         var command = new ConsumeRunOutcomeCommand(combatId, eventType, "v1", DateTime.UtcNow,
             System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
             {
-                [idField] = combatId, ["PlayerId"] = profile.Id.Value, ["Amount"] = 30,
+                [idField] = combatId, ["PlayerId"] = profile.Id.Value, ["Amount"] = amount,
             }));
         _profileRepository.Setup(repository => repository.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
@@ -86,7 +85,7 @@ public sealed class ConsumeRunOutcomeCommandHandlerTests
         (await _handler.Handle(command, CancellationToken.None)).Processed.Should().BeTrue();
         (await _handler.Handle(command, CancellationToken.None)).Processed.Should().BeTrue();
 
-        profile.Progression.PalaceShardCount.Should().Be(30);
+        profile.Progression.PalaceShardCount.Should().Be(amount);
         profile.Progression.TotalRunsCompleted.Should().Be(0);
         _profileRepository.Verify(repository => repository.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
     }

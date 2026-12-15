@@ -34,6 +34,8 @@ export function isDeveloperRunMode(mode: RunDto['mode']): boolean {
 
 export type HallEncounterPreview = { nodeId: string; enemyKey: string; displayName: string; rarity: string };
 export type HallEncounterPreviewsResponse = { roomId: string; previews: HallEncounterPreview[] };
+export type HallTreasureDto = { nodeId: string; canClaim: boolean };
+export type HallTreasureClaimResponse = { run: RunDto; palaceShardsAwarded: number };
 
 export type NodeDto = {
   id: string;
@@ -121,8 +123,7 @@ export type RoomDto = {
   hallSconcesExtinguished?: boolean;
   canOpenEntranceMerchant?: boolean;
   canUseHallExitRest?: boolean;
-  hallTreasureNodeId?: string | null;
-  canClaimHallTreasure?: boolean;
+  hallTreasures?: HallTreasureDto[];
 };
 
 export type RunDto = {

@@ -51,6 +51,7 @@ public sealed class EfOutboxWriter : IEfOutboxWriter, IOutboxWriter
             {
                 CombatVictoryPalaceShardsIntegrationEvent award => award.CombatId,
                 MerchantSalePalaceShardsIntegrationEvent sale => sale.OfferId,
+                HallTreasurePalaceShardsIntegrationEvent treasure => treasure.NodeId,
                 _ => Guid.NewGuid(),
             },
             Type = typeName,

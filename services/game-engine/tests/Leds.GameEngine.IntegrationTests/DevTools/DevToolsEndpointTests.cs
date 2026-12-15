@@ -13,6 +13,11 @@ using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.GetRunById;
+using Leds.GameEngine.Application.Runs.HallTreasure;
+using Leds.GameEngine.Application.IntegrationEvents;
+using Leds.GameEngine.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -484,15 +489,18 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
-    public async Task HallTreasureRequiresTheAssociatedVictoryAndPersistsWithoutLootOrMovement()
+    public async Task HallTreasureRequiresAssociatedVictoryAndQueuesExactlyOneCurrencyCredit()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
         var started = await StartRunAsync(client);
         var initial = started.Run.CurrentRoom;
-        var site = initial.Nodes.Single(node => node.Id == initial.HallTreasureNodeId);
+        var sites = initial.HallTreasures!;
+        sites.Count.Should().BeInRange(2, 5);
+        sites.Select(treasure => treasure.NodeId).Should().OnlyHaveUniqueItems();
+        var site = initial.Nodes.First(node => node.Id == sites.First().NodeId);
         site.Type.Should().Be("Combat");
         site.Row.Should().BeInRange(1, 3);
-        initial.CanClaimHallTreasure.Should().BeFalse();
+        sites.Should().OnlyContain(treasure => !treasure.CanClaim);
         var path = $"/api/v2/runs/{started.Run.Id}";
         var treasure = $"{path}/rooms/{initial.Id}/treasure/{site.Id}";
         using var early = await client.PostAsync(treasure, null);
@@ -502,7 +510,7 @@ public sealed class DevToolsEndpointTests
         {
             var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
             var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
-            run.VisibleHallTreasureNodeId!.Value.Value.Should().Be(site.Id);
+            run.VisibleHallTreasureNodeIds().Select(id => id.Value).Should().Equal(sites.Select(treasure => treasure.NodeId));
             var room = run.CurrentRoom;
             var target = new NodeId(site.Id);
             var ancestors = new HashSet<NodeId>();
@@ -536,23 +544,34 @@ public sealed class DevToolsEndpointTests
             foreach (var enemy in combat.Enemies) enemy.ApplyDamage(int.MaxValue);
             combat.CompleteIfAllEnemiesDefeated();
             run.CompleteActiveCombat();
-            run.CanClaimHallTreasure.Should().BeFalse("the player has not yet returned to exploration");
+            run.CanClaimHallTreasure(new NodeId(site.Id)).Should().BeFalse("the player has not yet returned to exploration");
             await repository.UpdateAsync(run, CancellationToken.None);
         }
 
         using var progress = await client.PostAsync($"{path}/progress", null);
         progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
         var ready = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
-        ready.CurrentRoom.CanClaimHallTreasure.Should().BeTrue();
+        ready.CurrentRoom.HallTreasures.Should().ContainSingle(entry => entry.CanClaim)
+            .Which.NodeId.Should().Be(site.Id);
         using var wrongNode = await client.PostAsync($"{path}/rooms/{initial.Id}/treasure/{Guid.NewGuid()}", null);
         wrongNode.StatusCode.Should().Be(HttpStatusCode.Conflict);
         using var claimed = await client.PostAsync(treasure, null);
         claimed.StatusCode.Should().Be(HttpStatusCode.OK, because: await claimed.Content.ReadAsStringAsync());
+        var receipt = await claimed.Content.ReadFromJsonAsync<ClaimHallTreasureResponse>();
+        receipt!.PalaceShardsAwarded.Should().Be(15);
+        receipt.Run.CurrentRoom.HallTreasures.Should().NotContain(entry => entry.NodeId == site.Id);
         using var duplicate = await client.PostAsync(treasure, null);
         duplicate.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var after = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
-        after.CurrentRoom.HallTreasureNodeId.Should().BeNull();
-        after.CurrentRoom.CanClaimHallTreasure.Should().BeFalse();
+        after.CurrentRoom.HallTreasures.Should().BeEquivalentTo(ready.CurrentRoom.HallTreasures!.Where(entry => entry.NodeId != site.Id));
+        using var creditScope = _factory.Services.CreateScope();
+        var db = creditScope.ServiceProvider.GetRequiredService<GameEngineDbContext>();
+        db.Database.HasPendingModelChanges().Should().BeFalse();
+        var credits = await db.OutboxMessages.Where(message => message.Id == site.Id).ToListAsync();
+        var credit = credits.Should().ContainSingle().Which;
+        credit.Type.Should().Be(nameof(HallTreasurePalaceShardsIntegrationEvent));
+        JsonSerializer.Deserialize<HallTreasurePalaceShardsIntegrationEvent>(credit.PayloadJson)
+            .Should().Be(new HallTreasurePalaceShardsIntegrationEvent(site.Id, started.Run.Id, started.Run.PlayerId, 15));
         after.CurrentRoom.Id.Should().Be(ready.CurrentRoom.Id);
         after.CurrentRoom.CurrentNodeDepth.Should().Be(ready.CurrentRoom.CurrentNodeDepth);
         after.CurrentRoom.AvailableNodes.Select(node => node.Id).Should()

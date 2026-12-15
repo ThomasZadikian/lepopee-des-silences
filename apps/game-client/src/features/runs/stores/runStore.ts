@@ -631,18 +631,18 @@ export const useRunStore = defineStore('run', () => {
     return used;
   }
 
-  async function claimHallTreasure(nodeId: string) {
+  async function claimHallTreasure(nodeId: string): Promise<number | null> {
     const run = currentRun.value;
-    if (!run?.currentRoom.canClaimHallTreasure || run.currentRoom.hallTreasureNodeId !== nodeId
-      || gameplayPhase.value !== 'Map' || isLoading.value) return false;
-    let claimed = false;
+    if (!run?.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
+      || gameplayPhase.value !== 'Map' || isLoading.value) return null;
+    let awarded: number | null = null;
     await execute(async () => {
-      const updated = await runApi.claimHallTreasure(run.id, run.currentRoom.id, nodeId);
+      const result = await runApi.claimHallTreasure(run.id, run.currentRoom.id, nodeId);
       if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
-      currentRun.value = updated;
-      claimed = true;
+      currentRun.value = result.run;
+      awarded = result.palaceShardsAwarded;
     });
-    return claimed;
+    return awarded;
   }
 
   async function selectReward(optionId: string) {
