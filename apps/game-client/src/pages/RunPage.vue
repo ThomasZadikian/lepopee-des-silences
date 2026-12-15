@@ -54,15 +54,17 @@ providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
+const treasureScene = ref<'entering' | 'playing' | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
   if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
   if (!enabled && restScene.value === 'playing') void finishRestScene();
+  if (!enabled && treasureScene.value === 'playing') void finishTreasureScene();
   if (!enabled) {
     clearHandoff();
-    stopRestFade();
-    restExitBlack.value = false;
+    stopSceneFade();
+    sceneExitBlack.value = false;
   }
 });
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
@@ -141,28 +143,28 @@ function normalHall(run: RunDto | null | undefined): run is RunDto {
 // returns the resolved node to exploration.
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
 const restScene = ref<RestScene | null>(null);
-const restFadeVisible = ref(false);
-const restExitBlack = ref(false);
-const restFadeMs = 340;
-let endRestFade: (() => void) | undefined;
+const sceneFadeVisible = ref(false);
+const sceneExitBlack = ref(false);
+const sceneFadeMs = 340;
+let endSceneFade: (() => void) | undefined;
 
-function startRestFade() {
+function startSceneFade() {
   if (!motionForPassage()) return;
-  restFadeVisible.value = true;
+  sceneFadeVisible.value = true;
   return new Promise<void>((resolve) => {
     const done = () => {
       clearTimeout(timer);
-      endRestFade = undefined;
+      endSceneFade = undefined;
       resolve();
     };
-    const timer = setTimeout(done, restFadeMs);
-    endRestFade = done;
+    const timer = setTimeout(done, sceneFadeMs);
+    endSceneFade = done;
   });
 }
 
-function stopRestFade() {
-  endRestFade?.();
-  restFadeVisible.value = false;
+function stopSceneFade() {
+  endSceneFade?.();
+  sceneFadeVisible.value = false;
 }
 const exitCampRoomId = ref<string | null>(null);
 const restRetry = ref<HTMLButtonElement>();
@@ -176,36 +178,36 @@ const restOutcomeKey = computed(() => {
 });
 let mounted = true;
 
-async function revealAfterRest() {
+async function revealAfterScene() {
   // Retain full black across the native dialog closing and the map rendering.
   await nextTick();
-  restExitBlack.value = false;
+  sceneExitBlack.value = false;
 }
 
 async function finishRestScene(fromBlack = false) {
   if (exitCampRoomId.value) {
-    restExitBlack.value = fromBlack && motionForPassage();
+    sceneExitBlack.value = fromBlack && motionForPassage();
     exitCampRoomId.value = null;
     restScene.value = null;
-    await revealAfterRest();
+    await revealAfterScene();
     if (mounted && runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
     return;
   }
   const key = restOutcomeKey.value;
   if (!mounted || !key || runStore.isLoading || restScene.value === 'returning') return;
-  restExitBlack.value = fromBlack && motionForPassage();
+  sceneExitBlack.value = fromBlack && motionForPassage();
   restScene.value = 'returning';
   await runStore.continueAfterOutcome();
   if (!mounted || restScene.value !== 'returning') return;
   if (restOutcomeKey.value === key) {
     // The movie has already finished. Retry only the traversal request.
     restScene.value = 'retry';
-    await revealAfterRest();
+    await revealAfterScene();
     restRetry.value?.focus({ preventScroll: true });
     return;
   }
   restScene.value = null;
-  await revealAfterRest();
+  await revealAfterScene();
   if (runStore.gameplayPhase === 'Map') mapSurface.value?.focus({ preventScroll: true });
 }
 
@@ -217,12 +219,12 @@ watch([restOutcomeKey, () => runStore.isLoading], ([key, loading]) => {
 
 async function restAtHallExit() {
   const from = runStore.currentRun;
-  if (!normalHall(from) || !from.currentRoom.canUseHallExitRest || restScene.value || runStore.isLoading) return;
+  if (!normalHall(from) || !from.currentRoom.canUseHallExitRest || restScene.value || treasureScene.value || runStore.isLoading) return;
 
   restScene.value = 'entering';
-  const [used] = await Promise.all([runStore.useHallExitRest(), startRestFade()]);
+  const [used] = await Promise.all([runStore.useHallExitRest(), startSceneFade()]);
   if (!mounted || restScene.value !== 'entering' || runStore.currentRun?.currentRoom.id !== from.currentRoom.id) return;
-  stopRestFade();
+  stopSceneFade();
   if (!used) {
     restScene.value = null;
     return;
@@ -236,9 +238,9 @@ async function restAtHallExit() {
 async function enterHallRest(nodeId: string, from: RunDto) {
   const routeId = route.params.runId;
   restScene.value = 'entering';
-  await Promise.all([runStore.enterNode(nodeId), startRestFade()]);
+  await Promise.all([runStore.enterNode(nodeId), startSceneFade()]);
   if (!mounted || restScene.value !== 'entering' || route.params.runId !== routeId) return;
-  stopRestFade();
+  stopSceneFade();
   if (restOutcomeKey.value !== `${from.id}:${from.currentRoom.id}:${nodeId}`) {
     restScene.value = null;
     return;
@@ -248,7 +250,7 @@ async function enterHallRest(nodeId: string, from: RunDto) {
 }
 
 async function handleNodeEnter(nodeId: string) {
-  if (runStore.isLoading || spiralCovering.value || restScene.value) return;
+  if (runStore.isLoading || spiralCovering.value || restScene.value || treasureScene.value) return;
   const from = runStore.currentRun;
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
@@ -441,7 +443,7 @@ function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
-  if (!from || roomPassage.value || runStore.isConfirmingRoomExit) return;
+  if (!from || roomPassage.value || treasureScene.value || runStore.isConfirmingRoomExit) return;
   const routeId = route.params.runId;
   const animate = motionForPassage();
   closeBook();
@@ -477,7 +479,7 @@ const devToolsRunId = computed(() =>
   devToolsAuthorized.value && runStore.currentRun?.status === 'Active' ? runStore.currentRun.id : null,
 );
 const islandSource = computed(() => islandAvailable.value && devToolsRunId.value && isMapPhase.value
-  && isSafePoint.value && !runStore.isLoading && !roomPassage.value
+  && isSafePoint.value && !runStore.isLoading && !roomPassage.value && !treasureScene.value
   && runStore.currentRun?.mode === 'Normal' && runStore.currentRoom?.catalogRoomKey === HALL_ROOM_KEY
   && runStore.currentRun.party?.members[0] && !runStore.currentRun.party.members[0].isDefeated
   ? devToolsRunId.value : null);
@@ -490,13 +492,35 @@ const merchantOffer = computed(() => {
 
 const treasureReceipt = ref(false);
 let treasureReceiptTimer: ReturnType<typeof setTimeout> | undefined;
-async function claimHallTreasure(nodeId: string) {
-  if (!await runStore.claimHallTreasure(nodeId)) return;
+async function finishTreasureScene(fromBlack = false) {
+  if (!mounted || !treasureScene.value) return;
+  sceneExitBlack.value = fromBlack && motionForPassage();
+  treasureScene.value = null;
+  await revealAfterScene();
+  if (!mounted || runStore.gameplayPhase !== 'Map') return;
   treasureReceipt.value = true;
   clearTimeout(treasureReceiptTimer);
   treasureReceiptTimer = setTimeout(() => { treasureReceipt.value = false; }, 4200);
-  await nextTick();
   mapSurface.value?.focus({ preventScroll: true });
+}
+
+async function claimHallTreasure(nodeId: string) {
+  const run = runStore.currentRun;
+  if (!normalHall(run) || run.currentRoom.hallTreasureNodeId !== nodeId || !run.currentRoom.canClaimHallTreasure
+    || runStore.gameplayPhase !== 'Map' || runStore.isLoading || treasureScene.value || restScene.value || roomPassage.value) return;
+  const routeId = route.params.runId;
+  treasureScene.value = 'entering';
+  const [claimed] = await Promise.all([runStore.claimHallTreasure(nodeId), startSceneFade()]);
+  if (!mounted || routeId !== route.params.runId || treasureScene.value !== 'entering') return;
+  stopSceneFade();
+  if (!claimed || runStore.currentRun?.id !== run.id || runStore.currentRoom?.id !== run.currentRoom.id
+    || runStore.gameplayPhase !== 'Map') {
+    treasureScene.value = null;
+    return;
+  }
+  // The main hero can be K.-O. after a victory; the survivors can still claim the treasure.
+  if (motionForPassage() && !runStore.currentRun.party?.members[0]?.isDefeated) treasureScene.value = 'playing';
+  else await finishTreasureScene();
 }
 
 const merchantReceipt = ref<string | null>(null);
@@ -526,7 +550,7 @@ watch(
   (phase, previous) => {
     if (!previous || phase === previous) return;
     if (phase !== 'Map') closeBook();
-    if (handoff.value || restFadeVisible.value || restExitBlack.value) { phaseVeilVisible.value = false; return; }
+    if (handoff.value || sceneFadeVisible.value || sceneExitBlack.value) { phaseVeilVisible.value = false; return; }
     phaseVeilKey.value += 1;
     phaseVeilVisible.value = true;
     if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
@@ -540,7 +564,7 @@ watch(
 onBeforeUnmount(() => {
   clearTimeout(treasureReceiptTimer);
   mounted = false;
-  stopRestFade();
+  stopSceneFade();
   clearHandoff();
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
   if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
@@ -635,8 +659,11 @@ watch(() => route.params.runId, async () => {
   roomPassage.value = null;
   restScene.value = null;
   exitCampRoomId.value = null;
-  restExitBlack.value = false;
-  stopRestFade();
+  treasureScene.value = null;
+  treasureReceipt.value = false;
+  clearTimeout(treasureReceiptTimer);
+  sceneExitBlack.value = false;
+  stopSceneFade();
   clearHandoff();
   await loadRunFromRoute();
 });
@@ -660,7 +687,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!restScene || spiralCovering) || undefined"
+        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!restScene || !!treasureScene || spiralCovering) || undefined"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -676,7 +703,7 @@ watch(() => route.params.runId, async () => {
               @rest-at-exit="restAtHallExit"
               @claim-treasure="claimHallTreasure"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
@@ -825,13 +852,15 @@ watch(() => route.params.runId, async () => {
 
         <Teleport to="body">
           <Transition name="rest-fade">
-            <div v-if="restFadeVisible" class="rest-fade" data-rest-fade aria-hidden="true"
-              :style="{ '--rest-fade-ms': `${restFadeMs - 40}ms` }" />
+            <div v-if="sceneFadeVisible" class="rest-fade" data-rest-fade aria-hidden="true"
+              :style="{ '--rest-fade-ms': `${sceneFadeMs - 40}ms` }" />
           </Transition>
           <Transition name="rest-exit">
-            <div v-if="restExitBlack" class="rest-exit-black" data-rest-exit-fade aria-hidden="true" />
+            <div v-if="sceneExitBlack" class="rest-exit-black" data-rest-exit-fade aria-hidden="true" />
           </Transition>
-          <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
+          <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
+            :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
+          <RoomPassage v-else-if="treasureScene === 'playing'" key="treasure" variant="treasure" @finish="finishTreasureScene" />
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->

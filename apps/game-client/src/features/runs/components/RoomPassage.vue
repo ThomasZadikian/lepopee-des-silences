@@ -7,11 +7,17 @@ import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
 
-const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest'; roomNumber?: number }>(), { variant: 'passage' });
+const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' | 'treasure'; roomNumber?: number }>(), { variant: 'passage' });
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
+  treasure: {
+    url: `${import.meta.env.BASE_URL}cinematics/hall-treasure-pickup.mp4`,
+    label: 'Ramassage du trésor',
+    skip: 'Passer la scène',
+    cues: [] as CinematicDialogueCue[],
+  },
 };
 // The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
 const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
@@ -22,7 +28,8 @@ const clip = computed(() => restShot.value
       skip: 'Passer la scène',
       cues: hallRestDialogue[restShot.value.id],
     }
-  : videos[props.variant === 'opening' ? 'opening' : 'passage']);
+  : videos[props.variant === 'rest' ? 'passage' : props.variant]);
+const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure');
 
 const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber
   ? `${clip.value.label} · Salle ${props.roomNumber}` : clip.value.label);
@@ -147,7 +154,7 @@ function advanceDialogue() {
 function ended() {
   // A final cue can be crossed without a last timeupdate on some media implementations.
   if (activeCue.value || clip.value.cues[nextCueIndex]) fallbackDialogue();
-  else finish(props.variant === 'rest' && !mediaUnavailable.value);
+  else finish(finishesBlack.value && !mediaUnavailable.value);
 }
 
 onMounted(() => {
@@ -170,9 +177,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish()">
+  <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id"
+    :data-treasure-scene="variant === 'treasure' || undefined" @cancel.prevent="finish()">
     <video ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
-      :class="{ 'rest-video': variant === 'rest', 'rest-video--ready': firstFrame }"
+      :muted="variant === 'treasure'"
+      :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
     <div v-if="line" class="room-passage__dialogue">
       <PalaceDialogue :line="line" :previous="previous" @advance="advanceDialogue" />

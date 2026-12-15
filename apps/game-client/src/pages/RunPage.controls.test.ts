@@ -77,7 +77,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="exit-camp" @click="$emit(\'rest-at-exit\')">Halte du seuil</button><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="claim-treasure" @click="$emit(\'claim-treasure\', \'site\')">Ramasser</button><button data-test="exit-camp" @click="$emit(\'rest-at-exit\')">Halte du seuil</button><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -225,6 +225,67 @@ describe('RunPage session and test controls', () => {
       expect(rest).toHaveBeenCalledTimes(1);
     } finally { view.unmount(); vi.useRealTimers(); play.mockRestore(); pause.mockRestore(); }
   });
+
+  it.each(['ended', 'cancel', 'error', 'disabled', 'refused', 'ko'] as const)(
+    'presents a confirmed treasure pickup and returns to the same map (%s)', async (mode) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+      const view = mountRun('Normal', { party: [{ ...mina, id: 'hero-porteur', displayName: 'Le Porteur', isDefeated: mode === 'ko' }] });
+      const store = useRunStore();
+      const initial = { ...store.currentRun!, currentRoom: {
+        ...currentRoom, hallTreasureNodeId: 'site', canClaimHallTreasure: true,
+      } };
+      store.currentRun = initial;
+      let complete!: () => void;
+      const claim = vi.spyOn(runApi, 'claimHallTreasure').mockImplementation(async () => {
+        await new Promise<void>(resolve => { complete = resolve; });
+        if (mode === 'refused') throw new Error('Ce trésor n’est plus disponible.');
+        return { ...initial, currentRoom: { ...initial.currentRoom, hallTreasureNodeId: null, canClaimHallTreasure: false } };
+      });
+      const advance = vi.spyOn(runApi, 'progressRun');
+      const enter = vi.spyOn(runApi, 'enterNode');
+      const clip = '[data-treasure-scene]';
+      try {
+        if (mode === 'disabled') await view.get('[data-test="disable-motion"]').trigger('click');
+        await view.get('[data-test="claim-treasure"]').trigger('click');
+        await view.get('[data-test="claim-treasure"]').trigger('click');
+        expect(claim).toHaveBeenCalledExactlyOnceWith(initial.id, initial.currentRoom.id, 'site');
+        expect(view.find('[data-rest-fade]').exists()).toBe(mode !== 'disabled');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(view.find(clip).exists()).toBe(false); // The film waits for the server.
+        complete();
+        await flushPromises();
+
+        if (mode === 'disabled' || mode === 'refused' || mode === 'ko') expect(play).not.toHaveBeenCalled();
+        else {
+          const video = view.get(`${clip} video`);
+          expect(video.attributes('src')).toContain('hall-treasure-pickup.mp4');
+          expect(view.find('[data-rest-fade]').exists()).toBe(false);
+          expect(view.find('.ground-pickup-notice').exists()).toBe(false);
+          await video.trigger('playing');
+          if (mode === 'cancel') await view.get(clip).trigger('cancel');
+          else await video.trigger(mode);
+        }
+
+        await flushPromises();
+        expect(view.find(clip).exists()).toBe(false);
+        expect(view.get('.phase-map').attributes('inert')).toBeUndefined();
+        if (mode === 'refused') {
+          expect(view.get('.map-action-error').text()).toContain('Ce trésor n’est plus disponible.');
+          expect(store.currentRoom?.canClaimHallTreasure).toBe(true);
+        } else {
+          expect(view.get('.ground-pickup-notice').text()).toContain('PLACEHOLDER');
+          expect(store.currentRoom?.canClaimHallTreasure).toBe(false);
+        }
+        expect(store.currentRoom?.id).toBe(initial.currentRoom.id);
+        expect(advance).not.toHaveBeenCalled();
+        expect(enter).not.toHaveBeenCalled();
+      } finally {
+        view.unmount(); vi.useRealTimers(); play.mockRestore(); pause.mockRestore(); claim.mockRestore();
+      }
+    },
+  );
 
   it('reveals the map again instead of opening a film if the exit camp is refused', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
