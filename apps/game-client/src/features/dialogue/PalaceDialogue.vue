@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { revealDialogueText, useDialogueMotion } from './dialogueReveal';
 import DialogueHistoryButton from './DialogueHistoryButton.vue';
 import { palaceDialoguePortraits, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
 
@@ -8,19 +9,57 @@ const props = withDefaults(defineProps<{
   previous?: PalaceDialogueLine | null;
   compact?: boolean;
   hideHistory?: boolean;
+  /** False when the host already manages the reveal and its choices. */
+  reveal?: boolean;
+  motion?: boolean;
   advanceable?: boolean;
   advanceLabel?: string;
   disabled?: boolean;
-  announcing?: boolean;
+  /** Complete text for a host that manages its own reveal. */
+  spokenText?: string;
   /** A host such as the Comptoir can already present this speaker in its own left pane. */
   portraitPresented?: boolean;
-}>(), { advanceable: true, advanceLabel: 'Continuer', disabled: false, announcing: true });
+}>(), { advanceable: true, advanceLabel: 'Continuer', disabled: false, reveal: true, motion: undefined });
 
 const emit = defineEmits<{ advance: [] }>();
 const failedSources = ref<string[]>([]);
 const portrait = computed(() => props.portraitPresented ? undefined
   : palaceDialoguePortraits(props.line).find(source => !failedSources.value.includes(source)));
 const previousLine = computed(() => props.previous?.text.trim() ? props.previous : null);
+
+const motionAllowed = useDialogueMotion(() => props.motion);
+const reveal = computed(() => props.reveal && motionAllowed.value);
+const spoken = computed(() => props.spokenText ?? (reveal.value ? props.line.text : undefined));
+const typing = ref(false);
+const text = ref('');
+let cancel: (() => void) | undefined;
+
+function finishReveal() {
+  cancel?.();
+  cancel = undefined;
+  text.value = props.line.text;
+  typing.value = false;
+}
+
+watch([() => props.line, reveal], ([line, enabled], previous, onCleanup) => {
+  if (!enabled || previous?.[0] === line || !line.text.trim()) {
+    finishReveal();
+    return;
+  }
+  text.value = '';
+  typing.value = true;
+  cancel = revealDialogueText(line.text, !!props.compact, (shown, done) => {
+    text.value = shown;
+    if (done) finishReveal();
+  });
+  onCleanup(() => cancel?.());
+}, { immediate: true });
+
+function advance() {
+  if (props.disabled) return;
+  if (typing.value) finishReveal();
+  else emit('advance');
+}
 
 function markPortraitFailed(event: Event) {
   const source = (event.currentTarget as HTMLImageElement | null)?.getAttribute('src');
@@ -39,17 +78,20 @@ function markPortraitFailed(event: Event) {
       decoding="async" draggable="false" alt="" @error="markPortraitFailed" />
 
     <section class="palace-echo__active" data-dialogue-active>
-      <div :aria-live="announcing ? 'polite' : 'off'" aria-atomic="true">
+      <div aria-live="polite" aria-atomic="true">
         <p class="palace-echo__speaker">
           {{ palaceSpeakerName(line) }}
           <span v-if="line.kind === 'thought'" class="palace-echo__kind">Pensée intérieure</span>
         </p>
-        <p class="palace-echo__text" :class="{ 'palace-echo__text--thought': line.kind === 'thought' }">{{ line.text }}</p>
+        <p v-if="spoken !== undefined" class="palace-echo__spoken" data-dialogue-spoken>{{ spoken }}</p>
+        <p class="palace-echo__text" :class="{ 'palace-echo__text--thought': line.kind === 'thought' }"
+          :aria-hidden="spoken !== undefined ? 'true' : undefined"><span data-dialogue-text>{{ text }}</span><span
+            v-if="spoken && spoken.length > text.length" class="palace-echo__unrevealed">{{ spoken.slice(text.length) }}</span></p>
       </div>
       <div class="palace-echo__actions">
         <DialogueHistoryButton v-if="!hideHistory" />
         <button v-if="advanceable" type="button" class="palace-echo__advance" data-dialogue-advance
-          :disabled="disabled" @click.stop="emit('advance')">{{ advanceLabel }}</button>
+          :disabled="disabled" @click.stop="advance">{{ typing ? 'Afficher la réplique' : advanceLabel }}</button>
       </div>
     </section>
   </div>
@@ -141,6 +183,11 @@ function markPortraitFailed(event: Event) {
   font: 400 clamp(1.02rem, 1.6vw, 1.38rem)/1.35 var(--font-display, Georgia, serif);
 }
 .palace-echo__text--thought { font-style: italic; }
+.palace-echo__unrevealed { visibility: hidden; }
+.palace-echo__spoken {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 .palace-echo__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-block-start: .55rem; }
 .palace-echo__actions:empty { display: none; }
 .palace-echo__advance {

@@ -754,7 +754,7 @@ watch(() => route.params.runId, async () => {
           <NpcDialoguePanel
             :dialogue="runStore.npcDialogue"
             :echoes="runStore.npcDialogueEchoes"
-            :ended="runStore.npcDialogueEnded"
+            :ended="runStore.npcDialogueEnded" :motion="graphMotion"
             :is-loading="runStore.isLoading"
             @select-choice="runStore.selectNpcDialogueChoice"
             @continue="runStore.continueAfterNpcDialogue"
@@ -763,7 +763,7 @@ watch(() => route.params.runId, async () => {
 
         <Teleport to="body">
           <NodeOverlay v-if="merchantOffer" size="merchant" :motion="graphMotion">
-            <MerchantPanel :offer="merchantOffer" :busy="runStore.isLoading" :error="runStore.error"
+            <MerchantPanel :offer="merchantOffer" :motion="graphMotion" :busy="runStore.isLoading" :error="runStore.error"
               :balance="playerStore.profile?.progression.palaceShardCount ?? null"
               :room-name="runStore.currentRoom?.catalogName ?? undefined"
               @select="selectMerchantChoice" />

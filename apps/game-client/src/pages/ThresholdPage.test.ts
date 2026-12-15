@@ -54,7 +54,14 @@ async function finishPalaceOpening(mode: 'movie' | 'error') {
     expect(active?.textContent).toContain(speaker);
     expect(active?.textContent).toContain('PLACEHOLDER');
     expect(router.push).not.toHaveBeenCalled();
-    active!.querySelector<HTMLButtonElement>('[data-dialogue-advance]')!.click();
+    const advance = active!.querySelector<HTMLButtonElement>('[data-dialogue-advance]')!;
+    if (advance.textContent?.trim() === 'Afficher la réplique') {
+      advance.click();
+      await flushPromises();
+      expect(document.body.querySelector('[data-dialogue-active]')).toBe(active);
+      expect(active!.querySelector('[data-dialogue-text]')?.textContent).toBe('PLACEHOLDER');
+    }
+    advance.click();
     await flushPromises();
   }
   expect(document.body.querySelector('[data-dialogue-active]')).toBeNull();

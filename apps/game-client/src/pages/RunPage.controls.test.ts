@@ -266,8 +266,12 @@ describe('RunPage session and test controls', () => {
             expect(dialogue.find('[data-dialogue-previous]').exists()).toBe(false);
             expect(progress).not.toHaveBeenCalled();
             await dialogue.get('[data-dialogue-advance]').trigger('click');
+            expect(dialogue.get('[data-dialogue-text]').text()).toBe('PLACEHOLDER');
+            expect(dialogue.find('[data-dialogue-previous]').exists()).toBe(false);
+            await dialogue.get('[data-dialogue-advance]').trigger('click');
             expect(dialogue.get('[data-dialogue-previous]').text()).toContain('Mané');
             expect(progress).not.toHaveBeenCalled();
+            await dialogue.get('[data-dialogue-advance]').trigger('click');
             await dialogue.get('[data-dialogue-advance]').trigger('click');
             if (mode !== 'error') {
               expect(progress).not.toHaveBeenCalled();
@@ -345,8 +349,7 @@ describe('RunPage session and test controls', () => {
         expect(passage.get('[data-dialogue-active]').text()).toContain('PLACEHOLDER');
         expect(view.find('.law-arrival').exists()).toBe(false);
         if (event === 'ended') {
-          await passage.get('[data-dialogue-advance]').trigger('click');
-          await passage.get('[data-dialogue-advance]').trigger('click');
+          for (let click = 0; click < 4; click++) await passage.get('[data-dialogue-advance]').trigger('click');
           expect(view.find('.law-arrival').exists()).toBe(false);
           await movie.trigger('ended');
         } else await passage.trigger('cancel');

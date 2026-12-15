@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { revealDialogueText, useDialogueMotion } from '../../dialogue/dialogueReveal';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   dialogue: NpcDialogueViewDto | null;
   echoes: NarrativeFragmentDto[];
   ended: boolean;
   isLoading: boolean;
-}>();
+  motion?: boolean;
+}>(), { motion: undefined });
 
 const emit = defineEmits<{
   selectChoice: [choiceId: string];
@@ -37,13 +39,14 @@ const typingText = ref('');
 const lineIndex = ref(0);
 const typing = ref(false);
 const showChoices = ref(false);
-let timer: ReturnType<typeof setInterval> | undefined;
+const motionAllowed = useDialogueMotion(() => props.motion);
+let cancelReveal: (() => void) | undefined;
 
 const visibleLine = computed(() => activeLine.value && (typing.value
   ? { ...activeLine.value, text: typingText.value }
   : activeLine.value));
 
-function clearTimer() { if (timer !== undefined) { clearInterval(timer); timer = undefined; } }
+function clearTimer() { cancelReveal?.(); cancelReveal = undefined; }
 
 function finishLine() {
   clearTimer();
@@ -66,12 +69,14 @@ function typeLine(text: string) {
   });
   typing.value = true;
   typingText.value = '';
-  const characters = [...text];
-  let index = 0;
-  timer = setInterval(() => {
-    typingText.value += characters[index++];
-    if (index >= characters.length) finishLine();
-  }, 26);
+  if (!motionAllowed.value) {
+    finishLine();
+    return;
+  }
+  cancelReveal = revealDialogueText(text, false, (shown, done) => {
+    typingText.value = shown;
+    if (done) finishLine();
+  });
 }
 
 function advance() {
@@ -116,6 +121,7 @@ watch(() => props.dialogue, (dialogue) => {
   if (lines.value.length) typeLine(lines.value[0]);
   else if (dialogue && !props.ended) showChoices.value = true;
 }, { immediate: true });
+watch(motionAllowed, allowed => { if (!allowed && typing.value) finishLine(); });
 watch(() => props.ended, (ended) => { if (ended) showChoices.value = false; });
 
 function onKey(e: KeyboardEvent) {
@@ -135,10 +141,10 @@ onBeforeUnmount(() => { clearTimer(); window.removeEventListener('keydown', onKe
            @click="canAdvance && advance()" @keydown.enter.self.prevent.stop="canAdvance && advance()"
            @keydown.space.self.prevent.stop="canAdvance && advance()">
         <PalaceDialogue
-          :line="visibleLine"
+          :line="visibleLine" :reveal="false"
           :previous="previousLine"
           :advanceable="canAdvance"
-          :announcing="!typing"
+          :spoken-text="activeLine?.text"
           :advance-label="typing ? 'Afficher la réplique' : 'Continuer'"
           :disabled="isLoading"
           @advance="advance"

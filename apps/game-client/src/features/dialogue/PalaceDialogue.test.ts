@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import PalaceDialogue from './PalaceDialogue.vue';
 import type { PalaceDialogueLine } from './palaceDialogue';
 
@@ -45,10 +45,57 @@ describe('L’Écho', () => {
   });
 
   it('lets narrative dialogue continue but has no focusable control for a combat bark', async () => {
-    const view = mount(PalaceDialogue, { props: { line: first } });
+    const view = mount(PalaceDialogue, { props: { line: first, motion: false } });
     await view.get('[data-dialogue-advance]').trigger('click');
     expect(view.emitted('advance')).toHaveLength(1);
     await view.setProps({ advanceable: false, compact: true });
     expect(view.find('button').exists()).toBe(false);
   });
+  it('reveals letters in order, and the first click completes the text without advancing', async () => {
+    vi.useFakeTimers();
+    const view = mount(PalaceDialogue, { props: { line: { ...first, text: 'E\u0301cho' }, motion: true } });
+    try {
+      const shown = () => view.get('[data-dialogue-text]').text();
+      expect(shown()).toBe('');
+      expect(view.get('[data-dialogue-spoken]').text()).toBe('E\u0301cho');
+      await vi.advanceTimersByTimeAsync(30);
+      expect(shown()).toBe('E\u0301');
+      expect(view.get('[data-dialogue-advance]').text()).toBe('Afficher la réplique');
+      await view.get('[data-dialogue-advance]').trigger('click');
+      expect(shown()).toBe('E\u0301cho');
+      expect(view.emitted('advance')).toBeUndefined();
+      await view.get('[data-dialogue-advance]').trigger('click');
+      expect(view.emitted('advance')).toHaveLength(1);
+    } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it('restarts identical consecutive lines and finishes compact non-interactive barks promptly', async () => {
+    vi.useFakeTimers();
+    const view = mount(PalaceDialogue, { props: { line: first, motion: true, compact: true, advanceable: false } });
+    try {
+      const shown = () => view.get('[data-dialogue-text]').text();
+      await vi.advanceTimersByTimeAsync(750);
+      expect(shown()).toBe(first.text);
+      expect(view.find('button').exists()).toBe(false);
+      await view.setProps({ line: { ...first }, previous: first });
+      expect(shown()).toBe('');
+      expect(view.get('[data-dialogue-previous]').text()).toContain(first.text);
+      await view.setProps({ motion: false });
+      expect(shown()).toBe(first.text);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
+  it('displays the full line immediately when the browser requests reduced motion', async () => {
+    const media = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('matchMedia', () => media);
+    const view = mount(PalaceDialogue, { props: { line: first, motion: true } });
+    try {
+      expect(view.get('[data-dialogue-text]').text()).toBe(first.text);
+      expect(view.get('[data-dialogue-advance]').text()).toBe('Continuer');
+      await view.get('[data-dialogue-advance]').trigger('click');
+      expect(view.emitted('advance')).toHaveLength(1);
+    } finally { view.unmount(); vi.unstubAllGlobals(); }
+  });
+
 });

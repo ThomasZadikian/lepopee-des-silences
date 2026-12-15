@@ -1197,7 +1197,7 @@ onBeforeUnmount(() => {
 
     <div v-if="visibleBattleDialogue" class="combat-dialogue">
       <PalaceDialogue :line="visibleBattleDialogue.line" :previous="visibleBattleDialogue.previous"
-        compact hide-history :advanceable="false" />
+        compact hide-history :advanceable="false" :motion="motionEnabled" />
     </div>
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />

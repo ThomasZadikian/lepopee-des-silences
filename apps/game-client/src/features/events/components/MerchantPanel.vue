@@ -7,13 +7,14 @@ import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   offer: RewardOfferDto;
   balance: number | null;
   busy: boolean;
   error?: string | null;
   roomName?: string;
-}>();
+  motion?: boolean;
+}>(), { motion: undefined });
 const emit = defineEmits<{ select: [choiceId: string] }>();
 
 const panel = ref<HTMLElement | null>(null);
@@ -109,7 +110,7 @@ onMounted(() => {
 
         <div v-if="view === 'Discuter'" class="merchant__talk">
           <PalaceDialogue class="merchant__echo" :line="merchantLine" :previous="knowsHall ? previousMerchantLine : null"
-            compact portrait-presented :advanceable="false" />
+            compact portrait-presented :advanceable="false" :motion="motion" />
           <button type="button" :disabled="busy" @click="show('Acheter')">
             Montre-moi ce que tu as. <span>Acheter →</span>
           </button>

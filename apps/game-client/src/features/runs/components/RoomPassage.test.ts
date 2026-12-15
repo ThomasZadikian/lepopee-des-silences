@@ -208,8 +208,13 @@ describe('RoomPassage', () => {
       expect(overlay.get('img').attributes('src')).toContain('porteur');
       expect(overlay.find('[data-dialogue-previous]').exists()).toBe(false);
       await overlay.get('[data-dialogue-advance]').trigger('click');
+      expect(overlay.find('[data-dialogue-previous]').exists()).toBe(false);
+      expect(overlay.get('[data-dialogue-text]').text()).toBe('PLACEHOLDER');
+      await overlay.get('[data-dialogue-advance]').trigger('click');
       expect(overlay.get('[data-dialogue-previous]').text()).toContain('Le Porteur');
       expect(overlay.get('[data-dialogue-active]').text()).toContain('Mina');
+      await overlay.get('[data-dialogue-advance]').trigger('click');
+      expect(view.find('.room-passage__dialogue').exists()).toBe(true);
       await overlay.get('[data-dialogue-advance]').trigger('click');
       expect(view.find('.room-passage__dialogue').exists()).toBe(false);
     } finally { view.unmount(); }

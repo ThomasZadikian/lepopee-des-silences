@@ -219,7 +219,7 @@ describe('NpcDialoguePanel', () => {
     await wrapper.get('.npc-history').trigger('click');
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
     await wrapper.vm.$nextTick();
-    expect(wrapper.text()).not.toContain('Bienvenue dans le Palais.');
+    expect(wrapper.get('[data-dialogue-text]').text()).not.toContain('Bienvenue dans le Palais.');
   });
 
   it('handles space key for advancing', async () => {
