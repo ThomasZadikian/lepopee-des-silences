@@ -34,6 +34,7 @@ const skip = ref<HTMLButtonElement>();
 const activeCue = ref<CinematicDialogueCue>();
 const lineIndex = ref(0);
 const mediaUnavailable = ref(false);
+const firstFrame = ref(false);
 const line = computed(() => activeCue.value?.lines[lineIndex.value]);
 const previous = computed(() => activeCue.value?.lines[lineIndex.value - 1]);
 watch(activeCue, (cue) => {
@@ -110,6 +111,7 @@ async function playVideo() {
 function playing() {
   // A queued playing/timeupdate event must not restart the watchdog while the player reads.
   if (finished || mediaUnavailable.value || activeCue.value) return;
+  firstFrame.value = true;
   watchProgress(VIDEO_STALL_MS);
 }
 
@@ -170,6 +172,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id" @cancel.prevent="finish">
     <video ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
+      :class="{ 'rest-video': variant === 'rest', 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
     <div v-if="line" class="room-passage__dialogue">
       <PalaceDialogue :line="line" :previous="previous" @advance="advanceDialogue" />
@@ -186,6 +189,9 @@ onBeforeUnmount(() => {
 .room-passage::backdrop { background: #000; }
 .room-passage video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .room-passage video[hidden] { display: none; }
+.room-passage .rest-video { opacity: 0; transition: opacity 380ms ease-out; }
+.room-passage .rest-video--ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .room-passage .rest-video { opacity: 1; transition: none; } }
 .room-passage__dialogue {
   position: absolute; z-index: 1;
   inset-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));

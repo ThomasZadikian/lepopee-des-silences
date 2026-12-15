@@ -10,6 +10,7 @@ import { getAccessToken } from '../features/account/authSession';
 import { playerApi } from '../shared/api/playerApi';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { runApi } from '../features/runs/api/runApi';
+import { hallRestDialogue } from '../features/runs/components/cinematicDialogue';
 import type { RunDto, RunPartyMemberDto, RunTalentTreeDto } from '../features/runs/types/runTypes';
 
 vi.mock('../features/account/authSession', async (importOriginal) => ({
@@ -198,11 +199,20 @@ describe('RunPage session and test controls', () => {
     const advance = vi.spyOn(runApi, 'progressRun');
     const enter = vi.spyOn(runApi, 'enterNode');
     try {
-      if (!motion) await view.get('[data-test="disable-motion"]').trigger('click');
+      if (motion) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      else await view.get('[data-test="disable-motion"]').trigger('click');
       await view.get('[data-test="exit-camp"]').trigger('click');
       await flushPromises();
 
-      if (motion) await view.get('[aria-label="Halte au feu du Hall"]').trigger('cancel');
+      expect(view.find('[data-rest-fade]').exists()).toBe(motion);
+      expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
+      if (motion) {
+        await vi.advanceTimersByTimeAsync(339);
+        expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(view.find('[data-rest-fade]').exists()).toBe(false);
+        await view.get('[aria-label="Halte au feu du Hall"]').trigger('cancel');
+      }
       await flushPromises();
       expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
       expect(view.find('[data-test="room-exit"]').exists()).toBe(true);
@@ -213,7 +223,26 @@ describe('RunPage session and test controls', () => {
       expect(enter).not.toHaveBeenCalled();
       await view.get('[data-test="exit-camp"]').trigger('click');
       expect(rest).toHaveBeenCalledTimes(1);
-    } finally { view.unmount(); play.mockRestore(); pause.mockRestore(); }
+    } finally { view.unmount(); vi.useRealTimers(); play.mockRestore(); pause.mockRestore(); }
+  });
+
+  it('reveals the map again instead of opening a film if the exit camp is refused', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    store.currentRun = { ...store.currentRun!, currentRoom: { ...currentRoom, canUseHallExitRest: true } };
+    const rest = vi.spyOn(runApi, 'useHallExitRest').mockRejectedValue(new Error('Le feu n’est plus disponible.'));
+    try {
+      await view.get('[data-test="exit-camp"]').trigger('click');
+      await flushPromises();
+      expect(view.find('[data-rest-fade]').exists()).toBe(true);
+      await vi.advanceTimersByTimeAsync(340);
+      expect(view.find('[data-rest-fade]').exists()).toBe(false);
+      expect(view.find('.room-passage').exists()).toBe(false);
+      expect(view.get('.map-action-error').text()).toContain('Le feu n’est plus disponible.');
+      expect(view.get('.phase-map').attributes('inert')).toBeUndefined();
+      expect(rest).toHaveBeenCalledTimes(1);
+    } finally { view.unmount(); vi.useRealTimers(); rest.mockRestore(); }
   });
 
   it.each(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const)(
@@ -242,24 +271,32 @@ describe('RunPage session and test controls', () => {
       if (mode === 'progress-fails') progress.mockRejectedValueOnce(new Error('Traversée indisponible'));
       const get = vi.spyOn(runApi, 'getRun').mockResolvedValue({ run: resolved } as Awaited<ReturnType<typeof runApi.getRun>>);
       try {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         if (mode === 'disabled') await view.get('[data-test="disable-motion"]').trigger('click');
         if (mode === 'resume') await store.loadRun(initial.id);
         else await view.get('[data-test="rest-node"]').trigger('click');
         await flushPromises();
 
         if (mode !== 'disabled' && mode !== 'resume') {
+          expect(view.find('[data-rest-fade]').exists()).toBe(true);
+          expect(view.find('[aria-label="Halte au feu du Hall"]').exists()).toBe(false);
+          await vi.advanceTimersByTimeAsync(340);
           const dialogue = view.get('[aria-label="Halte au feu du Hall"]');
           expect(dialogue.get('video').attributes('src')).toContain('cinematics/hall-rest/solo-mane.mp4');
           expect(dialogue.attributes('data-rest-scene')).toBe('solo-mane');
           expect(progress).not.toHaveBeenCalled();
           const movie = dialogue.get('video');
+          expect(movie.classes()).toContain('rest-video');
+          expect(movie.classes()).not.toContain('rest-video--ready');
+          await movie.trigger('playing');
+          expect(movie.classes()).toContain('rest-video--ready');
           if (mode === 'cancel') await dialogue.trigger('cancel');
           else {
             if (mode === 'error') {
               await movie.trigger('error');
               expect(movie.attributes('hidden')).toBeDefined();
             } else {
-              movie.element.currentTime = 1.8;
+              movie.element.currentTime = hallRestDialogue['solo-mane'][0]!.atSeconds + 0.1;
               await movie.trigger('timeupdate');
             }
             expect(dialogue.get('[data-dialogue-active]').text()).toContain('PLACEHOLDER');
@@ -297,6 +334,7 @@ describe('RunPage session and test controls', () => {
         expect(view.find('.room-passage').exists()).toBe(false);
       } finally {
         view.unmount();
+        vi.useRealTimers();
         [random, play, pause, enter, resolve, progress, get].forEach(mock => mock.mockRestore());
       }
     },

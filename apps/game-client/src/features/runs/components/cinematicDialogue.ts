@@ -1,5 +1,5 @@
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
-import type { HallRestSceneId } from './hallRestScenes';
+import { HALL_REST_TIMING, type HallRestSceneId } from './hallRestScenes';
 
 export interface CinematicDialogueCue {
   /** The earliest playback position at which the whole exchange pauses the film. */
@@ -16,9 +16,9 @@ function placeholder(
   return { speakerId, text: 'PLACEHOLDER', expression, kind };
 }
 
-function thoughts(atSeconds: number, speaker: Hero): CinematicDialogueCue {
+function thoughts(speaker: Hero): CinematicDialogueCue {
   return {
-    atSeconds,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder(speaker, 'pensive', 'thought'), placeholder(speaker, 'reassuring', 'thought')],
   };
 }
@@ -36,27 +36,27 @@ export const palaceOpeningDialogue: readonly CinematicDialogueCue[] = [{
 
 export const hallRestDialogue: Record<HallRestSceneId, readonly CinematicDialogueCue[]> = {
   groupe: [{
-    atSeconds: 2.4,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder('porteur', 'neutral'), placeholder('mina', 'reassuring'), placeholder('thomas', 'pensive'), placeholder('mane', 'reassuring')],
   }],
   'duo-porteur-mina': [{
-    atSeconds: 1.45,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder('porteur', 'pensive'), placeholder('mina', 'reassuring')],
   }],
   'duo-thomas-mane': [{
-    atSeconds: 1.6,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder('thomas', 'pensive'), placeholder('mane', 'reassuring')],
   }],
   'duo-porteur-mane': [{
-    atSeconds: 1.8,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder('porteur', 'neutral'), placeholder('mane', 'reassuring')],
   }],
   'duo-mina-mane': [{
-    atSeconds: 1.55,
+    atSeconds: HALL_REST_TIMING.dialogueAtSeconds,
     lines: [placeholder('mina', 'pensive'), placeholder('mane', 'reassuring')],
   }],
-  'solo-porteur': [thoughts(1.75, 'porteur')],
-  'solo-mina': [thoughts(1.6, 'mina')],
-  'solo-thomas': [thoughts(1.8, 'thomas')],
-  'solo-mane': [thoughts(1.7, 'mane')],
+  'solo-porteur': [thoughts('porteur')],
+  'solo-mina': [thoughts('mina')],
+  'solo-thomas': [thoughts('thomas')],
+  'solo-mane': [thoughts('mane')],
 };

@@ -59,7 +59,10 @@ const motionForPassage = () => graphMotion.value
 watch(graphMotion, (enabled) => {
   if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
   if (!enabled && restScene.value === 'playing') void finishRestScene();
-  if (!enabled) clearHandoff();
+  if (!enabled) {
+    clearHandoff();
+    stopRestFade();
+  }
 });
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
@@ -137,6 +140,28 @@ function normalHall(run: RunDto | null | undefined): run is RunDto {
 // returns the resolved node to exploration.
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
 const restScene = ref<RestScene | null>(null);
+const restFadeVisible = ref(false);
+const restFadeMs = 340;
+let endRestFade: (() => void) | undefined;
+
+function startRestFade() {
+  if (!motionForPassage()) return;
+  restFadeVisible.value = true;
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      endRestFade = undefined;
+      resolve();
+    };
+    const timer = setTimeout(done, restFadeMs);
+    endRestFade = done;
+  });
+}
+
+function stopRestFade() {
+  endRestFade?.();
+  restFadeVisible.value = false;
+}
 const exitCampRoomId = ref<string | null>(null);
 const restRetry = ref<HTMLButtonElement>();
 const restOutcomeKey = computed(() => {
@@ -185,8 +210,9 @@ async function restAtHallExit() {
   if (!normalHall(from) || !from.currentRoom.canUseHallExitRest || restScene.value || runStore.isLoading) return;
 
   restScene.value = 'entering';
-  const used = await runStore.useHallExitRest();
+  const [used] = await Promise.all([runStore.useHallExitRest(), startRestFade()]);
   if (!mounted || restScene.value !== 'entering' || runStore.currentRun?.currentRoom.id !== from.currentRoom.id) return;
+  stopRestFade();
   if (!used) {
     restScene.value = null;
     return;
@@ -200,8 +226,9 @@ async function restAtHallExit() {
 async function enterHallRest(nodeId: string, from: RunDto) {
   const routeId = route.params.runId;
   restScene.value = 'entering';
-  await runStore.enterNode(nodeId);
+  await Promise.all([runStore.enterNode(nodeId), startRestFade()]);
   if (!mounted || restScene.value !== 'entering' || route.params.runId !== routeId) return;
+  stopRestFade();
   if (restOutcomeKey.value !== `${from.id}:${from.currentRoom.id}:${nodeId}`) {
     restScene.value = null;
     return;
@@ -478,7 +505,7 @@ watch(
   (phase, previous) => {
     if (!previous || phase === previous) return;
     if (phase !== 'Map') closeBook();
-    if (handoff.value) { phaseVeilVisible.value = false; return; }
+    if (handoff.value || restFadeVisible.value) { phaseVeilVisible.value = false; return; }
     phaseVeilKey.value += 1;
     phaseVeilVisible.value = true;
     if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
@@ -491,6 +518,7 @@ watch(
 
 onBeforeUnmount(() => {
   mounted = false;
+  stopRestFade();
   clearHandoff();
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
   if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
@@ -585,6 +613,7 @@ watch(() => route.params.runId, async () => {
   roomPassage.value = null;
   restScene.value = null;
   exitCampRoomId.value = null;
+  stopRestFade();
   clearHandoff();
   await loadRunFromRoute();
 });
@@ -608,7 +637,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage || !!restScene || spiralCovering"
+        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!restScene || spiralCovering) || undefined"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -771,6 +800,10 @@ watch(() => route.params.runId, async () => {
         </Teleport>
 
         <Teleport to="body">
+          <Transition name="rest-fade">
+            <div v-if="restFadeVisible" class="rest-fade" data-rest-fade aria-hidden="true"
+              :style="{ '--rest-fade-ms': `${restFadeMs - 40}ms` }" />
+          </Transition>
           <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
         </Teleport>
 
@@ -985,6 +1018,15 @@ watch(() => route.params.runId, async () => {
   position: relative;
   height: 100%;
 }
+
+.rest-fade {
+  position: fixed; inset: 0; z-index: 8991;
+  background: #000; pointer-events: none;
+  animation: rest-fade-cover var(--rest-fade-ms, 300ms) ease-in-out both;
+}
+.rest-fade-leave-active { animation: rest-fade-cover 180ms ease-out reverse both; }
+@keyframes rest-fade-cover { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rest-fade { display: none; } }
 
 .rest-return { display:grid; justify-items:center; gap:12px; padding:24px; text-align:center; }
 .phase-map--blocked {

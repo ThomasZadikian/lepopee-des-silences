@@ -1,4 +1,7 @@
-/** Stable scene IDs let dialogue attach to a shot independently of its media file. */
+/** All nine 60 fps edits share the opening and closing compositions and settle before this cue. */
+export const HALL_REST_TIMING = { durationSeconds: 5.8, dialogueAtSeconds: 2.85 } as const;
+
+/** Stable scene IDs link dialogue to the selected cut independently of its media file. */
 export const hallRestScenes = [
   { id: 'groupe', path: 'cinematics/hall-rest.mp4' },
   { id: 'duo-porteur-mina', path: 'cinematics/hall-rest/duo-porteur-mina.mp4' },

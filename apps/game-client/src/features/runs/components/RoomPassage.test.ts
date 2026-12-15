@@ -183,7 +183,9 @@ describe('RoomPassage', () => {
         expect(view.get('video').attributes('src')).toContain(path!);
         random.mockReturnValue((draw + 0.37) % 1);
         await view.get('video').trigger('playing');
-        await seek(view, 3);
+        await seek(view, 2.6);
+        expect(lines(view).exists()).toBe(false); // the full group and push-in are uninterrupted
+        await seek(view, 2.9);
         for (const speakerId of speakers) {
           expect(lines(view).props('line')).toMatchObject({
             speakerId,
