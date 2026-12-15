@@ -9,12 +9,14 @@ import { hasRecordedEffect } from './battleImpactPresentation';
 import type { GuardSignatureCue } from './guardSignature';
 import { butlerArrival, tacticalSupportImpact, type SupportSignature } from './supportSignatures';
 import { isReadingTechnique, readSubjects, type ReadingVariant } from './thomasReading';
+import { thomasTechniqueEffects, type ThomasTechniqueEffect } from './thomasTechniqueEffects';
 import { trainingSpellImpact, type TrainingSignature } from './trainingSignatures';
 import { minaEchoSkillKey, minaGoldSkillKey, minaSignatureImpact, type MinaSignatureVariant } from './minaSignatureImpact';
 
 const teaItemKey = 'item.hall.butler-tea';
 
-type CastEffect = { kind: 'judgement' | 'the-world' | 'tea-item-cast'; anchorId: string }
+type SentinelWindup = { kind: 'sentinel-windup'; variant: 'wave' | 'lintel'; anchorId: string; sourceId: string; contacted: boolean };
+type CastEffect = SentinelWindup | { kind: 'judgement' | 'the-world' | 'tea-item-cast'; anchorId: string }
   | { kind: 'last-oath'; anchorId: string; rowIds: string[] };
 type MinorGlyph = 'compassion-heal' | 'compassion-damage';
 type ManeSignatureVariant = 'vengeance-armed' | 'vengeance-retaliation' | 'pity' | 'brotherly-love';
@@ -36,6 +38,7 @@ type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGl
   | { kind: 'tea-item-mend'; anchorId: string }
   | GuardSignatureCue
   | { kind: 'oath-contact'; anchorId: string }
+  | ThomasTechniqueEffect
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
   | { kind: 'support-signature'; anchorId: string; variant: SupportSignature; sourceId?: string }
   | { kind: 'watcher-signature'; anchorId: string; variant: WatcherSignature; sourceId?: string }
@@ -51,12 +54,14 @@ export type TalentStageEffect = CastEffect | ImpactEffect;
 export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
+  'sentinel-windup': { lead: 675, duration: 970 },
   'last-oath': { lead: 750, duration: 1430 },
   'tea-item-cast': { lead: 480, duration: 850 },
   'tea-item-mend': { lead: 0, duration: 670 },
   judgement: { lead: 820, duration: 1450 },
   'the-world': { lead: 780, duration: 1480 },
   'analyst-reading': { lead: 0, duration: 1100 },
+  'thomas-signature': { lead: 0, duration: 730 },
   'guard-signature': { lead: 0, duration: 415 },
   'oath-contact': { lead: 0, duration: 550 },
   'watcher-signature': { lead: 0, duration: 730 },
@@ -79,6 +84,17 @@ export const talentStageImpactHold = (effect: ImpactEffect, motion: boolean) => 
 export function castTalentEffect(event: TacticalCombatEventDto): CastEffect | undefined {
   if (event.kind === 'Item' && event.skillKey === teaItemKey) return { kind: 'tea-item-cast', anchorId: event.actorId };
   if (event.kind !== 'Skill') return;
+  if (event.skillKey === 'skill.hall.sentinel.wave' || event.skillKey === 'skill.hall.sentinel.lintel') {
+    const target = event.targetId ?? event.threatenedTargetIds?.[0]
+      ?? event.impacts.find(impact => impact.combatantId !== event.actorId)?.combatantId;
+    if (target && target !== event.actorId) {
+      const contacted = event.impacts.some(impact => impact.combatantId === target && !impact.missed
+        && !impact.dodged && !impact.vitalityCapacityOnly && impact.effectiveness !== 'Immune'
+        && !!hallEnemyImpact(event.skillKey, impact));
+      return { kind: 'sentinel-windup', variant: event.skillKey.endsWith('.wave') ? 'wave' : 'lintel',
+        anchorId: target, sourceId: event.actorId, contacted };
+    }
+  }
   if (event.skillKey === lastOathRiposteKey && event.targetId) return {
     kind: 'last-oath', anchorId: event.targetId,
     rowIds: [...new Set([event.targetId, ...(event.threatenedTargetIds ?? [])])],
@@ -140,14 +156,8 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
       effects.push({ kind: 'analyst-reading', anchorId, readerId: event.actorId, ...(variant !== 'analyst' && { variant }) });
     return effects;
   }
-  if (event.kind === 'Skill' && event.skillKey === 'skill.thomas.mutual-link') {
-    // The logical link mark is carried by Thomas. The ribbon joins the actual pair,
-    // not the actor to his own frame just because he owns that status.
-    if (event.targetId && event.targetId !== event.actorId
-      && event.impacts.some(impact => hasRecordedEffect(impact, 'thomas.link')))
-      effects.push({ kind: 'skill-art', anchorId: event.targetId, sourceId: event.actorId, variant: 'link' });
-    return effects;
-  }
+  const thomas = thomasTechniqueEffects(event);
+  if (thomas) return [...effects, ...thomas];
   if (event.kind === 'Skill') {
     for (const impact of event.impacts) {
       if (impact.missed || impact.dodged || impact.effectiveness === 'Immune' || impact.vitalityCapacityOnly) continue;

@@ -62,7 +62,6 @@ describe('choreography follows the resolved effect of the technique', () => {
   });
 
   it.each([
-    ['skill.thomas.alteration', 'prism'],
     ['skill.porteur.dernier-rempart', 'bastion'], ['skill.porteur.frenesie', 'frenzy'],
     ['skill.hall.plateau.service', 'tray'],
     ['skill.mina.the-world', 'binding'],
@@ -86,7 +85,27 @@ describe('choreography follows the resolved effect of the technique', () => {
 
   it('ties a mutual link to its real source and target', () => {
     expect(impactTalentEffects(resolve('skill.thomas.mutual-link', { combatantId: 'mane', appliedEffects: [{ key: 'thomas.link', name: 'Lien', kind: 'Buff' }] })))
-      .toEqual([{ kind: 'skill-art', anchorId: 'unit', variant: 'link', sourceId: 'mane' }]);
+      .toEqual([{ kind: 'thomas-signature', anchorId: 'unit', variant: 'link', sourceId: 'mane' }]);
+  });
+
+  it('transforms only the target actually carrying the confirmed Altération status', () => {
+    const event = resolve('skill.thomas.alteration', {
+      combatantId: 'enemy', appliedEffects: [{ key: 'thomas.altered-neutral', name: 'Altération', kind: 'StatModifier' }],
+    });
+    const template = event.impacts[0]!;
+    event.impacts = [template, { ...template, combatantId: 'dodge', dodged: true },
+      { ...template, combatantId: 'immune', effectiveness: 'Immune' },
+      { ...template, combatantId: 'other', appliedEffects: [{ key: 'unrelated', name: 'Autre', kind: 'Buff' }] }];
+    expect(impactTalentEffects(event)).toEqual([
+      { kind: 'thomas-signature', anchorId: 'enemy', variant: 'alteration', sourceId: 'mane' },
+    ]);
+  });
+
+  it('does not link Thomas to himself or create the bond from a mark on an incidental recipient', () => {
+    const link = resolve('skill.thomas.mutual-link', { combatantId: 'unit',
+      appliedEffects: [{ key: 'thomas.link', name: 'Lien', kind: 'Buff' }] });
+    expect(impactTalentEffects(link)).toEqual([]);
+    expect(impactTalentEffects({ ...link, actorId: 'unit' })).toEqual([]);
   });
 
   it('does not slow the chained blows of Rafale or replace existing ground choreography', () => {
@@ -162,4 +181,23 @@ it('confirms the heroic cleave only at the actual recipients of contact', () => 
     { kind: 'oath-contact', anchorId: 'blocked' },
   ]);
   expect(effects.map(effect => talentStageImpactHold(effect, true))).toEqual([0, 0]);
+});
+
+describe('Sentinelle wind-up', () => {
+  it('sends the wave towards the resolved or intended recipient, without inventing a contact', () => {
+    const event = resolve('skill.hall.sentinel.wave', { guardAbsorbed: 7 });
+    expect(castTalentEffect(event)).toEqual({ kind: 'sentinel-windup', variant: 'wave',
+      anchorId: 'unit', sourceId: 'mane', contacted: true });
+    const dodge = resolve('skill.hall.sentinel.wave', { dodged: true });
+    expect(castTalentEffect(dodge)).toMatchObject({ variant: 'wave', anchorId: 'unit', contacted: false });
+    expect(impactTalentEffects(dodge)).toEqual([]);
+  });
+
+  it('starts the lintel gesture on the attacker and never replaces an armed ground seal', () => {
+    expect(castTalentEffect(resolve('skill.hall.sentinel.lintel'))).toMatchObject({
+      kind: 'sentinel-windup', variant: 'lintel', sourceId: 'mane',
+    });
+    for (const key of ['seal', 'seal.release', 'gate', 'gate.release'])
+      expect(castTalentEffect(resolve(`skill.hall.sentinel.${key}`))).toBeUndefined();
+  });
 });

@@ -35,7 +35,7 @@ et frappe ceux qui s’y trouvent au début de sa prochaine activation
 vibre légèrement sur le sol du rang marqué. Au moment exact de l’onde, une
 fissure parcourt ce rang, même s’il est vide. Dans les deux modes de rendu,
 couper les animations conserve des marques et fissures fixes. Quitter le rang
-ou mettre la Sentinelle K.-O. évite l’onde.
+ou mettre la Sentinelle K.-O. évite l’onde. **Onde d’arrêt** traverse le sol de la Sentinelle vers le rang ciblé ; sans contact, elle se dissipe avant la cible. **Frappe de linteau** soulève de la poussière de pierre avant le coup. Les effets d’impact restent réservés aux résultats confirmés ; ces deux gestes ne changent pas le Sceau du Seuil.
 
 | Branche | Talents 1 à 5 |
 |---|---|

@@ -307,7 +307,7 @@ const points = computed(() => hasScene.value && Object.keys(anchors.value).lengt
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
-  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath')) return;
+  if (!cue || !motion || cue.reading || cue.porteurArt || cue.plateauArt || cue.mannequinArt || cue.nativeStrikeArt || cue.watcherLantern || live.talentStageCues?.value?.some(effect => effect.kind === 'judgement' || effect.kind === 'the-world' || effect.kind === 'last-oath' || effect.kind === 'sentinel-windup')) return;
   // Service and the bow belong to the caster; only the recorded impact draws a motif on a recipient.
   const sourceGesture = motion === 'guard' || motion === 'butler-bow' || motion === 'butler-tea';
   const source = points.value[cue.actor], target = points.value[sourceGesture ? cue.actor : cue.target];
@@ -439,7 +439,7 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   const point = cue.kind === 'guard-signature' && followsInterposingGuard(cue.variant)
     ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
-  const sourceId = cue.kind === 'heroic-accent' || cue.kind === 'skill-art' || cue.kind === 'hall-signature' || cue.kind === 'watcher-signature' || cue.kind === 'support-signature' || cue.kind === 'guard-signature' ? cue.sourceId : undefined;
+  const sourceId = 'sourceId' in cue ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId

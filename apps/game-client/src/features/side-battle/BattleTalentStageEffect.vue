@@ -5,16 +5,18 @@ import WatcherSignature from './WatcherSignature.vue';
 import SupportSignatureFx from './SupportSignatureFx.vue';
 import GuardSignatureFx from './GuardSignatureFx.vue';
 import TrainingDummySignature from './TrainingDummySignature.vue';
+import SentinelWindupFx from './SentinelWindupFx.vue';
 import HallEnemySignature from './HallEnemySignature.vue';
 import SkillImpactArtwork from './SkillImpactArtwork.vue';
 import BattleGroundWave from './BattleGroundWave.vue';
 import BattleReadingTrace from './BattleReadingTrace.vue';
+import ThomasTechniqueFx from './ThomasTechniqueFx.vue';
 import ManeSpellSignature from './ManeSpellSignature.vue';
 import MinaSignatureImpact from './MinaSignatureImpact.vue';
 import TeaItemSignature from './TeaItemSignature.vue';
 import type { BattleAnchors, BattleGroundWave as GroundWave } from './formation';
 import { spellAnimationMs } from './poses';
-import { heroicGlyphs, talentStageDuration, type TalentStageCue } from './talentStageEffects';
+import { heroicGlyphs, talentStageDuration, talentStageLead, type TalentStageCue } from './talentStageEffects';
 
 const props = defineProps<{
   cue: TalentStageCue;
@@ -167,6 +169,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
     <BattleReadingTrace v-else-if="cue.kind === 'analyst-reading' && reader" :subject="point" :reader="reader" :variant="cue.variant"
       :duration="talentStageDuration(cue)" :animated="animated" />
 
+    <ThomasTechniqueFx v-else-if="cue.kind === 'thomas-signature'" :variant="cue.variant" :target="point"
+      :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
+
     <GuardSignatureFx v-else-if="cue.kind === 'guard-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />
 
@@ -178,6 +183,9 @@ const slabStyle = (item: typeof slabs[number], index: number) => ({
 
     <TrainingDummySignature v-else-if="cue.kind === 'training-signature'" :variant="cue.variant" :target="point"
       :duration="talentStageDuration(cue)" :animated="animated" />
+
+    <SentinelWindupFx v-else-if="cue.kind === 'sentinel-windup' && trailFrom" :variant="cue.variant"
+      :source="trailFrom" :target="point" :contacted="cue.contacted" :lead="talentStageLead(cue)" :animated="animated" />
 
     <HallEnemySignature v-else-if="cue.kind === 'hall-signature'" :variant="cue.variant" :target="point"
       :source="trailFrom" :duration="talentStageDuration(cue)" :animated="animated" />

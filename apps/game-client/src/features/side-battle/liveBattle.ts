@@ -829,7 +829,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const isSpell = event.kind === 'Skill' && !!event.skillKey && !basicMotionSkills.has(event.skillKey);
         const spellNature = isSpell ? allUnits(batch.before ?? batch.after)
           .find(unit => unit.combatant.id === actor.id)?.combatant.skills.find(skill => skill.key === event.skillKey) : undefined;
-        const spellFootprint = isSpell && !reading ? spellCastFootprint(event, spellNature,
+        const spellFootprint = isSpell && !reading && talentCast?.kind !== 'sentinel-windup' ? spellCastFootprint(event, spellNature,
           previous.fighters.find(fighter => fighter.id === selectedTarget)?.side === actor.side) : undefined;
         const timing = talentCast
           ? { durationMs: talentStageDuration(talentCast), contactMs: talentStageLead(talentCast) }
