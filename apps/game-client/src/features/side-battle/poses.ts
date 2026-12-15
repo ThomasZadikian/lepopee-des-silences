@@ -78,6 +78,12 @@ export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, n
     front: { pivot: [.14, .67], parts: ['pied avant'] },
     rear: { pivot: [-.19, .69], parts: ['pied arrière'] },
   },
+  himlit: {
+    cloth: { pivot: [.25, 1.37], parts: ['pan libre de Him’Lit', 'facette du pan de Him’Lit'] },
+    gesture: { pivot: [-.39, 1.89], parts: ['bras articulé de Him’Lit', 'manchette de Him’Lit', 'gant ouvert de Him’Lit'] },
+    front: { pivot: [-.18, 1.20], parts: ['appui avant de Him’Lit'] },
+    rear: { pivot: [.24, 1.20], parts: ['appui arrière de Him’Lit'] },
+  },
   'veilleur-tapis': {
     cloth: { pivot: [.86, 1.83], parts: ['ourlet de traîne', 'pli carmin de la traîne'] },
     gesture: { pivot: [-.49, 1.6], parts: ['bras avant articulé'] },

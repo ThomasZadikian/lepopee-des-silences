@@ -9,6 +9,9 @@ import sentinelFigure from '../../assets/enemy-portraits/sentinelle-figure.webp'
 import butlerFace from '../../assets/enemy-portraits/majordome-face.webp';
 import butlerFigure from '../../assets/enemy-portraits/majordome-figure.webp';
 
+import himlitFace from '../../assets/enemy-portraits/himlit-face.webp';
+import himlitFigure from '../../assets/enemy-portraits/himlit-figure.webp';
+
 type Portrait = Readonly<{ face: string; figure: string }>;
 
 const portraits = new Map<string, Portrait>([
@@ -16,6 +19,7 @@ const portraits = new Map<string, Portrait>([
   ['veilleur-lanterne', { face: lanternFace, figure: lanternFigure }],
   ['porteur-plateau', { face: porterFace, figure: porterFigure }],
   ['sentinelle-seuil', { face: sentinelFace, figure: sentinelFigure }],
+  ['himlit', { face: himlitFace, figure: himlitFigure }],
   ['majordome', { face: butlerFace, figure: butlerFigure }],
 ]);
 

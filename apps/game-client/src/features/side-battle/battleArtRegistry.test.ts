@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BufferGeometry, ExtrudeGeometry, Mesh } from 'three';
-import { battleFigureFor, battleFigureMetrics, hallEnemyFigures } from './battleArtRegistry';
+import { battleFigureFor, battleFigureIsBoss, battleFigureMetrics, hallEnemyFigures } from './battleArtRegistry';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { makeConstellationArt } from './constellationArt';
 import { reliefRig } from './poses';
+import { enemyPortrait } from './enemyPortraits';
 
 const party = [
   'character.player.self',
@@ -42,7 +43,7 @@ describe('habillages procéduraux des combats du Hall', () => {
   it('renders the same procedural contour layers and bounded stage geometry in both renderers', () => {
     const art = makeConstellationArt();
     try {
-      for (const [keys, side] of [[party, 'ally'], [[...foes, 'developer.enemy.rare-training-dummy', 'canon.enemy.echo-politesse', 'unknown'], 'enemy']] as const) {
+      for (const [keys, side] of [[party, 'ally'], [[...foes, 'developer.enemy.rare-training-dummy', 'canon.enemy.echo-politesse', 'canon.enemy.himlit', 'unknown'], 'enemy']] as const) {
         for (const key of keys) {
           const id = battleFigureFor(key, side);
           const design = profileDesigns[id]!;
@@ -102,6 +103,23 @@ describe('habillages procéduraux des combats du Hall', () => {
     ]));
     expect(reliefRig[id]?.cloth?.parts).toContain('pan ivoire de Mané');
     expect(battleFigureMetrics(id, 'ally')).toEqual({ scale: .52, head: 2.10, width: 2.02 });
+  });
+
+  it('gives Him’Lit his own articulated duelist and two distinct portraits', () => {
+    const figure = battleFigureFor('npc.himlit', 'enemy', 'canon.enemy.himlit');
+    expect(figure).toBe('himlit');
+    expect(battleFigureFor('boss.final.himlit', 'enemy')).toBe(figure);
+    expect(battleFigureIsBoss(figure, 'Duelist')).toBe(true);
+    expect(enemyPortrait(figure)).toEqual({
+      face: expect.stringContaining('himlit-face.webp'),
+      figure: expect.stringContaining('himlit-figure.webp'),
+    });
+    expect(profileDesigns[figure]?.layers.map(layer => layer.name)).toEqual(expect.arrayContaining([
+      'mèche rabattue de Him’Lit', 'veste noire cintrée de Him’Lit', 'ceinture rouge de Him’Lit',
+      'pan libre de Him’Lit', 'gant ouvert de Him’Lit',
+    ]));
+    expect(reliefRig[figure]?.gesture?.parts).toContain('gant ouvert de Him’Lit');
+    expect(reliefRig[figure]?.cloth?.parts).toContain('pan libre de Him’Lit');
   });
 
   it('builds the distinctive visual landmarks of the new Hall residents', () => {

@@ -8,7 +8,7 @@ const heroHeights: Readonly<Record<string, number>> = {
   porteur: 1.20, thomas: 1.23, 'mane-canon': 1.17, mina: 1.01,
 };
 const enemyHeights: Readonly<Record<string, number>> = {
-  majordome: 1.27, 'porteur-plateau': 1.12,
+  himlit: 1.40, majordome: 1.27, 'porteur-plateau': 1.12,
   'veilleur-tapis': 1.43, 'veilleur-lanterne': 1.43, 'sentinelle-seuil': 1.46,
   'grand-mannequin': 1.69, 'imperatrice-vipere': 1.67,
   'oeil-du-visionnaire': 1.19, homoncule: 1.20, 'enfant-argile': .95,
@@ -34,7 +34,7 @@ export function fighterVisualHeight(fighter: Fighter) {
 // from its viewBox. These dimensions apply only to the introduction.
 const portraitAspects: Readonly<Record<string, number>> = {
   porteur: 235 / 512, thomas: 346 / 512, 'mane-canon': 344 / 512, mina: 423 / 512,
-  majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
+  himlit: 332 / 512, majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
   'veilleur-lanterne': 502 / 512, 'sentinelle-seuil': 512 / 490,
 };
 

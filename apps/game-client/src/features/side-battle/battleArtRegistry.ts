@@ -27,6 +27,8 @@ export const hallEnemyFigures = {
 
 const enemies = new Map([
   ...Object.entries(hallEnemyFigures),
+  ['canon.enemy.himlit', 'himlit'],
+  ['boss.final.himlit', 'himlit'],
   ['canon.enemy.echo-politesse', 'echo-politesse'],
   ['developer.enemy.grand-mannequin', 'grand-mannequin'],
   ['developer.enemy.training-dummy', 'training-dummy'],
@@ -68,6 +70,7 @@ const metrics: Record<string, Metrics> = {
   john: { scale: .51, head: 1.98, width: 2.10 },
   'veilleur-tapis': { scale: .74, head: 3.24, width: 4.15 },
   'veilleur-lanterne': { scale: .74, head: 3.24, width: 4.15 },
+  himlit: { scale: .58, head: 2.85, width: 2.08 },
   majordome: { scale: .66, head: 2.92, width: 1.91 },
   'porteur-plateau': { scale: .61, head: 2.53, width: 2.57 },
   'sentinelle-seuil': { scale: .7, head: 2.64, width: 2.66 },
@@ -91,5 +94,5 @@ export function battleFigureMetrics(figure: string, side: BattleSide): Metrics {
 
 /** The combat archetype covers catalogue bosses; named content can also use its own archetype. */
 export function battleFigureIsBoss(figure: string, archetype: string): boolean {
-  return archetype.trim().toLowerCase() === 'boss' || figure === 'grand-mannequin' || figure === 'imperatrice-vipere';
+  return archetype.trim().toLowerCase() === 'boss' || figure === 'grand-mannequin' || figure === 'imperatrice-vipere' || figure === 'himlit';
 }
