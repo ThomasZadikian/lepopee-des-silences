@@ -7,7 +7,8 @@ import GameShellLayout from '../app/layouts/GameShellLayout.vue';
 import { getAccessToken } from '../features/account/authSession';
 import { playerApi } from '../shared/api/playerApi';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
-const HallSideBattle = defineAsyncComponent(() => import('../features/side-battle/HallSideBattle.vue'));
+const loadHallSideBattle = () => import('../features/side-battle/HallSideBattle.vue');
+const HallSideBattle = defineAsyncComponent(loadHallSideBattle);
 import { useTacticalCombatStore } from '../features/combat/stores/useTacticalCombatStore';
 import DevToolsLauncher from '../features/devtools/components/DevToolsLauncher.vue';
 import { isDevToolsEnabled } from '../features/devtools/utils/isDevToolsEnabled';
@@ -24,6 +25,7 @@ import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import RunRoomModifiers from '../features/runs/components/RunRoomModifiers.vue';
+import { hallSpiralCoverMs, hallSpiralRevealMs } from '../features/infinite-way/hallCombatSpiralTiming';
 import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
@@ -91,8 +93,10 @@ async function loadDevToolsAccess() {
     devToolsAuthorized.value = false;
   }
 }
-type Handoff = { direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; runId: string; roomId: string };
+type Handoff = { direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; covered: boolean; runId: string; roomId: string };
 const handoff = ref<Handoff | null>(null);
+const spiralTiming = { '--spiral-cover': `${hallSpiralCoverMs}ms`, '--spiral-reveal': `${hallSpiralRevealMs}ms` };
+const spiralCovering = computed(() => handoff.value?.direction === 'entry' && handoff.value.frame === 'cover');
 let handoffTimer: ReturnType<typeof setTimeout> | undefined;
 const mapSurface = ref<HTMLElement>();
 const rewardSurface = ref<HTMLElement>();
@@ -103,28 +107,36 @@ function clearHandoff() {
 }
 function startHandoff(direction: Handoff['direction'], run: RunDto) {
   clearHandoff();
-  const passage: Handoff = { direction, frame: 'cover', runId: run.id, roomId: run.currentRoom.id };
-  handoff.value = passage;
-  return handoff.value;
+  handoff.value = { direction, frame: 'cover', covered: direction === 'return', runId: run.id, roomId: run.currentRoom.id };
+  const passage = handoff.value;
+  if (direction === 'entry') {
+    handoffTimer = setTimeout(() => {
+      if (handoff.value === passage) passage.covered = true;
+    }, hallSpiralCoverMs);
+  }
+  return passage;
 }
 function revealHandoff(passage: Handoff) {
   if (handoff.value !== passage) return;
   if (!motionForPassage() || runStore.currentRun?.id !== passage.runId
     || runStore.currentRoom?.id !== passage.roomId) { clearHandoff(); return; }
   passage.frame = 'reveal';
-  handoffTimer = setTimeout(clearHandoff, 360);
+  clearTimeout(handoffTimer);
+  handoffTimer = setTimeout(clearHandoff, passage.direction === 'entry' ? hallSpiralRevealMs + 24 : 360);
 }
 function normalHall(run: RunDto | null | undefined): run is RunDto {
   return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
 }
 async function handleNodeEnter(nodeId: string) {
-  if (runStore.isLoading) return;
+  if (runStore.isLoading || spiralCovering.value) return;
   const from = runStore.currentRun;
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
   const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
   const passage = normalHall(from) && node?.type === 'Combat' && motionForPassage()
     ? startHandoff('entry', from) : null;
+  // Fetch the arena while the room winds in, rather than after it disappears.
+  if (passage) void loadHallSideBattle().catch(() => { /* The async component owns its normal error path. */ });
   try {
     await runStore.enterNode(nodeId);
   } finally {
@@ -334,7 +346,12 @@ async function handleRoomExit(nodeId: string) {
 // salle et états de fin de run gardent leur traitement plein cadre.
 const NODE_OVERLAY_PHASES = ['NpcDialogue', 'EventOutcome', 'EventChoiceResult', 'Reward'];
 const isNodeOverlayPhase = computed(() => NODE_OVERLAY_PHASES.includes(runStore.gameplayPhase));
-const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.value);
+// The request starts immediately. Keep its outgoing picture long enough to
+// finish winding in, even on a fast response. Never mount both renderers.
+const retainingSpiralSource = computed(() => spiralCovering.value && isCombatPhase.value
+  && handoff.value?.runId === runStore.currentRun?.id && handoff.value?.roomId === runStore.currentRoom?.id
+  && (!handoff.value?.covered || !tacticalCombatStore.combat));
+const showMapCanvas = computed(() => isMapPhase.value || isNodeOverlayPhase.value || retainingSpiralSource.value);
 const devToolsRunId = computed(() =>
   devToolsAuthorized.value && runStore.currentRun?.status === 'Active' ? runStore.currentRun.id : null,
 );
@@ -488,6 +505,7 @@ watch(() => route.params.runId, async () => {
 
 <template>
   <GameShellLayout
+    :style="spiralTiming"
     :hide-session-menu="!!runStore.currentRoom && (isMapPhase || !!merchantOffer || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
@@ -498,13 +516,13 @@ watch(() => route.params.runId, async () => {
         aria-hidden="true"
       />
 
-      <HallCombatHandoff v-if="handoff && graphMotion && (!isCombatPhase || !tacticalCombatStore.combat)"
+      <HallCombatHandoff v-if="handoff && graphMotion && (spiralCovering || !isCombatPhase || !tacticalCombatStore.combat)"
         :direction="handoff.direction" :frame="handoff.frame" />
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage"
-          :class="{ 'phase-map--blocked': isNodeOverlayPhase,
+        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage || spiralCovering"
+          :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <!-- Map canvas -->
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
@@ -514,7 +532,7 @@ watch(() => route.params.runId, async () => {
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
@@ -857,6 +875,10 @@ watch(() => route.params.runId, async () => {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .phase-map--spiral :deep(.graph) {
+    transform-origin: 50% 32%;
+    animation: hall-spiral-pull var(--spiral-cover) cubic-bezier(.45,.12,.58,1) both;
+  }
   .phase-map--returning :deep(.point.active::after) {
     content: "";
     position: absolute;
@@ -867,6 +889,11 @@ watch(() => route.params.runId, async () => {
     background: radial-gradient(ellipse, #efcc893e, transparent 70%);
     animation: hall-anchor-glint 340ms ease-out both;
   }
+}
+@keyframes hall-spiral-pull {
+  0% { transform: none; filter: none; }
+  45% { transform: rotate(4deg) scale(1.075); filter: blur(1.6px); }
+  100% { transform: rotate(12deg) scale(1.28); filter: blur(7px) saturate(.78); }
 }
 @keyframes hall-anchor-glint {
   from { opacity:0; transform:scale(.7,.5); }

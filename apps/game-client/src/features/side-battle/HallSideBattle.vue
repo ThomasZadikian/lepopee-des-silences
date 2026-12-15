@@ -1402,12 +1402,14 @@ onBeforeUnmount(() => {
 .stage[data-room-art='shared-hall']{background:#24212f}
 @media (prefers-reduced-motion: no-preference) {
   .side-battle:not(.still):has([data-combat-handoff="entry"][data-handoff-frame="reveal"]) > .stage {
-    animation: hall-battle-pivot 340ms cubic-bezier(.23,.68,.26,1) both;
+    transform-origin: 50% 32%;
+    animation: hall-spiral-settle var(--spiral-reveal, 450ms) cubic-bezier(.21,.64,.27,1) both;
   }
 }
-@keyframes hall-battle-pivot {
-  from { transform: perspective(1050px) rotateY(-7deg) scale(1.09); }
-  to { transform: none; }
+@keyframes hall-spiral-settle {
+  from { transform: rotate(-8deg) scale(1.17); filter: blur(7px) saturate(.78); }
+  55% { filter: blur(1.25px); }
+  to { transform: none; filter: none; }
 }
 .stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }

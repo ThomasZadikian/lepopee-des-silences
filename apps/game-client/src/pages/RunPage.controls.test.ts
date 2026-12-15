@@ -146,6 +146,7 @@ describe('RunPage session and test controls', () => {
         currentRoom: { ...store.currentRoom!, hallSconcesExtinguished: true, nodes: [{ ...node, state: 'Resolved' }] } };
     });
     try {
+      if (motion) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       if (!motion) await view.get('[data-test="disable-motion"]').trigger('click');
       await view.get('[data-test="combat-node"]').trigger('click');
       expect(store.enterNode).toHaveBeenCalledExactlyOnceWith('combat-node');
@@ -153,7 +154,20 @@ describe('RunPage session and test controls', () => {
       else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
       proceed();
       await flushPromises();
+      if (motion) {
+        expect(view.get('.phase-map').classes()).toContain('phase-map--spiral');
+        expect(view.find('.map-controls').exists()).toBe(true);
+        expect(view.find('.battle-controls').exists()).toBe(false);
+      }
+      expect(store.enterNode).toHaveBeenCalledTimes(1);
+      if (motion) {
+        await vi.advanceTimersByTimeAsync(360);
+        await flushPromises();
+      }
       expect(view.find('.map-controls').exists()).toBe(false);
+      // The old veil covers the async component boundary, until the native
+      // dialog is actually mounted and can reveal its own scene.
+      if (motion) expect(view.get('.game-shell__main > [data-combat-handoff="entry"]').attributes('data-handoff-frame')).toBe('cover');
       await view.get('[data-test="battle-mounted"]').trigger('click');
       if (motion) expect(view.get('.battle-controls [data-combat-handoff="entry"]').attributes('data-handoff-frame')).toBe('reveal');
       else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
@@ -168,7 +182,7 @@ describe('RunPage session and test controls', () => {
       expect(store.currentRoom?.hallSconcesExtinguished).toBe(true);
       expect(view.find('[aria-label="Butin du combat"]').exists()).toBe(reward);
       expect(store.gameplayPhase).toBe(reward ? 'Reward' : 'Map');
-    } finally { view.unmount(); }
+    } finally { view.unmount(); vi.useRealTimers(); }
   });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {
