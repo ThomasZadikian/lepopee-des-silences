@@ -49,7 +49,6 @@ public sealed class RunProgressionModeTests
         var room = Room.Create(
             depth: 0,
             RoomType.Threshold,
-            PalaceRoomState.Neutral,
             "Threshold",
             bossProfile: null,
             nodes);

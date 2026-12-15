@@ -688,7 +688,7 @@ public sealed partial class TacticalCombat : ICombatContext
         if (rank == origin.Rank)
             throw new DomainException("This combatant already occupies this rank.");
 
-        MarkActiveCombatantActed(null, rank);
+        MarkActiveCombatantActed();
         ChangeFormationRank(combatant, rank, voluntary: true);
         ApplySentinelSafeMove(combatant, origin.Rank, rank);
         ConsumeBasicAttackRestriction();
@@ -709,9 +709,7 @@ public sealed partial class TacticalCombat : ICombatContext
     /// Marque l'action du combattant actif comme dépensée. Le noyau de résolution a déjà fait le
     /// travail : cet agrégat n'enregistre que la consommation.
     /// </summary>
-    public void MarkActiveCombatantActed(CombatantSkill? usedSkill = null) => MarkActiveCombatantActed(usedSkill, null);
-
-    private void MarkActiveCombatantActed(CombatantSkill? usedSkill, SideBattleRank? destination)
+    public void MarkActiveCombatantActed(CombatantSkill? usedSkill = null)
     {
         EnsureActive();
 
@@ -723,9 +721,7 @@ public sealed partial class TacticalCombat : ICombatContext
             throw new DomainException("This combatant has already acted this turn.");
 
         _turnStates[combatantId] = state with { HasActed = true };
-        var actor = RequireCombatant(combatantId);
-        actor.MarkActedThisCombat();
-        ObservePalaceFormation(actor, destination);
+        RequireCombatant(combatantId).MarkActedThisCombat();
         _lastActivationUsedMagic[combatantId] = string.Equals(
             usedSkill?.Category,
             "Magic",

@@ -293,7 +293,7 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
-    public async Task RunAccess_ShouldForbidAnotherOwnersRunEvenForAdministrator()
+    public async Task RunMutation_ShouldForbidAnotherOwnersRunEvenForAdministrator()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, role: "Administrator");
         var run = await StartRunAsync(client);
@@ -302,10 +302,8 @@ public sealed class DevToolsEndpointTests
         var mutation = await client.PostAsJsonAsync(
             $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
             new { Climate = "Heatwave" });
-        var inspection = await client.GetAsync($"/api/dev/v2/runs/{run.Run.Id}/psyche");
 
         mutation.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        inspection.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -324,36 +322,28 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
-    public async Task ForcePalaceRoomState_ShouldUpdateOnlyCurrentRoom()
+    public async Task RemovedPalaceSystemsHaveNoDevToolsRoutes()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
-        var initialRoomId = run.Run.CurrentRoom.Id;
-
-        var response = await client.PostAsJsonAsync(
-            $"/api/dev/v2/runs/{run.Run.Id}/current-room/palace-state",
-            new { State = "Silent" });
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var payload = await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-
-        payload.Should().NotBeNull();
-        payload!.Run.CurrentRoom.Id.Should().Be(initialRoomId);
-        payload.Run.CurrentRoom.PalaceState!.Key.Should().Be("silent");
-        payload.Run.Rooms.Single(room => room.Id == initialRoomId).PalaceState!.Key.Should().Be("silent");
+        var id = Guid.NewGuid();
+        var psyche = await client.GetAsync($"/api/dev/v2/runs/{id}/psyche");
+        var roomState = await client.PostAsJsonAsync(
+            $"/api/dev/v2/runs/{id}/current-room/palace-state", new { State = "Silent" });
+        psyche.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        roomState.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task ForceRoomClimate_ShouldExposeCurrentRoomClimate()
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true);
+        var run = await StartRunAsync(client);
 
         var response = await client.PostAsJsonAsync(
             $"/api/dev/v2/runs/{run.Run.Id}/current-room/climate",
             new { Climate = "Heatwave" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
         var payload = await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
 
         payload.Should().NotBeNull();

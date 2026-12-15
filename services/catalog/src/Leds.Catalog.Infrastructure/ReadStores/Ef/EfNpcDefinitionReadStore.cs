@@ -37,7 +37,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
     {
         var tags = JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? [];
         var compatibleRoomTypes = JsonSerializer.Deserialize<List<string>>(entity.CompatibleRoomTypesJson) ?? [];
-        var compatiblePalaceRoomStates = JsonSerializer.Deserialize<List<string>>(entity.CompatiblePalaceRoomStatesJson) ?? [];
         var compatibleRoomClimates = JsonSerializer.Deserialize<List<string>>(entity.CompatibleRoomClimatesJson) ?? [];
 
         // Persisted Catalog content is authoritative. Invalid data must not silently
@@ -58,7 +57,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
             entity.Version,
             tags,
             compatibleRoomTypes,
-            compatiblePalaceRoomStates,
             compatibleRoomClimates,
             entity.MinDepth,
             entity.MaxDepth,

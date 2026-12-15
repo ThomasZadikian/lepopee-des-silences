@@ -57,7 +57,6 @@ public sealed class NpcDefinitionEndpointTests
         Guid Id, string Key, string Name, string Description, string Version, string Status,
         IReadOnlyCollection<string> Tags,
         IReadOnlyCollection<string> CompatibleRoomTypes,
-        IReadOnlyCollection<string> CompatiblePalaceRoomStates,
         IReadOnlyCollection<string> CompatibleRoomClimates,
         int? MinDepth, int? MaxDepth,
         string EmotionalAffinity, bool IsRecurring,

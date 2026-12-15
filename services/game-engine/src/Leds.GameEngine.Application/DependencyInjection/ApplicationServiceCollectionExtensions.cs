@@ -67,7 +67,6 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<Combats.Tactical.ITacticalEnemyTurnDriver, Combats.Tactical.TacticalEnemyTurnDriver>();
         services.AddScoped<IPalacePublicIndicatorProjectionService, PalacePublicIndicatorProjectionService>();
         services.AddScoped<IDevToolsRunDebugService, DevToolsRunDebugService>();
-        services.AddScoped<IDevToolsPsycheService, DevToolsPsycheService>();
         services.AddScoped<ICombatResolutionService, CombatResolutionService>(); 
 
         return services;

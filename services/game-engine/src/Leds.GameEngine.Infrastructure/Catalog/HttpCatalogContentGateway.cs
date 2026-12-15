@@ -1359,9 +1359,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             Description: source.Description,
             Tags: source.Tags ?? [],
             CompatibleRoomTypes: source.CompatibleRoomTypes ?? [],
-            CompatiblePalaceRoomStates: (source.CompatiblePalaceRoomStates ?? [])
-                .Select(s => Enum.Parse<PalaceRoomState>(s, ignoreCase: true))
-                .ToArray(),
             CompatibleRoomClimates: source.CompatibleRoomClimates ?? [],
             MinDepth: source.MinDepth ?? 0,
             MaxDepth: source.MaxDepth ?? int.MaxValue,
@@ -1770,7 +1767,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string Description,
         IReadOnlyCollection<string>? Tags,
         IReadOnlyCollection<string>? CompatibleRoomTypes,
-        IReadOnlyCollection<string>? CompatiblePalaceRoomStates,
         IReadOnlyCollection<string>? CompatibleRoomClimates,
         int? MinDepth,
         int? MaxDepth,

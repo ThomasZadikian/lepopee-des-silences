@@ -12,7 +12,7 @@ import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 import { devToolsApi } from '../api/devToolsApi';
 import { useDevTools } from '../composables/useDevTools';
-import type { DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
+import type { RoomClimateKey } from '../types/devToolsTypes';
 import DevToolsTokenGate from './DevToolsTokenGate.vue';
 import DevToolsMicroMenu from './DevToolsMicroMenu.vue';
 
@@ -29,7 +29,6 @@ const playerStore = usePlayerStore();
 const isSandbox = computed(() => runStore.currentRun?.mode === 'DeveloperSandbox');
 const tacticalCombatStore = useTacticalCombatStore();
 const devTools = useDevTools();
-const psyche = ref<DevToolsRunPsycheResponse | null>(null);
 const allItems = ref<ItemDefinitionView[]>([]);
 const allLaws = ref<PalaceLawDefinitionView[]>([]);
 const allCurses = ref<CurseDefinitionView[]>([]);
@@ -72,22 +71,6 @@ async function loadAllCurses() {
 async function refreshServerState() {
   await runStore.loadRun(props.runId);
   await playerStore.loadProfile(); // garde le profil joueur synchro après chaque action (sorts / points)
-  await reloadPsyche(); // garde la vue psyché synchro après chaque action (ex. advance rooms)
-}
-
-async function reloadPsyche() {
-  if (!devTools.hasToken.value) return;
-  try {
-    psyche.value = await devToolsApi.getPsyche(devTools.token.value, props.runId);
-  } catch {
-    // best-effort : le bouton « Rafraîchir » fait remonter les erreurs explicitement
-  }
-}
-
-function refreshPsyche() {
-  void devTools.runAction(async (token) => {
-    psyche.value = await devToolsApi.getPsyche(token, props.runId);
-  }, 'Psyché chargée.');
 }
 
 async function execute<Result>(action: (token: string) => Promise<Result>, successMessage: string | ((result: Result) => string)) {
@@ -97,7 +80,6 @@ async function execute<Result>(action: (token: string) => Promise<Result>, succe
 
 async function connect() {
   await devTools.checkStatus();
-  if (devTools.status.value === 'available') await reloadPsyche();
 }
 
 function saveToken(token: string) {
@@ -133,10 +115,6 @@ function addItem(itemDefinitionKey: string, quantity: number) {
 
 function advanceRooms(count: number) {
   void execute((token) => devToolsApi.advanceRooms(token, props.runId, count), result => result.message);
-}
-
-function forcePalaceState(state: PalaceRoomStateKey) {
-  void execute((token) => devToolsApi.forcePalaceRoomState(token, props.runId, state), 'Etat de room force.');
 }
 
 function forceClimate(climate: RoomClimateKey) {
@@ -239,12 +217,10 @@ function applyStatus(
       :all-items="allItems"
       :all-laws="allLaws"
       :all-curses="allCurses"
-      :psyche="psyche"
       :combat="tacticalCombatStore.combat"
       @start-combat-scenario="startCombatScenario"
       @advance-room="advanceRoom"
       @advance-rooms="advanceRooms"
-      @force-palace-state="forcePalaceState"
       @force-climate="forceClimate"
       @activate-law="activateLaw"
       @clear-laws="clearLaws"
@@ -253,7 +229,6 @@ function applyStatus(
       @add-ally="addAlly"
       @remove-ally="removeAlly"
       @add-item="addItem"
-      @refresh-psyche="refreshPsyche"
       @kill-enemies="killEnemies"
       @kill-enemy="killEnemy"
       @set-vitals="setVitals"

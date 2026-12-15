@@ -27,12 +27,10 @@ using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
-using Leds.GameEngine.Infrastructure.Generation.Psyche;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
-using Leds.GameEngine.Infrastructure.Generation.Rooms.States;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Themes;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Types;
 using Leds.GameEngine.Infrastructure.Markov;
@@ -70,8 +68,6 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton<ISeededRandomFactory, SeededRandomFactory>();
 
-        services.AddSingleton<EmotionalCalibration>();
-        services.AddSingleton<IRunPsycheEvolver, RunPsycheEvolver>();
         services.AddSingleton<IMarkovTransitionTraceSink, NullMarkovTransitionTraceSink>();
         services.AddSingleton<DeterministicMarkovSampler>();
         services.AddSingleton<MarkovTransitionResolver>();
@@ -79,7 +75,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRoomTypeResolver, MarkovRoomTypeResolver>();
         services.AddSingleton<ICatalogRoomTypeResolver, CatalogMarkovRoomTypeResolver>();
         services.AddSingleton<IRoomReachabilitySelector, RoomReachabilitySelector>();
-        services.AddSingleton<IPalaceRoomStateResolver, MarkovPalaceRoomStateResolver>();
         services.AddSingleton<IRoomThemeResolver, RoomThemeResolver>();
         services.AddSingleton<IRoomBossProfileResolver, RoomBossProfileResolver>();
 

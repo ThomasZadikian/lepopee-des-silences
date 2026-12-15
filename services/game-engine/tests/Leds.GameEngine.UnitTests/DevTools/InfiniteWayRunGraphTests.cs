@@ -188,7 +188,7 @@ public sealed class InfiniteWayRunGraphTests
 
     private static Room Create(int depth = 0, bool isHall = true, bool training = false, RoomBossProfile? boss = null,
         IReadOnlyList<CatalogRoomDefinition>? destinations = null) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
-        PalaceRoomState.Neutral, "seuil", isHall, boss,
+        "seuil", isHall, boss,
         new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold),
         new Random(11), destinations ?? [], training);
 

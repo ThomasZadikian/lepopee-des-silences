@@ -15,15 +15,6 @@ public sealed class NpcEncounterSelectorTests
             Description: "Un vagabond sans attache.",
             Tags: ["generic", "neutral"],
             CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [],
-            CompatibleRoomClimates: []),
-        new CatalogNpcDefinition(
-            Key: "npc-silent-witness",
-            DisplayName: "Témoin Silencieux",
-            Description: "Une silhouette figée.",
-            Tags: ["silence", "witness"],
-            CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [PalaceRoomState.Silent],
             CompatibleRoomClimates: []),
         new CatalogNpcDefinition(
             Key: "npc-desert-exile",
@@ -31,29 +22,18 @@ public sealed class NpcEncounterSelectorTests
             Description: "Un habitant des sables brûlants.",
             Tags: ["desert", "exile"],
             CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [],
             CompatibleRoomClimates: ["Heatwave"]),
-        new CatalogNpcDefinition(
-            Key: "npc-rage-beggar",
-            DisplayName: "Mendiant de Rage",
-            Description: "Un être consumé par la colère.",
-            Tags: ["rage", "aggressive"],
-            CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [PalaceRoomState.Enraged],
-            CompatibleRoomClimates: []),
         new CatalogNpcDefinition(
             Key: "npc-rain-memory-keeper",
             DisplayName: "Gardien des Mémoires de Pluie",
             Description: "Un archiviste des souvenirs.",
             Tags: ["rain", "memory"],
             CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [],
             CompatibleRoomClimates: ["Rain"])
     ];
 
     private static NpcEligibilityContext CreateContext(
         string seed = "test-seed",
-        PalaceRoomState palaceState = PalaceRoomState.Neutral,
         string? climate = null,
         RoomType roomType = RoomType.Threshold,
         int nodeDepth = 1,
@@ -64,7 +44,6 @@ public sealed class NpcEncounterSelectorTests
             RoomId: Guid.NewGuid(),
             NodeId: Guid.NewGuid(),
             Seed: seed,
-            PalaceRoomState: palaceState,
             RoomClimate: climate,
             RoomType: roomType,
             NodeDepth: nodeDepth,
@@ -89,16 +68,6 @@ public sealed class NpcEncounterSelectorTests
     }
 
     [Fact]
-    public void SelectEligibleNpc_ShouldReturnSilentWitness_WhenStateIsSilent()
-    {
-        var selector = new NpcEncounterSelector();
-        var result = selector.SelectEligibleNpc(
-            CreateContext(palaceState: PalaceRoomState.Silent), SeedNpcs);
-        result.Should().NotBeNull();
-        result!.Key.Should().Be("npc-silent-witness");
-    }
-
-    [Fact]
     public void SelectEligibleNpc_ShouldReturnDesertExile_WhenClimateIsHeatwave()
     {
         var selector = new NpcEncounterSelector();
@@ -109,16 +78,6 @@ public sealed class NpcEncounterSelectorTests
     }
 
     [Fact]
-    public void SelectEligibleNpc_ShouldReturnRageBeggar_WhenStateIsEnraged()
-    {
-        var selector = new NpcEncounterSelector();
-        var result = selector.SelectEligibleNpc(
-            CreateContext(palaceState: PalaceRoomState.Enraged), SeedNpcs);
-        result.Should().NotBeNull();
-        result!.Key.Should().Be("npc-rage-beggar");
-    }
-
-    [Fact]
     public void SelectEligibleNpc_ShouldReturnRainMemoryKeeper_WhenClimateIsRain()
     {
         var selector = new NpcEncounterSelector();
@@ -126,16 +85,6 @@ public sealed class NpcEncounterSelectorTests
             CreateContext(climate: "Rain"), SeedNpcs);
         result.Should().NotBeNull();
         result!.Key.Should().Be("npc-rain-memory-keeper");
-    }
-
-    [Fact]
-    public void SelectEligibleNpc_ShouldFallbackToNeutral_WhenNoSpecificMatch()
-    {
-        var selector = new NpcEncounterSelector();
-        var result = selector.SelectEligibleNpc(
-            CreateContext(palaceState: PalaceRoomState.Painful), SeedNpcs);
-        result.Should().NotBeNull();
-        result!.Key.Should().Be("npc-neutral-traveler");
     }
 
     [Fact]
@@ -163,7 +112,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Only appears deep.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 MinDepth: 5,
                 MaxDepth: int.MaxValue),
@@ -173,7 +121,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Appears at any depth.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 MinDepth: 0,
                 MaxDepth: 4)
@@ -203,7 +150,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Only appears early.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 MinDepth: 0,
                 MaxDepth: 3),
@@ -213,7 +159,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Appears later.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 MinDepth: 5,
                 MaxDepth: int.MaxValue)
@@ -243,7 +188,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Only in Threshold.",
                 Tags: [],
                 CompatibleRoomTypes: ["Threshold"],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: []),
             new CatalogNpcDefinition(
                 Key: "forest-npc",
@@ -251,7 +195,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Only in Forest.",
                 Tags: [],
                 CompatibleRoomTypes: ["Forest"],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [])
         };
 
@@ -279,7 +222,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Only in Threshold.",
                 Tags: [],
                 CompatibleRoomTypes: ["Threshold"],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [])
         };
 
@@ -301,22 +243,20 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Works everywhere.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: []),
             new CatalogNpcDefinition(
                 Key: "silent-specific",
                 DisplayName: "Silent Only",
-                Description: "Only in Silent.",
+                Description: "Only in Rain.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [PalaceRoomState.Silent],
-                CompatibleRoomClimates: [])
+                CompatibleRoomClimates: ["Rain"])
         };
 
         var selector = new NpcEncounterSelector();
 
         var result = selector.SelectEligibleNpc(
-            CreateContext(palaceState: PalaceRoomState.Silent), npcs);
+            CreateContext(climate: "Rain"), npcs);
         result.Should().NotBeNull();
         result!.Key.Should().Be("silent-specific");
     }
@@ -332,7 +272,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Liée à room.room08.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 BoundRoomKeys: ["room.room08"])
         };
@@ -356,7 +295,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Liée à room.room08.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 BoundRoomKeys: ["room.room08"])
         };
@@ -391,7 +329,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Recrutable comme compagnon.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [])
         };
 
@@ -412,7 +349,6 @@ public sealed class NpcEncounterSelectorTests
                 Description: "Recrutable comme compagnon.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [])
         };
 

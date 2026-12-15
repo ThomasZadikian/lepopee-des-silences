@@ -68,16 +68,6 @@ public static class DevToolsEndpointRouteBuilderExtensions
             return TypedResults.Ok(result);
         });
 
-        group.MapPost("/runs/{runId:guid}/current-room/palace-state", async Task<Ok<DevToolsRunDebugResult>> (
-            Guid runId,
-            DevToolsSetPalaceStateRequest request,
-            IDevToolsRunDebugService service,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await service.ForceCurrentRoomPalaceStateAsync(runId, request.State, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
         group.MapPost("/runs/{runId:guid}/current-room/climate", async Task<Ok<DevToolsRunDebugResult>> (
             Guid runId,
             DevToolsSetClimateRequest request,
@@ -157,15 +147,6 @@ public static class DevToolsEndpointRouteBuilderExtensions
             return TypedResults.Ok(result);
         });
 
-        group.MapGet("/runs/{runId:guid}/psyche", async Task<Ok<DevToolsRunPsycheResult>> (
-    Guid runId,
-    IDevToolsPsycheService service,
-    CancellationToken cancellationToken) =>
-        {
-            var result = await service.GetPsycheAsync(runId, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
         group.MapPost("/runs/{runId:guid}/party/add-ally", async Task<Ok<DevToolsRunDebugResult>> (
     Guid runId,
     DevToolsAddCompanionRequest request,
@@ -218,7 +199,6 @@ public sealed record DevToolsAdvanceRoomsRequest(int Count);
 
 public sealed record DevToolsStartCombatScenarioRequest(string RiskTier);
 
-public sealed record DevToolsSetPalaceStateRequest(string State);
 
 public sealed record DevToolsSetClimateRequest(string Climate);
 

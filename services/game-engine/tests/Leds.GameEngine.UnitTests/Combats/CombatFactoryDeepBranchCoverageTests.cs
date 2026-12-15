@@ -22,9 +22,6 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         Invoke("EncounterBonus", "Elite").Should().NotBeNull();
         Invoke("EncounterBonus", "Rare").Should().NotBeNull();
         Invoke("EncounterBonus", "Combat").Should().NotBeNull();
-        ((bool)Invoke("IsDamageEffect", "Damage")!).Should().BeTrue();
-        ((bool)Invoke("IsDamageEffect", "damagevitality")!).Should().BeTrue();
-        ((bool)Invoke("IsDamageEffect", "Heal")!).Should().BeFalse();
         Invoke("ParseTacticalAreaShape", "single").Should().NotBeNull();
         Action invalidShape = () => Invoke("ParseTacticalAreaShape", "not-a-shape");
         invalidShape.Should().Throw<DomainException>();
@@ -132,9 +129,6 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         ((int)Invoke("ScalePlayerSkillPower", "Damage", 12, 2.0)!).Should().Be(24);
         ((int)Invoke("ScalePlayerSkillPower", "DamageVitality", 12, 2.0)!).Should().Be(24);
 
-        ((int)Invoke("ScaleEnemySkillPower", "Damage", 10, 1.0, PalaceRoomState.Neutral)!).Should().Be(10);
-        ((int)Invoke("ScaleEnemySkillPower", "Damage", 10, 1.0, PalaceRoomState.Painful)!).Should().Be(9);
-        ((int)Invoke("ScaleEnemySkillPower", "Heal", 10, 1.0, PalaceRoomState.Painful)!).Should().Be(10);
     }
 
     [Fact]

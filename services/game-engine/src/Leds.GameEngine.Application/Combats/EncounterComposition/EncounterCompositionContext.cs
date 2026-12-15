@@ -12,7 +12,6 @@ public sealed record EncounterCompositionContext(
     IReadOnlyCollection<CatalogEnemyDefinition> AvailableEnemies,
     int NodeDepth = 0,
     IReadOnlyCollection<ActivePalaceLaw>? ActivePalaceLaws = null,
-    PalaceRoomState PalaceRoomState = PalaceRoomState.Neutral,
     string? RoomClimate = null,
     string? RoomKey = null,
     InfiniteWayEncounterRoll? InfiniteWayRoll = null,

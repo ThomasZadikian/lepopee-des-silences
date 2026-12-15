@@ -7,7 +7,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
 {
     private readonly List<string> _tags;
     private readonly List<string> _compatibleRoomTypes;
-    private readonly List<string> _compatiblePalaceRoomStates;
     private readonly List<string> _compatibleRoomClimates;
     private readonly List<NpcWound> _wounds;
     private readonly List<string> _encounterKeys;
@@ -23,7 +22,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
         CatalogContentStatus status,
         IReadOnlyCollection<string> tags,
         IReadOnlyCollection<string> compatibleRoomTypes,
-        IReadOnlyCollection<string> compatiblePalaceRoomStates,
         IReadOnlyCollection<string> compatibleRoomClimates,
         int? minDepth,
         int? maxDepth,
@@ -39,7 +37,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
     {
         _tags = tags.ToList();
         _compatibleRoomTypes = compatibleRoomTypes.ToList();
-        _compatiblePalaceRoomStates = compatiblePalaceRoomStates.ToList();
         _compatibleRoomClimates = compatibleRoomClimates.ToList();
         _wounds = wounds.ToList();
         _encounterKeys = encounterKeys.ToList();
@@ -57,7 +54,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
 
     public IReadOnlyCollection<string> CompatibleRoomTypes => _compatibleRoomTypes.AsReadOnly();
 
-    public IReadOnlyCollection<string> CompatiblePalaceRoomStates => _compatiblePalaceRoomStates.AsReadOnly();
 
     public IReadOnlyCollection<string> CompatibleRoomClimates => _compatibleRoomClimates.AsReadOnly();
 
@@ -88,7 +84,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
         string version,
         IReadOnlyCollection<string>? tags,
         IReadOnlyCollection<string>? compatibleRoomTypes,
-        IReadOnlyCollection<string>? compatiblePalaceRoomStates,
         IReadOnlyCollection<string>? compatibleRoomClimates,
         int? minDepth = null,
         int? maxDepth = null,
@@ -113,7 +108,6 @@ public sealed class NpcDefinition : CatalogContentBase, INpcDefinition
             status,
             tags?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],
             compatibleRoomTypes?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],
-            compatiblePalaceRoomStates?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],
             compatibleRoomClimates?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [],
             minDepth,
             maxDepth,

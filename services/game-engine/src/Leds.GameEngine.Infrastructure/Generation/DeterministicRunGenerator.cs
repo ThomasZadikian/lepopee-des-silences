@@ -1,7 +1,6 @@
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
-using Leds.GameEngine.Application.Markov;
 using Leds.GameEngine.Application.RoomMaps;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Rooms;
@@ -10,7 +9,6 @@ using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
-using Leds.GameEngine.Infrastructure.Generation.Rooms.States;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Types;
 
 namespace Leds.GameEngine.Infrastructure.Generation;
@@ -20,8 +18,6 @@ public sealed class DeterministicRunGenerator : IRunGenerator
     private readonly ISeededRandomFactory _randomFactory;
     private readonly ICatalogRoomTypeResolver _catalogRoomTypeResolver;
     private readonly IRoomReachabilitySelector _roomReachabilitySelector;
-    private readonly IPalaceRoomStateResolver _palaceRoomStateResolver;
-    private readonly IRunPsycheEvolver _psycheEvolver;
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IRoomTypeGenerationProfileProvider _eventProfiles;
     private readonly IRoomBossProfileResolver _graphBosses;
@@ -30,8 +26,6 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         ISeededRandomFactory randomFactory,
         ICatalogRoomTypeResolver catalogRoomTypeResolver,
         IRoomReachabilitySelector roomReachabilitySelector,
-        IPalaceRoomStateResolver palaceRoomStateResolver,
-        IRunPsycheEvolver psycheEvolver,
         ICatalogContentGateway catalogContentGateway,
         IRoomTypeGenerationProfileProvider eventProfiles,
         IRoomBossProfileResolver graphBosses)
@@ -39,8 +33,6 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         _randomFactory = randomFactory;
         _catalogRoomTypeResolver = catalogRoomTypeResolver;
         _roomReachabilitySelector = roomReachabilitySelector;
-        _palaceRoomStateResolver = palaceRoomStateResolver;
-        _psycheEvolver = psycheEvolver;
         _catalogContentGateway = catalogContentGateway;
         _eventProfiles = eventProfiles;
         _graphBosses = graphBosses;
@@ -79,7 +71,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         if (entry is null)
             throw new InvalidOperationException($"Le Catalogue ne publie pas l’entrée du monde « {worldKey} ».");
 
-        return await GenerateGraphRoomAsync(seed, 0, MapThemeToScaffold(entry.Theme), PalaceRoomState.Neutral,
+        return await GenerateGraphRoomAsync(seed, 0, MapThemeToScaffold(entry.Theme),
             entry, cancellationToken);
     }
 
@@ -89,7 +81,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         var depth = run.CurrentDepth + 1;
         var (type, themeKey, selected) = await ResolveNextRoomAsync(run, depth, cancellationToken);
         var definition = selected ?? await ResolveThemeDefinitionAsync(run, depth, themeKey, cancellationToken);
-        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, definition, type, depth),
+        return await GenerateGraphRoomAsync(run.Seed, depth, type,
             definition, cancellationToken);
     }
 
@@ -102,7 +94,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
 
         var depth = run.CurrentDepth + 1;
         var type = MapThemeToScaffold(destination.Theme);
-        return await GenerateGraphRoomAsync(run.Seed, depth, type, ResolveNextPalaceState(run, destination, type, depth),
+        return await GenerateGraphRoomAsync(run.Seed, depth, type,
             destination, cancellationToken);
     }
 
@@ -115,41 +107,8 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             ?? throw new InvalidOperationException("Le Catalogue ne fournit aucune pièce pour Infinite Way.");
     }
 
-    private PalaceRoomState ResolveNextPalaceState(Run run, CatalogRoomDefinition destination, RoomType roomType, int nextRoomDepth)
-    {
-        // The normal Hall now reacts through tactical memory, not hidden room states.
-        if (run.Mode == RunMode.Normal && destination.Key == Room.HallCatalogKey)
-            return PalaceRoomState.Neutral;
-
-        var matrixVersion = string.IsNullOrWhiteSpace(run.MarkovMatrixVersion)
-            ? MarkovMatrixVersion
-            : run.MarkovMatrixVersion;
-
-        // Inconscient du Palais : distribution latente dérivée de l'historique de salles
-        // (déterministe). Persiste (Advance), accumule (nudge) et biaise la génération.
-        var psyche = _psycheEvolver.Evolve(run);
-
-        return _palaceRoomStateResolver.ResolveNextState(
-            new PalaceRoomStateResolutionContext(
-                Seed: run.Seed,
-                MatrixVersion: matrixVersion,
-                PreviousRoomState: run.CurrentRoom.PalaceState,
-                PreviousRoomType: run.CurrentRoom.RoomType,
-                NextRoomType: roomType,
-                NextRoomDepth: nextRoomDepth,
-                ActiveLawKeys: run.ActivePalaceLaws
-                    .Where(law => !law.IsConsumed)
-                    .Select(law => law.Key)
-                    .ToArray(),
-                ActiveCurseKeys: run.ActiveCurse is { IsConsumed: false } activeCurse
-                    ? [activeCurse.Key]
-                    : [],
-                ActiveClimate: ResolveActiveClimate(run),
-                Psyche: psyche));
-    }
-
     private async Task<Room> GenerateGraphRoomAsync(
-        string seed, int depth, RoomType roomType, PalaceRoomState state,
+        string seed, int depth, RoomType roomType,
         CatalogRoomDefinition definition, CancellationToken cancellationToken)
     {
         var stream = _randomFactory.CreateForRoom(seed, depth, Room.InfiniteWayLayout);
@@ -165,7 +124,7 @@ public sealed class DeterministicRunGenerator : IRunGenerator
             boss = await _graphBosses
                 .ResolveAsync(roomType, cancellationToken);
         var profile = _eventProfiles.GetProfile(roomType);
-        var room = InfiniteWayRoomGraph.Create(depth, roomType, state, definition.Theme,
+        var room = InfiniteWayRoomGraph.Create(depth, roomType, definition.Theme,
             definition.Key == "room.halldentree", boss, profile, stream, destinations,
             training: definition.WorldKey == "developer-island");
         AttachCatalogRoom(room, definition);
@@ -341,6 +300,4 @@ public sealed class DeterministicRunGenerator : IRunGenerator
         return eligible[^1];
     }
 
-    private static string? ResolveActiveClimate(Run run)
-        => RoomWeather.Resolve(run.CurrentRoomId.Value, run.RunModifiers)?.ToString();
 }

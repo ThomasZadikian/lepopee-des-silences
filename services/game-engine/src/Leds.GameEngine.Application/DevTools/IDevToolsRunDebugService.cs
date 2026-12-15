@@ -11,11 +11,6 @@ public interface IDevToolsRunDebugService
 
     Task<DevToolsRunDebugResult> AdvanceRoomsAsync(Guid runId, int count, CancellationToken cancellationToken = default);
 
-    Task<DevToolsRunDebugResult> ForceCurrentRoomPalaceStateAsync(
-        Guid runId,
-        string state,
-        CancellationToken cancellationToken = default);
-
     Task<DevToolsRunDebugResult> ForceCurrentRoomClimateAsync(
         Guid runId,
         string climate,

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Leds.Catalog.Domain.Npcs;
 using Leds.Catalog.Domain.Gameplay;
@@ -136,7 +136,6 @@ public sealed class ExternalCatalogContentSeeder
         e.MaxDepth = item.MaxDepth;
         e.TagsJson = JsonSerializer.Serialize(item.Tags ?? [], JsonOptions);
         e.CompatibleRoomTypesJson = JsonSerializer.Serialize(item.CompatibleRoomTypes ?? [], JsonOptions);
-        e.CompatiblePalaceRoomStatesJson = JsonSerializer.Serialize(item.CompatiblePalaceRoomStates ?? [], JsonOptions);
         e.CompatibleRoomClimatesJson = JsonSerializer.Serialize(item.CompatibleRoomClimates ?? [], JsonOptions);
         e.EmotionalAffinity = string.IsNullOrWhiteSpace(item.EmotionalAffinity)
             ? throw new InvalidOperationException(
@@ -197,7 +196,6 @@ public sealed class ExternalCatalogContentSeeder
         string? Status,
         IReadOnlyList<string>? Tags,
         IReadOnlyList<string>? CompatibleRoomTypes,
-        IReadOnlyList<string>? CompatiblePalaceRoomStates,
         IReadOnlyList<string>? CompatibleRoomClimates,
         int? MinDepth,
         int? MaxDepth,

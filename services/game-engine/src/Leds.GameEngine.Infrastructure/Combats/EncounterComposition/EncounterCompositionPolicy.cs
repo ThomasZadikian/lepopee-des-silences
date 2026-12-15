@@ -38,15 +38,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
         [5] = 11,
     };
 
-    private static readonly IReadOnlyDictionary<PalaceRoomState, string[]> ArchetypePreferenceByState =
-        new Dictionary<PalaceRoomState, string[]>
-        {
-            [PalaceRoomState.Silent] = ["Guard", "Support"],
-            [PalaceRoomState.Painful] = ["Disruptor"],
-            [PalaceRoomState.Enraged] = ["Bruiser", "Skirmisher"],
-            [PalaceRoomState.Violent] = ["Bruiser", "Fragile"],
-        };
-
     public EncounterCompositionResult Compose(EncounterCompositionContext context)
     {
         if (context.AvailableEnemies.Count == 0)
@@ -225,9 +216,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
 
     private static List<CatalogEnemyDefinition> FilterEligibleEnemies(EncounterCompositionContext context)
     {
-        var preferredArchetypes = ArchetypePreferenceByState.GetValueOrDefault(
-            context.PalaceRoomState, []);
-
         return context.AvailableEnemies
             // The authored testing terrace uses only its own practice opponents, even when
             // a higher risk budget would ordinarily fill the roster with generic enemies.
@@ -240,7 +228,6 @@ public sealed class EncounterCompositionPolicy : IEncounterCompositionPolicy
             // (see the "Determinism" tests below) shadows it forever, in every room, for every run.
             .OrderBy(e => IsPreciselyBoundToRoom(e, context.RoomKey) ? 0 : 1)
             .ThenBy(e => GetEncounterCost(e))
-            .ThenBy(e => preferredArchetypes.Contains(e.Archetype, StringComparer.OrdinalIgnoreCase) ? 0 : 1)
             .ThenByDescending(e => e.BaseDifficulty)
             .ThenBy(e => e.Key, StringComparer.Ordinal)
             .ToList();

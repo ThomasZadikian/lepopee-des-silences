@@ -10,7 +10,6 @@ const baseProps = {
   allItems: [],
   allLaws: [],
   allCurses: [],
-  psyche: null,
   combat: null,
 };
 
@@ -25,16 +24,13 @@ const stubs = {
     template: '<div data-child="compagnons"><button class="add" @click="$emit(\'addAlly\', \'npc-1\')"/><button class="remove" @click="$emit(\'removeAlly\')"/></div>',
   },
   RoomDevToolsWindow: {
-    template: '<div data-child="salle"><button class="state" @click="$emit(\'forcePalaceState\', \'Freed\')"/><button class="climate" @click="$emit(\'forceClimate\', \'Calm\')"/></div>',
+    template: '<div data-child="salle"><button class="climate" @click="$emit(\'forceClimate\', \'Calm\')"/></div>',
   },
   LawsDevToolsWindow: {
     template: '<div data-child="lois"><button class="add" @click="$emit(\'activateLaw\', \'law-1\')"/><button class="clear" @click="$emit(\'clearLaws\')"/></div>',
   },
   CursesDevToolsWindow: {
     template: '<div data-child="malediction"><button class="add" @click="$emit(\'activateCurse\', \'curse-1\')"/><button class="clear" @click="$emit(\'clearCurses\')"/></div>',
-  },
-  PsycheDevToolsWindow: {
-    template: '<button data-child="psyche" @click="$emit(\'refresh\')">psyche</button>',
   },
   CombatDevToolsWindow: {
     template: `<div data-child="combat">
@@ -57,7 +53,7 @@ describe('DevToolsMicroMenu coverage margin', () => {
     });
 
     const buttons = wrapper.findAll('.devtools-micro-menu__btn');
-    expect(buttons).toHaveLength(8);
+    expect(buttons).toHaveLength(7);
 
     await buttons[0]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="objets"]')!.click();
@@ -76,9 +72,7 @@ describe('DevToolsMicroMenu coverage margin', () => {
     expect(wrapper.emitted('removeAlly')).toHaveLength(1);
 
     await buttons[3]!.trigger('click');
-    document.querySelector<HTMLElement>('[data-child="salle"] .state')!.click();
     document.querySelector<HTMLElement>('[data-child="salle"] .climate')!.click();
-    expect(wrapper.emitted('forcePalaceState')).toEqual([['Freed']]);
     expect(wrapper.emitted('forceClimate')).toEqual([['Calm']]);
 
     await buttons[4]!.trigger('click');
@@ -93,11 +87,8 @@ describe('DevToolsMicroMenu coverage margin', () => {
     expect(wrapper.emitted('activateCurse')).toEqual([['curse-1']]);
     expect(wrapper.emitted('clearCurses')).toHaveLength(1);
 
-    await buttons[6]!.trigger('click');
-    document.querySelector<HTMLElement>('[data-child="psyche"]')!.click();
-    expect(wrapper.emitted('refreshPsyche')).toHaveLength(1);
 
-    await buttons[7]!.trigger('click');
+    await buttons[6]!.trigger('click');
     document.querySelector<HTMLElement>('[data-child="combat"] .kill-all')!.click();
     document.querySelector<HTMLElement>('[data-child="combat"] .kill-one')!.click();
     document.querySelector<HTMLElement>('[data-child="combat"] .vitals')!.click();

@@ -552,8 +552,7 @@ watch(() => route.params.runId, async () => {
                 <SessionMenu inline />
               </template>
               <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
-                <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent"
-                  :memory="runStore.currentRun.palaceMemory" />
+                <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
               </template>
             </InfiniteWayRunBoard>
           </div>
@@ -757,8 +756,7 @@ watch(() => route.params.runId, async () => {
             <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
           </template>
           <template v-if="runStore.currentRun.enemyRoomStatBonusPercent !== undefined" #room-modifiers>
-            <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent"
-              :memory="runStore.currentRun.palaceMemory" />
+            <RunRoomModifiers :enemy-bonus-percent="runStore.currentRun.enemyRoomStatBonusPercent" />
           </template>
         </HallSideBattle>
       </template>

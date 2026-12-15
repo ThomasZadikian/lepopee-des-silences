@@ -279,7 +279,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         if (hasCatalogBinding)
         {
             selectedNode = TestGameEngineFactory.CreateMapNode(row: 0, lane: 1);
-            var room = Room.Create(0, RoomType.Memory, PalaceRoomState.Neutral, "Welcome",
+            var room = Room.Create(0, RoomType.Memory, "Welcome",
                 null, [selectedNode]);
             room.AttachCatalogBinding(new CatalogRoomBinding(
                 "room.halldentree", "Hall", null, null, null, null, null, false));
@@ -423,7 +423,6 @@ public sealed class ResolveCurrentEventCommandHandlerTests
             Description: "Le Seigneur du Palais.",
             Tags: [],
             CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [],
             CompatibleRoomClimates: [],
             DialogueGraph: new CatalogNpcDialogueGraph(
                 "npc.himlit.dialogue", "1.0", "rencontre-p1-calme",

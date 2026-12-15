@@ -231,7 +231,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         {
             var context = new CombatEncounterDraftContext(run.Id.Value, room.Id.Value, node.Id.Value,
                 room.RoomType.ToString(), room.Depth, (int)RiskTier.Unrated, nameof(NodeEventType.Combat), 1,
-                NodeDepth: node.Row, ActivePalaceLaws: run.ActivePalaceLaws, PalaceRoomState: room.PalaceState,
+                NodeDepth: node.Row, ActivePalaceLaws: run.ActivePalaceLaws,
                 RoomKey: room.CatalogBinding?.Key, InfiniteWayEncounterSeed: run.Seed,
                 IsHallButlerEncounter: HallEncounterPlacement.IsButlerRow(run, room, node.Row));
             var selected = Compose(context, available, context.RiskLevel, context.EncounterType,
@@ -250,7 +250,7 @@ public sealed class CombatEncounterDraftGenerator : ICombatEncounterDraftGenerat
         InfiniteWayEncounterRoll? roll) => _compositionPolicy.Compose(new(
             RoomType: context.RoomType, RoomIndex: context.RoomIndex, RiskLevel: selectionLevel,
             EncounterType: encounterType, AvailableEnemies: available, NodeDepth: context.NodeDepth,
-            ActivePalaceLaws: context.ActivePalaceLaws, PalaceRoomState: context.PalaceRoomState,
+            ActivePalaceLaws: context.ActivePalaceLaws,
             RoomClimate: context.RoomClimate, RoomKey: context.RoomKey, InfiniteWayRoll: roll,
             IsHallButlerEncounter: context.IsHallButlerEncounter));
 

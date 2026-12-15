@@ -18,7 +18,6 @@ public sealed class Room
         RoomId id,
         int depth,
         RoomType roomType,
-        PalaceRoomState palaceState,
         string theme,
         RoomBossProfile? bossProfile,
         RoomState state,
@@ -28,7 +27,6 @@ public sealed class Room
         Id = id;
         Depth = depth;
         RoomType = roomType;
-        PalaceState = palaceState;
         Theme = theme;
         BossProfile = bossProfile;
         State = state;
@@ -45,7 +43,6 @@ public sealed class Room
 
     public RoomType RoomType { get; }
 
-    public PalaceRoomState PalaceState { get; private set; }
 
     public string Theme { get; }
 
@@ -140,7 +137,6 @@ public sealed class Room
     public static Room Create(
         int depth,
         RoomType roomType,
-        PalaceRoomState palaceState,
         string theme,
         RoomBossProfile? bossProfile,
         IEnumerable<MapNode> nodes)
@@ -178,12 +174,9 @@ public sealed class Room
         if (nodeList.Select(n => (n.Lane, n.Row)).Distinct().Count() != nodeList.Count)
             throw new DomainException("Two nodes cannot share a graph position.");
 
-        return new Room(RoomId.New(), depth, roomType, palaceState, theme.Trim(), bossProfile,
+        return new Room(RoomId.New(), depth, roomType, theme.Trim(), bossProfile,
             RoomState.Active, nodeList);
     }
-
-    public static Room Create(int depth, RoomType roomType, string theme, RoomBossProfile? bossProfile,
-        IEnumerable<MapNode> nodes) => Create(depth, roomType, PalaceRoomState.Neutral, theme, bossProfile, nodes);
 
     public MapNode GetNode(NodeId nodeId)
     {
@@ -280,7 +273,6 @@ public sealed class Room
         RoomId id,
         int depth,
         RoomType roomType,
-        PalaceRoomState palaceState,
         string theme,
         RoomBossProfile? bossProfile,
         RoomState state,
@@ -291,42 +283,11 @@ public sealed class Room
         bool hallSconcesExtinguished = false,
         bool entranceMerchantTraded = false)
     {
-        var room = new Room(id, depth, roomType, palaceState, theme, bossProfile, state, nodes, localRuleStates);
+        var room = new Room(id, depth, roomType, theme, bossProfile, state, nodes, localRuleStates);
         room.CurrentNodeDepth = currentNodeDepth;
         room._currentNodeId = currentNodeId;
         room.HallSconcesExtinguished = hallSconcesExtinguished;
         room.EntranceMerchantTraded = entranceMerchantTraded;
         return room;
-    }
-
-    public void DebugSetPalaceState(PalaceRoomState palaceState)
-    {
-        PalaceState = palaceState;
-    }
-
-    public static Room Rehydrate(
-        RoomId id,
-        int depth,
-        RoomType roomType,
-        string theme,
-        RoomBossProfile? bossProfile,
-        RoomState state,
-        int currentNodeDepth,
-        IEnumerable<MapNode> nodes,
-        NodeId? currentNodeId,
-        IEnumerable<LocalRuleState>? localRuleStates = null)
-    {
-        return Rehydrate(
-            id,
-            depth,
-            roomType,
-            PalaceRoomState.Neutral,
-            theme,
-            bossProfile,
-            state,
-            currentNodeDepth,
-            nodes,
-            currentNodeId,
-            localRuleStates);
     }
 }

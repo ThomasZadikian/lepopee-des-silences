@@ -7,7 +7,6 @@ public sealed record NpcEligibilityContext(
     Guid RoomId,
     Guid NodeId,
     string Seed,
-    PalaceRoomState PalaceRoomState,
     string? RoomClimate,
     RoomType RoomType,
     int NodeDepth,

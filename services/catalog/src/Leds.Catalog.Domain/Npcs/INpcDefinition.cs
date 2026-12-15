@@ -8,7 +8,6 @@ public interface INpcDefinition : ICatalogContent
 
     IReadOnlyCollection<string> CompatibleRoomTypes { get; }
 
-    IReadOnlyCollection<string> CompatiblePalaceRoomStates { get; }
 
     IReadOnlyCollection<string> CompatibleRoomClimates { get; }
 

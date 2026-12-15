@@ -1010,15 +1010,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "Un vagabond sans attache qui traverse les couloirs du Palais.",
                 Tags: ["generic", "neutral"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
-                CompatibleRoomClimates: []),
-            ["npc-silent-witness"] = new CatalogNpcDefinition(
-                Key: "npc-silent-witness",
-                DisplayName: "Témoin Silencieux",
-                Description: "Une silhouette figée dans le silence, observatrice immuable.",
-                Tags: ["silence", "witness"],
-                CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [PalaceRoomState.Silent],
                 CompatibleRoomClimates: []),
             ["npc-desert-exile"] = new CatalogNpcDefinition(
                 Key: "npc-desert-exile",
@@ -1026,23 +1017,13 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "Un habitant des sables brûlants, marqué par la chaleur éternelle.",
                 Tags: ["desert", "exile"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: ["Heatwave"]),
-            ["npc-rage-beggar"] = new CatalogNpcDefinition(
-                Key: "npc-rage-beggar",
-                DisplayName: "Mendiant de Rage",
-                Description: "Un être consumé par une colère ancienne, prêt à exploser.",
-                Tags: ["rage", "aggressive"],
-                CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [PalaceRoomState.Enraged],
-                CompatibleRoomClimates: []),
             ["npc-rain-memory-keeper"] = new CatalogNpcDefinition(
                 Key: "npc-rain-memory-keeper",
                 DisplayName: "Gardien des Mémoires de Pluie",
                 Description: "Un archiviste dont les souvenirs s'écoulent comme la pluie.",
                 Tags: ["rain", "memory"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: ["Rain"]),
             ["npc.test.offering-giver"] = new CatalogNpcDefinition(
                 Key: "npc.test.offering-giver",
@@ -1050,7 +1031,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "PNJ de test portant des offres mécaniques.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 BoundRoomKeys: ["room.room08"],
                 Offerings:

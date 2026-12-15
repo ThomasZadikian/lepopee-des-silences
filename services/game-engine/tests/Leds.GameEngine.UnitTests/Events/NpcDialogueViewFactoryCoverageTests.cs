@@ -142,7 +142,6 @@ public sealed class NpcDialogueViewFactoryCoverageTests
             "description",
             [],
             ["Threshold"],
-            [PalaceRoomState.Neutral],
             [],
             DialogueGraph: graph);
 

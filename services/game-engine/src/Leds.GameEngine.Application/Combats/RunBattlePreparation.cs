@@ -24,8 +24,7 @@ internal static class RunBattlePreparation
         var roster = combatFactory.BuildRoster(
             combatId, draft, run.PlayerState, run.RunModifiers,
             attackPower: run.Attack, defense: run.Defense, speed: run.Speed,
-            palaceRoomState: run.Mode == RunMode.Normal && room.IsEntranceHall
-                ? PalaceRoomState.Neutral : room.PalaceState, focus: run.Focus,
+            focus: run.Focus,
             magicAttack: run.MagicAttack, magicDefense: run.MagicDefense,
             skillEffects: skillEffects,
             typedDamageReductions: ToTypedDamageReductions(run.TypedDamageReductions),

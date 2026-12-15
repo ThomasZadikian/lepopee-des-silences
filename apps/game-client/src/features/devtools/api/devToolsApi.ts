@@ -4,10 +4,8 @@ import type {
   DevToolsCombatResponse,
   DevToolsCombatRiskTier,
   DevToolsCombatScenarioResponse,
-  DevToolsRunPsycheResponse,
   DevToolsRunResponse,
   DevToolsStatusResponse,
-  PalaceRoomStateKey,
   RoomClimateKey,
 } from '../types/devToolsTypes';
 
@@ -76,14 +74,6 @@ export const devToolsApi = {
     return post<DevToolsRunResponse>(token, `/api/dev/v2/runs/${runId}/advance-rooms`, { count });
   },
 
-  forcePalaceRoomState(token: string, runId: string, state: PalaceRoomStateKey) {
-    return post<DevToolsRunResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/current-room/palace-state`,
-      { state },
-    );
-  },
-
   forceRoomClimate(token: string, runId: string, climate: RoomClimateKey) {
     return post<DevToolsRunResponse>(
       token,
@@ -135,15 +125,7 @@ export const devToolsApi = {
     );
   },
 
-  getPsyche(token: string, runId: string) {
-    return request<DevToolsRunPsycheResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/psyche`,
-      { method: 'GET' },
-    );
-  },
-
-    addAlly(token: string, runId: string, companionNpcKey: string) {
+  addAlly(token: string, runId: string, companionNpcKey: string) {
     return post<DevToolsRunResponse>(
       token,
       `/api/dev/v2/runs/${runId}/party/add-ally`,

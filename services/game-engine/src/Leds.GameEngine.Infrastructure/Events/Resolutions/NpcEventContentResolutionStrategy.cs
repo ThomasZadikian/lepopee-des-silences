@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Events.Contracts;
 using Leds.GameEngine.Application.Events.Npcs;
 using Leds.GameEngine.Application.Events.Resolution;
@@ -41,7 +41,6 @@ public sealed class NpcEventContentResolutionStrategy : IEventContentResolutionS
             RoomId: Guid.Empty,
             NodeId: Guid.Empty,
             Seed: context.Seed,
-            PalaceRoomState: context.PalaceRoomState ?? Domain.Rooms.PalaceRoomState.Neutral,
             RoomClimate: context.RoomClimate,
             RoomType: context.RoomType,
             NodeDepth: context.NodeDepth,

@@ -121,23 +121,6 @@ describe('RunPage session and test controls', () => {
     view.unmount();
   });
 
-  it.each([false, true])('shows the Palace memory and its counterplay (combat: %s)', async (combat) => {
-    const view = mountRun('Normal', { combat });
-    const store = useRunStore();
-    expect(view.find('[aria-label="Mémoire du Palais"]').exists()).toBe(false);
-    store.currentRun = {
-      ...store.currentRun!, enemyRoomStatBonusPercent: 0,
-      palaceMemory: { label: 'Formation repérée', description: 'Quitter le rang marqué évite le Sceau.' },
-    };
-    await flushPromises();
-
-    const memory = view.get('[aria-label="Mémoire du Palais"]');
-    expect(memory.get('summary').text()).toContain('Formation repérée');
-    expect(memory.attributes('open')).toBeUndefined();
-    expect(memory.get('p').text()).toBe('Quitter le rang marqué évite le Sceau.');
-    view.unmount();
-  });
-
   it.each([
     { motion: true, reward: false }, { motion: true, reward: true }, { motion: false, reward: true },
   ])('returns from a Hall combat (motion: $motion, reward: $reward)', async ({ motion, reward }) => {

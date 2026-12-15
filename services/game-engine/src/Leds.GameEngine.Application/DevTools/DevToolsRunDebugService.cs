@@ -189,22 +189,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         return [];
     }
 
-    public async Task<DevToolsRunDebugResult> ForceCurrentRoomPalaceStateAsync(
-        Guid runId,
-        string state,
-        CancellationToken cancellationToken = default)
-    {
-        if (!Enum.TryParse<PalaceRoomState>(state, ignoreCase: true, out var parsedState))
-            throw new DomainException($"Unsupported palace room state '{state}'.");
-
-        var run = await GetRunAsync(runId, cancellationToken);
-        run.CurrentRoom.DebugSetPalaceState(parsedState);
-
-        await _runRepository.UpdateAsync(run, cancellationToken);
-
-        return new DevToolsRunDebugResult("Current room palace state forced.", RunDto.FromDomain(run));
-    }
-
     public async Task<DevToolsRunDebugResult> ForceCurrentRoomClimateAsync(
         Guid runId,
         string climate,

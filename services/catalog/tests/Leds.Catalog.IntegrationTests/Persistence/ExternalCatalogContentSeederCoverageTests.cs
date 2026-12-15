@@ -157,7 +157,6 @@ public sealed class ExternalCatalogContentSeederCoverageTests
         var status = explicitValues ? "\"Draft\"" : "null";
         var tags = explicitValues ? "[\"tag-a\"]" : "null";
         var roomTypes = explicitValues ? "[\"Npc\"]" : "null";
-        var roomStates = explicitValues ? "[\"Freed\"]" : "null";
         var climates = explicitValues ? "[\"Calm\"]" : "null";
         var persona = explicitValues
             ? "{\"tone\":\"Quiet\",\"register\":\"Silence\",\"needs\":[],\"offerings\":[]}"
@@ -182,7 +181,6 @@ public sealed class ExternalCatalogContentSeederCoverageTests
               "status": {{status}},
               "tags": {{tags}},
               "compatibleRoomTypes": {{roomTypes}},
-              "compatiblePalaceRoomStates": {{roomStates}},
               "compatibleRoomClimates": {{climates}},
               "minDepth": null,
               "maxDepth": null,

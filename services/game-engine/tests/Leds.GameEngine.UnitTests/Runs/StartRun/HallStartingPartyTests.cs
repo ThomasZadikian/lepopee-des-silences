@@ -73,7 +73,7 @@ public sealed class HallStartingPartyTests
         new PlayerRunSnapshotCharacterStats(100, 10, 5, 0, 10, 10, 0, 20, 0), []);
 
     private static CatalogNpcDefinition Npc(string id) =>
-        new($"npc.{id}", id, "", [], [], [], [],
+        new($"npc.{id}", id, "", [], [], [],
             Offerings: [new($"offer.{id}.companion", "Companion", $"character.{id}", 1, true, [],
                 new CatalogCompanionKit(65, 5, 5, 2, 10, 9, 5, 55, 0, ["skill.basic.strike", "skill.test"]))]);
 }

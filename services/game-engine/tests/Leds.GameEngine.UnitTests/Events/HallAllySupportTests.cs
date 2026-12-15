@@ -17,7 +17,7 @@ public sealed class HallAllySupportTests
 {
     private static readonly CatalogNpcDialogueNode Entry = new("entry", "NPC", [], []);
     private static readonly CatalogNpcDefinition Host = new("npc.majordome", "NPC", "",
-        [], [], [], [], DialogueGraph: new CatalogNpcDialogueGraph(
+        [], [], [], DialogueGraph: new CatalogNpcDialogueGraph(
             "test.graph", "1.0", "entry", new Dictionary<string, CatalogNpcDialogueNode> { ["entry"] = Entry }));
 
     [Fact]

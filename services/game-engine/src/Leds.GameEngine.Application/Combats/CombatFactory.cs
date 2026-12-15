@@ -50,7 +50,6 @@ public sealed class CombatFactory : ICombatFactory
         int attackPower = 0,
         int defense = 0,
         int speed = 10,
-        PalaceRoomState palaceRoomState = PalaceRoomState.Neutral,
         int focus = 0,
         IReadOnlyDictionary<string, IReadOnlyList<SkillStatusEffectSpec>>? skillEffects = null,
         IReadOnlyDictionary<EmotionalType, int>? typedDamageReductions = null,
@@ -344,8 +343,7 @@ public sealed class CombatFactory : ICombatFactory
                     RoomClimate.Heatwave => 1.10,
                     _ => 1.0
                 }) * (build is null ? bossPowerMultiplier : 1.0);
-                var enemyStartingGuard = (palaceRoomState == PalaceRoomState.Silent ? 8 : 0)
-                    + (build?.StartingGuard ?? bossGuardBonus);
+                var enemyStartingGuard = build?.StartingGuard ?? bossGuardBonus;
 
                 // Attack/Defense/Focus/Speed all keep pace with run depth and active
                 // Palace Laws the same way Vitality/Power do, via the same difficulty
@@ -361,11 +359,7 @@ public sealed class CombatFactory : ICombatFactory
                     .Select(s =>
                     {
                         var scaledSkill = _enemyStatScaler.Scale(baseVitality, s.BasePower, difficulty);
-                        var power = ScaleEnemySkillPower(
-                            s.EffectType,
-                            scaledSkill.Power,
-                            enemyPowerMultiplier,
-                            palaceRoomState);
+                        var power = Math.Max(1, (int)Math.Round(scaledSkill.Power * enemyPowerMultiplier));
 
                         return CombatantSkill.Create(
                             s.Key,
@@ -933,27 +927,6 @@ public sealed class CombatFactory : ICombatFactory
         }
 
         return Math.Max(1, (int)Math.Round(basePower * attackPowerMultiplier));
-    }
-
-    private static int ScaleEnemySkillPower(
-        string effectType,
-        int basePower,
-        double climateMultiplier,
-        PalaceRoomState palaceRoomState)
-    {
-        var multiplier = climateMultiplier;
-        if (palaceRoomState == PalaceRoomState.Painful && IsDamageEffect(effectType))
-        {
-            multiplier *= 0.90;
-        }
-
-        return Math.Max(1, (int)Math.Round(basePower * multiplier));
-    }
-
-    private static bool IsDamageEffect(string effectType)
-    {
-        return string.Equals(effectType, "Damage", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(effectType, "DamageVitality", StringComparison.OrdinalIgnoreCase);
     }
 
     private static TacticalAreaShape ParseTacticalAreaShape(string value)

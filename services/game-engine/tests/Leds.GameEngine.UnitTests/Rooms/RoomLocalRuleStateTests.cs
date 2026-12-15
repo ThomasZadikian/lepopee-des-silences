@@ -24,7 +24,7 @@ public sealed class RoomLocalRuleStateTests
         var bossNode = CreateAvailableNode(lane: 9, row: 9, isBoss: true);
 
         return Room.Create(
-            depth: 0, RoomType.Threshold, PalaceRoomState.Neutral, "Threshold",
+            depth: 0, RoomType.Threshold, "Threshold",
             CreateBossProfile(), [bossNode]);
     }
 

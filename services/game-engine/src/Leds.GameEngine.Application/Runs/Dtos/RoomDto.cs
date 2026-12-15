@@ -16,7 +16,6 @@ public sealed record RoomDto(
     IReadOnlyCollection<MapNodeDto> Nodes,
     IReadOnlyCollection<MapNodeDto> AvailableNodes,
     string? ActiveClimate = null,
-    PalaceRoomStateDto? PalaceState = null,
     string? CatalogRoomKey = null,
     string? CatalogName = null,
     string? CatalogNarrative = null,
@@ -44,7 +43,6 @@ public sealed record RoomDto(
             room.Nodes.Select(MapNodeDto.FromDomain).ToArray(),
             room.AvailableNodes.Select(MapNodeDto.FromDomain).ToArray(),
             activeClimate,
-            PalaceRoomStateDto.FromDomain(room.PalaceState),
             room.CatalogBinding?.Key,
             room.CatalogBinding?.DisplayName,
             room.CatalogBinding?.NarrativeText,
@@ -74,43 +72,4 @@ public sealed record GroundItemDto(
         item.Rarity.ToString(),
         item.Quantity,
         RunItemOriginDto.FromDomain(item.Origin));
-}
-
-public sealed record PalaceRoomStateDto(
-    string Key,
-    string Label,
-    string Description,
-    string Tone)
-{
-    public static PalaceRoomStateDto FromDomain(PalaceRoomState state)
-    {
-        return state switch
-        {
-            PalaceRoomState.Silent => new(
-                "silent",
-                "Silencieuse",
-                "La salle retient son souffle et pousse les ennemis a se retrancher.",
-                "silent"),
-            PalaceRoomState.Painful => new(
-                "painful",
-                "Douloureuse",
-                "La salle transforme la violence directe en douleur persistante.",
-                "painful"),
-            PalaceRoomState.Enraged => new(
-                "enraged",
-                "Enragee",
-                "La salle nourrit une agressivite instable.",
-                "danger"),
-            PalaceRoomState.Violent => new(
-                "violent",
-                "Violente",
-                "La salle favorise les affrontements brutaux.",
-                "danger"),
-            _ => new(
-                "neutral",
-                "Neutre",
-                "La salle ne manifeste pas d'etat adaptatif notable.",
-                "neutral")
-        };
-    }
 }

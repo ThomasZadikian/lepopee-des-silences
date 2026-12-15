@@ -4,14 +4,13 @@ import type { ItemDefinitionView } from '../../party/types/itemTypes';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
-import type { DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
+import type { RoomClimateKey } from '../types/devToolsTypes';
 import ItemsDevToolsWindow from '../windows/ItemsDevToolsWindow.vue';
 import RunDevToolsWindow from '../windows/RunDevToolsWindow.vue';
 import PartyDevToolsWindow from '../windows/PartyDevToolsWindow.vue';
 import RoomDevToolsWindow from '../windows/RoomDevToolsWindow.vue';
 import LawsDevToolsWindow from '../windows/LawsDevToolsWindow.vue';
 import CursesDevToolsWindow from '../windows/CursesDevToolsWindow.vue';
-import PsycheDevToolsWindow from '../windows/PsycheDevToolsWindow.vue';
 import CombatDevToolsWindow from '../windows/CombatDevToolsWindow.vue';
 
 const props = defineProps<{
@@ -20,7 +19,6 @@ const props = defineProps<{
   allItems: ItemDefinitionView[];
   allLaws: PalaceLawDefinitionView[];
   allCurses: CurseDefinitionView[];
-  psyche: DevToolsRunPsycheResponse | null;
   combat: TacticalCombatRuntimeDto | null;
 }>();
 
@@ -28,7 +26,6 @@ const emit = defineEmits<{
   startCombatScenario: [];
   advanceRoom: [];
   advanceRooms: [count: number];
-  forcePalaceState: [state: PalaceRoomStateKey];
   forceClimate: [climate: RoomClimateKey];
   activateLaw: [lawKey: string];
   clearLaws: [];
@@ -37,7 +34,6 @@ const emit = defineEmits<{
   addAlly: [companionNpcKey: string];
   removeAlly: [];
   addItem: [itemDefinitionKey: string, quantity: number];
-  refreshPsyche: [];
   killEnemies: [];
   killEnemy: [combatantId: string];
   setVitals: [combatantId: string, vitality: number, guard: number];
@@ -46,7 +42,7 @@ const emit = defineEmits<{
 
 type WindowKey =
   | 'objets' | 'run' | 'compagnons'
-  | 'salle' | 'lois' | 'malediction' | 'psyche' | 'combat';
+  | 'salle' | 'lois' | 'malediction' | 'combat';
 
 const entries: { key: WindowKey; label: string }[] = [
   { key: 'objets', label: 'Objets' },
@@ -55,7 +51,6 @@ const entries: { key: WindowKey; label: string }[] = [
   { key: 'salle', label: 'Salle' },
   { key: 'lois', label: 'Lois' },
   { key: 'malediction', label: 'Malédictions' },
-  { key: 'psyche', label: 'Psyché' },
   { key: 'combat', label: 'Combat' },
 ];
 
@@ -107,7 +102,6 @@ const activeWindow = ref<WindowKey | null>(null);
         v-else-if="activeWindow === 'salle'"
         :disabled="props.disabled"
         :is-loading="props.isLoading"
-        @force-palace-state="(state) => emit('forcePalaceState', state)"
         @force-climate="(climate) => emit('forceClimate', climate)"
       />
       <LawsDevToolsWindow
@@ -125,13 +119,6 @@ const activeWindow = ref<WindowKey | null>(null);
         :all-curses="props.allCurses"
         @activate-curse="(key) => emit('activateCurse', key)"
         @clear-curses="emit('clearCurses')"
-      />
-      <PsycheDevToolsWindow
-        v-else-if="activeWindow === 'psyche'"
-        :disabled="props.disabled"
-        :is-loading="props.isLoading"
-        :psyche="props.psyche"
-        @refresh="emit('refreshPsyche')"
       />
       <CombatDevToolsWindow
         v-else-if="activeWindow === 'combat'"

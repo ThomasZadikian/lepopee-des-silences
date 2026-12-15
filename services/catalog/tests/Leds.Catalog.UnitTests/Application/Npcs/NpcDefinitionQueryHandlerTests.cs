@@ -33,7 +33,6 @@ public sealed class NpcDefinitionQueryHandlerTests
         dto.Name.Should().Be("Voyageur neutre");
         dto.Status.Should().Be("Active");
         dto.Tags.Should().BeEquivalentTo("npc", "generic");
-        dto.CompatiblePalaceRoomStates.Should().BeEmpty();
         dto.CompatibleRoomClimates.Should().BeEmpty();
         dto.MinDepth.Should().BeNull();
         dto.MaxDepth.Should().BeNull();
@@ -56,29 +55,6 @@ public sealed class NpcDefinitionQueryHandlerTests
         response.Definitions.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task ListActive_ShouldMapPalaceRoomStatesCorrectly()
-    {
-        var definition = CreateNpcDefinitionWithStateConstraints();
-
-        var readStore = Substitute.For<INpcDefinitionReadStore>();
-        readStore.ListActiveAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyCollection<INpcDefinition>>(
-                new[] { definition }));
-
-        var handler = new ListActiveNpcDefinitionsQueryHandler(readStore);
-
-        var response = await handler.Handle(
-            new ListActiveNpcDefinitionsQuery(),
-            CancellationToken.None);
-
-        var dto = response.Definitions.Single();
-        dto.CompatiblePalaceRoomStates.Should().BeEquivalentTo("Silent");
-        dto.CompatibleRoomClimates.Should().BeEquivalentTo("Rain");
-        dto.MinDepth.Should().Be(1);
-        dto.MaxDepth.Should().Be(5);
-    }
-
     private static INpcDefinition CreateNpcDefinition()
     {
         var definition = NpcDefinition.Create(
@@ -88,7 +64,6 @@ public sealed class NpcDefinitionQueryHandlerTests
             "alpha-0.8.1",
             tags: ["npc", "generic"],
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null);
 
         definition.Activate();
@@ -104,7 +79,6 @@ public sealed class NpcDefinitionQueryHandlerTests
             "alpha-0.8.1",
             tags: null,
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: ["Silent"],
             compatibleRoomClimates: ["Rain"],
             minDepth: 1,
             maxDepth: 5);

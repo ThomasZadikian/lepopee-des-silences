@@ -4,13 +4,8 @@
 
 **Périmètre :** combat normal d’Infinite Way. Pas de grille, pas de déplacements par cases, pas d’accès POC. Les classes et routes historiques nommées `TacticalCombat` sont toujours utilisées par le combat de côté ; leur nom n’est pas une preuve de l’existence d’un deuxième moteur de jeu.
 
-## Mémoire du Palais (premier essai, Hall)
-
-- Uniquement dans les traversées normales du Hall. Le Palais observe le rang des héros encore debout à la validation de leurs actions, déplacement compris. Les actions ennemies, une fuite et les combats d’atelier ne l’entraînent pas.
-- À la victoire, si au moins deux actions de héros sont observables, une majorité stricte avec au moins deux héros à l’Avant renforce la mémoire d’un cran. Sinon, elle recule d’un cran. Trop peu d’actions : pas de changement. États : **Le Palais écoute** → **Le Palais observe** → **Formation repérée**. Les deux compteurs de combat et la mémoire de traversée survivent à la reprise ; rembobiner une pièce ne fait pas oublier les combats déjà gagnés. Une nouvelle traversée repart sans mémoire.
-- En **Formation repérée**, la Sentinelle du Seuil essaie d’ancrer son **Sceau du Seuil** à l’Avant tant qu’une cible y est légale. Sinon elle conserve son ciblage habituel. Aucun changement de technique, de coût, de recharge ni d’effet ; **Dernière Porte**, les autres ennemis et la difficulté chiffrée ne changent pas.
-- **Modificateurs**, sur la carte et en combat, affiche son état et permet de déplier une explication pour savoir comment réagir. Le joueur peut quitter le rang marqué ou attirer le Sceau sur un héros isolé. Dans le Hall normal, cette mémoire remplace le biais de la Psyché sur la salle et ses effets tactiques invisibles. Lois, climat et bonus de profondeur restent indépendants.
-
+La formation et les actions des combats précédents ne modifient pas l’IA.
+Les lois, le climat et les modificateurs de progression s’appliquent indépendamment.
 
 ## Actions natives
 

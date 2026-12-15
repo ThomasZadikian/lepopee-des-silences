@@ -14,7 +14,6 @@ public sealed record CombatEncounterDraftContext(
     int EnemyCount,
     int NodeDepth = 0,
     IReadOnlyCollection<ActivePalaceLaw>? ActivePalaceLaws = null,
-    PalaceRoomState PalaceRoomState = PalaceRoomState.Neutral,
     string? RoomClimate = null,
     IReadOnlyCollection<CombatEncounterDraftAlly>? PartyAllies = null,
     string? RoomKey = null,

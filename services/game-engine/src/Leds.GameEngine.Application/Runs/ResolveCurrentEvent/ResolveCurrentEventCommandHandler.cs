@@ -139,11 +139,10 @@ public sealed class ResolveCurrentEventCommandHandler
                 // NodeEventType.FinalBoss is intentionally excluded from the standard content
                 // pipeline (its content is authored directly by FinalBossNodeEventResolver, not
                 // reward-profile-driven like the other combat tiers). Him'Lit speaks here: his
-                // attitude depends on how many times he's already been met and on the state of
-                // the room preceding his (his own room is always Neutral by construction).
+                // attitude depends on how many times he's already been met.
                 var himlitRelationship = run.BeginOrResumeNpcEncounter("npc.himlit");
                 var himlitFragments = await BuildHimLitTauntFragmentsAsync(
-                    himlitRelationship, run, room, cancellationToken);
+                    himlitRelationship, cancellationToken);
 
                 if (himlitFragments.Count > 0)
                 {
@@ -319,8 +318,6 @@ public sealed class ResolveCurrentEventCommandHandler
 
     private async Task<IReadOnlyCollection<NarrativeFragmentDto>> BuildHimLitTauntFragmentsAsync(
         Leds.GameEngine.Domain.Npcs.NpcRelationship relationship,
-        Run run,
-        Room room,
         CancellationToken cancellationToken)
     {
         var npcs = await _catalogContentGateway.ListNpcDefinitionsAsync(cancellationToken);
@@ -331,13 +328,7 @@ public sealed class ResolveCurrentEventCommandHandler
             return Array.Empty<NarrativeFragmentDto>();
         }
 
-        var precedingRoomState = run.Rooms
-            .Where(r => r.Depth == room.Depth - 1)
-            .Select(r => r.PalaceState)
-            .FirstOrDefault();
-
-        var nodeKey = HimLitDialogueAttitudeResolver.ResolveNodeKey(relationship.TimesMet, precedingRoomState);
-
+        var nodeKey = HimLitDialogueAttitudeResolver.ResolveNodeKey(relationship.TimesMet);
         return !npc.DialogueGraph.Nodes.TryGetValue(nodeKey, out var node)
             ? Array.Empty<NarrativeFragmentDto>()
             : node.Lines.Select(line => new NarrativeFragmentDto(node.Speaker, line)).ToArray();
@@ -411,7 +402,6 @@ public sealed class ResolveCurrentEventCommandHandler
             EnemyCount: Math.Min(enemyCount, TacticalCombatFactory.MaxSideBattleEnemies),
             NodeDepth: selectedNode.Row,
             ActivePalaceLaws: run.ActivePalaceLaws,
-            PalaceRoomState: room.PalaceState,
             RoomClimate: ResolveActiveClimate(run, room),
             PartyAllies: RunBattlePreparation.BuildPartyAllies(run),
             RoomKey: room.CatalogBinding?.Key,
@@ -486,7 +476,6 @@ public sealed class ResolveCurrentEventCommandHandler
                 .Where(law => !law.IsConsumed)
                 .Select(law => law.Key)
                 .ToArray(),
-            PalaceRoomState: room.PalaceState,
             RoomClimate: ResolveActiveClimate(run, room),
             RoomKey: room.CatalogBinding?.Key,
             RecruitedCompanionNpcKeys: RecruitedCompanionNpcKeys(run));

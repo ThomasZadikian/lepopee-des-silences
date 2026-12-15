@@ -46,7 +46,6 @@ const sections: TutorialSection[] = [
     paragraphs: [
       "La profondeur mesure votre progression dans le Palais. Les adversaires ordinaires viennent du bestiaire de la pièce et reçoivent +2 % de caractéristiques par pièce franchie, en plus de leur rareté et de leurs talents.",
       "Chaque salle peut porter un climat passager (Gris, Pluie, Canicule, Grêle) qui module temporairement la puissance des ennemis ou la garde de départ des combattants.",
-      "L'état du Palais dans une salle (Neutre, Douloureux, Silencieux…) influence aussi le déroulement des combats qui s'y jouent.",
       "Les Lois du Palais, une fois actives, appliquent des effets qui persistent selon leur portée : le temps de la salle, du combat, ou de toute la run.",
     ],
   },

@@ -103,7 +103,7 @@ public sealed class NpcEventChoiceResolverDeepBranchCoverageTests
     }
 
     private static CatalogNpcDefinition Npc(IReadOnlyCollection<CatalogNpcWound>? wounds) =>
-        new("npc.test", "NPC", "Description", [], [], [], [], Wounds: wounds);
+        new("npc.test", "NPC", "Description", [], [], [], Wounds: wounds);
 
     private static CatalogRewardCurseEntry Entry(
         IReadOnlyCollection<CatalogRewardCurseAvailability>? availability = null,

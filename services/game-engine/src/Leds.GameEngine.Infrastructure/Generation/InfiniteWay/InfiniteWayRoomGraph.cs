@@ -39,7 +39,7 @@ public static class InfiniteWayRoomGraph
     private static readonly NodeEventType[] HallLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
 
     public static Room Create(
-        int depth, RoomType type, PalaceRoomState state, string theme, bool isHall, RoomBossProfile? boss,
+        int depth, RoomType type, string theme, bool isHall, RoomBossProfile? boss,
         RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations,
         bool training = false)
     {
@@ -147,6 +147,6 @@ public static class InfiniteWayRoomGraph
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, state, theme, isHall ? null : boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
+        return Room.Create(depth, type, theme, isHall ? null : boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
     }
 }

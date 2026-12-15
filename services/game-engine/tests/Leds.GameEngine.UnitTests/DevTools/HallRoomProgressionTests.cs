@@ -87,7 +87,7 @@ public sealed class HallRoomProgressionTests
 
     private static Room BuildRoom(int depth)
     {
-        var room = InfiniteWayRoomGraph.Create(depth, RoomType.Memory, PalaceRoomState.Neutral,
+        var room = InfiniteWayRoomGraph.Create(depth, RoomType.Memory,
             Hall.Theme, true, null, new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Memory),
             new Random(11), []);
         room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
