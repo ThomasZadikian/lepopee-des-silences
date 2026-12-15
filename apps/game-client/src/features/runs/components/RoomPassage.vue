@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<{
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
-  'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4`,
+  'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=2`,
     label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
 } as const;
 
