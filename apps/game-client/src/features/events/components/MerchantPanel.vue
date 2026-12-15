@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import portrait from '@/assets/npc-portraits/marchande-du-hall.webp';
 import SigilIcon from '@/shared/components/SigilIcon.vue';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
@@ -29,6 +30,12 @@ const merchantLine = computed<PalaceDialogueLine>(() => ({
   text: knowsHall.value ? 'Le Hall a ses habitudes : certains soirs, même les portes semblent écouter.'
     : 'Avant de reprendre la route, dis-moi : tu cherches quelque chose ou tu veux te délester ?',
 }));
+const remember = usePalaceDialogueHistory()?.conversation(() => `Le Comptoir · ${props.roomName || 'Le Palais'}`);
+function askAboutHall() {
+  remember?.(previousMerchantLine);
+  knowsHall.value = true;
+  remember?.(merchantLine.value);
+}
 const exit = computed(() => props.offer.choices?.find(o => o.payloadKey === 'decline:merchant'));
 const options = computed(() => (props.offer.choices ?? []).filter(o =>
   view.value === 'Vendre' ? o.rewardType === 'MerchantSale'
@@ -70,7 +77,10 @@ function onKeydown(event: KeyboardEvent) {
     }
   }
 }
-onMounted(() => panel.value?.focus());
+onMounted(() => {
+  remember?.(merchantLine.value);
+  panel.value?.focus();
+});
 </script>
 
 <template>
@@ -106,7 +116,7 @@ onMounted(() => panel.value?.focus());
           <button type="button" :disabled="busy" @click="show('Vendre')">
             J’ai quelques objets à te proposer. <span>Vendre →</span>
           </button>
-          <button v-if="!knowsHall" type="button" :disabled="busy" @click="knowsHall = true">
+          <button v-if="!knowsHall" type="button" :disabled="busy" @click="askAboutHall">
             {{ hallQuestion }} <span>Discuter →</span>
           </button>
           <button v-else type="button" :disabled="busy" @click="knowsHall = false">Revenir à la conversation.</button>

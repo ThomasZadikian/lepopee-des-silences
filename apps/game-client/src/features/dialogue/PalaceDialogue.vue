@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import DialogueHistoryButton from './DialogueHistoryButton.vue';
 import { palaceDialoguePortraits, palaceSpeakerName, type PalaceDialogueLine } from './palaceDialogue';
 
 const props = withDefaults(defineProps<{
   line: PalaceDialogueLine;
   previous?: PalaceDialogueLine | null;
   compact?: boolean;
+  hideHistory?: boolean;
   advanceable?: boolean;
   advanceLabel?: string;
   disabled?: boolean;
@@ -44,8 +46,11 @@ function markPortraitFailed(event: Event) {
         </p>
         <p class="palace-echo__text" :class="{ 'palace-echo__text--thought': line.kind === 'thought' }">{{ line.text }}</p>
       </div>
-      <button v-if="advanceable" type="button" class="palace-echo__advance" data-dialogue-advance
-        :disabled="disabled" @click.stop="emit('advance')">{{ advanceLabel }}</button>
+      <div class="palace-echo__actions">
+        <DialogueHistoryButton v-if="!hideHistory" />
+        <button v-if="advanceable" type="button" class="palace-echo__advance" data-dialogue-advance
+          :disabled="disabled" @click.stop="emit('advance')">{{ advanceLabel }}</button>
+      </div>
     </section>
   </div>
 </template>
@@ -136,11 +141,13 @@ function markPortraitFailed(event: Event) {
   font: 400 clamp(1.02rem, 1.6vw, 1.38rem)/1.35 var(--font-display, Georgia, serif);
 }
 .palace-echo__text--thought { font-style: italic; }
+.palace-echo__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-block-start: .55rem; }
+.palace-echo__actions:empty { display: none; }
 .palace-echo__advance {
   display: block;
   width: max-content;
   max-width: 100%;
-  margin: .55rem 0 0 auto;
+  margin: 0 0 0 auto;
   padding: .35rem .7rem;
   border: 1px solid #ecd09f61;
   border-radius: 8px;

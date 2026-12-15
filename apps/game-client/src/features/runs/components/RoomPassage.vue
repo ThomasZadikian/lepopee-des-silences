@@ -3,10 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene } from './hallRestScenes';
 
-const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' }>(), { variant: 'passage' });
+const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest'; roomNumber?: number }>(), { variant: 'passage' });
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
@@ -22,6 +23,9 @@ const clip = computed(() => restShot.value
       cues: hallRestDialogue[restShot.value.id],
     }
   : videos[props.variant === 'opening' ? 'opening' : 'passage']);
+
+const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber
+  ? `${clip.value.label} · Salle ${props.roomNumber}` : clip.value.label);
 
 const emit = defineEmits<{ finish: [] }>();
 const dialog = ref<HTMLDialogElement>();
@@ -68,6 +72,7 @@ function openCue(cue: CinematicDialogueCue) {
   clearDeadline();
   activeCue.value = cue;
   lineIndex.value = 0;
+  remember?.(cue.lines[0]);
   if (!mediaUnavailable.value) video.value?.pause();
 }
 
@@ -122,7 +127,8 @@ function advanceDialogue() {
   const cue = activeCue.value;
   if (finished || !cue) return;
   if (lineIndex.value + 1 < cue.lines.length) {
-    lineIndex.value++;
+    const next = cue.lines[++lineIndex.value];
+    if (next) remember?.(next);
     return;
   }
   activeCue.value = undefined;

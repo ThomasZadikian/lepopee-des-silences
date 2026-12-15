@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
+import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import type { PalaceDialogueLine } from '../../dialogue/palaceDialogue';
 import type { NpcDialogueViewDto, NarrativeFragmentDto } from '../../runs/types/runTypes';
 
@@ -23,6 +24,8 @@ const choices = computed(() => props.dialogue?.choices ?? []);
 // identity when a reply starts so the next dialogue node cannot rename it.
 const activeLine = ref<PalaceDialogueLine>();
 const previousLine = ref<PalaceDialogueLine>();
+const history = usePalaceDialogueHistory();
+let remember: ReturnType<NonNullable<typeof history>['conversation']> | undefined;
 let lastNpcKey: string | undefined;
 
 function showLine(line: PalaceDialogueLine) {
@@ -44,6 +47,7 @@ function clearTimer() { if (timer !== undefined) { clearInterval(timer); timer =
 
 function finishLine() {
   clearTimer();
+  if (typing.value && activeLine.value) remember?.(activeLine.value);
   typing.value = false;
   typingText.value = '';
   if (lineIndex.value >= lines.value.length - 1 && !props.ended) {
@@ -83,7 +87,9 @@ function pick(choiceId: string) {
   if (props.isLoading || !showChoices.value) return;
   const choice = choices.value.find((candidate) => candidate.choiceId === choiceId);
   if (!choice) return;
-  showLine({ speakerId: 'player', speakerName: 'Toi', text: choice.label });
+  const reply: PalaceDialogueLine = { speakerId: 'player', speakerName: 'Toi', text: choice.label };
+  showLine(reply);
+  remember?.(reply);
   showChoices.value = false;
   emit('selectChoice', choiceId);
 }
@@ -102,6 +108,9 @@ watch(() => props.dialogue, (dialogue) => {
       activeLine.value = undefined;
       previousLine.value = undefined;
     }
+  }
+  if (dialogue && dialogue.npcKey !== lastNpcKey) {
+    remember = history?.conversation(() => `Rencontre · ${dialogue.speaker}`);
   }
   lastNpcKey = dialogue?.npcKey;
   if (lines.value.length) typeLine(lines.value[0]);

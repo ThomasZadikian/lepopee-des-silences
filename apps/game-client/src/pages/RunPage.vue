@@ -36,6 +36,8 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vue';
+import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
 import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
@@ -48,6 +50,7 @@ import NodeOverlay from '../shared/components/NodeOverlay.vue';
 const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
+providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
@@ -604,6 +607,7 @@ watch(() => route.params.runId, async () => {
               @motion="graphMotion = $event"
             >
               <template #session-controls v-if="isMapPhase">
+                <DialogueHistoryButton />
                 <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
                   :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
                 <DevToolsLauncher v-if="devToolsRunId" :run-id="devToolsRunId" />
@@ -740,7 +744,7 @@ watch(() => route.params.runId, async () => {
         </Teleport>
 
         <Teleport to="body">
-          <RoomPassage v-if="restScene === 'playing' && restOutcomeKey" variant="rest" @finish="finishRestScene" />
+          <RoomPassage v-if="restScene === 'playing' && restOutcomeKey" variant="rest" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->

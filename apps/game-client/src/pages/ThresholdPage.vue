@@ -10,6 +10,7 @@ import { clearSelectedCharacter } from '../features/account/selectedCharacter';
 import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -36,6 +37,7 @@ const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
 const openingRunId = ref<string | null>(null);
+providePalaceDialogueHistory(openingRunId);
 let active = true;
 onBeforeUnmount(() => { active = false; });
 function startTransition(label: string) {

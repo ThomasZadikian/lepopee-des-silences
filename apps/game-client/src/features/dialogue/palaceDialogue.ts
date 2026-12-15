@@ -1,5 +1,6 @@
 import { heroPortrait, heroPortraitForDefinition } from '../side-battle/heroPortraits';
 import { enemyPortrait } from '../side-battle/enemyPortraits';
+import merchantPortrait from '../../assets/npc-portraits/marchande-du-hall.webp';
 import maneAlert from '../../assets/dialogue-portraits/mane-alert.webp';
 import maneReassuring from '../../assets/dialogue-portraits/mane-reassuring.webp';
 import butlerWelcoming from '../../assets/dialogue-portraits/majordome-welcoming.webp';
@@ -14,7 +15,7 @@ export type PalaceDialogueLine = Readonly<{
 }>;
 
 const identities: ReadonlyMap<string, string> = new Map([
-  ['character.player.self', 'porteur'], ['archetype.porteur', 'porteur'],
+  ['player', 'porteur'], ['character.player.self', 'porteur'], ['archetype.porteur', 'porteur'],
   ['character.mina', 'mina'], ['character.thomas', 'thomas'], ['character.mane', 'mane-canon'],
   ['mane', 'mane-canon'], ['canon.enemy.majordome', 'majordome'], ['npc.majordome', 'majordome'],
   ['canon.enemy.sentinelle-seuil', 'sentinelle-seuil'], ['canon.enemy.porteur-plateau', 'porteur-plateau'],
@@ -42,7 +43,7 @@ export function palaceSpeakerName(line: PalaceDialogueLine) {
 /** The fallback must belong to this exact actor, never the default combat silhouette. */
 export function palaceDialoguePortraits(line: PalaceDialogueLine) {
   const identity = resolveIdentity(line.speakerId);
-  const neutral = (heroPortrait(identity) ?? heroPortraitForDefinition(identity) ?? enemyPortrait(identity))?.figure;
+  const neutral = identity === 'marchande-hall' ? merchantPortrait : (heroPortrait(identity) ?? heroPortraitForDefinition(identity) ?? enemyPortrait(identity))?.figure;
   const variant = line.expression ? expressions.get(`${identity}:${line.expression}`) : undefined;
   return [...new Set([variant, neutral].filter((source): source is string => !!source))];
 }

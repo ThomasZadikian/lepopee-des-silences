@@ -14,6 +14,8 @@ import DamageMeterDialog from './DamageMeterDialog.vue';
 import BattleTurnCard from './BattleTurnCard.vue';
 import BattleOpeningCard from './BattleOpeningCard.vue';
 import PalaceDialogue from '../dialogue/PalaceDialogue.vue';
+import DialogueHistoryButton from '../dialogue/DialogueHistoryButton.vue';
+import { usePalaceDialogueHistory } from '../dialogue/dialogueHistory';
 import BattleInitiative from './BattleInitiative.vue';
 import BattleActionButton from './BattleActionButton.vue';
 import BattleSkillCooldown from './BattleSkillCooldown.vue';
@@ -126,6 +128,10 @@ function openDamageMeter(event: MouseEvent) {
   if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus({ preventScroll: true });
   damageMeterOpen.value = true;
 }
+const remember = usePalaceDialogueHistory()?.conversation(() => `Combat · ${props.roomName || 'Le Palais'}`);
+watch(() => live.battleDialogue?.value, (speech) => {
+  if (speech) remember?.(speech.line);
+}, { immediate: true, flush: 'sync' });
 const turnCard = computed(() => live.turnPresentation?.value ?? null);
 watch(turnCard, (next, previous) => {
   if (next) closeControls();
@@ -1186,7 +1192,7 @@ onBeforeUnmount(() => {
 
     <div v-if="live.battleDialogue?.value && !verdict && !turnCard" class="combat-dialogue">
       <PalaceDialogue :line="live.battleDialogue.value.line" :previous="live.battleDialogue.value.previous"
-        compact :advanceable="false" />
+        compact hide-history :advanceable="false" />
     </div>
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
@@ -1209,6 +1215,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+      <DialogueHistoryButton v-if="!verdict" class="battle-history" />
       <div v-if="!verdict && $slots['room-modifiers']" class="modifier-controls">
         <slot name="room-modifiers" />
       </div>
@@ -1420,6 +1427,7 @@ button { border:1px solid #a8ded6a8; border-radius:7px; padding:7px 11px; backgr
   font:750 13px/1.2 system-ui; cursor:pointer }
 button:hover,button[aria-pressed=true],button:focus-visible { background:#165369; border-color:#fff8df }
 button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
+.battle-history { pointer-events:auto }
 .battle-menu { position:relative; pointer-events:auto }
 .battle-menu-toggle { white-space:nowrap; background:#0b3145ee }
 .battle-menu-toggle span { margin-left:5px; color:var(--gold) }
