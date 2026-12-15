@@ -6,29 +6,36 @@ import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
 import { hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
+import { hallTreasureScenes, type HallTreasureHero } from './hallTreasureScenes';
 
-const props = withDefaults(defineProps<{ variant?: 'passage' | 'opening' | 'rest' | 'treasure'; roomNumber?: number }>(), { variant: 'passage' });
+const props = withDefaults(defineProps<{
+  variant?: 'passage' | 'opening' | 'rest' | 'treasure';
+  roomNumber?: number;
+  treasureHero?: HallTreasureHero;
+}>(), { variant: 'passage', treasureHero: 'porteur' });
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
-  treasure: {
-    url: `${import.meta.env.BASE_URL}cinematics/hall-treasure-pickup.mp4`,
+} as const;
+
+// The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
+const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
+const clip = computed(() => {
+  if (props.variant === 'treasure') return {
+    url: `${import.meta.env.BASE_URL}cinematics/${hallTreasureScenes[props.treasureHero]}`,
     label: 'Ramassage du trésor',
     skip: 'Passer la scène',
     cues: [] as CinematicDialogueCue[],
-  },
-};
-// The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
-const restShot = computed(() => props.variant === 'rest' ? chooseHallRestScene() : null);
-const clip = computed(() => restShot.value
-  ? {
-      url: `${import.meta.env.BASE_URL}${restShot.value.path}?v=${HALL_REST_MEDIA_REVISION}`,
-      label: 'Halte au feu du Hall',
-      skip: 'Passer la scène',
-      cues: hallRestDialogue[restShot.value.id],
-    }
-  : videos[props.variant === 'rest' ? 'passage' : props.variant]);
+  };
+  if (restShot.value) return {
+    url: `${import.meta.env.BASE_URL}${restShot.value.path}?v=${HALL_REST_MEDIA_REVISION}`,
+    label: 'Halte au feu du Hall',
+    skip: 'Passer la scène',
+    cues: hallRestDialogue[restShot.value.id],
+  };
+  return videos[props.variant === 'rest' ? 'passage' : props.variant];
+});
 const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure');
 
 const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber

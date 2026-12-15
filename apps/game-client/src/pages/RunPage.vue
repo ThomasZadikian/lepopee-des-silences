@@ -36,6 +36,7 @@ import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vu
 import { resolveRoomClimateDisplay, type RoomClimateDisplay } from '../features/room-climate/roomClimateDisplay';
 import PartyDrawer from '../features/runs/components/PartyDrawer.vue';
 import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import { chooseHallTreasureHero, type HallTreasureHero } from '../features/runs/components/hallTreasureScenes';
 import DialogueHistoryButton from '../features/dialogue/DialogueHistoryButton.vue';
 import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import PalaceMenuScreen from '../shared/components/PalaceMenuScreen.vue';
@@ -54,13 +55,13 @@ providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
-const treasureScene = ref<'entering' | 'playing' | null>(null);
+const treasureScene = ref<{ status: 'entering' } | { status: 'playing'; hero: HallTreasureHero } | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
   if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
   if (!enabled && restScene.value === 'playing') void finishRestScene();
-  if (!enabled && treasureScene.value === 'playing') void finishTreasureScene();
+  if (!enabled && treasureScene.value?.status === 'playing') void finishTreasureScene();
   if (!enabled) {
     clearHandoff();
     stopSceneFade();
@@ -509,17 +510,17 @@ async function claimHallTreasure(nodeId: string) {
   if (!normalHall(run) || run.currentRoom.hallTreasureNodeId !== nodeId || !run.currentRoom.canClaimHallTreasure
     || runStore.gameplayPhase !== 'Map' || runStore.isLoading || treasureScene.value || restScene.value || roomPassage.value) return;
   const routeId = route.params.runId;
-  treasureScene.value = 'entering';
+  treasureScene.value = { status: 'entering' };
   const [claimed] = await Promise.all([runStore.claimHallTreasure(nodeId), startSceneFade()]);
-  if (!mounted || routeId !== route.params.runId || treasureScene.value !== 'entering') return;
+  if (!mounted || routeId !== route.params.runId || treasureScene.value?.status !== 'entering') return;
   stopSceneFade();
   if (!claimed || runStore.currentRun?.id !== run.id || runStore.currentRoom?.id !== run.currentRoom.id
     || runStore.gameplayPhase !== 'Map') {
     treasureScene.value = null;
     return;
   }
-  // The main hero can be K.-O. after a victory; the survivors can still claim the treasure.
-  if (motionForPassage() && !runStore.currentRun.party?.members[0]?.isDefeated) treasureScene.value = 'playing';
+  const hero = motionForPassage() ? chooseHallTreasureHero(runStore.currentRun.party?.members ?? []) : undefined;
+  if (hero) treasureScene.value = { status: 'playing', hero };
   else await finishTreasureScene();
 }
 
@@ -860,7 +861,8 @@ watch(() => route.params.runId, async () => {
           </Transition>
           <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
             :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
-          <RoomPassage v-else-if="treasureScene === 'playing'" key="treasure" variant="treasure" @finish="finishTreasureScene" />
+          <RoomPassage v-else-if="treasureScene?.status === 'playing'" key="treasure" variant="treasure"
+            :treasure-hero="treasureScene.hero" @finish="finishTreasureScene" />
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
