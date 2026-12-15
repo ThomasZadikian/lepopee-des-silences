@@ -558,6 +558,7 @@ type BattleDialogue = { line: PalaceDialogueLine; previous?: PalaceDialogueLine 
 const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
 
 export const turnPresentationMs = 2000;
+const turnDialogueReadMs = 1250;
 
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false) {
   const store = useTacticalCombatStore();
@@ -604,6 +605,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const summonCue = shallowRef<string | null>(null);
   const battleDialogue = shallowRef<BattleDialogue | null>(null);
   let previousDialogue: PalaceDialogueLine | undefined;
+  let greetingSpeakerId: string | undefined;
   function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
     const line: PalaceDialogueLine = { speakerId: 'majordome', speakerName, text: butlerLines[expression], expression };
     battleDialogue.value = { line, ...(previousDialogue && { previous: previousDialogue }) };
@@ -667,11 +669,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (encounter !== journalEncounter) {
       journalEncounter = encounter;
       previousDialogue = undefined;
+      greetingSpeakerId = undefined;
       shownAllyTurn = '';
       journal.value = [];
       last.value = null;
     }
     if (!activeRun || !batch) {
+      greetingSpeakerId = undefined;
       last.value = null;
       return;
     }
@@ -700,7 +704,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       if (firstEntry && before.fighters.some(fighter => fighter.hp > 0 && fighter.side === 'enemy')) {
         replay.value = before;
         openingPhase.value = 'faceoff';
-        if (butler) showButlerDialogue('welcoming', butler.name);
+        greetingSpeakerId = butler?.id;
         const motion = motionEnabled();
         entranceStartedAt.value = motion ? performance.now() : null;
         let skipped = false;
@@ -716,7 +720,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         stopEntrance = undefined;
-        openingPhase.value = battleDialogue.value = null;
+        openingPhase.value = null;
       }
       if (batch.events.length === 0) {
         const note = batch.logEntries?.at(-1)?.message;
@@ -742,6 +746,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             const banner = presentTurn(actor);
             if (banner) await banner;
             if (cancelled) return;
+            // The welcome belongs to his own first engine turn, not to the
+            // face-off, the rarity warning or another actor's portrait.
+            if (greetingSpeakerId === actor.id && actor.hp > 0) {
+              greetingSpeakerId = undefined;
+              showButlerDialogue('welcoming', actor.name);
+              await nextTick();
+              if (cancelled) return;
+              await wait(turnDialogueReadMs);
+              if (cancelled) return;
+              battleDialogue.value = null;
+            }
           }
           continue;
         }

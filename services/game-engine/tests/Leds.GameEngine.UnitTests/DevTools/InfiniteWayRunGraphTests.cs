@@ -62,7 +62,7 @@ public sealed class InfiniteWayRunGraphTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HallHasSixLayersAndExactlyOneOptionalRestJustBeforeTheExit(bool hasBoss)
+    public void HallHasSixLayersAndTwoOptionalRests(bool hasBoss)
     {
         var boss = hasBoss
             ? RoomBossProfile.Create("boss.hall", "Impératrice", RoomType.Threshold, "Fatal", "enemy.hall")
@@ -93,13 +93,38 @@ public sealed class InfiniteWayRunGraphTests
             }
         }
 
-        var rest = Assert.Single(room.Nodes, node => node.EventType == NodeEventType.Rest);
-        Assert.Equal(4, rest.Row);
-        Assert.All(rest.ParentNodeIds, parent =>
-            Assert.Contains(rows[4], node => node.EventType == NodeEventType.Combat && node.ParentNodeIds.Contains(parent)));
-        Assert.All(room.Nodes.Where(node => node.Id != rest.Id && node.Row < 5),
+        var rests = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).OrderBy(node => node.Row).ToArray();
+        Assert.Equal(2, rests.Length);
+        Assert.InRange(rests[0].Row, 1, 3);
+        Assert.Equal(4, rests[1].Row);
+        Assert.All(room.Nodes.Where(node => node.EventType != NodeEventType.Rest && node.Row < 5),
             node => Assert.Equal(NodeEventType.Combat, node.EventType));
         Assert.Equal(6, room.AvailableNodes.Count(node => node.EventType == NodeEventType.Combat));
+    }
+
+    [Fact]
+    public void RestPositionsVaryBySeedWithoutMakingTheButlerOptional()
+    {
+        static (int Row, int Lane)[] Positions(Room room) => room.Nodes
+            .Where(node => node.EventType == NodeEventType.Rest)
+            .Select(node => (node.Row, node.Lane)).OrderBy(node => node.Row).ToArray();
+
+        var seeds = Enumerable.Range(0, 60).ToArray();
+        var positions = seeds.Select(seed => Positions(Create(seed: seed))).ToArray();
+        Assert.Equal(new[] { 1, 2, 3 }, positions.Select(nodes => nodes[0].Row).Distinct().Order());
+        Assert.True(positions.Select(nodes => nodes[^1].Lane).Distinct().Count() > 1);
+
+        foreach (var seed in seeds)
+        {
+            var room = Create(seed: seed);
+            Assert.Equal(positions[seed], Positions(room));
+            var restRows = Positions(room).Select(node => node.Row).ToHashSet();
+            room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+            var run = Run.StartNew(Guid.NewGuid(), $"butler-placement-{seed}", Room.InfiniteWayLayout,
+                "test", room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+            var butlerRow = Assert.Single(Enumerable.Range(1, 3), row => HallEncounterPlacement.IsButlerRow(run, room, row));
+            Assert.DoesNotContain(butlerRow, restRows);
+        }
     }
 
     [Fact]
@@ -192,10 +217,10 @@ public sealed class InfiniteWayRunGraphTests
     }
 
     private static Room Create(int depth = 0, bool isHall = true, bool training = false, RoomBossProfile? boss = null,
-        IReadOnlyList<CatalogRoomDefinition>? destinations = null) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
+        IReadOnlyList<CatalogRoomDefinition>? destinations = null, int seed = 11) => InfiniteWayRoomGraph.Create(depth, RoomType.Threshold,
         "seuil", isHall, boss,
         new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold),
-        new Random(11), destinations ?? [], training);
+        new Random(seed), destinations ?? [], training);
 
     private static CatalogRoomDefinition Destination(string key, string displayName) =>
         new(key, displayName, "", null, "Threshold", "Common", "Threshold",

@@ -9,9 +9,13 @@ using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
+using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
+using Leds.GameEngine.UnitTests.Common;
 using Leds.GameEngine.UnitTests.Common.Factories;
 using Moq;
 
@@ -57,9 +61,11 @@ public sealed class HallButlerTests
     [Fact]
     public async Task HallPreviewReusesTheActualLineupAndRarityAndDoesNotLoadSkillsPerNode()
     {
-        var run = TestGameEngineFactory.CreateRun();
-        var room = run.CurrentRoom;
+        var room = InfiniteWayRoomGraph.Create(0, RoomType.Threshold, "hall", true, null,
+            new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Threshold), new Random(11), []);
         room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        var run = Run.StartNew(Guid.NewGuid(), "hall-preview", Room.InfiniteWayLayout, "test",
+            room, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
         var profiles = new[] { HallButlerProfile.Create(), DeveloperPlateauTraining.CampaignProfile(),
             DeveloperSentinelTraining.CampaignProfile() };
         var definitions = profiles.Select(profile => new CatalogEnemyDefinition(profile.EnemyKey, profile.EnemyKey,
@@ -77,6 +83,7 @@ public sealed class HallButlerTests
         gateway.Verify(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()), Times.Once);
         gateway.Verify(g => g.ListSkillDefinitionsByKeysAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
         previews.Should().NotBeEmpty().And.Contain(preview => preview.EnemyKey == TacticalCombat.ButlerKey && preview.Rarity == "Rare");
+        previews.Should().OnlyContain(preview => room.GetNode(new NodeId(preview.NodeId)).EventType == NodeEventType.Combat);
 
         foreach (var preview in previews)
         {

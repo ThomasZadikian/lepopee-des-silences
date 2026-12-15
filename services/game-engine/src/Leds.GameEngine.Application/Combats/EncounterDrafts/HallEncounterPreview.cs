@@ -18,7 +18,7 @@ public static class HallEncounterPlacement
     public static bool IsButlerRow(Run run, Room room, int row)
     {
         if (!room.IsEntranceHall) return false;
-        var optionalRows = room.Nodes.Where(node => node.EventType == NodeEventType.Merchant)
+        var optionalRows = room.Nodes.Where(node => node.EventType is NodeEventType.Merchant or NodeEventType.Rest)
             .Select(node => node.Row).ToHashSet();
         // Keep the intended encounter on a combat row everyone traverses.
         var rows = room.Nodes.Where(node => node.EventType == NodeEventType.Combat && node.Row is >= 1 and <= 3 && !optionalRows.Contains(node.Row))

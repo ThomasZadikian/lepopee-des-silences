@@ -286,30 +286,91 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(live.summonCue.value).toBeNull();
   });
 
-  it.each([true, false])('greets a new Majordome encounter once with motion=%s, without replaying on resume', async (motion) => {
+  it.each([true, false])('greets only after the opening and the Majordome’s first turn card (motion=%s)', async (motion) => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const saved = state();
     saved.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.majordome';
     saved.enemies[0]!.combatant.displayName = 'Le Majordome';
     saved.enemies[0]!.combatant.rarity = 'Rare';
+    const acted = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(saved, [
+      event({ kind: 'Turn', actorId: 'e2' }),
+      event({ kind: 'Tick', actorId: 'e1', automatic: true }),
+      event({ kind: 'Turn', actorId: 'e1' }),
+      event({ kind: 'Skill', actorId: 'e1' }),
+      event({ kind: 'Turn', actorId: 'e1' }),
+    ]));
     store.setCombat(saved);
     store.playOpening([], saved);
 
-    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
-    expect(ui.battleDialogue.value).toEqual({ line: { speakerId: 'majordome', speakerName: 'Le Majordome',
-      text: 'Bienvenu chez moi !', expression: 'welcoming' } });
-    await vi.advanceTimersByTimeAsync(faceoffDuration(motion) + rarityDuration(motion, 'rare'));
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion, true))!;
+    const seen: Array<[string, boolean, string | undefined, string | undefined]> = [];
+    scope.run(() => watch(ui.battleDialogue, speech => {
+      if (speech) seen.push([speech.line.text, ui.presenting.value, ui.turnPresentation.value?.id,
+        ui.battle.value.fighters[ui.battle.value.cursor]?.id]);
+    }, { immediate: true, flush: 'sync' }));
+
+    expect(ui.presenting.value).toBe(true);
+    expect(ui.battleDialogue.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(faceoffDuration(motion));
+    expect(ui.openingPhase.value).toBe('rarity');
+    expect(ui.battleDialogue.value).toBeNull();
+    await vi.advanceTimersByTimeAsync(rarityDuration(motion, 'rare'));
+    expect(ui.presenting.value).toBe(false);
+    expect(ui.battleDialogue.value).toBeNull();
+    if (motion) expect(ui.turnPresentation.value?.id).toBe('ally1');
+    ui.skipTurnPresentation();
+    await ui.apply('pass');
+    expect(acted).toHaveBeenCalledOnce();
+    if (motion) {
+      expect(ui.turnPresentation.value?.id).toBe('e2');
+      expect(ui.battleDialogue.value).toBeNull();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(ui.turnPresentation.value?.id).toBe('e1');
+      expect(ui.battleDialogue.value).toBeNull();
+    }
+    await vi.advanceTimersByTimeAsync(motion ? 2000 : 1);
+    expect(ui.battleDialogue.value?.line.text).toBe('Bienvenu chez moi !');
+    expect(ui.enemyPreview.value).toBeNull(); // he greets before opening the action menu
+    expect(seen).toEqual([['Bienvenu chez moi !', false, undefined, 'e1']]);
+    await vi.runAllTimersAsync();
+    expect(seen).toHaveLength(1);
     expect(ui.battleDialogue.value).toBeNull();
     expect(ui.busy.value).toBe(false);
 
     store.setCombat(saved);
-    await nextTick();
     scope.stop();
     scope = effectScope();
     const reopened = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    scope.run(() => watch(reopened.battleDialogue, speech => {
+      if (speech) seen.push([speech.line.text, false, undefined, undefined]);
+    }, { flush: 'sync' }));
+    await reopened.apply('pass');
+    await vi.runAllTimersAsync();
+    expect(seen).toHaveLength(1);
     expect(reopened.battleDialogue.value).toBeNull();
     expect(reopened.presenting.value).toBe(false);
+  });
+
+  it('still queues the welcome after a skipped entrance when the Majordome acts first', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const saved = state();
+    saved.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.majordome';
+    store.setCombat(saved);
+    store.playOpening([event({ kind: 'Turn', actorId: 'e1' }), event({ kind: 'Skill', actorId: 'e1' })], saved);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
+    ui.skipPresentation();
+    await nextTick();
+    expect(ui.presenting.value).toBe(false);
+    expect(ui.turnPresentation.value?.id).toBe('e1');
+    expect(ui.battleDialogue.value).toBeNull();
+    ui.skipTurnPresentation();
+    await nextTick();
+    expect(ui.battleDialogue.value?.line.text).toBe('Bienvenu chez moi !');
+    expect(ui.enemyPreview.value).toBeNull();
+    await vi.runAllTimersAsync();
+    expect(ui.battleDialogue.value).toBeNull();
   });
 
   it('only lets the real Majordome announce confirmed reinforcements, once for each cast, echoing the previous line', async () => {

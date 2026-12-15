@@ -419,7 +419,7 @@ public sealed class DevToolsEndpointTests
             var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
             var run = (await repository.GetByIdAsync(new RunId(started.Run.Id), CancellationToken.None))!;
             var room = run.CurrentRoom;
-            var rest = room.Nodes.Single(node => node.EventType == NodeEventType.Rest);
+            var rest = room.Nodes.Where(node => node.EventType == NodeEventType.Rest).MaxBy(node => node.Row)!;
             restId = rest.Id.Value;
             var ancestors = new HashSet<NodeId>();
             void WalkBack(NodeId id)
@@ -428,7 +428,7 @@ public sealed class DevToolsEndpointTests
                 foreach (var parent in room.GetNode(id).ParentNodeIds) WalkBack(parent);
             }
             WalkBack(rest.Id);
-            // Set up the state after four battles, following only legal nodes from the real graph.
+            // Set up the state before the final choice, following only legal nodes from the real graph.
             while (!room.AvailableNodes.Any(node => node.Id == rest.Id))
             {
                 run.SelectNode(room.AvailableNodes.First(node => ancestors.Contains(node.Id)).Id.Value);

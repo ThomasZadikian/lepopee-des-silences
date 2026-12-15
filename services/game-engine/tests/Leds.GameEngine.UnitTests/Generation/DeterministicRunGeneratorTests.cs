@@ -79,8 +79,8 @@ public sealed class DeterministicRunGeneratorTests
             var old = run.CurrentRoom;
             while (old.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
             {
-                var node = old.AvailableNodes.First();
-                node.EventType.Should().Be(NodeEventType.Combat);
+                // Every optional rest must still leave a combat route through the Hall.
+                var node = old.AvailableNodes.First(node => node.EventType == NodeEventType.Combat);
                 old.SelectNode(node.Id);
                 old.ResolveSelectedNodeEvent();
                 old.ReturnToExploration();

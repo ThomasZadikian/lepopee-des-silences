@@ -47,11 +47,30 @@ public static class InfiniteWayRoomGraph
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
 
+        // One optional rest on a middle row and one on the landing. A single
+        // rest per row keeps a combat available from every incoming branch.
+        var restRow = isHall ? stream.Next(1, 4) : -1;
+        var restIndex = restRow switch
+        {
+            1 => stream.Next(HallMiddle.Length),
+            2 => stream.Next(HallLast.Length - (boss is null ? 0 : 1)),
+            3 => stream.Next(4),
+            _ => -1,
+        };
+        // Leave the boss slot untouched when a Hall profile provides one.
+        if (restRow == 2 && boss is not null && restIndex >= 1)
+            restIndex++;
+        var landingRestIndex = isHall ? stream.Next(4) : -1;
+
+        bool IsHallRest(int row, int index) => row == restRow && index == restIndex
+            || row == 4 && index == landingRestIndex;
+
         MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents, bool hallRest = false)
         {
             // The normal-run entrance counter is an interaction, not a graph node.
-            eventType = (isHall && !hallRest) || (!training && eventType == NodeEventType.Merchant)
-                ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
+            eventType = isHall ? hallRest ? NodeEventType.Rest : NodeEventType.Combat
+                : !training && eventType == NodeEventType.Merchant
+                    ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
             var risk = MapNode.IsCombatFlavored(eventType) ? 0
                 : stream.Next(profile.RiskMin, profile.RiskMax);
             return MapNode.Create(eventType, risk, NodeGenerationHeuristics.PickRewardProfile(eventType, profile, stream),
@@ -77,7 +96,7 @@ public static class InfiniteWayRoomGraph
                 var parents = opening.Where((_, j) =>
                     branches[j].Left == eventType || branches[j].Right == eventType)
                     .Select(p => p.Id).ToArray();
-                middle.Add(Event(eventType, 1, 1 + i * 2, parents));
+                middle.Add(Event(eventType, 1, 1 + i * 2, parents, IsHallRest(1, i)));
             }
         }
         else
@@ -104,7 +123,7 @@ public static class InfiniteWayRoomGraph
                     : (i - j % 3 + 3) % 3 < 2).Select(p => p.Id).ToArray();
             var eventType = training ? TrainingLast[i] : boss is not null && i == 1
                 ? NodeEventType.RoomBoss : isHall ? HallLast[i] : Pick(HallLast[i]);
-            last.Add(Event(eventType, 2, 2 + i * 3, parents));
+            last.Add(Event(eventType, 2, 2 + i * 3, parents, IsHallRest(2, i)));
         }
 
         var exitRow = 3;
@@ -116,17 +135,17 @@ public static class InfiniteWayRoomGraph
             // pacifique reste possible depuis chaque nœud, même en sortant d'un combat.
             var gallery = new[]
             {
-                Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id]),
-                Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id]),
-                Event(NodeEventType.Npc, 3, 7, [last[1].Id]),
-                Event(NodeEventType.Combat, 3, 9, [last[2].Id])
+                Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id], IsHallRest(3, 0)),
+                Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id], IsHallRest(3, 1)),
+                Event(NodeEventType.Npc, 3, 7, [last[1].Id], IsHallRest(3, 2)),
+                Event(NodeEventType.Combat, 3, 9, [last[2].Id], IsHallRest(3, 3))
             };
             var landing = new List<MapNode>
             {
-                Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id]),
-                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id], hallRest: true),
-                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id]),
-                Event(NodeEventType.Combat, 4, 9, [gallery[3].Id])
+                Event(NodeEventType.Memory, 4, 1, [gallery[0].Id, gallery[1].Id], IsHallRest(4, 0)),
+                Event(NodeEventType.Rest, 4, 3, [gallery[2].Id, gallery[3].Id], IsHallRest(4, 1)),
+                Event(NodeEventType.Merchant, 4, 7, [gallery[0].Id, gallery[1].Id, gallery[2].Id], IsHallRest(4, 2)),
+                Event(NodeEventType.Combat, 4, 9, [gallery[3].Id], IsHallRest(4, 3))
             };
             depthExtension.AddRange(gallery);
             depthExtension.AddRange(landing);

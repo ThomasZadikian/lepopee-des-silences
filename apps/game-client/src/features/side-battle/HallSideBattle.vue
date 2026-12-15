@@ -128,10 +128,6 @@ function openDamageMeter(event: MouseEvent) {
   if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus({ preventScroll: true });
   damageMeterOpen.value = true;
 }
-const remember = usePalaceDialogueHistory()?.conversation(() => `Combat · ${props.roomName || 'Le Palais'}`);
-watch(() => live.battleDialogue?.value, (speech) => {
-  if (speech) remember?.(speech.line);
-}, { immediate: true, flush: 'sync' });
 const turnCard = computed(() => live.turnPresentation?.value ?? null);
 watch(turnCard, (next, previous) => {
   if (next) closeControls();
@@ -165,6 +161,15 @@ const verdict = computed(() => {
   if (live.terminal.value === 'Escaped') return 'escape';
   return null;
 });
+const visibleBattleDialogue = computed(() => entering.value || turnCard.value || verdict.value
+  ? null : live.battleDialogue?.value);
+const remember = usePalaceDialogueHistory()?.conversation(() => `Combat · ${props.roomName || 'Le Palais'}`);
+const transcribedSpeech = new WeakSet();
+watch(visibleBattleDialogue, (speech) => {
+  if (!speech || transcribedSpeech.has(speech)) return;
+  transcribedSpeech.add(speech);
+  remember?.(speech.line);
+}, { immediate: true, flush: 'post' });
 const selectedLive = computed(() => live.commands.value.find(command => command.key === liveKey.value));
 const choiceOpen = computed(() => Boolean(selectedLive.value && (liveKey.value === 'move' || selectedLive.value.formationChoices?.length || selectedLive.value.needsTarget)));
 const rootInactive = computed(() => actionPage.value !== 'general' || choiceOpen.value);
@@ -1190,8 +1195,8 @@ onBeforeUnmount(() => {
       :featured="openingFeatured" :motion="motionEnabled"
       :room-name="roomName || (sharedHall ? 'Hall du Palais' : 'Le Palais')" @skip="skipEntrance" />
 
-    <div v-if="live.battleDialogue?.value && !verdict && !turnCard" class="combat-dialogue">
-      <PalaceDialogue :line="live.battleDialogue.value.line" :previous="live.battleDialogue.value.previous"
+    <div v-if="visibleBattleDialogue" class="combat-dialogue">
+      <PalaceDialogue :line="visibleBattleDialogue.line" :previous="visibleBattleDialogue.previous"
         compact hide-history :advanceable="false" />
     </div>
 

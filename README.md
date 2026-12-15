@@ -4,7 +4,7 @@ Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le
 
 **État actuel : le Hall est ouvert en run normale dans le lanceur local.**
 Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil peuplent ce premier
-palier. Le trajet est une boucle de cinq choix : sur certains chemins, un Repos peut remplacer le dernier combat. Aucun équipement n’est requis.
+palier. Le trajet est une boucle de cinq choix : deux Repos facultatifs peuvent remplacer des combats, à des emplacements tirés à la génération. Aucun équipement n’est requis.
 Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le
 démarrage ne supprime ni les anciennes données ni les sauvegardes.
 

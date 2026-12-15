@@ -106,14 +106,18 @@ describe('combat de profil dans une traversée', () => {
     battleDialogue.value = { line };
     await flushPromises();
 
+    expect(view.get('[data-skip-entrance]').exists()).toBe(true);
+    expect(view.find('.combat-dialogue').exists()).toBe(false);
+    presenting.value = false;
+    await flushPromises();
+
     const echo = view.get('dialog.side-battle > .combat-dialogue');
     expect(echo.get('[data-dialogue-active]').text()).toContain('Bienvenu chez moi !');
     expect(echo.get('img').attributes('src')).toContain('majordome-welcoming.webp');
     expect(echo.find('[data-dialogue-previous]').exists()).toBe(false);
     expect(echo.find('button').exists()).toBe(false);
-    expect(view.get('[data-skip-entrance]').exists()).toBe(true);
+    expect(view.find('[data-skip-entrance]').exists()).toBe(false);
 
-    presenting.value = false;
     battleDialogue.value = {
       line: {...line, text: 'Venez m’aider, mes amis !', expression: 'calling'}, previous: line,
     };
