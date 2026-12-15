@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { turnPulseMs } from './turnPulseTiming';
 import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
@@ -55,7 +56,7 @@ const props = defineProps<{ motion: boolean; runId: string; roomName?: string; r
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
-const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped'] }>();
+const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
 const controlMenu = ref<HTMLElement>();
@@ -293,6 +294,12 @@ const svgForeground = computed(() => {
     interpose && interpose.factor > 0 ? interpose.protectorId : undefined);
 });
 const points = computed(() => hasScene.value && Object.keys(anchors.value).length ? anchors.value : svgPose.value?.points ?? fallback.value);
+const turnPulse = computed(() => motionEnabled.value ? live.turnPulse?.value ?? null : null);
+const pulseAnchor = computed(() => {
+  const pulse = turnPulse.value;
+  return pulse && battle.value.fighters.some(fighter => fighter.id === pulse.actorId && fighter.hp > 0)
+    ? points.value[pulse.actorId] : undefined;
+});
 const trace = computed(() => {
   const cue = livePose.value;
   const motion = motionForCue(cue);
@@ -888,6 +895,7 @@ watch(stageHighlight, highlighted => {
 });
 onMounted(async () => {
   dialog.value?.showModal();
+  emit('sceneReady');
   const host = stage.value;
   const hud = dialog.value?.querySelector('.hud');
   if (host?.clientWidth && host.clientHeight) {
@@ -1023,6 +1031,11 @@ onBeforeUnmount(() => {
           </template>
         </svg>
       </template>
+      <span v-if="pulseAnchor && turnPulse" :key="`turn-pulse-${turnPulse.id}`" class="unit-turn-pulse"
+        :data-unit-turn-pulse="turnPulse.actorId" aria-hidden="true"
+        :style="{ left: `${pulseAnchor.groundX}%`, top: `${pulseAnchor.y}%`,
+          width: `${(pulseAnchor.width ?? 8) * 1.3}%`, height: `${Math.max(1, pulseAnchor.feet - pulseAnchor.y)}%`,
+          '--turn-pulse-time': `${turnPulseMs}ms` }" />
       <CombatMotionTrace v-if="interposeTrace" :key="`ward-${poseSerial}`" class="interposition-trace"
         v-bind="interposeTrace" :animated="motionEnabled" />
       <NativeStrikeVfx v-if="nativeWindup" :key="`native-pose-${poseSerial}`"
@@ -1201,7 +1214,7 @@ onBeforeUnmount(() => {
       :featured="openingFeatured" :motion="motionEnabled"
       :room-name="roomName || (sharedHall ? 'Hall du Palais' : 'Le Palais')" @skip="skipEntrance" />
 
-    <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
+    <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" :turn-pulse="turnPulse" />
 
     <BattleTurnCard v-if="turnCard && !entering && !verdict" :key="turnCard.id" :fighter="turnCard"
       :name="journalFighterName(battle.fighters, turnCard.id) ?? turnCard.name" :duration="turnPresentationMs" @skip="live.skipTurnPresentation()" />
@@ -1366,6 +1379,7 @@ onBeforeUnmount(() => {
     </Transition>
     <DamageMeterDialog v-if="damageMeterOpen && damageMeter" :report="damageMeter" :context="damageMeterContext"
       @close="damageMeterOpen = false" />
+    <slot name="scene-handoff" />
   </dialog>
 </template>
 
@@ -1386,6 +1400,15 @@ onBeforeUnmount(() => {
 }
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
 .stage[data-room-art='shared-hall']{background:#24212f}
+@media (prefers-reduced-motion: no-preference) {
+  .side-battle:not(.still):has([data-combat-handoff="entry"][data-handoff-frame="reveal"]) > .stage {
+    animation: hall-battle-pivot 340ms cubic-bezier(.23,.68,.26,1) both;
+  }
+}
+@keyframes hall-battle-pivot {
+  from { transform: perspective(1050px) rotateY(-7deg) scale(1.09); }
+  to { transform: none; }
+}
 .stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
@@ -1601,6 +1624,12 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
 .silhouette.enemy.target-hover { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
 .silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
+.unit-turn-pulse { position:absolute; z-index:4; pointer-events:none; transform:translateX(-50%); opacity:0;
+  background:radial-gradient(ellipse at 50% 70%,#ffe4a566 0%,#ffe4a52b 31%,transparent 71%); }
+@media (prefers-reduced-motion:no-preference) {
+  .unit-turn-pulse { animation:unit-turn-pulse var(--turn-pulse-time) ease-out both; }
+}
+@keyframes unit-turn-pulse { 0% { opacity:.16 } 26% { opacity:.9 } 100% { opacity:0 } }
 .boss-aura { position:absolute; z-index:1; pointer-events:none; transform:translate(-50%,-6%);
   border-radius:46%; background:radial-gradient(ellipse at 50% 54%, transparent 26%, #bf72ff30 47%, #af65ff27 56%, transparent 73%);
   box-shadow:inset 0 0 14px -9px #bd75fd; }

@@ -107,6 +107,49 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.busy.value).toBe(false);
   });
 
+  it('replaces repeat turn cards with a brief non-blocking cue and introduces new arrivals only on their turn', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const initial = state();
+    const after = { ...state(), roundNumber: 2, enemies: [...state().enemies, unit('reinforcement', 'Enemy', 'middle', 2)] };
+    const acted = vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(after, [
+      event({ kind: 'Turn', skillName: null, targetId: null }),
+      event({ actorId: 'e1', automatic: true, spawnedId: 'reinforcement' }),
+      event({ kind: 'Turn', actorId: 'e1', skillName: null, targetId: null }),
+      event({ actorId: 'e1', automatic: true }),
+      event({ kind: 'Turn', actorId: 'reinforcement', skillName: null, targetId: null }),
+    ]));
+    store.setCombat(initial);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
+    const seen: string[] = [];
+    const pulses: string[] = [];
+    scope.run(() => {
+      watch(ui.turnPresentation, unit => { if (unit) seen.push(unit.id); }, { immediate: true });
+      watch(() => ui.turnPulse.value, cue => { if (cue) pulses.push(cue.actorId); });
+    });
+    ui.skipTurnPresentation();
+    await ui.apply('pass');
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(seen).toEqual(['ally1', 'e1', 'reinforcement']);
+    expect(pulses).toEqual(['e1', 'ally1']);
+    expect(ui.turnPresentation.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+    await ui.apply('pass');
+    expect(acted).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes an ongoing fight without replaying full cards for its loaded roster', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    store.setCombat({ ...state(), roundNumber: 3 });
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
+    expect(ui.turnPulse.value?.actorId).toBe('ally1');
+    expect(ui.turnPresentation.value).toBeNull();
+    expect(ui.busy.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ui.turnPulse.value).toBeNull();
+  });
+
   it('offers the universal Attaque without a spell and follows only server-provided legal targets', async () => {
     const snapshot = state();
     const hero = snapshot.allies[0]!;

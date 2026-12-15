@@ -26,7 +26,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => router }));
 vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
   __esModule: true,
-  default: { template: '<div class="battle-controls"><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
+  default: { template: '<div class="battle-controls"><button data-test="battle-mounted" @click="$emit(\'scene-ready\')">Prêt</button><button data-test="battle-finished" @click="$emit(\'finished\', \'Completed\')">Continuer</button><slot name="scene-handoff" /><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
 }));
 
 const currentRoom = {
@@ -76,7 +76,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
   return mount(RunPage, {
     global: {
       stubs: {
-        InfiniteWayRunBoard: { template: '<div class="map-controls"><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -119,6 +119,56 @@ describe('RunPage session and test controls', () => {
       expect(modifiers.get('dd').text()).toBe(`+${bonus} %`);
     }
     view.unmount();
+  });
+
+  it.each([
+    { motion: true, reward: false }, { motion: true, reward: true }, { motion: false, reward: true },
+  ])('returns from a Hall combat (motion: $motion, reward: $reward)', async ({ motion, reward }) => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const tactical = useTacticalCombatStore();
+    const node = { id: 'combat-node', type: 'Combat', row: 1, state: 'Available' } as RunDto['currentRoom']['nodes'][number];
+    store.currentRun!.currentRoom = { ...currentRoom, nodes: [node], availableNodes: [node] };
+    const battle = { id: 'combat' } as TacticalCombatRuntimeDto;
+    let proceed!: () => void;
+    vi.spyOn(store, 'enterNode').mockImplementation(async () => {
+      await new Promise<void>(resolve => { proceed = resolve; });
+      tactical.combat = battle;
+      store.currentRun = { ...store.currentRun!, activeCombatId: battle.id,
+        currentRoom: { ...store.currentRoom!, nodes: [{ ...node, state: 'Selected' }], availableNodes: [] } };
+    });
+    let conclude!: () => void;
+    vi.spyOn(store, 'handleCombatCompleted').mockImplementation(async () => {
+      await new Promise<void>(resolve => { conclude = resolve; });
+      tactical.combat = null;
+      if (reward) store.pendingRewardOffer = { id: 'real-reward', title: 'Butin du Veilleur', choices: [] };
+      store.currentRun = { ...store.currentRun!, activeCombatId: null,
+        currentRoom: { ...store.currentRoom!, hallSconcesExtinguished: true, nodes: [{ ...node, state: 'Resolved' }] } };
+    });
+    try {
+      if (!motion) await view.get('[data-test="disable-motion"]').trigger('click');
+      await view.get('[data-test="combat-node"]').trigger('click');
+      expect(store.enterNode).toHaveBeenCalledExactlyOnceWith('combat-node');
+      if (motion) expect(view.get('[data-combat-handoff="entry"]').attributes('data-handoff-frame')).toBe('cover');
+      else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      proceed();
+      await flushPromises();
+      expect(view.find('.map-controls').exists()).toBe(false);
+      await view.get('[data-test="battle-mounted"]').trigger('click');
+      if (motion) expect(view.get('.battle-controls [data-combat-handoff="entry"]').attributes('data-handoff-frame')).toBe('reveal');
+      else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      await view.get('[data-test="battle-finished"]').trigger('click');
+      if (motion) expect(view.get('.battle-controls [data-combat-handoff="return"]').attributes('data-handoff-frame')).toBe('cover');
+      else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      conclude();
+      await flushPromises();
+      if (motion) expect(view.get('[data-combat-handoff="return"]').attributes('data-handoff-frame')).toBe('reveal');
+      else expect(view.find('[data-combat-handoff]').exists()).toBe(false);
+      expect(view.find('.battle-controls').exists()).toBe(false);
+      expect(store.currentRoom?.hallSconcesExtinguished).toBe(true);
+      expect(view.find('[aria-label="Butin du combat"]').exists()).toBe(reward);
+      expect(store.gameplayPhase).toBe(reward ? 'Reward' : 'Map');
+    } finally { view.unmount(); }
   });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {

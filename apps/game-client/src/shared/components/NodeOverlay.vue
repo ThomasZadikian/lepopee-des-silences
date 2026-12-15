@@ -5,6 +5,8 @@ const props = withDefaults(defineProps<{
   /** Controls the stage's max width — echo (confirmation) < card (default resolution) < wide (grids) < dialogue (full-bleed, positions itself). */
   size?: 'echo' | 'card' | 'wide' | 'dialogue' | 'merchant';
   motion?: boolean;
+  /** Another screen transition already handles the reveal. */
+  immediate?: boolean;
 }>(), { size: 'card', motion: true });
 
 // L'assombrissement de la carte se joue d'abord, seul — le contenu du nœud (dialogue,
@@ -15,7 +17,7 @@ const contentReady = ref(false);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
-  if (!props.motion || matchReducedMotion()) contentReady.value = true;
+  if (props.immediate || !props.motion || matchReducedMotion()) contentReady.value = true;
   else timer = setTimeout(() => { contentReady.value = true; }, BACKDROP_MS);
 });
 onBeforeUnmount(() => clearTimeout(timer));

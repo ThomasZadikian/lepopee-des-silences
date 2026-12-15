@@ -24,6 +24,8 @@ import LawArrivalCard from '../features/palace-laws/LawArrivalCard.vue';
 import LawResolutionPanel from '../features/palace-laws/LawResolutionPanel.vue';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import RunRoomModifiers from '../features/runs/components/RunRoomModifiers.vue';
+import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
+import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
@@ -36,7 +38,7 @@ import RunPartyTalents from '../features/runs/components/RunPartyTalents.vue';
 import { useRunStore } from '../features/runs/stores/runStore';
 import { getTraversalAvailability } from '../features/runs/api/traversalAvailability';
 import { runApi } from '../features/runs/api/runApi';
-import type { ActivePalaceLawDto, HallEncounterPreviewsResponse } from '../features/runs/types/runTypes';
+import type { ActivePalaceLawDto, HallEncounterPreviewsResponse, RunDto } from '../features/runs/types/runTypes';
 import DecisionDiptych from '../shared/components/DecisionDiptych.vue';
 import NodeOverlay from '../shared/components/NodeOverlay.vue';
 
@@ -44,12 +46,13 @@ const route = useRoute();
 const router = useRouter();
 const runStore = useRunStore();
 const tacticalCombatStore = useTacticalCombatStore();
-const graphMotion = ref(true);
+const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
   if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
+  if (!enabled) clearHandoff();
 });
 const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
@@ -88,15 +91,78 @@ async function loadDevToolsAccess() {
     devToolsAuthorized.value = false;
   }
 }
-function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
+type Handoff = { direction: 'entry' | 'return'; frame: 'cover' | 'reveal'; runId: string; roomId: string };
+const handoff = ref<Handoff | null>(null);
+let handoffTimer: ReturnType<typeof setTimeout> | undefined;
+const mapSurface = ref<HTMLElement>();
+const rewardSurface = ref<HTMLElement>();
+
+function clearHandoff() {
+  clearTimeout(handoffTimer);
+  handoff.value = null;
+}
+function startHandoff(direction: Handoff['direction'], run: RunDto) {
+  clearHandoff();
+  const passage: Handoff = { direction, frame: 'cover', runId: run.id, roomId: run.currentRoom.id };
+  handoff.value = passage;
+  return handoff.value;
+}
+function revealHandoff(passage: Handoff) {
+  if (handoff.value !== passage) return;
+  if (!motionForPassage() || runStore.currentRun?.id !== passage.runId
+    || runStore.currentRoom?.id !== passage.roomId) { clearHandoff(); return; }
+  passage.frame = 'reveal';
+  handoffTimer = setTimeout(clearHandoff, 360);
+}
+function normalHall(run: RunDto | null | undefined): run is RunDto {
+  return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
+}
+async function handleNodeEnter(nodeId: string) {
   if (runStore.isLoading) return;
-  if (runStore.currentRun?.mode === 'DeveloperCombatTraining') {
+  const from = runStore.currentRun;
+  // The graph has already moved to the selected node. This only bridges the
+  // two renderers at that boundary, never submits a second request.
+  const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
+  const passage = normalHall(from) && node?.type === 'Combat' && motionForPassage()
+    ? startHandoff('entry', from) : null;
+  try {
+    await runStore.enterNode(nodeId);
+  } finally {
+    if (passage && handoff.value === passage
+      && (runStore.error || runStore.gameplayPhase !== 'Combat' || !tacticalCombatStore.combat
+        || runStore.currentRoom?.id !== passage.roomId || runStore.currentRun?.id !== passage.runId)) clearHandoff();
+  }
+}
+function combatSceneReady() {
+  const passage = handoff.value;
+  if (passage?.direction === 'entry') revealHandoff(passage);
+}
+async function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
+  if (runStore.isLoading) return;
+  const from = runStore.currentRun;
+  if (from?.mode === 'DeveloperCombatTraining') {
     void handleLeaveRun();
     return;
   }
-  if (status === 'Completed') void runStore.handleCombatCompleted();
-  else if (status === 'Failed') void runStore.handleCombatFailed();
-  else void runStore.handleCombatEscaped();
+  if (status === 'Failed') { await runStore.handleCombatFailed(); return; }
+  if (status === 'Escaped') { await runStore.handleCombatEscaped(); return; }
+  const routeId = route.params.runId;
+  const passage = normalHall(from) && motionForPassage() ? startHandoff('return', from) : null;
+  try {
+    await runStore.handleCombatCompleted();
+    await nextTick();
+    const sameRoom = normalHall(from) && route.params.runId === routeId && !runStore.error
+      && runStore.currentRun?.id === from.id && runStore.currentRoom?.id === from.currentRoom.id;
+    if (sameRoom && (isMapPhase.value || runStore.gameplayPhase === 'Reward')) {
+      // The board already derives the camera from the server-confirmed node.
+      // Let the server put any reward in front of it and restore keyboard focus.
+      const surface = runStore.gameplayPhase === 'Reward' ? rewardSurface.value : mapSurface.value;
+      surface?.focus({ preventScroll: true });
+      if (passage) revealHandoff(passage);
+    }
+  } finally {
+    if (passage && handoff.value === passage && passage.frame === 'cover') clearHandoff();
+  }
 }
 
 const playerStore = usePlayerStore();
@@ -311,6 +377,7 @@ watch(
   (phase, previous) => {
     if (!previous || phase === previous) return;
     if (phase !== 'Map') closeBook();
+    if (handoff.value) { phaseVeilVisible.value = false; return; }
     phaseVeilKey.value += 1;
     phaseVeilVisible.value = true;
     if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
@@ -322,6 +389,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  clearHandoff();
   if (phaseVeilTimer) globalThis.clearTimeout(phaseVeilTimer);
   if (merchantReceiptTimer) clearTimeout(merchantReceiptTimer);
 });
@@ -413,6 +481,7 @@ onMounted(() => {
 });
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
+  clearHandoff();
   await loadRunFromRoute();
 });
 </script>
@@ -429,11 +498,16 @@ watch(() => route.params.runId, async () => {
         aria-hidden="true"
       />
 
+      <HallCombatHandoff v-if="handoff && graphMotion && (!isCombatPhase || !tacticalCombatStore.combat)"
+        :direction="handoff.direction" :frame="handoff.frame" />
+
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage" :class="{ 'phase-map--blocked': isNodeOverlayPhase }">
+        <div class="phase-map" :inert="!!merchantOffer || !!roomPassage"
+          :class="{ 'phase-map--blocked': isNodeOverlayPhase,
+            'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <!-- Map canvas -->
-          <div class="phase-map__canvas">
+          <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
             <InfiniteWayRunBoard
               ref="board"
               :show-menu-controls="false"
@@ -444,7 +518,7 @@ watch(() => route.params.runId, async () => {
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
-              @enter="runStore.enterNode"
+              @enter="handleNodeEnter"
               @exit="handleRoomExit"
               @laws="openChapter('laws')"
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
@@ -621,20 +695,23 @@ watch(() => route.params.runId, async () => {
         </NodeOverlay>
 
         <!-- Objet — forme B, résolution (grille de récompenses) -->
-        <NodeOverlay v-else-if="runStore.gameplayPhase === 'Reward' && !merchantOffer" size="wide">
-          <RewardOfferPanel
-            v-if="runStore.pendingRewardOffer"
-            :offer="runStore.pendingRewardOffer"
-            :is-loading="runStore.isLoading"
-            :error-message="runStore.error"
-            :palace-shard-count="playerStore.profile?.progression.palaceShardCount ?? 0"
-            @select-reward="runStore.selectReward"
-          />
-          <section v-else class="phase-center carnet-paper">
-            <p class="es-kicker">Récompense</p>
-            <h3 class="es-h2">Une résonance demeure.</h3>
-            <p class="es-lede es-dim">Le Palais rassemble ce que tu peux emporter.</p>
-          </section>
+        <NodeOverlay v-else-if="runStore.gameplayPhase === 'Reward' && !merchantOffer" size="wide"
+          :motion="graphMotion" :immediate="handoff?.direction === 'return'">
+          <div ref="rewardSurface" tabindex="-1" role="group" aria-label="Butin du combat">
+            <RewardOfferPanel
+              v-if="runStore.pendingRewardOffer"
+              :offer="runStore.pendingRewardOffer"
+              :is-loading="runStore.isLoading"
+              :error-message="runStore.error"
+              :palace-shard-count="playerStore.profile?.progression.palaceShardCount ?? 0"
+              @select-reward="runStore.selectReward"
+            />
+            <section v-else class="phase-center carnet-paper">
+              <p class="es-kicker">Récompense</p>
+              <h3 class="es-h2">Une résonance demeure.</h3>
+              <p class="es-lede es-dim">Le Palais rassemble ce que tu peux emporter.</p>
+            </section>
+          </div>
         </NodeOverlay>
       </template>
 
@@ -647,7 +724,11 @@ watch(() => route.params.runId, async () => {
           :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
           :room="runStore.currentRun.currentRoom"
           @finished="finishSideCombat"
+          @scene-ready="combatSceneReady"
         >
+          <template #scene-handoff>
+            <HallCombatHandoff v-if="handoff && graphMotion" :direction="handoff.direction" :frame="handoff.frame" />
+          </template>
           <template #session><SessionMenu inline /></template>
           <template #developer-tools>
             <button v-if="sourceHallId" class="es-btn" type="button" @click="handleLeaveRun">Retour au Hall</button>
@@ -774,6 +855,25 @@ watch(() => route.params.runId, async () => {
 .phase-map--blocked {
   pointer-events: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .phase-map--returning :deep(.point.active::after) {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1px solid #efcc89;
+    background: radial-gradient(ellipse, #efcc893e, transparent 70%);
+    animation: hall-anchor-glint 340ms ease-out both;
+  }
+}
+@keyframes hall-anchor-glint {
+  from { opacity:0; transform:scale(.7,.5); }
+  55% { opacity:.9; }
+  to { opacity:0; transform:scale(1.3,1); }
+}
+.phase-map__canvas:focus, [aria-label="Butin du combat"]:focus { outline: none; }
 
 .phase-map__canvas {
   height: 100%;

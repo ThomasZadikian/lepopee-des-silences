@@ -10,7 +10,6 @@ onMounted(() => continueButton.value?.focus({ preventScroll: true }));
 <template>
   <div class="battle-verdict" :data-verdict="result">
     <div class="verdict-stripe" aria-hidden="true" />
-    <div class="verdict-axis" aria-hidden="true" />
     <div class="verdict-content">
       <div class="verdict-signet" aria-hidden="true"><span>{{ result === 'escape' ? '↗' : '◇' }}</span></div>
       <p class="verdict-kicker">Fin du combat</p>
@@ -48,17 +47,18 @@ onMounted(() => continueButton.value?.focus({ preventScroll: true }));
   --verdict-core:#192e2aef;
 }
 .verdict-stripe {
-  position:absolute; inset:0 auto; z-index:-1;
-  width:clamp(340px,45vw,620px); max-width:100%;
-  background:linear-gradient(90deg, transparent 0%, var(--verdict-glow) 23%, var(--verdict-core) 45%,
-    var(--verdict-core) 55%, var(--verdict-glow) 77%, transparent 100%);
+  position:absolute; inset-inline:0; top:50%; transform:translateY(-50%); z-index:-1;
+  height:min(360px,100%); pointer-events:none;
+  background:linear-gradient(180deg,transparent 0%,var(--verdict-glow) 20%,var(--verdict-core) 43% 57%,
+    var(--verdict-glow) 80%,transparent 100%);
 }
-.verdict-axis {
-  position:absolute; z-index:-1; inset:0 auto; width:1px;
-  background:linear-gradient(180deg,transparent 0%,var(--verdict-muted) 24%,transparent 38%,
-    transparent 64%,var(--verdict-muted) 80%,transparent 100%);
+.verdict-stripe::before,.verdict-stripe::after {
+  content:""; position:absolute; inset-inline:0; height:1px;
+  background:linear-gradient(90deg,transparent 4%,var(--verdict-muted) 27% 73%,transparent 96%);
   opacity:.64;
 }
+.verdict-stripe::before { top:15%; }
+.verdict-stripe::after { bottom:15%; }
 .verdict-content {
   color:var(--verdict-light); width:min(100%,560px); padding:24px;
   box-sizing:border-box; text-shadow:0 2px 15px #161517;

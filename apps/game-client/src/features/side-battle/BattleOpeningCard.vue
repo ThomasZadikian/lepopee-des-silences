@@ -42,8 +42,8 @@ function portraitStyle(unit: Fighter, index: number) {
   <div class="encounter-intro" :class="{ still: !motion }" :data-opening-phase="phase" :style="{ '--phase-ms': `${phaseMs}ms` }"
     :data-featured="phase === 'rarity' ? featured?.rarity : undefined">
     <div v-if="phase === 'faceoff'" class="opening-faceoff" :style="rosterFit">
+      <span class="opening-band" aria-hidden="true" />
       <svg class="opening-lines" viewBox="0 0 1024 576" preserveAspectRatio="none" fill="none" aria-hidden="true">
-        <path class="opening-spine" d="M578 48 446 532M590 40 458 528" />
         <path d="M35 83V38h57m896 45V38h-57M35 493v45h57m896-45v45h-57" />
         <path class="opening-inner" d="M49 66V52h29m897 14V52h-29M49 509v15h29m897-15v15h-29" />
       </svg>
@@ -69,6 +69,7 @@ function portraitStyle(unit: Fighter, index: number) {
 
     <div v-else-if="featured" class="opening-rarity">
       <span class="encounter-rarity-warning" aria-hidden="true" />
+      <span class="opening-band" aria-hidden="true" />
       <div class="opening-focus">
         <div class="opening-focus-portrait"><TurnActorPortrait :fighter="featured.fighter" /></div>
         <div class="opening-focus-copy" role="status" aria-live="polite">
@@ -94,27 +95,32 @@ function portraitStyle(unit: Fighter, index: number) {
     linear-gradient(180deg,#071019e8 0%,#09182277 26%,#09141a86 54%,#0d1117d9 86%,#090f16ee);
 }
 .opening-lines { position:absolute; inset:0; width:100%; height:100%; stroke:#f6ce9270; pointer-events:none; }
-.opening-spine { stroke:#f6ce925c; }
+.opening-band { position:absolute; inset-inline:0; top:50%; transform:translateY(-50%);
+  height:clamp(128px,29vh,235px); pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--opening-accent,#ffdaa1),transparent 63%) 24% 76%,transparent 99%) top / 100% 1px no-repeat,
+    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--opening-accent,#ffdaa1),transparent 63%) 24% 76%,transparent 99%) bottom / 100% 1px no-repeat,
+    linear-gradient(90deg,#0b14254d,#0c1724ee 29% 71%,#0b14254d);
+  box-shadow:0 12px 35px #02050846; }
 .opening-inner { stroke:#f6ce9248; }
-.opening-heading { position:absolute; top:5%; left:50%; transform:translateX(-50%); z-index:5; text-align:center;
-  width:min(73%,640px); display:grid; justify-items:center; gap:clamp(4px,1.2vh,12px); isolation:isolate;
+.opening-heading { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:5; text-align:center;
+  width:29%; display:grid; justify-items:center; gap:clamp(4px,1.2vh,12px); isolation:isolate;
   text-shadow:0 3px 13px #010309; }
 .opening-heading > span,.opening-side-label,.opening-focus-copy > span {
   color:var(--opening-accent,#ffdaa1); font:700 clamp(9px,1vw,12px)/1.2 system-ui; letter-spacing:.28em; text-transform:uppercase;
 }
 .opening-heading > svg { width:clamp(27px,4vw,47px); height:clamp(16px,4vh,30px); color:#f7ce91; }
 .opening-heading > strong {
-  width:100%; padding:0 10px clamp(4px,1.75vh,15px);
-  font:italic 400 clamp(29px,5vw,71px)/1.04 Georgia,serif;
-  background:linear-gradient(90deg,transparent 7%,#0d1724d9 34%,#0b131beb 59%,transparent 93%);
+  width:100%; padding:0 4px clamp(4px,1.75vh,15px);
+  font:italic 400 clamp(20px,3.8vw,61px)/1.04 Georgia,serif; text-wrap:balance;
 }
 .opening-heading::after { content:""; width:clamp(62px,13vw,135px); height:1px;
   background:linear-gradient(90deg,transparent,#ffe1a3,transparent); }
-.opening-group { position:absolute; bottom:11%; left:4.5%; width:42%; height:59%; display:flex; flex-direction:column; }
-.opening-group[data-side=enemy] { left:auto; right:4.5%; --slide:60px; --opening-accent:#f1c8b7; }
+.opening-group { position:absolute; bottom:19%; left:2%; width:34%; height:59%; display:flex; flex-direction:column; }
+.opening-group[data-side=enemy] { left:auto; right:2%; --slide:60px; --opening-accent:#f1c8b7; }
 .opening-group[data-side=ally] { --slide:-60px; --opening-accent:#b7ebd8; }
 .opening-roster {
-  --height-unit:min(calc(52cqh / var(--tallest-portrait)),calc(41cqw / var(--widest-roster)));
+  --height-unit:min(calc(52cqh / var(--tallest-portrait)),calc(33cqw / var(--widest-roster)));
   width:100%; flex:1; min-height:0; padding:0; margin:0; display:flex; align-items:flex-end; justify-content:center;
   list-style:none; user-select:none;
 }
@@ -139,14 +145,11 @@ function portraitStyle(unit: Fighter, index: number) {
   background:var(--chromatic-wheel);
   mask-image:radial-gradient(ellipse at center,transparent 58%,#0002 77%,#0008 91%,#000 100%);
 }
-.opening-focus { position:absolute; inset:6% 6% 8%; display:grid; grid-template-columns:.86fr 1.14fr; align-items:center; gap:3%; }
+.opening-focus { position:absolute; inset:6% 6% 8%; display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr); align-items:center; gap:3%; }
 .opening-focus-portrait { height:100%; min-height:0; padding:1vh 1vw;
   filter:drop-shadow(0 0 17px color-mix(in srgb,var(--opening-tint) 47%,transparent)) drop-shadow(0 9px 10px #0008); }
 .opening-focus-copy { position:relative; isolation:isolate; display:grid; gap:9px; color:#fff5e3; min-width:0;
   padding:clamp(12px,3vh,26px) clamp(8px,2vw,24px); text-shadow:0 3px 11px #020408; }
-.opening-focus-copy::before { content:""; position:absolute; inset:0 -8% 0 -2%; z-index:-1; transform:skewX(-11deg);
-  border-block:1px solid color-mix(in srgb,var(--opening-accent) 42%,transparent);
-  background:linear-gradient(90deg,#102a42cd,#0d192deb 51%,transparent); }
 .opening-focus-copy > strong { font:400 clamp(25px,4.6vw,65px)/1.08 Georgia,serif; overflow-wrap:anywhere; text-wrap:balance; }
 .skip-entrance { position:absolute; z-index:8; bottom:clamp(9px,2.4vh,22px); right:clamp(12px,3vw,34px); cursor:pointer;
   background:#121d2b; color:#fff1da; border:1px solid #a48d69; border-radius:5px; padding:6px 10px;

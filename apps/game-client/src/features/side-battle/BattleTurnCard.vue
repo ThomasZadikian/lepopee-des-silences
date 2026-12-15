@@ -20,6 +20,7 @@ const title = computed(() => {
 <template>
   <div class="turn-card" :data-side="fighter.side" :data-turn-actor="fighter.id" :style="{ '--turn-duration': duration + 'ms' }">
     <div class="turn-card__veil" />
+    <div class="turn-card__band" aria-hidden="true" />
     <div class="turn-card__panel">
       <div class="turn-card__portrait" aria-hidden="true"><TurnActorPortrait :fighter="fighter" /></div>
       <div class="turn-card__copy" role="status" aria-live="polite">
@@ -42,14 +43,18 @@ const title = computed(() => {
 .turn-card__panel { position:relative; isolation:isolate; display:grid; align-items:center;
   grid-template-columns:minmax(0, .8fr) minmax(0,1.2fr); gap:clamp(8px,2.4vw,36px);
   width:min(80%,830px); padding:0 clamp(16px,3vw,40px); animation:turn-reveal var(--turn-duration) ease both; }
-.turn-card__panel::before { content:''; position:absolute; inset:19% -13% 19% 35%; z-index:-1; transform:skewX(-11deg);
-  background:linear-gradient(90deg,transparent,#08101cee 24%,#101521eb 80%,transparent);
-  border-block:1px solid color-mix(in srgb,var(--accent),transparent 74%); }
+.turn-card__band { position:absolute; inset-inline:0; top:50%; transform:translateY(-50%);
+  height:clamp(128px,29vh,235px); pointer-events:none;
+  background:
+    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--accent),transparent 63%) 24% 76%,transparent 99%) top / 100% 1px no-repeat,
+    linear-gradient(90deg,transparent 1%,color-mix(in srgb,var(--accent),transparent 63%) 24% 76%,transparent 99%) bottom / 100% 1px no-repeat,
+    linear-gradient(90deg,#0b14254d,#0c1724ee 29% 71%,#0b14254d);
+  box-shadow:0 12px 35px #02050846; animation:turn-veil var(--turn-duration) ease-in-out both; }
 .turn-card__portrait { min-width:0; height:clamp(170px,59vh,465px); padding:7px; }
 .turn-card__portrait :deep(img) { filter:drop-shadow(0 .45rem .45rem #0009); }
 .turn-card__copy { display:grid; justify-items:start; gap:9px; color:#fff0d3; }
 .turn-card__copy span { color:var(--accent); font:700 clamp(9px,1.05vw,12px)/1.1 system-ui; letter-spacing:.34em; text-transform:uppercase; }
-.turn-card__copy strong { color:#fff0d3; font:500 clamp(20px,4.7vw,65px)/1.02 Georgia,serif; text-wrap:balance; text-shadow:0 4px 12px #000b; }
+.turn-card__copy strong { color:#fff0d3; font:500 clamp(20px,4.7vw,65px)/1.02 Georgia,serif; overflow-wrap:anywhere; text-wrap:balance; text-shadow:0 4px 12px #000b; }
 .turn-card__copy::after { content:''; width:min(74%,11rem); height:1px; margin-top:8px;
   background:linear-gradient(90deg,var(--accent),transparent); }
 .turn-card__skip { position:absolute; bottom:max(14px,4vh); right:max(14px,4vw); cursor:pointer;
