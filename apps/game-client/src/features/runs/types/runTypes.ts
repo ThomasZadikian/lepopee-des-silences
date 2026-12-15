@@ -68,6 +68,7 @@ export type ActivePalaceLawDto = {
   polarity: string;
   domains: string[];
   duration?: string | null;
+  expiresAtRoomId?: string | null;
 };
 
 export type BossPreviewDto = {

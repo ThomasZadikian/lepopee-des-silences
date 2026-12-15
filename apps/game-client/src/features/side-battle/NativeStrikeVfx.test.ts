@@ -16,6 +16,22 @@ describe('native attack stage strokes', () => {
     expect(view.get('.native-gesture .weapon-shape').attributes('d')).not.toBe(gesture);
   });
 
+  it('gives bows and crossbows their own launches and keeps a missed bolt away from the contact anchor', async () => {
+    const view = mount(NativeStrikeVfx, { props: {
+      point: origin, origin, target, variant: 'bow', phase: 'pose', duration: 346, animated: true, contactOnTarget: true,
+    } });
+    expect(view.find('[data-range-gesture="bow"]').exists()).toBe(true);
+    expect(view.find('[data-range-flight="arrow"]').exists()).toBe(true);
+    expect(view.get('[data-native-art]').attributes('style')).toContain('--target-x: 610px');
+    await view.setProps({ variant: 'crossbow', contactOnTarget: false });
+    expect(view.find('[data-range-gesture="crossbow"]').exists()).toBe(true);
+    expect(view.find('[data-range-flight="bolt"]').exists()).toBe(true);
+    expect(view.get('[data-native-art]').attributes('style')).not.toContain('--target-x: 610px');
+    expect(view.find('.strike-contact').exists()).toBe(false);
+    await view.setProps({ animated: false });
+    expect(view.find('[data-range-flight]').exists()).toBe(false);
+  });
+
   it('shows a stable sword contact in still mode with seven short sparks', () => {
     const view = mount(NativeStrikeVfx, { props: { point: target, origin, target, variant: 'sword', phase: 'impact', duration: 540, animated: false } });
     expect(view.get('.strike-contact').exists()).toBe(true);

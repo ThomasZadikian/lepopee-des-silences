@@ -28,8 +28,11 @@ public sealed class HallRoomProgressionTests
     public async Task DevTools_can_cross_room_eleven_and_continue_beyond_the_floor_boundary()
     {
         var (run, repository, generator, catalog) = await CreateHallRunAsync();
+        var law = new Mock<IAmbientPalaceLawPromulgator>();
+        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         var service = new DevToolsRunDebugService(repository, generator, catalog,
-            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>());
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law.Object);
 
         var eleven = await service.AdvanceRoomsAsync(run.Id.Value, 10);
         eleven.Run.CurrentRoomNumber.Should().Be(11);
@@ -43,6 +46,7 @@ public sealed class HallRoomProgressionTests
         var later = await service.AdvanceRoomsAsync(run.Id.Value, 10);
         later.Run.CurrentRoomNumber.Should().Be(22);
         later.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
+        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(21));
     }
 
     [Fact]
@@ -50,7 +54,7 @@ public sealed class HallRoomProgressionTests
     {
         var (run, repository, generator, catalog) = await CreateHallRunAsync();
         var law = new Mock<IAmbientPalaceLawPromulgator>();
-        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<CancellationToken>()))
+        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
         for (var expected = 2; expected <= 13; expected++)
@@ -69,7 +73,7 @@ public sealed class HallRoomProgressionTests
             outcome.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
         }
         run.FloorIndex.Should().Be(1);
-        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
+        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
     }
 
     private static async Task<(Run, StubRunRepository, IRunGenerator, ICatalogContentGateway)> CreateHallRunAsync()

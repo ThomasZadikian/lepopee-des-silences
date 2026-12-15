@@ -377,6 +377,7 @@ const nativeWindup = computed(() => {
   if (!cue || !art) return;
   const point = points.value[cue.actor], origin = fallback.value[cue.actor], target = fallback.value[cue.target];
   return point && origin && target ? { point, origin, target, variant: art.variant,
+    contactOnTarget: art.contacts.includes(cue.target),
     duration: cue.timing?.contactMs ?? motionContactMs(cue.motion) } : undefined;
 });
 const nativeContacts = computed(() => {
@@ -887,6 +888,9 @@ function releaseScene() {
 watch([battle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
   try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });
+watch([markedRanks, entering], ([ranks, opening]) => {
+  try { scene?.setPendingSeals(opening ? new Set() : ranks); } catch { releaseScene(); }
+});
 watch(unavailableIds, ids => {
   try { scene?.setUnavailable(ids); } catch { releaseScene(); }
 });
@@ -924,6 +928,7 @@ onMounted(async () => {
       (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
+    scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
     hasScene.value = true;
@@ -991,8 +996,8 @@ onBeforeUnmount(() => {
           :class="{ 'lane-sealed': lane.side === 'ally' && markedRanks.has(lane.rank), 'lane-safe': lane.side === 'ally' && safeRanks.has(lane.rank) && !markedRanks.has(lane.rank) }"
           :x1="lane.far.x" :y1="lane.far.y" :x2="lane.near.x" :y2="lane.near.y"
           vector-effect="non-scaling-stroke" />
-        <SentinelGroundEffect v-for="lane in markedSealLanes" :key="`pending:${lane.rank}`"
-          :lane="lane" :data-seal-rank="lane.rank" phase="pending" :motion="motionEnabled" />
+        <SentinelGroundEffect v-for="lane in hasScene ? [] : markedSealLanes" :key="`pending:${lane.rank}`"
+          :lane="lane" :pending-path="lane.pendingPath" :data-seal-rank="lane.rank" phase="pending" :motion="motionEnabled" />
         <SentinelGroundEffect v-for="lane in fractureLanes" :key="`${sentinelFracture?.id}:${lane.rank}`"
           :lane="lane" :data-seal-rank="lane.rank" phase="fracture" :motion="motionEnabled" />
       </svg>
@@ -1446,7 +1451,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .modifier-controls { margin-inline-start:auto; align-self:flex-start }
 .rank-lanes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .rank-lanes line { stroke:var(--rank-tint); stroke-width:2; stroke-dasharray:3 5; opacity:.72 }
-.rank-lanes line.lane-sealed { stroke:#de8557; stroke-width:2.5; stroke-dasharray:2 4; opacity:.58 }
+.rank-lanes line.lane-sealed { opacity:0 }
 .rank-lanes line.lane-safe { stroke:#8bffd9; stroke-width:3; stroke-dasharray:6 4; opacity:.9 }
 
 .rank-lanes,.lane-label { --rank-tint:#b5eee7 }

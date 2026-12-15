@@ -85,7 +85,7 @@ de difficulté ne sont plus proposés.
 
 ## Lois ambiantes d’une traversée
 
-- En traversée normale, le moteur tire une loi à l’entrée du premier Hall et à la première salle de chaque étage (dix salles par étage), dès qu’une définition éligible est disponible. Les autres entrées ont 20 % de chance de déclencher un tirage. Le tirage n’est pas déclenché par un nœud, un combat ou un rechargement. L’Île des développeurs et l’atelier ne reçoivent pas de loi aléatoire.
+- En traversée normale, le moteur tire une loi ambiante à chaque entrée de salle, y compris au premier Hall, dès qu’une définition compatible est disponible. Il évite de répéter la loi de la salle précédente lorsqu’une autre peut s’appliquer. Les lois propres à une salle nommée restent indépendantes du tirage ambiant. Le tirage n’est pas déclenché par un nœud, un combat ou un rechargement. L’Île des développeurs et l’atelier ne reçoivent pas de loi aléatoire.
 - Les lois de campagne correspondent au répertoire précédemment publié, moins les onze lois retirées. Une loi ambiante occupe une salle, s’applique à ses combats et expire à la sortie, avec son effet et son affichage. Un même nom peut revenir lors d’un nouveau tirage. Les lois fixées par une définition de salle ne sont jamais tirées ailleurs et ne consomment pas le tirage garanti. **Visites terminées** est liée à l’Hôpital et **Falaise** à la Falaise ; aucune n’est forcée dans le Hall.
 - La règle de la salle est conservée à la reprise. L’annonce et sa relecture sont décrites dans la [SFD Interface](050-interface.md). L’atelier et l’Île des développeurs ne reçoivent pas de loi ambiante.
 

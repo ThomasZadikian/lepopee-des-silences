@@ -4,6 +4,7 @@ import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { enemyLevelScale, fighterVisualHeight } from './fighterVisualScale';
+import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
 
 function cameraGeometry(height: number, distanceZ: number) {
   const aim = 1.2;
@@ -66,6 +67,7 @@ export type BattleAnchors = Record<string, { x: number; y: number; feet: number;
 
 type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
+export const allyFloorRankCenters = { front: rankX('ally', 'front'), middle: rankX('ally', 'middle'), back: rankX('ally', 'back') };
 
 export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) {
   const team = fighters.filter(other => other.side === fighter.side);
@@ -122,8 +124,13 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
     // Keep both ends next to their actual foreground/background slots.
-    const spacing = side === 'enemy' ? depth : { near: normalEnemyDepth, far: normalEnemyDepth };
-    return { side, rank, near: floor(x, Math.max(5.85, spacing.near + .75)), far: floor(x, -Math.max(5.3, spacing.far + .65)) };
+    const near = side === 'ally' ? allyFloorSpan.near : Math.max(5.85, depth.near + .75);
+    const far = side === 'ally' ? allyFloorSpan.far : -Math.max(5.3, depth.far + .65);
+    const pendingPath = side === 'ally' ? sentinelFloorCrack.map(points => points.map((point, index) => {
+      const p = project(point.x + x, sentinelFloorHeight, point.z);
+      return `${index === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
+    }).join('')).join('') : undefined;
+    return { side, rank, near: floor(x, near), far: floor(x, far), pendingPath };
   }));
 }
 

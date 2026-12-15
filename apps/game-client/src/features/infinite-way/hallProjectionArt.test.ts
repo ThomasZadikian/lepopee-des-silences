@@ -1,4 +1,4 @@
-import { ShaderMaterial, type Scene, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { ShaderMaterial, Vector2, type Scene, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
 import { profileDesigns } from '../side-battle/figureProfiles';
@@ -58,6 +58,44 @@ describe('Projection du Hall', () => {
       art.render(renderer, 250, true, false);
       expect(draws.filter(draw => draw.target)).toHaveLength(2);
       expect(draws[1]!.target).toBe(filtered?.target);
+    } finally { art.dispose(); }
+  });
+
+  it('renders floor glints over the cached surface with the depth of the furnished Hall', () => {
+    const art = createHallProjectionArt([], [{
+      id: 'enemy', row: 1, x: 0, z: -1, exit: false, parents: [],
+    }]);
+    let target: WebGLRenderTarget | null = null;
+    const draws: { target: WebGLRenderTarget | null; scene: Scene }[] = [];
+    const renderer = {
+      setRenderTarget: (value: WebGLRenderTarget | null) => { target = value; },
+      getDrawingBufferSize: (size: Vector2) => size.set(840, 620),
+      clear: vi.fn(),
+      clearDepth: vi.fn(),
+      render: (scene: Scene) => { draws.push({ target, scene }); },
+    } as unknown as WebGLRenderer;
+    try {
+      art.resize(renderer, 840, 620);
+      art.setTrail({ current: 'start', reachable: ['enemy'], encounters: [
+        { nodeId: 'enemy', enemyKey:'canon.enemy.majordome', rarity:'Rare' },
+      ] });
+      art.setTreasures([{ nodeId: 'enemy', x: .86, z: -1.94, canClaim: false }]);
+
+      draws.length = 0;
+      art.render(renderer, 100, true);
+      expect(draws[0]?.scene.getObjectByName('Aperçu canon.enemy.majordome')).toBeDefined();
+      const depth = draws[0]?.target?.depthTexture;
+      expect(depth).toBeDefined();
+      const last = draws.at(-1)!;
+      expect(last.target).toBeNull();
+      const mesh = last.scene.getObjectByName('Éclats · enemy') as unknown as { material: ShaderMaterial };
+      expect(mesh.material.uniforms.hallDepth?.value).toBe(depth);
+      expect(mesh.material.uniforms.surfaceSize?.value.toArray()).toEqual([840,620]);
+
+      draws.length = 0;
+      art.render(renderer, 200, true);
+      expect(draws.every(draw => draw.target === null)).toBe(true);
+      expect(draws.at(-1)?.scene).toBe(last.scene);
     } finally { art.dispose(); }
   });
 

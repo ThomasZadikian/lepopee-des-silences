@@ -9,6 +9,7 @@ import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } f
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
 import { hallFloorLayout, projectHallFloor } from './hallFloorLayout';
+import { placeHallTreasures } from './hallTreasures';
 import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
 import HallExitCamp from './HallExitCamp.vue';
@@ -84,14 +85,13 @@ const miniatureFor = (key: string) => profileDesigns[battleFigureFor(key, 'enemy
 const hallFloor = computed(() => isHall.value ? hallFloorLayout(props.room.nodes) : []);
 const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id, point])));
 const treasureSvgId = useId();
-const treasures = computed(() => !isHall.value ? [] : (props.room.hallTreasures ?? []).flatMap(site => {
-  const floor = floorById.value.get(site.nodeId);
-  if (!floor) return [];
-  const offset = floor.x > 0 ? -.88 : .88;
-  const position = projectHallFloor({ x: floor.x + offset, z: floor.z + .55 }, canvasAspect.value);
+const worldTreasures = computed(() => placeHallTreasures(hallFloor.value, props.room.hallTreasures ?? []));
+const treasures = computed(() => worldTreasures.value.map(site => {
+  const position = projectHallFloor(site, canvasAspect.value);
   const svgId = `${treasureSvgId}-${site.nodeId}`;
-  return [{ ...site, ...position, scale: Math.max(.58, 1 - .12 * floor.row),
-    artId: `${svgId}-art`, lightId: `${svgId}-light` }];
+  return { ...site, ...position,
+    scale: Math.max(.58, 1 - .12 * (floorById.value.get(site.nodeId)?.row ?? 0)),
+    artId: `${svgId}-art`, lightId: `${svgId}-light` };
 }));
 const lastRow = computed(() => Math.max(...props.room.nodes.map(node => node.row), 0));
 const plotted = computed(() => {
@@ -187,7 +187,7 @@ function updateScene() {
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }),
-    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews, zoom: advanceStyle.value['--camera-scale'] }) });
+    ...(isHall.value && { visited: [...passed.value], encounters: props.encounterPreviews, treasures: worldTreasures.value, zoom: advanceStyle.value['--camera-scale'] }) });
 }
 async function replaceScene() {
   const token = ++generation;
@@ -244,7 +244,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews], updateScene);
+watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, worldTreasures], updateScene);
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -359,15 +359,12 @@ onBeforeUnmount(() => {
           :class="{ 'hall-treasure--ready': treasure.canClaim, 'hall-treasure--motion': motion }"
           :style="{ left: `${treasure.x}%`, top: `${treasure.y}%`, '--treasure-scale': treasure.scale }">
           <button v-if="treasure.canClaim" type="button" :disabled="busy || !!advance"
-            aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.nodeId)">
-            <svg viewBox="0 0 42 38" aria-hidden="true">
-              <use :href="`#${treasure.artId}`" />
-            </svg>
-          </button>
-          <svg v-else viewBox="0 0 42 38" role="img" aria-label="Trésor à ramasser après le combat">
+            aria-label="Ramasser le trésor" title="Ramasser le trésor" @click="emit('claimTreasure', treasure.nodeId)" />
+          <span v-else class="treasure-label" role="img" aria-label="Trésor à ramasser après le combat"></span>
+          <svg v-if="renderer === 'flat'" class="treasure-art" viewBox="0 0 42 38" aria-hidden="true">
             <use :href="`#${treasure.artId}`" />
           </svg>
-          <svg class="treasure-defs" width="0" height="0" aria-hidden="true">
+          <svg v-if="renderer === 'flat'" class="treasure-defs" width="0" height="0" aria-hidden="true">
             <defs>
               <radialGradient :id="treasure.lightId">
                 <stop stop-color="#ffda85" stop-opacity=".85" />
@@ -458,14 +455,16 @@ header{display:flex;align-items:end;justify-content:space-between;gap:10px;paddi
 .depth-way:not(.still) .advance-scene{will-change:transform;transition:transform var(--advance-duration,620ms) cubic-bezier(.35,.03,.22,1)}
 .view,.shade,svg,.island-scenery{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}.view :deep(canvas){display:block;width:100%;height:100%}.graph[data-renderer="flat"] .view{visibility:hidden}.shade{background:radial-gradient(ellipse at 50% 55%,transparent 23%,#110f1c99 90%)}
 path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aqua);opacity:.97;stroke-width:2.5}.walked{stroke:var(--gold);opacity:1;stroke-width:2.6}.spark{stroke-dasharray:1;animation:draw .42s ease-out both}@keyframes draw{from{stroke-dashoffset:1;opacity:.4}to{stroke-dashoffset:0;opacity:1}}
-.hall-treasure{position:absolute;z-index:1;transform:translate(-50%,-83%) scale(var(--treasure-scale,1));transform-origin:50% 83%}
-.hall-treasure > svg,.hall-treasure button svg{position:static;display:block;width:clamp(28px,4.7vw,58px);height:auto;overflow:visible}
-.hall-treasure--ready{z-index:3}
-.hall-treasure .treasure-defs{position:absolute;width:0;height:0}
-.hall-treasure button{pointer-events:auto;background:none;border:0;border-radius:12px;padding:2px;cursor:pointer}
+.hall-treasure{position:absolute;width:0;height:0}
+.hall-treasure .treasure-art{inset:auto;left:0;bottom:-3px;width:calc(clamp(20px,3vw,34px) * var(--treasure-scale,1));height:auto;
+  transform:translateX(-50%);overflow:visible}
+.hall-treasure .treasure-defs,.treasure-label{position:absolute;width:0;height:0}
+.hall-treasure button{pointer-events:auto;position:absolute;z-index:4;left:0;bottom:-9px;min-width:30px;min-height:32px;
+  transform:translateX(-50%);background:none;border:0;border-radius:12px;padding:0;cursor:pointer}
 .hall-treasure button:disabled{pointer-events:none}
-.hall-treasure button:hover:not(:disabled),.hall-treasure button:focus-visible{filter:drop-shadow(0 0 5px #ffe4a8)}
-.hall-treasure button:focus-visible{outline:2px solid #ffe4a8;outline-offset:2px}
+.hall-treasure button:hover:not(:disabled),.hall-treasure button:focus-visible{background:#ffdf9628}
+.hall-treasure button:focus-visible{outline:2px solid #ffe4a8;outline-offset:1px}
+.hall-treasure button:hover ~ .treasure-art,.hall-treasure button:focus-visible ~ .treasure-art{filter:drop-shadow(0 0 5px #ffe4a8)}
 .hall-treasure--motion .treasure-halo,.hall-treasure--motion .treasure-spark{animation:treasure-shimmer 1.8s ease-in-out infinite alternate}
 @keyframes treasure-shimmer{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hall-treasure .treasure-halo,.hall-treasure .treasure-spark{animation:none}}

@@ -9,9 +9,8 @@ namespace Leds.GameEngine.Application.PalaceLaws;
 
 /// <summary>
 /// Ambient promulgation ("irréfusabilité" — Compendium des Lois du Palais): draws and applies
-/// a Palace Law on room transitions, replacing the old player-chosen "Loi" map node. Guaranteed
-/// once per new "étage" (<see cref="Run.FloorIndex"/>), otherwise a <see cref="RoomRollPercent"/>%
-/// chance per room traversed.
+/// one compatible Palace Law for each normal room entry. Prefer a different law from the
+/// previous room when there is a compatible alternative.
 /// </summary>
 public interface IAmbientPalaceLawPromulgator
 {
@@ -19,13 +18,16 @@ public interface IAmbientPalaceLawPromulgator
         Run run,
         Room nextRoom,
         CancellationToken cancellationToken = default);
+
+    Task PromulgateForRoomTransitionAsync(
+        Run run,
+        Room nextRoom,
+        IReadOnlySet<string> previousRoomLawKeys,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
 {
-    private const int RoomRollPercent = 20;
-    private const int MaxDrawAttempts = 3;
-
     // Fixed rarity-tier table from the Compendium des Lois du Palais.
     private static readonly (string Rarity, int Weight)[] RarityTiers =
     [
@@ -47,9 +49,23 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
         _weightedSelector = weightedSelector;
     }
 
+    public static IReadOnlySet<string> CaptureDepartureKeys(Run run)
+        => run.ActivePalaceLaws
+            .Concat(run.SnapshotData?.ActivePalaceLaws ?? [])
+            .Where(law => law.ExpiresAtRoomId == run.CurrentRoom.Id.Value && string.IsNullOrEmpty(law.RoomKey))
+            .Select(law => law.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public Task PromulgateForRoomTransitionAsync(
+        Run run,
+        Room nextRoom,
+        CancellationToken cancellationToken = default)
+        => PromulgateForRoomTransitionAsync(run, nextRoom, new HashSet<string>(), cancellationToken);
+
     public async Task PromulgateForRoomTransitionAsync(
         Run run,
         Room nextRoom,
+        IReadOnlySet<string> previousRoomLawKeys,
         CancellationToken cancellationToken = default)
     {
         // A controlled workshop encounter must not inherit random campaign rules.
@@ -58,14 +74,7 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
             return;
         }
 
-        var isGuaranteed = run.LastPromulgationFloorIndex != run.FloorIndex;
-        var shouldDraw = isGuaranteed || RolledForRandomPromulgation(run, nextRoom.Id.Value);
         var roomKey = nextRoom.CatalogBinding?.Key;
-        if (!shouldDraw && string.IsNullOrEmpty(roomKey))
-        {
-            return;
-        }
-
         var eligible = (await _catalogContentGateway.ListActivePalaceLawDefinitionsAsync(cancellationToken))
             .Where(law => !RetiredPalaceLaws.Contains(law.Key))
             .Where(law => law.MinDepth is null || run.CurrentDepth >= law.MinDepth)
@@ -73,7 +82,7 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
             .ToArray();
 
         // A named room's rule is an intrinsic property of that room, not a random draw.
-        // It must not spend the floor's guaranteed ambient slot.
+        // It does not replace the room's ambient draw.
         if (!string.IsNullOrEmpty(roomKey))
         {
             foreach (var bound in eligible.Where(law =>
@@ -83,7 +92,8 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
             }
         }
 
-        if (!shouldDraw)
+        if (run.ActivePalaceLaws.Any(law => law.ExpiresAtRoomId == nextRoom.Id.Value
+                && string.IsNullOrEmpty(law.RoomKey)))
         {
             return;
         }
@@ -102,36 +112,32 @@ public sealed class AmbientPalaceLawPromulgator : IAmbientPalaceLawPromulgator
                 .ToList();
         }
 
-        for (var attempt = 0; attempt < MaxDrawAttempts && pool.Count > 0; attempt++)
+        var attempt = 0;
+        // If every alternative conflicts, a valid repeat is better than a room without a law.
+        _ = TryPromulgateFrom(pool.Where(law => !previousRoomLawKeys.Contains(law.Key)).ToList())
+            || TryPromulgateFrom(pool.Where(law => previousRoomLawKeys.Contains(law.Key)).ToList());
+
+        bool TryPromulgateFrom(List<PalaceLawDefinitionSnapshot> candidates)
         {
-            var drawn = DrawOne(run, nextRoom.Id.Value, pool, attempt);
-            if (drawn is null)
+            while (candidates.Count > 0)
             {
-                break;
+                var drawn = DrawOne(run, nextRoom.Id.Value, candidates, attempt++);
+                if (drawn is null)
+                {
+                    return false;
+                }
+
+                if (run.PromulgateLaw(PalaceLawMapper.CreatePalaceLaw(drawn)))
+                {
+                    return true;
+                }
+
+                // Rejected by the majeure-exclusivity or exclusion-pairs rule.
+                candidates.Remove(drawn);
             }
 
-            var law = PalaceLawMapper.CreatePalaceLaw(drawn);
-            if (run.PromulgateLaw(law))
-            {
-                return;
-            }
-
-            // Rejected by the majeure-exclusivity or exclusion-pairs rule — drop it and re-roll.
-            pool.Remove(drawn);
+            return false;
         }
-    }
-
-    private bool RolledForRandomPromulgation(Run run, Guid nodeId)
-    {
-        var context = BuildContext(run, nodeId, "RoomRoll");
-        var candidates = new[]
-        {
-            new SelectionCandidate("draw", RoomRollPercent),
-            new SelectionCandidate("skip", 100 - RoomRollPercent),
-        };
-
-        var result = _weightedSelector.Select(context, candidates);
-        return result.Selected.Count > 0 && result.Selected.Single().Key == "draw";
     }
 
     private PalaceLawDefinitionSnapshot? DrawOne(

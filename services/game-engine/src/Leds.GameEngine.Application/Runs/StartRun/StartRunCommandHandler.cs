@@ -298,10 +298,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 effect.SourceDefinitionKey ?? "equipped-item"));
         }
 
-        // Ambient promulgation ("irréfusabilité") also applies to the very first room of
-        // the run: without this, MoveToNextRoomCommandHandler's guaranteed first-floor
-        // draw would never fire before the player leaves the Hall (StartRun never used to
-        // call the promulgator at all).
+        // A new run enters its first room without going through ConfirmRoomExit.
         run.AssignAmbientWeatherForCurrentRoom();
         await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
 

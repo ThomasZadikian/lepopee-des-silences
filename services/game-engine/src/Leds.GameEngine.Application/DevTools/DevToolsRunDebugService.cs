@@ -40,6 +40,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     private readonly ICombatResolutionService _combatResolution;
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly ISender _sender;
+    private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
     private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public DevToolsRunDebugService(
@@ -49,6 +50,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
         ISender sender,
+        IAmbientPalaceLawPromulgator palaceLawPromulgator,
         ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
@@ -57,6 +59,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _sender = sender;
+        _palaceLawPromulgator = palaceLawPromulgator;
         _enemyTurns = enemyTurns;
     }
 
@@ -144,7 +147,15 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             var exitNode = exitPath[^1];
             var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
+            var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
             run.ConfirmRoomExit(exitNode.Id, nextRoom);
+            if (run.Mode == RunMode.Normal)
+            {
+                run.AssignAmbientWeatherForCurrentRoom();
+                await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(
+                    run, nextRoom, previousRoomLawKeys, cancellationToken);
+                run.CaptureRoomEntryState();
+            }
             advanced++;
         }
 

@@ -11,7 +11,7 @@ const cast = (changes: Partial<TacticalCombatEventDto> = {}): TacticalCombatEven
 });
 
 describe('native attack weapon signatures', () => {
-  it.each(['fist', 'claw', 'sword', 'staff', 'sceptre', 'grimoire', 'magic'] as const)(
+  it.each(['fist', 'claw', 'sword', 'staff', 'sceptre', 'grimoire', 'magic', 'bow', 'crossbow'] as const)(
     'reads the actual server visual family for %s without changing the existing basic timing', (variant) => {
       expect(nativeStrikeArt(cast({ visual: variant }))).toEqual({ variant, contacts: ['target'] });
       expect(motionTiming(variant, false)).toEqual({ durationMs: 640, contactMs: 346 });
@@ -24,6 +24,15 @@ describe('native attack weapon signatures', () => {
         .toEqual({ variant: 'fist', contacts: [] });
     },
   );
+
+  it('uses the server visual for skills that actually fire projectiles but ignores non-skill events', () => {
+    const shot = cast({ skillKey: 'skill.training.bow', visual: 'bow', impacts: [target({ dodged: true })] });
+    expect(nativeStrikeArt(shot)).toEqual({ variant: 'bow', contacts: [] });
+    expect(nativeStrikeArt({ ...shot, kind: 'Tick' })).toBeUndefined();
+    expect(nativeStrikeArt(cast({ skillKey: 'skill.other.crossbow', visual: 'crossbow', impacts: [target({ vitalityDelta: 0, guardAbsorbed: 7 })] })))
+      .toEqual({ variant: 'crossbow', contacts: ['target'] });
+    expect(nativeStrikeArt(cast({ skillKey: 'skill.other.bow', visual: 'staff' }))).toBeUndefined();
+  });
 
   it('draws contact with guard and leaves leap, guard, and technique traces untouched', () => {
     expect(nativeStrikeArt(cast({ visual: 'sword', impacts: [target({ vitalityDelta: 0, guardAbsorbed: 7 })] }))?.contacts)

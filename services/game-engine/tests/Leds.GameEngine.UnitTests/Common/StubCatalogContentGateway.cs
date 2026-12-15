@@ -495,11 +495,13 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
             "Palace law definition was not found."));
     }
 
+    public IReadOnlyCollection<PalaceLawDefinitionSnapshot>? ActivePalaceLawDefinitions { get; set; }
+
     public Task<IReadOnlyCollection<PalaceLawDefinitionSnapshot>> ListActivePalaceLawDefinitionsAsync(
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyCollection<PalaceLawDefinitionSnapshot>>(
-            PalaceLawDefinitions.Values
+            (ActivePalaceLawDefinitions ?? PalaceLawDefinitions.Values.ToArray())
                 .Where(definition => string.Equals(definition.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(definition => definition.Priority)
                 .ThenBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase)

@@ -560,6 +560,34 @@ describe('RunPage session and test controls', () => {
     }
   });
 
+  it('announces a reapplied room-scoped law even when the previous room had the same key', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const law = {
+      key: 'law.duel', displayName: 'Loi du Duel', description: 'Puissance modifiée.',
+      rarity: 'Commun', polarity: 'DoubleTranchant', domains: ['Combat'], version: '1',
+      duration: 'UntilRoomEnds',
+    };
+    const arrival = (roomId: string) => {
+      store.currentRun = {
+        ...store.currentRun!, currentRoom: { ...currentRoom, id: roomId },
+        activePalaceLaws: [{ ...law, expiresAtRoomId: roomId }],
+      };
+    };
+    try {
+      arrival('law-repeat-first');
+      await flushPromises();
+      expect(view.get('.law-arrival').text()).toContain('Loi du Duel');
+      await view.get('.law-arrival').trigger('cancel');
+      arrival('law-repeat-second');
+      await flushPromises();
+      expect(view.get('.law-arrival').text()).toContain('Loi du Duel');
+    } finally {
+      view.unmount();
+      sessionStorage.clear();
+    }
+  });
+
   it('shows a single entrance card with law and weather, and announces the same weather in a new room', async () => {
     const view = mountRun('Normal');
     const store = useRunStore();

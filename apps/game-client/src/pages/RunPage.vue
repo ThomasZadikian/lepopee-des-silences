@@ -626,7 +626,8 @@ watch(() => [
   // Returning from combat, or loading an already explored room, is not an arrival.
   const alreadyExplored = run.currentRoom.nodes.some(node =>
     !node.isInitial && (node.state === 'Selected' || node.state === 'Resolved'));
-  const laws = alreadyExplored ? [] : active.filter(law => !previous?.keys.includes(law.lawId ?? law.key));
+  const laws = alreadyExplored ? [] : active.filter(law =>
+    law.expiresAtRoomId === roomId || !previous?.keys.includes(law.lawId ?? law.key));
   const weather = alreadyExplored ? null : resolveRoomClimateDisplay(activeRoomClimate.value);
   if (laws.length || weather) closeBook();
   roomArrival.value = laws.length || weather

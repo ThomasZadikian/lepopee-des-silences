@@ -6,6 +6,7 @@ import { createHallBoard, type HallPosition } from './hallBoard';
 const backdrop = vi.hoisted(() => ({
   figure: vi.fn(),
   setTrail: vi.fn(),
+  setTreasures: vi.fn(),
   render: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn(),
@@ -102,7 +103,9 @@ describe('plateau de projection Infinite Way', () => {
     expect(backdrop.figure).not.toHaveBeenCalled();
     expect(anchors()).toHaveLength(0);
 
-    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', motion: true });
+    const treasures = [{ nodeId: 'comb', x: .86, z: -2, canClaim: false }];
+    board.update({ current: 'memory', reachable: ['rest'], preview: ['comb'], hovered: 'rest', motion: true, treasures });
+    expect(backdrop.setTreasures).toHaveBeenLastCalledWith(treasures);
     expect(backdrop.setTrail).toHaveBeenLastCalledWith(expect.objectContaining({ hovered: 'rest', preview: ['comb'] }));
     const old = renderer.render.mock.calls.length;
     nextFrame(100);

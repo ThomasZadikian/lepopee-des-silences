@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.PalaceLaws;
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog.Contracts;
@@ -223,6 +224,7 @@ public sealed class DevToolsRunDebugServiceTests
             Mock.Of<ICombatResolutionService>(),
             Mock.Of<IRewardOfferRepository>(),
             Mock.Of<ISender>(),
+            Mock.Of<IAmbientPalaceLawPromulgator>(),
             enemyTurns);
     }
 

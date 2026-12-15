@@ -10,8 +10,10 @@ using System.Net.Http.Json;
 
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
+using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.HallTreasure;
 using Leds.GameEngine.Application.IntegrationEvents;
@@ -407,6 +409,7 @@ public sealed class DevToolsEndpointTests
             .Which.Id.Should().Be(payload.Run.CurrentRoom.Id,
                 because: "the runtime DTO intentionally exposes only the current spatial room");
         payload.Run.MarkovMatrixVersion.Should().Be(run.Run.MarkovMatrixVersion);
+        payload.Run.ActivePalaceLaws.Should().BeEmpty();
     }
 
     [Fact]
@@ -486,6 +489,67 @@ public sealed class DevToolsEndpointTests
         var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
         next.CurrentRoomNumber.Should().Be(2);
         next.EnemyRoomStatBonusPercent.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NormalHallExitReplacesTheLawAndPersistsItsMechanicalEffect(bool quickAdvance)
+    {
+        static PalaceLawDefinitionSnapshot Law(string key, string effect) => new(
+            Key: key, Name: key, Description: "Effet de salle", Version: "test",
+            Status: "Active", Visibility: "Public", Priority: 0, ImpactDomains: ["Combat"],
+            Effects: [new(effect, "Run", 1, "Flat", "UntilRoomEnds", "Additive", null, 0, null, null, null)],
+            BaseWeight: 1, Rarity: "Commun");
+        using var client = CreateClient(environment: "Development", enabled: quickAdvance, includeToken: quickAdvance, hallFixture: true,
+            laws: [Law("law.duel", "EnableDuelDamageAsymmetry"), Law("law.sablier", "EnableTurnOrderReverse")]);
+        var first = (await StartRunAsync(client)).Run;
+        first.CurrentRoomNumber.Should().Be(1);
+        var firstLaw = first.ActivePalaceLaws.Should().ContainSingle().Which;
+        firstLaw.ExpiresAtRoomId.Should().Be(first.CurrentRoom.Id);
+        first.ActiveModifiers!.Should().ContainSingle(modifier => modifier.SourceKey == firstLaw.Key);
+
+        var path = $"/api/v2/runs/{first.Id}";
+        RunDto next;
+        if (quickAdvance)
+        {
+            using var advance = await client.PostAsJsonAsync(
+                $"/api/dev/v2/runs/{first.Id}/advance-rooms", new { Count = 1 });
+            advance.StatusCode.Should().Be(HttpStatusCode.OK, because: await advance.Content.ReadAsStringAsync());
+            next = (await advance.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!.Run;
+        }
+        else
+        {
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+                var run = (await repository.GetByIdAsync(new RunId(first.Id), CancellationToken.None))!;
+                while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+                {
+                    run.SelectNode(run.CurrentRoom.AvailableNodes.First(n => n.EventType == NodeEventType.Combat).Id.Value);
+                    run.ResolveCurrentEvent();
+                    run.ProgressCurrentRoom();
+                }
+                await repository.UpdateAsync(run, CancellationToken.None);
+            }
+
+            var exitNode = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run
+                .CurrentRoom.AvailableNodes.Single(node => node.Type == "Exit");
+            using var exit = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
+            exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
+            next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
+        }
+        next.CurrentRoomNumber.Should().Be(2);
+        var nextLaw = next.ActivePalaceLaws.Should().ContainSingle().Which;
+        nextLaw.Key.Should().NotBe(firstLaw.Key);
+        nextLaw.ExpiresAtRoomId.Should().Be(next.CurrentRoom.Id);
+        next.ActiveModifiers!.Should().NotContain(modifier => modifier.SourceKey == firstLaw.Key);
+        var nextModifier = next.ActiveModifiers!.Should().ContainSingle(modifier => modifier.SourceKey == nextLaw.Key).Which;
+        nextModifier.Type.Should().Be(nextLaw.Key == "law.sablier" ? "TurnOrderReverse" : "DuelDamageAsymmetry");
+
+        var reloaded = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
+        reloaded.ActivePalaceLaws.Should().BeEquivalentTo(next.ActivePalaceLaws);
+        reloaded.ActiveModifiers.Should().BeEquivalentTo(next.ActiveModifiers);
     }
 
     [Fact]
@@ -737,7 +801,8 @@ public sealed class DevToolsEndpointTests
         bool includeToken,
         string? token = null,
         string? role = "Developer",
-        bool hallFixture = false)
+        bool hallFixture = false,
+        IReadOnlyCollection<PalaceLawDefinitionSnapshot>? laws = null)
     {
         _factory.ResetDatabase();
 
@@ -765,7 +830,8 @@ public sealed class DevToolsEndpointTests
                         RoomDefinitions = [new CatalogRoomDefinition(Room.HallCatalogKey, "Hall", "", null,
                             "Palais intérieur", "Common", "Welcome", 0, int.MaxValue, 1, null, null, null,
                             null, null, false, "palais", true, false, [])],
-                        WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", Room.HallCatalogKey)]
+                        WorldDefinitions = [new CatalogWorldDefinition("palais", "Palais", Room.HallCatalogKey)],
+                        ActivePalaceLawDefinitions = laws
                     });
                 });
             }

@@ -11,7 +11,9 @@ import { makeConstellationArt } from './constellationArt';
 import { createFigureTone } from './figureTone';
 import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
-import { battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
+import { createSentinelFloorCracks } from './sentinelFloorCrack';
+import type { CombatRank } from './ranks';
+import { allyFloorRankCenters, battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
@@ -64,7 +66,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let portraitsCoverStage = false;
   let disposed = false;
   let fighters: Battle['fighters'] = [];
-  scene.add(hall?.group ?? island?.group ?? art.hall(), ambient);
+  const floorCracks = createSentinelFloorCracks(allyFloorRankCenters);
+  scene.add(hall?.group ?? island?.group ?? art.hall(), ambient, floorCracks.group);
   const key = new DirectionalLight(hall ? '#ffe4be' : '#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
@@ -77,6 +80,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() {
     if (disposed) return;
+    if (floorCracks.group.visible) floorCracks.pulse(performance.now(), idle);
     renderer.render(scene, camera);
     renderer.autoClear = false;
     try {
@@ -287,6 +291,11 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       frame = requestAnimationFrame(tick);
   }
 
+  function setPendingSeals(ranks: ReadonlySet<CombatRank>) {
+    floorCracks.setRanks(ranks);
+    render();
+  }
+
   function setUnavailable(ids: readonly string[]) {
     const next = new Set(ids);
     for (const [id, rig] of figures)
@@ -304,7 +313,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   resize();
-  return { update, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
+  return { update, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
     disposed = true;
     cancelAnimationFrame(frame);
     observer.disconnect();
@@ -312,6 +321,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     canvas.remove();
     tone.dispose();
     rearProtection.dispose();
+    floorCracks.dispose();
     lights?.dispose();
     hall?.dispose();
     island?.dispose();

@@ -7,6 +7,7 @@ import { applyCelLighting } from '../../shared/graphics/celLighting';
 import type { HallDoorAnchor } from './hallDecor';
 import { createHallProjectionArt } from './hallProjectionArt';
 import type { HallFloorPoint } from './hallFloorLayout';
+import type { HallTreasurePlacement } from './hallTreasures';
 import type { HallMedallion } from './hallFloorMedallions';
 import { createIslandProjectionArt } from './islandProjectionArt';
 import { hallMoteSeeds } from './hallMotes';
@@ -382,10 +383,13 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   document.addEventListener('visibilitychange', refresh);
   resize();
   return {
-    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, visited, encounters, zoom: requestedZoom = 1 }: {
-      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; visited?: readonly string[]; encounters?: readonly HallMedallion[]; zoom?: number;
+    update({ current, reachable, motion, preview, hovered, suspend, sconcesExtinguished, visited, encounters, treasures, zoom: requestedZoom = 1 }: {
+      current: string; reachable: string[]; motion: boolean; preview?: string[]; hovered?: string | null; suspend?: boolean; sconcesExtinguished?: boolean; visited?: readonly string[]; encounters?: readonly HallMedallion[]; treasures?: readonly HallTreasurePlacement[]; zoom?: number;
     }) {
-      if (backdrop && 'setTrail' in backdrop) backdrop.setTrail({ current, reachable, visited, hovered, preview, encounters });
+      if (backdrop && 'setTrail' in backdrop) {
+        backdrop.setTrail({ current, reachable, visited, hovered, preview, encounters });
+        backdrop.setTreasures(treasures ?? []);
+      }
       candlesLit = !sconcesExtinguished;
       focus = current;
       available = new Set(reachable);

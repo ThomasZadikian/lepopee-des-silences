@@ -57,7 +57,7 @@ public sealed class AmbientPalaceLawPromulgatorTests
         => new(CreateGateway(laws).Object, new DeterministicWeightedSelector());
 
     [Fact]
-    public async Task PromulgateForRoomTransitionAsync_ShouldPromulgateALaw_OnTheGuaranteedFirstFloorDraw()
+    public async Task PromulgateForRoomTransitionAsync_ShouldPromulgateALaw_OnFirstRoomEntry()
     {
         var run = TestGameEngineFactory.CreateRun();
         var sut = CreateSut(CreateLaw("law-a"));
@@ -68,6 +68,74 @@ public sealed class AmbientPalaceLawPromulgatorTests
         run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == "law-a");
         run.LastPromulgationFloorIndex.Should().Be(run.FloorIndex);
     }
+
+    [Fact]
+    public async Task NextRoomGetsALawEvenWhenTheOldGateWouldHaveSkippedIt()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var duel = CreateLaw("law.duel") with
+        {
+            Effects = [new("EnableDuelDamageAsymmetry", "Run", 1, "Flat", "UntilRoomEnds", "Additive",
+                null, 0, null, null, null)],
+        };
+        var sut = CreateSut(duel);
+        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+        run.ActivePalaceLaws.Should().ContainSingle();
+        var firstRoom = run.CurrentRoom.Id.Value;
+
+        AdvanceToNextRoom(run);
+        run.ActivePalaceLaws.Should().BeEmpty();
+
+        // Recreate the retired 20% roll to exercise a deterministic skip case without flaky odds.
+        var selector = new DeterministicWeightedSelector();
+        var candidate = run.CurrentRoom;
+        while (selector.Select(new SelectionContext(run.Id.Value, candidate.Id.Value, candidate.Id.Value,
+                   $"{run.Seed}:RoomRoll", "PalaceLawPromulgation", "RoomRoll"),
+                   [new("draw", 20), new("skip", 80)]).Selected.Single().Key != "skip")
+        {
+            candidate = TestGameEngineFactory.CreateThresholdRoom(depth: run.CurrentDepth);
+        }
+
+        await sut.PromulgateForRoomTransitionAsync(run, candidate);
+
+        run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == duel.Key);
+        run.GetActiveModifiers(RunModifierType.DuelDamageAsymmetry).Should().ContainSingle(
+            modifier => modifier.ExpiresAtRoomId != firstRoom);
+    }
+
+    [Theory]
+    [InlineData(true, "law.sablier")]
+    [InlineData(false, "law.duel")]
+    public async Task PrefersANewLawButCanRepeatIfAllAlternativesConflict(bool compatible, string expectedKey)
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var duel = CreateRoomLaw("law.duel", "EnableDuelDamageAsymmetry");
+        var sablier = CreateRoomLaw("law.sablier", "EnableTurnOrderReverse") with
+        {
+            IsMajeure = !compatible,
+        };
+        await CreateSut(duel).PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+        var previousKeys = run.ActivePalaceLaws.Select(law => law.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        AdvanceToNextRoom(run);
+        if (!compatible)
+        {
+            run.PromulgateLaw(PalaceLaw.Create(
+                "law-majeure-active", "Loi majeure active", "1.0.0",
+                domains: [PalaceLawDomain.Combat], isMajeure: true));
+        }
+
+        await CreateSut(duel, sablier).PromulgateForRoomTransitionAsync(run, run.CurrentRoom, previousKeys);
+
+        run.ActivePalaceLaws.Should().ContainSingle(law => law.ExpiresAtRoomId == run.CurrentRoom.Id.Value)
+            .Which.Key.Should().Be(expectedKey);
+    }
+
+    private static PalaceLawDefinitionSnapshot CreateRoomLaw(string key, string effectType)
+        => CreateLaw(key) with
+        {
+            Effects = [new(effectType, "Run", 1, "Flat", "UntilRoomEnds", "Additive",
+                null, 0, null, null, null)],
+        };
 
     [Fact]
     public async Task PromulgateForRoomTransitionAsync_ShouldNeverDrawARoomLinkedLaw()
@@ -83,7 +151,7 @@ public sealed class AmbientPalaceLawPromulgatorTests
     }
 
     [Fact]
-    public async Task RoomBoundLawActivatesOnlyAtItsDestinationWithoutSpendingFloorDraw()
+    public async Task RoomBoundLawActivatesOnlyAtItsDestinationAlongsideAmbientLaw()
     {
         var run = TestGameEngineFactory.CreateRun();
         var expectedRoomKey = "room.hopital";
@@ -92,19 +160,19 @@ public sealed class AmbientPalaceLawPromulgatorTests
             Effects = [new("EnableHealingBlocked", "Run", 1, "Flat", "UntilRoomEnds", "Additive",
                 null, 0, null, null, null)],
         };
-        var sut = CreateSut(bound);
-
-        await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
+        await CreateSut(bound).PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
         run.ActivePalaceLaws.Should().BeEmpty();
 
+        var ambient = CreateRoomLaw("law.sablier", "EnableTurnOrderReverse");
+        var sut = CreateSut(bound, ambient);
         run.CurrentRoom.AttachCatalogBinding(new CatalogRoomBinding(
             expectedRoomKey, "Hôpital", null, null, null, null, null, IsUnique: false));
         await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
         await sut.PromulgateForRoomTransitionAsync(run, run.CurrentRoom);
 
-        run.ActivePalaceLaws.Should().ContainSingle(law => law.Key == bound.Key);
+        run.ActivePalaceLaws.Select(law => law.Key).Should().BeEquivalentTo([bound.Key, ambient.Key]);
         run.GetActiveModifiers(RunModifierType.HealingBlocked).Should().ContainSingle();
-        run.LastPromulgationFloorIndex.Should().BeNull();
+        run.GetActiveModifiers(RunModifierType.TurnOrderReverse).Should().ContainSingle();
 
         AdvanceToNextRoom(run);
         run.ActivePalaceLaws.Should().BeEmpty();
@@ -133,14 +201,6 @@ public sealed class AmbientPalaceLawPromulgatorTests
         run.PromulgateLaw(PalaceLaw.Create(
             "law-majeure-active", "Loi majeure active", "1.0.0",
             domains: [PalaceLawDomain.Combat], isMajeure: true));
-
-        // Run.PromulgateLaw is the single entry point for ALL promulgations (ambient or
-        // direct), and unconditionally marks this floor's guaranteed draw as used. Without
-        // crossing into a new floor, the promulgator call below would fall through to the
-        // 20%-per-room random roll (keyed off nextRoom's randomly generated Id) instead of
-        // the guaranteed path this test means to exercise — advance a full floor so the
-        // guaranteed draw is available again for the SUT's own call.
-        AdvanceRooms(run, 10);
 
         var sut = CreateSut(
             CreateLaw("law-majeure-b", isMajeure: true),

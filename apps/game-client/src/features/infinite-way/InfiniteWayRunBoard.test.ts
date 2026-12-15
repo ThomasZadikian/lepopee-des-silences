@@ -91,6 +91,15 @@ describe('Infinite Way run board', () => {
     const treasure = '[data-hall-treasure]';
     expect(view.findAll(treasure)).toHaveLength(2);
     expect(view.findAll(treasure + ' button')).toHaveLength(0);
+    await flushPromises();
+    expect(view.findAll(treasure + ' .treasure-art')).toHaveLength(0); // painted in the world, not in the overlay
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({
+      treasures: [expect.objectContaining({nodeId: fight.id}), expect.objectContaining({nodeId: later.id})],
+    }));
+    loseContext();
+    await view.vm.$nextTick();
+    expect(view.findAll(treasure + ' .treasure-art')).toHaveLength(2); // SVG fallback below the enemy figures
+
     expect(view.findAll('.reachable button')).toHaveLength(1);
     expect(view.findAll(treasure).map(marker => marker.attributes('style'))).not.toEqual([
       view.get(treasure).attributes('style'), view.get(treasure).attributes('style'),
