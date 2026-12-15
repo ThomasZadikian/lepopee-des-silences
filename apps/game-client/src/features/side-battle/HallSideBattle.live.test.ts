@@ -9,7 +9,7 @@ import type { JournalEntry } from './battleJournal';
 import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 import type { DamageMeterDto } from '../combat/types/combatContracts';
 
-const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn(), skip: vi.fn() }));
+const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn(), skip: vi.fn(), continueDialogue: vi.fn() }));
 vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
 vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
 
@@ -51,7 +51,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const journal = ref<JournalEntry[]>([]);
   const damageMeter = ref<DamageMeterDto | null>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, battleDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, battleDialogue, continueDialogue: bindings.continueDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
@@ -99,7 +99,7 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('renders the battle Echo inside the combat dialog without an advance control or an empty previous reply', async () => {
+  it('uses a nested modal with an explicit advance and no empty previous reply', async () => {
     const {view, battleDialogue, presenting} = liveSetup();
     const line = { speakerId: 'majordome', text: 'Bienvenu chez moi !', expression: 'welcoming' };
     presenting.value = true;
@@ -115,7 +115,13 @@ describe('combat de profil dans une traversée', () => {
     expect(echo.get('[data-dialogue-active]').text()).toContain('Bienvenu chez moi !');
     expect(echo.get('img').attributes('src')).toContain('majordome-welcoming.webp');
     expect(echo.find('[data-dialogue-previous]').exists()).toBe(false);
-    expect(echo.find('button').exists()).toBe(false);
+    const advance = echo.get('[data-dialogue-advance]');
+    expect(advance.text()).toBe('Continuer');
+    await echo.trigger('cancel');
+    await advance.trigger('keydown', { key: 'Escape' });
+    expect(bindings.continueDialogue).not.toHaveBeenCalled();
+    await advance.trigger('click');
+    expect(bindings.continueDialogue).toHaveBeenCalledExactlyOnceWith(battleDialogue.value);
     expect(view.find('[data-skip-entrance]').exists()).toBe(false);
 
     battleDialogue.value = {

@@ -13,7 +13,7 @@ import BattleJournal from './BattleJournal.vue';
 import DamageMeterDialog from './DamageMeterDialog.vue';
 import BattleTurnCard from './BattleTurnCard.vue';
 import BattleOpeningCard from './BattleOpeningCard.vue';
-import PalaceDialogue from '../dialogue/PalaceDialogue.vue';
+import ImportantBattleDialogue from './ImportantBattleDialogue.vue';
 import DialogueHistoryButton from '../dialogue/DialogueHistoryButton.vue';
 import { usePalaceDialogueHistory } from '../dialogue/dialogueHistory';
 import BattleInitiative from './BattleInitiative.vue';
@@ -1200,10 +1200,9 @@ onBeforeUnmount(() => {
       :featured="openingFeatured" :motion="motionEnabled"
       :room-name="roomName || (sharedHall ? 'Hall du Palais' : 'Le Palais')" @skip="skipEntrance" />
 
-    <div v-if="visibleBattleDialogue" class="combat-dialogue">
-      <PalaceDialogue :line="visibleBattleDialogue.line" :previous="visibleBattleDialogue.previous"
-        compact hide-history :advanceable="false" :motion="motionEnabled" />
-    </div>
+    <ImportantBattleDialogue v-if="visibleBattleDialogue" :line="visibleBattleDialogue.line"
+      :previous="visibleBattleDialogue.previous" :motion="motionEnabled"
+      @advance="live.continueDialogue(visibleBattleDialogue)" />
 
     <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
@@ -1407,10 +1406,6 @@ onBeforeUnmount(() => {
 @media(prefers-reduced-motion:reduce) {
   .side-battle:not(.still) :is(.stage,.title), .verdict-enter-active { transition:none; }
   .verdict-enter-from { opacity:1; transform:none; }
-}
-.combat-dialogue {
-  position:absolute; z-index:13; pointer-events:none; left:50%; translate:-50% 0;
-  bottom:clamp(10px,2.4vh,24px); width:min(440px,42vw);
 }
 .summon-dialog {
   position:absolute; z-index:11; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;

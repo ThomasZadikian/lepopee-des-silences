@@ -13,6 +13,7 @@ import { makeHallCandlelight, makeHallLightSurface } from './hallCandlelight';
 import { createHallFloorMedallions, type HallMedallionState } from './hallFloorMedallions';
 import type { HallFloorPoint } from './hallFloorLayout';
 import { createHallTreasureArt } from './hallTreasureArt';
+import { createHallCampArt } from './hallCampArt';
 import type { HallTreasurePlacement } from './hallTreasures';
 
 export function hallCombatFigure(asset: string) {
@@ -51,6 +52,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
 
   const depth = new DepthTexture(1, 1, UnsignedIntType);
   const treasureArt = createHallTreasureArt(depth);
+  const campArt = createHallCampArt(hall.group, floor, depth);
   const buffer = new WebGLRenderTarget(1, 1, { stencilBuffer: false, depthTexture: depth });
   const smoothed = new WebGLRenderTarget(1, 1, { depthBuffer: false });
   const canvas = new Scene();
@@ -157,7 +159,10 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
   return {
     figure,
     setTreasures(sites: readonly HallTreasurePlacement[]) { treasureArt.update(sites); },
-    setTrail(state: HallMedallionState) { trailDirty = (medallions?.update(state) ?? false) || trailDirty; },
+    setTrail(state: HallMedallionState) {
+      campArt.update(state);
+      trailDirty = (medallions?.update(state) ?? false) || trailDirty;
+    },
     resize(renderer: WebGLRenderer, width: number, height: number, ratio = 1) {
       surfaceWidth = width;
       surfaceHeight = height;
@@ -184,6 +189,10 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
       renderer.render(canvas, clipCamera);
       renderer.clearDepth();
       if (lit) renderer.render(candlelight.scene, camera);
+      if (campArt.hasCamps) {
+        campArt.tick(renderer, time, motion);
+        renderer.render(campArt.scene, camera);
+      }
       if (treasureArt.hasGlints) {
         treasureArt.tick(renderer, time, motion);
         renderer.render(treasureArt.scene, camera);
@@ -193,6 +202,7 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
     dispose() {
       medallions?.dispose();
       treasureArt.dispose();
+      campArt.dispose();
       candlelight.dispose();
       hall.dispose();
       combatArt?.dispose();

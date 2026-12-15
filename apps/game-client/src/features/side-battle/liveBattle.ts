@@ -558,7 +558,6 @@ type BattleDialogue = { line: PalaceDialogueLine; previous?: PalaceDialogueLine 
 const empty: Battle = { fighters: [], cursor: -1, round: 1, outcome: 'active', last: null };
 
 export const turnPresentationMs = 2000;
-const turnDialogueReadMs = 1250;
 
 export function useLiveSideBattle(runId: () => string | undefined, motionEnabled: () => boolean, announceTurns = false, animateHud = () => false) {
   const store = useTacticalCombatStore();
@@ -605,11 +604,22 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const summonCue = shallowRef<string | null>(null);
   const battleDialogue = shallowRef<BattleDialogue | null>(null);
   let previousDialogue: PalaceDialogueLine | undefined;
+  let finishDialogue: (() => void) | undefined;
   let greetingSpeakerId: string | undefined;
   function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
     const line: PalaceDialogueLine = { speakerId: 'majordome', speakerName, text: butlerLines[expression], expression };
-    battleDialogue.value = { line, ...(previousDialogue && { previous: previousDialogue }) };
-    previousDialogue = line;
+    return new Promise<void>(resolve => {
+      finishDialogue = () => {
+        finishDialogue = undefined;
+        battleDialogue.value = null;
+        resolve();
+      };
+      battleDialogue.value = { line, ...(previousDialogue && { previous: previousDialogue }) };
+      previousDialogue = line;
+    });
+  }
+  function continueDialogue(speech: BattleDialogue) {
+    if (speech === battleDialogue.value) finishDialogue?.();
   }
   const poseCue = shallowRef<NonNullable<Battle['last']> | null>(null);
   const impactFeedback = shallowRef<{ id: number; actorId: string; label: string; periodic?: true; targets: ImpactFeedback[] } | null>(null);
@@ -623,7 +633,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   }
   const live = computed(() => runId() ? store.combat : null);
   const resolvingAction = shallowRef(false);
-  const processing = computed(() => Boolean(live.value && (store.isExecuting || replay.value)));
+  const processing = computed(() => Boolean(live.value && (store.isExecuting || replay.value || battleDialogue.value)));
   const busy = computed(() => processing.value || turnPresentation.value !== null);
   const terminal = computed<Terminal | null>(() =>
     !busy.value && live.value && live.value.status !== 'Active' ? live.value.status : null);
@@ -656,7 +666,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       resolvingAction.value = true;
       if (animateHud()) return waitForHud(combatHudLeadMs);
     };
-    onCleanup(() => { cancelled = true; cancelWait?.(); skipTurnPresentation(); });
+    onCleanup(() => { cancelled = true; cancelWait?.(); finishDialogue?.(); skipTurnPresentation(); });
     enemyThreats.value = null;
     resolvingAction.value = false;
     replay.value = enemyPreview.value = impactFeedback.value = poseCue.value = summonCue.value = null;
@@ -685,11 +695,16 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const butler = before.fighters.find(fighter => fighter.id === butlerId && fighter.hp > 0);
     const enemyIds = new Set(batch.after.enemies.map(({ combatant }) => combatant.id));
     const knownFighterIds = new Set(before.fighters.map(fighter => fighter.id));
-    const butlerArrivals = new Set<number>();
+    // Mark one cue per cast, only if a new fighter is confirmed. A cast can
+    // contain a primary event and several automatic arrival events.
+    const butlerInvocations = new Set<number>();
+    let invocationIndex: number | undefined;
     for (const [index, event] of batch.events.entries()) {
+      if (!isButlerCall(event, butlerId)) invocationIndex = undefined;
+      else if (!event.automatic || invocationIndex === undefined) invocationIndex = index;
       if (!event.spawnedId || knownFighterIds.has(event.spawnedId)) continue;
       knownFighterIds.add(event.spawnedId);
-      if (isButlerCall(event, butlerId) && enemyIds.has(event.spawnedId)) butlerArrivals.add(index);
+      if (invocationIndex !== undefined && enemyIds.has(event.spawnedId)) butlerInvocations.add(invocationIndex);
     }
     if (firstEntry) shownAllyTurn = '';
     // Replay the announced terrain, not the server's already resolved end
@@ -750,12 +765,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             // face-off, the rarity warning or another actor's portrait.
             if (greetingSpeakerId === actor.id && actor.hp > 0) {
               greetingSpeakerId = undefined;
-              showButlerDialogue('welcoming', actor.name);
-              await nextTick();
+              await showButlerDialogue('welcoming', actor.name);
               if (cancelled) return;
-              await wait(turnDialogueReadMs);
-              if (cancelled) return;
-              battleDialogue.value = null;
             }
           }
           continue;
@@ -764,11 +775,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const isFirstRiposte = event.skillKey === counterGuardRiposteKey || event.skillKey === delayedRiposteKey || event.skillKey === lastOathRiposteKey;
         const isRiposte = isFirstRiposte || event.skillKey === secondRiposteKey;
         const nextEvent = batch.events[index + 1];
-        // Appel du Hall emits a primary cast followed by one or two consecutive automatic arrivals.
-        // Confirm the reinforcement before speaking; keep the same line across both arrival beats.
         const butlerCall = isButlerCall(event, butlerId);
-        const nextButlerArrival = butlerArrivals.has(index + 1);
-        const butlerCalling = butlerArrivals.has(index) || (!event.spawnedId && nextButlerArrival);
         const spinning = event.visual === 'spin' || event.visual === 'spin-hit' || event.visual === 'spin-last';
         const spinFollows = spinning && nextEvent?.skillKey === event.skillKey && nextEvent.actorId === actor.id;
         const targetId = eventTarget(event);
@@ -855,10 +862,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (talentCast) talentStageCues.value = [{ ...talentCast, id: ++talentStageId }];
         };
         const showSummon = () => {
-          if (butlerCall) {
-            if (butlerCalling && !battleDialogue.value) showButlerDialogue('calling', actor.name);
-            return;
-          }
+          if (butlerCall) return;
           if (!event.spawnedId) return;
           const summoner = actor.figure === 'grand-mannequin' ? 'Le mannequin' : actor.name;
           summonCue.value = `${summoner} invoque un allié`;
@@ -912,6 +916,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           const fade = beginResolution();
           if (fade) await fade;
           if (cancelled) return;
+          if (butlerInvocations.has(index)) await showButlerDialogue('calling', actor.name);
+          if (cancelled) return;
           showSummon();
           cue('cast', selectedIndex, intendedTargetId);
           if (event.kind !== 'Move') beginPose();
@@ -921,6 +927,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           // Even without motion, keep the focus on the successive result labels.
           const fade = beginResolution();
           if (fade) await fade;
+          if (cancelled) return;
+          if (butlerInvocations.has(index)) await showButlerDialogue('calling', actor.name);
           if (cancelled) return;
           showSummon();
           if (event.kind === 'Skill' || event.kind === 'Item') {
@@ -1039,7 +1047,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           if (cancelled) return;
         }
         enemyPreview.value = impactFeedback.value = summonCue.value = sentinelFracture.value = null;
-        if (!nextButlerArrival) battleDialogue.value = null;
         talentStageCues.value = [];
         if (keepAttackPose) interposed = interpose;
         else poseCue.value = null;
@@ -1159,5 +1166,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

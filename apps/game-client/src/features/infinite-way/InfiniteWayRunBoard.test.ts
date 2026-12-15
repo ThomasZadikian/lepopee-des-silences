@@ -117,6 +117,28 @@ describe('Infinite Way run board', () => {
     view.unmount();
   });
 
+  it('shows a faraway Hall rest without making it clickable, then opens it when reachable', async () => {
+    const rest = node('camp', 'Rest', 2, ['m']);
+    const hall = room([memory], [memory, rest, exit]);
+    const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
+    await flushPromises();
+    loseContext();
+    await view.vm.$nextTick();
+    const marker = view.get('[data-hall-rest="camp"]');
+    expect(marker.find('.hall-camp-marker').exists()).toBe(true);
+    expect(marker.find('button').exists()).toBe(false);
+    expect(marker.get('[role="img"]').attributes('aria-label')).toBe('Feu de camp à venir');
+    expect(view.emitted('enter')).toBeUndefined();
+
+    await view.setProps({ room: { ...hall, availableNodes: [rest] } });
+    const button = marker.get('button[aria-label="Repos"]');
+    await button.trigger('focus');
+    expect(view.get('#hall-route-preview').text()).toContain('25 %');
+    await button.trigger('click');
+    expect(view.emitted('enter')).toEqual([[rest.id]]);
+    view.unmount();
+  });
+
   it('places the Hall choices on the scene and previews exactly two legal continuations without moving', async () => {
     const fight = node('fight', 'Combat', 0, []);
     const left = node('left', 'Combat', 1, ['fight']);

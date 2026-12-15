@@ -333,6 +333,14 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.battleDialogue.value?.line.text).toBe('Bienvenu chez moi !');
     expect(ui.enemyPreview.value).toBeNull(); // he greets before opening the action menu
     expect(seen).toEqual([['Bienvenu chez moi !', false, undefined, 'e1']]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const speech = ui.battleDialogue.value!;
+    expect(speech.line.text).toBe('Bienvenu chez moi !');
+    expect(ui.busy.value).toBe(true);
+    expect(ui.enemyPreview.value).toBeNull();
+    await ui.apply('pass');
+    expect(acted).toHaveBeenCalledOnce();
+    ui.continueDialogue(speech);
     await vi.runAllTimersAsync();
     expect(seen).toHaveLength(1);
     expect(ui.battleDialogue.value).toBeNull();
@@ -369,6 +377,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     await nextTick();
     expect(ui.battleDialogue.value?.line.text).toBe('Bienvenu chez moi !');
     expect(ui.enemyPreview.value).toBeNull();
+    ui.continueDialogue(ui.battleDialogue.value!);
     await vi.runAllTimersAsync();
     expect(ui.battleDialogue.value).toBeNull();
   });
@@ -403,6 +412,24 @@ describe('adaptateur du combat de profil en jeu', () => {
     await vi.runAllTimersAsync();
     await ui.apply('pass');
     await vi.runAllTimersAsync();
+    const greeting = ui.battleDialogue.value!;
+    expect(greeting.line.expression).toBe('welcoming');
+    ui.continueDialogue(greeting);
+    await vi.runAllTimersAsync();
+    const firstCall = ui.battleDialogue.value!;
+    expect(firstCall.line.expression).toBe('calling');
+    expect(ui.battle.value.fighters.map(fighter => fighter.id)).not.toContain('servant-1');
+    ui.continueDialogue(greeting); // an obsolete button/ack cannot release another line
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ui.battleDialogue.value).toBe(firstCall);
+    expect(ui.battle.value.fighters.map(fighter => fighter.id)).not.toContain('servant-1');
+    ui.continueDialogue(firstCall);
+    await vi.runAllTimersAsync();
+    expect(ui.battle.value.fighters.map(fighter => fighter.id)).toContain('servant-2');
+    const secondCall = ui.battleDialogue.value!;
+    expect(secondCall.line.expression).toBe('calling');
+    ui.continueDialogue(secondCall);
+    await vi.runAllTimersAsync();
     expect(acted).toHaveBeenCalledOnce();
     expect(seen.map(dialogue => [dialogue.line.text, dialogue.previous?.text])).toEqual([
       ['Bienvenu chez moi !', undefined],
@@ -411,6 +438,27 @@ describe('adaptateur du combat de profil en jeu', () => {
     ]);
     expect(ui.battleDialogue.value).toBeNull();
     expect(ui.busy.value).toBe(false);
+  });
+
+  it('cancels a pending line on a run change without resuming obsolete combat effects', async () => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const saved = state();
+    saved.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.majordome';
+    store.setCombat(saved);
+    store.playOpening([event({ kind: 'Turn', actorId: 'e1' }), event({ kind: 'Skill', actorId: 'e1' })], saved);
+    const run = ref<string | undefined>('run');
+    const ui = scope.run(() => useLiveSideBattle(() => run.value, () => false))!;
+    await vi.runAllTimersAsync();
+    const speech = ui.battleDialogue.value!;
+    expect(speech.line.expression).toBe('welcoming');
+    run.value = undefined;
+    await nextTick();
+    ui.continueDialogue(speech);
+    await vi.runAllTimersAsync();
+    expect(ui.battleDialogue.value).toBeNull();
+    expect(ui.enemyPreview.value).toBeNull();
+    expect(ui.journal.value).toEqual([]);
   });
 
   it('replays the rear protection aura when ranks change and removes it when the Porteur falls', () => {

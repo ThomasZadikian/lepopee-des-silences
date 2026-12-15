@@ -13,6 +13,7 @@ import { placeHallTreasures } from './hallTreasures';
 import { isDeveloperIslandRoom } from './islandDecor';
 import EntranceMerchantCart from './EntranceMerchantCart.vue';
 import HallExitCamp from './HallExitCamp.vue';
+import HallCampMarker from './HallCampMarker.vue';
 import IslandScenerySvg from './IslandScenerySvg.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
@@ -383,11 +384,17 @@ onBeforeUnmount(() => {
         </div>
         <div v-for="point in plotted" :key="point.id" class="point"
           :class="{ active: point.id === current, reachable: reachable.has(point.id), visited: passed.has(point.id),
-            foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door }"
+            foreshadowed: previewIds.has(point.id), inspected: previewPoint?.id === point.id, 'door-point': point.door,
+            'hall-rest-point': isHall && point.node?.type === 'Rest' }"
+          :data-hall-rest="isHall && point.node?.type === 'Rest' ? point.id : undefined"
           :data-encounter-enemy="(!isHall || reachable.has(point.id)) ? point.encounter?.enemyKey : undefined"
           :data-encounter-rarity="(!isHall || reachable.has(point.id)) ? point.encounter?.rarity : undefined"
           :style="{ left: `${point.x}%`, top: `${point.y}%`,
             '--seal-color': point.node?.type === 'Rest' ? '#f2b871' : reachable.has(point.id) && point.encounter ? itemRarityMeta(point.encounter.rarity).color : undefined }">
+          <HallCampMarker v-if="isHall && point.node?.type === 'Rest' && renderer === 'flat'"
+            :motion="motion && !busy" :style="{ '--camp-scale': point.miniatureScale ?? 1 }" />
+          <span v-if="isHall && point.node?.type === 'Rest' && !reachable.has(point.id)"
+            class="camp-map-label" role="img" :aria-label="passed.has(point.id) ? 'Feu de camp utilisé' : 'Feu de camp à venir'" />
           <span v-if="isHall && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
             class="floor-seal" aria-hidden="true" />
           <svg v-if="renderer === 'flat' && point.encounter && (!isHall || reachable.has(point.id))" class="encounter-miniature"
@@ -494,6 +501,12 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   position:absolute;clip-path:inset(50%);width:1px;height:1px;min-width:0;padding:0;overflow:hidden;white-space:nowrap;margin:0}
 .hall-floor-routes .encounter-miniature{bottom:0;inset-block-start:auto;opacity:1;
   width:calc(40px * var(--miniature-scale));height:calc(63px * var(--miniature-scale));filter:drop-shadow(0 0 3px #1a131f)}
+.hall-rest-point .hall-camp-marker{position:absolute;inset:auto;left:0;bottom:-5px;
+  width:calc(clamp(53px,6.6vw,92px) * var(--camp-scale,1));height:auto;
+  transform:translateX(-50%);filter:drop-shadow(0 1px 5px #f4a54d40);opacity:.84}
+.hall-rest-point.reachable .hall-camp-marker{opacity:1}
+.hall-rest-point.visited:not(.reachable) .hall-camp-marker{opacity:.63}
+.camp-map-label{position:absolute;width:0;height:0}
 .hall-floor-routes .floor-seal{position:absolute;left:0;top:0;width:20px;height:10px;border:1.5px solid var(--seal-color,#dbb880);
   transform:translate(-50%,-50%);border-radius:50%;background:#272131a0;box-shadow:0 0 5px #edc58331}
 .hall-floor-routes :is(.inspected,.foreshadowed) .floor-seal{border-color:#ffe8b1;box-shadow:0 0 8px #f4bc777f}

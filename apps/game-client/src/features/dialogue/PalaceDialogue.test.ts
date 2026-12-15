@@ -69,6 +69,21 @@ describe('L’Écho', () => {
     } finally { view.unmount(); vi.useRealTimers(); }
   });
 
+  it('can keep Continuer visible while the first key or click only finishes typing', async () => {
+    vi.useFakeTimers();
+    const view = mount(PalaceDialogue, { props: { line: first, motion: true, keepAdvanceLabel: true } });
+    try {
+      const advance = view.get('[data-dialogue-advance]');
+      expect(view.get('[data-dialogue-text]').text()).toBe('');
+      expect(advance.text()).toBe('Continuer');
+      await advance.trigger('click');
+      expect(view.get('[data-dialogue-text]').text()).toBe(first.text);
+      expect(view.emitted('advance')).toBeUndefined();
+      await advance.trigger('click');
+      expect(view.emitted('advance')).toHaveLength(1);
+    } finally { view.unmount(); vi.useRealTimers(); }
+  });
+
   it('restarts identical consecutive lines and finishes compact non-interactive barks promptly', async () => {
     vi.useFakeTimers();
     const view = mount(PalaceDialogue, { props: { line: first, motion: true, compact: true, advanceable: false } });

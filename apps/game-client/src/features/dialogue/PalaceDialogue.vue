@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<{
   motion?: boolean;
   advanceable?: boolean;
   advanceLabel?: string;
+  /** Keep the explicit advance label while the text is being revealed. */
+  keepAdvanceLabel?: boolean;
   disabled?: boolean;
   /** Complete text for a host that manages its own reveal. */
   spokenText?: string;
@@ -91,7 +93,7 @@ function markPortraitFailed(event: Event) {
       <div class="palace-echo__actions">
         <DialogueHistoryButton v-if="!hideHistory" />
         <button v-if="advanceable" type="button" class="palace-echo__advance" data-dialogue-advance
-          :disabled="disabled" @click.stop="advance">{{ typing ? 'Afficher la réplique' : advanceLabel }}</button>
+          :disabled="disabled" @click.stop="advance">{{ typing && !keepAdvanceLabel ? 'Afficher la réplique' : advanceLabel }}</button>
       </div>
     </section>
   </div>

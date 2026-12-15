@@ -1,6 +1,6 @@
 import {
   BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, Shape, ShapeGeometry,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry,
 } from 'three';
 import { HALL_FLOOR_Y, hallFloorLinks, hallTrailTone, type HallFloorPoint, type HallTrailState } from './hallFloorLayout';
 
@@ -47,16 +47,6 @@ export function createHallFloorMedallions(hall: Group, points: readonly HallFloo
   const glow = new CircleGeometry(.367, 32);
   const stone = new CylinderGeometry(.255, .296, .053, 12);
   const mark = new CircleGeometry(.084, 4);
-  const fire = new Shape();
-  fire.moveTo(-.115, -.025);
-  fire.bezierCurveTo(-.16, .025, -.055, .074, -.07, .13);
-  fire.quadraticCurveTo(-.015, .099, -.03, .065);
-  fire.quadraticCurveTo(.032, .106, .012, .18);
-  fire.bezierCurveTo(.124, .106, .16, -.003, .088, -.06);
-  fire.quadraticCurveTo(.052, -.012, .025, .02);
-  fire.quadraticCurveTo(-.025, -.028, -.025, -.084);
-  fire.quadraticCurveTo(-.083, -.074, -.115, -.025);
-  const fireMark = new ShapeGeometry(fire);
   const shimmer = spectrum.map((_, slot) => new RingGeometry(.255, .305, 5, 1, slot * Math.PI / 3, Math.PI / 3));
   const materials = new Map<string, MeshBasicMaterial>();
   function paint(color: string, opacity = 1) {
@@ -81,7 +71,7 @@ export function createHallFloorMedallions(hall: Group, points: readonly HallFloo
     const halo = floorMesh(glow, paint(brass,.16));
     const band = floorMesh(ring, paint(brass));
     band.position.y = .053;
-    const glyph = floorMesh(n.rest ? fireMark : mark, paint(brass));
+    const glyph = floorMesh(mark, paint(brass));
     glyph.position.y = .057;
     const chromatic = new Group();
     chromatic.position.y = .054;
@@ -136,7 +126,7 @@ export function createHallFloorMedallions(hall: Group, points: readonly HallFloo
       band.visible = !chromatic.visible;
       band.scale.setScalar(n.exit ? 1.55 : next ? .74 : 1);
       band.material = paint(focused || next ? '#ffe4ae' : color, available || active || current ? .94 : .38);
-      glyph.visible = !slot.model && !n.exit;
+      glyph.visible = !slot.model && !n.exit && !n.rest;
       glyph.material = paint(color,.8);
       if (slot.model) slot.model.rotation.y = focused ? .27 : .10;
     }
@@ -152,7 +142,7 @@ export function createHallFloorMedallions(hall: Group, points: readonly HallFloo
     update,
     dispose() {
       root.removeFromParent();
-      for (const geo of [ring, glow, stone, mark, fireMark, ...shimmer]) geo.dispose();
+      for (const geo of [ring, glow, stone, mark, ...shimmer]) geo.dispose();
       for (const link of links) { link.fine.geometry.dispose(); link.bright.geometry.dispose(); }
       for (const material of materials.values()) material.dispose();
       raisedStone.dispose();
