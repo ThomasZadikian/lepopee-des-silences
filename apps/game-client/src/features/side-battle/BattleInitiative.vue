@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
-import { turnPulseMs } from './turnPulseTiming';
 import type { Fighter } from './battle';
 import { journalFighterName } from './battleJournal';
 import { enemyPortrait } from './enemyPortraits';
 import { heroPortrait } from './heroPortraits';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 
-const props = defineProps<{ fighters: Fighter[]; roster: Fighter[]; round: number; activeId?: string; turnPulse?: { id: number; actorId: string } | null }>();
+const props = defineProps<{ fighters: Fighter[]; roster: Fighter[]; round: number; activeId?: string }>();
 
 // Square close-ups in the same model coordinates as the fallback silhouettes.
 const closeUps: Record<string, [x: number, y: number, size: number]> = {
@@ -62,8 +61,6 @@ const tiles = computed(() => props.fighters.map(fighter => {
           {{ caption }}
         </span>
         <span class="initiative-portrait">
-          <span v-if="turnPulse?.actorId === fighter.id" :key="turnPulse.id" class="initiative-pulse"
-            :style="{ '--turn-pulse-time': `${turnPulseMs}ms` }" aria-hidden="true" />
           <img v-if="face" :key="face" :src="face" alt="" decoding="async" @error="failed.add(face)" />
           <svg v-else :viewBox="icon.viewBox" aria-hidden="true">
             <path v-for="layer in icon.layers" :key="layer.name" :d="asSvgPath(layer)" :fill="layer.color" />
@@ -105,10 +102,4 @@ const tiles = computed(() => props.fighters.map(fighter => {
 li[data-side='enemy'] .initiative-portrait { background:radial-gradient(ellipse at 50% 30%,#684655,#262231 74%) }
 li[aria-current='step'] .initiative-portrait { border-color:#ffe19e; box-shadow:0 0 0 1px #ffe19e,0 0 10px #ffe19e65; opacity:1 }
 li[aria-current='step'] .initiative-name { color:#ffe19e }
-.initiative-pulse { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0;
-  background:linear-gradient(155deg,#ffeac196,#ffeac119); box-shadow:inset 0 0 0 2px #fff0c1; }
-@media (prefers-reduced-motion:no-preference) {
-  .initiative-pulse { animation:initiative-pulse var(--turn-pulse-time) ease-out both; }
-}
-@keyframes initiative-pulse { 0% { opacity:.15 } 22% { opacity:1 } 100% { opacity:0 } }
 </style>

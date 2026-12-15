@@ -1,5 +1,4 @@
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
-import { turnPulseMs } from './turnPulseTiming';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
 import {
   useTacticalCombatStore, type SidePlaybackBatch,
@@ -581,29 +580,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const skipPresentation = () => stopEntrance?.();
   const turnPresentation = shallowRef<Fighter | null>(null);
   let stopTurn: (() => void) | undefined;
-  const presented = new Set<string>();
-  const turnPulse = shallowRef<{ id: number; actorId: string } | null>(null);
-  let pulseId = 0;
-  let pulseTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
-  function clearTurnPulse() {
-    globalThis.clearTimeout(pulseTimer);
-    pulseTimer = undefined;
-    turnPulse.value = null;
-  }
   let shownAllyTurn = '';
   const skipTurnPresentation = () => stopTurn?.();
   function presentTurn(actor: Fighter) {
-    if (!announceTurns || actor.hp <= 0) return;
-    const repeat = presented.has(actor.id);
-    // A turn counted while motion is off must not become an introduction later.
-    presented.add(actor.id);
-    if (!motionEnabled()) return;
-    clearTurnPulse();
-    if (repeat) {
-      turnPulse.value = { id: ++pulseId, actorId: actor.id };
-      pulseTimer = globalThis.setTimeout(clearTurnPulse, turnPulseMs);
-      return;
-    }
+    if (!announceTurns || !motionEnabled() || actor.hp <= 0) return;
     skipTurnPresentation();
     turnPresentation.value = actor;
     return new Promise<void>(resolve => {
@@ -617,12 +597,11 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
       stopTurn = finish;
     });
   }
-  onScopeDispose(() => { skipTurnPresentation(); clearTurnPulse(); });
+  onScopeDispose(skipTurnPresentation);
   watch(motionEnabled, enabled => {
     if (enabled) return;
     entranceStartedAt.value = null;
     skipTurnPresentation();
-    clearTurnPulse();
   });
   type Seals = NonNullable<TacticalCombatRuntimeDto['sentinelSeals']>;
   const replayedSeals = shallowRef<Seals | null>(null);
@@ -692,14 +671,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (encounter !== journalEncounter) {
       journalEncounter = encounter;
       shownAllyTurn = '';
-      presented.clear();
-      clearTurnPulse();
-      const loaded = live.value;
-      if (loaded && !batch) for (const slot of allUnits(loaded)) {
-        // A reloaded fight records no presentation history. Keep a resumed
-        // roster short after round one; future reinforcements have new IDs.
-        if (loaded.roundNumber > 1 || slot.hasActed) presented.add(slot.combatant.id);
-      }
       journal.value = [];
       last.value = null;
     }
@@ -709,7 +680,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     }
     const before = openingSnapshot(batch);
     const firstEntry = store.takeEntrance(batch.after.id);
-    if (firstEntry) { shownAllyTurn = ''; presented.clear(); clearTurnPulse(); }
+    if (firstEntry) shownAllyTurn = '';
     // Replay the announced terrain, not the server's already resolved end
     // state, so a Sceau appears on its cast and fractures only on release.
     replayedSeals.value = batch.before?.sentinelSeals ?? [];
@@ -1163,6 +1134,6 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const hallSconcesExtinguished = computed(() => live.value?.hallSconcesExtinguished);
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
-  return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, turnPulse, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
+  return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
     enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, supportCue, summonCue, activeProtection, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

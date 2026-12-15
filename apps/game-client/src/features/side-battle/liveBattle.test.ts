@@ -107,7 +107,7 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.busy.value).toBe(false);
   });
 
-  it('replaces repeat turn cards with a brief non-blocking cue and introduces new arrivals only on their turn', async () => {
+  it('shows full cards on repeated turns without announcing automatic actions as turns', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     const initial = state();
@@ -122,32 +122,30 @@ describe('adaptateur du combat de profil en jeu', () => {
     store.setCombat(initial);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
     const seen: string[] = [];
-    const pulses: string[] = [];
     scope.run(() => {
       watch(ui.turnPresentation, unit => { if (unit) seen.push(unit.id); }, { immediate: true });
-      watch(() => ui.turnPulse.value, cue => { if (cue) pulses.push(cue.actorId); });
     });
     ui.skipTurnPresentation();
     await ui.apply('pass');
-    await vi.advanceTimersByTimeAsync(7_000);
-    expect(seen).toEqual(['ally1', 'e1', 'reinforcement']);
-    expect(pulses).toEqual(['e1', 'ally1']);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(seen).toEqual(['ally1', 'e1', 'e1', 'reinforcement', 'ally1']);
     expect(ui.turnPresentation.value).toBeNull();
     expect(ui.busy.value).toBe(false);
     await ui.apply('pass');
     expect(acted).toHaveBeenCalledTimes(2);
   });
 
-  it('resumes an ongoing fight without replaying full cards for its loaded roster', async () => {
+  it('keeps the portrait at the current turn even when resuming later in the fight', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
     store.setCombat({ ...state(), roundNumber: 3 });
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => true, true))!;
-    expect(ui.turnPulse.value?.actorId).toBe('ally1');
+    expect(ui.turnPresentation.value?.id).toBe('ally1');
+    expect(ui.busy.value).toBe(true);
+    ui.skipTurnPresentation();
+    await nextTick();
     expect(ui.turnPresentation.value).toBeNull();
     expect(ui.busy.value).toBe(false);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(ui.turnPulse.value).toBeNull();
   });
 
   it('offers the universal Attaque without a spell and follows only server-provided legal targets', async () => {

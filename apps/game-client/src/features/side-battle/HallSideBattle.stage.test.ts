@@ -36,7 +36,6 @@ const enemy = (id: string, name: string) => ({
 function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   const battle = shallowRef(makeBattleFixture());
   const presenting = ref(false);
-  const turnPulse = ref<{ id: number; actorId: string } | null>(null);
   const openingPhase = ref<OpeningPhase>('faceoff');
   const koHandoff = ref<TacticalCombatantRuntimeDto['combatant'] | null>(null);
   const poseCue = ref<BattlePose | null>(null);
@@ -49,7 +48,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
   }[] } | null>(null);
   const enemyRoster = ref([enemy('watcher', 'Le Veilleur'), enemy('clay', 'Éclat d’argile')]);
   mock.live.mockReturnValue({
-    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting, openingPhase, turnPulse,
+    battle, commands: shallowRef(commands), busy: ref(false), entranceStartedAt: ref(null), presenting, openingPhase,
     terminal: ref(null), error: ref(null), enemyPreview: ref(null), enemyThreats, impactFeedback, poseCue, talentStageCues, journal: ref([]),
     apply: mock.apply, enemyRoster,
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
@@ -62,7 +61,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
       template: '<article><button @click="$emit(\'close\')">Fermer le dossier ennemi</button><h3>{{ enemy.combatant.displayName }}</h3></article>',
     } } },
   });
-  return { view, battle, presenting, openingPhase, turnPulse, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
+  return { view, battle, presenting, openingPhase, koHandoff, enemyThreats, sentinelSeals, sentinelFracture, poseCue, talentStageCues, impactFeedback, enemyRoster };
 }
 
 beforeEach(() => {
@@ -104,21 +103,6 @@ describe('ciblage et inspection directement dans la scène', () => {
     presenting.value = false;
     await flushPromises();
     expect(view.find('.encounter-rarity-warning').exists()).toBe(false);
-    view.unmount();
-  });
-
-  it('lights the unit and its initiative tile without a turn card and hides the cue with motion off', async () => {
-    const { view, turnPulse } = sceneFixture();
-    await view.setProps({ motion: true });
-    turnPulse.value = { id: 1, actorId: 'pilgrim' };
-    await flushPromises();
-
-    expect(view.get('[data-unit-turn-pulse="pilgrim"]').attributes('aria-hidden')).toBe('true');
-    expect(view.get('[data-unit="pilgrim"] .initiative-pulse').attributes('aria-hidden')).toBe('true');
-    expect(view.find('.turn-card').exists()).toBe(false);
-    await view.setProps({ motion: false });
-    expect(view.find('[data-unit-turn-pulse]').exists()).toBe(false);
-    expect(view.find('.initiative-pulse').exists()).toBe(false);
     view.unmount();
   });
 

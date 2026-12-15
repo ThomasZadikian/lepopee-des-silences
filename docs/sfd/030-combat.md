@@ -38,7 +38,7 @@ La **Vitesse effective** (équipement, talents et statuts inclus) fixe l’ordre
 
 ### Présentations et retour de combat
 
-Le face-à-face, l’alerte de rareté, le portrait du premier tour et les trois verdicts utilisent une bande horizontale pleine largeur à bords atténués. La frise latérale d’initiative ne change pas d’axe.
+Le face-à-face, l’alerte de rareté, les portraits de tour et les trois verdicts utilisent une bande horizontale pleine largeur à bords atténués. La frise latérale d’initiative ne change pas d’axe.
 
 Après la victoire et **Continuer**, le retour au même Hall retrouve le nœud confirmé. Si le serveur propose un butin, sa fenêtre garde la priorité sur la carte, puis l’exploration reprend. L’éclairage reflète toujours l’état de salle : la fin du verdict ne rallume pas les bougies du Veilleur. En cas de changement de pièce, la destination confirmée l’emporte sur le raccord. Les raccords visuels n’ajoutent aucun délai lorsque les mouvements sont réduits ou désactivés.
 
@@ -46,7 +46,7 @@ Après la victoire et **Continuer**, le retour au même Hall retrouve le nœud c
 
 Le cadre **Modificateurs**, en haut à droite, affiche la même contribution de progression que la carte. La commande manuelle des bougies n’est plus affichée ; les effets qui éteignent les bougies du Hall restent actifs.
 
-Après l’introduction du combat, le premier tour effectif de chaque unité ouvre un carton « Tour de … » de deux secondes. Le décor s’assombrit ; les héros utilisent leur illustration en pied et les ennemis leur silhouette entière. Les commandes alliées restent fermées pendant l’annonce ; le choix et l’action de l’ennemi sont rejoués après celle-ci. Les tours suivants n’ajoutent aucun délai : seul un éclairage de 420 ms désigne l’unité et son portrait d’initiative. Un renfort reçoit le carton à son premier tour réel, pas à son arrivée. Une reprise à partir de la deuxième manche utilise le signal court pour les unités déjà présentes. Les réactions automatiques (ripostes, effets sur la durée, renforts) ne sont pas de nouveaux tours. Échap ou « Passer l’annonce » termine le carton en cours ; avec les animations désactivées, aucun carton ne retarde les actions. Hors présentation, Échap remonte d’un cran dans les menus ou annule le ciblage ; à la racine, la touche ne ferme pas le combat, même maintenue.
+Après l’introduction du combat, chaque début de tour effectif ouvre un carton « Tour de … » de deux secondes. Le décor s’assombrit ; les héros utilisent leur illustration en pied et les ennemis leur silhouette entière. Les commandes alliées restent fermées pendant l’annonce ; le choix et l’action de l’ennemi sont rejoués après celle-ci. Un renfort reçoit le carton au début de son premier vrai tour, pas à son arrivée. À la reprise, seul le tour en cours est annoncé, sans rejouer le face-à-face. Les réactions automatiques (ripostes, effets sur la durée, renforts) ne sont pas de nouveaux tours. Échap ou « Passer l’annonce » termine le carton en cours ; avec les animations désactivées, aucun carton ne retarde les actions. Hors présentation, Échap remonte d’un cran dans les menus ou annule le ciblage ; à la racine, la touche ne ferme pas le combat, même maintenue.
 
 ## Rang et portée
 
