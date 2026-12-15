@@ -60,7 +60,9 @@ public sealed record TacticalImpactDto(
 
 public sealed record TacticalDamageCredit(Guid SourceId, string SkillKey, string SkillName);
 
-public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds);
+public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? EffectKey = null);
 
 public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
 

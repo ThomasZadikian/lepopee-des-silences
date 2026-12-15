@@ -435,9 +435,10 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   // draw its tray icon on top of the authored, target-synced artwork.
   if (livePose.value?.plateauArt && cue.kind === 'skill-art' && cue.variant === 'tray') return [];
   if (livePose.value?.mannequinArt?.variant === 'rotation-slow' && cue.kind === 'skill-art') return [];
-  // A reconstruction tracks the actual target through a forced formation change.
-  const point = cue.kind === 'guard-signature' && followsInterposingGuard(cue.variant)
-    ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
+  // A survival cue follows the Porteur while he is between his rank and the protected ally.
+  const followsFighter = (cue.kind === 'guard-signature' && followsInterposingGuard(cue.variant))
+    || (cue.kind === 'heroic-accent' && (cue.variant === 'HeroicLastBreath' || cue.variant === 'HeroicSecondWind'));
+  const point = followsFighter ? points.value[cue.anchorId] : fallback.value[cue.anchorId];
   const row = cue.kind === 'last-oath' ? cue.rowIds.flatMap(id => fallback.value[id] ? [fallback.value[id]] : []) : undefined;
   const sourceId = 'sourceId' in cue ? cue.sourceId : undefined;
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;

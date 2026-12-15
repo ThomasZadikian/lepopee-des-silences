@@ -220,7 +220,7 @@ public static class TacticalImpactRecorder
                         Defeated: tick.CausedDefeat,
                         GuardAbsorbed: tick.GuardAbsorbed,
                         PeriodicEffect: new(tick.DisplayName,
-                            [.. tick.StackSourceIds.OfType<Guid>().Distinct()]));
+                            [.. tick.StackSourceIds.OfType<Guid>().Distinct()], tick.EffectKey));
                 })
                 .ToArray();
 

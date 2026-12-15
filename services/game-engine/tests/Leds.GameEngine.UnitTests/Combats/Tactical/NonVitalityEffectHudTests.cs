@@ -101,6 +101,7 @@ public sealed class NonVitalityEffectHudTests
         var impact = TacticalImpactRecorder.BuildTickEvents(combat).Last().Impacts.Should().ContainSingle().Which;
         impact.VitalityDelta.Should().Be(9);
         impact.PeriodicEffect!.Name.Should().Be("Venin");
+        impact.PeriodicEffect.EffectKey.Should().Be("poison.test");
         impact.NonVitalityEffectsAfter.Should().BeEmpty();
         impact.PeriodicEffectsAfter.Should().BeEmpty();
     }

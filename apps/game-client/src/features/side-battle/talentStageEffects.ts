@@ -1,3 +1,4 @@
+import { periodicSignatures, type PeriodicSignature } from './periodicSignatureFx';
 import { skillArtForImpact, type SkillImpactVariant } from './skillImpactArt';
 import { guardResolveEffectKey, lastOathRiposteKey } from './porteurTalentEffects';
 import { spellAnimationMs } from './poses';
@@ -37,6 +38,7 @@ type HeroicGlyph = keyof typeof heroicGlyphs;
 type ImpactEffect = { kind: 'heroic-accent'; anchorId: string; variant: HeroicGlyph; sourceId?: string; previousRank?: SideCombatRank }
   | { kind: 'tea-item-mend'; anchorId: string }
   | GuardSignatureCue
+  | PeriodicSignature
   | { kind: 'oath-contact'; anchorId: string }
   | ThomasTechniqueEffect
   | { kind: 'analyst-reading'; anchorId: string; readerId: string; variant?: ReadingVariant }
@@ -54,6 +56,7 @@ export type TalentStageEffect = CastEffect | ImpactEffect;
 export type TalentStageCue = TalentStageEffect & { id: number };
 
 const timing = {
+  'periodic-signature': { lead: 0, duration: 540 },
   'sentinel-windup': { lead: 675, duration: 970 },
   'last-oath': { lead: 750, duration: 1430 },
   'tea-item-cast': { lead: 480, duration: 850 },
@@ -108,7 +111,7 @@ export function impactTalentEffects(event: TacticalCombatEventDto): ImpactEffect
     .filter(impact => impact.vitalityDelta < 0 && !impact.vitalityCapacityOnly
       && !impact.defeated && !impact.missed && !impact.dodged && impact.effectiveness !== 'Immune')
     .map(impact => ({ kind: 'tea-item-mend', anchorId: impact.combatantId }));
-  const effects: ImpactEffect[] = [];
+  const effects: ImpactEffect[] = periodicSignatures(event);
   const arrived = butlerArrival(event);
   if (arrived) effects.push({ kind: 'support-signature', anchorId: arrived, variant: 'arrival', sourceId: event.actorId });
   for (const cue of event.heroicCues ?? []) {
