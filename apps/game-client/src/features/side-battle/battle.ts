@@ -6,6 +6,7 @@ import type { NativeStrikeArt } from './nativeStrikeArt';
 import type { MannequinSpellArt } from './mannequinSpellArt';
 import type { PlateauArt } from './plateauSignature';
 import type { PorteurMotionArt } from './porteurSpellArt';
+import type { HimlitDuelPose } from './himlitDuel';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
@@ -40,6 +41,9 @@ export type Fighter = {
   rarity?: string | null;
   rarityStatBonusPercent?: number;
   isBoss?: boolean;
+  /** Presentation-only position for the first Hall duel. */
+  obscuredDossier?: true;
+  himlitDuelPose?: HimlitDuelPose;
   inInitiative?: boolean;
   rank: CombatRank;
   isRearProtected?: boolean;

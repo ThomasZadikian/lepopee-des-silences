@@ -21,9 +21,6 @@ public sealed class HallExitGuardEncounter(
     ITacticalCombatFactory tacticalFactory, ITacticalEnemyTurnDriver enemyTurns,
     ICombatResolutionService outcomes, IClock clock)
 {
-    internal const string LungeKey = "skill.hall.himlit.weakened.lunge";
-    internal const string LungeDescription = "Un coup d’estoc qui inflige des dégâts physiques à un ennemi à portée.";
-
     public async Task<ConfirmRoomExitResponse> OpenAsync(Run run, NodeId node, CancellationToken ct)
     {
         if (run.ActiveTacticalCombat is { } existing
@@ -62,18 +59,13 @@ public sealed class HallExitGuardEncounter(
 
     private static CombatEncounterDraft CreateDraft(Run run, NodeId node)
     {
-        // Explicit provisional numbers rather than loading the full campaign-final boss phases.
-        var lunge = new CombatEncounterDraftSkill(LungeKey, "Fente du seuil", LungeDescription,
-            "Damage", "SingleEnemy", "Damage", ManaCost: 0, ChargeCost: 0, BasePower: 12,
-            Tags: [], EmotionalRegister: "Deni", Cooldown: 2);
-        var build = new CampaignEnemyBuild(180, 8, [LungeKey],
-            new EnemyTalentLoadout(0, 0, false, null, SideBattleRank.Front,
-                [new EnemyTalentEntry(lunge.DisplayName, LungeDescription, "Innate")]));
+        var build = new CampaignEnemyBuild(9999, 0, [],
+            new EnemyTalentLoadout(0, 0, false, null, SideBattleRank.Front, []));
         var opponent = new CombatEncounterDraftEnemy(Run.HallExitGuardEnemyKey, "Him’Lit",
-            "Him’Lit affaibli garde la porte du Hall.", "Boss", BaseDifficulty: 0, MinRiskLevel: 0,
-            MaxRiskLevel: 0, Tags: [], SkillKeys: [LungeKey], Skills: [lunge], EmotionalRegister: "Deni",
-            AttackPower: 18, Defense: 13, Speed: 9, Focus: 3, MagicAttack: 12,
-            MagicDefense: 13, Mana: 30, Rarity: "Common", CampaignBuild: build);
+            "Him’Lit garde la porte du Hall.", "Boss", BaseDifficulty: 0, MinRiskLevel: 0,
+            MaxRiskLevel: 0, Tags: [], SkillKeys: [], Skills: [], EmotionalRegister: "Melancolie",
+            AttackPower: 9999, Defense: 9999, Speed: 9999, Focus: 9999, MagicAttack: 9999,
+            MagicDefense: 9999, Mana: 9999, Rarity: "Legendary", CampaignBuild: build);
 
         var room = run.CurrentRoom;
         return new CombatEncounterDraft(run.Id.Value, room.Id.Value, node.Value, room.RoomType.ToString(),

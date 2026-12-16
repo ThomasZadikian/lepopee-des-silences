@@ -571,6 +571,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     private static TacticalCombat GetActiveCombat(Run run)
     {
         var combat = run.ActiveTacticalCombat ?? throw new DomainException("Run has no active tactical combat.");
+        if (combat.Enemies.Any(TacticalCombat.IsHallHimlit))
+            throw new ConflictException("Ce duel scripté ne peut pas être modifié dans les outils de test.");
         // Manual health/status changes are not measured attacks and must not be used as a clean benchmark.
         combat.DamageMeter.MarkPartial();
         return combat;

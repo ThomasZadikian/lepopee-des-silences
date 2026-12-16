@@ -37,6 +37,7 @@ import { castTalentEffect, heroicGlyphs, impactTalentEffects, talentStageDuratio
 
 export const basicAttackKey = 'action.basic.attack';
 export const basicGuardKey = 'action.basic.guard';
+import { hallHimlitKey, hallHimlitRewriteLabel, hallHimlitAnalysisLine, hallHimlitClosingLine, rewriteCrossMs, type HimlitDuelPose } from './himlitDuel';
 import { orderedReflectionImpacts, reflectionLabel } from './reflectionEffects';
 import { commandVitalityCost } from './targetPreview';
 
@@ -69,7 +70,7 @@ export type LiveCommand = {
   vitalitySacrifice?: number;
 };
 
-type Terminal = 'Completed' | 'Failed' | 'Escaped';
+type Terminal = 'Completed' | 'Failed' | 'Escaped' | 'ScriptedDefeat';
 type Snapshot = { fighters: Fighter[]; cursor: number; round: number };
 type EnemyPhase = 'menu' | 'browse' | 'locked' | 'cast' | 'impact';
 type Announcement = {
@@ -307,6 +308,7 @@ function projectCombat(combat: TacticalCombatRuntimeDto): Snapshot {
         : battleFigureFor(entity.sourceKey, side, entity.sourceDefinitionKey);
       return {
         id: entity.id, name: entity.displayName, side, figure,
+        obscuredDossier: side === 'enemy' && entity.sourceDefinitionKey === hallHimlitKey || undefined,
         isBoss: side === 'enemy' && battleFigureIsBoss(figure, entity.archetype),
         inInitiative: order.has(entity.id),
         rarity: entity.rarity,
@@ -442,7 +444,8 @@ function describeImpacts(event: TacticalCombatEventDto): ImpactFeedback[] {
 }
 
 function redirectRank(event: TacticalCombatEventDto, id: string) {
-  return event.allyRedirects?.flatMap(redirect => redirect.rankChanges ?? [])
+  return event.rankChanges?.find(change => change.combatantId === id)
+    ?? event.allyRedirects?.flatMap(redirect => redirect.rankChanges ?? [])
     .find(change => change.combatantId === id);
 }
 
@@ -619,8 +622,13 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   let previousDialogue: PalaceDialogueLine | undefined;
   let finishDialogue: (() => void) | undefined;
   let greetingSpeakerId: string | undefined;
+  const rewriteEffect = shallowRef<{ phase: 'cast' | 'distortion' | 'wave'; actorId: string; step: number } | null>(null);
+  const rewritePosition = shallowRef<{ actorId: string; pose: HimlitDuelPose } | null>(null);
+  let rewriteStep = 0;
   function showButlerDialogue(expression: keyof typeof butlerLines, speakerName: string) {
-    const line: PalaceDialogueLine = { speakerId: 'majordome', speakerName, text: butlerLines[expression], expression };
+    return showDialogue({ speakerId: 'majordome', speakerName, text: butlerLines[expression], expression });
+  }
+  function showDialogue(line: PalaceDialogueLine) {
     return new Promise<void>(resolve => {
       finishDialogue = () => {
         finishDialogue = undefined;
@@ -658,6 +666,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     const projected = replay.value ?? projectCombat(state);
     return {
       ...projected,
+      fighters: projected.fighters.map(fighter => fighter.id === rewritePosition.value?.actorId
+        ? { ...fighter, himlitDuelPose: rewritePosition.value.pose }
+        : fighter.obscuredDossier && terminal.value === 'ScriptedDefeat'
+          ? { ...fighter, himlitDuelPose: { phase: 'cross' } } : fighter),
       outcome: terminal.value === 'Completed' ? 'victory' : terminal.value ? 'defeat' : 'active',
       last: last.value,
     };
@@ -687,6 +699,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     openingPhase.value = null;
     replayedSeals.value = sentinelFracture.value = battleDialogue.value = replayedSconces.value = null;
     talentStageCues.value = [];
+    rewriteEffect.value = rewritePosition.value = null;
     stopEntrance = undefined;
     const encounter = activeRun && live.value ? `${activeRun}:${live.value.id}` : '';
     if (encounter !== journalEncounter) {
@@ -770,6 +783,59 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const previous: Snapshot = replay.value ?? before;
         const actor = previous.fighters.find(unit => unit.id === event.actorId);
         if (!actor) continue;
+        if (event.kind === 'HimlitAnalysisObscured') {
+          await showDialogue({ speakerId: 'himlit', speakerName: actor.name, text: hallHimlitAnalysisLine, expression: 'neutral' });
+          if (cancelled) return;
+          continue;
+        }
+        if (event.kind === 'HimlitRewriteStart' || event.kind === 'HimlitRewriteDistortion'
+          || event.kind === 'HimlitRewriteDialogue' || event.kind === 'HimlitRewriteWave'
+          || event.kind === 'HimlitRewriteComplete') {
+          if (!resolvingAction.value) await beginResolution();
+          if (cancelled) return;
+          const showEffect = (phase: 'cast' | 'distortion' | 'wave') => {
+            rewriteEffect.value = { phase, actorId: actor.id, step: ++rewriteStep };
+          };
+          const pause = async (ms: number) => {
+            await nextTick();
+            if (!cancelled && motionEnabled()) await wait(ms);
+          };
+          const showLosses = () => {
+            // Each forced displacement and its loss are one simultaneous scripted beat.
+            const impacts = describeImpacts(event);
+            replay.value = settleEvent(previous, event, batch.after);
+            if (impacts.length) {
+              impactFeedback.value = { id: ++impactId, actorId: actor.id, label: hallHimlitRewriteLabel, targets: impacts };
+              record(journalEvent(event, previous.fighters, hallHimlitRewriteLabel));
+            }
+          };
+          if (event.kind === 'HimlitRewriteStart') {
+            rewritePosition.value = { actorId: actor.id, pose: { phase: 'levitate', startedAt: motionEnabled() ? performance.now() : undefined } };
+            impactFeedback.value = poseCue.value = null;
+            showEffect('cast');
+            await pause(2500);
+          } else if (event.kind === 'HimlitRewriteDistortion') {
+            showEffect('distortion');
+            showLosses();
+            await pause(420);
+          } else if (event.kind === 'HimlitRewriteDialogue') {
+            rewriteEffect.value = impactFeedback.value = null;
+            rewritePosition.value = { actorId: actor.id, pose: { phase: 'cross', startedAt: motionEnabled() ? performance.now() : undefined } };
+            await pause(rewriteCrossMs);
+            if (cancelled) return;
+            await showDialogue({ speakerId: 'himlit', speakerName: actor.name, text: hallHimlitClosingLine, expression: 'neutral' });
+          } else if (event.kind === 'HimlitRewriteWave') {
+            showEffect('wave');
+            await pause(330);
+            if (cancelled) return;
+            showLosses();
+            await pause(900);
+          } else {
+            rewriteEffect.value = impactFeedback.value = null;
+          }
+          if (cancelled) return;
+          continue;
+        }
         if (event.kind === 'Turn') {
           // Explicit engine boundaries are the only enemy introductions:
           // damage over time, ripostes, and automatic boss mechanics are not turns.
@@ -1189,5 +1255,5 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
   const sentinelSeals = computed(() => replayedSeals.value ?? live.value?.sentinelSeals ?? []);
   const spellDescriptions = computed(() => live.value?.skillDescriptions ?? null);
   return { battle, commands, busy, resolvingAction, talentStageCues, entranceStartedAt, openingPhase, presenting, skipPresentation, turnPresentation, skipTurnPresentation, error, journal, enemyPreview, enemyThreats, impactFeedback, poseCue, terminal,
-    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, activeCounterGuard, koHandoff, skipKnockedOut, apply };
+    enemyRoster, spellDescriptions, damageMeter, damageMeterContext, hallSconcesExtinguished, sentinelSeals, sentinelFracture, summonCue, battleDialogue, continueDialogue, rewriteEffect, activeCounterGuard, koHandoff, skipKnockedOut, apply };
 }

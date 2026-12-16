@@ -9,6 +9,7 @@ import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import { battleEnemyFigureFor } from './battleArtRegistry';
 import { enemyPortrait } from './enemyPortraits';
 import { rankLabels } from './ranks';
+import { hallHimlitKey } from './himlitDuel';
 import EnemyTalentRings from './EnemyTalentRings.vue';
 
 const props = defineProps<{
@@ -33,6 +34,7 @@ const rarityLabels = new Map([
 ]);
 
 const combatant = computed(() => props.enemy.combatant);
+const obscured = computed(() => combatant.value.sourceDefinitionKey === hallHimlitKey);
 const failedFace = ref<string>();
 const portraitFace = computed(() => {
   const { sourceKey, sourceDefinitionKey, skills } = combatant.value;
@@ -201,7 +203,14 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
       </div>
     </header>
 
-    <div class="dossier-body" role="group" aria-label="Détails de l’ennemi" tabindex="0">
+    <div v-if="obscured" class="dossier-body" role="group" aria-label="Informations masquées" tabindex="0">
+      <dl class="dossier-values dossier-stats" data-himlit-obscured>
+        <div v-for="name in ['Vitalité', 'Garde', 'Mana', 'Charge', 'Attaque', 'Défense', 'Att. magique', 'Déf. magique', 'Vitesse', 'Focus', 'Esquive', 'Affinités', 'Techniques']" :key="name">
+          <dt>{{ name }}</dt><dd>???</dd>
+        </div>
+      </dl>
+    </div>
+    <div v-else class="dossier-body" role="group" aria-label="Détails de l’ennemi" tabindex="0">
       <dl v-if="resources.length" class="dossier-values dossier-resources" aria-label="Ressources en combat">
         <div v-for="resource in resources" :key="resource.label">
           <dt>{{ resource.label }}</dt>

@@ -672,6 +672,9 @@ public sealed class Combatant
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
+        if (Tactical.TacticalCombat.IsHallHimlit(this))
+            amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
+        if (amount == 0) return;
         RuntimeState.ApplyDamage(amount);
 
         Guard = RuntimeState.CurrentGuard;
@@ -688,6 +691,8 @@ public sealed class Combatant
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
+        if (Tactical.TacticalCombat.IsHallHimlit(this)) amount = Math.Min(amount, CurrentVitality - 1);
+        if (amount == 0) return;
         RuntimeState.ApplyVitalityDamage(amount);
         CurrentVitality = RuntimeState.CurrentVitality;
 

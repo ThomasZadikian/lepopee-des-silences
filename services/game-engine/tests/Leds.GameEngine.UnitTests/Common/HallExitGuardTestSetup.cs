@@ -33,7 +33,7 @@ public static class HallExitGuardTestSetup
     {
         var battle = StartGuard(run, node ?? WalkToExit(run));
         run.StartTacticalCombat(battle);
-        battle.Enemies.Single().ApplyDamage(int.MaxValue);
+        battle.Enemies.Single().MarkDefeated();
         battle.CompleteIfAllEnemiesDefeated();
         run.CompleteActiveCombat();
         run.ProgressCurrentRoom();

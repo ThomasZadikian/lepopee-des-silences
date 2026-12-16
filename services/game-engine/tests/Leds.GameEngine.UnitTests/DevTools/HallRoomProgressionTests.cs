@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats;
 using FluentAssertions;
 using Leds.GameEngine.Application.Abstractions;
 using Leds.GameEngine.Application.Catalog;
@@ -98,7 +99,7 @@ public sealed class HallRoomProgressionTests
     }
 
     [Fact]
-    public async Task Hall_guard_cannot_be_a_fleeable_combat_and_is_not_resolved_by_a_loss()
+    public async Task Hall_guard_cannot_be_fled_and_its_scripted_defeat_keeps_the_exit_locked()
     {
         var (fleeableRun, _, _, _) = await CreateHallRunAsync();
         var invalid = HallExitGuardTestSetup.StartGuard(fleeableRun,
@@ -110,11 +111,25 @@ public sealed class HallRoomProgressionTests
         run.StartTacticalCombat(battle);
         Assert.Throws<DomainException>(run.EscapeActiveCombat);
         Assert.Throws<DomainException>(() => run.CompleteActiveCombat(battle.Id));
-        battle.Allies.Single().MarkDefeated();
-        battle.FailIfAllAlliesDefeated();
-        run.FailActiveCombat(DateTimeOffset.UtcNow);
-        run.Outcome.Should().Be(RunOutcome.Defeat);
+        var hero = battle.Allies.Single();
+        var boss = battle.Enemies.Single();
+        battle.ActiveCombatantId.Should().Be(hero.Id.Value);
+        boss.ApplyDamage(int.MaxValue);
+        boss.CurrentVitality.Should().Be(1);
+        battle.AdvanceToNextCombatant();
+        battle.ActiveCombatantId.Should().Be(boss.Id.Value);
+        var script = battle.ResolveHallHimlit();
+        script.Steps.Should().HaveCount(9);
+        script.Steps.Should().OnlyContain(step => step.Impacts.Single().VitalityDelta == 10);
+        script.Steps.Should().OnlyContain(step => step.Moves.Single().Previous != step.Moves.Single().Rank);
+        script.Wave.Single().VitalityDelta.Should().Be(9);
+        hero.CurrentVitality.Should().Be(1);
+        battle.Status.Should().Be(CombatStatus.ScriptedDefeat);
+        battle.ActiveCombatantId.Should().BeNull();
+        run.HasActiveCombat.Should().BeTrue();
         run.CurrentRoom.HallExitGuardDefeated.Should().BeFalse();
+        Assert.Throws<DomainException>(() => run.CompleteActiveCombat());
+        Assert.Throws<DomainException>(() => run.FailActiveCombat(DateTimeOffset.UtcNow));
         run.CurrentRoomIndex.Should().Be(0);
     }
 

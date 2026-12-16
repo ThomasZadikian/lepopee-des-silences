@@ -12,8 +12,19 @@ Le dernier nœud du premier Hall d’une traversée normale conduit d’abord à
 
 La vidéo est muette, dure 15 s et est encodée en 720p à 60 images/s ; les points de pause sont à 4,5 s et 9,5 s. Les huit répliques sont provisoirement **PLACEHOLDER** : elles sont jouées par L’Écho et ne sont ni gravées ni enregistrées dans la vidéo. Son contenu visuel peut être remplacé sans changer les textes, en mettant à jour les deux points de pause. Si la vidéo est indisponible ou les animations désactivées, les dialogues restent consultables ; le joueur peut passer la scène. Un rechargement sur un affrontement déjà lancé ne rejoue pas son introduction.
 
-## Porte et combat
+## Duel du premier Hall
 
-La rencontre du Hall utilise une incarnation affaiblie, seule et distincte de la version de fin de jeu. Sa technique et ses statistiques sont provisoires. Élise ne participe pas au combat et ne reçoit aucun nouveau modèle de combat.
+- **Him’Lit : Légendaire d’origine, Mélancolie, niveau 21.** Ce n’est pas sa version de fin de jeu. Aucun talent actif ni répertoire ordinaire n’est attribué à cette rencontre. Les valeurs techniques du moteur ne sont pas un équilibrage pour le boss final.
+- Les héros jouent chacun avant Him’Lit, quelle que soit sa Vitesse ou la règle de tri de l’initiative. Il ne contre-attaque pas. La portée du personnage n’empêche pas de le viser pendant ce duel.
+- Analyse reste une action réelle : son effet mécanique et ses dégâts sont résolus normalement. Him’Lit dit « Je suis au delà de votre compréhension ». La fiche accessible après le scan ne montre que **???** pour ses caractéristiques, ressources, techniques et affinités.
 
-Seule la victoire enregistrée pour cette instance du Hall autorise la sortie. La porte ne s’ouvre ni à la fin de la vidéo ni sur la simple résolution d’un nœud. Après la victoire et la résolution du butin éventuel, la sortie emprunte le passage inter-pièces habituel. La cinématique de conclusion et les phases définitives du combat ne sont pas incluses dans cette étape.
+### Réécriture infinie
+
+1. Him’Lit s’élève, ouvre un livre au centre de la salle et lui envoie ses paroles sous forme de glyphes.
+2. Chaque distorsion déplace les héros encore au-dessus du seuil vers un autre rang choisi par le moteur. Ils perdent environ 10 % de leurs PV max par déplacement (arrondi à l’entier, sans franchir le seuil), jusqu’à 10 %. Un héros déjà sous ce seuil ne récupère pas de PV.
+3. Him’Lit passe au milieu du groupe. L’Écho affiche sa réplique **PLACEHOLDER**. La lecture des événements s’interrompt à ce point jusqu’à **Continuer**, y compris en mouvement réduit.
+4. L’onde laisse chaque héros à **1 PV**. Les déplacements et dégâts viennent du serveur ; leur durée de lecture n’altère pas l’issue.
+
+### Issue et suite à écrire
+
+Le premier duel se conclut par une **défaite scénarisée** et non par un Game Over ou une victoire. La run reste active, sans gain de butin ni ouverture de la porte. Au rechargement, on retrouve la fin du duel sans rejouer la séquence. La cinématique d’après-combat et ce qu’elle déclenche ne sont pas encore définis ; momentanément un panneau de fin de duel matérialise cette attente.

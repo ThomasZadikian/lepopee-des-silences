@@ -13,6 +13,8 @@ import BattleJournal from './BattleJournal.vue';
 import DamageMeterDialog from './DamageMeterDialog.vue';
 import BattleTurnCard from './BattleTurnCard.vue';
 import BattleOpeningCard from './BattleOpeningCard.vue';
+import HimlitRewriteEffect from './HimlitRewriteEffect.vue';
+import { rewriteCrossMs } from './himlitDuel';
 import ImportantBattleDialogue from './ImportantBattleDialogue.vue';
 import DialogueHistoryButton from '../dialogue/DialogueHistoryButton.vue';
 import { usePalaceDialogueHistory } from '../dialogue/dialogueHistory';
@@ -201,6 +203,9 @@ const enemyThreats = computed(() => live.enemyThreats.value);
 const enemyThreatLabels = computed(() => (enemyThreats.value?.targetIds ?? [])
   .map(id => journalFighterName(battle.value.fighters, id)).filter(Boolean));
 const livePose = computed(() => live.poseCue.value ?? null);
+const rewrite = computed(() => live.rewriteEffect?.value ?? null);
+const duelEnded = computed(() => live.terminal.value === 'ScriptedDefeat');
+const rewritePose = computed(() => battle.value.fighters.find(fighter => fighter.himlitDuelPose)?.himlitDuelPose);
 const registers = useEmotionalRegisterCatalog();
 const registerChoice = ref('');
 watch(liveKey, () => { registerChoice.value = ''; }, { flush: 'sync' });
@@ -280,11 +285,12 @@ function updateSvgFrame(now: number) {
   svgFrame = 0;
   svgClock.value = now;
   const attackMoving = Boolean(livePose.value && now - beganAt < motionCueDuration(livePose.value));
-  if (!hasScene.value && motionEnabled.value && (attackMoving || svgCounterGuard.moving(now))
+  if (!hasScene.value && motionEnabled.value && (attackMoving || svgCounterGuard.moving(now) || (rewritePose.value?.startedAt != null
+      && now - rewritePose.value.startedAt < rewriteCrossMs))
     && typeof requestAnimationFrame !== 'undefined') svgFrame = requestAnimationFrame(updateSvgFrame);
 }
 watch(livePose, () => { poseSerial.value++; });
-watch([livePose, motionEnabled, hasScene], ([cue, motion, three]) => {
+watch([livePose, motionEnabled, hasScene, rewritePose], ([cue, motion, three]) => {
   stopSvgFrames();
   const now = performance.now();
   svgCounterGuard.update(cue, now, motion && !three);
@@ -295,7 +301,7 @@ const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
-      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now));
+      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now);
 });
 const svgForeground = computed(() => {
   if (!svgPose.value) return [];
@@ -690,7 +696,7 @@ const inspectable = computed(() => new Set(live.enemyRoster?.value
   .filter(unit => unit.canInspect === true).map(unit => unit.combatant.id)));
 const inspectedEnemy = computed(() =>
   live.enemyRoster?.value.find(unit => unit.combatant.id === inspectionId.value && unit.canInspect === true));
-const canInspect = computed(() => !choiceOpen.value && !targeting.value && !live.busy.value && !verdict.value && !entering.value);
+const canInspect = computed(() => !choiceOpen.value && !targeting.value && !live.busy.value && !verdict.value && !entering.value && !duelEnded.value);
 const activeStageTarget = computed(() => targeting.value
   ? pointerTarget.value ?? keyboardTarget.value : null);
 const bondRankTargets = computed(() => {
@@ -833,7 +839,7 @@ async function liveAct(command: LiveCommand, target?: string) {
 }
 function finish() {
   const terminal = live.terminal.value;
-  if (!terminal) return;
+  if (!terminal || terminal === 'ScriptedDefeat') return;
   emit('finished', terminal);
 }
 function cancel() {
@@ -1153,9 +1159,10 @@ onBeforeUnmount(() => {
               {{ frameRegister(fighter)?.displayName }}
             </span>
           </span>
-          <span class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
+          <span v-if="fighter.obscuredDossier" class="fighter-life" aria-label="Vitalité inconnue">??? PV</span>
+          <span v-else class="fighter-life"><meter :aria-label="`Vitalité : ${fighter.name}`" :value="fighter.hp" :max="fighter.maxHp" />
             {{ fighter.hp ? `${fighter.hp} PV` : 'K.O.' }}</span>
-          <span v-if="fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
+          <span v-if="!fighter.obscuredDossier && fighter.hp && (fighter.guard || fighter.mana != null)" class="fighter-resources">
             <template v-if="fighter.guard">{{ fighter.guard }} garde · </template><template v-if="fighter.mana != null">{{ fighter.mana }}/{{ fighter.maxMana }} mana</template>
           </span>
           <ProtectionBadge v-if="hasRearProtectionAura(fighter) && collectiveGuard[fighter.id]"
@@ -1178,6 +1185,10 @@ onBeforeUnmount(() => {
         <span v-if="!entering && fighter.hp && points[fighter.id] && actor?.id === fighter.id"
           class="ground-ring" :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
       </template>
+      <div v-if="rewrite?.phase === 'cast'" class="himlit-rewrite-title" role="status">Réécriture infinie</div>
+      <HimlitRewriteEffect v-if="rewrite" :phase="rewrite.phase" :step="rewrite.step" :motion="motionEnabled"
+        :source-x="points[rewrite.actorId]?.x"
+        :source-y="rewrite.phase === 'cast' ? (points[rewrite.actorId]?.y ?? 39) + 5 : points[rewrite.actorId]?.feet" />
       <template v-if="live.impactFeedback.value">
         <BattleImpactReadout v-for="impact in live.impactFeedback.value.targets" :key="`${live.impactFeedback.value.id}-${impact.targetId}`"
           v-show="points[impact.targetId]" :impact="impact" :actor-id="live.impactFeedback.value.actorId"
@@ -1207,7 +1218,11 @@ onBeforeUnmount(() => {
       :previous="visibleBattleDialogue.previous" :motion="motionEnabled"
       @advance="live.continueDialogue(visibleBattleDialogue)" />
 
-    <BattleInitiative v-if="!verdict && !entering" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
+    <div v-if="duelEnded" class="himlit-duel-conclusion" role="status" data-himlit-duel-concluded>
+      <strong>Fin du duel</strong><span>La suite de la scène n’est pas encore disponible.</span>
+    </div>
+
+    <BattleInitiative v-if="!verdict && !entering && !duelEnded" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />
 
     <BattleTurnCard v-if="turnCard && !entering && !verdict" :key="turnCard.id" :fighter="turnCard"
       :name="journalFighterName(battle.fighters, turnCard.id) ?? turnCard.name" :duration="turnPresentationMs" @skip="live.skipTurnPresentation()" />
@@ -1373,6 +1388,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.himlit-rewrite-title {
+  position: absolute; z-index: 19; left: 50%; top: 16%; transform: translateX(-50%);
+  padding: .35rem 1.05rem; white-space: nowrap; border-radius: 9px;
+  color: #ffecd2; background: #291b35bd; font: 600 clamp(.9rem, 2vw, 1.45rem) Georgia, serif;
+  box-shadow: 0 0 30px #1a0c2d45; pointer-events: none;
+}
+.himlit-duel-conclusion {
+  position: absolute; z-index: 20; left: 50%; bottom: 1.4rem; transform: translateX(-50%);
+  display: grid; gap: .3rem; padding: .8rem 1.25rem; max-width: 90%; text-align: center;
+  color: #f2e7d4; background: #1d1724ed; border: 1px solid #9a7f6d; border-radius: 12px;
+}
+.himlit-duel-conclusion span { font-size: .88rem; }
+
 .tamed-frenzy-aura { position:absolute; pointer-events:none; z-index:5; border-radius:46%;
   background:radial-gradient(ellipse at center, transparent 56%, #f163384d 68%, #ffc47480 73%, transparent 76%); }
 .tamed-frenzy { display:block; font-size:.65rem; line-height:1.15; padding:.16rem .25rem;

@@ -51,7 +51,7 @@ public sealed class CombatResolutionService : ICombatResolutionService
         if (combat.Status == CombatStatus.Completed && run.ActiveCombatId != combat.Id)
             return null; // Already settled, or not this run's active fight.
 
-        if (combat.Status is CombatStatus.Completed or CombatStatus.Failed)
+        if (combat.Status is CombatStatus.Completed or CombatStatus.Failed or CombatStatus.ScriptedDefeat)
         {
             run.CapturePartyResources(combat.Allies);
         }

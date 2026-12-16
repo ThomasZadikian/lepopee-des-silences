@@ -25,6 +25,10 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
 
         var allies = roster.Allies.ToArray();
         var enemies = roster.Enemies.Take(MaxSideBattleEnemies).ToArray();
+        // Keep all four actors available to the scripted opening, even after a hard approach.
+        if (enemies.Any(TacticalCombat.IsHallHimlit))
+            foreach (var ally in allies.Where(ally => ally.IsDefeated))
+                ally.Revive(1);
         var allyPositions = allies.Select((ally, index) => new SideBattlePosition(
             index == 0 ? SideBattleRank.Front : InitialRank(ally, SideBattleRank.Middle), index)).ToArray();
         var enemyPositions = enemies.Select((enemy, index) => new SideBattlePosition(

@@ -88,6 +88,12 @@ public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             if (!actor.IsDefeated)
                 events.Add(TacticalCombatEventDto.Turn(actor.Id.Value, actor.DisplayName));
 
+            if (Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(actor))
+            {
+                events.AddRange(RewriteHallDuel(combat, actor));
+                break;
+            }
+
             if (combat.TrainingBoss is not null && _effectResolver is CombatSkillEffectResolver bossEffects)
                 bossEffects.ResolveTrainingBossPhases(combat, events, log);
             if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))

@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Leds.GameEngine.Application.Players.Ports;
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
@@ -492,7 +494,7 @@ public sealed class DevToolsEndpointTests
         var fight = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
         fight.HallExitGuardStarted.Should().BeTrue();
         fight.Run.CurrentRoomNumber.Should().Be(1);
-        await WinAndSettleHallGuardAsync(client, path, fight);
+        await SeedHallGuardVictoryAsync(started.Run.Id);
         using var passage = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
         passage.StatusCode.Should().Be(HttpStatusCode.OK, because: await passage.Content.ReadAsStringAsync());
         var next = (await passage.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
@@ -696,9 +698,9 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
-    public async Task FirstHallDoorReusesGuardAcrossReloadAndRequiresActualVictoryAndLootSettlement()
+    public async Task FirstHallDoorReusesGuardAndPersistsTheScriptedDefeatWithoutOpening()
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true, scriptedDuelParty: true);
         var started = (await StartRunAsync(client)).Run;
         started.CurrentRoom.HallExitGuard.Should().Be("Waiting");
         var path = $"/api/v2/runs/{started.Id}";
@@ -724,7 +726,9 @@ public sealed class DevToolsEndpointTests
         fight.Run.ActiveCombatId.Should().Be(fight.TacticalCombat!.Id);
         var enemy = fight.TacticalCombat.Enemies.Should().ContainSingle().Which.Combatant;
         enemy.SourceDefinitionKey.Should().Be(Run.HallExitGuardEnemyKey);
-        enemy.Skills.Should().ContainSingle().Which.Key.Should().Be("skill.hall.himlit.weakened.lunge");
+        enemy.Skills.Should().BeEmpty();
+        fight.TacticalCombat.Enemies.Single().Level.Should().Be(21);
+        fight.TacticalCombat.Enemies.Single().Combatant.Rarity.Should().Be("Legendary");
         fight.TacticalCombat.CanFlee.Should().BeFalse();
 
         var resumed = (await client.GetFromJsonAsync<TacticalCombatRuntimeDto>($"{path}/tactical-combat"))!;
@@ -741,71 +745,65 @@ public sealed class DevToolsEndpointTests
             new { ActorId = resumed.ActiveCombatantId });
         flee.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
-        await WinAndSettleHallGuardAsync(client, path, fight);
-        var cleared = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run;
-        cleared.ActiveCombatId.Should().BeNull();
-        cleared.CurrentRoom.HallExitGuard.Should().Be("Defeated");
-        cleared.CurrentRoom.AvailableNodes.Should().ContainSingle().Which.Id.Should().Be(exitNode.Id);
-
-        using var exit = await client.PostAsync(door, null);
-        exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
-        var next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
-        next.HallExitGuardStarted.Should().BeFalse();
-        next.TacticalCombat.Should().BeNull();
-        next.Run.CurrentRoomNumber.Should().Be(2);
-        next.Run.CurrentRoom.Id.Should().NotBe(started.CurrentRoom.Id);
-        next.Run.CurrentRoom.HallExitGuard.Should().BeNull();
-        next.Run.EnemyRoomStatBonusPercent.Should().Be(2);
-
-        using var oldDoor = await client.PostAsync(door, null);
-        oldDoor.IsSuccessStatusCode.Should().BeFalse("retrying the old doorway cannot advance again");
-    }
-
-    private async Task WinAndSettleHallGuardAsync(
-        HttpClient client, string path, ConfirmRoomExitResponse fight)
-    {
-        var battle = fight.TacticalCombat!;
-        var target = battle.Enemies.Single().Combatant.Id;
-        using (var scope = _factory.Services.CreateScope())
+        var battle = resumed;
+        resumed.Allies.Should().HaveCount(4);
+        var heroes = resumed.Allies.Select(ally => ally.Combatant.Id).ToHashSet();
+        var seen = new HashSet<Guid>();
+        TacticalCombatResponse? rewritten = null;
+        for (var turn = 0; turn < heroes.Count; turn++)
         {
-            // Shorten the actual combat without faking a victory or bypassing the action API.
-            var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
-            var run = (await repository.GetByIdAsync(new RunId(fight.Run.Id), CancellationToken.None))!;
-            var enemy = run.RequireActiveTacticalCombat().Enemies.Single();
-            enemy.ApplyDamage(enemy.CurrentVitality + enemy.Guard - 1);
-            await repository.UpdateAsync(run, CancellationToken.None);
-        }
-
-        TacticalCombatResponse? victory = null;
-        for (var attempt = 0; attempt < 8; attempt++)
-        {
-            var actor = battle.Allies.Single(ally => ally.Combatant.Id == battle.ActiveCombatantId);
-            using var action = await client.PostAsJsonAsync($"{path}/tactical-combat/skill",
-                new { SkillKey = "action.basic.attack", TargetCombatantId = target, ActorId = actor.Combatant.Id });
-            action.StatusCode.Should().Be(HttpStatusCode.OK, because: await action.Content.ReadAsStringAsync());
-            var result = (await action.Content.ReadFromJsonAsync<TacticalCombatResponse>())!;
-            battle = result.Combat;
-            if (battle.Status == "Completed")
+            var actor = battle.ActiveCombatantId!.Value;
+            heroes.Should().Contain(actor);
+            seen.Add(actor).Should().BeTrue();
+            var analyst = battle.Allies.Single(ally => ally.Combatant.Id == actor)
+                .Combatant.SourceDefinitionKey == "character.thomas";
+            using var cast = await client.PostAsJsonAsync($"{path}/tactical-combat/skill",
+                new { SkillKey = analyst ? ThomasTalents.Analyst : "action.basic.attack",
+                    TargetCombatantId = enemy.Id, ActorId = actor });
+            cast.StatusCode.Should().Be(HttpStatusCode.OK, because: await cast.Content.ReadAsStringAsync());
+            rewritten = (await cast.Content.ReadFromJsonAsync<TacticalCombatResponse>())!;
+            battle = rewritten.Combat;
+            if (analyst)
             {
-                victory = result;
-                break;
+                rewritten.Events.Should().Contain(evt => evt.Kind == "HimlitAnalysisObscured" && evt.ActorId == enemy.Id);
+                battle.Enemies.Single().CanInspect.Should().BeTrue("the mechanical analysis mark still applies");
             }
         }
-        victory.Should().NotBeNull();
-        victory!.Run.PendingRewardOfferId.Should().NotBeNull();
-        victory.Run.CurrentRoom.HallExitGuard.Should().Be("Defeated");
-        victory.Run.CurrentRoom.State.Should().Be("NodeResolved");
-        var exitId = fight.Run.CurrentRoom.Nodes.Single(n => n.Type == "Exit").Id;
-        using var premature = await client.PostAsync($"{path}/nodes/{exitId}/exit", null);
-        premature.IsSuccessStatusCode.Should().BeFalse("unfinished rewards must not permit the room transition");
+        seen.Should().BeEquivalentTo(heroes);
+        battle.Status.Should().Be("ScriptedDefeat");
+        battle.ActiveCombatantId.Should().BeNull();
+        battle.Allies.Should().OnlyContain(ally => ally.Combatant.CurrentVitality == 1);
+        rewritten!.Run.PendingRewardOfferId.Should().BeNull();
+        rewritten.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        var cues = (rewritten.Events ?? []).Where(e => e.Kind.StartsWith("HimlitRewrite")).ToArray();
+        cues.First().Kind.Should().Be("HimlitRewriteStart");
+        cues[^3].Kind.Should().Be("HimlitRewriteDialogue");
+        cues[^2].Kind.Should().Be("HimlitRewriteWave");
+        cues[^1].Kind.Should().Be("HimlitRewriteComplete");
+        cues.Where(e => e.Kind == "HimlitRewriteDistortion")
+            .Should().OnlyContain(e => e.RankChanges == null || e.RankChanges.All(change => change.PreviousRank != change.Rank));
+        var afterReload = (await client.GetFromJsonAsync<TacticalCombatRuntimeDto>($"{path}/tactical-combat"))!;
+        afterReload.Status.Should().Be("ScriptedDefeat");
+        afterReload.ActiveCombatantId.Should().BeNull();
+        afterReload.Allies.Should().OnlyContain(ally => ally.Combatant.CurrentVitality == 1);
+        using var exitAgain = await client.PostAsync(door, null);
+        var frozen = (await exitAgain.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        frozen.HallExitGuardStarted.Should().BeFalse();
+        frozen.TacticalCombat!.Id.Should().Be(resumed.Id);
+        frozen.Run.CurrentRoomNumber.Should().Be(1);
+    }
 
-        var reward = (await client.GetFromJsonAsync<RewardOfferDto>($"{path}/rewards/pending"))!;
-        reward.DefeatedEnemies.Should().ContainSingle();
-        using var selection = await client.PostAsJsonAsync($"{path}/rewards/select",
-            new { ChoiceId = reward.Choices.Single().Id });
-        selection.StatusCode.Should().Be(HttpStatusCode.OK, because: await selection.Content.ReadAsStringAsync());
-        using var progress = await client.PostAsync($"{path}/progress", null);
-        progress.StatusCode.Should().Be(HttpStatusCode.OK, because: await progress.Content.ReadAsStringAsync());
+    private async Task SeedHallGuardVictoryAsync(Guid runId)
+    {
+        // Fixture for other rooms: do not claim a player can win this scripted encounter.
+        using var scope = _factory.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
+        var run = (await repository.GetByIdAsync(new RunId(runId), CancellationToken.None))!;
+        var combat = run.RequireActiveTacticalCombat();
+        combat.Enemies.Single().MarkDefeated();
+        combat.CompleteIfAllEnemiesDefeated();
+        run.CompleteActiveCombat();
+        await repository.UpdateAsync(run, CancellationToken.None);
     }
 
     private async Task DefeatHallGuardForUnrelatedProgressionAsync(HttpClient client, Guid id)
@@ -827,8 +825,7 @@ public sealed class DevToolsEndpointTests
         var path = $"/api/v2/runs/{id}";
         using var entry = await client.PostAsync($"{path}/nodes/{exit}/exit", null);
         entry.StatusCode.Should().Be(HttpStatusCode.OK, because: await entry.Content.ReadAsStringAsync());
-        var fight = (await entry.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
-        await WinAndSettleHallGuardAsync(client, path, fight);
+        await SeedHallGuardVictoryAsync(id);
     }
 
     [Theory]
@@ -936,7 +933,8 @@ public sealed class DevToolsEndpointTests
         string? token = null,
         string? role = "Developer",
         bool hallFixture = false,
-        IReadOnlyCollection<PalaceLawDefinitionSnapshot>? laws = null)
+        IReadOnlyCollection<PalaceLawDefinitionSnapshot>? laws = null,
+        bool scriptedDuelParty = false)
     {
         _factory.ResetDatabase();
 
@@ -954,6 +952,12 @@ public sealed class DevToolsEndpointTests
                     ["DevTools:Token"] = Token
                 });
             });
+            if (scriptedDuelParty)
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IPlayerRunSnapshotGateway>();
+                    services.AddSingleton<IPlayerRunSnapshotGateway>(new ScriptedDuelPartyGateway());
+                });
             if (hallFixture)
             {
                 builder.ConfigureTestServices(services =>
@@ -977,6 +981,25 @@ public sealed class DevToolsEndpointTests
             client.DefaultRequestHeaders.Add("X-Test-Role", role);
 
         return client;
+    }
+
+    private sealed class ScriptedDuelPartyGateway : IPlayerRunSnapshotGateway
+    {
+        public async Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
+        {
+            var snapshot = await new TestPlayerRunSnapshotGateway().GetRunSnapshotAsync(playerId, cancellationToken);
+            var main = snapshot.Characters.Single();
+            PlayerRunSnapshotCharacter Hero(string key, string displayName) => main with
+            {
+                CharacterId = Guid.NewGuid(), DefinitionKey = key, DisplayName = displayName,
+                Stats = main.Stats with { Mana = 30, MagicAttack = 100 },
+            };
+            return snapshot with
+            {
+                Characters = [main, Hero("character.mina", "Mina"), Hero("character.mane", "Mané"),
+                    Hero("character.thomas", "Thomas")],
+            };
+        }
     }
 
     private static async Task<StartRunResponse> StartRunAsync(HttpClient client)

@@ -65,6 +65,7 @@ public static class SideBattleTargeting
     public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
         IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
             : actor.Side == target.Side
+            || (actor.Side == CombatantSide.Player && TacticalCombat.IsHallHimlit(target))
             || MinaCombatKit.CanIgnoreRank(actor, skill)
             || TacticalCombat.IsPlateauRanged(skill)
             || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)

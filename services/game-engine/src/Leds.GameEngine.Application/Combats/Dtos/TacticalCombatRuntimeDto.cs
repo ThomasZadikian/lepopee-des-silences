@@ -102,8 +102,6 @@ public sealed record TacticalCombatRuntimeDto(
             if ((ManeTalents.Description(skill) ?? MinaCombatKit.Description(skill) ?? ThomasTalents.Description(skill)) is { } description)
                 descriptions[skill.Key] = description;
         }
-        if (combat.Enemies.Any(enemy => enemy.SourceKey == Run.HallExitGuardEnemyKey))
-            descriptions[Runs.ConfirmRoomExit.HallExitGuardEncounter.LungeKey] = Runs.ConfirmRoomExit.HallExitGuardEncounter.LungeDescription;
         return descriptions.Count == 0 ? null : descriptions;
     }
 
@@ -171,6 +169,8 @@ public sealed record TacticalCombatRuntimeDto(
         };
 
         var heroProgression = HeroProgression(combat, combatant);
+        var concealed = TacticalCombat.IsHallHimlit(combatant);
+        if (concealed) runtime = runtime with { EnemyTalents = null };
         var enemyTalents = runtime.EnemyTalents;
         var guard = TacticalBasicGuard.For(combatant);
         return new TacticalCombatantRuntimeDto(
@@ -180,7 +180,7 @@ public sealed record TacticalCombatRuntimeDto(
             Rank: SideBattleRanks.WireName(position.Rank),
             Slot: position.Slot,
             IsRearProtected: combat.IsRearProtected(combatant),
-            Level: combatant.Side == CombatantSide.Player ? heroProgression.Level : enemyTalents?.Level,
+            Level: concealed ? 21 : combatant.Side == CombatantSide.Player ? heroProgression.Level : enemyTalents?.Level,
             TalentPoints: combatant.Side == CombatantSide.Player ? heroProgression.Points : enemyTalents?.TalentPoints ?? 0,
             TalentStatBonusPercent: combatant.Side == CombatantSide.Player
                 ? heroProgression.StatBonusPercent : enemyTalents?.TalentStatBonusPercent ?? 0,

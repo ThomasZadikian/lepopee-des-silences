@@ -126,7 +126,9 @@ public sealed record TacticalCombatEventDto(
     Guid? WatcherPullSourceId = null,
     // The hall changed on this action, at the confirmed impact on this fighter.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Guid? HallSconcesExtinguishedBy = null)
+    Guid? HallSconcesExtinguishedBy = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null)
 {
     public const string TurnKind = "Turn";
     public const string MoveKind = "Move";

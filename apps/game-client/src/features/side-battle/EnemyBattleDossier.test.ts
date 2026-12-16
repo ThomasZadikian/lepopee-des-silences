@@ -80,6 +80,22 @@ describe('EnemyBattleDossier', () => {
     expect(text).not.toContain('Niveau');
   });
 
+  it('never discloses the Hall Him’Lit’s numbers or techniques after Analysis', () => {
+    const unit = enemy();
+    unit.level = 21;
+    unit.canInspect = true;
+    unit.combatant.sourceDefinitionKey = 'canon.enemy.himlit.weakened';
+    unit.combatant.attackPower = 9999;
+    unit.combatant.displayName = 'Him’Lit';
+    const view = mount(EnemyBattleDossier, { props: { enemy: unit, rarity: 'Legendary' } });
+    expect(view.get('[data-himlit-obscured]').text()).toContain('Attaque???');
+    expect(view.text()).toContain('Niveau 21');
+    expect(view.text()).not.toContain('42 / 64');
+    expect(view.text()).not.toContain('Éclat fendu');
+    expect(view.text()).not.toMatch(/9999|9\s999/);
+    view.unmount();
+  });
+
   it('shows only identity-matched artwork and handles a broken face', async () => {
     const dto = enemy();
     const view = mount(EnemyBattleDossier, { props: { enemy: dto } });

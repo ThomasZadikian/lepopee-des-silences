@@ -36,7 +36,7 @@ describe('RoomPassage', () => {
     const view = mountClip('hall-himlit', mode !== 'still');
     try {
       if (mode === 'playback') {
-        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4');
+        expect(view.get('video').attributes('src')).toBe('/cinematics/hall-himlit-intro.mp4?v=2');
         await seek(view, hallHimlitDialogue[0]!.atSeconds - .1);
         expect(lines(view).exists()).toBe(false);
         await seek(view, hallHimlitDialogue[0]!.atSeconds + .01);

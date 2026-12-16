@@ -1,3 +1,4 @@
+import { himlitDuelPosition } from './himlitDuel';
 import type { Battle, Fighter } from './battle';
 import type { SpellFootprintShape } from './spellFootprint';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
@@ -137,15 +138,16 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
 type Offset = { x: number; z: number; lift?: number };
 export type StageOffsets = Readonly<Record<string, Offset>>;
 
-export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}): BattleAnchors {
+export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}, now?: number): BattleAnchors {
   const project = projection(aspect, fighters);
   const referenceDepth = project(0, .05, 0).depth;
   return Object.fromEntries(fighters.map(fighter => {
     const world = fighterPosition(fighters, fighter);
     const offset = offsets[fighter.id];
-    const x = world.x + (offset?.x ?? 0), z = world.z + (offset?.z ?? 0);
+    const staged = himlitDuelPosition(fighter, world.x, world.z, now);
+    const x = staged.x + (offset?.x ?? 0), z = staged.z + (offset?.z ?? 0);
     const { scale, head, width } = world;
-    const lift = offset?.lift ?? 0;
+    const lift = staged.lift + (offset?.lift ?? 0);
     const top = project(x, head * scale + lift, z);
     const feet = project(x, .05 + lift, z);
     const centerY = (head * scale + .05) / 2 + lift;
@@ -269,7 +271,7 @@ export function counterGuardOffset(fighters: readonly Fighter[], placement?: Int
 
 /** Shared floor-space choreography sampled for non-WebGL silhouettes. */
 export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
-  cue: Battle['last'], progress: number, placement?: InterposePlacement) {
+  cue: Battle['last'], progress: number, placement?: InterposePlacement, now?: number) {
   const subject = counterGuardOffset(fighters, placement);
   const offsets: Record<string, Offset> = {};
   if (subject) offsets[subject.id] = { x: subject.x, z: subject.z };
@@ -293,5 +295,5 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
     if (attacker.id !== target.id)
       offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
   }
-  return { points: projectFormation(fighters, aspect, offsets), pose };
+  return { points: projectFormation(fighters, aspect, offsets, now), pose };
 }

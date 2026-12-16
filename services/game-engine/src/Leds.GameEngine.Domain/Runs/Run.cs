@@ -1357,6 +1357,8 @@ public sealed class Run
             throw new DomainException("Run has no active tactical combat.");
         }
 
+        if (_activeTacticalCombat.Status == CombatStatus.ScriptedDefeat)
+            throw new DomainException("Le duel de Him’Lit est terminé.");
         return _activeTacticalCombat;
     }
 

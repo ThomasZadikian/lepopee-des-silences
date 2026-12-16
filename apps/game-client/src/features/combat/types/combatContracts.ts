@@ -175,7 +175,7 @@ export type CombatUsableItemDto = {
   tacticalAreaShape: 'Single' | 'Cross' | 'Diamond' | 'Map';
 };
 
-export type CombatStatus = 'Active' | 'Completed' | 'Failed' | 'Escaped';
+export type CombatStatus = 'Active' | 'Completed' | 'Failed' | 'Escaped' | 'ScriptedDefeat';
 
 export type LogEntryType =
   | 'ActionAccepted'
@@ -351,7 +351,10 @@ export type CombatMotion = 'fist' | 'claw' | 'sword' | 'dagger' | 'spear' | 'gre
 export type MinaDetonationDto = { targetId: string; kind: 'primary' | 'spread' | 'miniature' };
 
 export type TacticalCombatEventDto = {
-  kind: 'Turn' | 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally';
+  kind: 'Turn' | 'Move' | 'Skill' | 'Item' | 'Tick' | 'Ally'
+    | 'HimlitRewriteStart' | 'HimlitRewriteDistortion' | 'HimlitRewriteDialogue'
+    | 'HimlitRewriteWave' | 'HimlitRewriteComplete' | 'HimlitAnalysisObscured';
+  rankChanges?: { combatantId: string; previousRank: SideCombatRank; rank: SideCombatRank }[] | null;
   visual?: CombatMotion | null;
   actorId: string;
   actorName: string;

@@ -192,17 +192,19 @@ public sealed class UseTacticalSkillCommandHandler
 
         var directEvents = events.ToArray();
         if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
-        if (ThomasTalents.Has(actor, 1, 5))
+        var scanned = resolution.LogEntries.Where(entry => entry.Type == CombatSkillEffectResolver.ThomasScanLog)
+            .SelectMany(entry => entry.TargetIds).ToHashSet();
+        foreach (var unit in combat.Enemies.Where(enemy => scanned.Contains(enemy.Id.Value)))
         {
-            var scanned = resolution.LogEntries.Where(entry => entry.Type == CombatSkillEffectResolver.ThomasScanLog)
-                .SelectMany(entry => entry.TargetIds).ToHashSet();
-            foreach (var unit in combat.Enemies.Where(enemy => scanned.Contains(enemy.Id.Value)))
+            if (Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(unit))
+                events.Add(new("HimlitAnalysisObscured", unit.Id.Value, unit.DisplayName, null, null, actorId, []));
+            else if (ThomasTalents.Has(actor, 1, 5))
                 run.LearnAnalyzedEnemy(unit.SourceDefinitionKey);
         }
         AppendMutualStrike(combat, actor, targets, directEvents, events, logEntries);
 
         // A copy must have a legal target before spending the one trigger.
-        if (combat.MiroirEnabled && !combat.HasMirrorTriggered && !isNativeAction
+        if (!combat.Enemies.Any(Domain.Combats.Tactical.TacticalCombat.IsHallHimlit) && combat.MiroirEnabled && !combat.HasMirrorTriggered && !isNativeAction
             && PalaceMirrorRules.OffensiveCopy(skill, actor, targets) is { } mirrorSkill
             && combat.GetFastestLivingEnemy() is { } mirror)
         {

@@ -13,6 +13,7 @@ import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, ty
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { createSentinelFloorCracks } from './sentinelFloorCrack';
 import type { CombatRank } from './ranks';
+import { himlitDuelPosition } from './himlitDuel';
 import { allyFloorRankCenters, battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
@@ -107,7 +108,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     hall.setCandlesLit(candlesLit);
     render();
   }
-  function project(offsets?: StageOffsets) { onAnchors(projectFormation(fighters, camera.aspect, offsets)); }
+  function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now)); }
   function configureCamera() {
     const { height, distanceZ, aim } = battleCameraFor(fighters);
     camera.position.set(0, height, distanceZ);
@@ -155,7 +156,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
     function visualPosition(fighter: Fighter) {
-      const base = fighterPosition(fighters, fighter);
+      const world = fighterPosition(fighters, fighter);
+      const base = { ...world, ...himlitDuelPosition(fighter, world.x, world.z, now) };
       return interpose?.id === fighter.id
         ? { ...base, x: base.x + interpose.x, z: base.z + interpose.z }
         : base;
@@ -194,7 +196,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
-        .26 * fall + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
+        .26 * fall + pos.lift + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
       rig.root.rotation.y = (fighter.side === 'ally' ? -.06 : .04) + (isAttacking ? offsets.rotation : 0);
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
@@ -217,7 +219,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         part.node.position.y = part.y + (joint === 'front' && isAttacking ? .29 * Math.abs(offsets.front) : 0);
       }
     }
-    if (displaced || movedAnchor) project(displaced);
+    if (displaced || movedAnchor || fighters.some(fighter => fighter.himlitDuelPose)) project(displaced, now);
     movedAnchor = Boolean(displaced);
     if (progress === 1 && !keepsMotionPose(active?.action)) action = undefined;
   }

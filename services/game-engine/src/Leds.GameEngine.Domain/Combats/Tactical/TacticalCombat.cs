@@ -111,7 +111,7 @@ public sealed partial class TacticalCombat : ICombatContext
     public IReadOnlySet<string> UsedOnceSkillKeys => _usedOnceSkillKeys;
 
     public Guid? ActiveCombatantId =>
-        _activeIndex >= 0 && _activeIndex < _initiativeOrder.Count
+        Status != CombatStatus.ScriptedDefeat && _activeIndex >= 0 && _activeIndex < _initiativeOrder.Count
             ? _initiativeOrder[_activeIndex]
             : null;
 
@@ -218,7 +218,8 @@ public sealed partial class TacticalCombat : ICombatContext
         // File Indienne ignores speed without modifying it. Sablier remains
         // a distinct sort direction for a roster that is not ordered by name.
         _initiativeOrder = living
-            .OrderBy(combatant => TurnOrderLocked ? 0
+            .OrderBy(combatant => IsHallHimlit(combatant) ? 1 : 0)
+            .ThenBy(combatant => TurnOrderLocked ? 0
                 : TurnOrderReversed ? combatant.EffectiveSpeed : -combatant.EffectiveSpeed)
             .ThenBy(c => c.DisplayName, StringComparer.Ordinal)
             .ThenBy(c => c.Id.Value)
@@ -755,7 +756,7 @@ public sealed partial class TacticalCombat : ICombatContext
 
     public void FailIfAllAlliesDefeated()
     {
-        if (Status == CombatStatus.Active && !HasLivingAllies)
+        if (Status == CombatStatus.Active && !HasLivingAllies && !_enemies.Any(IsHallHimlit))
             Status = CombatStatus.Failed;
     }
 

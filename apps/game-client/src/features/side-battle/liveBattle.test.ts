@@ -101,6 +101,50 @@ describe('adaptateur du combat de profil en jeu', () => {
     expect(ui.hallSconcesExtinguished.value).toBe(true);
   });
 
+  it.each([true, false])('waits for the Hall duel dialogue before showing the final wave (motion=%s)', async (motion) => {
+    vi.useFakeTimers();
+    const store = useTacticalCombatStore();
+    const initial = state();
+    initial.enemies[0]!.combatant.sourceDefinitionKey = 'canon.enemy.himlit.weakened';
+    initial.enemies[0]!.combatant.displayName = 'Him’Lit';
+    initial.allies[0]!.combatant.maxVitality = initial.allies[0]!.combatant.currentVitality = 100;
+    const final = {
+      ...initial, status: 'ScriptedDefeat' as const, activeCombatantId: null,
+      allies: initial.allies.map((ally, index) => index ? ally
+        : { ...ally, rank: 'front' as const, combatant: { ...ally.combatant, currentVitality: 1 } }),
+    };
+    vi.spyOn(combatApi, 'endTacticalTurn').mockResolvedValue(response(final, [
+      event({ kind: 'HimlitAnalysisObscured', targetId: null }),
+      event({ kind: 'HimlitRewriteStart', targetId: null }),
+      event({ kind: 'HimlitRewriteDistortion', impacts: [{ combatantId: 'ally1', vitalityDelta: 90, defeated: false }],
+        rankChanges: [{ combatantId: 'ally1', previousRank: 'back', rank: 'front' }] }),
+      event({ kind: 'HimlitRewriteDialogue', targetId: null }),
+      event({ kind: 'HimlitRewriteWave', impacts: [{ combatantId: 'ally1', vitalityDelta: 9, defeated: false }] }),
+      event({ kind: 'HimlitRewriteComplete', targetId: null }),
+    ]));
+    store.setCombat(initial);
+    const ui = scope.run(() => useLiveSideBattle(() => 'run', () => motion))!;
+    await ui.apply('pass');
+    expect(ui.battleDialogue.value?.line.text).toBe('Je suis au delà de votre compréhension');
+    ui.continueDialogue(ui.battleDialogue.value!);
+    await vi.runAllTimersAsync();
+    expect(ui.battleDialogue.value?.line.text).toBe('PLACEHOLDER');
+    const hero = () => ui.battle.value.fighters.find(fighter => fighter.id === 'ally1');
+    expect(hero()).toMatchObject({ hp: 10, rank: 'front' });
+    expect(ui.terminal.value).toBeNull();
+    expect(ui.rewriteEffect.value).toBeNull();
+    ui.continueDialogue(ui.battleDialogue.value!);
+    await vi.runAllTimersAsync();
+    expect(ui.terminal.value).toBe('ScriptedDefeat');
+    expect(hero()).toMatchObject({ hp: 1, rank: 'front' });
+    expect(ui.battleDialogue.value).toBeNull();
+    store.setCombat(final);
+    await nextTick();
+    expect(ui.terminal.value).toBe('ScriptedDefeat');
+    expect(ui.battle.value.fighters.find(fighter => fighter.id === 'e1')?.himlitDuelPose?.phase).toBe('cross');
+    expect(ui.battleDialogue.value).toBeNull();
+  });
+
   it('rewinds the lighting in an opening batch with a cue, but preserves an already-dark resumed encounter', async () => {
     vi.useFakeTimers();
     const store = useTacticalCombatStore();
