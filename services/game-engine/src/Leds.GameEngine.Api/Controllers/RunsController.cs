@@ -176,9 +176,10 @@ public sealed class RunsController : ControllerBase
     public async Task<ActionResult<ConfirmRoomExitResponse>> ConfirmRoomExit(
         Guid runId,
         Guid nodeId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? completedDuelId = null)
     {
-        var command = new ConfirmRoomExitCommand(runId, nodeId);
+        var command = new ConfirmRoomExitCommand(runId, nodeId, completedDuelId);
 
         var response = await _sender.Send(command, cancellationToken);
 

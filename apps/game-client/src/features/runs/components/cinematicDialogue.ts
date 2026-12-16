@@ -45,6 +45,16 @@ export const hallHimlitDialogue: readonly CinematicDialogueCue[] = [{
     placeholder('mane', 'neutral'), placeholder('thomas', 'neutral')],
 }];
 
+/** The two exchanges are placeholders independent of the silent conclusion film. */
+export const hallHimlitOutroDialogue: readonly CinematicDialogueCue[] = [{
+  atSeconds: 2.8,
+  lines: [placeholder('npc.himlit', 'neutral'), placeholder('porteur', 'alert'), placeholder('npc.himlit', 'neutral')],
+}, {
+  atSeconds: 9.0,
+  lines: [placeholder('mane', 'pensive'), placeholder('mina', 'alert'),
+    placeholder('thomas', 'pensive'), placeholder('porteur', 'reassuring')],
+}];
+
 export const hallRestDialogue: Record<HallRestSceneId, readonly CinematicDialogueCue[]> = {
   groupe: [{
     atSeconds: HALL_REST_TIMING.dialogueAtSeconds,

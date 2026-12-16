@@ -1033,6 +1033,23 @@ public sealed class Run
 
     public bool MustDefeatHallExitGuard => HasHallExitGuard && !CurrentRoom.HallExitGuardDefeated;
 
+    public bool HasAcknowledgedHallDuelOutro(NodeId exitNodeId, CombatId duelId)
+        => Mode == RunMode.Normal && GeneratorVersion == Room.InfiniteWayLayout
+            && CurrentRoomIndex > 0
+            && _rooms.Any(room => room.Id != CurrentRoomId && room.IsEntranceHall
+                && room.HasAcknowledgedHallDuelOutro(exitNodeId, duelId));
+
+    public void EnsureCanAcknowledgeHallDuelOutro(NodeId exitNodeId, CombatId duelId)
+    {
+        EnsureActive();
+        if (!HasHallExitGuard || HasPendingRewardOffer || ActiveCombatId != duelId
+            || _activeTacticalCombat is not { Status: CombatStatus.ScriptedDefeat } combat
+            || combat.Id != duelId || combat.RoomId != CurrentRoomId || combat.NodeId != exitNodeId
+            || CurrentRoom.CurrentSelectedNode is not { EventType: NodeEventType.Exit } exit || exit.Id != exitNodeId
+            || combat.Enemies.Count != 1 || !Combats.Tactical.TacticalCombat.IsHallHimlit(combat.Enemies.Single()))
+            throw new DomainException("Aucune conclusion de duel ne correspond à cette porte.");
+    }
+
     public void SelectHallExitGuard(NodeId exitNodeId)
     {
         EnsureActive();
@@ -1142,11 +1159,12 @@ public sealed class Run
     /// <see cref="ConsumeFloorEndModifiers"/>).
     /// </summary>
     public FloorEndModifierConsumptionResult ConfirmRoomExit(
-        NodeId exitNodeId, Room nextRoom, bool applyRoomTraversalDrain = false)
+        NodeId exitNodeId, Room nextRoom, bool applyRoomTraversalDrain = false, CombatId? completedDuelId = null)
     {
         EnsureActive();
+        if (completedDuelId is { } duelId) EnsureCanAcknowledgeHallDuelOutro(exitNodeId, duelId);
 
-        if (HasActiveCombat)
+        if (HasActiveCombat && completedDuelId is null)
         {
             throw new DomainException("Cannot confirm this exit: run has an active combat.");
         }
@@ -1162,25 +1180,34 @@ public sealed class Run
             throw new DomainException("Next room depth must be current depth + 1.");
         }
 
-        if (MustDefeatHallExitGuard)
-            throw new DomainException("Him’Lit doit être vaincu pour ouvrir la porte.");
+        if (MustDefeatHallExitGuard && completedDuelId is null)
+            throw new DomainException("La confrontation de Him’Lit doit d’abord se conclure.");
 
         var exitNode = CurrentRoom.GetNode(exitNodeId);
-        if (exitNode.EventType != NodeEventType.Exit || !CurrentRoom.AvailableNodes.Contains(exitNode))
+        if (exitNode.EventType != NodeEventType.Exit
+            || (completedDuelId is null && !CurrentRoom.AvailableNodes.Contains(exitNode)))
             throw new DomainException("Cette sortie n’est pas reliée à ton chemin.");
 
         _roomSnapshot = CreateSnapshot();
 
         // The guard fight already resolved and marked this exit. Reusing the same node is
         // deliberate: the next click takes the door without creating a second combat.
-        if (exitNode.State != NodeState.Resolved)
+        if (completedDuelId is { } acknowledged)
+        {
+            CurrentRoom.ResolveSelectedNodeEvent();
+            CurrentRoom.RecordHallDuelOutro(acknowledged);
+            ActiveCombatId = null;
+            _activeTacticalCombat = null;
+            PlayerState.ClearGuard();
+        }
+        else if (exitNode.State != NodeState.Resolved)
         {
             CurrentRoom.SelectNode(exitNodeId);
             CurrentRoom.ResolveSelectedNodeEvent();
         }
 
-        // Dévoration belongs to the validated area being left, not whatever is drawn next.
-        if (applyRoomTraversalDrain)
+        // The story departure neither awards a victory nor charges an empty-room drain.
+        if (applyRoomTraversalDrain && completedDuelId is null)
             OnRoomEnteredWithoutCombat();
 
         var previousFloorIndex = FloorIndex;

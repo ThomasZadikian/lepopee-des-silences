@@ -6,6 +6,7 @@ using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -57,20 +58,30 @@ public sealed class ConfirmRoomExitCommandHandler
             throw new NotFoundException("Run", request.RunId);
         }
 
+        var exitNodeId = new NodeId(request.NodeId);
+        CombatId? completedDuelId = request.CompletedDuelId is { } acknowledged ? new CombatId(acknowledged) : null;
+        if (completedDuelId is { } duelId)
+        {
+            if (run.HasAcknowledgedHallDuelOutro(exitNodeId, duelId))
+                return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
+            run.EnsureCanAcknowledgeHallDuelOutro(exitNodeId, duelId);
+        }
+
         var leftRoom = run.CurrentRoom;
-        var exitNode = leftRoom.GetNode(new NodeId(request.NodeId));
+        var exitNode = leftRoom.GetNode(exitNodeId);
 
         if (exitNode.EventType != NodeEventType.Exit)
         {
             throw new DomainException("This node is not an exit.");
         }
 
-        if (run.MustDefeatHallExitGuard)
+        if (run.MustDefeatHallExitGuard && completedDuelId is null)
             return await (_hallGuard ?? throw new InvalidOperationException("Hall exit guard is not configured."))
                 .OpenAsync(run, exitNode.Id, cancellationToken);
 
         // Valider avant de générer un nouveau Hall, y compris si un butin reste à valider.
-        if (run.HasActiveCombat || run.HasPendingRewardOffer || !leftRoom.AvailableNodes.Contains(exitNode))
+        if (completedDuelId is null
+            && (run.HasActiveCombat || run.HasPendingRewardOffer || !leftRoom.AvailableNodes.Contains(exitNode)))
             throw new DomainException("Cette sortie n’est pas encore accessible.");
 
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the
@@ -81,13 +92,13 @@ public sealed class ConfirmRoomExitCommandHandler
 
         var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
         var leftWithoutCombat = !HasResolvedCombatNode(leftRoom);
-        run.ConfirmRoomExit(exitNode.Id, nextRoom, applyRoomTraversalDrain: leftWithoutCombat);
+        run.ConfirmRoomExit(exitNode.Id, nextRoom, applyRoomTraversalDrain: leftWithoutCombat, completedDuelId: completedDuelId);
         run.AssignAmbientWeatherForCurrentRoom();
 
         await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(
             run, nextRoom, previousRoomLawKeys, cancellationToken);
 
-        if (!leftWithoutCombat && run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
+        if (completedDuelId is null && !leftWithoutCombat && run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
             && leftRoom.CatalogBinding is { Key: "room.halldentree" } hall
             && (run.RunItems.FirstOrDefault(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
                 ?.CanAddQuantity(1) ?? true))

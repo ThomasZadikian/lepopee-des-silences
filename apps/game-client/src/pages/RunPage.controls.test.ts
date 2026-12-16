@@ -27,7 +27,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => router }));
 vi.mock('../features/side-battle/HallSideBattle.vue', () => ({
   __esModule: true,
-  default: { template: '<div class="battle-controls"><button data-test="battle-mounted" @click="$emit(\'scene-ready\')">Prêt</button><button data-test="battle-finished" @click="$emit(\'finished\', \'Completed\')">Continuer</button><slot name="scene-handoff" /><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
+  default: { template: '<div class="battle-controls"><button data-test="battle-mounted" @click="$emit(\'scene-ready\')">Prêt</button><button data-test="scripted-defeat" @click="$emit(\'scripted-defeat\')">Fin du duel</button><button data-test="battle-finished" @click="$emit(\'finished\', \'Completed\')">Continuer</button><slot name="scene-handoff" /><slot name="session" /><slot name="developer-tools" /><slot name="room-modifiers" /></div>' },
 }));
 
 const currentRoom = {
@@ -500,6 +500,61 @@ describe('RunPage session and test controls', () => {
       expect(view.find('[data-hall-himlit-intro]').exists()).toBe(false);
       expect(progress).not.toHaveBeenCalled();
     } finally { view.unmount(); exit.mockRestore(); progress.mockRestore(); play.mockRestore(); pause.mockRestore(); }
+  });
+
+  it.each([false, true])('hands off the scripted defeat exactly once, with a retry after failure (%s)', async (shouldRetry) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const view = mountRun('Normal', { combat: true });
+    const store = useRunStore();
+    const combatStore = useTacticalCombatStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    const nextHall = shouldRetry ? 'retry-next-hall' : 'next-hall';
+    try {
+      const room = { ...currentRoom, hallExitGuard: 'Waiting' as const,
+        nodes: [{ id: 'out', type: 'Exit', state: 'Selected' }] };
+      store.currentRun = { ...store.currentRun!, currentRoomIndex: 0, currentRoomNumber: 1,
+        currentRoom: room as RunDto['currentRoom'] };
+      combatStore.setCombat({ id: 'combat', status: 'ScriptedDefeat' } as TacticalCombatRuntimeDto);
+      await flushPromises();
+      if (shouldRetry) exit.mockRejectedValueOnce(new Error('Réseau coupé'));
+      exit.mockResolvedValueOnce({ run: {
+        ...store.currentRun, activeCombatId: null, currentRoomIndex: 1, currentRoomNumber: 2,
+        currentRoom: { ...currentRoom, id: nextHall, activeClimate: 'Rain' },
+      } } as Awaited<ReturnType<typeof runApi.confirmRoomExit>>);
+
+      await view.get('[data-test="scripted-defeat"]').trigger('click');
+      const film = view.get('[data-hall-himlit-outro]');
+      expect(film.get('video').attributes('src')).toContain('hall-himlit-outro.mp4');
+      expect(view.find('[data-test="battle-mounted"]').exists()).toBe(false);
+      expect(exit).not.toHaveBeenCalled();
+      expect(store.currentRun.currentRoom.id).toBe('room');
+
+      await film.trigger('cancel');
+      await flushPromises();
+      expect(exit).toHaveBeenNthCalledWith(1, 'run-1', 'out', 'combat');
+      expect(view.find('[data-hall-himlit-outro]').exists()).toBe(false);
+      if (shouldRetry) {
+        expect(view.get('[data-hall-duel-retry]').text()).toContain('Réseau coupé');
+        expect(store.currentRun.currentRoom.id).toBe('room');
+        await view.get('[data-hall-duel-retry] button').trigger('click');
+        await flushPromises();
+        expect(exit).toHaveBeenNthCalledWith(2, 'run-1', 'out', 'combat');
+      }
+      expect(exit).toHaveBeenCalledTimes(shouldRetry ? 2 : 1);
+      expect(store.currentRun.currentRoom.id).toBe(nextHall);
+      expect(combatStore.combat).toBeNull();
+      const passage = view.get('.room-passage');
+      const doorVideo = passage.get('video');
+      expect(doorVideo.attributes('src')).toContain('room-passage.mp4');
+      doorVideo.element.currentTime = 2.2;
+      await doorVideo.trigger('timeupdate');
+      expect(passage.find('[data-dialogue-active]').exists()).toBe(false);
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      await doorVideo.trigger('ended');
+      expect(view.find('.room-passage').exists()).toBe(false);
+      expect(view.find('.law-arrival').exists()).toBe(true);
+    } finally { view.unmount(); exit.mockRestore(); play.mockRestore(); pause.mockRestore(); }
   });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {

@@ -97,9 +97,10 @@ export const runApi = {
   },
 
   /** Confirms the exit or opens its required encounter in the same room. */
-  confirmRoomExit(runId: string, nodeId: string) {
+  confirmRoomExit(runId: string, nodeId: string, completedDuelId?: string) {
+    const ack = completedDuelId ? `?completedDuelId=${encodeURIComponent(completedDuelId)}` : '';
     return gameEngineApi.post<ConfirmRoomExitResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/exit`,
+      `/api/v2/runs/${runId}/nodes/${nodeId}/exit${ack}`,
     );
   },
 

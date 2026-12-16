@@ -791,6 +791,32 @@ public sealed class DevToolsEndpointTests
         frozen.HallExitGuardStarted.Should().BeFalse();
         frozen.TacticalCombat!.Id.Should().Be(resumed.Id);
         frozen.Run.CurrentRoomNumber.Should().Be(1);
+
+        using var wrong = await client.PostAsync($"{door}?completedDuelId={Guid.NewGuid()}", null);
+        wrong.IsSuccessStatusCode.Should().BeFalse();
+        var pending = (await client.GetFromJsonAsync<TacticalCombatRuntimeDto>($"{path}/tactical-combat"))!;
+        pending.Id.Should().Be(resumed.Id);
+
+        var acknowledge = $"{door}?completedDuelId={resumed.Id}";
+        using var finish = await client.PostAsync(acknowledge, null);
+        finish.StatusCode.Should().Be(HttpStatusCode.OK, because: await finish.Content.ReadAsStringAsync());
+        var next = (await finish.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        next.Run.CurrentRoomNumber.Should().Be(2);
+        next.Run.CurrentRoom.Id.Should().NotBe(frozen.Run.CurrentRoom.Id);
+        next.Run.Status.Should().Be("Active");
+        next.Run.Outcome.Should().BeNull();
+        next.Run.ActiveCombatId.Should().BeNull();
+        next.Run.PendingRewardOfferId.Should().BeNull();
+        next.Run.Party!.Members.Should().HaveCount(4).And.OnlyContain(ally => ally.CurrentVitality == 1);
+        next.Run.InventoryItems.Should().BeEquivalentTo(frozen.Run.InventoryItems);
+        next.TacticalCombat.Should().BeNull();
+
+        using var retry = await client.PostAsync(acknowledge, null);
+        retry.StatusCode.Should().Be(HttpStatusCode.OK, because: await retry.Content.ReadAsStringAsync());
+        var alreadyAdvanced = (await retry.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        alreadyAdvanced.Run.CurrentRoom.Id.Should().Be(next.Run.CurrentRoom.Id);
+        alreadyAdvanced.Run.Revision.Should().Be(next.Run.Revision);
+        alreadyAdvanced.Run.ActiveCombatId.Should().BeNull();
     }
 
     private async Task SeedHallGuardVictoryAsync(Guid runId)

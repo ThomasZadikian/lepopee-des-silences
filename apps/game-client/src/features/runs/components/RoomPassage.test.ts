@@ -2,14 +2,14 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RoomPassage from './RoomPassage.vue';
-import { hallHimlitDialogue } from './cinematicDialogue';
+import { hallHimlitDialogue, hallHimlitOutroDialogue } from './cinematicDialogue';
 
 const echo = {
   props: ['line', 'previous'],
   emits: ['advance'],
   template: `<button class="echo-test" data-dialogue-advance @click="$emit('advance')">{{ line.text }}</button>`,
 };
-const mountClip = (variant: 'passage' | 'opening' | 'rest' | 'hall-himlit' = 'passage', motion = true) =>
+const mountClip = (variant: 'passage' | 'opening' | 'rest' | 'hall-himlit' | 'hall-himlit-outro' = 'passage', motion = true) =>
   mount(RoomPassage, { props: { variant, motion }, global: { stubs: { PalaceDialogue: echo } } });
 const lines = (view: VueWrapper) => view.findComponent(echo);
 async function seek(view: VueWrapper, second: number) {
@@ -67,6 +67,37 @@ describe('RoomPassage', () => {
       }
       expect(view.emitted('finish')).toHaveLength(1);
       if (mode === 'still') expect(play).not.toHaveBeenCalled();
+    } finally { view.unmount(); }
+  });
+
+  it.each([true, false])('plays both conclusion exchanges before finishing (motion=%s)', async (motion) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const view = mountClip('hall-himlit-outro', motion);
+    try {
+      await view.vm.$nextTick();
+      expect(view.get('dialog').attributes('data-hall-himlit-outro')).toBeDefined();
+      if (motion) expect(view.get('video').attributes('src')).toContain('hall-himlit-outro.mp4');
+      if (!motion) expect(view.find('video').exists()).toBe(false);
+      for (const [exchange, cue] of hallHimlitOutroDialogue.entries()) {
+        if (motion) {
+          expect(lines(view).exists()).toBe(false);
+          await seek(view, cue.atSeconds - .05);
+          expect(lines(view).exists()).toBe(false);
+          await seek(view, cue.atSeconds + .05);
+        }
+        for (const [line, expected] of cue.lines.entries()) {
+          expect(lines(view).props('line')).toMatchObject({ speakerId: expected.speakerId, text: 'PLACEHOLDER' });
+          expect(lines(view).props('previous')?.speakerId).toBe(cue.lines[line - 1]?.speakerId);
+          await view.get('.echo-test').trigger('click');
+        }
+        if (!exchange) expect(view.emitted('finish')).toBeUndefined();
+      }
+      if (motion) {
+        expect(play).toHaveBeenCalledTimes(3);
+        expect(view.emitted('finish')).toBeUndefined();
+        await view.get('video').trigger('ended');
+      } else expect(play).not.toHaveBeenCalled();
+      expect(view.emitted('finish')).toEqual([[motion]]);
     } finally { view.unmount(); }
   });
 

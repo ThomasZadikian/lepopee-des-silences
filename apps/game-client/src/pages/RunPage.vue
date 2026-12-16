@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isDeveloperRunMode } from '../features/runs/types/runTypes';
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
@@ -54,8 +54,17 @@ const runStore = useRunStore();
 providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
-const roomPassage = ref<'pending' | 'playing' | null>(null);
+const roomPassage = ref<'pending' | 'playing' | 'duel' | null>(null);
 const hallExitIntro = ref<'pending' | 'playing' | null>(null);
+type HallDuelOutro = {
+  status: 'playing' | 'confirming' | 'retry';
+  roomId: string;
+  runId: string;
+  combatId: string;
+  nodeId: string;
+};
+const hallDuelOutro = shallowRef<HallDuelOutro | null>(null);
+const hallDuelRetry = ref<HTMLButtonElement>();
 type TreasureScene = { status: 'entering' }
   | { status: 'playing'; hero: HallTreasureHero; amount: number }
   | { status: 'collected'; amount: number };
@@ -63,7 +72,7 @@ const treasureScene = ref<TreasureScene | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
-  if (!enabled && roomPassage.value === 'playing') roomPassage.value = null;
+  if (!enabled && (roomPassage.value === 'playing' || roomPassage.value === 'duel')) roomPassage.value = null;
   if (!enabled && restScene.value === 'playing') void finishRestScene();
   if (!enabled && treasureScene.value?.status === 'playing') void finishTreasureScene();
   if (!enabled) {
@@ -446,9 +455,45 @@ function openDockPage(page: CarnetPage) {
 }
 function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
 
+function playHallDuelOutro() {
+  const run = runStore.currentRun;
+  const combat = tacticalCombatStore.combat;
+  if (!normalHall(run) || run.currentRoomIndex !== 0 || !combat || combat.status !== 'ScriptedDefeat'
+    || run.activeCombatId !== combat.id || hallDuelOutro.value) return;
+  const exits = run.currentRoom.nodes.filter(node => node.type === 'Exit');
+  const door = exits.find(node => node.state === 'Selected') ?? (exits.length === 1 ? exits[0] : undefined);
+  if (!door) return;
+  closeBook();
+  clearHandoff();
+  hallDuelOutro.value = { status: 'playing', roomId: run.currentRoom.id, runId: run.id, combatId: combat.id, nodeId: door.id };
+}
+
+async function finishHallDuelOutro() {
+  const outro = hallDuelOutro.value;
+  if (!outro || outro.status === 'confirming' || runStore.isConfirmingRoomExit) return;
+  const routeId = route.params.runId;
+  // Hide the combat and hold black throughout the server acknowledgement.
+  const confirming: HallDuelOutro = { ...outro, status: 'confirming' };
+  hallDuelOutro.value = confirming;
+  roomPassage.value = 'pending';
+  await runStore.confirmRoomExit(outro.nodeId, outro.combatId);
+  if (!mounted || route.params.runId !== routeId || hallDuelOutro.value !== confirming) return;
+  const next = runStore.currentRun;
+  if (!runStore.error && next?.id === outro.runId && next.currentRoom.id !== outro.roomId) {
+    // Use the ordinary passage, but leave the arrival announcement on hold until it ends.
+    roomPassage.value = runStore.gameplayPhase === 'Map' && motionForPassage() ? 'duel' : null;
+    hallDuelOutro.value = null;
+  } else {
+    roomPassage.value = null;
+    hallDuelOutro.value = { ...outro, status: 'retry' };
+    await nextTick();
+    hallDuelRetry.value?.focus({ preventScroll: true });
+  }
+}
+
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
-  if (!from || roomPassage.value || hallExitIntro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
+  if (!from || roomPassage.value || hallExitIntro.value || hallDuelOutro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
   const routeId = route.params.runId;
   const animate = motionForPassage();
   closeBook();
@@ -681,6 +726,7 @@ onMounted(() => {
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
   hallExitIntro.value = null;
+  hallDuelOutro.value = null;
   restScene.value = null;
   exitCampRoomId.value = null;
   treasureScene.value = null;
@@ -712,6 +758,17 @@ watch(() => route.params.runId, async () => {
       <Teleport to="body">
         <RoomPassage v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
           :motion="motionForPassage()" :room-number="runStore.currentRun.currentRoomNumber" @finish="hallExitIntro = null" />
+        <RoomPassage v-if="hallDuelOutro?.status === 'playing'" key="hall-himlit-outro" variant="hall-himlit-outro"
+          :motion="motionForPassage()" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishHallDuelOutro" />
+        <div v-else-if="hallDuelOutro?.status === 'confirming'" class="hall-duel-outro-cover" role="status" aria-label="Ouverture du passage" />
+        <section v-else-if="hallDuelOutro?.status === 'retry'" class="hall-duel-outro-cover" data-hall-duel-retry aria-label="Reprendre le passage">
+          <div class="carnet-paper hall-duel-outro-retry">
+            <h2>Le passage n’a pas pu être confirmé</h2>
+            <p v-if="runStore.error" role="alert">{{ runStore.error }}</p>
+            <button ref="hallDuelRetry" type="button" class="es-btn es-btn--mint" @click="finishHallDuelOutro">Réessayer le passage</button>
+            <SessionMenu inline />
+          </div>
+        </section>
       </Teleport>
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
@@ -762,7 +819,8 @@ watch(() => route.params.runId, async () => {
             </p>
           </Transition>
           <Teleport to="body">
-            <RoomPassage v-if="roomPassage === 'playing'" @finish="roomPassage = null" />
+            <RoomPassage v-if="roomPassage === 'playing' || roomPassage === 'duel'"
+              :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="roomPassage = null" />
             <LawArrivalCard v-if="roomArrival && !roomPassage" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
             <GroundPickupDialog v-if="pendingGroundItem && !roomPassage"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
@@ -971,7 +1029,7 @@ watch(() => route.params.runId, async () => {
       </template>
 
       <!-- ── Combat phase ── -->
-      <div v-else-if="isCombatPhase && hallExitIntro" class="hall-guard-curtain" aria-hidden="true" />
+      <div v-else-if="isCombatPhase && (hallExitIntro || hallDuelOutro)" class="hall-guard-curtain" aria-hidden="true" />
       <template v-else-if="isCombatPhase && tacticalCombatStore.combat">
         <HallSideBattle
           :key="tacticalCombatStore.combat.id"
@@ -980,6 +1038,7 @@ watch(() => route.params.runId, async () => {
           :room-name="runStore.currentRun.currentRoom?.catalogName ?? undefined"
           :room="runStore.currentRun.currentRoom"
           @finished="finishSideCombat"
+          @scripted-defeat="playHallDuelOutro"
           @scene-ready="combatSceneReady"
         >
           <template #scene-handoff>
@@ -1086,6 +1145,11 @@ watch(() => route.params.runId, async () => {
 </template>
 
 <style scoped>
+.hall-duel-outro-cover {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: #000;
+}
+.hall-duel-outro-retry { width: min(100%, 34rem); border-radius: .75rem; padding: 1.5rem; }
+
 .hall-guard-curtain { position:fixed; inset:0; background:#000; }
 .phase-veil {
   position: absolute;

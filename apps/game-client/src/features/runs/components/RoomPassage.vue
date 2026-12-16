@@ -4,12 +4,12 @@ import passageUrl from '../../../assets/cinematics/room-passage.mp4?url';
 import openingUrl from '../../../assets/cinematics/palace-opening.mp4?url';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
-import { hallHimlitDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
+import { hallHimlitDialogue, hallHimlitOutroDialogue, hallRestDialogue, palaceOpeningDialogue, roomPassageDialogue, type CinematicDialogueCue } from './cinematicDialogue';
 import { chooseHallRestScene, HALL_REST_MEDIA_REVISION } from './hallRestScenes';
 import { hallTreasureScenes, type HallTreasureHero } from './hallTreasureScenes';
 
 const props = withDefaults(defineProps<{
-  variant?: 'passage' | 'opening' | 'rest' | 'treasure' | 'hall-himlit';
+  variant?: 'passage' | 'passage-silent' | 'opening' | 'rest' | 'treasure' | 'hall-himlit' | 'hall-himlit-outro';
   motion?: boolean;
   roomNumber?: number;
   treasureHero?: HallTreasureHero;
@@ -17,9 +17,12 @@ const props = withDefaults(defineProps<{
 
 const videos = {
   passage: { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: roomPassageDialogue },
+  'passage-silent': { url: passageUrl, label: 'Passage vers la salle suivante', skip: 'Passer la transition', cues: [] },
   opening: { url: openingUrl, label: 'L’Ouverture du Palais', skip: 'Passer l’introduction', cues: palaceOpeningDialogue },
   'hall-himlit': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-intro.mp4?v=2`,
     label: 'Him’Lit au seuil du Hall', skip: 'Passer la scène', cues: hallHimlitDialogue },
+  'hall-himlit-outro': { url: `${import.meta.env.BASE_URL}cinematics/hall-himlit-outro.mp4`,
+    label: 'Après le duel de Him’Lit', skip: 'Passer la scène', cues: hallHimlitOutroDialogue },
 } as const;
 
 // The reader mounts only for a newly confirmed rest. Playback progress never re-rolls it.
@@ -39,7 +42,7 @@ const clip = computed(() => {
   };
   return videos[props.variant === 'rest' ? 'passage' : props.variant];
 });
-const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure');
+const finishesBlack = computed(() => props.variant === 'rest' || props.variant === 'treasure' || props.variant === 'hall-himlit-outro');
 
 const remember = usePalaceDialogueHistory()?.conversation(() => props.roomNumber
   ? `${clip.value.label} · Salle ${props.roomNumber}` : clip.value.label);
@@ -175,7 +178,7 @@ onMounted(() => {
     dialog.value?.setAttribute('open', '');
   }
   if (!props.motion) { fallbackDialogue(); return; }
-  watchProgress(props.variant === 'passage' ? 2200 : 6000);
+  watchProgress(props.variant === 'passage' || props.variant === 'passage-silent' ? 2200 : 6000);
   void playVideo();
 });
 
@@ -192,9 +195,10 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="dialog" class="room-passage" :aria-label="clip.label" :data-rest-scene="restShot?.id"
     :data-treasure-scene="variant === 'treasure' || undefined"
-    :data-hall-himlit-intro="variant === 'hall-himlit' || undefined" @cancel.prevent="finish()">
+    :data-hall-himlit-intro="variant === 'hall-himlit' || undefined"
+    :data-hall-himlit-outro="variant === 'hall-himlit-outro' || undefined" @cancel.prevent="finish()">
     <video v-if="motion" ref="video" :src="clip.url" :hidden="mediaUnavailable" playsinline preload="auto" aria-hidden="true"
-      :muted="variant === 'treasure' || variant === 'hall-himlit'"
+      :muted="variant === 'treasure' || variant === 'hall-himlit' || variant === 'hall-himlit-outro'"
       :class="{ 'rest-video': finishesBlack, 'rest-video--ready': firstFrame }"
       @playing="playing" @timeupdate="playbackProgress" @ended="ended" @error="fallbackDialogue" />
     <div v-if="line" class="room-passage__dialogue">

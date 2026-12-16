@@ -682,7 +682,7 @@ export const useRunStore = defineStore('run', () => {
   // -------------------------------------------------------------------------
 
   /** Confirms the exit or receives its already-resolved combat opening. */
-  async function confirmRoomExit(nodeId: string): Promise<boolean> {
+  async function confirmRoomExit(nodeId: string, completedDuelId?: string): Promise<boolean> {
     const from = currentRun.value;
     if (!from || isConfirmingRoomExit.value) return false;
 
@@ -692,7 +692,7 @@ export const useRunStore = defineStore('run', () => {
       && currentRun.value.currentRoom.id === from.currentRoom.id;
 
     try {
-      const response = await runApi.confirmRoomExit(from.id, nodeId);
+      const response = await runApi.confirmRoomExit(from.id, nodeId, ...(completedDuelId ? [completedDuelId] as const : []));
       const run = unwrapRunResponse(response);
       if (!stillAtExit()) return false;
       const opened = response.tacticalCombat ?? (run.activeCombatId
@@ -708,6 +708,10 @@ export const useRunStore = defineStore('run', () => {
           }
           tactical.playOpening(response.tacticalEvents ?? [], opened);
         }
+      }
+      if (completedDuelId && !opened && run.currentRoom.id !== from.currentRoom.id) {
+        useTacticalCombatStore().clearCombat();
+        terminalOpening.value = null;
       }
       currentRun.value = run;
       lastOutcome.value = null;

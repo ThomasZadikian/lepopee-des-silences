@@ -97,6 +97,22 @@ public sealed class Room
         exit.ChooseEventOption(HallExitGuardVictory);
     }
 
+    private static string HallDuelOutroChoice(CombatId combatId) =>
+        $"hall-duel-outro:{combatId.Value:N}";
+
+    internal bool HasAcknowledgedHallDuelOutro(NodeId exitNodeId, CombatId combatId)
+        => _nodes.Any(node => node.Id == exitNodeId && node.EventType == NodeEventType.Exit
+            && node.ChosenEventOptionId == HallDuelOutroChoice(combatId));
+
+    internal void RecordHallDuelOutro(CombatId combatId)
+    {
+        if (CurrentResolvedNode is not { EventType: NodeEventType.Exit } exit)
+            throw new DomainException("La scène de Him’Lit doit se conclure au seuil de la porte.");
+
+        // Do not write the guard-victory marker for a duel the party lost.
+        exit.ChooseEventOption(HallDuelOutroChoice(combatId));
+    }
+
     public const string HallCatalogKey = "room.halldentree";
     public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
     public bool HallSconcesExtinguished { get; private set; }

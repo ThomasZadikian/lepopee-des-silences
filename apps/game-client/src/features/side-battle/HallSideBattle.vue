@@ -60,7 +60,7 @@ const props = defineProps<{ motion: boolean; runId: string; roomName?: string; r
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
-const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: [] }>();
+const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const stage = ref<HTMLDivElement>();
 const controlMenu = ref<HTMLElement>();
@@ -205,6 +205,7 @@ const enemyThreatLabels = computed(() => (enemyThreats.value?.targetIds ?? [])
 const livePose = computed(() => live.poseCue.value ?? null);
 const rewrite = computed(() => live.rewriteEffect?.value ?? null);
 const duelEnded = computed(() => live.terminal.value === 'ScriptedDefeat');
+watch(duelEnded, (ended) => { if (ended) emit('scriptedDefeat'); }, { immediate: true, flush: 'post' });
 const rewritePose = computed(() => battle.value.fighters.find(fighter => fighter.himlitDuelPose)?.himlitDuelPose);
 const registers = useEmotionalRegisterCatalog();
 const registerChoice = ref('');
@@ -1219,7 +1220,7 @@ onBeforeUnmount(() => {
       @advance="live.continueDialogue(visibleBattleDialogue)" />
 
     <div v-if="duelEnded" class="himlit-duel-conclusion" role="status" data-himlit-duel-concluded>
-      <strong>Fin du duel</strong><span>La suite de la scène n’est pas encore disponible.</span>
+      <strong>Fin du duel</strong>
     </div>
 
     <BattleInitiative v-if="!verdict && !entering && !duelEnded" :fighters="order" :roster="battle.fighters" :round="battle.round" :active-id="actor?.id" />

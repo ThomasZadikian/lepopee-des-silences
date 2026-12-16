@@ -25,6 +25,14 @@ La vidéo est muette, dure 15 s et est encodée en 720p à 60 images/s ; les poi
 3. Him’Lit passe au milieu du groupe. L’Écho affiche sa réplique **PLACEHOLDER**. La lecture des événements s’interrompt à ce point jusqu’à **Continuer**, y compris en mouvement réduit.
 4. L’onde laisse chaque héros à **1 PV**. Les déplacements et dégâts viennent du serveur ; leur durée de lecture n’altère pas l’issue.
 
-### Issue et suite à écrire
+### Après le duel
 
-Le premier duel se conclut par une **défaite scénarisée** et non par un Game Over ou une victoire. La run reste active, sans gain de butin ni ouverture de la porte. Au rechargement, on retrouve la fin du duel sans rejouer la séquence. La cinématique d’après-combat et ce qu’elle déclenche ne sont pas encore définis ; momentanément un panneau de fin de duel matérialise cette attente.
+Le duel se conclut par une **défaite scénarisée**, sans Game Over ni butin. Après l’onde, la scène de conclusion part automatiquement. Si l’on recharge avant de l’avoir validée, elle est proposée de nouveau sans replay du combat.
+
+1. Un lien violet relie la main de Him’Lit au livre durant les deux premières secondes. D’un revers de la main, il fait disparaître le livre. L’Écho suspend la scène après ce geste (**2,8 s**).
+2. Him’Lit se retourne et marche vers la porte. Un œil, aux contours jaune sombre et à l’iris violet, apparaît dans l’ouverture. La porte claque.
+3. En travelling, la caméra revient sur le groupe épuisé. L’Écho suspend la scène à nouveau (**9,0 s**). Les quatre héros se relèvent ensuite et avancent vers la porte.
+4. À la fin de la scène ou si le joueur la passe explicitement, le client confirme le passage avec l’identifiant du duel terminé. Le serveur clôt le combat et fait avancer d’une seule salle, sans inscrire de victoire, sans butin et en conservant les héros à **1 PV**. Une nouvelle confirmation du même duel ne fait pas avancer une seconde fois. En cas d’erreur réseau, le bouton **Réessayer le passage** ne rejoue pas le film.
+5. Le film habituel d’ouverture de la porte suit immédiatement, sans réplique supplémentaire. L’exploration et la présentation des lois/de la météo n’apparaissent qu’à la fin du passage.
+
+Les deux échanges contiennent des **PLACEHOLDER** joués par L’Écho, jamais gravés dans le fichier vidéo. Ils restent consultables en mouvement réduit ou si le média ne se charge pas. Le scénario du Him’Lit de fin de jeu n’est pas modifié.
