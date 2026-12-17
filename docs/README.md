@@ -44,4 +44,3 @@
 - Une SFD décrit **ce que fait le jeu**. N’écris pas comme acquis une règle seulement proposée ou du contenu encore non raccordé.
 - Une référence décrit **comment travailler** : points d’entrée, invariants, propriétaire de la donnée et test utile. Quand un contrat change, corrige sa documentation dans le même lot.
 - Si une ancienne note mélangeait décisions, tâches et hypothèses, conserve seulement ce qui est vérifiable ici. Les documents retirés restent consultables dans [l’historique avant la remise à plat](https://github.com/ThomasZadikian/lepopee-des-silences/tree/8c6eff42c355b1f625042d143b6b3cc676267407/docs), sans être une référence pour l’implémentation actuelle.
-- Les scènes HF01 à HF14 et les micro-événements du corpus narratif sont de la **matière de conception**, pas un inventaire de fonctionnalités jouables. Une future intégration au graphe devra être validée à part.

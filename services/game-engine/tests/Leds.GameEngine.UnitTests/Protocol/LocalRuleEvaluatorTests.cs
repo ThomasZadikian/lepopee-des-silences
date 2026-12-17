@@ -16,7 +16,7 @@ public sealed class LocalRuleEvaluatorTests
         consequences:
         [
             LocalRuleConsequence.Create(1, LocalRuleConsequenceType.Look),
-            LocalRuleConsequence.Create(2, LocalRuleConsequenceType.NpcRelocate, "npc.majordome"),
+            LocalRuleConsequence.Create(2, LocalRuleConsequenceType.NpcRelocate, "npc.fixture"),
             LocalRuleConsequence.Create(3, LocalRuleConsequenceType.Combat),
         ],
         conditionCells: [(5, 5), (6, 5)]);
@@ -26,7 +26,7 @@ public sealed class LocalRuleEvaluatorTests
         infoMessage: "Le majordome vous observe.",
         warningMessage: "Le majordome fronce les sourcils.",
         consequences: [LocalRuleConsequence.Create(1, LocalRuleConsequenceType.Warning)],
-        conditionTargetKey: "npc.majordome");
+        conditionTargetKey: "npc.fixture");
 
     [Fact]
     public void Evaluate_ShouldReturnNotApplicable_WhenPartyIsOutsideTheZone()

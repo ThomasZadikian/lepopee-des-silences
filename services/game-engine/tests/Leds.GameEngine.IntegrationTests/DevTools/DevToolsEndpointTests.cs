@@ -418,7 +418,7 @@ public sealed class DevToolsEndpointTests
     }
 
     [Fact]
-    public async Task HallRestRecoversOnceAndStillLeadsThroughTheNormalExit()
+    public async Task HallRestRecoversOnceAndStillLeadsToTheThresholdDuel()
     {
         using var client = CreateClient(environment: "Development", enabled: true, includeToken: false, hallFixture: true);
         var started = await StartRunAsync(client);
@@ -494,12 +494,10 @@ public sealed class DevToolsEndpointTests
         var fight = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
         fight.HallExitGuardStarted.Should().BeTrue();
         fight.Run.CurrentRoomNumber.Should().Be(1);
-        await SeedHallGuardVictoryAsync(started.Run.Id);
-        using var passage = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
-        passage.StatusCode.Should().Be(HttpStatusCode.OK, because: await passage.Content.ReadAsStringAsync());
-        var next = (await passage.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
-        next.CurrentRoomNumber.Should().Be(2);
-        next.EnemyRoomStatBonusPercent.Should().Be(2);
+        fight.TacticalCombat.Should().NotBeNull();
+        fight.TacticalCombat!.Status.Should().Be("Active");
+        fight.TacticalCombat.Enemies.Should().ContainSingle()
+            .Which.Combatant.SourceDefinitionKey.Should().Be(Run.HallExitGuardEnemyKey);
     }
 
     [Theory]

@@ -59,6 +59,33 @@ public sealed class InfiniteWayRunGraphTests
         Assert.DoesNotContain(room.AvailableNodes, node => node.IsBoss);
     }
 
+    [Fact]
+    public void HallLinksAreStableAndIndependentOfRestPlacement()
+    {
+        int[][] expectedSuccessors =
+        [
+            [1, 3], [3, 5], [5, 7], [7, 9], [5, 9], [1, 7],
+            [2, 5], [5, 8], [2, 8], [2, 5], [5, 8],
+            [1, 3], [3, 7], [1, 9],
+            [1, 7], [1, 7], [3, 7], [3, 9],
+            [5], [5], [5], [5],
+        ];
+        foreach (var seed in Enumerable.Range(0, 60))
+        {
+            var room = Create(seed: seed);
+            var choices = room.Nodes.Where(node => node.EventType != NodeEventType.Exit)
+                .OrderBy(node => node.Row).ThenBy(node => node.Lane).ToArray();
+            Assert.Equal(expectedSuccessors.Length, choices.Length);
+            for (var index = 0; index < choices.Length; index++)
+            {
+                var node = choices[index];
+                var childLanes = room.Nodes.Where(child => child.ParentNodeIds.Contains(node.Id))
+                    .Select(child => child.Lane).Order().ToArray();
+                Assert.Equal(expectedSuccessors[index], childLanes);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

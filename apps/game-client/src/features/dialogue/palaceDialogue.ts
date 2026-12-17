@@ -17,7 +17,7 @@ export type PalaceDialogueLine = Readonly<{
 const identities: ReadonlyMap<string, string> = new Map([
   ['player', 'porteur'], ['character.player.self', 'porteur'], ['archetype.porteur', 'porteur'],
   ['character.mina', 'mina'], ['character.thomas', 'thomas'], ['character.mane', 'mane-canon'],
-  ['mane', 'mane-canon'], ['canon.enemy.majordome', 'majordome'], ['npc.majordome', 'majordome'],
+  ['mane', 'mane-canon'], ['canon.enemy.majordome', 'majordome'],
   ['canon.enemy.sentinelle-seuil', 'sentinelle-seuil'], ['canon.enemy.porteur-plateau', 'porteur-plateau'],
   ['canon.enemy.veilleur-tapis', 'veilleur-tapis'],
   ['elise', 'elise-canon'], ['npc.elise', 'elise-canon'], ['character.elise', 'elise-canon'],

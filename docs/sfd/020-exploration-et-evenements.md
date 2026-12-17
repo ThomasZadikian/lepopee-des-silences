@@ -42,8 +42,6 @@ Le clic lance un fondu au noir. Une fois le ramassage confirmé, un des protagon
 | Combat, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
 | Sortie | Confirme la transition vers la salle de destination. Dans le premier Hall, elle lance d’abord [la rencontre de Him’Lit](125-himlit-au-seuil.md) et attend la conclusion du duel avant de franchir la porte. |
 
-Ne pas présenter **HF01–HF14**, leurs micro-événements historiques ou les anciens verrous narratifs du Hall comme raccordés à une traversée. Le graphe, les définitions du Catalogue et les résolveurs déterminent ce qui peut réellement arriver.
-
 ## Le Hall comme espace partagé
 
 Le décor de référence est généré par code : architecture en perspective, piliers, tapis, table à thé, escaliers, portes, flammes et halos. Les sorties doivent correspondre visuellement aux seuils des portes ; les particules et les animations de nœuds ne portent aucune règle de jeu. Exploration et combat dans le Hall reprennent le même décor logique et son état d’appliques **par instance de salle**, avec cadrage/accentuation propres à chaque mode. Allumer ou éteindre les appliques dans un mode doit se retrouver dans l’autre ; ce contrôle n’est ni une action de combat ni un modificateur de rendement. Cette mutualisation ne démontre ni une scène Three.js unique gardée en mémoire, ni un gain de ressources mesuré.

@@ -412,22 +412,15 @@ public sealed class ResolveCurrentEventCommandHandler
         MapNode selectedNode,
         CancellationToken cancellationToken)
     {
-        if (selectedNode.EventType == NodeEventType.Npc)
+        if (selectedNode.EventType == NodeEventType.Npc
+            && room.CatalogBinding?.Key == "room.developer-island.hub")
         {
-            var authoredNpcKey = room.CatalogBinding?.Key switch
-            {
-                "room.halldentree" when selectedNode.Row == 0 => "npc.majordome",
-                "room.developer-island.hub" => "developer.npc.island-guide",
-                _ => null
-            };
-            if (authoredNpcKey is not null)
-            {
-                var npcs = await _catalogContentGateway.ListNpcDefinitionsAsync(cancellationToken);
-                var authoredNpc = npcs.FirstOrDefault(npc => npc.Key == authoredNpcKey);
-                if (authoredNpc?.DialogueGraph is { } dialogue)
-                    return new ResolvedNpcEventContent(dialogue.Key, dialogue.Version, authoredNpc.Tags, authoredNpc.Key,
-                        dialogue.Key, authoredNpc.DisplayName, authoredNpc.Description);
-            }
+            const string guideKey = "developer.npc.island-guide";
+            var npcs = await _catalogContentGateway.ListNpcDefinitionsAsync(cancellationToken);
+            var guide = npcs.FirstOrDefault(npc => npc.Key == guideKey);
+            if (guide?.DialogueGraph is { } dialogue)
+                return new ResolvedNpcEventContent(dialogue.Key, dialogue.Version, guide.Tags, guide.Key,
+                    dialogue.Key, guide.DisplayName, guide.Description);
         }
 
         var contentContext = new EventContentResolutionContext(

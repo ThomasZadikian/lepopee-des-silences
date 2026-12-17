@@ -13,16 +13,24 @@ public static class InfiniteWayRoomGraph
     private static readonly NodeEventType[] DefaultEntry =
         [NodeEventType.Npc, NodeEventType.Item, NodeEventType.Memory, NodeEventType.Rest];
 
-    // Hall authors the opportunities visible after each entry without creating new event rules.
-    private static readonly (NodeEventType Entry, NodeEventType Left, NodeEventType Right)[] HallBranches =
+    // Geometry only: rows reference positions, not event kinds.
+    private static readonly int[][][] HallParentsByRow =
     [
-        (NodeEventType.Npc, NodeEventType.Rest, NodeEventType.Merchant),
-        (NodeEventType.Item, NodeEventType.Merchant, NodeEventType.Npc),
-        (NodeEventType.Memory, NodeEventType.Npc, NodeEventType.Item),
-        (NodeEventType.Rest, NodeEventType.Item, NodeEventType.Combat),
-        (NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Combat),
-        (NodeEventType.Combat, NodeEventType.Rest, NodeEventType.Item),
+        [[0, 5], [0, 1], [1, 2, 4], [2, 3, 5], [3, 4]],
+        [[0, 2, 3], [0, 1, 3, 4], [1, 2, 4]],
+        [[0, 2], [0, 1], [1], [2]],
+        [[0, 1], [2, 3], [0, 1, 2], [3]],
     ];
+
+    private static readonly int[][] HallLanesByRow =
+    [
+        [0, 2, 4, 6, 8, 10],
+        [1, 3, 5, 7, 9],
+        [2, 5, 8],
+        [1, 3, 7, 9],
+        [1, 3, 7, 9],
+    ];
+
     // La première entrée reste un Combat standard pour le lanceur de scénarios.
     private static readonly (NodeEventType Entry, NodeEventType Left, NodeEventType Right)[] TrainingBranches =
     [
@@ -35,42 +43,26 @@ public static class InfiniteWayRoomGraph
     ];
     private static readonly NodeEventType[] TrainingLast = [NodeEventType.Memory, NodeEventType.Combat, NodeEventType.Rest];
 
-    private static readonly NodeEventType[] HallMiddle = [NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Item, NodeEventType.Combat];
-    private static readonly NodeEventType[] HallLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
+    private static readonly NodeEventType[] StandardMiddle = [NodeEventType.Rest, NodeEventType.Merchant, NodeEventType.Npc, NodeEventType.Item, NodeEventType.Combat];
+    private static readonly NodeEventType[] StandardLast = [NodeEventType.Memory, NodeEventType.Curse, NodeEventType.Combat];
 
     public static Room Create(
         int depth, RoomType type, string theme, bool isHall, RoomBossProfile? boss,
         RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations,
         bool training = false)
     {
+        if (isHall)
+            return CreateHall(depth, type, theme, profile, stream);
+
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();
         var last = new List<MapNode>();
 
-        // One optional rest in the graph; the exit camp is a separate interaction.
-        var restRow = isHall ? stream.Next(1, 4) : -1;
-        var restIndex = restRow switch
+        MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents)
         {
-            1 => stream.Next(HallMiddle.Length),
-            2 => stream.Next(HallLast.Length - (boss is null ? 0 : 1)),
-            3 => stream.Next(4),
-            _ => -1,
-        };
-        // Leave the boss slot untouched when a Hall profile provides one.
-        if (restRow == 2 && boss is not null && restIndex >= 1)
-            restIndex++;
-        bool IsHallRest(int row, int index) => row == restRow && index == restIndex;
-
-        MapNode Event(NodeEventType eventType, int row, int x, IReadOnlyCollection<NodeId> parents, bool hallRest = false)
-        {
-            // The normal-run entrance counter is an interaction, not a graph node.
-            eventType = isHall ? hallRest ? NodeEventType.Rest : NodeEventType.Combat
-                : !training && eventType == NodeEventType.Merchant
-                    ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
-            var risk = MapNode.IsCombatFlavored(eventType) ? 0
-                : stream.Next(profile.RiskMin, profile.RiskMax);
-            return MapNode.Create(eventType, risk, NodeGenerationHeuristics.PickRewardProfile(eventType, profile, stream),
-                row, x, parents, isBoss: eventType == NodeEventType.RoomBoss);
+            eventType = !training && eventType == NodeEventType.Merchant
+                ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
+            return CreateEvent(eventType, row, x, parents, profile, stream);
         }
 
         NodeEventType Pick(NodeEventType fallback) =>
@@ -80,19 +72,19 @@ public static class InfiniteWayRoomGraph
                 var picked => picked,
             };
 
-        if (isHall || training)
+        if (training)
         {
-            var branches = training ? TrainingBranches : HallBranches;
+            var branches = TrainingBranches;
             for (var i = 0; i < branches.Length; i++)
                 opening.Add(Event(branches[i].Entry, 0, i * 2, []));
 
-            for (var i = 0; i < HallMiddle.Length; i++)
+            for (var i = 0; i < StandardMiddle.Length; i++)
             {
-                var eventType = HallMiddle[i];
+                var eventType = StandardMiddle[i];
                 var parents = opening.Where((_, j) =>
                     branches[j].Left == eventType || branches[j].Right == eventType)
                     .Select(p => p.Id).ToArray();
-                middle.Add(Event(eventType, 1, 1 + i * 2, parents, IsHallRest(1, i)));
+                middle.Add(Event(eventType, 1, 1 + i * 2, parents));
             }
         }
         else
@@ -101,40 +93,34 @@ public static class InfiniteWayRoomGraph
                 opening.Add(Event(Pick(DefaultEntry[i]),
                     0, 2 + i * 2, []));
 
-            for (var i = 0; i < HallMiddle.Length; i++)
+            for (var i = 0; i < StandardMiddle.Length; i++)
             {
-                var parents = opening.Where((_, j) => (i - j + HallMiddle.Length) % HallMiddle.Length < 3)
+                var parents = opening.Where((_, j) => (i - j + StandardMiddle.Length) % StandardMiddle.Length < 3)
                     .Select(p => p.Id).ToArray();
-                middle.Add(Event(i == 4 ? HallMiddle[i] : Pick(HallMiddle[i]), 1, 1 + i * 2, parents));
+                middle.Add(Event(i == 4 ? StandardMiddle[i] : Pick(StandardMiddle[i]), 1, 1 + i * 2, parents));
             }
         }
 
-        for (var i = 0; i < HallLast.Length; i++)
+        for (var i = 0; i < StandardLast.Length; i++)
         {
-            var parents = middle.Where((_, j) =>
-                // Lorsque la malédiction cède sa place au boss du Hall, les deux branches
-                // qui aboutiraient uniquement à des combats gardent accès au Souvenir.
-                isHall && boss is not null && j % 3 == 1
-                    ? i != 1
-                    : (i - j % 3 + 3) % 3 < 2).Select(p => p.Id).ToArray();
+            var parents = middle.Where((_, j) => (i - j % 3 + 3) % 3 < 2)
+                .Select(p => p.Id).ToArray();
             var eventType = training ? TrainingLast[i] : boss is not null && i == 1
-                ? NodeEventType.RoomBoss : isHall ? HallLast[i] : Pick(HallLast[i]);
-            last.Add(Event(eventType, 2, 2 + i * 3, parents, IsHallRest(2, i)));
+                ? NodeEventType.RoomBoss : Pick(StandardLast[i]);
+            last.Add(Event(eventType, 2, 2 + i * 3, parents));
         }
 
         var exitRow = 3;
         var exitSources = last;
         var depthExtension = new List<MapNode>();
-        if (isHall || training)
+        if (training)
         {
-            // Les deux derniers paliers prolongent les embranchements existants. Un choix
-            // pacifique reste possible depuis chaque nœud, même en sortant d'un combat.
             var gallery = new[]
             {
-                Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id], IsHallRest(3, 0)),
-                Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id], IsHallRest(3, 1)),
-                Event(NodeEventType.Npc, 3, 7, [last[1].Id], IsHallRest(3, 2)),
-                Event(NodeEventType.Combat, 3, 9, [last[2].Id], IsHallRest(3, 3))
+                Event(NodeEventType.Rest, 3, 1, [last[0].Id, last[2].Id]),
+                Event(NodeEventType.Item, 3, 3, [last[0].Id, last[1].Id]),
+                Event(NodeEventType.Npc, 3, 7, [last[1].Id]),
+                Event(NodeEventType.Combat, 3, 9, [last[2].Id])
             };
             var landing = new List<MapNode>
             {
@@ -150,15 +136,47 @@ public static class InfiniteWayRoomGraph
         }
 
         var exitParents = exitSources.Select(node => node.Id).ToArray();
-        var exits = isHall
-            ? new List<MapNode> { MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents,
-                exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall") }
-            : destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
+        var exits = destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
             "exit", exitRow, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
             exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName)).ToList();
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
-        return Room.Create(depth, type, theme, isHall ? null : boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
+        return Room.Create(depth, type, theme, boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
+    }
+
+    private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream)
+    {
+        var restRow = stream.Next(1, 4);
+        var restIndex = stream.Next(HallLanesByRow[restRow].Length);
+        var all = new List<MapNode>();
+        MapNode[] previous = [];
+        for (var row = 0; row < HallLanesByRow.Length; row++)
+        {
+            var lanes = HallLanesByRow[row];
+            var current = new MapNode[lanes.Length];
+            for (var index = 0; index < lanes.Length; index++)
+            {
+                NodeId[] parents = row == 0 ? [] : HallParentsByRow[row - 1][index]
+                    .Select(parent => previous[parent].Id).ToArray();
+                var kind = row == restRow && index == restIndex ? NodeEventType.Rest : NodeEventType.Combat;
+                current[index] = CreateEvent(kind, row, lanes[index], parents, profile, stream);
+            }
+            all.AddRange(current);
+            previous = current;
+        }
+
+        all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallLanesByRow.Length, 5, previous.Select(node => node.Id).ToArray(),
+            exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall"));
+        // The scripted guardian belongs to the exit, never to a graph lane.
+        return Room.Create(depth, type, theme, null, all);
+    }
+
+    private static MapNode CreateEvent(NodeEventType kind, int row, int lane, IReadOnlyCollection<NodeId> parents,
+        RoomTypeGenerationProfile profile, Random stream)
+    {
+        var risk = MapNode.IsCombatFlavored(kind) ? 0 : stream.Next(profile.RiskMin, profile.RiskMax);
+        return MapNode.Create(kind, risk, NodeGenerationHeuristics.PickRewardProfile(kind, profile, stream),
+            row, lane, parents, isBoss: kind == NodeEventType.RoomBoss);
     }
 }
