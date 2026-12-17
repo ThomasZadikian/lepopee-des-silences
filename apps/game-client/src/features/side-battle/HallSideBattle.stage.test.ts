@@ -151,7 +151,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     battle.value = { ...battle.value, fighters: roster.map(f => f.side === 'enemy' ? { ...f, level: 7 } : f) };
     await flushPromises();
     expect(fit(allyLineup.element)).toEqual(allyFit);
-    expect(fit(foeLineup.element)[0]).toBeGreaterThan(foeFit[0]!);
+    expect(fit(foeLineup.element)[0]).toBe(foeFit[0]);
     expect(fit(foeLineup.element)[1]).toBeGreaterThan(foeFit[1]!);
     view.unmount();
   });

@@ -129,17 +129,17 @@ describe('formation du combat de profil', () => {
     expect(closestEnemy - closestAlly).toBeGreaterThan(17);
   });
 
-  it('adds ten percentage points of base size per enemy level, independent of rarity or rank', () => {
-    const standard = { ...watcher, level: 1, slot: 1 };
-    const baseline = fighterPosition([standard], standard).scale;
-    for (const [level, multiplier] of [[1, 1], [2, 1.1], [3, 1.2], [7, 1.6]] as const) {
-      const enemy = { ...standard, rank: 'front' as const, level, rarity: 'Rare' };
-      expect(fighterPosition([enemy], enemy).scale).toBeCloseTo(multiplier * baseline);
+  it('keeps the same silhouette and framing across enemy levels and rarities', () => {
+    const standard = { ...watcher, level: 1, slot: 1, rarity: 'Common' as const };
+    const lineup = [standard, { ...standard, id: 'enemy-far', slot: 0 }, { ...standard, id: 'enemy-middle', slot: 2 }];
+    const baseline = fighterPosition(lineup, standard);
+    for (const [level, rarity] of [[2, 'Rare'], [7, 'Legendary'], [21, 'Chromatic'], [null, 'Epic']] as const) {
+      const enemy = { ...standard, level, rarity };
+      const next = [enemy, ...lineup.slice(1)];
+      expect(fighterPosition(next, enemy)).toEqual(baseline);
+      expect(battleCameraFor(next)).toEqual(battleCameraFor(lineup));
+      expect(projectFormation(next, aspect)).toEqual(projectFormation(lineup, aspect));
     }
-    const withoutLevel = { ...standard, level: null, rarity: 'Rare' };
-    const highLevelAlly = { ...pilgrim, level: 7 };
-    expect(fighterPosition([withoutLevel], withoutLevel).scale).toBe(baseline);
-    expect(fighterPosition([highLevelAlly], highLevelAlly).scale).toBe(fighterPosition([pilgrim], pilgrim).scale);
   });
 
   it('centres the boss between both escorts without affecting ranks or moving them on KO and slot reuse', () => {
@@ -174,12 +174,12 @@ describe('formation du combat de profil', () => {
     }
   });
 
-  it('fits a full level-seven formation and aligns its hit areas and depth lanes with Three.js', () => {
+  it('fits a full formation and aligns its hit areas and depth lanes with Three.js', () => {
     const lineup = fighters.map(fighter => ({
       ...fighter, rank: 'back' as const,
       ...(fighter.side === 'enemy' ? { level: 7, figure: 'veilleur-tapis' } : {}),
     }));
-    expect(battleCameraFor(lineup).height).toBeGreaterThan(battleCamera.height);
+    expect(battleCameraFor(lineup)).toEqual(battleCamera);
     for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
       const {height, distanceZ, aim} = battleCameraFor(lineup);
       const camera = new PerspectiveCamera(fieldOfView(screenAspect, lineup), screenAspect, .1, 55);

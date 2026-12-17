@@ -4,7 +4,7 @@ import type { SpellFootprintShape } from './spellFootprint';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
-import { enemyLevelScale, fighterVisualHeight } from './fighterVisualScale';
+import { fighterVisualHeight } from './fighterVisualScale';
 import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
 
 function cameraGeometry(height: number, distanceZ: number) {
@@ -20,14 +20,10 @@ const maxEnemyDepth = 7.3;
 const isBoss = (fighter: Fighter) => fighter.side === 'enemy' && fighter.isBoss === true;
 
 
-function hasEnlargedEnemy(fighters: readonly Fighter[]) {
-  return fighters.some(fighter => isBoss(fighter) || enemyLevelScale(fighter) > 1);
-}
-
 function hasWideEnemyFormation(fighters: readonly Fighter[]) {
   const enemySlots = new Set(fighters.filter(fighter => fighter.side === 'enemy')
     .map((fighter, index) => fighter.slot ?? index));
-  return enemySlots.size >= 3 && hasEnlargedEnemy(fighters);
+  return enemySlots.size >= 3 && fighters.some(isBoss);
 }
 
 function enemyVisualSlot(slot: number, bossSlot: number) {
@@ -86,9 +82,9 @@ export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) 
 
 function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {
   const baseline = Math.max(5.65, 12.45 / aspect);
-  if (!hasEnlargedEnemy(fighters)) return baseline;
+  if (!fighters.some(isBoss)) return baseline;
 
-  // Fit the outer edges of every enlarged silhouette at the furthest rank it
+  // Fit the outer edges of every enemy silhouette in a boss encounter at the furthest rank it
   // may occupy. This keeps the camera stable when a unit moves or falls K.O.
   const { distance, aim, sin, cos } = camera;
   let fit = baseline;

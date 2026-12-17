@@ -21,11 +21,11 @@ describe('combat figure proportions', () => {
     }
     const formerButler = battleFigureMetrics(butler.figure, butler.side);
     const formerWaiter = battleFigureMetrics(waiters[0]!.figure, 'enemy');
-    expect(fighterVisualHeight(butler)).toBeLessThan(.7 * formerButler.scale * formerButler.head * 1.5);
-    expect(fighterVisualHeight(waiters[0]!)).toBeLessThan(.75 * formerWaiter.scale * formerWaiter.head * 1.3);
+    expect(fighterVisualHeight(butler)).toBeLessThan(.7 * formerButler.scale * formerButler.head);
+    expect(fighterVisualHeight(waiters[0]!)).toBeLessThan(.75 * formerWaiter.scale * formerWaiter.head);
     const refs = projectFormation(stage, 16 / 9);
     const height = (fighter: Fighter) => refs[fighter.id]!.feet - refs[fighter.id]!.y;
-    expect(height(butler)).toBeGreaterThan(height(party[0]!));
+    expect(fighterVisualHeight(butler)).toBeGreaterThan(fighterVisualHeight(party[0]!));
     expect(height(butler)).toBeLessThan(height(party[0]!) * 1.75);
     expect(height(waiters[1]!)).toBeLessThan(height(party[0]!) * 1.3);
   });
@@ -38,7 +38,7 @@ describe('combat figure proportions', () => {
     expect(fighterVisualHeight(boss)).toBeGreaterThan(fighterVisualHeight(sentinel));
     expect(openingPortraitSize(sentinel).height).toBeGreaterThan(openingPortraitSize(porteur).height);
     expect(openingPortraitSize(sentinel).width).toBeGreaterThan(openingPortraitSize(porteur).width);
-    expect(openingPortraitSize({ ...sentinel, rank: 'back', rarity: 'Legendary' })).toEqual(openingPortraitSize(sentinel));
+    expect(openingPortraitSize({ ...sentinel, rank: 'back', level: 21, rarity: 'Legendary' })).toEqual(openingPortraitSize(sentinel));
     expect(openingPortraitSize({ ...porteur, level: 1 })).toEqual(openingPortraitSize(porteur));
   });
 

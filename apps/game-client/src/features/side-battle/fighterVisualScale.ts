@@ -2,8 +2,7 @@ import type { Fighter } from './battle';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { profileDesigns } from './figureProfiles';
 
-// Floor-to-head height, in stage units, before the existing +10% per enemy level.
-// Normalize the rig exports rather than stacking a large rig and a large scale.
+// Fixed floor-to-head heights in stage units, independent of level and rarity.
 const heroHeights: Readonly<Record<string, number>> = {
   porteur: 1.20, thomas: 1.23, 'mane-canon': 1.17, mina: 1.01,
 };
@@ -16,18 +15,12 @@ const enemyHeights: Readonly<Record<string, number>> = {
   'training-dummy': 1.15, 'training-warden': 1.31,
 };
 
-export function enemyLevelScale(fighter: Fighter) {
-  const level = fighter.level ?? 1;
-  return fighter.side === 'enemy' && Number.isFinite(level) ? 1 + .1 * Math.max(0, level - 1) : 1;
-}
-
 export function fighterVisualHeight(fighter: Fighter) {
   const metrics = battleFigureMetrics(fighter.figure, fighter.side);
   const heights = fighter.side === 'ally' ? heroHeights : enemyHeights;
-  const base = Object.hasOwn(heights, fighter.figure)
+  return Object.hasOwn(heights, fighter.figure)
     ? heights[fighter.figure]!
     : Math.min(metrics.scale * metrics.head, fighter.side === 'ally' ? 1.24 : 1.29);
-  return base * enemyLevelScale(fighter);
 }
 
 // Natural alpha-cropped WebP frame aspect ratios. The SVG fallback is measured
