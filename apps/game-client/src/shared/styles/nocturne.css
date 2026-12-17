@@ -1,6 +1,6 @@
 /* One palette for Nocturne's traversal UI. Opt in on each modal root because
-   Teleport loses the map's CSS inheritance. Leave the Seuil, login, legacy
-   Carnet and battle stage to their own themes. Rarity and resource colors
+   Teleport loses the map's CSS inheritance. Leave login, account administration,
+   legacy Carnet and the battle stage to their own themes. Rarity and resource colors
    remain semantic accents, not surface colors. */
 .nocturne-ui {
   --nocturne-void: #0c0b13;
@@ -217,3 +217,52 @@
   color: var(--item-rarity-color);
   border-color: var(--item-rarity-color);
 }
+
+/* The entry sequence shares the traversal palette without changing the
+   account pages that happen to reuse AccountAccessShell. */
+.nocturne-ui.nocturne-entry.carnet-page { background: var(--nocturne-surface) !important; }
+.nocturne-entry .carnet-spread__page { box-shadow: inset 9px 0 18px -13px #090711; }
+.nocturne-entry .threshold-kicker, .nocturne-entry .threshold-subtitle,
+.nocturne-entry .character-card__glyph, .nocturne-entry .character-card__action { color: var(--gold); }
+.nocturne-entry .threshold-title-rule { background: var(--gold-deep); }
+.nocturne-entry .living-walls { --mint-dim: var(--gold-deep); }
+.nocturne-entry .carnet-index .threshold-character-switch,
+.nocturne-entry.threshold-screen .threshold-link,
+.nocturne-entry .carnet-paper .character-card {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--ink);
+  border-radius: var(--nocturne-radius);
+}
+.nocturne-entry.threshold-screen .threshold-link--primary:not(:disabled),
+.nocturne-entry .carnet-paper :is(.character-list__create,.character-selection__submit) {
+  color: var(--gold-hi);
+  background: var(--nocturne-selected);
+  border-color: var(--gold-deep);
+}
+.nocturne-entry .carnet-paper .character-card:hover,
+.nocturne-entry.threshold-screen .threshold-link:not(:disabled):hover,
+.nocturne-entry .carnet-index .threshold-character-switch:hover {
+  background: var(--raise);
+  color: var(--gold-hi);
+  border-color: var(--gold);
+}
+.nocturne-entry :is(.team-hub__tab--active,.tutorial-page__back:hover,.statuts-page__back:hover,.manif-page__back:hover) {
+  color: var(--gold-hi);
+  border-color: var(--gold);
+}
+.nocturne-entry :is(.tutorial-page__back,.statuts-page__back,.manif-page__back,.team-hub__back,.team-hub__tab):focus-visible {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--cancel {
+  color: var(--ink);
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--danger {
+  color: var(--danger);
+  background: #392131;
+  border-color: #b66f697e;
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--danger:hover { background: #522b3b; }

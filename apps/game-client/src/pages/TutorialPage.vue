@@ -61,7 +61,7 @@ const sections: TutorialSection[] = [
 </script>
 
 <template>
-  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded, 'carnet-page': !props.embedded }">
+  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
     <div class="tutorial-page__content carnet-paper carnet-standalone">

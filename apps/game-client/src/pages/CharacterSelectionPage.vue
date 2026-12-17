@@ -97,6 +97,7 @@ function archetypeName(character: AccountCharacterResponse): string {
 
 <template>
   <AccountAccessShell
+    class="nocturne-ui nocturne-entry"
     kicker="Votre incarnation"
     :title="showCreation ? 'Créer le Porteur' : 'Choisir un personnage'"
     :subtitle="showCreation
@@ -215,11 +216,11 @@ function archetypeName(character: AccountCharacterResponse): string {
 }
 
 .character-list__create:hover,
-.character-selection__cancel:hover { border-color: var(--mint-dim); color: var(--mint); }
+.character-selection__cancel:hover { border-color: var(--gold-deep); color: var(--gold-hi); }
 
 .character-list__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 12px;
 }
 
@@ -238,16 +239,16 @@ function archetypeName(character: AccountCharacterResponse): string {
 }
 
 .character-card:hover {
-  border-color: var(--mint-dim);
-  background: color-mix(in srgb, var(--mint) 7%, var(--bg-2));
+  border-color: var(--gold-deep);
+  background: color-mix(in srgb, var(--gold-hi) 7%, var(--bg-2));
   transform: translateY(-2px);
 }
 
-.character-card__glyph { color: var(--mint-dim); font-size: 22px; }
+.character-card__glyph { color: var(--gold-deep); font-size: 22px; }
 .character-card__identity { min-width: 0; flex: 1; display: grid; gap: 5px; }
-.character-card__identity strong { color: var(--ink); font-family: var(--font-display); font-size: 21px; font-style: italic; font-weight: 400; }
+.character-card__identity strong { color: var(--ink); font-family: var(--font-display); font-size: 21px; font-style: italic; font-weight: 400; overflow-wrap: anywhere; }
 .character-card__identity span { color: var(--ink-4); font: 10px var(--font-mono); text-transform: uppercase; }
-.character-card__action { color: var(--mint); font: 600 10px var(--font); letter-spacing: .12em; text-transform: uppercase; }
+.character-card__action { color: var(--gold-hi); font: 600 10px var(--font); letter-spacing: .12em; text-transform: uppercase; }
 
 .character-name {
   display: grid;
@@ -275,14 +276,14 @@ function archetypeName(character: AccountCharacterResponse): string {
   font: 14px var(--font);
 }
 
-.character-name__input:focus { border-color: var(--mint-dim); }
+.character-name__input:focus { border-color: var(--gold-deep); }
 
 .character-selection__class {
   display: grid;
   gap: 7px;
   padding: 18px;
-  border: 1px solid var(--mint-dim);
-  background: color-mix(in srgb, var(--mint) 6%, var(--bg-2));
+  border: 1px solid var(--gold-deep);
+  background: color-mix(in srgb, var(--gold-hi) 6%, var(--bg-2));
 }
 .character-selection__class h2 {
   margin: 0;
@@ -302,9 +303,9 @@ function archetypeName(character: AccountCharacterResponse): string {
 .character-selection__submit {
   justify-self: end;
   padding: 12px 18px;
-  border: 1px solid var(--mint-dim);
+  border: 1px solid var(--gold-deep);
   background: transparent;
-  color: var(--mint);
+  color: var(--gold-hi);
   display: flex;
   gap: 8px;
   font: 600 11px var(--font);
@@ -318,6 +319,7 @@ function archetypeName(character: AccountCharacterResponse): string {
 
 @media (max-width: 760px) {
   .character-selection { padding: 20px; }
+  .character-selection__actions { flex-wrap: wrap; }
   .character-list { padding: 20px; }
   .character-list__header { align-items: stretch; flex-direction: column; }
   .character-list__grid { grid-template-columns: 1fr; }

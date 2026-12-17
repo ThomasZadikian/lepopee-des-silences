@@ -60,7 +60,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="manif-page" :class="{ 'manif-page--embedded': props.embedded, 'carnet-page': !props.embedded }">
+  <main class="manif-page" :class="{ 'manif-page--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
     <div class="manif-page__content carnet-paper carnet-standalone">

@@ -39,6 +39,7 @@ describe('CharacterSelectionPage', () => {
   it('shows the fixed class without presenting a class picker', async () => {
     const wrapper = await mountReadyPage();
 
+    expect(wrapper.get('.account-shell').classes()).toContain('nocturne-ui');
     expect(wrapper.text()).toContain('Porteur');
     expect(wrapper.find('[role=radiogroup]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Classe fixe');

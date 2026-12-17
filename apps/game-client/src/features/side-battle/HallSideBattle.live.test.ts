@@ -138,17 +138,19 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('shows known levels on hero and enemy frames, separately from rank', async () => {
+  it('keeps combat level out of unit frames but available in the hero dossier', async () => {
     const {view, battle} = liveSetup();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => ({
       ...fighter, level: fighter.id === ally ? 3 : fighter.id === front ? 7 : undefined,
     })) };
     await flushPromises();
 
-    expect(view.get(`[data-fighter-id="${ally}"] .fighter-level`).text()).toBe('Niv. 3');
-    expect(view.get(`[data-fighter-id="${front}"] .fighter-level`).attributes('aria-label')).toBe('Niveau 7');
-    expect(view.find(`[data-fighter-id="${back}"] .fighter-level`).exists()).toBe(false);
-    expect(view.find(`[data-fighter-id="${front}"] .rank-tag`).exists()).toBe(false);
+    expect(view.find('.fighter-level').exists()).toBe(false);
+    expect(view.get(`[data-fighter-id="${ally}"]`).text()).not.toContain('Niv.');
+    expect(view.get(`[data-fighter-id="${front}"]`).text()).not.toContain('Niv.');
+    expect(view.find('.rank-tag').exists()).toBe(false);
+    await view.get(`[data-fighter-id="${ally}"] .party-portrait`).trigger('click');
+    expect(view.get('.ally-inspection').text()).toContain('Niveau 3');
     view.unmount();
   });
 

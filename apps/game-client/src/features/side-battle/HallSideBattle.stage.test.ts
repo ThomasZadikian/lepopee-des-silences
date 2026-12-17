@@ -418,7 +418,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     expect(card.get('.fighter-name').text()).toContain('Veilleur');
     expect(card.find('.fighter-rarity').exists()).toBe(false);
     expect(card.find('[role="tooltip"]').exists()).toBe(false);
-    expect(card.get('.fighter-level').text()).toBe('Niv. 7');
+    expect(card.find('.fighter-level').exists()).toBe(false);
     expect(view.get('[data-fighter-id="clay"] .fighter-name').attributes('data-enemy-rarity')).toBe('rare');
     expect(view.find('.battle-history').exists()).toBe(false);
     expect(view.find('.rank-guides').exists()).toBe(false);

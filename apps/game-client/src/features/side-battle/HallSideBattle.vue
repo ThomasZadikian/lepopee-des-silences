@@ -60,12 +60,15 @@ import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
 import { hallDioramaEnabled } from '../infinite-way/hallDioramaFlag';
 import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
 import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
+import HallCombatBackdrop from './HallCombatBackdrop.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
 
 const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto }>();
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
+const illustratedHall = ref(false);
+watch(sharedHall, () => { illustratedHall.value = false; });
 const sharedDiorama = computed(() => sharedHall.value && hallDioramaEnabled());
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
@@ -661,7 +664,7 @@ const framePositions = computed(() => {
     if (!point) return [];
     const size = frameSizes.value[unit.id] ?? { width: 120, height: 76 };
     return [{ id: unit.id, x: point.x * width / 100, y: point.y * height / 100 - 3,
-      width: size.width + 10, height: size.height + (unit.level != null ? 8 : 0) }];
+      width: size.width + 10, height: size.height }];
   }), { left: 12, right: width - 12,
     top: Math.max(12, (header?.bottom ?? rootBox.top) - rootBox.top + 8, (rail?.bottom ?? rootBox.top) - rootBox.top + 8), bottom: height * .83 },
     obstacles);
@@ -952,10 +955,12 @@ onMounted(async () => {
     scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
+    scene.setIllustratedHall?.(illustratedHall.value);
     hasScene.value = true;
   } catch { releaseScene(); }
 });
 watch(sconcesExtinguished, value => scene?.setSconcesExtinguished(value));
+watch(illustratedHall, ready => scene?.setIllustratedHall?.(ready));
 onBeforeUnmount(() => {
   alive = false;
   stopSvgFrames();
@@ -971,7 +976,9 @@ onBeforeUnmount(() => {
     :data-resolving-action="resolvingAction || undefined" :data-turn-presentation="!!turnCard || undefined" :style="{ '--combat-hud-fade': `${combatHudFadeMs}ms` }"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
-      :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
+      :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming"
+      :data-illustrated-hall="illustratedHall || undefined">
+      <HallCombatBackdrop v-if="sharedHall" :dimmed="sconcesExtinguished" @ready="illustratedHall = $event" />
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
         :key="`aura-${fighter.id}`" class="boss-aura" aria-hidden="true"
@@ -981,7 +988,7 @@ onBeforeUnmount(() => {
       <span v-if="livePose?.motion === 'quake'" :key="`quake-${poseSerial}`" class="boss-quake"
         :style="{ left: `${points[livePose.actor]?.groundX ?? 50}%`, top: `${points[livePose.actor]?.feet ?? 65}%` }"
         aria-hidden="true" />
-      <svg v-if="!hasScene && sharedHall" class="palace-fallback hall-side-fallback"
+      <svg v-if="!hasScene && sharedHall && !illustratedHall" class="palace-fallback hall-side-fallback"
         viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <path d="M0 0H1200V310H0Z" fill="#3e3644" />
         <path d="M0 308H1200V650H0Z" fill="#726562" />
@@ -1000,7 +1007,7 @@ onBeforeUnmount(() => {
         </g>
       </svg>
       <IslandScenerySvg v-else-if="!hasScene && sharedIsland" class="palace-fallback" :doors="stageDoors" side />
-      <svg v-else-if="!hasScene" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg v-else-if="!hasScene && !sharedHall" class="palace-fallback" viewBox="0 0 1200 650" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <path d="M0 252H1200V650H0Z" fill="#287d90" />
         <path d="M0 265H1200L1080 293H120ZM0 505H1200V517H0ZM0 567H1200V583H0Z" fill="#8bc2bc" opacity=".6" />
         <g v-for="column in 8" :key="column" :transform="`translate(${column*154-80} 0)`">
@@ -1154,9 +1161,6 @@ onBeforeUnmount(() => {
             {{ journalFighterName(battle.fighters, fighter.id) }}
           </strong>
           <span v-if="danger(fighter)" class="visually-hidden">{{ danger(fighter)?.label }}</span>
-          <span v-if="fighter.level != null" class="fighter-corner fighter-level" :aria-label="`Niveau ${fighter.level}`">
-            Niv. {{ fighter.level }}
-          </span>
           <span class="fighter-meta">
             <span v-if="frameRegister(fighter)" class="fighter-register"
               :title="`Registre d’attaque : ${frameRegister(fighter)?.displayName}`">
@@ -1438,6 +1442,7 @@ onBeforeUnmount(() => {
   to { transform: none; filter: none; }
 }
 .stage[data-sconces='out'] .hall-side-fallback{filter:brightness(.7)}
+.stage[data-illustrated-hall]::after{display:none}
 .side-battle[data-result] .stage { filter:grayscale(1) brightness(.71); }
 .side-battle[data-result] .title { filter:grayscale(1); opacity:.72; }
 .side-battle:not(.still) :is(.stage,.title) { transition:filter 360ms ease, opacity 360ms ease; }
@@ -1495,20 +1500,11 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   border:1px solid color-mix(in srgb,var(--fighter-register,#acf3d0),#ba9b69 20%); box-shadow:0 3px 10px #071b2f80;
   background:linear-gradient(180deg,color-mix(in srgb,var(--fighter-register,#acf3d0) 17%,#0b2637),#09263be8 78%);
   border-radius:7px; padding:6px 10px; font-size:12px; line-height:1.2 }
-.fighter:has(.fighter-corner) { padding-top:10px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
 /* Status popovers are readable above the action branches; only their contents receive pointer events. */
 .fighter:has(.condition-tooltip, .protection-tooltip) { z-index:7 }
 .fighter strong { overflow-wrap:anywhere; font-weight:750 }
 .fighter-meta { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:2px 6px }
-.fighter-corner {
-  position:absolute; top:-8px; padding:2px 6px; border:1px solid; border-radius:4px;
-  font:750 10px/1.1 system-ui; white-space:nowrap;
-}
-.fighter-level {
-  right:-5px; color:#ffe2a6; background:#493b25; border-color:#cfa15c;
-  font-variant-numeric:tabular-nums;
-}
 .fighter-register { color:#f6ead7; font-size:9px; font-weight:700; overflow-wrap:anywhere }
 .fighter-register > span { color:color-mix(in srgb,var(--fighter-register,#acf3d0),#fff1cf 25%) }
 .fighter-resources { font-size:10px; line-height:1.2; color:#b8dfdc }
@@ -1793,7 +1789,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .fighter[data-side='ally'] > :not(.party-portrait) { grid-column:2; min-width:0; }
 .fighter[data-side='ally'] > strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 clamp(12px,1.48vw,25px)/1.1 Georgia,serif; }
 .fighter[data-side='ally'] .fighter-meta { order:3; display:flex; justify-content:flex-start; flex-wrap:wrap; gap:4px; }
-.fighter[data-side='ally'] .fighter-corner { position:absolute; top:5px; right:8px; left:auto; font-size:9px; }
 .fighter[data-side='ally'] .target-glance { inset:auto auto calc(100% + 3px) 7px; transform:none; }
 .party-portrait { grid-column:1; grid-row:1 / span 6; place-self:center; padding:0;
   display:grid; place-items:center; overflow:hidden; pointer-events:auto; width:clamp(28px,5vw,76px); aspect-ratio:1;
@@ -1837,7 +1832,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
   .top .title p { font-size:9px; letter-spacing:.09em; }
   .top button { padding:5px 7px; font-size:10px; }
   .fighter[data-side='ally'] > :is(.fighter-meta,.fighter-resources) { font-size:8px; }
-  .fighter[data-side='ally'] .fighter-corner { display:none; }
 }
 
 .turn-light, .turn-light.enemy-light {

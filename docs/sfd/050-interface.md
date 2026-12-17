@@ -12,6 +12,10 @@
 
 **Périmètre :** interface Web PC des menus, références, superpositions et décision en combat. Le design validé du carnet découle de la maquette 02 ; ses fonctions proviennent des écrans raccordés, pas des exemples illustratifs.
 
+## Avant la traversée
+
+Le choix et la création du Porteur, le Seuil, sa confirmation de remplacement de traversée et les pages de préparation du personnage reprennent la palette Nocturne des menus en jeu. Le Seuil distingue clairement l’action disponible : démarrer sans traversée ouverte, ou reprendre quand une sauvegarde est disponible. L’habillage ne remplace ni les règles de compte, ni la confirmation avant abandon, ni la cinématique d’ouverture. Les écrans d’authentification ne font pas partie de cette passe.
+
 ## Parcours et hiérarchie des menus
 
 Dans le Hall, les **Médaillons vivants** sont cliquables sur le plateau lui-même. Au clavier, le focus présente la même rencontre et les mêmes deux suites qu’à la souris. La fiche reste sous la scène ; les médaillons ne se retrouvent pas dans l’interface de combat.
@@ -35,7 +39,7 @@ La carriole à gauche du repère **Entrée** ouvre le Comptoir sans sélection d
 
 - L’ordre des tours se lit dans la frise horizontale en haut, avec le numéro de manche en dessous. Les boutons ont la même hauteur ; actions, techniques et ciblage remplacent le panneau précédent au même endroit dans le dock. Le nom, le liseré et le fond teinté d’une technique reprennent son registre du Catalogue, y compris côté ennemi.
 - Le journal de combat est en bas à droite. **Compteur de dégâts** et **Voir les dégâts** ouvrent le relevé en lecture seule. **Menu** rassemble Session, DevTools si autorisé et Animations. Les modificateurs de salle restent séparés. Le bouton Historique des dialogues n’est pas affiché en combat.
-- Le niveau garde son badge. La rareté colore le nom de l’ennemi sans étiquette visuelle à côté : gris, vert, bleu, violet, orange ou arc-en-ciel. L’aura chromatique reste visible sur l’unité vivante.
+- Aucun badge de niveau dans les cadres du terrain ou du groupe. Les dossiers détaillés conservent le niveau réellement fourni par le moteur. La rareté colore le nom de l’ennemi sans étiquette visuelle à côté : gris, vert, bleu, violet, orange ou arc-en-ciel. L’aura chromatique reste visible sur l’unité vivante.
 - Aucun quadrillage, bandeau, losange ni libellé de rang n’est affiché sur le terrain ni dans les cadres. Les rangs restent une règle du moteur ; leurs noms ne sont nécessaires qu’en choisissant la destination d’un déplacement ou en décrivant un effet. Le marquage au sol du Sceau et les repères des cibles réelles sont distincts et restent visibles.
 - À la résolution d’un K.O., la figurine et l’ombre de l’unité disparaissent du terrain ; le cadre ennemi est retiré. Le portrait allié reste en bas avec **K.O.** Lorsqu’une technique autorise une réanimation, ce portrait devient la cible, et la figurine revient quand les PV repassent au-dessus de zéro. Les impacts et le journal restent attribués à l’unité.
 - Un renfort annoncé par le moteur affiche au centre un cartouche temporaire, sans bloquer la scène. Pour ce boss : **Le mannequin invoque un allié**. Le cartouche se ferme à la fin de l’invocation, y compris sans animations.

@@ -225,6 +225,24 @@ describe('ThresholdPage tactical-only flow', () => {
     expect(router.push).toHaveBeenCalledWith('/run/run-recovered');
   });
 
+  it('uses the same Nocturne theme on the threshold and its teleported confirmation, without abandoning on cancel', async () => {
+    runStore.resumableRun = { id: 'existing', seed: 'A', currentRoomNumber: 1, status: 'Active' };
+    const view = mount(ThresholdPage, { attachTo: document.body });
+    await flushPromises();
+
+    expect(view.get('.threshold-screen').classes()).toContain('nocturne-ui');
+    expect(view.findAll('.threshold-link')[0].classes()).toContain('threshold-link--primary');
+    await view.findAll('.threshold-link')[1].trigger('click');
+
+    const dialog = document.body.querySelector('.confirm-dialog');
+    expect(dialog?.classList.contains('nocturne-ui')).toBe(true);
+    dialog?.querySelector<HTMLButtonElement>('.confirm-btn--cancel')?.click();
+    await flushPromises();
+    expect(document.body.querySelector('.confirm-dialog')).toBeNull();
+    expect(runStore.abandonResumableRun).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
   it('abandons the discovered open run before starting a new traversal', async () => {
     runStore.resumableRun = {
       id: 'run-existing',

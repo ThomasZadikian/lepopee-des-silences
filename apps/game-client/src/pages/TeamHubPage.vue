@@ -76,7 +76,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page': !props.embedded }">
+  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
     <div class="team-hub__content" :class="{ 'carnet-paper carnet-standalone': !props.embedded }">

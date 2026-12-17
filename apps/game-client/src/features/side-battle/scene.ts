@@ -57,6 +57,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     scene.fog = new Fog('#372e3e', 29, 68);
   }
   if (diorama) scene.background = new Color('#191126');
+  const originalBackground = scene.background;
+  let illustratedHall = false;
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
   const ambient = new AmbientLight(hall || diorama ? '#d9deef' : '#cfebed', candlesLit ? 1.25 : .78);
@@ -112,7 +114,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (disposed) return;
     const now = performance.now();
     if (floorCracks.group.visible) floorCracks.pulse(now, idle);
-    if (diorama) {
+    if (diorama && !illustratedHall) {
       const animate = idle && !portraitsCoverStage && previousDioramaFrame > 0;
       const dt = animate ? Math.min(.1, Math.max(0, (now - previousDioramaFrame) / 1000)) : 0;
       previousDioramaFrame = now;
@@ -122,7 +124,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     renderer.render(scene, camera);
     renderer.autoClear = false;
     try {
-      if (lights && candlesLit) {
+      if (lights && candlesLit && !illustratedHall) {
         lights.update(now, idle);
         renderer.render(lights.scene, camera);
       }
@@ -136,6 +138,17 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         renderer.render(foreground, camera);
       }
     } finally { renderer.autoClear = true; }
+  }
+
+  function setIllustratedHall(ready: boolean) {
+    const decor = diorama ?? hall;
+    if (!decor || ready === illustratedHall) return;
+    illustratedHall = ready;
+    decor.group.visible = !ready;
+    scene.background = ready ? null : originalBackground;
+    shadowMaterial.color.set(ready ? '#03040b' : '#143348');
+    previousDioramaFrame = 0;
+    render();
   }
 
   function setSconcesExtinguished(extinguished: boolean) {
@@ -368,7 +381,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   canRenderDiorama = true;
   resize();
-  return { update, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
+  return { update, setIllustratedHall, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
     disposed = true;
     canRenderDiorama = false;
     cancelAnimationFrame(frame);

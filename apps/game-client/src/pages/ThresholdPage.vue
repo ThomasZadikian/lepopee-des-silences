@@ -120,7 +120,7 @@ const TOTAL_ROOMS = 27;
 </script>
 
 <template>
-  <main class="threshold-screen carnet-page" :inert="!!openingRunId">
+  <main class="threshold-screen carnet-page nocturne-ui nocturne-entry" :inert="!!openingRunId">
     <LivingWalls veins motes />
     <SessionMenu />
 
@@ -147,7 +147,7 @@ const TOTAL_ROOMS = 27;
         <button
           type="button"
           class="threshold-link"
-          :class="{ 'threshold-link--disabled': !hasResumable }"
+          :class="{ 'threshold-link--primary': hasResumable }"
           :disabled="!traversalsEnabled || !hasResumable || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickReprendre"
         >
@@ -160,6 +160,7 @@ const TOTAL_ROOMS = 27;
         <button
           type="button"
           class="threshold-link"
+          :class="{ 'threshold-link--primary': !hasResumable }"
           :disabled="!traversalsEnabled || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickNouvelle"
         >
@@ -187,7 +188,7 @@ const TOTAL_ROOMS = 27;
     <Teleport to="body">
       <Transition name="threshold-flood">
         <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false" @keydown.esc.stop="showConfirm = false">
-          <div class="confirm-dialog carnet-paper">
+          <div class="confirm-dialog carnet-paper nocturne-ui">
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">
@@ -210,11 +211,11 @@ const TOTAL_ROOMS = 27;
     <!-- ── Transition plein écran ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
-        <div v-if="isTransitioning && !openingRunId" class="threshold-transition">
+        <div v-if="isTransitioning && !openingRunId" class="threshold-transition nocturne-ui">
           <span class="threshold-transition__label">{{ transitionLabel }}</span>
         </div>
       </Transition>
-      <RoomPassage v-if="openingRunId" variant="opening" @finish="finishOpening" />
+      <RoomPassage v-if="openingRunId" class="nocturne-ui" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
 </template>
@@ -305,15 +306,15 @@ const TOTAL_ROOMS = 27;
   transition: color .6s cubic-bezier(0.5, 0, 0.5, 1);
 }
 
-.threshold-link:hover:not(.threshold-link--disabled) {
+.threshold-link:hover:not(:disabled) {
   color: var(--mint);
 }
 
-.threshold-link:hover:not(.threshold-link--disabled) .threshold-link__glyph {
+.threshold-link:hover:not(:disabled) .threshold-link__glyph {
   color: var(--mint);
 }
 
-.threshold-link--disabled {
+.threshold-link:disabled {
   cursor: not-allowed;
   color: var(--ink-5);
 }
@@ -324,7 +325,7 @@ const TOTAL_ROOMS = 27;
   transition: color .6s;
 }
 
-.threshold-link--disabled .threshold-link__glyph {
+.threshold-link:disabled .threshold-link__glyph {
   color: var(--ink-5);
 }
 
@@ -343,7 +344,8 @@ const TOTAL_ROOMS = 27;
 .threshold-info {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 5px 16px;
   padding: 11px 22px;
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
@@ -390,7 +392,7 @@ const TOTAL_ROOMS = 27;
 }
 
 .confirm-dialog {
-  width: 400px;
+  width: min(400px, calc(100vw - 2rem));
   background: var(--panel);
   border: 1px solid var(--line);
 }
@@ -455,7 +457,7 @@ const TOTAL_ROOMS = 27;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 55%, var(--mint) 0%, var(--void) 74%);
+  background: var(--nocturne-surface);
 }
 
 .threshold-transition__label {
@@ -463,7 +465,7 @@ const TOTAL_ROOMS = 27;
   font-style: italic;
   font-size: 20px;
   letter-spacing: 0.02em;
-  color: var(--void);
+  color: var(--gold-hi);
 }
 
 .threshold-flood-enter-active { transition: opacity 1.2s cubic-bezier(0.5, 0, 0.5, 1); }
