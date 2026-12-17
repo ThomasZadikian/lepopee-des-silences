@@ -10,8 +10,8 @@ Dans un clone de travail propre, depuis la racine :
 
 ```powershell
 git fetch origin
-git switch feature/infinite-way
-git pull --ff-only origin feature/infinite-way
+git switch develop
+git pull --ff-only origin develop
 .\scripts\dev\start-dev.ps1
 ```
 
@@ -72,7 +72,7 @@ Le comparateur indique les totaux d’équipe et par nom de héros, le différen
 
 ## Git, promotion et branches
 
-- `feature/infinite-way` est la branche de travail du jeu. Avant de modifier ou publier, constater SHA local/distant, base et état du worktree. Privilégier un seul flux de travail ; si une tâche doit partir en parallèle d’un développement non intégré, la dériver de la branche qui contient ce développement, avec un worktree distinct si nécessaire. Préserver les développements effectifs et ne pas modifier une branche sans rapport avec le travail.
+- Pour jouer au jalon livré, utiliser `develop`. Pour intervenir sur Infinite Way, dériver une branche de travail de `develop` ou reprendre une branche active explicitement désignée. Avant de modifier ou publier, constater SHA local/distant, base et état du worktree. Privilégier un seul flux de travail ; si une tâche doit partir en parallèle d’un développement non intégré, la dériver de la branche qui contient ce développement, avec un worktree distinct si nécessaire. Préserver les développements effectifs et ne pas modifier une branche sans rapport avec le travail.
 - Ne pas ouvrir de PR, pousser, fusionner ou déployer vers `develop` ou `main` par automatisme. Attendre la demande explicite ; ne pas créer une branche `integration` au motif que le workflow connaît un environnement du même nom.
 - Après une PR **effectivement fusionnée dans `develop`**, supprimer la branche source seulement si elle appartient à `ThomasZadikian/lepopee-des-silences`, si sa tête distante correspond toujours à la tête effectivement intégrée de la PR, et si aucune autre PR ouverte ne l’utilise (comme source ou cible). Lors d’un squash/rebase, utiliser le SHA de tête enregistré de la PR, pas supposer qu’il est identique au SHA de fusion. Vérifier toutes les conditions au moment de la suppression. Ne jamais supprimer `develop`, `main` ni une branche d’archive ; si la preuve manque, conserver la branche.
 - Dans un compte rendu, séparer **changement publié/PR fusionnée**, **CI/Sonar/Security sur tel SHA**, et **déploiement** (environnement + SHA + vérification). Aucune de ces étapes ne prouve à elle seule les autres.

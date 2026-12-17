@@ -106,19 +106,14 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('keeps a noninteractive chromatic aura on the living enemy even beyond the entrance', async () => {
+  it('keeps the chromatic name marker without drawing an aura around the living enemy', async () => {
     const { battle, view } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
       ['watcher', 'pilgrim'].includes(fighter.id) ? { ...fighter, rarity: 'Chromatic' } : fighter) };
     await flushPromises();
 
-    const aura = view.get('[data-chromatic-aura="watcher"]');
-    expect(aura.attributes('aria-hidden')).toBe('true');
     expect(view.get('[data-fighter-id="watcher"] [data-enemy-rarity="chromatic"]').text()).toContain('Veilleur');
-    expect(view.findAll('[data-chromatic-aura]')).toHaveLength(1);
-    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
-      fighter.id === 'watcher' ? { ...fighter, hp: 0 } : fighter) };
-    await flushPromises();
+    expect(view.find('[data-fighter-id="pilgrim"] [data-enemy-rarity="chromatic"]').exists()).toBe(false);
     expect(view.find('[data-chromatic-aura]').exists()).toBe(false);
     view.unmount();
   });

@@ -2,7 +2,7 @@
 
 | Version | Statut | Traçabilité |
 | --- | --- | --- |
-| [Infinite Way V0.0.1 - Le hall](0.0.1-le-hall.md) | En validation avant intégration dans `develop` | [Historique Git du jalon](0.0.1-historique.md) |
+| [Infinite Way V0.0.1 - Le hall](0.0.1-le-hall.md) | 17 décembre 2026 · [PR #219 vers `develop`](https://github.com/ThomasZadikian/lepopee-des-silences/pull/219) | [Historique Git du jalon](0.0.1-historique.md) |
 
 ## Tenir l’index à jour
 

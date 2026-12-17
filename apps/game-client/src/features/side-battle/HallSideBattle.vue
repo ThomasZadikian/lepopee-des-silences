@@ -1107,8 +1107,6 @@ onBeforeUnmount(() => {
       <template v-for="fighter in visibleFrames" :key="fighter.id">
         <span v-if="fighter.hp > 0 && points[fighter.id] && tamedFrenzy(fighter)" class="tamed-frenzy-aura"
           :style="targetStyle(fighter.id)" aria-hidden="true" />
-        <span v-if="fighter.hp > 0 && points[fighter.id] && danger(fighter)?.code === 'chromatic'"
-          class="chromatic-aura" :data-chromatic-aura="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true" />
         <button v-if="fighter.hp && points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
@@ -1558,7 +1556,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   0%,100% { rotate:0deg; } 22% { rotate:-8deg; } 45% { rotate:11deg; } 68% { rotate:-9deg; } 84% { rotate:5deg; }
 }
 .side-battle {
-  --chromatic-spectrum:linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db);
   --chromatic-wheel:conic-gradient(from 25deg,#fba785,#fff098,#9ef6ab,#7fdffd,#ac9eff,#ff9dcc,#fba785);
 }
 /* Preserve measured frame and menu sizes while the replay owns the stage. */
@@ -1572,7 +1569,7 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
     pointer-events:none;
   }
 }
-.side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette,.chromatic-aura) { visibility:hidden; }
+.side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette) { visibility:hidden; }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
 .side-battle:not(.still) .silhouette .joint-cloth { animation: cloth-sway 3.2s ease-in-out infinite }
 .side-battle:not(.still) .silhouette .joint-gesture { animation: joint-sway 2.75s ease-in-out infinite }
@@ -1712,26 +1709,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .enemy-options .scanning { border-color:#f7a495; background:#623747; color:#fff4dd }
 .enemy-options .locked { border-color:#ffd785; background:#6d4348; color:#fff0c2; font-weight:800 }
 .enemy-choice { margin:7px 2px 0; color:#ffe4b2; font-size:11px; min-height:2em }
-.chromatic-aura {
-  position:absolute; z-index:1; pointer-events:none; transform:translateX(-50%);
-  isolation:isolate; overflow:visible; opacity:.83;
-}
-.chromatic-aura::before,.chromatic-aura::after { content:""; position:absolute; background:var(--chromatic-wheel) }
-.chromatic-aura::before {
-  inset:-12% -24% -6%;
-  mask-image:radial-gradient(ellipse,transparent 32%,#0004 48%,#000c 64%,#0003 77%,transparent 90%);
-}
-.chromatic-aura::after {
-  inset:auto -17% -8%; height:24%;
-  mask-image:radial-gradient(ellipse,transparent 33%,#000 48%,#000a 58%,transparent 74%);
-}
-@media (prefers-reduced-motion:no-preference) {
-  .side-battle:not(.still) .chromatic-aura::before { animation:chromatic-breathe 3.2s ease-in-out infinite alternate }
-}
-@keyframes chromatic-breathe {
-  from { opacity:.55; transform:scale(.94) }
-  to { opacity:.96; transform:scale(1.06) }
-}
 .turn-aura { position:absolute; z-index:1; pointer-events:none; transform:translateX(-50%); opacity:.5;
   background:radial-gradient(ellipse,#adffef4d 0%,#8fead529 36%,transparent 73%); mix-blend-mode:screen }
 .turn-aura.enemy-light { background:radial-gradient(ellipse,#ff956452 0%,#ffc58629 38%,transparent 73%) }

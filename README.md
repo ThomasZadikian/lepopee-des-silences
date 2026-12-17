@@ -6,7 +6,7 @@ Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le
 Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil composent les rencontres ordinaires ; le Majordome a sa propre rencontre. Le trajet est une boucle de cinq choix, avec un Repos facultatif entre les deuxième et quatrième choix, une halte près de la sortie et un Comptoir facultatif à l’entrée. Le Comptoir ne vend que le Reste de thé s’il est disponible, sans puiser dans les anciens stocks. Au seuil du premier Hall, le duel scénarisé de Him’Lit se termine sans victoire ni butin ; les héros reprennent la traversée à 1 PV. Aucun équipement n’est requis.
 Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le démarrage ne supprime ni les anciennes données ni les sauvegardes.
 
-**Branche de travail :** `feature/infinite-way`. Le premier jalon, [Infinite Way V0.0.1 - Le hall](docs/patch-notes/0.0.1-le-hall.md), est en validation et n’est pas une mise en production.
+**Jalon :** [Infinite Way V0.0.1 - Le hall](docs/patch-notes/0.0.1-le-hall.md), intégré à `develop` via la [PR #219](https://github.com/ThomasZadikian/lepopee-des-silences/pull/219). L’intégration Git ne constitue pas une mise en production.
 
 ## Lancer le projet en local sur Windows
 
@@ -18,13 +18,7 @@ Installe le SDK .NET indiqué dans [global.json](global.json), Node.js 24 et Doc
 
 Le script installe le client, démarre les trois bases PostgreSQL et les API, applique les migrations et prépare le Catalogue de travail. Le client est accessible sur [localhost:5173](http://localhost:5173). Pour arrêter : `.\scripts\dev\stop-dev.ps1`.
 
-En développement uniquement, le mot de passe des comptes de test ci-dessous est `local-development-only`. Configure le MFA au premier accès.
-
-| Compte local | Profil |
-| --- | --- |
-| `player@leds.test` | Profil joueur |
-| `developer@leds.test` | Profil développeur |
-| `admin@leds.test` | Administrateur |
+Les comptes de test locaux couvrent les rôles joueur, développeur et administrateur. Utilise les identifiants configurés par ton environnement de développement et configure le MFA au premier accès. Les identifiants ne sont pas publiés dans cette documentation.
 
 Pour jouer : **Jouer → Nouvelle traversée** depuis le Seuil. Avec un compte
 développeur, **Au seuil du Palais** depuis l’Île mène à la même traversée.
