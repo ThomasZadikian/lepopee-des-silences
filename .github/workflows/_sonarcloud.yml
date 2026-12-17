@@ -97,7 +97,7 @@ jobs:
               /d:sonar.cs.opencover.reportsPaths="sonar-artifacts/**/coverage.opencover.xml" \
               /d:sonar.javascript.lcov.reportPaths="sonar-artifacts/game-client/coverage/lcov.info" \
               /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/dist/**,**/coverage/**,**/artifacts/**,**/sonar-artifacts/**,apps/game-client/src/**/*.test.ts,apps/game-client/src/**/testFixtures.ts,apps/game-client/src/tests/**" \
-              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs,apps/game-client/src/**/*.d.ts,apps/game-client/src/**/*.test.ts,apps/game-client/src/**/testFixtures.ts,apps/game-client/src/tests/**,apps/game-client/src/main.ts,apps/game-client/src/features/combat/components/TacticalCombatScene.vue,apps/game-client/src/features/palace-map/TacticalGridMap.vue,apps/game-client/src/features/palace-map/composables/sorts.ts,apps/game-client/src/pages/RunPage.vue" \
+              /d:sonar.coverage.exclusions="**/Migrations/**,**/*.Designer.cs,apps/game-client/src/**/*.d.ts,apps/game-client/src/**/*.test.ts,apps/game-client/src/**/testFixtures.ts,apps/game-client/src/tests/**,apps/game-client/src/main.ts,apps/game-client/src/features/combat/components/TacticalCombatScene.vue,apps/game-client/src/features/palace-map/composables/sorts.ts,apps/game-client/src/pages/RunPage.vue" \
               "$@"
           }
 

@@ -76,6 +76,12 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
         => await EnrichAsync(await _inner.AddPermanentItemsAsync(
             playerId, characterId, itemDefinitionKeys, sourceRunId, cancellationToken), cancellationToken);
 
+    public async Task<PlayerProfileView> AddPermanentItemsWithOriginAsync(
+        Guid playerId, Guid characterId, IReadOnlyCollection<string> itemDefinitionKeys,
+        Guid? sourceRunId, Leds.GameEngine.Domain.Runs.RunItemOrigin origin, CancellationToken cancellationToken)
+        => await EnrichAsync(await _inner.AddPermanentItemsWithOriginAsync(
+            playerId, characterId, itemDefinitionKeys, sourceRunId, origin, cancellationToken), cancellationToken);
+
     public async Task<PlayerProfileView> SetPermanentItemContentAsync(
         Guid playerId, string itemDefinitionKey, string liquidDefinitionKey, CancellationToken cancellationToken)
         => await EnrichAsync(await _inner.SetPermanentItemContentAsync(playerId, itemDefinitionKey, liquidDefinitionKey, cancellationToken), cancellationToken);
@@ -93,42 +99,11 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
     public Task<bool> TrySpendCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
         => _inner.TrySpendCurrencyAsync(playerId, amount, cancellationToken);
 
-    public async Task<PlayerProfileView> AwardHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-        => await EnrichAsync(await _inner.AwardHimLitCurrencyAsync(playerId, amount, cancellationToken), cancellationToken);
-
-    public Task<bool> TrySpendHimLitCurrencyAsync(Guid playerId, int amount, CancellationToken cancellationToken)
-        => _inner.TrySpendHimLitCurrencyAsync(playerId, amount, cancellationToken);
-
     public Task<bool> HasClaimedNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, CancellationToken cancellationToken)
         => _inner.HasClaimedNpcOfferingAsync(playerId, npcKey, offeringKey, cancellationToken);
 
     public Task ClaimNpcOfferingAsync(Guid playerId, string npcKey, string offeringKey, Guid? sourceRunId, CancellationToken cancellationToken)
         => _inner.ClaimNpcOfferingAsync(playerId, npcKey, offeringKey, sourceRunId, cancellationToken);
-
-    public Task GrantReputationMilestoneAsync(Guid playerId, string npcKey, string milestoneKey, Guid? sourceRunId, CancellationToken cancellationToken)
-        => _inner.GrantReputationMilestoneAsync(playerId, npcKey, milestoneKey, sourceRunId, cancellationToken);
-
-    public async Task<PlayerProfileView> RecruitCompanionAsync(
-        Guid playerId, string companionDefinitionKey, string displayName,
-        int maxVitality, int attackPower, int defense, int startingGuard,
-        int speed, int initiative, int focus, int mana, int charge,
-        IReadOnlyCollection<string> skillKeys,
-        CancellationToken cancellationToken,
-        int magicAttack = 0, int magicDefense = 0)
-        => await EnrichAsync(
-            await _inner.RecruitCompanionAsync(
-                playerId, companionDefinitionKey, displayName, maxVitality, attackPower, defense,
-                startingGuard, speed, initiative, focus, mana, charge, skillKeys,
-                cancellationToken,
-                magicAttack, magicDefense),
-            cancellationToken);
-
-    public Task<IReadOnlyCollection<NpcReputationScoreView>> GetNpcReputationScoresAsync(Guid playerId, CancellationToken cancellationToken)
-        => _inner.GetNpcReputationScoresAsync(playerId, cancellationToken);
-
-    public Task UpsertNpcReputationScoresAsync(
-        Guid playerId, Guid sourceRunId, IReadOnlyCollection<NpcReputationScoreView> scores, CancellationToken cancellationToken)
-        => _inner.UpsertNpcReputationScoresAsync(playerId, sourceRunId, scores, cancellationToken);
 
     public async Task<PlayerProfileView> AdvanceMainStoryAsync(
         Guid playerId, MainStoryAdvanceView progress, CancellationToken cancellationToken)
@@ -191,6 +166,7 @@ public sealed class EquipmentAwarePlayerProfileGateway : IPlayerProfileGateway
                 MaxVitality = effective.MaxVitality,
                 AttackPower = effective.AttackPower,
                 Defense = effective.Defense,
+                StartingGuard = effective.StartingGuard,
                 Speed = effective.Speed,
                 Focus = effective.Focus,
                 MagicAttack = effective.MagicAttack,

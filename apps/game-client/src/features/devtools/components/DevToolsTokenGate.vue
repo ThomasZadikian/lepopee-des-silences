@@ -35,17 +35,17 @@ const tokenInputId = useId();
 
     <dl class="devtools-status-list">
       <div>
-        <dt>Devtools backend</dt>
+        <dt>DevTools</dt>
         <dd :class="`devtools-status devtools-status--${props.status}`">
           {{ props.status === 'available' ? 'disponible' : props.status === 'unavailable' ? 'indisponible' : 'inconnu' }}
         </dd>
       </div>
       <div>
-        <dt>Token</dt>
-        <dd>{{ props.hasToken ? 'defini' : 'absent' }}</dd>
+        <dt>Jeton local</dt>
+        <dd>{{ props.hasToken ? 'défini' : 'absent' }}</dd>
       </div>
       <div v-if="props.environment">
-        <dt>Environment</dt>
+        <dt>Environnement</dt>
         <dd>{{ props.environment }}</dd>
       </div>
     </dl>
@@ -56,10 +56,10 @@ const tokenInputId = useId();
         v-model="draftToken"
         type="password"
         autocomplete="off"
-        placeholder="Token local devtools"
+        placeholder="Jeton affiché au démarrage du jeu"
         class="devtools-input"
       >
-      <button class="devtools-btn" :disabled="draftToken.trim().length === 0" @click="save">
+      <button class="devtools-btn" :disabled="props.isLoading || draftToken.trim().length === 0" @click="save">
         Enregistrer
       </button>
     </div>
@@ -68,7 +68,7 @@ const tokenInputId = useId();
       <button class="devtools-btn" :disabled="props.isLoading || !props.hasToken" @click="emit('checkStatus')">
         Tester
       </button>
-      <button class="devtools-btn devtools-btn--ghost" :disabled="!props.hasToken" @click="emit('clearToken')">
+      <button class="devtools-btn devtools-btn--ghost" :disabled="props.isLoading || !props.hasToken" @click="emit('clearToken')">
         Effacer le token
       </button>
     </div>

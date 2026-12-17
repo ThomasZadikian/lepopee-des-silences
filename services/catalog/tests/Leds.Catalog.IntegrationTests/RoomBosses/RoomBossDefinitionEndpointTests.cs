@@ -36,14 +36,14 @@ public sealed class RoomBossDefinitionEndpointTests
 
         payload.Definitions.Select(definition => definition.Key)
             .Should()
-            .Contain("canon.boss.grand-cardinal.threshold");
+            .Contain("fixture.boss.threshold");
     }
 
     [Fact]
     public async Task GetRoomBossDefinitionByKey_ShouldReturnDefinition_WhenKeyExists()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/room-boss-definitions/canon.boss.grand-cardinal.threshold");
+            "/api/v2/catalog/room-boss-definitions/fixture.boss.threshold");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -57,8 +57,8 @@ public sealed class RoomBossDefinitionEndpointTests
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
 
-        payload.Definition!.Key.Should().Be("canon.boss.grand-cardinal.threshold");
-        payload.Definition.Name.Should().Be("Le Grand Cardinal");
+        payload.Definition!.Key.Should().Be("fixture.boss.threshold");
+        payload.Definition.Name.Should().Be("Test boss");
         payload.Definition.Status.Should().Be("Active");
         payload.Definition.RoomType.Should().Be("Threshold");
         payload.Definition.BaseDifficulty.Should().Be(2);

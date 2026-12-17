@@ -92,15 +92,6 @@ public sealed class CombatRiskProfileResolverTests
     }
 
     [Theory]
-    [InlineData(1, 1.00)]
-    [InlineData(5, 1.50)]
-    public void Resolve_ShouldComputeReputationMultiplier_FromRiskTier(int riskLevel, double expected)
-    {
-        var profile = CreateSut().Resolve(NodeEventType.Rare, riskLevel);
-        profile.ReputationMultiplier.Should().BeApproximately(expected, 0.001);
-    }
-
-    [Theory]
     [InlineData(1, 0)]
     [InlineData(2, 1)]
     [InlineData(3, 2)]
@@ -117,13 +108,25 @@ public sealed class CombatRiskProfileResolverTests
     // -----------------------------------------------------------------------
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(-1)]
     [InlineData(6)]
     public void Resolve_ShouldThrow_WhenRiskLevelIsOutOfRange(int riskLevel)
     {
         var sut = CreateSut();
         var act = () => sut.Resolve(NodeEventType.Combat, riskLevel);
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Theory]
+    [InlineData(NodeEventType.Combat)]
+    [InlineData(NodeEventType.RoomBoss)]
+    public void UnratedCampaignHasNoRiskBasedModifiersOrCurrencies(NodeEventType eventType)
+    {
+        var profile = CreateSut().Resolve(eventType, (int)RiskTier.Unrated);
+        profile.RiskTier.Should().Be(RiskTier.Unrated);
+        profile.DifficultyMultiplier.Should().Be(1);
+        profile.LootMultiplier.Should().Be(1);
+        profile.EclatsBaseAmount.Should().Be(0);
     }
 
     // -----------------------------------------------------------------------

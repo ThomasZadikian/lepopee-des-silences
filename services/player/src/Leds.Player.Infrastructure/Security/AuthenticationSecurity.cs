@@ -42,7 +42,7 @@ public sealed class AuthenticationSecurity : IAuthenticationSecurity
 
         _issuer = configuration["Authentication:TotpIssuer"]?.Trim() is { Length: > 0 } issuer
             ? issuer
-            : "L'épopée des silences";
+            : PlayerBranding.GameTitle;
     }
 
     public string HashPassword(string password)

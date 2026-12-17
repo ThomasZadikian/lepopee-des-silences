@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import type { PermanentItemCandidateDto } from '../types/runTypes';
 
 const props = defineProps<{
@@ -27,28 +29,10 @@ function confirmSelection() {
   emit('confirm', Array.from(selectedKeys.value));
 }
 
-// Alignée sur l'échelle de rareté déjà retenue pour la Besace : commun/peu commun restent
-// neutres (aucune classe), rare/épique gagnent en intensité de mint plutôt qu'en teinte différente.
-function getRarityTone(rarity: string): 'mint-dim' | 'mint' | null {
-  switch (rarity) {
-    case 'Rare': return 'mint-dim';
-    case 'Epic': return 'mint';
-    default:     return null;
-  }
-}
-
-function getRarityLabel(rarity: string): string {
-  switch (rarity) {
-    case 'Uncommon': return 'Peu commun';
-    case 'Rare':     return 'Rare';
-    case 'Epic':     return 'Épique';
-    default:         return 'Commun';
-  }
-}
 </script>
 
 <template>
-  <section class="pis-screen">
+  <section class="pis-screen carnet-paper">
     <header class="pis-header">
       <p class="pis-kicker">Fin de la traversée</p>
       <h2 class="pis-title">Ce que tu emportes avec toi</h2>
@@ -68,21 +52,18 @@ function getRarityLabel(rarity: string): string {
         v-for="candidate in props.candidates"
         :key="candidate.itemDefinitionKey"
         type="button"
-        class="pis-card"
+        class="pis-card nocturne-rarity-surface"
+        v-bind="nocturneRarityAttrs(candidate.rarity)"
+        :aria-pressed="selectedKeys.has(candidate.itemDefinitionKey)"
         :class="selectedKeys.has(candidate.itemDefinitionKey) ? 'pis-card--sel' : ''"
         @click="toggleSelection(candidate.itemDefinitionKey)"
       >
         <div class="pis-card__head">
           <h3 class="pis-card__name">{{ candidate.displayName }}</h3>
-          <span
-            class="pis-chip"
-            :style="getRarityTone(candidate.rarity) ? { color: `var(--${getRarityTone(candidate.rarity)})`, borderColor: `var(--${getRarityTone(candidate.rarity)})` } : {}"
-          >
-            {{ getRarityLabel(candidate.rarity) }}
-          </span>
+          <ItemRarityLabel class="pis-chip" :rarity="candidate.rarity" />
         </div>
         <p class="pis-card__desc">{{ candidate.description }}</p>
-        <div class="pis-card__mark">{{ selectedKeys.has(candidate.itemDefinitionKey) ? '✦ Conservé' : 'Toucher pour conserver' }}</div>
+        <div class="pis-card__mark">{{ selectedKeys.has(candidate.itemDefinitionKey) ? '✓ Conservé' : 'Toucher pour conserver' }}</div>
       </button>
     </div>
 
@@ -171,7 +152,6 @@ function getRarityLabel(rarity: string): string {
 }
 
 .pis-card--sel {
-  border-color: var(--mint-dim);
   background: var(--panel);
 }
 
@@ -197,8 +177,9 @@ function getRarityLabel(rarity: string): string {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   padding: 2px 7px;
-  border: 1px solid var(--line);
-  color: var(--ink-4);
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  background: #222630;
 }
 
 .pis-card__desc {

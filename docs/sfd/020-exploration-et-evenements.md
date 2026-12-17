@@ -1,0 +1,118 @@
+# SFD-020 · Exploration Infinite Way et Hall
+
+> La boucle du Hall est ouverte avec le lanceur local. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md) pour le périmètre et les autres configurations.
+
+**Périmètre :** graphe et interactions de la traversée normale. Le Hall est la référence visuelle ; les autres salles n’ont pas nécessairement sa topologie ni sa richesse de décor.
+
+## Choisir un chemin
+
+- Le Game Engine génère et conserve le graphe orienté de la salle : nœuds, parents, événement, profil de récompense et destinations. Le client rend ces liens ; il ne rend pas un nœud disponible sur le seul survol.
+- Le Hall garde cinq rangées de **6, 5, 3, 4 et 4** choix, puis la porte **Retour au Hall**. Un nœud **Repos** remplace un combat entre le deuxième et le quatrième choix, avec un emplacement tiré à la génération. Depuis chaque parent de ce Repos, un combat reste possible ; le Majordome est placé sur une rangée sans Repos. Le Comptoir est une **carriole cliquable à gauche de l’Entrée**, à côté du parcours et sans lien avec ses nœuds. On peut l’ignorer ou ouvrir, discuter et refermer sans avancer. Elle n’est plus accessible dès le premier choix et il n’y a pas de marchand à la sortie. Son [stock propre au Hall](040-progression-et-equipement.md#marchand-du-hall) n’utilise pas la table historique. L’aperçu conserve l’identité de l’adversaire le plus rare de la composition réelle et la rencontre du Majordome garde sa composition fixe. Le Comptoir ne réactive pas les événements Objet, Souvenir, Présence ou Malédiction. Pour une traversée déjà entamée, le changement de carte s’applique à la prochaine pièce générée.
+- Le graphe du Hall est matérialisé par des **Médaillons vivants** disposés sur son sol. Chaque combat accessible montre l’adversaire le plus rare annoncé par le moteur ; sans aperçu, seul le sceau neutre apparaît. Le survol ou le focus nomme la rencontre sous la scène, éclaire l’approche et montre les deux suites directes par des sceaux, sans les déverrouiller. En WebGL, figurines et tracés sont des éléments de la pièce et le décor les masque normalement. Le rendu SVG conserve les mêmes positions et les mêmes choix. Le feu de camp d’un nœud Repos reste visible même quand le nœud n’est pas encore accessible ; seuls les choix accessibles sont cliquables. La flamme et son halo s’animent quand les animations sont activées. L’Île des développeurs garde sa présentation propre.
+- Survol, focus et animation conservent les embranchements existants : deux chemins possibles au palier suivant, puis la porte. L’animation de déplacement ne change ni la validation du nœud ni l’état de combat. Dans le Hall WebGL, le décor est recalculé à la définition de la profondeur atteinte, avec un budget de pixels borné ; la caméra et les zones cliquables conservent le même point de fuite. Pas de recalcul haute définition à chaque image du mouvement. Un lissage de contours (FXAA) s’applique à l’image mise en cache du décor, avant les flammes animées et l’agrandissement à l’écran. Il n’est recalculé que lorsque le décor est redessiné et ne filtre pas l’interface.
+- À la porte du **premier Hall** d’une traversée normale, **Him’Lit affaibli** défend seul le seuil. Le premier clic ouvre la rencontre, sans changer de salle ni permettre de fuir. Le duel se termine par une **défaite scénarisée**, sans Game Over ni butin. Après la scène de conclusion, le passage reprend le film d’ouverture de la porte et conduit à la salle suivante avec les quatre héros à **1 PV**. Une reprise ne duplique pas le combat et les autres instances du Hall n’ont pas ce gardien. Voir [la séquence et les règles de reprise](125-himlit-au-seuil.md).
+- La porte confirme l’arrivée dans **une nouvelle instance** du même Hall. Le compte de salles franchies avance d’une unité ; chaque nouveau combat normal reçoit **+2 % aux caractéristiques ennemies par salle franchie**, sans cumul par nœud et sans nouvel ajout lors d’une reprise. Les autres pièces ne sont pas reliées à ce Hall tant que la boucle est active.
+- Le cadre **Modificateurs** affiche le bonus de pièce appliqué aux caractéristiques ennemies après talents et rareté, fournie par le moteur : +0 % à la première pièce, +2 % à la deuxième, +4 % à la troisième et +18 % à la dixième (neuf sorties confirmées). Ce facteur de pièce multiplie le bloc déjà bonifié par les talents et la rareté ; ces deux derniers restent additifs entre eux. L’atelier n’ajoute pas de bonus de salle.
+- Les événements de nœud s’ouvrent au-dessus du plateau assombri ; le plateau reste visible mais les choix du prochain chemin ne doivent pas se superposer à une résolution active. Un combat bascule à l’écran de combat, une sortie change de salle.
+
+Une sortie confirmée qui crée une nouvelle instance de salle (même un retour dans un nouveau Hall) joue la vidéo universelle en anime 2D (4,6 s, 60 images/s) avant l’annonce de loi et météo. Les choix dans la même salle, une sortie refusée et la reprise d’une sauvegarde ne jouent pas cette vidéo. Échap ou **Passer la transition** révèle la nouvelle salle sans annuler le passage. Un échange de test `PLACEHOLDER` suspend la vidéo à un repère de lecture et la dernière réplique la relance au même instant. Cette réplique de transition est omise après la conclusion de Him’Lit pour ne pas ajouter de dialogue aux deux échanges de sa scène. Si la vidéo est indisponible, le texte est accessible sur fond fixe ; Échap passe aussi l’échange. Sans animations ou en mode mouvements réduits, la traversée continue directement.
+
+**Direction future, non implémentée :** à la génération d’une pièce, les emplacements des nœuds et la répartition des événements qui leur sont liés pourront varier, sauf exceptions propres à la pièce. Le Repos intermédiaire du Hall est déjà distribué à la génération parmi les emplacements existants ; les connexions du graphe restent fixes.
+
+La **Halte du seuil** est un feu de camp cliquable à droite de la porte, visible dès que celle-ci est accessible. Comme la carriole, c’est une interaction hors graphe : ni déplacement, ni validation d’un nœud, ni changement de pièce. Elle utilise la même récupération, le même fondu et les mêmes scènettes que le Repos. Le moteur enregistre le soin une fois par Hall ; fermer ou passer le film laisse la porte utilisable. On peut ignorer ce feu. Les cartes enregistrées avec un Repos sur la dernière rangée gardent leur ancien comportement jusqu’au prochain Hall.
+
+### Trésors facultatifs du Hall
+
+Chaque nouvelle instance du Hall en traversée normale tire **de deux à cinq trésors**, visibles dès l’entrée sous forme d’éclats dorés. Ils sont placés à côté de combats distincts des deuxième à quatrième rangées ; ils n’ajoutent ni ne remplacent aucun nœud. Le tirage reste le même à la reprise de la salle. Le survol du combat annonce l’opportunité sans montrer le contenu. Certains trésors peuvent se trouver sur des branches incompatibles : un parcours ne donne pas accès à tous les trésors tirés.
+
+Le bouton **Ramasser le trésor** est accessible une fois le combat associé remporté et son bilan fermé, et tant que l’équipe reste sur ce nœud. Fuir ou emprunter un autre chemin ne permet pas de le récupérer. Chaque ramassage crédite **15 Éclats du Palais** au compte, une seule fois par trésor, sans prendre de place en Besace et sans modifier le butin de combat. Il ne fait pas avancer le groupe et ne rouvre pas le combat.
+
+Le clic lance un fondu au noir. Une fois le ramassage confirmé, un des protagonistes présents et encore debout, tiré au hasard à chances égales, ramasse l’éclat dans une cinématique 2D (4,8 s, 60 images/s). La carte réapparaît en fondu et indique le montant gagné. Échap, **Passer la scène**, un média indisponible, les animations désactivées ou l’absence de protagoniste admissible ne retirent pas la récompense. Le film ne se rejoue pas à la reprise de la traversée.
+
+## Ce que les événements exécutent
+
+| Événement | Résolution dans le jeu |
+| --- | --- |
+| Présence | Résolution du PNJ par le contenu associé ; ouverture du dialogue et, le cas échéant, choix puis résultat. Ce type de nœud n’est pas généré dans le Hall actuel. Le Majordome rencontré en combat est une définition distincte. |
+| Objet | Génère une offre à résoudre ; la sélection et la contrainte de place sont traitées par le moteur, pas par l’icône du nœud. |
+| Marchand (Île d’essai, ancien graphe) | Ouvre le Comptoir au-dessus du graphe. En campagne, le Comptoir des nouvelles pièces est une interaction d’entrée hors graphe. |
+| Souvenir | Affiche l’écho narratif résolu ; ne pas le confondre avec une quête scénarisée qui en ouvrirait une autre. |
+| Repos | Rend **25 % des PV et du mana maximum** à chaque membre encore debout, sans dépasser ses maxima ni ranimer les K.O. Aucun combat, butin ou achat. Dans le Hall normal, la récupération est enregistrée avant la cinématique plein écran. Dès le clic, un fondu couvre la carte ; quand la première image est prête, la scène apparaît progressivement depuis le noir. À chaque Repos, un tirage équiprobable choisit une des neuf vidéos (7,75 s hors lecture, 60 images/s). Toutes commencent avec les quatre protagonistes autour du feu, puis le rapprochement révèle le groupe, l’un des quatre duos ou l’un des quatre solos contemplatifs. L’échange commence une fois ce cadrage posé (repère à 2,85 s). Seul le clip choisi est chargé ; son identifiant reste stable pendant la lecture. La caméra avance pendant deux secondes vers les braises, puis le fondu au noir part de cette image. À la fin naturelle du film, la carte se révèle progressivement depuis ce noir, le nœud validé. Chaque plan a un échange de test `PLACEHOLDER` propre aux personnages à l’image (pensées dans les solos). Le film se met en pause jusqu’à la dernière réplique, puis reprend au même instant. Un média indisponible laisse lire l’échange sur fond fixe. Échap et **Passer la scène** passent le film et le dialogue ; le réglage sans animations et le mouvement réduit conservent le retour direct. Une reprise n’applique pas le soin une seconde fois et ne rejoue pas le film. Les événements à choix conservent leur interface. |
+| Malédiction / Loi | Choix réel pour les événements prévus par leur résolveur ; distinguer la loi du Palais active ou révélée à l’entrée du Hall d’un embranchement toujours présent dans la topologie. |
+| Combat, boss | Ouvre le combat serveur. Les rencontres ordinaires sont formées à partir des profils compatibles dans la salle (voir [SFD-030](030-combat.md)). |
+| Sortie | Confirme la transition vers la salle de destination. Dans le premier Hall, elle lance d’abord [la rencontre de Him’Lit](125-himlit-au-seuil.md) et attend la conclusion du duel avant de franchir la porte. |
+
+## Le Hall comme espace partagé
+
+Le décor de référence est généré par code : architecture en perspective, piliers, tapis, table à thé, escaliers, portes, flammes et halos. Les sorties doivent correspondre visuellement aux seuils des portes ; les particules et les animations de nœuds ne portent aucune règle de jeu. Exploration et combat dans le Hall reprennent le même décor logique et son état d’appliques **par instance de salle**, avec cadrage/accentuation propres à chaque mode. Allumer ou éteindre les appliques dans un mode doit se retrouver dans l’autre ; ce contrôle n’est ni une action de combat ni un modificateur de rendement. Cette mutualisation ne démontre ni une scène Three.js unique gardée en mémoire, ni un gain de ressources mesuré.
+
+## Île des développeurs
+
+La terrasse de l’Île est hors canon. Depuis le Hall d’une traversée normale, le bouton **Île des développeurs**, à côté de **DevTools**, apparaît seulement en exploration libre lorsque le client et le serveur de développement autorisent l’atelier et que le compte a le rôle Developer ou Administrator. Il ne consomme aucun nœud et ne fait avancer ni la salle ni la traversée.
+
+- L’atelier demande uniquement de configurer les adversaires. Au lancement, le moteur copie l’équipe courante : membres, registres, équipement porté, statistiques, talents, PV et mana, y compris les K.O. Les presets de héros ne s’appliquent pas à cette copie. L’atelier n’importe ni la Besace ni les lois et le climat du Hall.
+- L’essai utilise un identifiant distinct et ne rend ni récompense ni progression au compte ou à la traversée. **Retour au Hall** pendant l’essai ou à sa fin revient à la même traversée. Un nouvel essai relit l’équipe courante. L’accès serveur vérifie le rôle, la propriété et le point sûr.
+
+**Ancienne sandbox autonome.** Le parcours historique de test garde son mode distinct et n’est plus l’écran de départ. La terrasse est distincte du Hall. Elle conserve le même langage de perspective, de progression et de chemins, mais se reconnaît à ses arches de pierre claire au-dessus de la mer. Le décor est procédural et repris comme arène lors du combat de profil.
+
+- Nouveau parcours : cinq paliers jouables (6, 5, 3, 4 et 4 possibilités), puis une porte de retour vers la terrasse. Le premier palier propose Combat, Présence, Objet, Repos, Marchand et Souvenir. Les paliers suivants peuvent contenir des combats ordinaires. Le configurateur d’essai donne la rareté et le niveau de chaque ennemi.
+- Le Catalog lie les mannequins et la Gardienne du Phare à cette salle. Choisir la Présence permet de suivre le dialogue et de revenir sur le parcours. Le combat, les objets et le marchand passent par les résolveurs existants.
+- La traversée d’essai est distincte de la traversée du Palais. Un graphe déjà enregistré ne change pas quand le Catalog ou la topologie est mis à jour. Pour voir le nouveau circuit depuis une ancienne sandbox, utiliser **Réinitialiser** sur l’Île après confirmation. Ce bouton ne réinitialise pas la traversée normale. Sauvegarder et quitter la terrasse ramène à l’Île ; le bouton **Reprendre** du Seuil reste dédié à la traversée normale.
+
+## Vérification fonctionnelle
+
+1. Dans une campagne locale, compter six départs de type Combat. Ouvrir puis fermer la carriole : les mêmes six nœuds restent disponibles. Emprunter un chemin et vérifier que le Comptoir disparaît jusqu’à l’entrée suivante.
+2. Sur un chemin relié au Repos, vérifier le choix entre Repos et combat, la récupération du groupe hors K.O., puis la sortie, avec et sans rechargement.
+3. Vérifier la lisibilité et la persistance des appliques dans la même instance, puis sa remise à l’état initial au passage de la porte.
+4. Dans l’Île, lancer les deux adversaires de la [SFD-100](100-adversaires-atelier-du-hall.md), contrôler les branches, le rang annoncé par le Sceau et l’action Attaque même sans sort choisi.
+
+## Sources de vérité
+
+- [Graphe du Hall et des salles](../../services/game-engine/src/Leds.GameEngine.Infrastructure/Generation/InfiniteWay/InfiniteWayRoomGraph.cs), [résolution de nœud](../../services/game-engine/src/Leds.GameEngine.Application/Runs/ResolveCurrentEvent/ResolveCurrentEventCommandHandler.cs), [résolveur Repos](../../services/game-engine/src/Leds.GameEngine.Application/Events/Resolvers/RestNodeEventResolver.cs).
+- [Intérieur du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [perspective](../../apps/game-client/src/features/infinite-way/hallPerspective.ts), [chemins et entrée du nœud](../../apps/game-client/src/features/infinite-way/InfiniteWayRunBoard.vue), [appliques côté serveur](../../services/game-engine/src/Leds.GameEngine.Application/Runs/HallSconces/SetHallSconcesCommand.cs), [adaptation au combat](../../apps/game-client/src/features/side-battle/sharedHallStage.ts).
+- [Terrasse de l’Île partagée](../../apps/game-client/src/features/infinite-way/islandInterior.ts), [rendu de l’Île sans WebGL](../../apps/game-client/src/features/infinite-way/IslandScenerySvg.vue).
+- [Tests du plateau](../../apps/game-client/src/features/infinite-way/hallBoard.test.ts), [tests des appliques](../../services/game-engine/tests/Leds.GameEngine.UnitTests/Runs/HallSconces/SetHallSconcesTests.cs).
+
+## Lisibilité des embranchements
+
+Un nœud ordinaire indique **Combat**, sans classe de danger. Ce classement
+n’intervient plus dans la composition, la puissance des ennemis, leur IA,
+les récompenses ni les monnaies de combat. Le survol conserve l’aperçu du
+chemin et des suites immédiates ; la Lanterne du seuil et son ancien aperçu
+de difficulté ne sont plus proposés.
+
+
+## Lois ambiantes d’une traversée
+
+- En traversée normale, le moteur tire une loi ambiante à chaque entrée de salle, y compris au premier Hall, dès qu’une définition compatible est disponible. Il évite de répéter la loi de la salle précédente lorsqu’une autre peut s’appliquer. Les lois propres à une salle nommée restent indépendantes du tirage ambiant. Le tirage n’est pas déclenché par un nœud, un combat ou un rechargement. L’Île des développeurs et l’atelier ne reçoivent pas de loi aléatoire.
+- Les lois de campagne correspondent au répertoire précédemment publié, moins les onze lois retirées. Une loi ambiante occupe une salle, s’applique à ses combats et expire à la sortie, avec son effet et son affichage. Un même nom peut revenir lors d’un nouveau tirage. Les lois fixées par une définition de salle ne sont jamais tirées ailleurs et ne consomment pas le tirage garanti. **Visites terminées** est liée à l’Hôpital et **Falaise** à la Falaise ; aucune n’est forcée dans le Hall.
+- La règle de la salle est conservée à la reprise. L’annonce et sa relecture sont décrites dans la [SFD Interface](050-interface.md). L’atelier et l’Île des développeurs ne reçoivent pas de loi ambiante.
+
+| Périmètre | Lois publiées |
+| --- | --- |
+| Ordre et choix d’action | Sablier renversé, File Indienne, Tapis Propre, Éloge Funèbre, Poches Cousues, Miroir |
+| Attaques et soins | Duel, Curée, Écriture, Treizième Coup, Première Impression, Destinée, Silence Dû, Troisième Tasse, Souvenir Doux |
+| Garde, vitesse et parcours | Pieds Essuyés, Pas Léger, Hôte Généreux, Dévoration, Portes Ouvertes |
+| Météo | Voile, Accords, Deuil Sec, Marée Haute, Répit |
+| Salles nommées | Visites Terminées (Hôpital), Falaise (Falaise) |
+
+### Météo de la salle
+
+- Chaque nouvelle pièce de **traversée normale** reçoit une météo déterministe. Une recharge ou une reprise ne relance pas le tirage, et les combats de la salle utilisent le même état que l’exploration.
+- Lorsqu’un effet remplace la météo ambiante, seul le climat effectif compte. Ordre de priorité : forçage DevTools, objet, loi climatique, tirage ambiant. Le climat de l’Île et de l’atelier n’est pas tiré automatiquement. Le forçage DevTools se fait hors combat et expire avec la salle.
+
+
+| Météo | Tirage ambiant | Effet propre en combat |
+| --- | ---: | --- |
+| Accalmie | 30 % | Aucun modificateur de combat propre. |
+| Grisaille | 12 % | Puissance de base des techniques ennemies −10 %. |
+| Pluie | 12 % | Garde de départ des alliés +5. |
+| Brume | 12 % | Focus de base −25 %, dans les deux camps. |
+| Canicule | 8 % | Puissance de base des techniques ennemies +10 %. |
+| Orage | 8 % | Dégâts des techniques magiques +15 %, dans les deux camps. |
+| Grêle | 6 % | Effet visuel uniquement. |
+| Pluie de cendres | 6 % | Dégâts de feu +25 %, soins produits −25 %, dans les deux camps. |
+| Pluie violacée | 6 % | Nouveaux dégâts périodiques +25 %, dans les deux camps. |
+
+
+Références : [publication Catalog](../../services/catalog/src/Leds.Catalog.Infrastructure/Persistence/CatalogCampaignLawsBootstrap.cs), [tirage en traversée](../../services/game-engine/src/Leds.GameEngine.Application/PalaceLaws/AmbientPalaceLawPromulgator.cs), [météo effective](../../services/game-engine/src/Leds.GameEngine.Domain/Rooms/RoomWeather.cs).

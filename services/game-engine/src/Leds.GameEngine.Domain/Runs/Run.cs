@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Dialogue;
@@ -179,7 +179,15 @@ public sealed class Run
         _activePalaceLaws.Count(law => law.Polarity == PalaceLawPolarity.Severe) >= SoupapeSevereThreshold;
 
     public IReadOnlyCollection<RunItem> RunItems =>
+        _runItems.Where(item => !item.IsOnGround && !IsRunItemEquipped(item.Id)).ToArray();
+
+    /// <summary>Items acquired in the run, including those being worn by the party.</summary>
+    public IReadOnlyCollection<RunItem> OwnedRunItems =>
         _runItems.Where(item => !item.IsOnGround).ToArray();
+
+    private bool IsRunItemEquipped(RunItemId id) =>
+        PlayerSnapshot?.Characters.Any(character =>
+            character.EquipmentLoadout.Any(item => item.RunItemId == id.Value)) == true;
 
     public IReadOnlyCollection<RunItem> GroundItems =>
         _runItems.Where(item => item.IsOnGround).ToArray();
@@ -234,7 +242,6 @@ public sealed class Run
         bool journalEnabled = false,
         bool lawDenialEnabled = false,
         int? lawDenialLastUsedRoomIndex = null,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -285,7 +292,6 @@ public sealed class Run
         JournalEnabled = journalEnabled;
         LawDenialEnabled = lawDenialEnabled;
         LawDenialLastUsedRoomIndex = lawDenialLastUsedRoomIndex;
-        ReputationGainBonusPercent = reputationGainBonusPercent;
         HimLitProtectionEnabled = himLitProtectionEnabled;
         HealingBonusPercent = healingBonusPercent;
         CaliceInfiniEnabled = caliceInfiniEnabled;
@@ -405,8 +411,27 @@ public sealed class Run
                 continue;
             }
 
-            character.UpdateCurrentResources(ally.CurrentVitality, ally.RuntimeState.CurrentMana);
+            var (vitality, mana) = UnscaleCombatTalentResources(ally, character.TalentKeys.Count);
+            character.UpdateCurrentResources(vitality, mana);
         }
+    }
+
+    public void SyncProtagonistCombatResources(Combatant protagonist)
+    {
+        var selection = PlayerSnapshot?.Characters.FirstOrDefault()?.TalentKeys.Count ?? 0;
+        var (vitality, mana) = UnscaleCombatTalentResources(protagonist, selection);
+        PlayerState.SyncFromCombat(vitality, protagonist.Guard, mana, 0);
+    }
+
+    private static (int Vitality, int Mana) UnscaleCombatTalentResources(Combatant actor, int points)
+    {
+        if (points == 0)
+            return (actor.CurrentVitality, actor.Mana);
+
+        var scale = 1m + points * CombatTalentProgression.StatPercentPerPoint / 100m;
+        return (
+            actor.CurrentVitality == 0 ? 0 : Math.Max(1, (int)Math.Round(actor.CurrentVitality / scale, MidpointRounding.AwayFromZero)),
+            (int)Math.Round(actor.Mana / scale, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>
@@ -481,113 +506,23 @@ public sealed class Run
         return relationship;
     }
 
-    /// <summary>
-    /// Bridges the room simulation actor to the run-scoped dialogue relationship. The physical
-    /// NPC remains owned by Room while dialogue memory remains owned by Run.
-    /// </summary>
-    public RoomNpc InteractWithRoomNpc(RoomNpcId roomNpcId)
-    {
-        EnsureActive();
-        if (HasActiveCombat)
-            throw new DomainException("A room NPC cannot be approached during tactical combat.");
-
-        var npc = CurrentRoom.InteractWithRoomNpc(roomNpcId);
-        BeginOrResumeNpcEncounter(npc.CatalogNpcKey);
-        return npc;
-    }
-
     public void EndNpcEncounter() => _activeNpcKey = null;
-
-    /// <summary>
-    /// Adjusts (creating if needed) the relationship score with an NPC OTHER than the
-    /// one currently active — e.g. Araran's legendary offering vouching for the player
-    /// with Tovma and Mané. Unlike <see cref="BeginOrResumeNpcEncounter"/>, this never
-    /// changes <c>ActiveNpcKey</c> and does not count as a meeting.
-    /// </summary>
-    public void AdjustNpcRelationshipScore(string npcKey, int delta)
-    {
-        if (!_npcRelationships.TryGetValue(npcKey, out var relationship))
-        {
-            relationship = NpcRelationship.Begin(npcKey, entryNodeKey: null);
-            _npcRelationships[npcKey] = relationship;
-        }
-
-        relationship.AdjustScore(ScaleReputationGain(delta, npcKey));
-    }
-
-    /// <summary>
-    /// Threshold (on the OTHER npc's relationship score) above/below which a narrative
-    /// pair-modifier in <see cref="ScaleReputationGain"/> kicks in — reuses the same
-    /// "rare" tier value as every NpcOffering's rare-gift gate, for a consistent read on
-    /// "this other relationship is clearly established" either way.
-    /// </summary>
-    private const int NarrativePairAffinityThreshold = 250;
-
-    /// <summary>
-    /// Applies <see cref="ReputationGainBonusPercent"/> plus a handful of authored,
-    /// NPC-pair-specific modifiers to a relationship-score delta — social dynamics
-    /// between NPCs that indirectly color how easily the player can win one of them over:
-    /// <list type="bullet">
-    /// <item>Homoncule → Forgeron: his proudest creation being liked makes HIM warm to the
-    /// player faster (+20%, one-directional).</item>
-    /// <item>Homoncule &lt;-&gt; Enfant: they despise each other, so being close to one makes
-    /// the other harder to win over (-30%, mutual).</item>
-    /// <item>Iris: "juge à travers les yeux d'Ethan" — if Ethan has come to dislike the
-    /// player, Iris struggles to like them too (-30%).</item>
-    /// <item>Araran / Tovma / Mané: a mirrored trio — falling out with any one of the
-    /// three makes the other two harder to win over (-30% each).</item>
-    /// </list>
-    /// Only the base bonus and NPC-pair modifiers above are scoped to POSITIVE gains —
-    /// negative deltas (e.g. transgressions) normally pass through unchanged, EXCEPT
-    /// under "Loi du Nom Retenu" (RunModifierType.ReputationChangeDoubled), which doubles
-    /// gains AND losses alike for the floor. NpcRelationship.AdjustScore already floors
-    /// Elise's score against any decrease, so doubling a penalty destined for her is a
-    /// no-op there, matching the law's own carve-out for her.
-    /// </summary>
-    public int ScaleReputationGain(int delta, string? targetNpcKey = null)
-    {
-        var doubled = GetActiveModifiers(RunModifierType.ReputationChangeDoubled).Count > 0;
-
-        if (delta <= 0)
-        {
-            return doubled ? delta * 2 : delta;
-        }
-
-        var percent = ReputationGainBonusPercent;
-        percent += NarrativePairModifierPercent(targetNpcKey);
-
-        var scaled = percent == 0 ? delta : (int)Math.Round(delta * (100 + percent) / 100.0);
-        return doubled ? scaled * 2 : scaled;
-    }
-
-    private int NarrativePairModifierPercent(string? targetNpcKey)
-    {
-        if (string.IsNullOrWhiteSpace(targetNpcKey))
-        {
-            return 0;
-        }
-
-        int OtherScore(string npcKey) => GetNpcRelationship(npcKey)?.RelationshipScore ?? 0;
-        bool Likes(string npcKey) => OtherScore(npcKey) >= NarrativePairAffinityThreshold;
-        bool Dislikes(string npcKey) => OtherScore(npcKey) < 0;
-
-        return targetNpcKey.ToLowerInvariant() switch
-        {
-            "npc.forgeron" => Likes("npc.homoncule") ? 20 : 0,
-            "npc.homoncule" => Likes("npc.enfant") ? -30 : 0,
-            "npc.enfant" => Likes("npc.homoncule") ? -30 : 0,
-            "npc.iris" => Dislikes("npc.ethan") ? -30 : 0,
-            "npc.araran" => Dislikes("npc.tovma") || Dislikes("npc.mane") ? -30 : 0,
-            "npc.tovma" => Dislikes("npc.araran") || Dislikes("npc.mane") ? -30 : 0,
-            "npc.mane" => Dislikes("npc.araran") || Dislikes("npc.tovma") ? -30 : 0,
-            _ => 0
-        };
-    }
 
     /// <summary>Rehydration hook for persistence (Wave 5).</summary>
     public void RehydrateNpcRelationship(NpcRelationship relationship)
     {
         _npcRelationships[relationship.NpcKey] = relationship;
+    }
+
+    public const string AnalyzedEnemyKnowledgePrefix = "bestiary.analyst.";
+    public bool KnowsAnalyzedEnemy(string definitionKey) =>
+        !string.IsNullOrWhiteSpace(definitionKey) && GetKnowledgeEntry(AnalyzedEnemyKnowledgePrefix + definitionKey)?.IsConfirmed == true;
+
+    public void LearnAnalyzedEnemy(string definitionKey)
+    {
+        if (string.IsNullOrWhiteSpace(definitionKey) || KnowsAnalyzedEnemy(definitionKey)) return;
+        GetOrCreateKnowledgeEntry(AnalyzedEnemyKnowledgePrefix + definitionKey, KnowledgeCategory.Fact)
+            .AddVersion(KnowledgeVersion.Create(definitionKey, MemoryProvenance.Confirmed));
     }
 
     /// <summary>Every fact/person/place/event this run has learned — see <see cref="KnowledgeEntry"/>.</summary>
@@ -669,9 +604,9 @@ public sealed class Run
     public PlayerRuntimeState PlayerState { get; private set; } = null!;
 
     /// <summary>
-    /// Grimoire mid-run resync ("Valider les choix"): replaces the protagonist's
-    /// effective combat skills so the next combat casts with the freshly-validated
-    /// selection instead of the loadout frozen at StartRun.
+    /// Replaces the protagonist's
+    /// effective combat skills so the next combat casts with the current
+    /// snapshot instead of the loadout frozen at StartRun.
     /// </summary>
     public void ReplacePlayerSkills(IReadOnlyCollection<PlayerRuntimeSkill> skills)
     {
@@ -679,7 +614,7 @@ public sealed class Run
     }
 
     /// <summary>
-    /// Grimoire mid-run resync ("Valider les choix") for a companion: replaces the
+    /// Replaces the
     /// matching <see cref="RunCharacterSnapshot"/>'s effective combat skills.
     /// </summary>
     public void ReplaceCharacterSkills(Guid characterId, IReadOnlyCollection<RunCharacterSkillSnapshot> skills)
@@ -688,74 +623,6 @@ public sealed class Run
             ?? throw new DomainException($"Character '{characterId}' was not found in this run's player snapshot.");
 
         character.ReplaceSkills(skills);
-    }
-
-    private static readonly HashSet<string> GrimoireTemporarySkillKeys =
-    [
-        "skill.temp.deluge-mineur",
-        "skill.temp.ecriture-appliquee",
-        "skill.temp.souffle-emprunte",
-        "canon.skill.priere-aspiration",
-        "skill.temp.construction-ephemere"
-    ];
-
-    /// <summary>
-    /// Consumes a grimoire outside combat and replaces the character's dedicated
-    /// third temporary slot. The two ordinary additional slots are untouched.
-    /// </summary>
-    public bool GrantGrimoireSkill(
-        RunItemId itemId,
-        Guid characterId,
-        PlayerRuntimeSkill runtimeSkill,
-        RunCharacterSkillSnapshot snapshotSkill)
-    {
-        if (HasActiveCombat)
-            throw new DomainException("A grimoire can only be read outside combat.");
-
-        var item = _runItems.FirstOrDefault(candidate => candidate.Id == itemId)
-            ?? throw new DomainException($"Item '{itemId.Value}' not found in run inventory.");
-        if (item.Type != RunItemType.Grimoire
-            || item.EffectType != RunItemEffectType.GrantTemporarySkill)
-        {
-            throw new DomainException($"Item '{item.DefinitionKey}' is not a usable grimoire.");
-        }
-
-        var character = PlayerSnapshot?.Characters.FirstOrDefault(c => c.CharacterId == characterId)
-            ?? throw new DomainException($"Character '{characterId}' was not found in this run.");
-
-        var characterSkills = character.Skills
-            .Where(skill =>
-                !string.Equals(skill.TemporarySlot, "Grimoire", StringComparison.OrdinalIgnoreCase)
-                && !GrimoireTemporarySkillKeys.Contains(skill.SkillDefinitionKey))
-            .Append(snapshotSkill)
-            .ToArray();
-        character.ReplaceSkills(characterSkills);
-
-        if (PlayerSnapshot!.Characters.First().CharacterId == characterId)
-        {
-            var playerSkills = PlayerState.Skills
-                .Where(skill => !GrimoireTemporarySkillKeys.Contains(skill.Key))
-                .Append(runtimeSkill)
-                .ToArray();
-            PlayerState.ReplaceSkills(playerSkills);
-        }
-
-        item.ConsumeOne();
-        return item.Quantity == 0;
-    }
-
-    public bool ConsumeGrimoire(RunItemId itemId)
-    {
-        if (HasActiveCombat)
-            throw new DomainException("A grimoire can only be read outside combat.");
-
-        var item = _runItems.FirstOrDefault(candidate => candidate.Id == itemId)
-            ?? throw new DomainException($"Item '{itemId.Value}' not found in run inventory.");
-        if (item.Type != RunItemType.Grimoire)
-            throw new DomainException($"Item '{item.DefinitionKey}' is not a grimoire.");
-
-        item.ConsumeOne();
-        return item.Quantity == 0;
     }
 
     public int MaxHp { get; private set; }
@@ -845,55 +712,63 @@ public sealed class Run
             character.ReplaceEquipmentLoadout(equipmentLoadout);
     }
 
+    public void ReplaceEquipmentCombatBonuses(
+        IReadOnlyDictionary<string, int> typedDamageReductions, int hitChanceBonusPercent,
+        int dotDurationReductionPercent, int dotDamageReductionPercent, int dotDamageBonusPercent,
+        int magicDamageBonusPercent, int magicDamageReductionPercent, int criticalChanceBonusPercent,
+        int healingBonusPercent)
+    {
+        TypedDamageReductions = typedDamageReductions;
+        HitChanceBonusPercent = hitChanceBonusPercent;
+        DotDurationReductionPercent = dotDurationReductionPercent;
+        DotDamageReductionPercent = dotDamageReductionPercent;
+        DotDamageBonusPercent = dotDamageBonusPercent;
+        MagicDamageBonusPercent = magicDamageBonusPercent;
+        MagicDamageReductionPercent = magicDamageReductionPercent;
+        CriticalChanceBonusPercent = criticalChanceBonusPercent;
+        HealingBonusPercent = healingBonusPercent;
+    }
+
     /// <summary>
     /// Equipment-driven typed damage reductions (EmotionalType name -> percent 0-100),
-    /// computed once at run start from equipped items (SFD equipment §8) and immutable
-    /// for the run's lifetime, same as Attack/Defense/Speed/Focus.
+    /// computed from the current equipment (SFD equipment §8).
     /// </summary>
-    public IReadOnlyDictionary<string, int> TypedDamageReductions { get; }
+    public IReadOnlyDictionary<string, int> TypedDamageReductions { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to the protagonist's hit chance
-    /// (e.g. Lunettes d'érudit: +10%). Computed once at run start, immutable for
-    /// the run's lifetime, same as TypedDamageReductions.
+    /// (e.g. Lunettes d'érudit: +10%). Computed from the current equipment.
     /// </summary>
-    public int HitChanceBonusPercent { get; }
+    public int HitChanceBonusPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage (0-100) by which incoming DamageOverTime effects
     /// have their duration/per-tick damage reduced (e.g. Main de Khasma).
     /// </summary>
-    public int DotDurationReductionPercent { get; }
-    public int DotDamageReductionPercent { get; }
+    public int DotDurationReductionPercent { get; private set; }
+    public int DotDamageReductionPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to the DAMAGE DEALT by the
     /// protagonist's DamageOverTime effects (e.g. l'Écrivain's Plume d'écrivain).
-    /// Computed once at run start, immutable for the run's lifetime.
+    /// Computed from the current equipment.
     /// </summary>
-    public int DotDamageBonusPercent { get; }
+    public int DotDamageBonusPercent { get; private set; }
 
     /// <summary>
     /// Equipment-driven percentage points added to / subtracted from Magic-category
     /// skill damage (e.g. Pomenian's monocle). Computed once at run start, immutable
     /// for the run's lifetime, same as HitChanceBonusPercent.
     /// </summary>
-    public int MagicDamageBonusPercent { get; }
-    public int MagicDamageReductionPercent { get; }
-    public int CriticalChanceBonusPercent { get; }
+    public int MagicDamageBonusPercent { get; private set; }
+    public int MagicDamageReductionPercent { get; private set; }
+    public int CriticalChanceBonusPercent { get; private set; }
 
     /// <summary>
     /// Computed once at run start from equipped items; can be raised mid-run by
     /// <see cref="ReplacePlayerStats"/> (equipment mid-run resync).
     /// </summary>
     public int GuardBonusPercent { get; private set; }
-
-    /// <summary>
-    /// Percentage bonus applied to positive NPC relationship-score gains (e.g. Mina's
-    /// "Peluche de Mina", owned — not equipped). Never applied to penalties (transgressions).
-    /// Computed once at run start, immutable for the run's lifetime.
-    /// </summary>
-    public int ReputationGainBonusPercent { get; }
 
     /// <summary>
     /// True when the player owns Mina's legendary "Protection de Him'Lit" — computed once at
@@ -906,9 +781,9 @@ public sealed class Run
     /// <summary>
     /// Equipment-driven percentage points added to ALL healing effects (skills, items,
     /// in and out of combat) — e.g. Majordome's legendary "La tasse du majordome": +15%.
-    /// Computed once at run start, immutable for the run's lifetime.
+    /// Computed from the current equipment.
     /// </summary>
-    public int HealingBonusPercent { get; }
+    public int HealingBonusPercent { get; private set; }
 
     public DateTimeOffset StartedAt { get; }
 
@@ -977,7 +852,6 @@ public sealed class Run
         int guardBonusPercent = 0,
         bool journalEnabled = false,
         bool lawDenialEnabled = false,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -987,7 +861,7 @@ public sealed class Run
         RunMode mode = RunMode.Normal)
     {
         ValidateStartIdentity(playerId, seed, generatorVersion, markovMatrixVersion);
-        ValidateInitialRoom(initialRoom, mode);
+        ValidateInitialRoom(initialRoom);
 
         if (currentHp <= 0)
         {
@@ -1046,7 +920,6 @@ public sealed class Run
             guardBonusPercent: guardBonusPercent,
             journalEnabled: journalEnabled,
             lawDenialEnabled: lawDenialEnabled,
-            reputationGainBonusPercent: reputationGainBonusPercent,
             himLitProtectionEnabled: himLitProtectionEnabled,
             healingBonusPercent: healingBonusPercent,
             caliceInfiniEnabled: caliceInfiniEnabled,
@@ -1095,7 +968,7 @@ public sealed class Run
         }
     }
 
-    private static void ValidateInitialRoom(Room initialRoom, RunMode mode)
+    private static void ValidateInitialRoom(Room initialRoom)
     {
         if (initialRoom.Depth != 0)
         {
@@ -1107,11 +980,7 @@ public sealed class Run
             throw new DomainException("Initial room node depth must be 0.");
         }
 
-        // An authored workshop room can be an exploration-only test. The exit is not
-        // counted as a content node and remains required for this narrow exception.
-        var explorationOnlyPlaytest = mode == RunMode.DeveloperMapPlaytest
-            && initialRoom.Nodes.Any(node => node.EventType == NodeEventType.Exit);
-        if (initialRoom.ContentNodeCount > 30 || (!explorationOnlyPlaytest && initialRoom.ContentNodeCount < 1))
+        if (initialRoom.ContentNodeCount is < 1 or > 30)
         {
             throw new DomainException("A new run must start with a room containing between 1 and 30 nodes.");
         }
@@ -1144,109 +1013,134 @@ public sealed class Run
         ];
     }
 
-    /// <summary>
-    /// "Provoquer le destin" — raises an available combat-flavored node's danger by one
-    /// tier before the player commits to it, in exchange for better rewards. Delegates
-    /// entirely to <see cref="MapNode.RaiseRisk"/> for its guards (combat-flavored,
-    /// still Available, not already Fatal).
-    /// </summary>
-    public void RaiseNodeRisk(Guid nodeId)
+    public void SelectNode(Guid nodeId)
     {
         EnsureActive();
+        if (IsAtRoomEntrance && HasPendingRewardOffer)
+            throw new DomainException("Ferme le Comptoir avant de choisir un chemin.");
 
-        CurrentRoom.GetNode(new NodeId(nodeId)).RaiseRisk();
+
+        var id = new NodeId(nodeId);
+        if (CurrentRoom.GetNode(id).EventType == NodeEventType.Exit)
+            throw new DomainException("Utilise la sortie pour passer dans la pièce suivante.");
+        CurrentRoom.SelectNode(id);
     }
 
-    /// <summary>
-    /// Room-wide difficulty selector: since combat nodes trigger on contact (no per-node
-    /// confirmation step in grid exploration), this lets the player pick a danger tier once
-    /// for the whole room instead of committing blind to whatever a node's generated tier
-    /// happened to be. Delegates entirely to <see cref="Room.SetDesiredRiskTierForPendingCombatNodes"/>.
-    /// </summary>
-    public void SetRoomDesiredRiskTier(RiskTier tier)
+    public const string HallExitGuardEnemyKey = "canon.enemy.himlit.weakened";
+
+    public bool HasHallExitGuard => Mode == RunMode.Normal && GeneratorVersion == Room.InfiniteWayLayout
+        && CurrentRoomIndex == 0 && CurrentRoom.IsEntranceHall;
+
+    public bool MustDefeatHallExitGuard => HasHallExitGuard && !CurrentRoom.HallExitGuardDefeated;
+
+    public bool HasAcknowledgedHallDuelOutro(NodeId exitNodeId, CombatId duelId)
+        => Mode == RunMode.Normal && GeneratorVersion == Room.InfiniteWayLayout
+            && CurrentRoomIndex > 0
+            && _rooms.Any(room => room.Id != CurrentRoomId && room.IsEntranceHall
+                && room.HasAcknowledgedHallDuelOutro(exitNodeId, duelId));
+
+    public void EnsureCanAcknowledgeHallDuelOutro(NodeId exitNodeId, CombatId duelId)
     {
         EnsureActive();
-
-        CurrentRoom.SetDesiredRiskTierForPendingCombatNodes(tier);
+        if (!HasHallExitGuard || HasPendingRewardOffer || ActiveCombatId != duelId
+            || _activeTacticalCombat is not { Status: CombatStatus.ScriptedDefeat } combat
+            || combat.Id != duelId || combat.RoomId != CurrentRoomId || combat.NodeId != exitNodeId
+            || CurrentRoom.CurrentSelectedNode is not { EventType: NodeEventType.Exit } exit || exit.Id != exitNodeId
+            || combat.Enemies.Count != 1 || !Combats.Tactical.TacticalCombat.IsHallHimlit(combat.Enemies.Single()))
+            throw new DomainException("Aucune conclusion de duel ne correspond à cette porte.");
     }
 
-    /// <summary>
-    /// Moves the party toward the given cell within the current grid room. Delegates entirely
-    /// to <see cref="Room.MoveParty"/>.
-    /// </summary>
-    public sealed record GroundPickupResult(
-        IReadOnlyCollection<RunItemId> CollectedItemIds,
-        IReadOnlyCollection<RunItemId> BlockedItemIds,
-        IReadOnlyList<(int X, int Y)> TraversedCells);
-
-    public GroundPickupResult MoveParty(int targetX, int targetY)
+    public void SelectHallExitGuard(NodeId exitNodeId)
     {
         EnsureActive();
-
-        var move = CurrentRoom.MoveParty(targetX, targetY);
-        var collected = new List<RunItemId>();
-        var blocked = new List<RunItemId>();
-
-        foreach (var cell in move.TraversedCells)
-        {
-            foreach (var item in _runItems
-                         .Where(candidate =>
-                             candidate.GroundRoomId == CurrentRoom.Id.Value
-                             && candidate.GroundX == cell.X
-                             && candidate.GroundY == cell.Y)
-                         .ToArray())
-            {
-                if (TryCollectGroundItem(item))
-                    collected.Add(item.Id);
-                else
-                    blocked.Add(item.Id);
-            }
-        }
-
-        return new GroundPickupResult(collected, blocked, move.TraversedCells);
-    }
-
-    /// <summary>Advances the current room's autonomous exploration actors by one atomic step.</summary>
-    public ActorAdvanceResult AdvanceRoomActors(ActorAdvanceMode mode)
-    {
-        EnsureActive();
-        if (HasActiveCombat)
-        {
-            throw new DomainException("Exploration actors cannot move during tactical combat.");
-        }
-
-        return CurrentRoom.AdvanceActors(mode);
-    }
-
-    /// <summary>
-    /// Searches the ground around the party for hidden nodes, at the cost of movement budget.
-    /// Delegates to the current room — see <see cref="Room.SearchAtPartyPosition"/>.
-    /// </summary>
-    public void SearchAtPartyPosition()
-    {
-        EnsureActive();
-
-        CurrentRoom.SearchAtPartyPosition();
-    }
-
-    /// <summary>
-    /// Enters the node the party currently stands on within the current grid room. Delegates
-    /// entirely to <see cref="Room.EnterNodeAtPartyPosition"/>.
-    /// </summary>
-    public void EnterGridNode(Guid nodeId)
-    {
-        EnsureActive();
-
-        CurrentRoom.EnterNodeAtPartyPosition(new NodeId(nodeId));
+        if (!MustDefeatHallExitGuard || HasActiveCombat || HasPendingRewardOffer
+            || CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
+            throw new DomainException("La confrontation à la porte n’est pas disponible.");
+        CurrentRoom.SelectNode(exitNodeId);
     }
 
     public void ResolveCurrentEvent()
     {
         EnsureActive();
 
-        // The room's boss no longer locks anything shut once defeated — Run stays Active
-        // whichever node was just resolved (see Room.ResolveSelectedNodeEvent, Run.ConfirmRoomExit).
+        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+            throw new DomainException("Him’Lit doit être vaincu pour ouvrir la porte.");
         CurrentRoom.ResolveSelectedNodeEvent();
+    }
+
+    public const int RestRecoveryPercent = 25;
+
+    public void ResolveCurrentRest()
+    {
+        if (CurrentRoom.CurrentSelectedNode?.EventType != NodeEventType.Rest || HasActiveCombat)
+            throw new DomainException("Aucun repos n’est disponible ici.");
+
+        // Resolve first: a retry cannot reapply care to a node already closed.
+        ResolveCurrentEvent();
+        RecoverFromRest();
+    }
+
+    public const int HallTreasurePalaceShards = 15;
+
+    public IEnumerable<NodeId> VisibleHallTreasureNodeIds()
+    {
+        if (Status != RunStatus.Active || Mode != RunMode.Normal || CurrentRoom.State != RoomState.Active)
+            yield break;
+
+        foreach (var site in CurrentRoom.HallTreasureSites())
+        {
+            var state = CurrentRoom.HallTreasureStateOf(site.Id);
+            if (state == HallTreasureState.Claimed) continue;
+            // Do not advertise a missed side stop or a fight the party has fled.
+            if (CurrentRoom.CurrentNodeId.HasValue && site.Row <= CurrentRoom.CurrentNodeDepth
+                && (CurrentRoom.CurrentNodeId != site.Id
+                    || site.State == NodeState.Resolved && state != HallTreasureState.Available))
+                continue;
+            yield return site.Id;
+        }
+    }
+
+    public bool CanClaimHallTreasure(NodeId nodeId) => CurrentRoom.CurrentNodeId == nodeId
+        && !HasActiveCombat && !HasPendingRewardOffer && VisibleHallTreasureNodeIds().Contains(nodeId)
+        && CurrentRoom.HallTreasureStateOf(nodeId) == HallTreasureState.Available;
+
+    public void ClaimHallTreasure(NodeId nodeId)
+    {
+        if (!CanClaimHallTreasure(nodeId))
+            throw new DomainException("Le trésor est accessible après la victoire, tant que tu es sur ce nœud.");
+        CurrentRoom.RecordHallTreasureClaim(nodeId);
+        AppendJournalEntry($"Trésor ramassé : +{HallTreasurePalaceShards} Éclats du Palais.");
+    }
+
+    public bool CanUseHallExitRest => Status == RunStatus.Active && Mode == RunMode.Normal
+        && CurrentRoom.IsEntranceHall && CurrentRoom.State == RoomState.Active
+        && !HasActiveCombat && !HasPendingRewardOffer && !CurrentRoom.HallExitRestUsed
+        && CurrentRoom.AvailableNodes.Any(node => node.EventType == NodeEventType.Exit)
+        // Older saved maps already offer their own rest on the last row.
+        && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Rest && node.Row == CurrentRoom.MaxNodeDepth - 1);
+
+    public void UseHallExitRest()
+    {
+        if (!CanUseHallExitRest)
+            throw new DomainException("Le feu de sortie n’est pas disponible.");
+        CurrentRoom.RecordHallExitRest();
+        RecoverFromRest();
+    }
+
+    private void RecoverFromRest()
+    {
+        if (!PlayerState.IsDefeated)
+        {
+            var vitality = PercentOf(PlayerState.MaxVitality, RestRecoveryPercent);
+            if (vitality > 0)
+                PlayerState.Heal(vitality);
+            var mana = PercentOf(PlayerState.MaxMana, RestRecoveryPercent);
+            PlayerState.GainMana(Math.Min(mana, PlayerState.MaxMana - PlayerState.Mana));
+            CurrentHp = PlayerState.CurrentVitality;
+        }
+
+        foreach (var member in (PlayerSnapshot?.Characters ?? []).Skip(1).Where(member => member.CurrentVitality > 0))
+            ApplyItemEffectToCompanion(member, RunItemEffectType.HealAndManaRestorePercent, RestRecoveryPercent);
     }
 
     public void ProgressCurrentRoom()
@@ -1258,17 +1152,19 @@ public sealed class Run
 
     /// <summary>
     /// Walks the party through a confirmed room exit (see NodeEventType.Exit) — "valider la
-    /// sortie". No longer requires the room's boss to be defeated: it just needs the party to
-    /// actually be standing on the exit node's cell, with nothing else pending. Increments
+    /// sortie". Requires a reachable exit, nothing else pending and, at the end of the
+    /// first Hall, victory against its guard. Increments
     /// <see cref="CurrentRoomIndex"/> and stays <see cref="RunStatus.Active"/>. Signals which floor-end payouts
     /// are due when this transition just crossed a floor boundary (see
     /// <see cref="ConsumeFloorEndModifiers"/>).
     /// </summary>
-    public FloorEndModifierConsumptionResult ConfirmRoomExit(NodeId exitNodeId, Room nextRoom)
+    public FloorEndModifierConsumptionResult ConfirmRoomExit(
+        NodeId exitNodeId, Room nextRoom, bool applyRoomTraversalDrain = false, CombatId? completedDuelId = null)
     {
         EnsureActive();
+        if (completedDuelId is { } duelId) EnsureCanAcknowledgeHallDuelOutro(exitNodeId, duelId);
 
-        if (HasActiveCombat)
+        if (HasActiveCombat && completedDuelId is null)
         {
             throw new DomainException("Cannot confirm this exit: run has an active combat.");
         }
@@ -1284,10 +1180,35 @@ public sealed class Run
             throw new DomainException("Next room depth must be current depth + 1.");
         }
 
+        if (MustDefeatHallExitGuard && completedDuelId is null)
+            throw new DomainException("La confrontation de Him’Lit doit d’abord se conclure.");
+
+        var exitNode = CurrentRoom.GetNode(exitNodeId);
+        if (exitNode.EventType != NodeEventType.Exit
+            || (completedDuelId is null && !CurrentRoom.AvailableNodes.Contains(exitNode)))
+            throw new DomainException("Cette sortie n’est pas reliée à ton chemin.");
+
         _roomSnapshot = CreateSnapshot();
 
-        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
-        CurrentRoom.ResolveSelectedNodeEvent();
+        // The guard fight already resolved and marked this exit. Reusing the same node is
+        // deliberate: the next click takes the door without creating a second combat.
+        if (completedDuelId is { } acknowledged)
+        {
+            CurrentRoom.ResolveSelectedNodeEvent();
+            CurrentRoom.RecordHallDuelOutro(acknowledged);
+            ActiveCombatId = null;
+            _activeTacticalCombat = null;
+            PlayerState.ClearGuard();
+        }
+        else if (exitNode.State != NodeState.Resolved)
+        {
+            CurrentRoom.SelectNode(exitNodeId);
+            CurrentRoom.ResolveSelectedNodeEvent();
+        }
+
+        // The story departure neither awards a victory nor charges an empty-room drain.
+        if (applyRoomTraversalDrain && completedDuelId is null)
+            OnRoomEnteredWithoutCombat();
 
         var previousFloorIndex = FloorIndex;
         _runItems.RemoveAll(item =>
@@ -1297,6 +1218,8 @@ public sealed class Run
         // done before the floor-end sweep below so a resumed UntilFloorEnds modifier can
         // still be correctly consumed if this same transition also crosses a floor boundary.
         ResumeSuspendedSevereLawModifiers();
+        ExpireRoomLawEffects(CurrentRoomId.Value);
+        ConsumeRoomWeather(CurrentRoomId.Value);
 
         // Run sans fin : aucune profondeur maximale. Reaching authored content never changes
         // the Run lifecycle; only an explicit terminal outcome resolves it.
@@ -1310,18 +1233,6 @@ public sealed class Run
         return FloorIndex != previousFloorIndex
             ? ConsumeFloorEndModifiers()
             : FloorEndModifierConsumptionResult.None;
-    }
-
-    public void CompleteMapPlaytest(NodeId exitNodeId, DateTimeOffset endedAt)
-    {
-        EnsureActive();
-        if (Mode != RunMode.DeveloperMapPlaytest || HasActiveCombat || HasPendingRewardOffer ||
-            CurrentRoom.GetNode(exitNodeId).EventType != NodeEventType.Exit)
-            throw new DomainException("Le test doit être en exploration pour emprunter cette sortie.");
-
-        CurrentRoom.EnterNodeAtPartyPosition(exitNodeId);
-        CurrentRoom.ResolveSelectedNodeEvent();
-        CompleteRun(endedAt);
     }
 
     public void CompleteRun(DateTimeOffset endedAt)
@@ -1451,8 +1362,14 @@ public sealed class Run
             throw new DomainException("Combat does not match the active run combat.");
         }
 
+        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode is { EventType: NodeEventType.Exit } exit
+            && (combat.RoomId != CurrentRoomId || combat.NodeId != exit.Id || combat.FleePermitted
+                || combat.Enemies.Count != 1 || combat.Enemies.Single().SourceKey != HallExitGuardEnemyKey))
+            throw new DomainException("Ce combat ne correspond pas au gardien de la porte.");
+
         ActiveCombatId = combat.Id;
         _activeTacticalCombat = combat;
+        combat.BindHallSconces(CurrentRoom);
     }
 
     /// <summary>
@@ -1467,6 +1384,8 @@ public sealed class Run
             throw new DomainException("Run has no active tactical combat.");
         }
 
+        if (_activeTacticalCombat.Status == CombatStatus.ScriptedDefeat)
+            throw new DomainException("Le duel de Him’Lit est terminé.");
         return _activeTacticalCombat;
     }
 
@@ -1482,8 +1401,12 @@ public sealed class Run
             throw new DomainException("Combat does not match the active run combat.");
         }
 
+        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+            throw new DomainException("La victoire tactique contre Him’Lit est requise.");
+
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
 
         ResolveCurrentEvent();
     }
@@ -1505,12 +1428,25 @@ public sealed class Run
             throw new DomainException("Active combat must be completed before resolving combat victory.");
         }
 
+        var guardVictory = MustDefeatHallExitGuard
+            && CurrentRoom.CurrentSelectedNode is { EventType: NodeEventType.Exit } exit
+            && _activeTacticalCombat!.RoomId == CurrentRoomId && _activeTacticalCombat.NodeId == exit.Id
+            && _activeTacticalCombat.Enemies.Count == 1
+            && _activeTacticalCombat.Enemies.Single() is { SourceKey: HallExitGuardEnemyKey, IsDefeated: true };
         OnCombatWon();
+        if (Mode == RunMode.Normal) CurrentRoom.UnlockHallTreasureAfterCombat();
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
 
-        ResolveCurrentEvent();
+        if (guardVictory)
+        {
+            CurrentRoom.ResolveSelectedNodeEvent();
+            CurrentRoom.RecordHallExitGuardVictory();
+        }
+        else
+            ResolveCurrentEvent();
     }
 
     /// <inheritdoc cref="CompleteActiveCombat"/>
@@ -1530,6 +1466,7 @@ public sealed class Run
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
         ResolveRun(RunOutcome.Defeat, endedAt);
     }
 
@@ -1539,11 +1476,15 @@ public sealed class Run
     /// </summary>
     public void EscapeActiveCombat()
     {
+        if (MustDefeatHallExitGuard && CurrentRoom.CurrentSelectedNode?.EventType == NodeEventType.Exit)
+            throw new DomainException("La porte reste fermée tant que Him’Lit n’est pas vaincu.");
+
         if (_activeTacticalCombat?.Status != CombatStatus.Escaped)
             throw new DomainException("Active tactical combat must be escaped before resolving a flee.");
 
         ActiveCombatId = null;
         _activeTacticalCombat = null;
+        PlayerState.ClearGuard();
         PendingRewardOfferId = null;
         ResolveCurrentEvent();
     }
@@ -1697,6 +1638,10 @@ public sealed class Run
     }
 
     public void ApplyReward(RewardChoice choice)
+        => ApplyReward(choice, catalogItem: null, respectBagCapacity: false);
+
+    /// <summary>Apply a selected reward. Returns the ID of an item placed on the ground when the bag cannot hold it.</summary>
+    public RunItemId? ApplyReward(RewardChoice choice, RunItem? catalogItem, bool respectBagCapacity)
     {
         ArgumentNullException.ThrowIfNull(choice);
 
@@ -1719,8 +1664,17 @@ public sealed class Run
                 break;
 
             case RewardType.TemporaryItem:
-                var itemKey = choice.PayloadKey;
-                AddRunItemFromPayload(itemKey);
+                var item = catalogItem ?? CreateRunItemFromPayload(choice.PayloadKey);
+                if (GetRewardItemOrigin(choice, respectBagCapacity) is { } origin)
+                    item.RecordOrigin(origin);
+                if (respectBagCapacity)
+                {
+                    item.PlaceOnGround(CurrentRoom.Id.Value);
+                    _runItems.Add(item);
+                    return TryCollectGroundItem(item) ? null : item.Id;
+                }
+
+                AddRunItem(item);
                 break;
 
             case RewardType.MemoryFragment:
@@ -1735,6 +1689,25 @@ public sealed class Run
             default:
                 throw new DomainException($"Reward type '{choice.RewardType}' is not supported.");
         }
+
+        return null;
+    }
+
+    public RunItemOrigin? GetRewardItemOrigin(RewardChoice choice, bool combatReward)
+    {
+        var roomName = CurrentRoom.CatalogBinding?.DisplayName;
+        if (combatReward)
+            return new RunItemOrigin(RunItemOriginKind.Combat, roomName, choice.SourceEnemyDisplayName);
+
+        if (CurrentRoom.CurrentNodeId is not { } nodeId)
+            return null;
+
+        return CurrentRoom.GetNode(nodeId).EventType switch
+        {
+            NodeEventType.Merchant => new RunItemOrigin(RunItemOriginKind.Merchant, roomName),
+            NodeEventType.Item => new RunItemOrigin(RunItemOriginKind.Exploration, roomName),
+            _ => null
+        };
     }
 
     public void ApplyRewardEffect(RewardChoice choice)
@@ -1742,25 +1715,20 @@ public sealed class Run
         ApplyReward(choice);
     }
 
-    // Unconditional, unlimited add — used by reward selection (ApplyReward/EnrichLastAddedItem,
-    // which assumes the just-added item is always _runItems.LastOrDefault()) and NPC-granted
-    // offerings. Both are curated, bounded flows (a chosen reward option, an authored offer),
-    // deliberately left outside the run-bag capacity check below — only exploration pickups
-    // (TryAddRunItem) enforce RunItemCapacity (SFD "Équipement et sac permanent" § 5).
-    public void AddRunItem(RunItem item)
+    // Direct grants (such as authored NPC offerings) bypass bag capacity. Combat loot uses
+    // the capacity-aware ground collection path so an uncollected reward stays in the room.
+    public void AddRunItem(RunItem item, RunItemOrigin? origin = null)
     {
         ArgumentNullException.ThrowIfNull(item);
 
+        if (origin is not null)
+            item.RecordOrigin(origin);
         item.CollectFromGround();
-        var existing = _runItems.FirstOrDefault(i =>
-            i.DefinitionKey == item.DefinitionKey &&
-            i.Type == item.Type &&
-            !i.IsOnGround &&
-            i.EffectiveMaxStack > 1);
+        var existing = FindInventoryStackFor(item);
 
         if (existing is not null)
         {
-            existing.AddQuantity(item.Quantity);
+            existing.MergeStack(item);
         }
         else
         {
@@ -1768,6 +1736,36 @@ public sealed class Run
         }
 
         ApplyItemGrantModifiers(item.EffectType, item.EffectAmount, item.DefinitionKey);
+    }
+
+    /// <summary>Spends a run material and refines the same owned equipment instance.</summary>
+    public void UpgradeOwnedEquipment(RunItem upgraded, string materialKey)
+    {
+        ArgumentNullException.ThrowIfNull(upgraded);
+        if (Status != RunStatus.Active || HasActiveCombat)
+            throw new DomainException("Equipment can only be upgraded between combats.");
+
+        var index = _runItems.FindIndex(item => item.Id == upgraded.Id && !item.IsOnGround);
+        if (index < 0)
+            throw new DomainException("The equipment is not owned by this run.");
+        var previous = _runItems[index];
+        if (previous.Type is not (RunItemType.Equipment or RunItemType.Weapon)
+            || previous.Type != upgraded.Type || (int)upgraded.Rarity != (int)previous.Rarity + 1
+            || previous.Quantity != 1 || upgraded.Quantity != 1 || previous.Origin != upgraded.Origin
+            || upgraded.IsOnGround)
+            throw new DomainException("The upgrade must preserve ownership and advance exactly one rarity.");
+
+        var expectedMaterial = upgraded.Rarity == RunItemRarity.Chromatic
+            ? RunItem.PalaceChromaticShardKey : RunItem.PalaceForgeShardKey;
+        if (!string.Equals(materialKey, expectedMaterial, StringComparison.Ordinal))
+            throw new DomainException("The selected material does not match the upgrade tier.");
+
+        var material = RunItems.FirstOrDefault(item => item.DefinitionKey == materialKey
+            && item.Type == RunItemType.Consumable && item.Quantity > 0)
+            ?? throw new DomainException("No upgrade material is available.");
+        _runItems[index] = upgraded;
+        material.ConsumeOne();
+        if (material.Quantity == 0) _runItems.Remove(material);
     }
 
     /// <summary>
@@ -1780,11 +1778,7 @@ public sealed class Run
         ArgumentNullException.ThrowIfNull(item);
 
         item.CollectFromGround();
-        var existing = _runItems.FirstOrDefault(i =>
-            i.DefinitionKey == item.DefinitionKey &&
-            i.Type == item.Type &&
-            !i.IsOnGround &&
-            i.EffectiveMaxStack > 1);
+        var existing = FindInventoryStackFor(item);
 
         if (existing is not null)
         {
@@ -1793,7 +1787,7 @@ public sealed class Run
                 return false;
             }
 
-            existing.AddQuantity(item.Quantity);
+            existing.MergeStack(item);
             return true;
         }
 
@@ -1806,20 +1800,24 @@ public sealed class Run
         return true;
     }
 
+    private RunItem? FindInventoryStackFor(RunItem incoming) =>
+        _runItems.FirstOrDefault(item =>
+            !item.IsOnGround && item.DefinitionKey == incoming.DefinitionKey
+            && item.Type == incoming.Type && item.EffectiveMaxStack > 1
+            // Chromatic shards may overflow into independently carried stacks.
+            // Legacy items retain their single-stack capacity semantics.
+            && (incoming.DefinitionKey != RunItem.PalaceChromaticShardKey || item.CanAddQuantity(incoming.Quantity)));
+
     private bool TryCollectGroundItem(RunItem groundItem)
     {
-        var stack = _runItems.FirstOrDefault(item =>
-            !item.IsOnGround
-            && item.DefinitionKey == groundItem.DefinitionKey
-            && item.Type == groundItem.Type
-            && item.EffectiveMaxStack > 1);
+        var stack = FindInventoryStackFor(groundItem);
 
         if (stack is not null)
         {
             if (!stack.CanAddQuantity(groundItem.Quantity))
                 return false;
 
-            stack.AddQuantity(groundItem.Quantity);
+            stack.MergeStack(groundItem);
             _runItems.Remove(groundItem);
             ApplyItemGrantModifiers(
                 groundItem.EffectType,
@@ -1839,52 +1837,23 @@ public sealed class Run
         return true;
     }
 
-    /// <summary>
-    /// Scatters combat loot (see GroundLootBuilder — a small, secondary pool, independent from
-    /// the curated reward-choice offer) onto the ground at/near the given cell, one item per
-    /// distinct nearby floor cell where possible so multiple pickups don't visually stack.
-    /// Collected automatically by walking over it, exactly like a player-dropped item (see
-    /// MoveParty) — never capacity-checked, matching every other ground item: only converting
-    /// ground to held inventory checks RunItemCapacity.
-    /// </summary>
-    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items, int centerX, int centerY)
+    /// <summary>Add encounter loot to the room and collect it while inventory capacity allows.</summary>
+    public void DropCombatLootOnGround(IReadOnlyCollection<RunItem> items, RunItemOrigin? origin = null)
     {
         EnsureActive();
 
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        var candidateCells = new (int X, int Y)[]
-            {
-                (centerX, centerY),
-                (centerX + 1, centerY),
-                (centerX - 1, centerY),
-                (centerX, centerY + 1),
-                (centerX, centerY - 1),
-            }
-            .Where(cell => CurrentRoom.Grid.IsWalkable(cell.X, cell.Y))
-            .ToArray();
-
-        // The combat's own cell is walkable by construction (nodes only ever stand on floor),
-        // so this is only reached if every neighbor happens to be blocked — stack on the
-        // center rather than drop nothing.
-        var fallbackCell = candidateCells.Length > 0 ? candidateCells[0] : (centerX, centerY);
-
-        var cellIndex = 0;
         foreach (var item in items)
         {
-            var (x, y) = cellIndex < candidateCells.Length ? candidateCells[cellIndex] : fallbackCell;
-            item.PlaceOnGround(CurrentRoom.Id.Value, x, y);
+            item.RecordOrigin(origin ?? new RunItemOrigin(RunItemOriginKind.GroundLoot, CurrentRoom.CatalogBinding?.DisplayName));
+            item.PlaceOnGround(CurrentRoom.Id.Value);
             _runItems.Add(item);
-            cellIndex++;
+            TryCollectGroundItem(item);
         }
     }
 
     /// <summary>
     /// Resolves the explicit inventory choice made after a ground pickup was blocked.
-    /// The selected held item is left on the exact loot cell and the ground item takes
+    /// The selected held item is left in the current room and the ground item takes
     /// its inventory slot, so the operation never deletes loot or exceeds capacity.
     /// </summary>
     public void SwapGroundItemIntoInventory(RunItemId groundItemId, RunItemId heldItemId)
@@ -1901,14 +1870,11 @@ public sealed class Run
 
         if (!groundItem.IsOnGround || groundItem.GroundRoomId != CurrentRoom.Id.Value)
             throw new DomainException("The selected ground item is not in the current room.");
-        if (heldItem.IsOnGround)
+        if (heldItem.IsOnGround || IsRunItemEquipped(heldItemId))
             throw new DomainException("The selected replacement is not held in the inventory.");
 
-        var groundX = groundItem.GroundX!.Value;
-        var groundY = groundItem.GroundY!.Value;
-
         ConsumeItemGrantModifiers(heldItem.DefinitionKey);
-        heldItem.PlaceOnGround(CurrentRoom.Id.Value, groundX, groundY);
+        heldItem.PlaceOnGround(CurrentRoom.Id.Value);
         groundItem.CollectFromGround();
         ApplyItemGrantModifiers(
             groundItem.EffectType,
@@ -2006,9 +1972,7 @@ public sealed class Run
             tacticalRange: tacticalRange,
             tacticalAreaShape: tacticalAreaShape,
             requiresLineOfSight: requiresLineOfSight,
-            groundRoomId: lastItem.GroundRoomId,
-            groundX: lastItem.GroundX,
-            groundY: lastItem.GroundY);
+            groundRoomId: lastItem.GroundRoomId, origin: lastItem.Origin);
 
         var index = _runItems.FindIndex(i => i.Id == lastItem.Id);
         if (index >= 0)
@@ -2067,14 +2031,44 @@ public sealed class Run
         _runModifiers.Add(modifier);
     }
 
-    public void ForceWeather(int climateValue, int roomCount, string sourceKey)
+    private const string ThresholdLanternSource = "threshold-lantern";
+
+    private static bool IsThresholdLanternCharge(RunModifier modifier) =>
+        modifier.Type == RunModifierType.ThresholdLanternCharge && modifier.SourceType == ThresholdLanternSource;
+
+    public void AssignAmbientWeatherForCurrentRoom()
     {
+        if (Mode != RunMode.Normal || _runModifiers.Any(modifier =>
+            RoomWeather.IsInRoom(modifier, CurrentRoomId.Value) && modifier.SourceType == RoomWeather.AmbientSource))
+            return;
+
+        var climate = RoomWeather.Draw(Seed, Id.Value, CurrentRoomId.Value);
+        AddRunModifier(RunModifier.Create(RunModifierType.RoomClimate, (int)climate,
+            RunModifierDuration.UntilRoomEnds, RoomWeather.AmbientSource, "weather.campaign",
+            stackPolicy: "Replace", expiresAtRoomId: CurrentRoomId.Value));
+    }
+
+    public void DebugSetCurrentRoomWeather(RoomClimate? climate)
+    {
+        EnsureWeatherCanChange();
+        SetCurrentRoomWeather(climate.HasValue ? (int)climate.Value : 0,
+            RoomWeather.DevToolsSource, $"devtools.room-climate.{CurrentRoomId.Value}");
+    }
+
+    private void EnsureWeatherCanChange()
+    {
+        EnsureActive();
         if (HasActiveCombat)
             throw new DomainException("Weather cannot be changed during combat.");
+    }
+
+    public void ForceWeather(int climateValue, int roomCount, string sourceKey)
+    {
+        EnsureWeatherCanChange();
         if (climateValue is < 5 or > 9)
             throw new DomainException("Unsupported canonical weather.");
-        if (roomCount <= 0)
-            throw new DomainException("Forced weather duration must be positive.");
+        if (roomCount is < 1 or > 99)
+            throw new DomainException("Forced weather duration must be between 1 and 99 rooms.");
 
         ConsumeActiveModifiers(RunModifierType.ForcedWeatherPlan);
         AddRunModifier(RunModifier.Create(
@@ -2089,12 +2083,8 @@ public sealed class Run
 
     public void RerollCurrentWeather(string sourceKey)
     {
-        var current = _runModifiers
-            .Where(m => m.Type == RunModifierType.RoomClimate
-                && !m.IsConsumed
-                && m.ExpiresAtRoomId == CurrentRoom.Id.Value)
-            .OrderByDescending(m => m.CreatedAtUtc)
-            .FirstOrDefault();
+        EnsureWeatherCanChange();
+        var current = RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers);
         var next = current?.Value switch
         {
             5 => 6,
@@ -2104,7 +2094,7 @@ public sealed class Run
             _ => 5
         };
 
-        ReplaceCurrentRoomWeather(next, sourceKey);
+        SetCurrentRoomWeather(next, RoomWeather.ItemSource, sourceKey);
     }
 
     private void ApplyForcedWeatherPlanToCurrentRoom()
@@ -2119,7 +2109,7 @@ public sealed class Run
         var encoded = (int)Math.Round(plan.Value);
         var climate = encoded / 100;
         var remaining = encoded % 100;
-        ReplaceCurrentRoomWeather(climate, plan.SourceKey);
+        SetCurrentRoomWeather(climate, RoomWeather.ItemSource, plan.SourceKey);
         plan.Consume(DateTime.UtcNow);
 
         if (remaining > 1)
@@ -2134,24 +2124,28 @@ public sealed class Run
         }
     }
 
-    private void ReplaceCurrentRoomWeather(int climateValue, string sourceKey)
+    private void SetCurrentRoomWeather(int climateValue, string sourceType, string sourceKey)
     {
-        foreach (var modifier in _runModifiers.Where(m =>
-            m.Type == RunModifierType.RoomClimate
-            && !m.IsConsumed
-            && m.ExpiresAtRoomId == CurrentRoom.Id.Value))
-        {
-            modifier.Consume(DateTime.UtcNow);
-        }
-
+        ConsumeRoomWeather(CurrentRoomId.Value, sourceType);
         AddRunModifier(RunModifier.Create(
             RunModifierType.RoomClimate,
             climateValue,
             RunModifierDuration.UntilRoomEnds,
-            "Item",
+            sourceType,
             sourceKey,
             stackPolicy: "Replace",
-            expiresAtRoomId: CurrentRoom.Id.Value));
+            expiresAtRoomId: CurrentRoomId.Value));
+    }
+
+    private void ConsumeRoomWeather(Guid roomId, string? sourceType = null)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var modifier in _runModifiers.Where(modifier =>
+            RoomWeather.IsInRoom(modifier, roomId) && !modifier.IsConsumed
+            && (sourceType is null || modifier.SourceType == sourceType)))
+        {
+            modifier.Consume(now);
+        }
     }
 
     private void ConsumeActiveModifiers(RunModifierType type)
@@ -2184,21 +2178,13 @@ public sealed class Run
         }
     }
 
-    /// <summary>"Loi du Prêteur" floor-end clawback: the fraction of the player's total
-    /// currency the Palais reclaims (SFD: "25% du total détenu — intérêts compris").</summary>
-    public const double PreteurClawbackFraction = 0.25;
-
     /// <summary>
     /// Consumes all unconsumed modifiers whose duration is <see cref="RunModifierDuration.UntilFloorEnds"/>.
     /// Called automatically from <see cref="MoveToNextRoom"/> whenever <see cref="FloorIndex"/> changes.
-    /// Signals which payouts are due — the caller (an Application-layer handler) must
-    /// then perform them via the player-profile gateway, since that I/O is a
-    /// gateway/Application concern the Domain layer cannot reach.
     /// </summary>
     public FloorEndModifierConsumptionResult ConsumeFloorEndModifiers()
     {
         var now = DateTime.UtcNow;
-        var preteurClawbackDue = false;
 
         foreach (var modifier in _runModifiers
             .Where(m => m.Duration == RunModifierDuration.UntilFloorEnds && !m.IsConsumed))
@@ -2207,21 +2193,14 @@ public sealed class Run
             {
                 ForgottenSkillKey = null;
             }
-            else if (modifier.Type == RunModifierType.CurrencyGainBonusPercent)
-            {
-                // "Loi du Prêteur" (law.preteur): the currency-gain-bonus modifier
-                // doubles as this law's "active" marker — its floor-end consumption
-                // signals that the 25% clawback is due.
-                preteurClawbackDue = true;
-            }
 
             modifier.Consume(now);
         }
 
-        return new FloorEndModifierConsumptionResult(preteurClawbackDue);
+        return FloorEndModifierConsumptionResult.None;
     }
 
-    private void AddRunItemFromPayload(string payloadKey)
+    private static RunItem CreateRunItemFromPayload(string payloadKey)
     {
         // Payload format: "item:<definitionKey>:<displayName>:<description>:<type>:<rarity>:<effectType>:<effectAmount>"
         var parts = payloadKey.Split(':', StringSplitOptions.TrimEntries);
@@ -2239,7 +2218,7 @@ public sealed class Run
         var effectType = Enum.Parse<RunItemEffectType>(parts[6], ignoreCase: true);
         var effectAmount = int.Parse(parts[7]);
 
-        var item = RunItem.Create(
+        return RunItem.Create(
             definitionKey,
             displayName,
             description,
@@ -2248,18 +2227,12 @@ public sealed class Run
             1,
             effectType,
             effectAmount);
-
-        // Straight into the inventory, not onto the ground: this item is the reward the
-        // player already chose from a curated offer, not something to walk over and collect.
-        // AddRunItem also applies the grant modifiers (Guard bonus, attack-type override, …)
-        // immediately, matching every other reward-selection path.
-        AddRunItem(item);
     }
 
     /// <summary>
     /// Translates certain RunItemEffectTypes into a permanent (until-run-ends)
     /// RunModifier at the moment the item is granted — whether selected as a reward
-    /// (<see cref="AddRunItemFromPayload"/>) or given by an NPC (<see cref="AddRunItem"/>).
+    /// (<see cref="ApplyReward(RewardChoice)"/>) or given by an NPC (<see cref="AddRunItem"/>).
     /// </summary>
     private void ApplyItemGrantModifiers(RunItemEffectType effectType, int effectAmount, string definitionKey)
     {
@@ -2344,6 +2317,25 @@ public sealed class Run
         }
 
         return amount;
+    }
+
+    /// <summary>Records the entry state after the campaign has promulgated the room’s law.</summary>
+    public void CaptureRoomEntryState()
+    {
+        EnsureActive();
+        _roomSnapshot = CreateSnapshot();
+    }
+
+    private void ExpireRoomLawEffects(Guid roomId)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var modifier in _runModifiers.Where(modifier =>
+            modifier.SourceType == "PalaceLaw" && modifier.ExpiresAtRoomId == roomId && !modifier.IsConsumed))
+        {
+            modifier.Consume(now);
+        }
+
+        _activePalaceLaws.RemoveAll(law => law.ExpiresAtRoomId == roomId);
     }
 
     private RunSnapshot CreateSnapshot() => new(
@@ -2442,10 +2434,29 @@ public sealed class Run
         ResumeSuspendedSevereLawModifiers();
 
         var snapshotItemIds = snapshot.RunItemIds.ToHashSet();
-        _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value));
+        var hasHallWardrobe = Mode == RunMode.Normal
+            && PlayerSnapshot?.Characters.Count == MaxPartySize
+            && PlayerSnapshot.Characters.All(character => character.EquipmentBaseline is not null);
+        _runItems.RemoveAll(item => !snapshotItemIds.Contains(item.Id.Value)
+            && !(hasHallWardrobe && !item.IsOnGround
+                && (item.IsPalaceWardrobeEquipment
+                || item.DefinitionKey is RunItem.PalaceForgeShardKey or RunItem.PalaceChromaticShardKey)));
 
         var snapshotModifierIds = snapshot.RunModifierIds.ToHashSet();
-        _runModifiers.RemoveAll(mod => !snapshotModifierIds.Contains(mod.Id.Value));
+        // The Lantern belongs to the whole traversal, not the room economy.
+        // Rewinding the path must neither destroy an unused charge nor refund a spent one.
+        _runModifiers.RemoveAll(mod => !snapshotModifierIds.Contains(mod.Id.Value)
+            && !IsThresholdLanternCharge(mod)
+            && !(mod.Type == RunModifierType.ThresholdLanternReveal && mod.SourceType == ThresholdLanternSource));
+
+        var entryWeatherOverrides = _runModifiers
+            .Where(modifier => RoomWeather.IsInRoom(modifier, CurrentRoomId.Value)
+                && modifier.SourceType is RoomWeather.ItemSource or RoomWeather.DevToolsSource)
+            .GroupBy(modifier => modifier.SourceType)
+            .Select(group => group.OrderByDescending(modifier => modifier.CreatedAtUtc)
+                .ThenByDescending(modifier => modifier.Id.Value).First());
+        foreach (var modifier in entryWeatherOverrides)
+            modifier.Unconsume();
 
         CurrentRoom.ResetProgress();
 
@@ -2461,12 +2472,16 @@ public sealed class Run
         if (Status == RunStatus.Resolved)
             throw new DomainException("Cannot activate a palace law on a closed run.");
 
+        if (RetiredPalaceLaws.Contains(law.Key))
+            return;
+
         // Idempotent — same law key cannot be active twice.
         if (_activePalaceLaws.Any(activeLaw => activeLaw.Key == law.Key))
             return;
 
         if (law.Effects.Any(effect => effect.ModifierType == RunModifierType.RoomClimate))
         {
+            EnsureWeatherCanChange();
             ReplaceActiveRoomClimateLaws();
         }
 
@@ -2475,7 +2490,7 @@ public sealed class Run
             PickForgottenSkill();
         }
 
-        _activePalaceLaws.Add(ActivePalaceLaw.From(law));
+        _activePalaceLaws.Add(ActivePalaceLaw.From(law, CurrentRoomId.Value));
 
         // Apply each mechanical effect of the law as a RunModifier.
         foreach (var effect in law.Effects)
@@ -2597,6 +2612,7 @@ public sealed class Run
     {
         var eligible = (PlayerSnapshot?.Characters ?? [])
             .SelectMany(character => character.Skills)
+            .Where(skill => skill.IsAvailableInCombat)
             .Select(skill => skill.SkillDefinitionKey)
             .Where(key => !string.Equals(key, BasicAttackSkillKey, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.Ordinal)
@@ -2613,53 +2629,6 @@ public sealed class Run
 
         ForgottenSkillKey = eligible[index];
     }
-
-    /// <summary>"Loi de l'Impôt du Seuil" insolvency penalty: -2% team max HP for the
-    /// rest of the floor, per unpaid room toll (cumulable — see
-    /// RunModifierType.MaxHpReductionPercent).</summary>
-    public const int RoomTollInsolvencyMaxHpReductionPercent = 2;
-
-    /// <summary>
-    /// "Loi de l'Impôt du Seuil" (law.impot-seuil): applied by the Application-layer
-    /// handler when a room-toll payment fails (see MoveToNextRoomCommandHandler /
-    /// IPlayerProfileGateway.TrySpendCurrencyAsync). Stacks across unpaid rooms within
-    /// the same floor; cleared like any other UntilFloorEnds modifier at floor end.
-    /// </summary>
-    public void ApplyRoomTollInsolvencyDebuff()
-    {
-        AddRunModifier(RunModifier.Create(
-            RunModifierType.MaxHpReductionPercent,
-            RoomTollInsolvencyMaxHpReductionPercent,
-            RunModifierDuration.UntilFloorEnds,
-            sourceType: "PalaceLaw",
-            sourceKey: "law.impot-seuil"));
-    }
-
-    /// <summary>
-    /// "Loi de la Chandelle" (law.chandelle): consumes one free item-node reroll charge,
-    /// if any is available. Unlike most UntilFloorEnds modifiers (swept in bulk at floor
-    /// end), a charge is consumed one at a time, on demand, by
-    /// RerollItemRewardOfferCommandHandler. Returns false when no charge remains.
-    /// </summary>
-    public bool TryConsumeItemNodeRerollCharge()
-    {
-        var charge = _runModifiers.FirstOrDefault(m =>
-            m.Type == RunModifierType.ItemNodeRerollCharge && !m.IsConsumed);
-
-        if (charge is null)
-        {
-            return false;
-        }
-
-        charge.Consume(DateTime.UtcNow);
-        return true;
-    }
-
-    /// <summary>Number of "Loi de la Chandelle" reroll charges already consumed this
-    /// floor — used as the deterministic nonce so consecutive rerolls of the same item
-    /// node draw different results (see RewardOfferFactory.CreateItemRewardChoices).</summary>
-    public int ConsumedItemNodeRerollCount =>
-        _runModifiers.Count(m => m.Type == RunModifierType.ItemNodeRerollCharge && m.IsConsumed);
 
     /// <summary>
     /// Single entry point for ambient law promulgation (irréfusabilité — Compendium des Lois
@@ -2680,6 +2649,9 @@ public sealed class Run
 
         if (Status == RunStatus.Resolved)
             throw new DomainException("Cannot promulgate a palace law on a closed run.");
+
+        if (RetiredPalaceLaws.Contains(law.Key))
+            return false;
 
         if (_activePalaceLaws.Any(activeLaw => activeLaw.Key == law.Key))
             return true;
@@ -2759,6 +2731,10 @@ public sealed class Run
             throw new DomainException($"No active palace law with key '{lawKey}'.");
         }
 
+        if (RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers) is { SourceType: "PalaceLaw" } weather
+            && weather.SourceKey == lawKey)
+            EnsureWeatherCanChange();
+
         var now = DateTime.UtcNow;
 
         foreach (var modifier in _runModifiers.Where(modifier =>
@@ -2825,6 +2801,9 @@ public sealed class Run
 
     public void DebugClearActivePalaceLaws()
     {
+        if (RoomWeather.ModifierFor(CurrentRoomId.Value, _runModifiers) is { SourceType: "PalaceLaw" })
+            EnsureWeatherCanChange();
+
         var now = DateTime.UtcNow;
 
         foreach (var modifier in _runModifiers.Where(modifier =>
@@ -2851,22 +2830,68 @@ public sealed class Run
         _activeCurse = null;
     }
 
-    /// <summary>
-    /// Uses a consumable item from the run inventory.
-    /// Applies its effect to <see cref="PlayerState"/> and, if a combat is active,
-    /// to the player combatant inside that combat.
-    /// </summary>
-    /// <returns>
-    /// A tuple describing what was applied: the effect type, the amount, and whether
-    /// the item was fully consumed (quantity reached zero).
-    /// </returns>
+    private bool IsAtRoomEntrance => Status == RunStatus.Active && Mode == RunMode.Normal
+        && !HasActiveCombat && CurrentRoom.State == RoomState.Active
+        && CurrentRoom.CatalogBinding is not null && CurrentRoom.CurrentNodeId is null;
+
+    public bool CanOpenEntranceMerchant => IsAtRoomEntrance && !HasPendingRewardOffer
+        && !CurrentRoom.EntranceMerchantTraded
+        && !CurrentRoom.Nodes.Any(node => node.EventType == NodeEventType.Merchant);
+
+    public void OpenEntranceMerchant(RewardOfferId offerId)
+    {
+        if (!CanOpenEntranceMerchant)
+            throw new DomainException("Le Comptoir n’est accessible qu’à l’entrée de la pièce.");
+        SetPendingRewardOffer(offerId);
+    }
+
+    public void RecordEntranceMerchantTrade()
+    {
+        if (!IsAtRoomEntrance || !HasPendingRewardOffer || CurrentRoom.EntranceMerchantTraded)
+            throw new DomainException("Le Comptoir n’est plus disponible.");
+        CurrentRoom.RecordEntranceMerchantTrade();
+    }
+
+    public bool CanReceiveMerchantItem(RunItem item) =>
+        FindInventoryStackFor(item) is { } stack
+            ? stack.CanAddQuantity(item.Quantity)
+            : RunItems.Count < RunItemCapacity;
+
+    public void AddPurchasedMerchantItem(RunItem item)
+    {
+        item.RecordOrigin(new RunItemOrigin(RunItemOriginKind.Merchant, CurrentRoom.CatalogBinding?.DisplayName));
+        if (!TryAddRunItem(item))
+            throw new DomainException("La besace n’a plus de place pour cet article.");
+    }
+
+    public int SellMerchantItem(RunItemId id, int expectedPrice)
+    {
+        if (Status != RunStatus.Active || Mode != RunMode.Normal || HasActiveCombat || !HasPendingRewardOffer
+            || (!IsAtRoomEntrance && (CurrentRoom.CurrentNodeId is not { } nodeId
+                || CurrentRoom.GetNode(nodeId).EventType != NodeEventType.Merchant)))
+            throw new DomainException("La revente nécessite un marchand dans une traversée normale.");
+
+        var item = RunItems.SingleOrDefault(item => item.Id == id);
+        if (item is null || MerchantTrade.SalePrice(item) is not > 0)
+            throw new DomainException("Cet objet ne peut plus être vendu.");
+
+        var price = MerchantTrade.SalePrice(item);
+        if (price != expectedPrice)
+            throw new DomainException("Le prix de cet objet a changé.");
+        item.ConsumeOne();
+        if (item.Quantity == 0) _runItems.Remove(item);
+        return price;
+    }
+
     /// <summary>"Loi des Poches Cousues" (law.poches-cousues) out-of-combat consumable bonus, in percent.</summary>
     private const int ConsumablesRestrictedBonusPercent = 25;
 
-    public (RunItemEffectType effectType, int amount, bool itemDepleted) UseItem(RunItemId itemId)
+    /// <summary>Uses the shared bag outside combat. Without a target, the protagonist remains the default.</summary>
+    public (RunItemEffectType effectType, int amount, bool itemDepleted) UseItem(
+        RunItemId itemId, Guid? targetCharacterId = null)
     {
-        if (Status == RunStatus.Resolved)
-            throw new DomainException("Cannot use items on a closed run.");
+        if (Status != RunStatus.Active)
+            throw new DomainException("Cette traversée n’est pas active.");
         if (HasActiveCombat)
             throw new DomainException(
                 "During tactical combat, items must be used through the tactical targeting action.");
@@ -2877,25 +2902,77 @@ public sealed class Run
         if (item.EffectType == RunItemEffectType.GrantTeamSkillPoints)
         {
             throw new DomainException(
-                "Legacy permanent stat-point effects are disabled pending their canonical progression mapping.");
+                "Permanent stat-point rewards are retired.");
         }
 
-        var consumablesRestricted = _runModifiers
-            .Any(m => m.Type == RunModifierType.ConsumablesRestrictedInCombat && !m.IsConsumed);
+        if (!item.IsUsableOutsideCombat)
+            throw new DomainException("Cet objet ne s’utilise pas comme un consommable hors combat.");
+
+        if (item.EffectType == RunItemEffectType.RevivePercent)
+            throw new DomainException(
+                $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
+
+        var effectAmount = GetActiveModifiers(RunModifierType.ConsumablesRestrictedInCombat).Count > 0
+            ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
+            : item.EffectAmount;
+
+        if (item.IsButlerTea)
+        {
+            if (HasPendingRewardOffer) throw new DomainException("Choisis d’abord ta récompense de combat.");
+            if (item.IsOnGround) throw new DomainException("Ramasse cet objet avant de l’utiliser.");
+            item.ConsumeOne();
+            if (PlayerState.CurrentVitality > 0)
+                ApplyItemEffectToPlayerState(item, effectAmount);
+            foreach (var member in (PlayerSnapshot?.Characters ?? []).Skip(1).Where(member => member.CurrentVitality > 0))
+                ApplyItemEffectToCompanion(member, item.EffectType, effectAmount);
+            return (item.EffectType, effectAmount, item.Quantity == 0);
+        }
+
+        RunCharacterSnapshot? companion = null;
+        if (targetCharacterId is { } characterId)
+        {
+            var party = PlayerSnapshot?.Characters.ToArray() ?? [];
+            var index = Array.FindIndex(party, member => member.CharacterId == characterId);
+            if (index < 0)
+                throw new DomainException("Ce personnage ne fait pas partie de cette traversée.");
+            if (index > 0)
+            {
+                companion = party[index];
+                if (!item.CanTargetCompanionOutsideCombat)
+                    throw new DomainException("Cet objet ne peut pas cibler un compagnon hors combat.");
+                if (companion.CurrentVitality == 0)
+                    throw new DomainException("Ce compagnon est K.O. Cet objet ne peut pas le ranimer.");
+            }
+        }
 
         // ConsumeOne validates a consumable-like type and a positive quantity.
         item.ConsumeOne();
 
-        // Bonus only applies out of combat (the "in combat" branch above already threw
-        // Reaching this branch means the item is used outside combat.
-        var effectAmount = consumablesRestricted
-            ? (int)Math.Round(item.EffectAmount * (1.0 + ConsumablesRestrictedBonusPercent / 100.0), MidpointRounding.AwayFromZero)
-            : item.EffectAmount;
-
-        ApplyItemEffectToPlayerState(item, effectAmount);
+        if (companion is not null)
+            ApplyItemEffectToCompanion(companion, item.EffectType, effectAmount);
+        else
+            ApplyItemEffectToPlayerState(item, effectAmount);
 
         var depleted = item.Quantity == 0;
         return (item.EffectType, effectAmount, depleted);
+    }
+
+    private static void ApplyItemEffectToCompanion(
+        RunCharacterSnapshot companion, RunItemEffectType effect, int amount)
+    {
+        // Persistent companion resources are vitality and mana. Charge/guard and
+        // condition/cleanse effects remain combat-side, not invented on the snapshot.
+        var (heal, mana) = effect switch
+        {
+            RunItemEffectType.Heal => (amount, 0),
+            RunItemEffectType.ManaRestore => (0, amount),
+            RunItemEffectType.HealAndManaRestorePercent => (PercentOf(companion.StatBlock.MaxVitality, amount),
+                PercentOf(companion.StatBlock.Mana, amount)),
+            _ => (PercentOf(companion.StatBlock.MaxVitality, amount), 0)
+        };
+        companion.UpdateCurrentResources(
+            (int)Math.Min(companion.StatBlock.MaxVitality, (long)companion.CurrentVitality + heal),
+            (int)Math.Min(companion.StatBlock.Mana, (long)companion.CurrentMana + mana));
     }
 
     private void ApplyItemEffectToPlayerState(RunItem item, int effectAmount)
@@ -2950,12 +3027,6 @@ public sealed class Run
                     CurrentHp = PlayerState.CurrentVitality;
                 }
                 break;
-
-            case RunItemEffectType.RevivePercent:
-                // Requires a defeated ally to target — meaningless outside a tactical
-                // combat's targeting action (see UseTacticalItemCommandHandler).
-                throw new DomainException(
-                    $"Item effect '{item.EffectType}' can only be used in combat, targeting a defeated ally.");
 
             case RunItemEffectType.ForceWeatherOrage:
                 ForceWeather(6, Math.Max(1, effectAmount), item.DefinitionKey);
@@ -3060,7 +3131,6 @@ public sealed class Run
         IEnumerable<RunJournalEntry>? journalEntries = null,
         bool lawDenialEnabled = false,
         int? lawDenialLastUsedRoomIndex = null,
-        int reputationGainBonusPercent = 0,
         bool himLitProtectionEnabled = false,
         int healingBonusPercent = 0,
         bool caliceInfiniEnabled = false,
@@ -3079,7 +3149,7 @@ public sealed class Run
     {
         var firstRoom = rooms.First();
 
-        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, reputationGainBonusPercent, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
+        var run = new Run(id, playerId, seed, generatorVersion, markovMatrixVersion, status, firstRoom, startedAt, maxHp, currentHp, attack, defense, speed, focus, currentRoomIndex, activeCombatId, pendingRewardOfferId, runItemCapacity, typedDamageReductions, hitChanceBonusPercent, dotDurationReductionPercent, dotDamageReductionPercent, dotDamageBonusPercent, magicDamageBonusPercent, magicDamageReductionPercent, criticalChanceBonusPercent, guardBonusPercent, journalEnabled, lawDenialEnabled, lawDenialLastUsedRoomIndex, himLitProtectionEnabled, healingBonusPercent, caliceInfiniEnabled, caliceInfiniLastUsedRoomIndex, magicAttack, magicDefense, lastPromulgationFloorIndex, forgottenSkillKey, emotionalAffinityMatrix, outcome, revision, technicalRecoveryState, mode);
         foreach (var room in rooms.Skip(1))
         {
             run._rooms.Add(room);
@@ -3091,7 +3161,7 @@ public sealed class Run
         run._preSuspendStatus = preSuspendStatus;
         run._memoryFragments.AddRange(memoryFragments);
         run._journalEntries.AddRange(journalEntries ?? []);
-        run._activePalaceLaws.AddRange(activePalaceLaws);
+        run._activePalaceLaws.AddRange(activePalaceLaws.Where(law => !RetiredPalaceLaws.Contains(law.Key)));
         run._activeCurse = activeCurse;
 
         if (snapshot is not null)
@@ -3102,12 +3172,13 @@ public sealed class Run
                 snapshot.Defense,
                 snapshot.Speed,
                 snapshot.MemoryFragments,
-                snapshot.ActivePalaceLaws,
+                snapshot.ActivePalaceLaws.Where(law => !RetiredPalaceLaws.Contains(law.Key)).ToArray(),
                 snapshot.RunItemIds ?? [],
                 snapshot.RunModifierIds ?? []);
         }
 
         run._activeTacticalCombat = activeTacticalCombat;
+        activeTacticalCombat?.BindHallSconces(run.CurrentRoom);
 
         if (runItems is not null)
         {
@@ -3116,7 +3187,7 @@ public sealed class Run
 
         if (runModifiers is not null)
         {
-            run._runModifiers.AddRange(runModifiers);
+            run._runModifiers.AddRange(runModifiers.Where(modifier => !RetiredPalaceLaws.Contains(modifier.SourceKey)));
         }
 
         if (suspendedSevereLawModifierIds is not null)
@@ -3145,9 +3216,7 @@ public sealed class Run
         Guid[]? RunModifierIds = null);
 
     /// <summary>
-    /// Signals which floor-end currency operation an Application-layer handler must perform via
-    /// the player-profile gateway after a room transition crosses a floor boundary. See
-    /// <see cref="ConsumeFloorEndModifiers"/>/<see cref="MoveToNextRoom"/>.
+    /// Legacy result shape for callers of the transition. No currency is deducted at floor end.
     /// </summary>
     public readonly record struct FloorEndModifierConsumptionResult(bool PreteurClawbackDue)
     {

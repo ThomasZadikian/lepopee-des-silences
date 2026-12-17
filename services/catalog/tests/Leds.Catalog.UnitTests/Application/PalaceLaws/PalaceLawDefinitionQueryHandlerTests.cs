@@ -82,10 +82,29 @@ public sealed class PalaceLawDefinitionQueryHandlerTests
             "Narrative");
     }
 
-    private static PalaceLawDefinition CreatePalaceLawDefinition()
+    [Fact]
+    public async Task RetiredLawIsNotPublishedEvenWhenStillActiveInStorage()
+    {
+        const string retiredKey = "law.reflet";
+        var retired = CreatePalaceLawDefinition(retiredKey);
+        var kept = CreatePalaceLawDefinition();
+        var readStore = Substitute.For<IPalaceLawDefinitionReadStore>();
+        readStore.ListActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyCollection<IPalaceLawDefinition>>([retired, kept]));
+
+        var lookup = await new GetPalaceLawDefinitionByKeyQueryHandler(readStore)
+            .Handle(new GetPalaceLawDefinitionByKeyQuery(retiredKey), CancellationToken.None);
+        var list = await new ListActivePalaceLawDefinitionsQueryHandler(readStore)
+            .Handle(new ListActivePalaceLawDefinitionsQuery(), CancellationToken.None);
+
+        lookup.Definition.Should().BeNull();
+        list.Definitions.Should().ContainSingle(x => x.Key == kept.Key.Value);
+    }
+
+    private static PalaceLawDefinition CreatePalaceLawDefinition(string key = "law-silence-v1")
     {
         var definition = PalaceLawDefinition.Create(
-            "law-silence-v1",
+            key,
             "Loi du Silence",
             "Le silence déforme la génération et modifie les fragments narratifs.",
             "law-1.0.0",

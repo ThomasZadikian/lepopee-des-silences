@@ -40,7 +40,6 @@ public sealed class PlayerCharacter
         StatBlock = snapshot.StatBlock;
         _skills = snapshot.Skills.ToList();
         _items = snapshot.Items?.ToList() ?? [];
-        StatPointsInvested = snapshot.StatPointsInvested;
         ArchetypeKey = snapshot.ArchetypeKey;
         ArchivedAtUtc = snapshot.ArchivedAtUtc;
     }
@@ -57,13 +56,12 @@ public sealed class PlayerCharacter
 
     /// <summary>Historical value retained only to rehydrate pre-baseline saves. No current
     /// domain operation can increase it.</summary>
-    public int StatPointsInvested { get; private set; }
     public int MaxVitality => StatBlock.MaxVitality;
     public int BaseMana => StatBlock.Mana;
     public int BaseCharge => StatBlock.Charge;
     public IReadOnlyCollection<PlayerCharacterSkill> Skills => _skills.AsReadOnly();
     public IEnumerable<string> SkillKeys => _skills.Select(s => s.SkillDefinitionKey);
-    public IEnumerable<string> EquippedSkillKeys => _skills
+    public IEnumerable<string> EquippedSkillKeys => _skills.Count == 0 ? [] : _skills
         .Where(s => s.IsEquipped)
         .Select(s => s.SkillDefinitionKey)
         .Append(BasicSkillKey)
@@ -166,7 +164,7 @@ public sealed class PlayerCharacter
         PlayerCharacterStatBlock statBlock,
         IReadOnlyCollection<PlayerCharacterSkill> skills)
     {
-        ValidateCreation(definitionKey, displayName, statBlock, skills);
+        ValidateCreation(definitionKey, displayName, statBlock, skills, requireSkill: false);
 
         if (string.IsNullOrWhiteSpace(archetypeKey))
             throw new DomainException("Character archetype key is required.");
@@ -188,7 +186,8 @@ public sealed class PlayerCharacter
         string definitionKey,
         string displayName,
         PlayerCharacterStatBlock statBlock,
-        IReadOnlyCollection<PlayerCharacterSkill> skills)
+        IReadOnlyCollection<PlayerCharacterSkill> skills,
+        bool requireSkill = true)
     {
         if (string.IsNullOrWhiteSpace(definitionKey))
             throw new DomainException("Character definition key is required.");
@@ -198,7 +197,7 @@ public sealed class PlayerCharacter
 
         ArgumentNullException.ThrowIfNull(statBlock);
 
-        if (skills is null || skills.Count == 0)
+        if (skills is null || (requireSkill && skills.Count == 0))
             throw new DomainException("Character must have at least one skill.");
 
         if (skills.Select(s => s.SkillDefinitionKey).Distinct(StringComparer.OrdinalIgnoreCase).Count() != skills.Count)
@@ -434,7 +433,6 @@ public sealed record PlayerCharacterSnapshot
     public required PlayerCharacterStatBlock StatBlock { get; init; }
     public required IReadOnlyCollection<PlayerCharacterSkill> Skills { get; init; }
     public IReadOnlyCollection<PlayerCharacterItem>? Items { get; init; }
-    public int StatPointsInvested { get; init; }
     public string? ArchetypeKey { get; init; }
     public DateTimeOffset? ArchivedAtUtc { get; init; }
 }

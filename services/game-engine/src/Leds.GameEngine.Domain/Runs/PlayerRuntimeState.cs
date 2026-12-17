@@ -46,8 +46,8 @@ public sealed class PlayerRuntimeState
         if (maxVitality <= 0)
             throw new DomainException("Max vitality must be greater than zero.");
 
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Player must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         var resolvedCurrentVitality = currentVitality > 0 ? currentVitality : maxVitality;
 
@@ -121,6 +121,8 @@ public sealed class PlayerRuntimeState
         Guard += amount;
     }
 
+    public void ClearGuard() => Guard = 0;
+
     public void SpendMana(int amount)
     {
         if (amount < 0)
@@ -168,14 +170,14 @@ public sealed class PlayerRuntimeState
     }
 
     /// <summary>
-    /// Grimoire mid-run resync: replaces the equipped skill loadout in place so the
+    /// Replaces the equipped skill loadout in place so the
     /// next combat casts with the freshly-validated selection instead of the one
     /// frozen at StartRun. Combat vitality/mana/guard/charge are untouched.
     /// </summary>
     public void ReplaceSkills(IReadOnlyCollection<PlayerRuntimeSkill> skills)
     {
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Player must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         _skills.Clear();
         _skills.AddRange(skills);

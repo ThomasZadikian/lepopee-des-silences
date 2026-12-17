@@ -9,7 +9,11 @@ import { usePlayerStore } from '../../../party/stores/playerStore';
 import { playerApi } from '../../../party/api/playerApi';
 import { itemsApi } from '../../../party/api/itemsApi';
 import { getActivePlayerId, useRunStore } from '../../stores/runStore';
+import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import { itemTypeMeta } from '../../../../shared/theme/typeColors';
+import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 const props = defineProps<{ character: PlayerCharacterView }>();
 const playerStore = usePlayerStore();
@@ -56,7 +60,6 @@ const statisticGroups = computed(() => [
       { key: 'maxVitality', label: 'Vitalité', glyph: '♥', value: props.character.stats.maxVitality },
       { key: 'mana', label: 'Mana', glyph: '◆', value: props.character.stats.mana },
       { key: 'charge', label: 'Charge', glyph: '◉', value: props.character.stats.charge },
-      { key: 'movement', label: 'Déplacement', glyph: '➜', value: props.character.stats.movement ?? 4 },
     ],
   },
   {
@@ -79,7 +82,6 @@ const statisticGroups = computed(() => [
     label: 'Tempo',
     items: [
       { key: 'speed', label: 'Vitesse', glyph: '»', value: props.character.stats.speed },
-      { key: 'initiative', label: 'Initiative', glyph: '⚑', value: props.character.stats.initiative },
     ],
   },
 ]);
@@ -137,8 +139,7 @@ function weaponContract(itemKey: string): string | null {
   const item = definition(itemKey);
   if (!item || item.category !== 'Weapon') return null;
   const category = item.basicAttackCategory === 'Magic' ? 'magique' : 'physique';
-  const lineOfSight = item.requiresLineOfSight ? ' · ligne de vue' : '';
-  return `${item.basicAttackPower ?? 10} puissance · portée ${item.tacticalRange ?? 1} · ${category}${lineOfSight}`;
+  return `${item.basicAttackPower ?? 10} puissance · ${category}`;
 }
 function equipmentEffects(itemKey: string): string[] {
   return (definition(itemKey)?.equipmentEffects ?? []).map((effect) => {
@@ -156,8 +157,8 @@ function itemDetails(itemKey: string) {
 function statLabel(stat?: string | null) {
   const labels: Record<string, string> = {
     MaxVitality: 'Vitalité', AttackPower: 'Attaque', MagicAttack: 'Attaque magique',
-    Defense: 'Défense', MagicDefense: 'Défense magique', StartingGuard: 'Garde',
-    Speed: 'Vitesse', Initiative: 'Initiative', Focus: 'Focus', Mana: 'Mana', Movement: 'Déplacement',
+    Defense: 'Défense', MagicDefense: 'Défense magique', StartingGuard: 'Garde initiale', Evasion: 'Esquive',
+    Speed: 'Vitesse', Focus: 'Focus', Mana: 'Mana', Movement: 'Déplacement',
   };
   return stat ? (labels[stat] ?? stat) : 'statistique';
 }
@@ -189,6 +190,13 @@ const equippablePermanentItems = computed(() => {
       ? ownedInstanceIds.has(item.itemInstanceId) || legacyOwnedKeys.has(item.itemDefinitionKey)
       : legacyOwnedKeys.has(item.itemDefinitionKey)));
 });
+
+function permanentOriginLabel(item: PlayerPermanentItemView) {
+  const actualAssignment = item.itemInstanceId
+    ? props.character.items.find(owned => owned.itemInstanceId === item.itemInstanceId)
+    : undefined;
+  return itemOriginLabel(item.origin ?? (actualAssignment?.source === 'archetype' ? { kind: 'Starter' } : undefined));
+}
 
 function equippedAssignment(item: PlayerPermanentItemView): PlayerCharacterItemView | undefined {
   return props.character.items.find((owned) => owned.isEquipped && (
@@ -358,7 +366,7 @@ async function syncRun() {
       <section class="imk-section imk-loadout-panel" aria-labelledby="equipment-title">
         <header class="imk-profile-header">
           <div>
-            <span class="imk-profile-header__eyebrow">Profil d'équipement</span>
+            <span class="imk-profile-header__eyebrow">Tenue permanente</span>
             <h3 id="equipment-title">{{ character.displayName }}</h3>
           </div>
           <div class="imk-profile-header__meta">
@@ -367,11 +375,12 @@ async function syncRun() {
           </div>
         </header>
 
-        <div class="imk-paper-doll" aria-label="Silhouette d'équipement">
+        <div class="imk-paper-doll" aria-label="Emplacements d’équipement">
           <ul class="imk-slot-column imk-slot-column--left">
             <li v-for="position in leftPositions" :key="position">
               <article
-                class="imk-slot"
+                class="imk-slot nocturne-rarity-surface"
+                v-bind="nocturneRarityAttrs(definition(equipmentSlot(position).item?.itemKey ?? '')?.rarity)"
                 :class="{
                   'imk-slot--empty': !equipmentSlot(position).item,
                   'imk-slot--picker-open': openPosition === position,
@@ -393,6 +402,8 @@ async function syncRun() {
                   <strong v-if="equipmentSlot(position).item" class="imk-slot__name">
                     {{ itemDisplayName(equipmentSlot(position).item!.itemKey) }}
                   </strong>
+                  <ItemRarityLabel v-if="equipmentSlot(position).item" class="imk-item-rarity"
+                    :rarity="definition(equipmentSlot(position).item!.itemKey)?.rarity" />
                   <small v-else>Libre</small>
                 </span>
                 <small v-if="equipmentSlot(position).item && itemDetails(equipmentSlot(position).item!.itemKey).length" class="imk-slot__details">
@@ -415,7 +426,7 @@ async function syncRun() {
                   :disabled="combatLocked"
                   @focus="openSlotPicker(position)"
                   @click.stop="toggleSlotPicker(position)"
-                >⌄</button>
+                ><span aria-hidden="true">⌄</span></button>
                 <div
                   v-if="openPosition === position"
                   class="imk-slot-picker"
@@ -430,7 +441,8 @@ async function syncRun() {
                     <li v-for="item in slotCandidates(position)" :key="item.itemInstanceId ?? item.itemDefinitionKey">
                       <button
                         type="button"
-                        class="imk-slot-picker__item"
+                        class="imk-slot-picker__item nocturne-rarity-surface"
+                        v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
                         role="option"
                         :aria-selected="false"
                         :disabled="playerStore.isLoading || combatLocked"
@@ -441,7 +453,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small>{{ definition(item.itemDefinitionKey)?.rarity ?? 'Objet' }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" /><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -454,13 +466,7 @@ async function syncRun() {
 
           <div class="imk-avatar-stage" aria-hidden="true">
             <span class="imk-avatar-stage__halo"></span>
-            <svg class="imk-avatar-stage__figure" viewBox="0 0 210 360" role="presentation">
-              <path class="imk-avatar-stage__cloak" d="M105 72c-24 0-40 20-40 48v46L27 292c18 32 52 52 78 52s60-20 78-52l-38-126v-46c0-28-16-48-40-48Z" />
-              <path class="imk-avatar-stage__body" d="M78 144h54l19 135c-27 18-65 18-92 0l19-135Z" />
-              <circle class="imk-avatar-stage__head" cx="105" cy="50" r="29" />
-              <path class="imk-avatar-stage__hood" d="M67 55c2-34 18-51 38-51 22 0 40 21 40 58l-22-16-18-21-16 22-22 8Z" />
-              <path class="imk-avatar-stage__mark" d="M105 164v87M78 205h54" />
-            </svg>
+            <PalaceWardrobePortrait :definition-key="character.definitionKey" class="imk-avatar-stage__figure" compact />
             <span class="imk-avatar-stage__name">{{ character.displayName }}</span>
             <span class="imk-avatar-stage__archetype">{{ archetypeName() }}</span>
           </div>
@@ -468,7 +474,8 @@ async function syncRun() {
           <ul class="imk-slot-column imk-slot-column--right">
             <li v-for="position in rightPositions" :key="position">
               <article
-                class="imk-slot"
+                class="imk-slot nocturne-rarity-surface"
+                v-bind="nocturneRarityAttrs(definition(equipmentSlot(position).item?.itemKey ?? '')?.rarity)"
                 :class="{
                   'imk-slot--empty': !equipmentSlot(position).item,
                   'imk-slot--picker-open': openPosition === position,
@@ -490,6 +497,8 @@ async function syncRun() {
                   <strong v-if="equipmentSlot(position).item" class="imk-slot__name">
                     {{ itemDisplayName(equipmentSlot(position).item!.itemKey) }}
                   </strong>
+                  <ItemRarityLabel v-if="equipmentSlot(position).item" class="imk-item-rarity"
+                    :rarity="definition(equipmentSlot(position).item!.itemKey)?.rarity" />
                   <small v-else>Libre</small>
                 </span>
                 <small v-if="equipmentSlot(position).item && itemDetails(equipmentSlot(position).item!.itemKey).length" class="imk-slot__details">
@@ -512,7 +521,7 @@ async function syncRun() {
                   :disabled="combatLocked"
                   @focus="openSlotPicker(position)"
                   @click.stop="toggleSlotPicker(position)"
-                >⌄</button>
+                ><span aria-hidden="true">⌄</span></button>
                 <div
                   v-if="openPosition === position"
                   class="imk-slot-picker"
@@ -527,7 +536,8 @@ async function syncRun() {
                     <li v-for="item in slotCandidates(position)" :key="item.itemInstanceId ?? item.itemDefinitionKey">
                       <button
                         type="button"
-                        class="imk-slot-picker__item"
+                        class="imk-slot-picker__item nocturne-rarity-surface"
+                        v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
                         role="option"
                         :aria-selected="false"
                         :disabled="playerStore.isLoading || combatLocked"
@@ -538,7 +548,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small>{{ definition(item.itemDefinitionKey)?.rarity ?? 'Objet' }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" /><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -583,12 +593,15 @@ async function syncRun() {
       </header>
       <ul v-if="equippablePermanentItems.length" class="imk-list imk-inventory-grid" aria-label="Inventaire du personnage">
         <li v-for="item in equippablePermanentItems" :key="item.itemInstanceId ?? item.itemDefinitionKey"
-          class="imk-row imk-item-card"
+          class="imk-row imk-item-card nocturne-rarity-surface"
+          v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
           :class="{ 'imk-item-card--equipped': equippedAssignment(item) }"
           :style="{ '--item-accent': itemTypeAccent(item.itemDefinitionKey).color }">
           <span class="imk-item-card__icon" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, equippedAssignment(item)?.position ?? undefined) }}</span>
           <div class="imk-row__info">
             <span class="imk-row__name">{{ itemDisplayName(item.itemDefinitionKey) }}</span>
+            <ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" />
+            <small>Provenance : {{ permanentOriginLabel(item) }}</small>
             <small class="imk-row__effect">{{ allowedPositions(item.itemDefinitionKey).map((p) => visiblePositions.find((v) => v.key === p)?.label).join(' · ') || 'Objet permanent' }}</small>
           </div>
           <button v-if="!equippedAssignment(item)" type="button" class="imk-toggle"
@@ -610,9 +623,11 @@ async function syncRun() {
         <header>
           <span>Comparatif</span>
           <strong>{{ comparisonPlan.candidateItem.displayName }}</strong>
+          <ItemRarityLabel :rarity="definition(comparisonPlan.candidateItem.definitionKey)?.rarity" />
         </header>
         <p v-if="comparisonPlan.currentlyEquippedItem" class="imk-comparison-tooltip__replacement">
           Remplace {{ comparisonPlan.currentlyEquippedItem.displayName }}
+          <ItemRarityLabel :rarity="definition(comparisonPlan.currentlyEquippedItem.definitionKey)?.rarity" />
         </p>
         <ul v-if="comparisonPlan.statDeltas.some((delta) => delta.delta !== 0)">
           <li v-for="delta in comparisonPlan.statDeltas.filter((entry) => entry.delta !== 0)" :key="delta.stat">
@@ -639,11 +654,23 @@ async function syncRun() {
       <p v-else class="imk-error">{{ comparisonError }}</p>
     </aside>
 
-    <div v-if="pendingPlan" class="imk-preview" role="dialog" aria-modal="true" aria-label="Aperçu d'équipement">
-      <div class="imk-preview__card">
-        <h4>{{ pendingPlan.candidateItem.displayName }}</h4>
+    <div v-if="pendingPlan" class="imk-preview" role="dialog" aria-modal="true" aria-label="Aperçu d'équipement" @keydown.esc.prevent.stop="pendingPlan = null">
+      <div class="imk-preview__card carnet-paper">
+        <p class="carnet-folio">Vestiaire · Comparaison</p>
+        <h4 class="carnet-heading">Comparer l’équipement</h4>
         <p>Emplacement : {{ visiblePositions.find((p) => p.key === pendingPlan?.targetPosition)?.label }}</p>
-        <p v-if="pendingPlan.currentlyEquippedItem">Remplace : {{ pendingPlan.currentlyEquippedItem.displayName }}</p>
+        <div class="carnet-comparison">
+          <div class="nocturne-rarity-surface" v-bind="nocturneRarityAttrs(definition(pendingPlan.currentlyEquippedItem?.definitionKey ?? '')?.rarity)">
+            <span class="carnet-folio">Actuellement équipé</span>
+            <strong>{{ pendingPlan.currentlyEquippedItem?.displayName ?? 'Emplacement libre' }}</strong>
+            <ItemRarityLabel v-if="pendingPlan.currentlyEquippedItem" :rarity="definition(pendingPlan.currentlyEquippedItem.definitionKey)?.rarity" />
+          </div>
+          <div class="nocturne-rarity-surface" v-bind="nocturneRarityAttrs(definition(pendingPlan.candidateItem.definitionKey)?.rarity)">
+            <span class="carnet-folio">Objet proposé</span>
+            <strong>{{ pendingPlan.candidateItem.displayName }}</strong>
+            <ItemRarityLabel :rarity="definition(pendingPlan.candidateItem.definitionKey)?.rarity" />
+          </div>
+        </div>
         <ul v-if="pendingPlan.statDeltas.some((delta) => delta.delta !== 0)">
           <li v-for="delta in pendingPlan.statDeltas.filter((entry) => entry.delta !== 0)" :key="delta.stat">
             {{ statLabel(delta.stat) }} : {{ delta.current }} → {{ delta.projected }}
@@ -1001,11 +1028,6 @@ async function syncRun() {
   filter: drop-shadow(0 18px 24px rgb(0 0 0 / 45%));
 }
 
-.imk-avatar-stage__cloak { fill: #252b30; stroke: rgb(191 227 224 / 30%); stroke-width: 1.5; }
-.imk-avatar-stage__body { fill: #171b20; stroke: rgb(166 163 156 / 34%); stroke-width: 1; }
-.imk-avatar-stage__head { fill: #1b2025; stroke: rgb(191 227 224 / 26%); }
-.imk-avatar-stage__hood { fill: #30373b; stroke: rgb(191 227 224 / 34%); }
-.imk-avatar-stage__mark { fill: none; stroke: rgb(143 196 191 / 62%); stroke-width: 1.3; }
 
 .imk-avatar-stage__name,
 .imk-avatar-stage__archetype { position: relative; z-index: 2; }
@@ -1170,31 +1192,85 @@ async function syncRun() {
 }
 .imk-preview__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-@media (max-width: 820px) {
-  .imk-profile-layout { grid-template-columns: 1fr; }
+
+.imk-profile-layout { grid-template-columns: minmax(0, 1fr) clamp(13rem, 19vw, 18rem); align-items: start; gap: .9rem; }
+.imk-section, .imk-stat-panel { border-radius: 7px; box-shadow: none; }
+.imk-profile-header, .imk-stat-panel__header, .imk-inventory-header { padding: .8rem 1rem; flex-wrap: wrap; }
+.imk-profile-header h3, .imk-inventory-header h4 { font-size: 1.65rem; }
+.imk-paper-doll {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 0;
+  gap: .65rem;
+  padding: .8rem;
+}
+.imk-avatar-stage {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 4.65rem;
+  align-items: start;
+  justify-content: center;
+  padding: .5rem .85rem .5rem 4.55rem;
+  border-radius: 5px;
+}
+.imk-avatar-stage::before, .imk-avatar-stage::after, .imk-avatar-stage__halo { display: none; }
+.imk-avatar-stage__figure { inset: .35rem auto .35rem 1rem; width: 2.85rem; height: calc(100% - .7rem); filter: none; }
+.imk-avatar-stage__name { margin: 0; font-size: 1.2rem; }
+.imk-avatar-stage__archetype { margin: 0; color: var(--ink-3); font-size: .865rem; }
+.imk-slot-column { grid-row: 2; grid-template-rows: repeat(7, minmax(4.2rem, auto)); gap: .5rem; }
+.imk-slot, .imk-slot-column--right .imk-slot {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  border-inline-start: 3px solid var(--slot-accent);
+  border-inline-end: 1px solid var(--line-soft);
+  padding: .5rem;
+  gap: .45rem;
+  border-radius: 5px;
+}
+.imk-slot--empty { opacity: 1; }
+.imk-slot-column--right .imk-slot__glyph { grid-column: 1; }
+.imk-slot-column--right .imk-slot__content { grid-column: 2; text-align: left; align-items: flex-start; }
+.imk-slot__remove, .imk-slot-column--right .imk-slot__remove { grid-column: 3; grid-row: 1; align-self: start; }
+.imk-slot__browse, .imk-slot-column--right .imk-slot__browse {
+  position: static;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: end;
+  width: 2rem;
+  min-height: 1.65rem;
+  border-radius: 4px;
+  font-size: 1.05rem;
+}
+.imk-slot__remove + .imk-slot__browse { margin-top: 1.85rem; }
+.imk-slot__name, .imk-row__name { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; font-size: .94rem; font-weight: 650; }
+.imk-slot-picker, .imk-slot-column--right .imk-slot-picker {
+  inset: calc(100% - 1px) auto auto -1px;
+  width: min(max(100%, 14.25rem), 100vw - 3rem);
+  border-radius: 0 0 6px 6px;
+}
+.imk-slot-picker__item { padding: .5rem; min-height: 2.65rem; }
+.imk-slot-picker__item strong { overflow: visible; text-overflow: clip; white-space: normal; }
+.imk-profile-header__meta, .imk-profile-header__eyebrow, .imk-section__title,
+.imk-stat-panel__header > span, .imk-stat-panel__header small, .imk-slot__label, .imk-slot__content small, .imk-slot__details,
+.imk-slot-picker > header strong, .imk-slot-picker > header small, .imk-slot-picker > p,
+.imk-slot-picker__item strong, .imk-slot-picker__item small, .imk-stat-group h4, .imk-stat-row dt,
+.imk-stat-row dd small, .imk-inventory-header > span, .imk-row__effect, .imk-row__contract, .imk-row__slot, .imk-empty,
+.imk-comparison-tooltip p, .imk-comparison-tooltip > small, .imk-comparison-tooltip li, .imk-comparison-tooltip header span {
+  font: .865rem/1.35 var(--font); text-transform: none; letter-spacing: 0; color: var(--ink-3);
+}
+.imk-profile-header__meta strong, .imk-stat-row dd, .imk-comparison-tooltip header strong { font: 650 .95rem/1.35 var(--font); }
+.imk-row__slot { color: var(--mint-dim); }
+.imk-toggle { font: 650 .875rem/1.2 var(--font); letter-spacing: 0; text-transform: none; border-radius: 5px; }
+.imk-slot__remove { padding: .15rem; width: 2rem; min-height: 1.55rem; }
+.imk-inventory-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); }
+.imk-item-card > .imk-toggle { min-height: 2.15rem; }
+.imk-error { font: .9rem/1.3 var(--font); }
+@media (max-width: 920px) {
+  .imk-profile-layout { grid-template-columns: minmax(0, 1fr); }
   .imk-stat-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .imk-stat-panel__header { grid-column: 1 / -1; }
-  .imk-stat-group:nth-child(odd) { border-inline-start: 1px solid var(--line-soft); }
 }
-
-@media (max-width: 590px) {
-  .imk-paper-doll { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: auto; }
-  .imk-avatar-stage { grid-column: 1 / -1; grid-row: 1; min-height: 330px; }
-  .imk-slot-column { grid-row: 2; }
-  .imk-slot-column--right .imk-slot {
-    grid-template-columns: 32px minmax(0, 1fr) 22px;
-    border-inline-start: 2px solid var(--slot-accent);
-    border-inline-end: 1px solid var(--line-soft);
-    padding-inline: 7px 5px;
-  }
-  .imk-slot-column--right .imk-slot__glyph,
-  .imk-slot-column--right .imk-slot__content,
-  .imk-slot-column--right .imk-slot__remove { grid-row: 1; }
-  .imk-slot-column--right .imk-slot__glyph { grid-column: 1; }
-  .imk-slot-column--right .imk-slot__content { grid-column: 2; text-align: left; align-items: flex-start; }
-  .imk-slot-column--right .imk-slot__remove { grid-column: 3; }
-  .imk-stat-panel { grid-template-columns: 1fr; }
-  .imk-stat-group:nth-child(odd) { border-inline-start: 0; }
-  .imk-inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .imk-paper-doll, .imk-stat-panel { grid-template-columns: minmax(0, 1fr); }
+  .imk-slot-column { grid-row: auto; }
 }
+.imk-item-rarity { background: #222630; border-radius: .2rem; padding: .02rem .3rem; width: fit-content; }
 </style>

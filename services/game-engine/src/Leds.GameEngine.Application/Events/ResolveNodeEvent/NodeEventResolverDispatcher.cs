@@ -1,4 +1,5 @@
 ﻿using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Nodes;
 
 namespace Leds.GameEngine.Application.Events.ResolveNodeEvent;
 
@@ -15,7 +16,7 @@ public sealed class NodeEventResolverDispatcher : INodeEventResolverDispatcher
 
     public NodeEventResolutionResult Resolve(NodeEventResolutionContext context)
     {
-        var primaryEventType = context.Node.EventType;
+        var primaryEventType = CampaignCombatEvent.Normalize(context.Node.EventType);
 
         if (!_resolvers.TryGetValue(primaryEventType, out var resolver))
         {

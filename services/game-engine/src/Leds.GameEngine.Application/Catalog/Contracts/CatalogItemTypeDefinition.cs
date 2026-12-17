@@ -15,8 +15,7 @@ public sealed record CatalogItemRarityDefinition(
     string DisplayName,
     string Glyph,
     string Color,
-    int PalaceShardCost,
-    int HimLitShardCost);
+    int PalaceShardCost);
 
 public sealed record CatalogItemRarityCatalog(
     string Version,

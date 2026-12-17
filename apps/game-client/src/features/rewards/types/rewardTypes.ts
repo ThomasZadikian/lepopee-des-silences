@@ -1,28 +1,18 @@
 import type { RunDto } from '../../runs/types/runTypes';
 
-export type CombatScalingDto = {
-  combatTier: string;
-  baseRisk: number;
-  actualRisk: number;
-  riskDelta: number;
-  difficultyMultiplier: number;
-  rewardPowerMultiplier: number;
-  riskBand: string;
-};
-
 export type RewardChoiceDto = {
   id: string;
   rewardType: string;
   label: string;
   description: string;
   payloadKey?: string;
-  rarity?: string;
+  rarity?: string | null;
   isSelected?: boolean;
   /** Which enemy this loot came from; null/absent means it came from the generic fallback pool. */
   sourceEnemyDisplayName?: string | null;
   /** Non-zero only for merchant purchase choices. */
   palaceShardCost?: number;
-  himLitShardCost?: number;
+  palaceShardSalePrice?: number;
 };
 
 export type RewardOptionDto = {
@@ -55,14 +45,25 @@ export type DefeatedEnemySummaryDto = {
   lootEntries: DefeatedEnemyLootEntryDto[];
 };
 
+export type BonusLootEntryDto = {
+  itemKey: string;
+  itemDisplayName: string;
+  rarity: string;
+  inBag: number;
+  onGround: number;
+  sourceEnemyDisplayName?: string | null;
+};
+
 export type RewardOfferDto = {
   id: string;
   source?: string;
   state?: string;
   choices?: RewardChoiceDto[];
   selectedChoiceId?: string | null;
-  combatScaling?: CombatScalingDto | null;
   defeatedEnemies?: DefeatedEnemySummaryDto[];
+  bonusLoot?: BonusLootEntryDto[];
+  palaceShardsAwarded?: number;
+  isMerchant?: boolean;
   runId?: string;
   status?: string;
   title?: string;
@@ -81,7 +82,7 @@ export type SelectRewardRequest = {
 };
 
 export type SelectRewardResponse =
-  | { run: RunDto; rewardOffer: RewardOfferDto }
+  | { run: RunDto; rewardOffer: RewardOfferDto; groundItemId?: string | null }
   | { run: RunDto }
   | RunDto
   | unknown;
@@ -106,4 +107,10 @@ export function unwrapRunFromSelectRewardResponse(response: SelectRewardResponse
     return response as RunDto;
   }
   return null;
+}
+
+
+export function unwrapGroundRewardId(response: SelectRewardResponse): string | null {
+  if (typeof response !== 'object' || response === null || !('groundItemId' in response)) return null;
+  return typeof response.groundItemId === 'string' ? response.groundItemId : null;
 }

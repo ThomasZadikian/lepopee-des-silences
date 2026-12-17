@@ -40,17 +40,17 @@ public sealed class NodeEventResolverDispatcherTests
     public void Resolve_ShouldThrowDomainException_WhenNoResolverRegistered()
     {
         var run = TestGameEngineFactory.CreateRun();
-        var rareNode = MapNode.Create(
-            NodeEventType.Rare,
+        var npcNode = MapNode.Create(
+            NodeEventType.Npc,
             40,
-            "rare",
+            "npc",
             1,
             0,
             run.CurrentRoom.AvailableNodes.Select(n => n.Id).ToArray(),
             false,
             NodeState.Planned);
 
-        var context = new NodeEventResolutionContext(run, run.CurrentRoom, rareNode);
+        var context = new NodeEventResolutionContext(run, run.CurrentRoom, npcNode);
 
         var combatResolver = new Mock<INodeEventResolver>();
         combatResolver.Setup(r => r.EventType).Returns(NodeEventType.Combat);
@@ -61,6 +61,18 @@ public sealed class NodeEventResolverDispatcherTests
 
         act.Should().Throw<DomainException>()
             .WithMessage("*no resolver registered*");
+    }
+
+    [Theory]
+    [InlineData(NodeEventType.Elite)]
+    [InlineData(NodeEventType.Rare)]
+    public void NormalRunResolvesOldFightLabelsAsCombat(NodeEventType alias)
+    {
+        var run = TestGameEngineFactory.CreateRun(alias);
+        var node = run.CurrentRoom.AvailableNodes.First();
+        var resolver = new Leds.GameEngine.Application.Events.Resolvers.CombatNodeEventResolver();
+        new NodeEventResolverDispatcher([resolver]).Resolve(new(run, run.CurrentRoom, node))
+            .ResolutionKind.Should().Be(NodeEventResolutionKind.CombatStarted);
     }
 
     [Fact]

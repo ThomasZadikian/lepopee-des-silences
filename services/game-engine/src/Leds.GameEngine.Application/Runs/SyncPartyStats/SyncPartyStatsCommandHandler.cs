@@ -13,8 +13,6 @@ namespace Leds.GameEngine.Application.Runs.SyncPartyStats;
 /// Equipment mid-run resync: re-reads the current base stats and equipment from
 /// player-service and re-applies StartRun's effective-stat computation (via
 /// <see cref="PlayerStatMerger"/>) to every character already in this run's roster.
-/// Mirrors <c>SyncPartySkillsCommandHandler</c>
-/// exactly, kept as a separate command so the already-shipped skill resync isn't touched.
 /// </summary>
 public sealed class SyncPartyStatsCommandHandler
     : IRequestHandler<SyncPartyStatsCommand, SyncPartyStatsResponse>
@@ -52,14 +50,20 @@ public sealed class SyncPartyStatsCommandHandler
 
         var snapshot = await _playerGateway.GetRunSnapshotAsync(run.PlayerId, cancellationToken);
 
+        var protagonistId = run.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId;
         for (var i = 0; i < snapshot.Characters.Count; i++)
         {
             var character = snapshot.Characters.ElementAt(i);
+            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
+                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
+            // Permanent equipment changes apply to the next journey after a run-only loadout fork.
+            if (existingSnapshotCharacter?.EquipmentBaseline is not null)
+                continue;
             var equipmentEffects = await _skillMerger.CollectEquippedItemEffectsAsync(
                 character.EquippedItems, cancellationToken);
             var effectiveStats = _statMerger.ComputeEffectiveStats(character.Stats, equipmentEffects);
 
-            if (i == 0)
+            if (protagonistId == character.CharacterId || (protagonistId is null && i == 0))
             {
                 run.ReplacePlayerStats(
                     maxVitality: effectiveStats.MaxVitality,
@@ -74,17 +78,15 @@ public sealed class SyncPartyStatsCommandHandler
                     guardBonusPercent: effectiveStats.GuardBonusPercent);
             }
 
-            var existingSnapshotCharacter = run.PlayerSnapshot?.Characters
-                .FirstOrDefault(c => c.CharacterId == character.CharacterId);
-
             if (existingSnapshotCharacter is not null)
             {
+                existingSnapshotCharacter.SetEquipmentEvasion(effectiveStats.Evasion);
                 run.ReplaceCharacterStats(
                     character.CharacterId,
                     maxVitality: effectiveStats.MaxVitality,
                     attackPower: effectiveStats.AttackPower,
                     defense: effectiveStats.Defense,
-                    startingGuard: character.Stats.StartingGuard,
+                    startingGuard: effectiveStats.StartingGuard,
                     speed: effectiveStats.Speed,
                     initiative: character.Stats.Initiative,
                     focus: effectiveStats.Focus,
@@ -99,7 +101,7 @@ public sealed class SyncPartyStatsCommandHandler
                             existingSnapshotCharacter.EquipmentLoadout
                                 .FirstOrDefault(current => current.SourceOwnedItemInstanceId == item.ItemInstanceId)
                                 ?.RunItemId ?? Guid.NewGuid(),
-                            item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
+                            item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
                         .ToArray());
             }
         }

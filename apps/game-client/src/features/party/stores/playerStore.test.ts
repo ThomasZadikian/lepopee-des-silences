@@ -9,8 +9,6 @@ import { demoPlayerId } from '../../runs/stores/runStore';
 vi.mock('../api/playerApi', () => ({
   playerApi: {
     getProfile: vi.fn(),
-    equipSkill: vi.fn(),
-    unequipSkill: vi.fn(),
     equipItem: vi.fn(),
     unequipItem: vi.fn(),
     previewEquipmentChange: vi.fn(),
@@ -38,7 +36,7 @@ function baseProfile(overrides: Partial<PlayerProfileView['characters'][0]> = {}
         ],
         stats: {
           maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-          speed: 10, initiative: 10,focus: 0, mana: 0, charge: 0,
+          speed: 10, focus: 0, mana: 0, charge: 0,
         },
         ...overrides,
       },
@@ -68,20 +66,6 @@ describe('usePlayerStore', () => {
 
     expect(store.mainCharacter?.id).toBe('char-1');
     expect(store.error).toBeNull();
-  });
-
-  it('equipSkill replaces the profile with the API response', async () => {
-    vi.mocked(playerApi.getProfile).mockResolvedValue(baseProfile());
-    const updated = baseProfile();
-    updated.characters[0].skills[1].isEquipped = true;
-    vi.mocked(playerApi.equipSkill).mockResolvedValue(updated);
-    const store = usePlayerStore();
-    await store.loadProfile(demoPlayerId);
-
-    await store.equipSkill('char-1', 'skill.b');
-
-    expect(playerApi.equipSkill).toHaveBeenCalledWith(demoPlayerId, 'char-1', 'skill.b');
-    expect(store.profile?.characters[0].skills[1].isEquipped).toBe(true);
   });
 
   it('sets an error message when an action fails', async () => {

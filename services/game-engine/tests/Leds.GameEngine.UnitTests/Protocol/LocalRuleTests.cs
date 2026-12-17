@@ -54,7 +54,7 @@ public sealed class LocalRuleTests
     {
         var act = () => LocalRule.Create(
             "rule.majordome", "Majordome", LocalRuleConditionType.NpcInteraction, "info", "warn",
-            [LookConsequence()], conditionCells: [(1, 1)], conditionTargetKey: "npc.majordome");
+            [LookConsequence()], conditionCells: [(1, 1)], conditionTargetKey: "npc.fixture");
 
         act.Should().Throw<DomainException>();
     }

@@ -23,24 +23,14 @@ public sealed class MapNodeFinalBranchCoverageTests
             NodeEventType.Combat, row: 0, parents: [NodeId.New()]));
         Assert.Throws<DomainException>(() => Create(NodeEventType.Combat, isBoss: true));
         Assert.Throws<DomainException>(() => Create(
-            NodeEventType.RoomBoss, isBoss: true, hiddenState: HiddenState.Hint));
-        Assert.Throws<DomainException>(() => Create(
-            NodeEventType.Exit, hiddenState: HiddenState.Hint));
-        Assert.Throws<DomainException>(() => Create(
             NodeEventType.Item, exitDestinationRoomKey: "room.next"));
         Assert.Throws<DomainException>(() => Create(
             NodeEventType.Item, exitDestinationDisplayName: "Next"));
-        Assert.Throws<DomainException>(() => Create(
-            NodeEventType.Item, hiddenState: HiddenState.Revealed));
-        Assert.Throws<DomainException>(() => Create(
-            NodeEventType.Combat, dangerTell: DangerTell.Tracks, contactBehavior: ContactBehavior.None));
 
         Create(NodeEventType.RoomBoss, isBoss: true).IsBoss.Should().BeTrue();
         Create(NodeEventType.FinalBoss, isBoss: true).IsBoss.Should().BeTrue();
         Create(NodeEventType.Exit, exitDestinationRoomKey: "room.next", exitDestinationDisplayName: "Next")
             .ExitDestinationRoomKey.Should().Be("room.next");
-        Create(NodeEventType.Combat, dangerTell: DangerTell.Glow, contactBehavior: ContactBehavior.TriggerOnEnter)
-            .DangerTell.Should().Be(DangerTell.Glow);
     }
 
     [Fact]
@@ -63,14 +53,6 @@ public sealed class MapNodeFinalBranchCoverageTests
         planned.Resolve();
         Assert.Throws<DomainException>(() => planned.Resolve());
 
-        var movable = Create(NodeEventType.Combat, combatRiskTier: RiskTier.Calme);
-        movable.MoveExplorationActorTo(1, 0);
-        movable.Lane.Should().Be(1);
-        Assert.Throws<DomainException>(() => movable.MoveExplorationActorTo(3, 0));
-        Assert.Throws<DomainException>(() => movable.MoveExplorationActorTo(-1, 0));
-        movable.Select();
-        Assert.Throws<DomainException>(() => movable.MoveExplorationActorTo(2, 0));
-
         var locked = Create(NodeEventType.Combat);
         locked.Lock();
         locked.State.Should().Be(NodeState.Locked);
@@ -91,16 +73,6 @@ public sealed class MapNodeFinalBranchCoverageTests
         selectedUnreachable.MarkUnreachable();
         selectedUnreachable.State.Should().Be(NodeState.Selected);
 
-        Assert.Throws<DomainException>(() => Create(NodeEventType.Item).RaiseRisk());
-        Assert.Throws<DomainException>(() => Create(NodeEventType.Combat).RaiseRisk());
-        var raiseLocked = Create(NodeEventType.Combat, combatRiskTier: RiskTier.Calme);
-        raiseLocked.Lock();
-        Assert.Throws<DomainException>(() => raiseLocked.RaiseRisk());
-        Assert.Throws<DomainException>(() => Create(NodeEventType.Combat, combatRiskTier: RiskTier.Fatal).RaiseRisk());
-        var raised = Create(NodeEventType.Combat, combatRiskTier: RiskTier.Calme);
-        raised.RaiseRisk();
-        raised.CombatRiskTier.Should().Be((RiskTier)((int)RiskTier.Calme + 1));
-
         Assert.Throws<DomainException>(() => Create(NodeEventType.Item).SetCombatRiskTier(RiskTier.Fatal));
         Assert.Throws<DomainException>(() => Create(NodeEventType.Combat).SetCombatRiskTier(RiskTier.Fatal));
         var setLocked = Create(NodeEventType.Combat, combatRiskTier: RiskTier.Calme);
@@ -110,10 +82,6 @@ public sealed class MapNodeFinalBranchCoverageTests
         set.SetCombatRiskTier(RiskTier.Fatal);
         set.CombatRiskTier.Should().Be(RiskTier.Fatal);
 
-        Assert.Throws<DomainException>(() => Create(NodeEventType.Item).Reveal());
-        var hidden = Create(NodeEventType.Item, hiddenState: HiddenState.Hint);
-        hidden.Reveal();
-        hidden.HiddenState.Should().Be(HiddenState.Revealed);
     }
 
     [Theory]
@@ -140,13 +108,10 @@ public sealed class MapNodeFinalBranchCoverageTests
         bool isBoss = false,
         NodeState initialState = NodeState.Available,
         RiskTier? combatRiskTier = null,
-        HiddenState hiddenState = HiddenState.None,
-        DangerTell dangerTell = DangerTell.None,
-        ContactBehavior contactBehavior = ContactBehavior.None,
         string? exitDestinationRoomKey = null,
         string? exitDestinationDisplayName = null) =>
         MapNode.Create(
             type, riskLevel, rewardProfile, row, lane, parents ?? [], isBoss,
-            initialState, combatRiskTier, hiddenState, dangerTell, contactBehavior,
+            initialState, combatRiskTier,
             exitDestinationRoomKey, exitDestinationDisplayName);
 }

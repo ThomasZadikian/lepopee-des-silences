@@ -26,12 +26,11 @@ public sealed class PlayerRuntimeStateCoverageTests
     }
 
     [Fact]
-    public void Create_ShouldRejectNullOrEmptySkills()
+    public void Create_ShouldAllowEmptyButRejectNullSkills()
     {
         FluentActions.Invoking(() => PlayerRuntimeState.Create(100, null!))
             .Should().Throw<DomainException>();
-        FluentActions.Invoking(() => PlayerRuntimeState.Create(100, []))
-            .Should().Throw<DomainException>();
+        PlayerRuntimeState.Create(100, []).Skills.Should().BeEmpty();
     }
 
     [Fact]
@@ -157,7 +156,8 @@ public sealed class PlayerRuntimeStateCoverageTests
     {
         var state = PlayerRuntimeState.Create(100, [Skill("skill.one")]);
         FluentActions.Invoking(() => state.ReplaceSkills(null!)).Should().Throw<DomainException>();
-        FluentActions.Invoking(() => state.ReplaceSkills([])).Should().Throw<DomainException>();
+        state.ReplaceSkills([]);
+        state.Skills.Should().BeEmpty();
 
         state.ReplaceSkills([Skill("skill.two")]);
         state.Skills.Should().ContainSingle().Which.Key.Should().Be("skill.two");

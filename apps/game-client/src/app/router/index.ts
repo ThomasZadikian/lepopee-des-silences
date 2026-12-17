@@ -5,7 +5,6 @@ import AccountPage from '../../pages/AccountPage.vue';
 import CharacterSelectionPage from '../../pages/CharacterSelectionPage.vue';
 import DeveloperIslandPage from '../../pages/DeveloperIslandPage.vue';
 import ManifestationsPage from '../../pages/ManifestationsPage.vue';
-import ReputationPage from '../../pages/ReputationPage.vue';
 import RunPage from '../../pages/RunPage.vue';
 import StatutsPage from '../../pages/StatutsPage.vue';
 import TeamHubPage from '../../pages/TeamHubPage.vue';
@@ -20,7 +19,7 @@ export const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: { name: 'character-selection' },
+      redirect: { name: 'threshold' },
     },
     {
       path: '/connexion',
@@ -86,12 +85,7 @@ export const router = createRouter({
       path: '/ile-des-developpeurs',
       name: 'developer-island',
       component: DeveloperIslandPage,
-      meta: { requiresAuth: true, requiresCharacterSelection: true },
-    },
-    {
-      path: '/ile-des-developpeurs/atelier',
-      name: 'map-editor',
-      component: () => import('../../pages/MapEditorPage.vue'),
+      props: route => ({ sourceRunId: typeof route.query.hall === 'string' ? route.query.hall : undefined }),
       meta: { requiresAuth: true, requiresCharacterSelection: true },
     },
     {
@@ -113,12 +107,6 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/reputation/:runId?',
-      name: 'reputation',
-      component: ReputationPage,
-      meta: { requiresAuth: true },
-    },
-    {
       path: '/tutoriel',
       name: 'tutoriel',
       component: TutorialPage,
@@ -136,13 +124,6 @@ export const router = createRouter({
       name: 'statistiques',
       component: TeamHubPage,
       props: { initialTab: 'statistiques' },
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/grimoire',
-      name: 'grimoire',
-      component: TeamHubPage,
-      props: { initialTab: 'grimoire' },
       meta: { requiresAuth: true },
     },
     {

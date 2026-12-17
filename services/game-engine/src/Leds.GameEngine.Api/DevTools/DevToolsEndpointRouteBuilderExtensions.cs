@@ -34,7 +34,7 @@ public static class DevToolsEndpointRouteBuilderExtensions
 
                 return await next(context);
             })
-            .AddEndpointFilter(new DeveloperSandboxAccessFilter());
+            .AddEndpointFilter(new DeveloperRunAccessFilter());
 
         group.MapGet("/status", (IWebHostEnvironment env) =>
             TypedResults.Ok(new DevToolsStatusResponse(true, env.EnvironmentName)));
@@ -50,11 +50,10 @@ public static class DevToolsEndpointRouteBuilderExtensions
 
         group.MapPost("/runs/{runId:guid}/combat-scenarios/start", async Task<Ok<DevToolsCombatScenarioResult>> (
             Guid runId,
-            DevToolsStartCombatScenarioRequest request,
             IDevToolsRunDebugService service,
             CancellationToken cancellationToken) =>
         {
-            var result = await service.StartCombatScenarioAsync(runId, request.RiskTier, cancellationToken);
+            var result = await service.StartCombatScenarioAsync(runId, cancellationToken);
             return TypedResults.Ok(result);
         });
 
@@ -65,16 +64,6 @@ public static class DevToolsEndpointRouteBuilderExtensions
             CancellationToken cancellationToken) =>
         {
             var result = await service.AdvanceRoomsAsync(runId, request.Count, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
-        group.MapPost("/runs/{runId:guid}/current-room/palace-state", async Task<Ok<DevToolsRunDebugResult>> (
-            Guid runId,
-            DevToolsSetPalaceStateRequest request,
-            IDevToolsRunDebugService service,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await service.ForceCurrentRoomPalaceStateAsync(runId, request.State, cancellationToken);
             return TypedResults.Ok(result);
         });
 
@@ -157,15 +146,6 @@ public static class DevToolsEndpointRouteBuilderExtensions
             return TypedResults.Ok(result);
         });
 
-        group.MapGet("/runs/{runId:guid}/psyche", async Task<Ok<DevToolsRunPsycheResult>> (
-    Guid runId,
-    IDevToolsPsycheService service,
-    CancellationToken cancellationToken) =>
-        {
-            var result = await service.GetPsycheAsync(runId, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
         group.MapPost("/runs/{runId:guid}/party/add-ally", async Task<Ok<DevToolsRunDebugResult>> (
     Guid runId,
     DevToolsAddCompanionRequest request,
@@ -208,17 +188,6 @@ public static class DevToolsEndpointRouteBuilderExtensions
             return TypedResults.Ok(result);
         });
 
-        group.MapPost("/runs/{runId:guid}/characters/{characterId:guid}/skills/{skillKey}/unlock", async Task<Ok<DevToolsRunDebugResult>> (
-            Guid runId,
-            Guid characterId,
-            string skillKey,
-            IDevToolsRunDebugService service,
-            CancellationToken cancellationToken) =>
-        {
-            var result = await service.UnlockSandboxSkillAsync(runId, characterId, skillKey, cancellationToken);
-            return TypedResults.Ok(result);
-        });
-
         return endpoints;
     }
 }
@@ -227,9 +196,7 @@ public sealed record DevToolsStatusResponse(bool Enabled, string Environment);
 
 public sealed record DevToolsAdvanceRoomsRequest(int Count);
 
-public sealed record DevToolsStartCombatScenarioRequest(string RiskTier);
 
-public sealed record DevToolsSetPalaceStateRequest(string State);
 
 public sealed record DevToolsSetClimateRequest(string Climate);
 

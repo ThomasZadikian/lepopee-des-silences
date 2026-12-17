@@ -2,17 +2,13 @@ import { HttpError, httpRequest } from '../../../shared/api/httpClient';
 import { getAccessToken } from '../../account/authSession';
 import type {
   DevToolsCombatResponse,
-  DevToolsCombatRiskTier,
   DevToolsCombatScenarioResponse,
-  DevToolsRunPsycheResponse,
   DevToolsRunResponse,
   DevToolsStatusResponse,
-  PalaceRoomStateKey,
   RoomClimateKey,
 } from '../types/devToolsTypes';
 
 const tokenHeaderName = 'X-Leds-DevTools-Token';
-const unavailableMessage = 'Devtools indisponibles ou endpoint non implemente.';
 
 function tokenHeaders(token: string): HeadersInit {
   const accessToken = getAccessToken();
@@ -36,8 +32,17 @@ async function request<TResponse>(
       },
     });
   } catch (error) {
-    if (error instanceof HttpError && [403, 404, 501].includes(error.status)) {
-      throw new Error(unavailableMessage);
+    if (error instanceof HttpError) {
+      if (error.status === 401)
+        throw new Error('Session expirée : reconnecte-toi au compte développeur.');
+      if (error.status === 403)
+        throw new Error('Accès refusé : vérifie le jeton local et le rôle du compte, puis ouvre ta propre traversée.');
+      if (error.status === 409)
+        throw new Error('Cette traversée n’est plus active. Reprends-la ou ouvre une autre traversée.');
+      if (error.status === 404 && path === '/api/dev/v2/status')
+        throw new Error('DevTools désactivés sur cette API. Relance le jeu avec le script de développement.');
+      if (error.status === 404 && path.endsWith('/equipped') && (error.body === '' || error.body == null))
+        throw new Error('L’API DevTools ne trouve pas cette commande ou cette traversée. Recharge la traversée. Si le message persiste, relance les API depuis la même version que le client.');
     }
 
     throw error;
@@ -68,14 +73,6 @@ export const devToolsApi = {
     return post<DevToolsRunResponse>(token, `/api/dev/v2/runs/${runId}/advance-rooms`, { count });
   },
 
-  forcePalaceRoomState(token: string, runId: string, state: PalaceRoomStateKey) {
-    return post<DevToolsRunResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/current-room/palace-state`,
-      { state },
-    );
-  },
-
   forceRoomClimate(token: string, runId: string, climate: RoomClimateKey) {
     return post<DevToolsRunResponse>(
       token,
@@ -100,11 +97,10 @@ export const devToolsApi = {
     return post<DevToolsRunResponse>(token, `/api/dev/v2/runs/${runId}/curses/clear`);
   },
 
-  startCombatScenario(token: string, runId: string, riskTier: DevToolsCombatRiskTier) {
+  startCombatScenario(token: string, runId: string) {
     return post<DevToolsCombatScenarioResponse>(
       token,
       `/api/dev/v2/runs/${runId}/combat-scenarios/start`,
-      { riskTier },
     );
   },
 
@@ -127,15 +123,7 @@ export const devToolsApi = {
     );
   },
 
-  getPsyche(token: string, runId: string) {
-    return request<DevToolsRunPsycheResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/psyche`,
-      { method: 'GET' },
-    );
-  },
-
-    addAlly(token: string, runId: string, companionNpcKey: string) {
+  addAlly(token: string, runId: string, companionNpcKey: string) {
     return post<DevToolsRunResponse>(
       token,
       `/api/dev/v2/runs/${runId}/party/add-ally`,
@@ -170,13 +158,4 @@ export const devToolsApi = {
     );
   },
 
-  unlockSkill(token: string, runId: string, characterId: string, skillKey: string) {
-    return post<DevToolsRunResponse>(
-      token,
-      `/api/dev/v2/runs/${runId}/characters/${characterId}/skills/${skillKey}/unlock`,
-    );
-  },
-
 };
-
-export const devToolsUnavailableMessage = unavailableMessage;

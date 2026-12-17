@@ -25,7 +25,8 @@ public sealed class AddPermanentItemsCommandHandler : IRequestHandler<AddPermane
             new PlayerCharacterId(request.CharacterId),
             request.ItemDefinitionKeys,
             request.SourceRunId,
-            _timeProvider.GetUtcNow());
+            _timeProvider.GetUtcNow(),
+            request.Origin);
 
         await _repository.SaveAsync(profile, cancellationToken);
 

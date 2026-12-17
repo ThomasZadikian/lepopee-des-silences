@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Leds.Player.Application.Accounts;
 using Leds.Player.Application.Players;
+using Leds.Player.Domain.Players;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -212,7 +213,7 @@ public sealed class AccountController : ControllerBase
     {
         var accountId = GetRequiredGuidClaim("sub");
         var profile = await _sender.Send(
-            new CreateAccountCharacterCommand(accountId, request.DisplayName, request.ArchetypeKey),
+            new CreateAccountCharacterCommand(accountId, request.DisplayName, ArchetypeDefinitionSnapshot.PorteurKey),
             cancellationToken);
         return StatusCode(StatusCodes.Status201Created, profile);
     }
@@ -349,7 +350,7 @@ public sealed record CompleteMfaChallengeRequest(string ChallengeToken, string C
 public sealed record CompleteMfaRecoveryRequest(string ChallengeToken, string RecoveryCode);
 public sealed record PasswordRecoveryRequest(string Email);
 public sealed record PasswordResetRequest(string Token, string NewPassword);
-public sealed record CreateAccountCharacterRequest(string DisplayName, string ArchetypeKey);
+public sealed record CreateAccountCharacterRequest(string DisplayName);
 public sealed record ClaimGameSessionRequest(bool ConfirmTransfer = false);
 public sealed record AuthenticatedSessionHttpResponse(
     Guid AccountId,

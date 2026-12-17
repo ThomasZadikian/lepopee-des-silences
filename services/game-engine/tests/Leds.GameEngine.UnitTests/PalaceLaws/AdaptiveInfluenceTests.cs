@@ -41,38 +41,3 @@ public sealed class AdaptiveInfluenceTests
         act.Should().Throw<Leds.GameEngine.Domain.Common.DomainException>();
     }
 }
-
-public sealed class PalaceIndicatorTests
-{
-    [Fact]
-    public void Create_ShouldSetAllFields()
-    {
-        var indicator = PalaceIndicator.Create(
-            Guid.NewGuid(), "pressure.hostile", "Pression hostile",
-            "Le Palais se crispe.", "High");
-
-        indicator.IndicatorKey.Should().Be("pressure.hostile");
-        indicator.DisplayLabel.Should().Be("Pression hostile");
-        indicator.NarrativeText.Should().Be("Le Palais se crispe.");
-        indicator.Intensity.Should().Be("High");
-        indicator.IsExpired.Should().BeFalse();
-    }
-
-    [Fact]
-    public void IsExpired_ShouldBeTrue_WhenExpiresAtUtcPassed()
-    {
-        var indicator = PalaceIndicator.Create(
-            Guid.NewGuid(), "test", "Test", "Test text", "Low",
-            expiresAtUtc: DateTime.UtcNow.AddHours(-1));
-
-        indicator.IsExpired.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Create_ShouldThrow_WhenIndicatorKeyEmpty()
-    {
-        var act = () => PalaceIndicator.Create(
-            Guid.NewGuid(), "", "Label", "Text", "Low");
-        act.Should().Throw<Leds.GameEngine.Domain.Common.DomainException>();
-    }
-}

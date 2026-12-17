@@ -1,4 +1,6 @@
-import { httpRequestTo } from './httpClient';
+import { httpRequestTo } from './httpTransport';
+import { refreshSession } from './sessionRefreshApi';
+import { getAccessToken, renewAuthenticatedSessionIfNeeded } from '../../features/account/authSession';
 import { environment } from '../config/environment';
 
 export type RegisterAccountRequest = {
@@ -41,7 +43,6 @@ export type AuthenticatedSessionResponse = {
 
 export type CreateCharacterRequest = {
   displayName: string;
-  archetypeKey: string;
 };
 
 export type AccountCharacterResponse = {
@@ -117,8 +118,7 @@ export const playerApi = {
   completeMfaRecovery: (challengeToken: string, recoveryCode: string) =>
     post<AuthenticatedSessionResponse>(`${accountRoot}/mfa/recovery`, { challengeToken, recoveryCode }),
 
-  refreshSession: () =>
-    post<AuthenticatedSessionResponse>(`${accountRoot}/refresh`),
+  refreshSession,
 
   requestPasswordReset: (email: string) =>
     post<void>(`${accountRoot}/password-recovery`, { email }),
@@ -155,6 +155,13 @@ export const playerApi = {
       headers: authorizedHeaders(accessToken),
     }),
 
-  logout: (accessToken: string) =>
-    post<void>(`${accountRoot}/logout`, undefined, authorizedHeaders(accessToken)),
+  async logout(accessToken: string) {
+    if (accessToken === getAccessToken()) {
+      const session = await renewAuthenticatedSessionIfNeeded(refreshSession);
+      if (!session || session.accessToken !== getAccessToken())
+        throw new Error('La session a changé. Reconnecte-toi puis reprends ta traversée.');
+      accessToken = session.accessToken;
+    }
+    return post<void>(`${accountRoot}/logout`, undefined, authorizedHeaders(accessToken));
+  },
 };

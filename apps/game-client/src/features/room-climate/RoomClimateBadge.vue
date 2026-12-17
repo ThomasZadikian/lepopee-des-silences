@@ -19,7 +19,7 @@ const display = computed(() => resolveRoomClimateDisplay(props.climate));
   <button
     class="rcb-root"
     :class="{ 'rcb-root--empty': !display }"
-    :title="display ? `Climat actif : ${display.displayName}` : 'Aucun climat actif dans cette Room.'"
+    :title="display ? `Climat actif : ${display.displayName}` : 'Aucun climat actif dans cette salle.'"
     @click="emit('open')"
   >
     <span class="rcb-root__label">Climat</span>

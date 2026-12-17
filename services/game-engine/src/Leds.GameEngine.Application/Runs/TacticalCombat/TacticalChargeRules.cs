@@ -10,7 +10,7 @@ public static class TacticalChargeRules
         IReadOnlyCollection<Combatant> targets,
         IReadOnlyCollection<TacticalImpactDto> impacts)
     {
-        var useful = impacts.Where(i => i.VitalityDelta != 0).ToArray();
+        var useful = impacts.Where(i => i.VitalityDelta != 0 && !i.VitalityCapacityOnly).ToArray();
         if (useful.Length == 0)
             return;
 

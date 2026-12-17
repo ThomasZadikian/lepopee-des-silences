@@ -33,6 +33,7 @@ public sealed class GetPlayerRunSnapshotQueryHandler
             throw new Common.Exceptions.ConflictException("No available characters to start a run.");
         }
 
+        var permanentOrigins = profile.PermanentItems.ToDictionary(item => item.Id, item => item.Origin);
         return new PlayerRunSnapshotResponse(
             profile.Id.Value,
             profile.DisplayName,
@@ -60,7 +61,9 @@ public sealed class GetPlayerRunSnapshotQueryHandler
                 c.EquippedItemKeys.ToArray(),
                 c.Items.Where(item => item.IsEquipped && item.Position.HasValue)
                     .Select(item => new PlayerRunSnapshotEquipmentResponse(
-                        item.Id.Value, item.ItemDefinitionKey, item.Position!.Value.ToString()))
+                        item.Id.Value, item.ItemDefinitionKey, item.Position!.Value.ToString(),
+                        permanentOrigins.GetValueOrDefault(item.Id)
+                            ?? (item.Source == "archetype" ? new PlayerItemOrigin("Starter") : null)))
                     .ToArray())).ToArray());
     }
 }

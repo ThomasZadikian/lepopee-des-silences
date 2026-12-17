@@ -11,7 +11,9 @@ public sealed record ActivePalaceLawDto(
     string Version,
     string Rarity,
     string Polarity,
-    IReadOnlyCollection<string> Domains)
+    IReadOnlyCollection<string> Domains,
+    string? Duration = null,
+    Guid? ExpiresAtRoomId = null)
 {
     public static ActivePalaceLawDto FromDomain(ActivePalaceLaw activeLaw)
     {
@@ -24,6 +26,8 @@ public sealed record ActivePalaceLawDto(
             activeLaw.Version,
             activeLaw.Rarity,
             activeLaw.Polarity,
-            activeLaw.Domains.Select(domain => domain.ToString()).ToArray());
+            activeLaw.Domains.Select(domain => domain.ToString()).ToArray(),
+            activeLaw.Duration,
+            activeLaw.ExpiresAtRoomId);
     }
 }

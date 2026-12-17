@@ -54,7 +54,7 @@ if ($occupiedPorts) {
     throw "Required local ports already in use: $($occupiedPorts -join ', '). Stop the previous client and APIs first."
 }
 
-Write-Host '=== LEDs local development ===' -ForegroundColor Cyan
+Write-Host '=== Le tome des silences - Infinite way | Local development ===' -ForegroundColor Cyan
 Push-Location $repoRoot
 try {
     & dotnet --version
@@ -86,7 +86,9 @@ try {
         ConnectionStrings__GameEngineDb = 'Host=127.0.0.1;Port=5432;Database=leds_game_engine;Username=postgres;Password=postgres'
         ConnectionStrings__PlayerDb = 'Host=127.0.0.1;Port=5433;Database=leds_player;Username=postgres;Password=postgres'
         ConnectionStrings__CatalogDb = 'Host=127.0.0.1;Port=5434;Database=leds_catalog;Username=postgres;Password=postgres'
-        CatalogSeed__ApplyOnStartup = 'true'
+        CatalogContent__RunsEnabled = 'true'
+        CatalogContent__PublishHallCombatLoop = 'true'
+        CatalogSeed__ApplyOnStartup = 'false'
         CatalogGateway__BaseUrl = 'http://localhost:5193'
         PlayerGateway__BaseUrl = 'http://localhost:5189'
         Cors__AllowedOrigins__0 = 'http://localhost:5173'
@@ -97,7 +99,7 @@ try {
     }
     $previous = @{}
     $secretSettings = @('Authentication__Jwt__SigningKey', 'Authentication__MfaProtectionKey',
-        'Authentication__InternalServiceKey', 'PlayerGateway__InternalServiceKey')
+        'Authentication__InternalServiceKey', 'PlayerGateway__InternalServiceKey', 'DevTools__Token')
     foreach ($name in (@($settings.Keys) + $secretSettings)) {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
@@ -109,6 +111,8 @@ try {
 
         Initialize-LedsPlayerAuthenticationSecrets -RepositoryRoot $repoRoot
         $env:Authentication__InternalServiceKey = $env:PlayerGateway__InternalServiceKey
+        $localDevToolsToken = Get-LedsLocalDevToolsToken -RepositoryRoot $repoRoot
+        $env:DevTools__Token = $localDevToolsToken
 
         Write-Host 'Launching the APIs...' -ForegroundColor Yellow
         Start-LedsService 'services\catalog' 'dotnet run --project src\Leds.Catalog.Api --launch-profile http'
@@ -134,4 +138,5 @@ finally {
 
 Write-Host ''
 Write-Host '=== Ready: http://localhost:5173 ===' -ForegroundColor Cyan
+Write-Host "Local DevTools token (paste only in the developer island panel): $localDevToolsToken" -ForegroundColor DarkCyan
 Write-Host 'To stop: .\scripts\dev\stop-dev.ps1' -ForegroundColor Yellow

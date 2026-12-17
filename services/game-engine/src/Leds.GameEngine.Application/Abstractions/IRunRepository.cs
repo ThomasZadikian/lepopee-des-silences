@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Abstractions;
 
@@ -16,10 +16,19 @@ public interface IRunRepository
 
     Task<bool> HasActiveOrSuspendedAsync(Guid playerId, RunMode mode, CancellationToken cancellationToken);
 
+    Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(Guid playerId, CancellationToken cancellationToken);
+
     Task UpdateAsync(Run run, CancellationToken cancellationToken);
 
-    Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken);
-
-    Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken);
-
+    Task UpdateWithRewardAsync(Run run, Domain.Rewards.RewardOffer offer, CancellationToken cancellationToken);
 }
+
+
+// Only equipment and forge materials cross a normal Hall traversal boundary.
+public sealed record PalaceWardrobeSnapshot(IReadOnlyCollection<RunItem> Items,
+    IReadOnlyCollection<PalaceWardrobeMember> Members, PalaceForgeReserve? Reserve,
+    IReadOnlyCollection<PalaceForgeReserve>? ChromaticReserves = null);
+
+public sealed record PalaceWardrobeMember(string DefinitionKey, IReadOnlyCollection<RunEquipmentAssignment> Assignments);
+
+public sealed record PalaceForgeReserve(int Quantity, RunItemOrigin? Origin);

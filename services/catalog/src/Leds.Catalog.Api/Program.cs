@@ -27,23 +27,35 @@ if (app.Environment.IsDevelopment())
 
 using (var scope = app.Services.CreateScope())
 {
+    var dbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     if (app.Environment.IsDevelopment())
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         await dbContext.Database.MigrateAsync();
-    }
 
-    if (app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
+    var runsEnabled = app.Configuration.GetValue<bool>("CatalogContent:RunsEnabled");
+    var hallCombatLoop = app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
+    // The Hall stage deliberately does not import the previous catalogue.
+    if (runsEnabled && !hallCombatLoop && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
     {
-        var seedRunner = scope.ServiceProvider.GetRequiredService<CatalogSeedRunner>();
-        await seedRunner.ApplyBaseSeedAsync();
-
         var externalSeeder = scope.ServiceProvider.GetRequiredService<ExternalCatalogContentSeeder>();
         await externalSeeder.ApplyAsync();
     }
 
+    if (hallCombatLoop)
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(dbContext);
+    else if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
+        await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
+
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
-    await integrityValidator.ValidateAsync();
+    if (runsEnabled)
+    {
+        await CatalogCampaignLawsBootstrap.ApplyAsync(dbContext);
+        await integrityValidator.ValidateAsync(hallCombatLoop: hallCombatLoop);
+    }
+    else
+    {
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(dbContext);
+        await integrityValidator.ValidateDraftAsync();
+    }
 }
 
 app.MapControllers();

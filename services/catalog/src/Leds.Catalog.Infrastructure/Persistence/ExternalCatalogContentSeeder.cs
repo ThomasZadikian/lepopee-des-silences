@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Leds.Catalog.Domain.Npcs;
 using Leds.Catalog.Domain.Gameplay;
@@ -136,7 +136,6 @@ public sealed class ExternalCatalogContentSeeder
         e.MaxDepth = item.MaxDepth;
         e.TagsJson = JsonSerializer.Serialize(item.Tags ?? [], JsonOptions);
         e.CompatibleRoomTypesJson = JsonSerializer.Serialize(item.CompatibleRoomTypes ?? [], JsonOptions);
-        e.CompatiblePalaceRoomStatesJson = JsonSerializer.Serialize(item.CompatiblePalaceRoomStates ?? [], JsonOptions);
         e.CompatibleRoomClimatesJson = JsonSerializer.Serialize(item.CompatibleRoomClimates ?? [], JsonOptions);
         e.EmotionalAffinity = string.IsNullOrWhiteSpace(item.EmotionalAffinity)
             ? throw new InvalidOperationException(
@@ -144,7 +143,6 @@ public sealed class ExternalCatalogContentSeeder
             : EmotionalRegisterCatalog.CodeOf(EmotionalRegisterCatalog.Parse(item.EmotionalAffinity));
         e.IsRecurring = item.IsRecurring;
         e.PersonaJson = item.Persona is null ? null : JsonSerializer.Serialize(item.Persona, JsonOptions);
-        e.WoundsJson = JsonSerializer.Serialize(item.Wounds ?? [], JsonOptions);
         e.DialogueGraphJson = item.DialogueGraph is null ? null : JsonSerializer.Serialize(item.DialogueGraph, JsonOptions);
         e.EncounterKeysJson = JsonSerializer.Serialize(item.EncounterKeys ?? [], JsonOptions);
         e.UpdatedAtUtc = now;
@@ -197,14 +195,12 @@ public sealed class ExternalCatalogContentSeeder
         string? Status,
         IReadOnlyList<string>? Tags,
         IReadOnlyList<string>? CompatibleRoomTypes,
-        IReadOnlyList<string>? CompatiblePalaceRoomStates,
         IReadOnlyList<string>? CompatibleRoomClimates,
         int? MinDepth,
         int? MaxDepth,
         string? EmotionalAffinity,
         bool IsRecurring,
         NpcPersona? Persona,
-        List<NpcWound>? Wounds,
         NpcDialogueGraph? DialogueGraph,
         IReadOnlyList<string>? EncounterKeys);
 

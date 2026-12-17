@@ -33,8 +33,6 @@ public sealed class NpcDefinitionEntityConfiguration : IEntityTypeConfiguration<
             .HasColumnName("is_recurring").IsRequired().HasDefaultValue(false);
         builder.Property(e => e.PersonaJson)
             .HasColumnName("persona_json").HasColumnType("jsonb");
-        builder.Property(e => e.WoundsJson)
-            .HasColumnName("wounds_json").HasColumnType("jsonb").IsRequired().HasDefaultValue("[]");
         builder.Property(e => e.DialogueGraphJson)
             .HasColumnName("dialogue_graph_json").HasColumnType("jsonb");
         builder.Property(e => e.EncounterKeysJson)

@@ -1,12 +1,15 @@
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
-using Leds.GameEngine.Domain.Actors;
 
 namespace Leds.GameEngine.Domain.Combats;
 
-public sealed class Combatant : IActorInstance
+public sealed class Combatant
 {
+    public const string ChromaticRarity = "Chromatic";
+    public const string LastBastionStatusKey = "talent.porteur.dernier-rempart";
+    public const int LastBastionDefensePercent = 25;
+    public const int LastBastionDamageReductionPercent = 20;
     private Combatant(
         CombatantId id,
         string sourceKey,
@@ -21,13 +24,13 @@ public sealed class Combatant : IActorInstance
         int mana,
         int maxMana,
         decimal charge,
-        CombatantStatus status,
         IReadOnlyCollection<CombatantSkill> skills,
         CombatantBaseStatSnapshot baseStatSnapshot,
         CombatantRuntimeState runtimeState,
         bool hasActedThisCombat = false,
         Guid? characterInstanceId = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null)
     {
         Id = id;
         SourceKey = sourceKey;
@@ -37,8 +40,11 @@ public sealed class Combatant : IActorInstance
         DisplayName = displayName;
         Side = side;
         Archetype = archetype;
+        Rarity = side == CombatantSide.Enemy && !string.IsNullOrWhiteSpace(rarity)
+            ? rarity.Trim()
+            : null;
         NaturalEmotionalType = naturalEmotionalType;
-        MaxVitality = maxVitality;
+        BaseMaxVitality = maxVitality;
         CurrentVitality = currentVitality;
         Guard = guard;
         BaseGuard = baseGuard;
@@ -46,7 +52,6 @@ public sealed class Combatant : IActorInstance
         MaxMana = maxMana;
         HasActedThisCombat = hasActedThisCombat;
         Charge = charge;
-        Status = status;
         _permanentSkills = skills;
         BaseStatSnapshot = baseStatSnapshot;
         RuntimeState = runtimeState;
@@ -57,18 +62,33 @@ public sealed class Combatant : IActorInstance
     public string SourceKey { get; }
     public string SourceDefinitionKey { get; }
     public Guid? CharacterInstanceId { get; }
-    public Guid ActorInstanceId => CharacterInstanceId ?? Id.Value;
-    public string ActorDefinitionKey => SourceDefinitionKey;
-    public ActorKind ActorKind => Side == CombatantSide.Enemy
-        ? global::Leds.GameEngine.Domain.Actors.ActorKind.Enemy
-        : SourceDefinitionKey.Contains("player.self", StringComparison.OrdinalIgnoreCase)
-            ? global::Leds.GameEngine.Domain.Actors.ActorKind.Protagonist
-            : global::Leds.GameEngine.Domain.Actors.ActorKind.Companion;
     public string DisplayName { get; }
     public CombatantSide Side { get; }
     public string Archetype { get; }
+    /// <summary>Catalog rarity at encounter generation, independent of encounter tier.</summary>
+    public string? Rarity { get; }
+    public EnemyTalentLoadout? EnemyTalents { get; private set; }
+
+    /// <summary>Restores presentation and rules metadata only; persisted stats are already scaled.</summary>
+    public void RestoreEnemyTalents(EnemyTalentLoadout loadout)
+    {
+        if (Side != CombatantSide.Enemy || EnemyTalents is not null)
+            throw new InvalidOperationException("Enemy talents can only be set once on an enemy.");
+        _ = loadout.Progression;
+        EnemyTalents = loadout;
+    }
+    public int RarityStatBonusPercent => Rarity?.ToLowerInvariant() switch
+    {
+        "uncommon" => 25,
+        "rare" => 75,
+        "epic" => 125,
+        "legendary" => 175,
+        "chromatic" => 225,
+        _ => 0,
+    };
     public EmotionalType NaturalEmotionalType { get; }
-    public int MaxVitality { get; }
+    public int BaseMaxVitality { get; private set; }
+    public int MaxVitality => BaseMaxVitality + (HasLastBastion ? LastBastionBonus(BaseMaxVitality) : 0);
     public int CurrentVitality { get; private set; }
     public int Guard { get; private set; }
 
@@ -79,22 +99,36 @@ public sealed class Combatant : IActorInstance
     public int BaseGuard { get; private set; }
 
     public int Mana { get; private set; }
-    public int MaxMana { get; }
+    public int MaxMana { get; private set; }
     public decimal Charge { get; private set; }
-    public CombatantStatus Status { get; private set; }
+    public CombatantStatus Status => IsDefeated ? CombatantStatus.Defeated : CombatantStatus.Active;
 
     /// <summary>
-    /// "Loi du Tapis Propre" (law.tapis-propre): true once this combatant has taken
-    /// any action (of any kind) in the current combat. A first turn spent on movement,
-    /// buff or heal still counts as "having acted" —
-    /// only a Damage-type skill is gated while this is false (see
-    /// CombatSkillActionValidator).
+    /// True once this combatant has performed an action in the current combat;
+    /// used by the Loi des Présentations to announce the first enemy skill.
     /// </summary>
     public bool HasActedThisCombat { get; private set; }
 
     public void MarkActedThisCombat() => HasActedThisCombat = true;
 
-    private readonly IReadOnlyCollection<CombatantSkill> _permanentSkills;
+    private IReadOnlyCollection<CombatantSkill> _permanentSkills;
+
+    internal void KeepOnlyBasicTacticalActions() =>
+        _permanentSkills = _permanentSkills.Where(skill =>
+            Tactical.TacticalBasicAttack.IsAnyBasicKey(skill.Key)
+            || string.Equals(skill.Key, "skill.basic.guard", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    internal void IncludeCombatTalentSkill(CombatantSkill skill)
+    {
+        if (!_permanentSkills.Any(known => string.Equals(known.Key, skill.Key, StringComparison.OrdinalIgnoreCase)))
+            _permanentSkills = [.. _permanentSkills, skill];
+    }
+
+    internal void InstallHeroKit(IReadOnlyCollection<CombatantSkill> skills)
+    {
+        var ownedKeys = skills.Select(skill => skill.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _permanentSkills = [.. _permanentSkills.Where(skill => !ownedKeys.Contains(skill.Key)), .. skills];
+    }
 
     /// <summary>The combatant's own, permanently-owned skills (what persistence should
     /// save) — excludes anything temporarily granted via a SkillGrant status effect
@@ -113,7 +147,7 @@ public sealed class Combatant : IActorInstance
                 .SelectMany(e => e.GrantedSkills))
             .ToArray();
 
-    public bool IsDefeated => Status == CombatantStatus.Defeated;
+    public bool IsDefeated => CurrentVitality <= 0;
     /// <summary>
     /// Optional emotional attack type override, set from an AttackTypeOverride run
     /// modifier at combat creation (e.g. an item that changes the hero's type).
@@ -322,6 +356,8 @@ public sealed class Combatant : IActorInstance
     public int EffectiveCriticalChanceBonusPercent
         => CriticalChanceBonusPercent + EffectiveStat(CombatStat.CriticalChanceBonus, 0);
 
+    public int EffectivePhysicalDamageTakenPercent => Math.Max(0, EffectiveStat(CombatStat.PhysicalDamageTakenPercent, 0));
+
     /// <summary>
     /// Percentage points subtracted from a skill's mana/charge cost at cast time — e.g.
     /// Mina's "Protection de Him'Lit" (-5%, permanent). See CombatSkillEffectResolver.
@@ -352,13 +388,35 @@ public sealed class Combatant : IActorInstance
     /// Immutable stat values frozen at combat creation.
     /// Canonical source for base/max/starting values.
     /// </summary>
-    public CombatantBaseStatSnapshot BaseStatSnapshot { get; }
+    public CombatantBaseStatSnapshot BaseStatSnapshot { get; private set; }
 
     /// <summary>
     /// Mutable runtime state during combat.
     /// Canonical source for current vitality, guard, mana, charge.
     /// </summary>
     public CombatantRuntimeState RuntimeState { get; }
+
+    // Called at creation, not during restore. The resulting base snapshot and
+    // resources already include the bonus and are persisted in existing fields.
+    internal void ApplyStartingStatBonus(int percent)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(percent);
+        ApplyStartingStatFactor(1m + percent / 100m);
+    }
+
+    private void ApplyStartingStatFactor(decimal factor)
+    {
+        if (factor == 1m) return;
+        BaseStatSnapshot = BaseStatSnapshot.WithStartingStatFactor(factor);
+        RuntimeState.ApplyStartingStatFactor(factor);
+        BaseMaxVitality = BaseStatSnapshot.MaxVitality;
+        BaseGuard = BaseStatSnapshot.StartingGuard;
+        CurrentVitality = RuntimeState.CurrentVitality;
+        Guard = RuntimeState.CurrentGuard;
+        Mana = RuntimeState.CurrentMana;
+        MaxMana = RuntimeState.MaxMana;
+        Charge = RuntimeState.CurrentCharge;
+    }
 
     public static Combatant CreateAlly(
         string sourceKey,
@@ -401,7 +459,6 @@ public sealed class Combatant : IActorInstance
             mana: 0,
             maxMana: runtimeState.MaxMana,
             charge: 0,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
@@ -426,7 +483,12 @@ public sealed class Combatant : IActorInstance
         int movement = 4,
         EmotionalType naturalEmotionalType = EmotionalType.Neutral,
         Guid? characterInstanceId = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null,
+        CombatTalentProgression talents = default,
+        EnemyTalentLoadout? talentLoadout = null,
+        int roomStatBonusPercent = 0,
+        int startingEvasion = 0)
     {
         var id = CombatantId.New();
         var snapshot = CombatantBaseStatSnapshot.Create(
@@ -449,7 +511,7 @@ public sealed class Combatant : IActorInstance
             currentMana: mana,
             maxMana: mana);
 
-        return new Combatant(
+        var enemy = new Combatant(
             id,
             sourceKey,
             displayName,
@@ -463,12 +525,25 @@ public sealed class Combatant : IActorInstance
             mana: mana,
             maxMana: runtimeState.MaxMana,
             charge: 0,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
             characterInstanceId: characterInstanceId,
-            sourceDefinitionKey: sourceDefinitionKey);
+            sourceDefinitionKey: sourceDefinitionKey,
+            rarity: rarity);
+        if (talentLoadout is not null)
+            enemy.RestoreEnemyTalents(talentLoadout);
+        var progressionPercent = (talentLoadout?.Progression ?? talents).StatBonusPercent + enemy.RarityStatBonusPercent;
+        ArgumentOutOfRangeException.ThrowIfNegative(roomStatBonusPercent);
+        // Talent and rarity share one additive block. The room scales that block.
+        // Keep the product exact until each stat (including evasion) is rounded.
+        var factor = (1m + progressionPercent / 100m) * (1m + roomStatBonusPercent / 100m);
+        enemy.ApplyStartingStatFactor(factor);
+        if (startingEvasion > 0)
+            enemy.ApplyStatusEffect(CombatStatusEffect.Create(EquipmentEvasionKey, "Esquive", StatusEffectKind.StatModifier,
+                0, 1, CombatTalentProgression.ScaleByFactor(startingEvasion, factor),
+                stat: CombatStat.Evasion, isPermanent: true));
+        return enemy;
     }
 
     public static Combatant Create(
@@ -563,7 +638,6 @@ public sealed class Combatant : IActorInstance
             mana,
             resolvedMaxMana,
             charge,
-            CombatantStatus.Active,
             skills?.ToArray() ?? Array.Empty<CombatantSkill>(),
             snapshot,
             runtimeState,
@@ -573,10 +647,9 @@ public sealed class Combatant : IActorInstance
 
     public void MarkDefeated()
     {
-        if (Status == CombatantStatus.Defeated)
+        if (IsDefeated)
             throw new DomainException("Combatant is already defeated.");
 
-        Status = CombatantStatus.Defeated;
         CurrentVitality = 0;
         RuntimeState.MarkDefeated();
     }
@@ -589,7 +662,6 @@ public sealed class Combatant : IActorInstance
         RuntimeState.Revive(MaxVitality, vitality);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
-        Status = CombatantStatus.Active;
     }
 
     public void ApplyDamage(int amount)
@@ -600,15 +672,14 @@ public sealed class Combatant : IActorInstance
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
+        if (Tactical.TacticalCombat.IsHallHimlit(this))
+            amount = Math.Min(amount, (int)Math.Min(int.MaxValue, (long)Guard + CurrentVitality - 1));
+        if (amount == 0) return;
         RuntimeState.ApplyDamage(amount);
 
         Guard = RuntimeState.CurrentGuard;
         CurrentVitality = RuntimeState.CurrentVitality;
 
-        if (CurrentVitality == 0)
-        {
-            Status = CombatantStatus.Defeated;
-        }
     }
 
     /// <summary>Direct vitality damage bypassing guard — used by DoT (poison/burn).</summary>
@@ -620,13 +691,11 @@ public sealed class Combatant : IActorInstance
         if (IsDefeated)
             throw new DomainException("Defeated combatants cannot receive damage.");
 
+        if (Tactical.TacticalCombat.IsHallHimlit(this)) amount = Math.Min(amount, CurrentVitality - 1);
+        if (amount == 0) return;
         RuntimeState.ApplyVitalityDamage(amount);
         CurrentVitality = RuntimeState.CurrentVitality;
 
-        if (CurrentVitality == 0)
-        {
-            Status = CombatantStatus.Defeated;
-        }
     }
 
     public void GainGuard(int amount)
@@ -689,7 +758,8 @@ public sealed class Combatant : IActorInstance
         EmotionalType naturalEmotionalType = EmotionalType.Neutral,
         Guid? characterInstanceId = null,
         IReadOnlyCollection<EmotionalAffinityModifier>? emotionalAffinityModifiers = null,
-        string? sourceDefinitionKey = null)
+        string? sourceDefinitionKey = null,
+        string? rarity = null)
     {
         var snapshot = baseStatSnapshot ?? CombatantBaseStatSnapshot.Rehydrate(
             Guid.NewGuid(),
@@ -714,7 +784,15 @@ public sealed class Combatant : IActorInstance
             DateTime.UtcNow,
             maxMana: maxMana);
 
-        var combatant = new Combatant(id, sourceKey, displayName, side, archetype, naturalEmotionalType, maxVitality, currentVitality, guard, baseGuard, mana, runtimeState?.MaxMana ?? maxMana, charge, status, skills, snapshot, state, hasActedThisCombat, characterInstanceId, sourceDefinitionKey);
+        // Old snapshots could carry an Active marker despite zero vitality. Keep both
+        // persisted vitality mirrors consistent without resurrecting a defeated combatant.
+        if (currentVitality <= 0 || state.IsDefeated || status == CombatantStatus.Defeated)
+        {
+            currentVitality = 0;
+            if (!state.IsDefeated)
+                state.MarkDefeated();
+        }
+        var combatant = new Combatant(id, sourceKey, displayName, side, archetype, naturalEmotionalType, maxVitality, currentVitality, guard, baseGuard, mana, runtimeState?.MaxMana ?? maxMana, charge, skills, snapshot, state, hasActedThisCombat, characterInstanceId, sourceDefinitionKey, rarity);
         combatant.AttackTypeOverride = attackTypeOverride;
         combatant.TypedDamageReductionPercent = typedDamageReductionPercent ?? new Dictionary<EmotionalType, int>();
         combatant.ApplyEquipmentCombatModifiers(
@@ -743,9 +821,6 @@ public sealed class Combatant : IActorInstance
         RuntimeState.DebugSetVitals(MaxVitality, vitality, guard);
         CurrentVitality = RuntimeState.CurrentVitality;
         Guard = RuntimeState.CurrentGuard;
-        Status = CurrentVitality == 0
-            ? CombatantStatus.Defeated
-            : CombatantStatus.Active;
     }
 
     public void GainMana(int amount)
@@ -786,6 +861,7 @@ public sealed class Combatant : IActorInstance
 
     // ── Durable status effects (DoT/HoT, buffs/debuffs, control) ──────────────
 
+    public const string EquipmentEvasionKey = "equipment:evasion";
     private readonly List<CombatStatusEffect> _statusEffects = new();
 
     /// <summary>Active durable effects (poison, regen, buffs/debuffs, stun…).</summary>
@@ -795,12 +871,16 @@ public sealed class Combatant : IActorInstance
     {
         ArgumentNullException.ThrowIfNull(predicate);
 
-        var effect = _statusEffects.FirstOrDefault(predicate);
+        var effect = _statusEffects.FirstOrDefault(effect => effect.Key != EquipmentEvasionKey && predicate(effect));
         if (effect is null)
             return false;
 
         if (effect.RemoveOneStack())
+        {
             _statusEffects.Remove(effect);
+            if (effect.Key == LastBastionStatusKey)
+                ClampToCurrentVitalityLimit();
+        }
 
         return true;
     }
@@ -828,14 +908,78 @@ public sealed class Combatant : IActorInstance
             _statusEffects.Add(effect);
     }
 
+    internal void ReplaceStatusEffect(CombatStatusEffect status)
+    {
+        RemoveStatusEffect(status.Key);
+        ApplyStatusEffect(status);
+    }
+
+    internal void RemoveStatusEffect(string key)
+    {
+        var removed = _statusEffects.RemoveAll(effect => string.Equals(effect.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (removed > 0 && string.Equals(key, LastBastionStatusKey, StringComparison.OrdinalIgnoreCase))
+            ClampToCurrentVitalityLimit();
+    }
+
+    public bool HasLastBastion => _statusEffects.Any(effect => effect.Key == LastBastionStatusKey);
+
+    internal void ApplyLastBastionStatus(CombatStatusEffect status)
+    {
+        if (IsDefeated) return;
+        var existing = _statusEffects.FindIndex(effect => effect.Key == LastBastionStatusKey);
+        if (existing >= 0)
+        {
+            // Replace the clock in place: removing the old effect would clamp
+            // health and adding another one would heal on every refresh.
+            _statusEffects[existing] = status;
+            return;
+        }
+
+        _statusEffects.Add(status);
+        var bonus = MaxVitality - BaseMaxVitality;
+        if (bonus > 0)
+            ApplyHeal(bonus);
+    }
+
+    private static int LastBastionBonus(int value) =>
+        (int)Math.Round(value * (LastBastionDefensePercent / 100m), MidpointRounding.AwayFromZero);
+
+    private void ClampToCurrentVitalityLimit()
+    {
+        var excess = CurrentVitality - MaxVitality;
+        if (excess > 0) ApplyVitalityDamage(excess);
+    }
+
     /// <summary>Rehydration only: re-attaches a persisted effect without stacking.</summary>
     public void RehydrateStatusEffect(CombatStatusEffect effect) => _statusEffects.Add(effect);
+
+    /// <summary>Projected before guard, current HP, or simultaneous effects; uses the same reduction as resolution.</summary>
+    public int PeekStatusPerTickAmount(CombatStatusEffect effect)
+    {
+        var amount = Math.Max(0, effect.PeekPerTickAmount(MaxVitality));
+        return effect.Kind == StatusEffectKind.DamageOverTime ? ApplyPeriodicDamageReduction(amount, effect) : amount;
+    }
+
+    private int ApplyPeriodicDamageReduction(
+        int amount, CombatStatusEffect effect, decimal incomingDamageMultiplier = 1m)
+    {
+        var reduced = DotDamageReductionPercent > 0
+            ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
+            : amount;
+        var physicalStacks = EffectivePhysicalDamageTakenPercent > 0
+            ? effect.StackOrigins.Count(origin => origin.IsPhysical) : 0;
+        var exposure = physicalStacks > 0
+            ? 1m + EffectivePhysicalDamageTakenPercent * ((decimal)physicalStacks / effect.Stacks) / 100m : 1m;
+        var multiplier = incomingDamageMultiplier * exposure;
+        return multiplier == 1m ? reduced : (int)Math.Round(reduced * multiplier, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>
     /// Advances all durable effects to <paramref name="currentTick"/>: applies any due
     /// DoT/HoT and removes expired effects. Returns what happened (for combat logs).
     /// </summary>
-    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick)
+    public IReadOnlyCollection<StatusTickEvent> TickStatusEffects(int currentTick, decimal incomingDamageMultiplier = 1m,
+        Func<CombatStatusEffect, int, int>? moveDamage = null, Func<CombatStatusEffect, decimal>? outgoingDamageMultiplier = null)
     {
         if (_statusEffects.Count == 0)
             return Array.Empty<StatusTickEvent>();
@@ -851,21 +995,23 @@ public sealed class Combatant : IActorInstance
                 {
                     if (effect.Kind == StatusEffectKind.DamageOverTime)
                     {
-                        var reduced = DotDamageReductionPercent > 0
-                            ? Math.Max(0, (int)Math.Round(amount * (1.0 - Math.Min(DotDamageReductionPercent, 100) / 100.0)))
-                            : amount;
+                        var reduced = ApplyPeriodicDamageReduction(amount, effect, incomingDamageMultiplier * (outgoingDamageMultiplier?.Invoke(effect) ?? 1m));
+                        if (moveDamage is not null && reduced > 0) reduced = moveDamage(effect, reduced);
+                        var before = CurrentVitality;
+                        var guardBefore = Guard;
                         if (reduced > 0)
                             ApplyDamage(reduced);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, reduced, false,
-                            effect.StackSourceIds));
+                            effect.StackSourceIds, before - CurrentVitality, IsDefeated, guardBefore - Guard));
                     }
                     else if (effect.Kind == StatusEffectKind.HealOverTime && CurrentVitality < MaxVitality)
                     {
+                        var before = CurrentVitality;
                         ApplyHeal(amount);
                         events.Add(new StatusTickEvent(
                             effect.Key, effect.DisplayName, effect.Kind, amount, false,
-                            effect.StackSourceIds));
+                            effect.StackSourceIds, CurrentVitality - before));
                     }
                     else if (effect.Kind == StatusEffectKind.GuardOverTime)
                     {
@@ -880,6 +1026,8 @@ public sealed class Combatant : IActorInstance
             if (effect.IsExpired(currentTick))
             {
                 _statusEffects.Remove(effect);
+                if (effect.Key == LastBastionStatusKey)
+                    ClampToCurrentVitalityLimit();
                 events.Add(new StatusTickEvent(
                     effect.Key, effect.DisplayName, effect.Kind, 0, true,
                     effect.StackSourceIds));
@@ -903,26 +1051,41 @@ public sealed class Combatant : IActorInstance
             .Where(e => e.Kind == StatusEffectKind.StatModifier && e.Stat == stat && e.IsMagnitudePercentOfBaseStat)
             .Sum(e => e.Magnitude * e.Stacks);
 
+    public int TrainingBossEffectMagnitude(string key) =>
+        _statusEffects.FirstOrDefault(effect => effect.Key == key)?.Magnitude ?? 0;
+
+    private int TrainingBossAuraPercent(CombatStat stat) => stat is CombatStat.AttackPower or CombatStat.Defense
+        or CombatStat.Speed or CombatStat.Movement or CombatStat.Focus or CombatStat.MagicAttack or CombatStat.MagicDefense
+        ? TrainingBossEffectMagnitude(Tactical.TacticalCombat.TrainingBossAura) : 0;
+
     private int EffectiveStat(CombatStat stat, int baseValue)
-        => baseValue
-            + StatModifierFlatSum(stat)
-            + (int)Math.Round(baseValue * StatModifierPercentSum(stat) / 100.0);
+    {
+        var bossAura = TrainingBossAuraPercent(stat);
+        var percent = StatModifierPercentSum(stat) + bossAura;
+        var rounding = bossAura != 0 || Tactical.TacticalCombat.IsTrainingBoss(this)
+            ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven;
+        return baseValue + StatModifierFlatSum(stat) + (int)Math.Round(baseValue * percent / 100.0, rounding);
+    }
 
     // Effective stats = base snapshot + active StatModifier effects (flat and/or
     // percent-of-base; debuffs are negative).
     public int EffectiveAttackPower => Math.Max(0, EffectiveStat(CombatStat.AttackPower, BaseStatSnapshot.AttackPower));
-    public int EffectiveDefense => Math.Max(0, EffectiveStat(CombatStat.Defense, BaseStatSnapshot.Defense));
+    public int EffectiveDefense => Math.Max(0, EffectiveStat(CombatStat.Defense, BaseStatSnapshot.Defense)
+        + (HasLastBastion ? LastBastionBonus(BaseStatSnapshot.Defense) : 0));
     public int EffectiveSpeed => Math.Max(1, EffectiveStat(CombatStat.Speed, BaseStatSnapshot.Speed));
     public int EffectiveMovement => Math.Max(1, EffectiveStat(CombatStat.Movement, BaseStatSnapshot.Movement));
     public int EffectiveFocus => Math.Max(0, EffectiveStat(CombatStat.Focus, BaseStatSnapshot.Focus));
     public int EffectiveEvasion => Math.Max(0, EffectiveStat(CombatStat.Evasion, 0));
     public int EffectiveMagicAttack => Math.Max(0, EffectiveStat(CombatStat.MagicAttack, BaseStatSnapshot.MagicAttack));
-    public int EffectiveMagicDefense => Math.Max(0, EffectiveStat(CombatStat.MagicDefense, BaseStatSnapshot.MagicDefense));
+    public int EffectiveMagicDefense => Math.Max(0, EffectiveStat(CombatStat.MagicDefense, BaseStatSnapshot.MagicDefense)
+        + (HasLastBastion ? LastBastionBonus(BaseStatSnapshot.MagicDefense) : 0));
 
     // Control flags consumed by tactical action validation.
     public bool IsStunned => _statusEffects.Any(e => e.Kind == StatusEffectKind.Stun);
     public bool IsSilenced => _statusEffects.Any(e => e.Kind == StatusEffectKind.Silence);
-    public bool HasTacticalSlow => _statusEffects.Any(e =>
-        e.Key.StartsWith("equipment.temporal-slow", StringComparison.OrdinalIgnoreCase));
     public bool IsActivationBlocked => IsStunned || IsSilenced;
+    // EffectiveMovement retains its legacy display floor of one; a modifier
+    // that actually reduces movement to zero still prevents a moving reaction.
+    public bool IsImmobilized => EffectiveStat(CombatStat.Movement, BaseStatSnapshot.Movement) <= 0;
+    public bool CanPerformRiposte => !IsDefeated && !IsActivationBlocked && !IsImmobilized;
 }

@@ -2,7 +2,6 @@ using FluentAssertions;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Markov;
 using Leds.GameEngine.Domain.Rooms;
-using Leds.GameEngine.Infrastructure.Generation.Psyche;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Types;
 using Leds.GameEngine.Infrastructure.Markov;
 
@@ -12,13 +11,11 @@ public sealed class InfiniteGenerationTests
 {
     private const string Version = StaticRoomTypeMarkovMatrixProvider.SupportedVersion;
 
-    // NOTE: adapte les arguments du constructeur si ton cablage differe (trace sink, calibration).
     private static MarkovRoomTypeResolver CreateResolver() =>
         new(
             new StaticRoomTypeMarkovMatrixProvider(),
             new MarkovTransitionResolver(new DeterministicMarkovSampler()),
-            new NullMarkovTransitionTraceSink(),
-            new EmotionalCalibration());
+            new NullMarkovTransitionTraceSink());
 
     [Theory]
     [InlineData(10)]
@@ -28,7 +25,7 @@ public sealed class InfiniteGenerationTests
     public void Universal_room_counter_does_not_create_a_HimLit_boss_room(int depth)
     {
         var type = CreateResolver()
-            .ResolveNextRoomType("seed-x", depth, RoomType.Antechamber, Version, null);
+            .ResolveNextRoomType("seed-x", depth, RoomType.Antechamber, Version);
 
         type.Should().NotBe(RoomType.Final);
     }
@@ -40,7 +37,7 @@ public sealed class InfiniteGenerationTests
     public void Non_multiple_of_ten_is_a_normal_room(int depth)
     {
         var type = CreateResolver()
-            .ResolveNextRoomType("seed-x", depth, RoomType.Memory, Version, null);
+            .ResolveNextRoomType("seed-x", depth, RoomType.Memory, Version);
 
         type.Should().NotBe(RoomType.Final);
         type.Should().NotBe(RoomType.Threshold);
@@ -50,7 +47,7 @@ public sealed class InfiniteGenerationTests
     public void Generation_is_not_capped_at_depth_ten()
     {
         var act = () => CreateResolver()
-            .ResolveNextRoomType("seed-x", 251, RoomType.Memory, Version, null);
+            .ResolveNextRoomType("seed-x", 251, RoomType.Memory, Version);
 
         act.Should().NotThrow();
     }
@@ -60,7 +57,7 @@ public sealed class InfiniteGenerationTests
     {
         // depth 11, en sortant d'une room Him'Lit (Final)
         var act = () => CreateResolver()
-            .ResolveNextRoomType("seed-x", 11, RoomType.Final, Version, null);
+            .ResolveNextRoomType("seed-x", 11, RoomType.Final, Version);
 
         act.Should().NotThrow();
     }

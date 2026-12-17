@@ -14,6 +14,7 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
             return null;
 
         var eligible = allNpcs
+            .Where(npc => !npc.Tags.Contains("hall-starter-only", StringComparer.OrdinalIgnoreCase))
             .Where(npc => IsDepthCompatible(npc, context.NodeDepth))
             .Where(npc => IsRoomTypeCompatible(npc, context.RoomType))
             .Where(npc => IsBoundRoomCompatible(npc, context.RoomKey))
@@ -25,8 +26,7 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
             .ToArray();
 
         var specificMatches = constrained
-            .Where(npc => MatchesPalaceState(npc, context.PalaceRoomState)
-                       && MatchesClimate(npc, context.RoomClimate))
+            .Where(npc => MatchesClimate(npc, context.RoomClimate))
             .ToArray();
 
         if (specificMatches.Length > 0)
@@ -44,8 +44,7 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
 
     private static bool HasConstraints(CatalogNpcDefinition npc)
     {
-        return npc.CompatiblePalaceRoomStates.Count > 0
-            || npc.CompatibleRoomClimates.Count > 0
+        return npc.CompatibleRoomClimates.Count > 0
             || npc.CompatibleRoomTypes.Count > 0;
     }
 
@@ -83,12 +82,6 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
             && recruitedCompanionNpcKeys.Contains(npc.Key, StringComparer.OrdinalIgnoreCase);
     }
 
-    private static bool MatchesPalaceState(CatalogNpcDefinition npc, PalaceRoomState state)
-    {
-        return npc.CompatiblePalaceRoomStates.Count == 0
-            || npc.CompatiblePalaceRoomStates.Contains(state);
-    }
-
     private static bool MatchesClimate(CatalogNpcDefinition npc, string? climate)
     {
         return npc.CompatibleRoomClimates.Count == 0
@@ -109,10 +102,11 @@ public sealed class NpcEncounterSelector : INpcEncounterSelector
 
     private static int ComputeDeterministicIndex(NpcEligibilityContext context, int count)
     {
+        // Preserve the deterministic sequence previously used by neutral rooms.
         var rollSeed = string.Join(
             context.Seed, "npc-selection",
             context.RoomDepth, context.NodeDepth,
-            context.RoomType, context.PalaceRoomState);
+            context.RoomType, "Neutral");
 
         var roll = DeterministicCombatRoll.UnitInterval(rollSeed);
         return Math.Min(count - 1, (int)(roll * count));

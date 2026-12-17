@@ -109,9 +109,9 @@ public sealed class SelectionDecisionTests
             null,
             "seed",
             "v2",
-            influenceSummaryKey: "psyche-anxious");
+            influenceSummaryKey: "law-condition-active");
 
-        decision.InfluenceSummaryKey.Should().Be("psyche-anxious");
+        decision.InfluenceSummaryKey.Should().Be("law-condition-active");
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class SelectionDecisionTests
             "v2",
             createdAt,
             matrixVersion: "markov-1.0",
-            influenceSummaryKey: "psyche-calm");
+            influenceSummaryKey: "law-condition-idle");
 
         decision.Id.Should().Be(id);
         decision.RunId.Should().Be(runId);
@@ -160,6 +160,6 @@ public sealed class SelectionDecisionTests
         decision.AlgorithmVersion.Should().Be("v2");
         decision.CreatedAtUtc.Should().Be(createdAt);
         decision.MatrixVersion.Should().Be("markov-1.0");
-        decision.InfluenceSummaryKey.Should().Be("psyche-calm");
+        decision.InfluenceSummaryKey.Should().Be("law-condition-idle");
     }
 }

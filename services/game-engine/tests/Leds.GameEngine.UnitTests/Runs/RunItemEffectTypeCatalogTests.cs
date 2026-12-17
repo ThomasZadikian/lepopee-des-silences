@@ -6,9 +6,10 @@ namespace Leds.GameEngine.UnitTests.Runs;
 public sealed class RunItemEffectTypeCatalogTests
 {
     [Fact]
-    public void ShouldHaveExactlyOneDefinitionPerEnumMember()
+    public void ShouldPublishEachActiveEffectButNotRetiredStatPoints()
     {
-        var enumValues = Enum.GetValues<RunItemEffectType>();
+        var enumValues = Enum.GetValues<RunItemEffectType>()
+            .Where(value => value != RunItemEffectType.GrantTeamSkillPoints).ToArray();
 
         RunItemEffectTypeCatalog.All.Should().HaveCount(enumValues.Length);
         RunItemEffectTypeCatalog.All.Select(d => d.Value).Should().BeEquivalentTo(enumValues);

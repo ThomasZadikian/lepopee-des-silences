@@ -133,7 +133,6 @@ public sealed class EncounterCompositionPolicyTests
         string encounterType = "Combat",
         int roomIndex = 0,
         IReadOnlyCollection<CatalogEnemyDefinition>? enemies = null,
-        PalaceRoomState palaceRoomState = PalaceRoomState.Neutral,
         string? roomKey = null)
     {
         return new EncounterCompositionContext(
@@ -142,8 +141,135 @@ public sealed class EncounterCompositionPolicyTests
             RiskLevel: riskLevel,
             EncounterType: encounterType,
             AvailableEnemies: enemies ?? new[] { FragileEnemy, SupportEnemy, GuardEnemy },
-            PalaceRoomState: palaceRoomState,
             RoomKey: roomKey);
+    }
+
+    [Fact]
+    public void InfiniteWay_RollsOneToThreeDistinctResidentsDeterministically()
+    {
+        const string hall = "room.halldentree";
+        CatalogEnemyDefinition[] enemies =
+        [
+            FragileEnemy with { BoundRoomKeys = [hall] },
+            GuardEnemy with { BoundRoomKeys = [hall] },
+            SupportEnemy with { BoundRoomKeys = [hall] },
+            SkirmisherEnemy with { BoundRoomKeys = ["room.couloirs"] },
+            DisruptorEnemy,
+            HighDifficultyEnemy with { BoundRoomKeys = [hall], MinRiskLevel = 1 }
+        ];
+        var counts = new HashSet<int>();
+        var compositions = new HashSet<string>();
+        var runId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        for (var index = 1; index <= 60; index++)
+        {
+            var roll = new InfiniteWayEncounterRoll(
+                "a fixed seed", runId, new Guid(index, 0, 0, new byte[8]));
+            var context = CreateContext(1, enemies: enemies, roomKey: hall) with { InfiniteWayRoll = roll };
+            var result = Policy.Compose(context);
+            var selection = result.SelectedEnemies.Select(e => e.Key).ToArray();
+
+            result.EnemyCount.Should().BeInRange(1, 3).And.Be(result.SelectedEnemies.Count);
+            result.SelectedEnemies.Should().OnlyContain(e =>
+                e.Key == FragileEnemy.Key || e.Key == GuardEnemy.Key || e.Key == SupportEnemy.Key);
+            selection.Should().OnlyHaveUniqueItems();
+            Policy.Compose(context with { AvailableEnemies = enemies.Reverse().ToArray() })
+                .SelectedEnemies.Select(e => e.Key).Should().Equal(selection);
+            counts.Add(result.EnemyCount);
+            compositions.Add(string.Join(",", selection));
+        }
+
+        counts.Should().BeEquivalentTo(new[] { 1, 2, 3 });
+        compositions.Count.Should().BeGreaterThan(3);
+    }
+
+    [Theory]
+    [InlineData("Combat")]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public void TrainingTerrace_UsesOnlyPlayableLocalOpponents(string encounterType)
+    {
+        const string room = "room.developer-island.hub";
+        var dummy = FragileEnemy with { BoundRoomKeys = [room], MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var guardian = GuardEnemy with { BoundRoomKeys = [room], Tags = ["elite"], MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var rare = SupportEnemy with { BoundRoomKeys = [room], Rarity = "Rare", MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var visitor = FragileEnemy with { Key = "generic", MinRiskLevel = 1, MaxRiskLevel = 5 };
+        var result = Policy.Compose(CreateContext(5, encounterType, enemies: [dummy, guardian, rare, visitor], roomKey: room));
+        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key != visitor.Key);
+        var standard = Policy.Compose(CreateContext(5, "Combat", enemies: [dummy, guardian, rare, visitor], roomKey: room));
+        result.Should().BeEquivalentTo(standard);
+    }
+
+    [Fact]
+    public void InfiniteWay_UsesBothBoundResidentsRegardlessOfLegacyRiskRanges()
+    {
+        const string room = "room.laboratoire";
+        var first = GuardEnemy with { BoundRoomKeys = [room], MinRiskLevel = 3, MaxRiskLevel = 4 };
+        var second = SupportEnemy with { BoundRoomKeys = [room], MinRiskLevel = 5, MaxRiskLevel = 5 };
+        var context = CreateContext(1, enemies: [first, second, FragileEnemy], roomKey: room);
+        var selected = new HashSet<string>();
+
+        for (var index = 0; index < 24; index++)
+        {
+            var low = context with { InfiniteWayRoll = new InfiniteWayEncounterRoll($"seed-{index}", Guid.Empty, Guid.Empty) };
+            var result = Policy.Compose(low);
+            Policy.Compose(low with { RiskLevel = 5 }).SelectedEnemies.Should().Equal(result.SelectedEnemies);
+            selected.UnionWith(result.SelectedEnemies.Select(enemy => enemy.Key));
+        }
+
+        selected.Should().BeEquivalentTo([first.Key, second.Key]);
+    }
+
+    [Fact]
+    public void InfiniteWay_WithoutResidentsUsesOnlyCompatibleUnboundEnemies()
+    {
+        var compatible = GuardEnemy with { CompatibleRoomTypes = ["Threshold"] };
+        var elsewhere = SupportEnemy with { BoundRoomKeys = ["room.other"] };
+        var incompatible = FragileEnemy with { CompatibleRoomTypes = ["Fear"] };
+        var dummy = SkirmisherEnemy with { Tags = ["training-dummy"] };
+        var context = CreateContext(1, enemies: [compatible, elsewhere, incompatible, dummy], roomKey: "room.hall") with
+        {
+            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
+        };
+
+        var result = Policy.Compose(context);
+        result.SelectedEnemies.Should().NotBeEmpty().And.OnlyContain(enemy => enemy.Key == compatible.Key);
+        var blocked = () => Policy.Compose(context with { AvailableEnemies = [elsewhere, incompatible, dummy] });
+        blocked.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void InfiniteWay_UsesWanderingEchoesWhenTheRoomHasNoCompatiblePool()
+    {
+        var wandering = FragileEnemy with { Tags = ["echos-d-emotions"], CompatibleRoomTypes = ["Memory"] };
+        var localToAnotherRoom = SupportEnemy with
+        {
+            BoundRoomKeys = ["room.feelings"],
+            Tags = ["echos-d-emotions"],
+            CompatibleRoomTypes = ["Silence"]
+        };
+        var context = CreateContext(1, enemies: [wandering, localToAnotherRoom], roomKey: "room.faille") with
+        {
+            RoomType = "Silence",
+            InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty)
+        };
+
+        Policy.Compose(context).SelectedEnemies.Should().NotBeEmpty().And
+            .OnlyContain(enemy => enemy.Key == wandering.Key);
+    }
+
+    [Theory]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public void InfiniteWay_TreatsOldSpecialNamesAsOrdinaryCombat(string encounterType)
+    {
+        const string room = "room.hall";
+        var featured = TaggedEliteEnemy with { BoundRoomKeys = [room], Rarity = "Rare" };
+        var context = CreateContext(3, encounterType, enemies: [featured, FragileEnemy with { BoundRoomKeys = [room] }],
+            roomKey: room) with { InfiniteWayRoll = new InfiniteWayEncounterRoll("seed", Guid.Empty, Guid.Empty) };
+
+        var result = Policy.Compose(context);
+        result.Should().BeEquivalentTo(Policy.Compose(context with { EncounterType = "Combat" }));
+        result.EnemyCount.Should().BeInRange(1, 3);
     }
 
     // --- Validation ---
@@ -331,31 +457,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     [Fact]
-    public void Compose_ShouldIncreaseBudget_ForElite()
-    {
-        var combatContext = CreateContext(riskLevel: 3, encounterType: "Combat");
-        var eliteContext = CreateContext(riskLevel: 3, encounterType: "Elite", enemies: [EliteEnemy]);
-
-        var combatResult = Policy.Compose(combatContext);
-        var eliteResult = Policy.Compose(eliteContext);
-
-        eliteResult.DifficultyBudget.Should().Be(combatResult.DifficultyBudget + 2);
-    }
-
-    [Fact]
-    public void Compose_ShouldIncreaseBudget_ForRare()
-    {
-        var combatContext = CreateContext(riskLevel: 3, encounterType: "Combat");
-        var rareEnemy = GuardEnemy with { Rarity = "Rare" };
-        var rareContext = CreateContext(riskLevel: 3, encounterType: "Rare", enemies: [rareEnemy]);
-
-        var combatResult = Policy.Compose(combatContext);
-        var rareResult = Policy.Compose(rareContext);
-
-        rareResult.DifficultyBudget.Should().Be(combatResult.DifficultyBudget + 1);
-    }
-
-    [Fact]
     public void Compose_ShouldNotIncreaseBudget_ForDeepRoom()
     {
         // Depth/RoomIndex is no longer a difficulty axis — risk tier alone drives budget.
@@ -391,28 +492,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     [Fact]
-    public void Compose_ShouldSelectAtMostTwoEnemies_ForElite()
-    {
-        var context = CreateContext(riskLevel: 5, encounterType: "Elite", enemies: [EliteEnemy, GuardEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.EnemyCount.Should().BeLessThanOrEqualTo(2);
-    }
-
-    [Fact]
-    public void Compose_ShouldSelectExactlyOneEnemy_ForRare()
-    {
-        // Rare is always solo now — never brings a second enemy, unlike the old logic.
-        var rareEnemy = GuardEnemy with { Rarity = "Rare" };
-        var context = CreateContext(riskLevel: 5, encounterType: "Rare", enemies: [rareEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.EnemyCount.Should().Be(1);
-    }
-
-    [Fact]
     public void Compose_ShouldSelectOneEnemy_ForRoomBoss()
     {
         var context = CreateContext(riskLevel: 5, encounterType: "RoomBoss", enemies: [HighDifficultyEnemy]);
@@ -434,91 +513,6 @@ public sealed class EncounterCompositionPolicyTests
     }
 
     // --- Archetypes ---
-
-    [Fact]
-    public void Compose_ShouldPreferEliteEnemy_ForEliteEncounter_WhenAvailable()
-    {
-        var context = CreateContext(
-            riskLevel: 4,
-            encounterType: "Elite",
-            enemies: [GuardEnemy, EliteEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == EliteEnemy.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldPreferTaggedEliteEnemy_ForEliteEncounter_WhenAvailable()
-    {
-        var context = CreateContext(
-            riskLevel: 4,
-            encounterType: "Elite",
-            enemies: [GuardEnemy, TaggedEliteEnemy]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == TaggedEliteEnemy.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldRejectRareEncounter_WhenCatalogHasNoRarityTaggedEnemy()
-    {
-        var context = CreateContext(
-            riskLevel: 3,
-            encounterType: "Rare",
-            enemies: [GuardEnemy, SupportEnemy]);
-
-        var act = () => Policy.Compose(context);
-
-        act.Should().Throw<DomainException>().WithMessage("*explicitly authored with Rare rarity*");
-    }
-
-    [Fact]
-    public void Compose_ShouldPreferRarityTaggedEnemy_ForRareEncounter()
-    {
-        var rareTagged = GuardEnemy with { Key = "enemy.rare-tagged.v1", Rarity = "Rare" };
-        var context = CreateContext(
-            riskLevel: 3,
-            encounterType: "Rare",
-            enemies: [SupportEnemy, rareTagged]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().ContainSingle().Which.Key.Should().Be(rareTagged.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldEscortEliteWithAStrictlyWeakerEnemy_WhenOneFitsTheBudget()
-    {
-        var weaker = FragileEnemy with { Key = "enemy.weaker.v1", BaseDifficulty = 1 };
-        var context = CreateContext(
-            riskLevel: 5,
-            encounterType: "Elite",
-            enemies: [EliteEnemy, weaker]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().Contain(e => e.Key == EliteEnemy.Key);
-        result.SelectedEnemies.Should().Contain(e => e.Key == weaker.Key);
-    }
-
-    [Fact]
-    public void Compose_ShouldFieldEliteAlone_WhenNoStrictlyWeakerEnemyIsEligible()
-    {
-        // An equal-difficulty candidate must never be picked as an escort — only a
-        // strictly weaker one — so with no weaker enemy in the pool, Elite fields alone.
-        // (No "elite" tag/archetype here so it can't itself be picked as the preferred pick.)
-        var equallyStrong = GuardEnemy with { Key = "enemy.equally-strong.v1", BaseDifficulty = 10 };
-        var context = CreateContext(
-            riskLevel: 5,
-            encounterType: "Elite",
-            enemies: [EliteEnemy, equallyStrong]);
-
-        var result = Policy.Compose(context);
-
-        result.SelectedEnemies.Should().ContainSingle().Which.Key.Should().Be(EliteEnemy.Key);
-    }
 
     [Fact]
     public void Compose_ShouldUseCatalogMenace_ToStayWithinBudget()
@@ -597,101 +591,5 @@ public sealed class EncounterCompositionPolicyTests
 
         midResult.DifficultyBudget.Should().Be(earlyResult.DifficultyBudget);
         lateResult.DifficultyBudget.Should().Be(earlyResult.DifficultyBudget);
-    }
-
-    // --- PalaceRoomState archetype preference ---
-
-    [Fact]
-    public void Compose_WithSilent_ShouldPreferGuardOverSkirmisher()
-    {
-        var guard = GuardEnemy with { BaseDifficulty = 2 };
-        var skirmisher = SkirmisherEnemy with { BaseDifficulty = 4 };
-        var enemies = new[] { skirmisher, guard };
-
-        var neutral = CreateContext(riskLevel: 4, enemies: enemies);
-        var silent = CreateContext(riskLevel: 4, enemies: enemies, palaceRoomState: PalaceRoomState.Silent);
-
-        var neutralResult = Policy.Compose(neutral);
-        var silentResult = Policy.Compose(silent);
-
-        neutralResult.SelectedEnemies.First().Archetype.Should().Be("Skirmisher");
-        silentResult.SelectedEnemies.First().Archetype.Should().Be("Guard");
-    }
-
-    [Fact]
-    public void Compose_WithSilent_ShouldSupportFallback_WhenNoPreferredArchetypeAvailable()
-    {
-        var enemies = new[] { SkirmisherEnemy, FragileEnemy };
-
-        var context = CreateContext(riskLevel: 3, enemies: enemies, palaceRoomState: PalaceRoomState.Silent);
-
-        var act = () => Policy.Compose(context);
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Compose_WithPainful_ShouldPreferDisruptorOverGuard()
-    {
-        var disruptor = DisruptorEnemy with { BaseDifficulty = 2 };
-        var guard = GuardEnemy with { BaseDifficulty = 4 };
-        var enemies = new[] { guard, disruptor };
-
-        var neutral = CreateContext(riskLevel: 4, enemies: enemies);
-        var painful = CreateContext(riskLevel: 4, enemies: enemies, palaceRoomState: PalaceRoomState.Painful);
-
-        var neutralResult = Policy.Compose(neutral);
-        var painfulResult = Policy.Compose(painful);
-
-        neutralResult.SelectedEnemies.First().Archetype.Should().Be("Guard");
-        painfulResult.SelectedEnemies.First().Archetype.Should().Be("Disruptor");
-    }
-
-    [Fact]
-    public void Compose_WithEnraged_ShouldPreferSkirmisherOverGuard()
-    {
-        var skirmisher = SkirmisherEnemy with { BaseDifficulty = 2 };
-        var guard = GuardEnemy with { BaseDifficulty = 4 };
-        var enemies = new[] { guard, skirmisher };
-
-        var neutral = CreateContext(riskLevel: 4, enemies: enemies);
-        var enraged = CreateContext(riskLevel: 4, enemies: enemies, palaceRoomState: PalaceRoomState.Enraged);
-
-        var neutralResult = Policy.Compose(neutral);
-        var enragedResult = Policy.Compose(enraged);
-
-        neutralResult.SelectedEnemies.First().Archetype.Should().Be("Guard");
-        enragedResult.SelectedEnemies.First().Archetype.Should().Be("Skirmisher");
-    }
-
-    [Fact]
-    public void Compose_WithViolent_ShouldPreferFragileOverSupport()
-    {
-        var fragile = FragileEnemy with { BaseDifficulty = 2 };
-        var support = SupportEnemy with { BaseDifficulty = 4 };
-        var enemies = new[] { support, fragile };
-
-        var neutral = CreateContext(riskLevel: 4, enemies: enemies);
-        var violent = CreateContext(riskLevel: 4, enemies: enemies, palaceRoomState: PalaceRoomState.Violent);
-
-        var neutralResult = Policy.Compose(neutral);
-        var violentResult = Policy.Compose(violent);
-
-        neutralResult.SelectedEnemies.First().Archetype.Should().Be("Support");
-        violentResult.SelectedEnemies.First().Archetype.Should().Be("Fragile");
-    }
-
-    [Fact]
-    public void Compose_WithPalaceRoomState_ShouldPreserveDeterminism()
-    {
-        var enemies = new[] { GuardEnemy, SkirmisherEnemy, DisruptorEnemy };
-
-        var context = CreateContext(riskLevel: 4, enemies: enemies, palaceRoomState: PalaceRoomState.Silent);
-
-        var result1 = Policy.Compose(context);
-        var result2 = Policy.Compose(context);
-
-        result1.SelectedEnemies.Select(e => e.Key)
-            .Should().Equal(result2.SelectedEnemies.Select(e => e.Key));
     }
 }

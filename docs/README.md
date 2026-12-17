@@ -1,0 +1,48 @@
+# Documentation de référence
+
+**Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit la branche de travail **`feature/infinite-way`**, pas un environnement déployé.
+
+## Point d’entrée
+
+- Pour jouer ou démarrer les services : [README racine](../README.md).
+- Pour intervenir sur le dépôt : [AGENTS.md](../AGENTS.md).
+- Pour voir ce qui change à chaque version : [notes de version d’Infinite Way](patch-notes/README.md).
+- Pour vérifier une règle : ouvre la SFD concernée et suis ses liens vers le code et les tests. Les références transverses expliquent les contraintes de production et de livraison.
+
+## SFD du jeu
+
+| SFD | Ce qu’elle couvre |
+| --- | --- |
+| [010 · Compte et traversée](sfd/010-compte-et-traversee.md) | Accès, personnage, seuil, états d’une traversée, progression de compte et sandbox. |
+| [020 · Exploration et événements](sfd/020-exploration-et-evenements.md) | Graphe, Hall, portes, choix, PNJ, lois et interactions du décor. |
+| [030 · Combat](sfd/030-combat.md) | Rencontres, initiative, rangs, cibles, actions, effets et issues. |
+| [040 · Progression et équipement](sfd/040-progression-et-equipement.md) | Butin, commerce, sac, équipement, sorts et progression. |
+| [050 · Interface](sfd/050-interface.md) | Carnet, chapitres, menus de traversée et de combat, écran de test et priorités d’interaction. |
+| [060 · Porteur et talents](sfd/060-porteur-et-talents.md) | Classe fixe, Contre-garde, cinq rangs, Frénésie et Dernier serment en traversée ou dans l’atelier. |
+| [070 · Talents ennemis](sfd/070-talents-ennemis.md) | Niveaux, branches et talent final du Mannequin d’essai. |
+| [080 · Grand mannequin](sfd/080-grand-mannequin.md) | Boss d’essai, aura, phases, renfort et Rotation mortelle. |
+| [090 · Le Veilleur](sfd/090-veilleur-du-hall.md) | Profil du Veilleur, branches, escorte et activation Catalog. |
+| [100 · Adversaires du Hall et atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : campagne, essais locaux et talents. |
+| [110 · Talents en traversée](sfd/110-talents-en-traversee.md) | Équipe de départ du Hall, talents du Porteur, de Mina et de Mané, sélection et reprise. |
+| [120 · Le Majordome](sfd/120-majordome-du-hall.md) | Rencontre rare du Hall, talents, renforts et butin. |
+| [125 · Him’Lit au seuil](sfd/125-himlit-au-seuil.md) | Duel scénarisé du premier Hall, dialogues, conclusion et franchissement sans victoire. |
+
+## Références techniques et de design
+
+| Document | Usage |
+| --- | --- |
+| [Reconstruction du Catalogue](reference/reconstruction-catalogue.md) | État du catalogue vide et contrôles pour rouvrir les traversées. |
+| [Règles de design](reference/regles-de-design.md) | Principes et critères à vérifier avant de dessiner une pièce, un événement, un menu ou un combat. |
+| [Génération d’unités](reference/generation-unites.md) | Comment raccorder une unité réelle du Catalogue à la simulation et à son rendu procédural. |
+| [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
+| [Hall suspendu](reference/hall-suspendu.md) | Rendu 3D expérimental, activation et limites. |
+| [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
+| [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
+| [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |
+| [Générateur de salles](quality/generateur-de-salles.md) | Déterminisme et raison du PRNG non cryptographique. |
+
+## Garder ce corpus exact
+
+- Une SFD décrit **ce que fait le jeu**. N’écris pas comme acquis une règle seulement proposée ou du contenu encore non raccordé.
+- Une référence décrit **comment travailler** : points d’entrée, invariants, propriétaire de la donnée et test utile. Quand un contrat change, corrige sa documentation dans le même lot.
+- Si une ancienne note mélangeait décisions, tâches et hypothèses, conserve seulement ce qui est vérifiable ici. Les documents retirés restent consultables dans [l’historique avant la remise à plat](https://github.com/ThomasZadikian/lepopee-des-silences/tree/8c6eff42c355b1f625042d143b6b3cc676267407/docs), sans être une référence pour l’implémentation actuelle.

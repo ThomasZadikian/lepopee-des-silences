@@ -1,16 +1,9 @@
 using Leds.GameEngine.Application.RoomMaps;
-using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
 
 namespace Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 
-/// <summary>
-/// Node-type/reward-profile selection rules shared by every room generator, regardless of
-/// whether the room's spatial shape is the Classic row/lane DAG (<see cref="MapRoomGenerator"/>)
-/// or a Tactical free-movement grid (<see cref="GridRoomGenerator"/>) — <see cref="RoomTypeGenerationProfile"/>
-/// only describes node-type weights/risk range/reward pools, which are independent of shape.
-/// Extracted from <see cref="MapRoomGenerator"/> (pure refactor, no behavior change).
-/// </summary>
+/// <summary>Common event weights and reward profiles for Infinite Way.</summary>
 public static class NodeGenerationHeuristics
 {
     public static NodeEventType PickWeightedNodeType(RoomTypeGenerationProfile profile, Random random)
@@ -43,26 +36,14 @@ public static class NodeGenerationHeuristics
         return type switch
         {
             NodeEventType.Combat => "combat-common",
-            NodeEventType.Elite => "elite",
             NodeEventType.Rest => "rest-safe",
             NodeEventType.Item => "item-common",
             NodeEventType.Npc => "narrative",
             NodeEventType.Merchant => "merchant",
             NodeEventType.Law => "law",
             NodeEventType.Curse => "curse",
-            NodeEventType.Rare => "rare",
             _ => "standard"
         };
     }
 
-    /// <summary>
-    /// Combat danger tier is the sole difficulty axis, derived from the same generation roll —
-    /// but only meaningful for combat-flavored nodes ("le risque n'a de sens que pour les combats").
-    /// </summary>
-    public static RiskTier? DeriveCombatRiskTier(NodeEventType type, int riskLevel)
-    {
-        return MapNode.IsCombatFlavored(type)
-            ? (RiskTier)Math.Clamp(riskLevel / 20 + 1, 1, 5)
-            : null;
-    }
 }

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import GameTopBar from '../../features/run-shell/GameTopBar.vue';
 import SessionMenu from '../../features/account/components/SessionMenu.vue';
 import LivingWalls from '../../shared/components/LivingWalls.vue';
 
 defineProps<{
-  hideTopBar?: boolean;
   hideSessionMenu?: boolean;
 }>();
 </script>
@@ -13,7 +11,6 @@ defineProps<{
   <div class="game-shell">
     <LivingWalls />
 
-    <GameTopBar v-if="!hideTopBar" />
     <SessionMenu v-if="!hideSessionMenu" />
 
     <main class="game-shell__main">

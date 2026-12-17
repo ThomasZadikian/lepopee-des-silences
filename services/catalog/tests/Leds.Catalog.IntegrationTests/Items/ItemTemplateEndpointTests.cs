@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 
@@ -35,14 +35,14 @@ public sealed class ItemDefinitionContractEndpointTests
 
         payload.Definitions.Select(definition => definition.Key)
             .Should()
-            .Contain("canon.item.potion-de-vie");
+            .Contain("fixture.item.potion");
     }
 
     [Fact]
     public async Task GetItemByKey_ShouldReturnItemTemplate_WhenKeyExists()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/item-definitions/canon.item.potion-de-vie");
+            "/api/v2/catalog/item-definitions/fixture.item.potion");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -56,8 +56,8 @@ public sealed class ItemDefinitionContractEndpointTests
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
 
-        payload.Definition!.Key.Should().Be("canon.item.potion-de-vie");
-        payload.Definition.DisplayName.Should().Be("Potion de vie");
+        payload.Definition!.Key.Should().Be("fixture.item.potion");
+        payload.Definition.DisplayName.Should().Be("Test potion");
         payload.Definition.Status.Should().Be("Active");
         payload.Definition.Category.Should().Be("Consumable");
         payload.Definition.Rarity.Should().Be("Common");

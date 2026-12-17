@@ -1,5 +1,6 @@
 ﻿using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Combats.Tactical;
 
 namespace Leds.GameEngine.Application.Combats.Typing;
 
@@ -17,16 +18,18 @@ public sealed class EmotionalTypeProfileProvider : ICombatantTypeProfileProvider
         ArgumentNullException.ThrowIfNull(emotionalAffinityMatrix);
 
         var baseProfile = Profile(
-            combatant.NaturalEmotionalType,
+            ThomasTalents.EffectiveNaturalType(combatant),
             emotionalAffinityMatrix,
             combatant.EmotionalAffinityModifiers);
 
         // An item-driven attack type override changes the offensive type only;
         // the combatant keeps its innate weaknesses / resistances / immunities.
-        if (combatant.AttackTypeOverride is { } overrideType && overrideType != baseProfile.AttackType)
+        var effectiveAttack = ThomasTalents.HasNeutralTechniques(combatant) ? EmotionalType.Neutral
+            : ThomasTalents.AlteredType(combatant) ?? combatant.AttackTypeOverride ?? baseProfile.AttackType;
+        if (effectiveAttack != baseProfile.AttackType)
         {
             return new CombatantTypeProfile(
-                overrideType,
+                effectiveAttack,
                 baseProfile.BaseAffinities,
                 combatant.EmotionalAffinityModifiers);
         }
@@ -36,6 +39,7 @@ public sealed class EmotionalTypeProfileProvider : ICombatantTypeProfileProvider
 
     public EmotionalType ResolveAttackType(Combatant attacker, CombatantSkill skill)
     {
+        if (ThomasTalents.HasNeutralTechniques(attacker)) return EmotionalType.Neutral;
         if (TryResolveIntrinsicType(skill, out var intrinsic))
         {
             return intrinsic;
@@ -43,7 +47,7 @@ public sealed class EmotionalTypeProfileProvider : ICombatantTypeProfileProvider
 
         // Default / basic attacks follow the caster's character/archetype type
         // (and can be modified by items).
-        return attacker.AttackTypeOverride ?? attacker.NaturalEmotionalType;
+        return ThomasTalents.AlteredType(attacker) ?? attacker.AttackTypeOverride ?? attacker.NaturalEmotionalType;
     }
 
     /// <summary>

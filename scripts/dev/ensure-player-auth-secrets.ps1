@@ -61,3 +61,38 @@ function Initialize-LedsPlayerAuthenticationSecrets {
     $env:Authentication__MfaProtectionKey = $resolvedSecrets["Authentication:MfaProtectionKey"]
     $env:PlayerGateway__InternalServiceKey = $resolvedSecrets["Authentication:InternalServiceKey"]
 }
+
+function Get-LedsLocalDevToolsToken {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RepositoryRoot
+    )
+
+    # Respect an intentionally configured override; never pass either value to Vite.
+    if (-not [string]::IsNullOrWhiteSpace($env:GAME_ENGINE_DEVTOOLS_TOKEN)) {
+        return $env:GAME_ENGINE_DEVTOOLS_TOKEN
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:DevTools__Token)) {
+        return $env:DevTools__Token
+    }
+
+    $projectPath = Join-Path $RepositoryRoot "services\game-engine\src\Leds.GameEngine.Api\Leds.GameEngine.Api.csproj"
+    $configuredSecrets = @(& dotnet user-secrets list --project $projectPath 2>$null)
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Unable to read Game Engine development secrets.'
+    }
+
+    $configuredLine = $configuredSecrets |
+        Where-Object { $_ -match '^DevTools:Token\s*=\s*\S' } |
+        Select-Object -First 1
+    if ($configuredLine) {
+        return ($configuredLine -split '=', 2)[1].Trim()
+    }
+
+    $token = New-LedsAuthenticationSecret -ByteLength 32
+    & dotnet user-secrets set 'DevTools:Token' $token --project $projectPath | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Unable to persist the local DevTools token.'
+    }
+    return $token
+}

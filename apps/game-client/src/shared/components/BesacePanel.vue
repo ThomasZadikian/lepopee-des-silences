@@ -1,17 +1,23 @@
 <script setup lang="ts">
+import ItemRarityLabel from './ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '../theme/nocturneRarity';
+import { itemOriginLabel } from '../formatters/itemOrigin';
 import { useId, computed, onMounted, ref } from 'vue';
+import { rankAreaLabel } from '../../features/combat/rankArea';
 import { useRunStore } from '../../features/runs/stores/runStore';
-import { usePlayerStore } from '../../features/party/stores/playerStore';
+import { allowedEquipmentPositions, equipmentPositions, useRunEquipmentMutation, type EquipmentPosition }
+  from '../../features/runs/components/team-management/runEquipment';
 import type { RunItemDto } from '../../features/runs/types/runTypes';
 import { inventoryApi } from '../../features/inventory/api/inventoryApi';
+import type { ItemDefinitionView } from '../../features/party/types/itemTypes';
 import { itemsApi } from '../../features/party/api/itemsApi';
-import { itemEffectTypeMeta, itemRarityMeta, itemTypeMeta } from '../theme/typeColors';
+import { itemEffectTypeMeta, itemTypeMeta } from '../theme/typeColors';
 import BookReader from './BookReader.vue';
 
 /**
  * Le contenu réel de la Besace, partagé par les trois endroits où elle apparaît : le tiroir en
  * cours d'exploration, la page dédiée, et l'onglet Besace de l'écran Équipe — un seul gabarit
- * (voir docs/design/brief-tiroirs-et-popovers.md, "la Besace existe sous trois formes").
+ * (voir docs/sfd/040-progression-et-equipement.md).
  */
 const props = defineProps<{
   items: RunItemDto[];
@@ -20,33 +26,39 @@ const props = defineProps<{
 }>();
 
 const runStore = useRunStore();
-const playerStore = usePlayerStore();
+const equipment = useRunEquipmentMutation();
 
 const selectedItemId = ref<string | null>(null);
 const isLoading = ref(false);
 const error = ref<string | null>(null);
 const readablePagesByKey = ref<Record<string, string[]>>({});
-const costByKey = ref<Record<string, { palaceShardCost: number; himLitShardCost: number }>>({});
+const costByKey = ref<Record<string, number>>({});
 const isReaderOpen = ref(false);
 const selectedCharacterId = ref('');
+const selectedEquipmentPosition = ref<EquipmentPosition | ''>('');
+const equipmentSlotsByKey = ref<Record<string, string[]>>({});
+const equipmentCatalogReady = ref(false);
+const catalogByKey = ref(new Map<string, ItemDefinitionView>());
 const openGroups = ref<Record<string, boolean>>({});
 
 onMounted(async () => {
   try {
     const { items: catalogItems } = await itemsApi.listActive();
     const byKey: Record<string, string[]> = {};
-    const costs: Record<string, { palaceShardCost: number; himLitShardCost: number }> = {};
+    const equipSlots: Record<string, string[]> = {};
+    const costs: Record<string, number> = {};
     for (const item of catalogItems) {
       if (item.readablePages && item.readablePages.length > 0) {
         byKey[item.key] = item.readablePages;
       }
-      costs[item.key] = {
-        palaceShardCost: item.palaceShardCost ?? 0,
-        himLitShardCost: item.himLitShardCost ?? 0,
-      };
+      equipSlots[item.key] = item.allowedSlots ?? [];
+      costs[item.key] = item.palaceShardCost ?? 0;
     }
     readablePagesByKey.value = byKey;
     costByKey.value = costs;
+    equipmentSlotsByKey.value = equipSlots;
+    catalogByKey.value = new Map(catalogItems.map(item => [item.key, item]));
+    equipmentCatalogReady.value = true;
   } catch {
     // Best-effort: a failed catalog fetch just hides the "Lire"/"Valeur" affordances.
   }
@@ -70,29 +82,6 @@ function categoryOf(item: RunItemDto): CategoryKey {
   return 'autre';
 }
 
-function rarityLabel(rarity: string): string {
-  return itemRarityMeta(rarity).label.toLowerCase();
-}
-
-function rarityColor(rarity: string): string {
-  return itemRarityMeta(rarity).color;
-}
-
-function tacticalShapeLabel(shape?: RunItemDto['tacticalAreaShape']): string {
-  switch (shape) {
-    case 'Cross': return 'croix (rayon 1)';
-    case 'Diamond': return 'losange (rayon 2)';
-    case 'Map': return 'carte entière';
-    default: return 'cible unique';
-  }
-}
-
-function tacticalContract(item: RunItemDto): string | undefined {
-  if (typeof item.tacticalRange !== 'number') return undefined;
-  const los = item.requiresLineOfSight ? 'ligne de vue requise' : 'ignore la ligne de vue';
-  return `Portée ${item.tacticalRange} · ${tacticalShapeLabel(item.tacticalAreaShape)} · ${los}`;
-}
-
 function effectLabel(item: RunItemDto): string | undefined {
   if (item.effectType === 'None') return undefined;
   const meta = itemEffectTypeMeta(item.effectType);
@@ -103,12 +92,8 @@ function effectLabel(item: RunItemDto): string | undefined {
 }
 
 function valueLabel(definitionKey: string): string | undefined {
-  const cost = costByKey.value[definitionKey];
-  if (!cost) return undefined;
-  const parts: string[] = [];
-  if (cost.palaceShardCost > 0) parts.push(`${cost.palaceShardCost} éclats`);
-  if (cost.himLitShardCost > 0) parts.push(`${cost.himLitShardCost} éclats de Him'Lit`);
-  return parts.length ? parts.join(' · ') : undefined;
+  const cost = costByKey.value[definitionKey] ?? 0;
+  return cost > 0 ? `${cost} éclats du Palais` : undefined;
 }
 
 const groups = computed(() => {
@@ -135,10 +120,15 @@ function toggleGroup(key: CategoryKey) {
 const selectedItem = computed(() => props.items.find((i) => i.id === selectedItemId.value) ?? null);
 const selectedItemPages = computed(() =>
   selectedItem.value ? readablePagesByKey.value[selectedItem.value.definitionKey] : undefined);
-const selectedReader = computed(() =>
-  runStore.currentRun?.party?.members.find((m) => m.id === selectedCharacterId.value));
-const selectedReaderGrimoireSkill = computed(() =>
-  selectedReader.value?.skills.find((s) => s.temporarySlot === 'Grimoire'));
+const party = computed(() => runStore.currentRun?.id === props.runId
+  ? runStore.currentRun.party?.members ?? [] : []);
+const selectedPartyMember = computed(() =>
+  party.value.find((member) => member.id === selectedCharacterId.value) ?? party.value[0]);
+const reviveOnly = computed(() => selectedItem.value?.effectType === 'RevivePercent');
+const supportsCompanions = computed(() => selectedItem.value?.canTargetCompanionOutsideCombat === true);
+const selectedConsumableTarget = computed(() =>
+  supportsCompanions.value ? selectedPartyMember.value : party.value[0]);
+const combatLocked = computed(() => runStore.shouldShowCombatScene);
 
 const distinctItemCount = computed(() => props.items.length);
 const isBagFull = computed(() =>
@@ -146,16 +136,22 @@ const isBagFull = computed(() =>
 
 function selectItem(item: RunItemDto) {
   selectedItemId.value = item.id;
-  selectedCharacterId.value ||= runStore.currentRun?.party?.members[0]?.id ?? '';
+  selectedEquipmentPosition.value = '';
+  equipment.error.value = '';
+  if (!party.value.some((member) => member.id === selectedCharacterId.value))
+    selectedCharacterId.value = party.value[0]?.id ?? '';
   error.value = null;
 }
 
 async function useItem() {
-  if (!selectedItem.value) return;
+  if (!selectedItem.value || isLoading.value || combatLocked.value || reviveOnly.value
+    || selectedConsumableTarget.value?.isDefeated) return;
   isLoading.value = true;
   error.value = null;
   try {
-    await inventoryApi.useItem(props.runId, selectedItem.value.id);
+    const target = selectedConsumableTarget.value?.id;
+    if (target) await inventoryApi.useItem(props.runId, selectedItem.value.id, target);
+    else await inventoryApi.useItem(props.runId, selectedItem.value.id);
     await runStore.loadRun(props.runId);
     selectedItemId.value = null;
   } catch (err) {
@@ -165,83 +161,33 @@ async function useItem() {
   }
 }
 
-async function readGrimoire() {
-  if (!selectedItem.value || !selectedCharacterId.value) return;
-  isLoading.value = true;
-  error.value = null;
-  try {
-    await inventoryApi.readGrimoire(props.runId, selectedItem.value.id, selectedCharacterId.value);
-    await runStore.loadRun(props.runId);
-    selectedItemId.value = null;
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'La lecture a échoué.';
-  } finally {
-    isLoading.value = false;
-  }
-}
-
-// Weapon/Equipment/Relic run items map to a permanent equipment slot — resolved
-// server-side (CatalogRunItemMapper.MapEquipSlot) and carried on RunItemDto.equipSlot,
-// never re-derived here from type/category strings.
-const equipSlotLabels = { Weapon: 'Arme', Accessory: 'Accessoire', Relic: 'Relique' } as const;
-type EquipSlot = keyof typeof equipSlotLabels;
-const slotLimits: Record<EquipSlot, number> = { Weapon: 1, Accessory: 1, Relic: 3 };
-
-const selectedItemEquipSlot = computed(() =>
-  (selectedItem.value?.equipSlot as EquipSlot | undefined) ?? null);
-
-// Equipping requires the item to already belong to the selected character — a
-// freshly-found run item normally only gets there through the end-of-run keepsake ceremony,
-// but toggleEquip() grants it right away the moment the player actually tries to equip it.
-const equipTargetCharacter = computed(() =>
-  playerStore.profile?.characters.find((c) => c.id === selectedCharacterId.value));
-
-const selectedItemIsPermanentlyOwned = computed(() =>
-  Boolean(
-    selectedItem.value &&
-      equipTargetCharacter.value?.items.some(
-        (owned) => owned.itemKey === selectedItem.value!.definitionKey,
-      ),
-  ));
-
-const isEquippedOnTarget = computed(() =>
-  Boolean(
-    selectedItem.value &&
-      equipTargetCharacter.value?.items.some((i) => i.itemKey === selectedItem.value!.definitionKey && i.isEquipped),
-  ));
-
-const isTargetSlotFull = computed(() => {
-  const slot = selectedItemEquipSlot.value;
-  const character = equipTargetCharacter.value;
-  if (!slot || !character) return true;
-  return character.items.filter((i) => i.isEquipped && (i.slot ?? 'Relic') === slot).length >= slotLimits[slot];
+const equipmentChoices = computed(() => selectedItem.value
+  ? allowedEquipmentPositions(equipmentSlotsByKey.value[selectedItem.value.definitionKey])
+  : []);
+const equipmentPosition = computed(() => equipmentChoices.value.includes(selectedEquipmentPosition.value as EquipmentPosition)
+  ? selectedEquipmentPosition.value : equipmentChoices.value[0] ?? '');
+const isWearable = computed(() => equipmentChoices.value.length > 0
+  || Boolean(selectedItem.value?.equipSlot)
+  || (Boolean(selectedItem.value) && !selectedItem.value?.isUsable
+    && ['Equipment', 'Weapon', 'Relic'].includes(selectedItem.value?.type ?? '')));
+const previousEquipment = computed(() => selectedPartyMember.value?.equipmentLoadout
+  ?.find((entry) => entry.position === equipmentPosition.value));
+const previousEquipmentDefinition = computed(() => {
+  const key = previousEquipment.value?.definitionKey;
+  return key ? catalogByKey.value.get(key) : undefined;
 });
 
-async function toggleEquip() {
-  if (!selectedItem.value || !selectedCharacterId.value || playerStore.isLoading) return;
-  const itemKey = selectedItem.value.definitionKey;
-  isLoading.value = true;
-  try {
-    if (isEquippedOnTarget.value) {
-      await playerStore.unequipItem(selectedCharacterId.value, itemKey);
-    } else {
-      if (isTargetSlotFull.value) return;
-      if (!selectedItemIsPermanentlyOwned.value) {
-        await runStore.grantPermanentItem(itemKey, selectedCharacterId.value);
-        await playerStore.loadProfile();
-      }
-      await playerStore.equipItem(selectedCharacterId.value, itemKey);
-    }
-    if (runStore.currentRun && !runStore.shouldShowCombatScene) {
-      await runStore.syncPartyStats();
-    }
-  } finally {
-    isLoading.value = false;
-  }
+async function equipItem() {
+  const itemId = selectedItem.value?.id;
+  const characterId = selectedPartyMember.value?.id;
+  if (!itemId || !characterId || !equipmentPosition.value || combatLocked.value) return;
+  if (await equipment.change(props.runId, characterId, equipmentPosition.value, itemId))
+    selectedItemId.value = null;
 }
 
-const learnCharacterId = useId();
 const equipCharacterId = useId();
+const equipPositionId = useId();
+const consumeCharacterId = useId();
 </script>
 
 <template>
@@ -268,89 +214,86 @@ const equipCharacterId = useId();
             v-for="item in g.items"
             :key="item.id"
             type="button"
-            class="bp-cell"
-            :style="{
-              borderLeftColor: itemTypeMeta(item.type).color,
-              background: item.id === selectedItemId
-                ? 'var(--panel-2)'
-                : `color-mix(in oklch, ${itemTypeMeta(item.type).color}, var(--panel) 92%)`,
-            }"
+            class="bp-cell nocturne-rarity-surface"
+            v-bind="nocturneRarityAttrs(item.rarity)"
+            :aria-pressed="item.id === selectedItemId"
             @click="selectItem(item)"
           >
             <div class="bp-cell__top">
+              <span class="bp-cell__icon" aria-hidden="true">{{ itemTypeMeta(item.type).glyph }}</span>
               <span class="bp-cell__name">{{ item.displayName }}</span>
               <span v-if="item.quantity > 1" class="bp-cell__qty">×{{ item.quantity }}</span>
+              <span v-if="item.id === selectedItemId" class="nocturne-rarity-check" aria-hidden="true">✓</span>
             </div>
-            <span class="bp-cell__rarity" :style="{ color: rarityColor(item.rarity) }">{{ rarityLabel(item.rarity) }}</span>
+            <ItemRarityLabel class="bp-cell__rarity" :rarity="item.rarity" />
           </button>
         </div>
       </div>
     </div>
 
-    <div v-if="selectedItem" class="bp-sheet">
+    <div v-if="selectedItem" class="bp-sheet nocturne-rarity-surface" v-bind="nocturneRarityAttrs(selectedItem.rarity)">
       <div class="bp-sheet__head">
         <span class="bp-sheet__name">{{ selectedItem.displayName }}</span>
-        <span class="bp-sheet__rarity" :style="{ color: rarityColor(selectedItem.rarity) }">{{ rarityLabel(selectedItem.rarity) }}</span>
+        <ItemRarityLabel class="bp-sheet__rarity" :rarity="selectedItem.rarity" />
         <span v-if="selectedItem.quantity > 1" class="bp-sheet__qty">×{{ selectedItem.quantity }}</span>
       </div>
       <span class="bp-sheet__type" :style="{ color: itemTypeMeta(selectedItem.type).color }">
         {{ itemTypeMeta(selectedItem.type).glyph }} {{ itemTypeMeta(selectedItem.type).label }}
       </span>
       <p class="bp-sheet__desc">{{ selectedItem.description }}</p>
+      <p class="bp-sheet__origin">Provenance : {{ itemOriginLabel(selectedItem.origin) }}</p>
 
       <div v-if="effectLabel(selectedItem)" class="bp-sheet__effect">{{ effectLabel(selectedItem) }}</div>
-      <div v-if="tacticalContract(selectedItem)" class="bp-sheet__contract">{{ tacticalContract(selectedItem) }}</div>
+      <div v-if="selectedItem.tacticalAreaShape" class="bp-sheet__contract">Zone : {{ rankAreaLabel(selectedItem.tacticalAreaShape) }}</div>
       <div v-if="valueLabel(selectedItem.definitionKey)" class="bp-sheet__value">Valeur : {{ valueLabel(selectedItem.definitionKey) }}</div>
 
       <div class="bp-sheet__actions">
-        <template v-if="selectedItem.type === 'Grimoire'">
-          <label :for="learnCharacterId" class="visually-hidden">Personnage qui apprend le sort</label>
-          <select :id="learnCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
-            <option
-              v-for="member in runStore.currentRun?.party?.members ?? []"
-              :key="member.id"
-              :value="member.id"
-            >
-              {{ member.displayName }}
-            </option>
+        <span v-if="selectedItem.type === 'Grimoire'" class="bp-sheet__inert">Cet ancien objet ne permet plus d’apprendre de sort.</span>
+        <template v-else-if="isWearable">
+          <label :for="equipCharacterId">Personnage à équiper</label>
+          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="equipment.busy.value">
+            <option v-for="member in party" :key="member.id" :value="member.id">{{ member.displayName }}</option>
           </select>
-          <p v-if="selectedReaderGrimoireSkill" class="bp-sheet__warning">
-            ⚠ Remplace {{ selectedReaderGrimoireSkill.displayName }} dans l'emplacement temporaire III de {{ selectedReader?.displayName }}.
+          <template v-if="equipmentChoices.length">
+            <label :for="equipPositionId">Emplacement</label>
+            <select :id="equipPositionId" :value="equipmentPosition" class="bp-sheet__select" :disabled="equipment.busy.value"
+              @change="selectedEquipmentPosition = ($event.target as HTMLSelectElement).value as EquipmentPosition">
+              <option v-for="slot in equipmentChoices" :key="slot" :value="slot">{{ equipmentPositions[slot] }}</option>
+            </select>
+          </template>
+          <p v-if="combatLocked" class="bp-sheet__warning">L’équipement se change entre les combats.</p>
+          <p v-else-if="previousEquipment" class="bp-sheet__warning">
+            Remplace l’objet porté à cet emplacement pour cette traversée.
+            <span v-if="previousEquipmentDefinition" class="bp-sheet__previous nocturne-rarity-surface"
+              v-bind="nocturneRarityAttrs(previousEquipmentDefinition.rarity)">
+              {{ previousEquipmentDefinition.displayName }}
+              <ItemRarityLabel :rarity="previousEquipmentDefinition.rarity" />
+            </span>
           </p>
-          <button type="button" class="bp-btn" :disabled="isLoading || !selectedCharacterId" @click="readGrimoire">
-            {{ isLoading ? 'Lecture…' : 'Apprendre' }}
-          </button>
-        </template>
-        <template v-else-if="selectedItemEquipSlot">
-          <p v-if="!selectedItemIsPermanentlyOwned" class="bp-sheet__warning">
-            L'équiper le fera rejoindre ton sac permanent — il te suivra dans tes prochaines traversées aussi.
+          <p v-else-if="!equipmentPosition" class="bp-sheet__warning">
+            {{ equipmentCatalogReady ? 'Aucun emplacement défini dans le catalogue.' : 'Emplacements du catalogue indisponibles.' }}
           </p>
-          <label :for="equipCharacterId" class="visually-hidden">Personnage à équiper</label>
-          <select :id="equipCharacterId" v-model="selectedCharacterId" class="bp-sheet__select">
-            <option
-              v-for="member in runStore.currentRun?.party?.members ?? []"
-              :key="member.id"
-              :value="member.id"
-            >
-              {{ member.displayName }}
-            </option>
-          </select>
-          <button
-            type="button"
-            class="bp-btn"
-            :disabled="playerStore.isLoading || !selectedCharacterId || (!isEquippedOnTarget && isTargetSlotFull)"
-            @click="toggleEquip"
-          >
-            {{ isEquippedOnTarget ? 'Déséquiper' : `Équiper (${equipSlotLabels[selectedItemEquipSlot]})` }}
-          </button>
-          <span v-if="!isEquippedOnTarget && isTargetSlotFull" class="bp-sheet__inert">
-            Emplacement {{ equipSlotLabels[selectedItemEquipSlot] }} déjà occupé sur ce personnage.
-          </span>
+          <button type="button" class="bp-btn" :disabled="equipment.busy.value || combatLocked || !selectedPartyMember || !equipmentPosition"
+            @click="equipItem">{{ equipment.busy.value ? 'Équipement…' : 'Équiper' }}</button>
+          <p v-if="equipment.error.value" role="alert" class="bp-sheet__warning">{{ equipment.error.value }}</p>
         </template>
         <button v-else-if="selectedItemPages" type="button" class="bp-btn" @click="isReaderOpen = true">Lire</button>
-        <button v-else-if="selectedItem.isUsable" type="button" class="bp-btn" :disabled="isLoading" @click="useItem">
-          {{ isLoading ? 'Utilisation…' : 'Utiliser' }}
-        </button>
+        <span v-else-if="reviveOnly" class="bp-sheet__inert">En combat uniquement, sur un allié K.O.</span>
+        <template v-else-if="selectedItem.isUsable">
+          <template v-if="supportsCompanions && party.length">
+            <label :for="consumeCharacterId">Utiliser sur</label>
+            <select :id="consumeCharacterId" v-model="selectedCharacterId" class="bp-sheet__select" :disabled="isLoading">
+              <option v-for="member in party" :key="member.id" :value="member.id" :disabled="member.isDefeated">
+                {{ member.displayName }}{{ member.isDefeated ? ' (K.O.)' : '' }}
+              </option>
+            </select>
+          </template>
+          <span v-else-if="selectedConsumableTarget" class="bp-sheet__inert">Cible : {{ selectedConsumableTarget.displayName }}.</span>
+          <button type="button" class="bp-btn"
+            :disabled="isLoading || combatLocked || selectedConsumableTarget?.isDefeated" @click="useItem">
+            {{ isLoading ? 'Utilisation…' : 'Utiliser' }}
+          </button>
+        </template>
         <span v-else class="bp-sheet__inert">Cet objet ne peut pas être utilisé actuellement.</span>
       </div>
 
@@ -435,27 +378,46 @@ const equipCharacterId = useId();
 }
 
 .bp-cell {
-  all: unset;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   box-sizing: border-box;
   cursor: pointer;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-left: 3px solid transparent;
-  transition: background .3s;
+  border-radius: 4px;
+  border: 1px solid var(--line-soft);
+  background: var(--panel);
+  transition: background .2s;
 }
 
-.bp-cell:hover { background: var(--panel-2) !important; }
+.bp-cell:hover, .bp-cell[aria-pressed=true] { background: var(--panel-2); }
+.bp-cell:focus-visible { z-index: 1; }
 
 .bp-cell__top {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
   gap: 6px;
 }
 
+.bp-cell__icon {
+  color: var(--item-rarity-color, var(--ink-3));
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 .28rem var(--nocturne-rarity-light, transparent));
+}
+.bp-cell[data-item-rarity="chromatic"] .bp-cell__icon {
+  background: var(--item-rarity-prism);
+  background-clip: text;
+  color: transparent;
+}
 .bp-cell__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-style: italic;
   font-size: 13px;
@@ -478,6 +440,14 @@ const equipCharacterId = useId();
   border: 1px solid var(--line);
 }
 
+.bp-sheet__previous {
+  display:block;
+  padding:.25rem .55rem;
+  margin-top:.4rem;
+  border:1px solid var(--line-soft);
+  color:var(--ink);
+  background:var(--panel);
+}
 .bp-sheet__head {
   display: flex;
   align-items: baseline;
@@ -487,6 +457,9 @@ const equipCharacterId = useId();
 
 .bp-sheet__name { font-family: var(--font-display); font-style: italic; font-size: 16px; color: var(--ink); }
 .bp-sheet__rarity { font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.bp-cell__rarity, .bp-sheet__rarity {
+  align-self: flex-start; background: #222630; border-radius: .2rem; padding: .12rem .3rem;
+}
 .bp-sheet__qty { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
 
 .bp-sheet__type {
@@ -514,6 +487,7 @@ const equipCharacterId = useId();
 }
 
 .bp-sheet__contract,
+.bp-sheet__origin,
 .bp-sheet__value {
   margin-top: 8px;
   font-family: var(--font-mono);

@@ -162,12 +162,9 @@ public sealed class AccountManagementAndRecoveryTests
         profile.CreatePlayableCharacter("Aube", "archetype.porteur", Now.AddHours(-2));
         var archived = profile.CreatePlayableCharacter("Cendre", "archetype.porteur", Now.AddHours(-1));
         archived.Archive(Now.AddMinutes(-30));
-        profile.RecruitCompanion(
-            "character.companion.test",
-            "Compagnon",
+        profile.Roster.AddCharacter(PlayerCharacter.Create("character.companion.test", "Compagnon",
             PlayerCharacterStatBlock.CreateDefaultPorteur(),
-            ["skill.basic.guard"],
-            Now.AddMinutes(-10));
+            [PlayerCharacterSkill.Create("skill.basic.guard", Now, "test", true)], characterType: "Companion"));
 
         store.Setup(x => x.FindIdentityByAccountIdAsync(AccountId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(identity);

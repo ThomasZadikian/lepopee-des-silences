@@ -1,3 +1,4 @@
+import type { RoomWeatherType } from '../../room-climate/roomClimateDisplay';
 import type { TacticalCombatRuntimeDto } from '../../combat/types/combatContracts';
 import type { RunDto } from '../../runs/types/runTypes';
 
@@ -16,7 +17,6 @@ export type DevToolsCombatResponse = {
   combat: TacticalCombatRuntimeDto;
 };
 
-export type DevToolsCombatRiskTier = 'Calme' | 'Tendu' | 'Dangereux' | 'Perilleux' | 'Fatal';
 
 export type DevToolsCombatScenarioResponse = {
   message: string;
@@ -29,21 +29,6 @@ export type DevToolsCombatScenarioResponse = {
   tacticalEvents: unknown[];
 };
 
-export type DevToolsPsycheStep = {
-  depth: number;
-  dominant: string;
-  distribution: Record<string, number>;
-};
-
-export type DevToolsRunPsycheResponse = {
-  runId: string;
-  dominant: string;
-  current: Record<string, number>;
-  trajectory: DevToolsPsycheStep[];
-};
-
-export type PalaceRoomStateKey = 'Neutral' | 'Silent' | 'Painful' | 'Enraged' | 'Violent';
-
-export type RoomClimateKey = 'None' | 'Grey' | 'Rain' | 'Heatwave' | 'Hail';
+export type RoomClimateKey = 'None' | RoomWeatherType;
 
 export type DevToolsStatusKey = 'unknown' | 'available' | 'unavailable';

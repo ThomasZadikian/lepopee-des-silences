@@ -33,18 +33,6 @@ export const usePlayerStore = defineStore('player', () => {
     });
   }
 
-  async function equipSkill(characterId: string, skillKey: string) {
-    await execute(async () => {
-      profile.value = await playerApi.equipSkill(getActivePlayerId(), characterId, skillKey);
-    });
-  }
-
-  async function unequipSkill(characterId: string, skillKey: string) {
-    await execute(async () => {
-      profile.value = await playerApi.unequipSkill(getActivePlayerId(), characterId, skillKey);
-    });
-  }
-
   async function equipItem(characterId: string, itemKey: string) {
     await execute(async () => {
       profile.value = await playerApi.equipItem(getActivePlayerId(), characterId, itemKey);
@@ -94,8 +82,6 @@ export const usePlayerStore = defineStore('player', () => {
     mainCharacter,
     permanentItems,
     loadProfile,
-    equipSkill,
-    unequipSkill,
     equipItem,
     unequipItem,
     previewEquipmentChange,

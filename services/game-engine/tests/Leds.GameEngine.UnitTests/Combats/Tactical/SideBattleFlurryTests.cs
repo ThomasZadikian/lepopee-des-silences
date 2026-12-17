@@ -1,0 +1,137 @@
+using FluentAssertions;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common.Factories;
+using Leds.SharedBuildingBlocks.Time;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.Combats.Tactical;
+
+public sealed partial class SideBattleTests
+{
+    [Fact]
+    public async Task FlurryPublishesThreeDistinctHitsAndOneStackPerImpact()
+    {
+        var porteur = MakeFlurryPorteur();
+        var enemy = Combatant.CreateEnemy("e", "Cible", "Guard", 300, startingGuard: 20, speed: 10);
+        var run = TestGameEngineFactory.CreateRun();
+        var fight = Make([(porteur, SideBattleRank.Front)], [(enemy, SideBattleRank.Middle)],
+            run: run, talents: CounterGuardTalents.Flurry);
+        var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
+        flurry.BasePower.Should().Be(40);
+        var shown = TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
+            .Single(skill => skill.Key == flurry.Key);
+        var forecast = shown.TargetPreviews!.Should().ContainSingle().Which;
+        forecast.Amount.Should().Be(72);
+        forecast.GuardAbsorbed.Should().Be(20);
+
+        var handler = new UseTacticalSkillCommandHandler(RepositoryWith(run), new CombatSkillEffectResolver(),
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<IClock>(), EmptyDriver());
+        var response = await handler.Handle(new(run.Id.Value, flurry.Key, enemy.Id.Value, false, porteur.Id.Value), default);
+
+        response.Events.Should().HaveCount(3).And.OnlyContain(e =>
+            e.ActorId == porteur.Id.Value && e.TargetId == enemy.Id.Value
+            && e.SkillKey == TacticalCombat.FlurrySkillKey && e.Visual == "sword");
+        response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).VitalityDelta)
+            .Should().Equal(10, 31, 31);
+        response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == enemy.Id.Value).GuardAbsorbed)
+            .Should().Equal(20, 0, 0);
+        response.Events.Select(e => e.Impacts.Single(i => i.CombatantId == porteur.Id.Value)
+            .NonVitalityEffectsAfter!.Single(effect => effect.Key == TacticalCombat.FlurryEffectKey).Stacks)
+            .Should().Equal(1, 2, 3);
+        response.Combat.Allies.Single().SkillCooldowns[flurry.Key].Should().Be(1);
+        fight.RemainingCooldown(porteur.Id.Value, flurry.Key).Should().Be(1);
+        enemy.CurrentVitality.Should().Be(228);
+        porteur.EffectiveSpeed.Should().Be(117);
+    }
+
+    [Fact]
+    public void FlurryStopsAtDefeatWithoutRetargetingAndAppliesTwoStacks()
+    {
+        var porteur = MakeFlurryPorteur();
+        var target = Combatant.CreateEnemy("e", "Cible", "Guard", 50);
+        var other = Combatant.CreateEnemy("other", "Autre", "Guard", 300);
+        var fight = Make([(porteur, SideBattleRank.Front)],
+            [(target, SideBattleRank.Middle), (other, SideBattleRank.Middle)], talents: CounterGuardTalents.Flurry);
+        var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
+
+        var resolution = new CombatSkillEffectResolver().Resolve(fight, porteur, flurry, [target]);
+
+        resolution.PrimaryEvents.Should().HaveCount(2);
+        resolution.PrimaryEvents![1].Impacts.Should().Contain(impact => impact.CombatantId == target.Id.Value && impact.Defeated);
+        other.CurrentVitality.Should().Be(other.MaxVitality);
+        porteur.StatusEffects.Should().ContainSingle(effect => effect.Key == TacticalCombat.FlurryEffectKey && effect.Stacks == 2);
+    }
+
+    [Fact]
+    public void FlurrySkipsOneFullOwnerActivationAndStacksExpireAfterTwoOwnerTurns()
+    {
+        var porteur = MakeFlurryPorteur();
+        var enemy = Combatant.CreateEnemy("e", "Cible", "Guard", 500);
+        var fight = Make([(porteur, SideBattleRank.Front)], [(enemy, SideBattleRank.Front)],
+            talents: CounterGuardTalents.Flurry);
+        var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
+        fight.ApplyFlurryMomentum(porteur);
+        fight.MarkActiveCombatantActed(flurry);
+        fight.AdvanceToNextCombatant();
+        var saved = TacticalCombatPersistenceMapper.ToEntity(fight, fight.RunId.Value);
+        var restored = TacticalCombatPersistenceMapper.ToDomain(saved, fight.EmotionalAffinityMatrix);
+        var holder = restored.CounterGuardPorteur!;
+        restored.AdvanceToNextCombatant();
+        restored.ActiveCombatantId.Should().Be(holder.Id.Value);
+        restored.RemainingCooldown(holder.Id.Value, flurry.Key).Should().Be(1);
+        holder.EffectiveSpeed.Should().Be(112);
+        TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1.02m);
+
+        restored.AdvanceToNextCombatant();
+        restored.AdvanceToNextCombatant();
+        restored.RemainingCooldown(holder.Id.Value, flurry.Key).Should().Be(0);
+        holder.EffectiveSpeed.Should().Be(112, "its second future activation has not ended yet");
+        restored.ApplyFlurryMomentum(holder);
+        restored.ApplyFlurryMomentum(holder);
+        holder.StatusEffects.Should().ContainSingle(effect => effect.Key == TacticalCombat.FlurryEffectKey && effect.Stacks == 3);
+        holder.EffectiveSpeed.Should().Be(117);
+        TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1.06m);
+        var clock = restored.StatusClockFor(holder.Id.Value);
+        while (restored.StatusClockFor(holder.Id.Value) < clock + 2 * CombatTime.TicksPerTurn)
+            restored.AdvanceToNextCombatant();
+        holder.EffectiveSpeed.Should().Be(117);
+        restored.AdvanceToNextCombatant();
+        holder.EffectiveSpeed.Should().Be(110);
+        TacticalCombat.FlurryOutgoingDamageMultiplier(holder).Should().Be(1m);
+    }
+
+    [Fact]
+    public void FlurryMomentumBoostsActualDamageAndItsPreview()
+    {
+        var porteur = MakeFlurryPorteur();
+        var enemy = Combatant.CreateEnemy("e", "Cible", "Guard", 500);
+        var fight = Make([(porteur, SideBattleRank.Front)], [(enemy, SideBattleRank.Front)],
+            talents: CounterGuardTalents.Flurry);
+        fight.ApplyFlurryMomentum(porteur);
+        fight.ApplyFlurryMomentum(porteur);
+        var flurry = porteur.Skills.Single(skill => skill.Key == TacticalCombat.FlurrySkillKey);
+
+        TacticalCombatRuntimeDto.FromDomain(fight).Allies.Single().Combatant.Skills
+            .Single(skill => skill.Key == flurry.Key).TargetPreviews!.Single().Amount.Should().Be(95);
+        new CombatSkillEffectResolver().Resolve(fight, porteur, flurry, [enemy]).PrimaryEvents!
+            .Select(cast => cast.Impacts.Single(impact => impact.CombatantId == enemy.Id.Value).VitalityDelta)
+            .Should().Equal(31, 32, 32);
+        TacticalCombat.FlurryOutgoingDamageMultiplier(porteur).Should().Be(1.10m);
+    }
+
+    private static Combatant MakeFlurryPorteur()
+    {
+        var attack = CombatantSkill.Create("skill.basic.strike", "Attaque", "Damage", "SingleEnemy", "Damage",
+            0, 0, basePower: 40, emotionalRegister: "Neutral");
+        var porteur = Ally("character.player.self", "Porteur", "Protagonist", 500, [attack], speed: 100);
+        porteur.ApplyEquipmentCombatModifiers(100, 0, 0);
+        return porteur;
+    }
+}

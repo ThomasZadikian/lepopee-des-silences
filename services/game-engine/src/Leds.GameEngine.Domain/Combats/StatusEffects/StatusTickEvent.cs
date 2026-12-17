@@ -7,7 +7,10 @@ public sealed record StatusTickEvent(
     StatusEffectKind Kind,
     int Amount,    // damage dealt / vitality healed (0 for non-periodic)
     bool Expired,  // true if the effect ended on this tick
-    IReadOnlyList<Guid?> StackSourceIds)
+    IReadOnlyList<Guid?> StackSourceIds,
+    int? AppliedAmount = null,
+    bool CausedDefeat = false,
+    int GuardAbsorbed = 0)
 {
     public int StackCount => StackSourceIds.Count;
     public Guid? FirstStackSourceId => StackSourceIds.FirstOrDefault();

@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
@@ -31,6 +32,17 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string.IsNullOrWhiteSpace(value)
             ? throw new InvalidOperationException($"Catalog returned an empty {field}.")
             : value.Trim();
+
+    public async Task<IReadOnlyCollection<string>> GetArchetypeProficienciesAsync(
+        string archetypeKey, CancellationToken cancellationToken)
+    {
+        var response = await GetJsonOrNullAsync<ArchetypeProficienciesResponse>(
+            $"/api/v2/catalog/archetype-definitions/{Uri.EscapeDataString(archetypeKey)}", cancellationToken);
+        return response?.Definition?.ProficiencyTags ?? [];
+    }
+
+    private sealed record ArchetypeProficienciesResponse(ArchetypeProficiencies? Definition);
+    private sealed record ArchetypeProficiencies(IReadOnlyCollection<string>? ProficiencyTags);
 
     public async Task<CatalogItemTypeCatalog> GetItemTypeCatalogAsync(
         CancellationToken cancellationToken = default)
@@ -79,8 +91,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             Require(definition.DisplayName, $"item rarity '{definition.Code}' display name"),
             Require(definition.Glyph, $"item rarity '{definition.Code}' glyph"),
             Require(definition.Color, $"item rarity '{definition.Code}' color"),
-            definition.PalaceShardCost,
-            definition.HimLitShardCost)).ToArray();
+            definition.PalaceShardCost)).ToArray();
 
         if (definitions.Select(d => d.Code).Distinct(StringComparer.OrdinalIgnoreCase).Count() != definitions.Length)
         {
@@ -222,6 +233,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
 
         return wrapper?.Definitions?
             .Select(MapToPalaceLawDefinitionSnapshot)
+            .Where(definition => !RetiredPalaceLaws.Contains(definition.Key))
             .Where(definition => string.Equals(definition.Status, "Active", StringComparison.OrdinalIgnoreCase))
             .OrderBy(definition => definition.Priority)
             .ThenBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase)
@@ -309,6 +321,10 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
                 "catalog.palace_law_key_required",
                 "Palace law definition key is required."));
         }
+
+        if (RetiredPalaceLaws.Contains(key))
+            return Result<PalaceLawDefinitionSnapshot>.Failure(Error.Create(
+                "catalog.palace_law_definition_not_found", $"Palace law definition '{key}' was not found."));
 
         var encodedKey = Uri.EscapeDataString(key.Trim());
         var url = $"/api/v2/catalog/palace-laws/{encodedKey}";
@@ -1186,7 +1202,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             source.BasicAttackPower,
             source.BasicAttackCategory,
             source.PalaceShardCost,
-            source.HimLitShardCost,
             source.AllowedSlots,
             source.UniqueEquipGroup,
             source.ProficiencyTags);
@@ -1308,22 +1323,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
     private sealed record CatalogRoomThemeAffinityHttpResponse(
         Guid Id, string ThemeFrom, string ThemeTo, decimal Weight);
 
-    public async Task<IReadOnlyCollection<CatalogNpcReputationAffinity>> ListNpcReputationAffinitiesAsync(
-        CancellationToken cancellationToken = default)
-    {
-        const string url = "/api/v2/catalog/npc-reputation-affinities";
-        var wrapper = await GetJsonOrNullAsync<ListNpcReputationAffinitiesHttpResponse>(url, cancellationToken);
-        return wrapper?.Affinities?
-            .Select(a => new CatalogNpcReputationAffinity(a.NpcKeyFrom, a.NpcKeyTo, a.Weight))
-            .ToArray() ?? [];
-    }
-
-    private sealed record ListNpcReputationAffinitiesHttpResponse(
-        IReadOnlyCollection<CatalogNpcReputationAffinityHttpResponse>? Affinities);
-
-    private sealed record CatalogNpcReputationAffinityHttpResponse(
-        Guid Id, string NpcKeyFrom, string NpcKeyTo, decimal Weight);
-
     public async Task<IReadOnlyCollection<CatalogRoomTypeDefinition>> ListRoomTypeDefinitionsAsync(
     CancellationToken cancellationToken = default)
     {
@@ -1360,9 +1359,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             Description: source.Description,
             Tags: source.Tags ?? [],
             CompatibleRoomTypes: source.CompatibleRoomTypes ?? [],
-            CompatiblePalaceRoomStates: (source.CompatiblePalaceRoomStates ?? [])
-                .Select(s => Enum.Parse<PalaceRoomState>(s, ignoreCase: true))
-                .ToArray(),
             CompatibleRoomClimates: source.CompatibleRoomClimates ?? [],
             MinDepth: source.MinDepth ?? 0,
             MaxDepth: source.MaxDepth ?? int.MaxValue,
@@ -1372,7 +1368,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
             IsRecurring: source.IsRecurring,
             Persona: source.Persona is null ? null : MapNpcPersona(source.Persona),
             DialogueGraph: source.DialogueGraph is null ? null : MapNpcDialogueGraph(source.DialogueGraph),
-            Wounds: (source.Wounds ?? []).Select(MapNpcWound).ToArray(),
             EncounterKeys: source.EncounterKeys ?? [],
             BoundRoomKeys: source.BoundRoomKeys ?? [],
             Offerings: (source.Offerings ?? []).Select(MapNpcOffering).ToArray());
@@ -1390,13 +1385,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
 
     private static CatalogNpcPersona MapNpcPersona(CatalogNpcPersonaHttpResponse s) =>
         new(s.Tone, s.Register, s.Needs ?? [], s.Offerings ?? []);
-
-    private static CatalogNpcTransgression MapNpcTransgression(CatalogNpcTransgressionHttpResponse s) =>
-        new(s.WoundKey, s.TriggerFlag, s.RelationshipPenalty);
-
-    private static CatalogNpcWound MapNpcWound(CatalogNpcWoundHttpResponse s) =>
-        new(s.Key, s.WoundRegister, s.Reversibility, s.TenseThreshold, s.RuptureThreshold,
-            (s.Transgressions ?? []).Select(MapNpcTransgression).ToArray(), s.RupturedNarrativeKey);
 
     private static CatalogDialogueRequirement MapDialogueRequirement(CatalogDialogueRequirementHttpResponse s) =>
         new(s.Kind, s.FlagKey, s.WoundKey, s.RequiredWoundState, s.RequiredRelationshipScore);
@@ -1623,7 +1611,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         int? BasicAttackPower = null,
         string? BasicAttackCategory = null,
         int PalaceShardCost = 0,
-        int HimLitShardCost = 0,
         IReadOnlyCollection<string>? AllowedSlots = null,
         string? UniqueEquipGroup = null,
         IReadOnlyCollection<string>? ProficiencyTags = null);
@@ -1772,7 +1759,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string Description,
         IReadOnlyCollection<string>? Tags,
         IReadOnlyCollection<string>? CompatibleRoomTypes,
-        IReadOnlyCollection<string>? CompatiblePalaceRoomStates,
         IReadOnlyCollection<string>? CompatibleRoomClimates,
         int? MinDepth,
         int? MaxDepth,
@@ -1780,7 +1766,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         bool IsRecurring,
         CatalogNpcPersonaHttpResponse? Persona,
         CatalogNpcDialogueGraphHttpResponse? DialogueGraph,
-        IReadOnlyCollection<CatalogNpcWoundHttpResponse>? Wounds,
         IReadOnlyCollection<string>? EncounterKeys,
         IReadOnlyCollection<string>? BoundRoomKeys,
         IReadOnlyCollection<CatalogNpcOfferingHttpResponse>? Offerings);
@@ -1813,20 +1798,6 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string Register,
         IReadOnlyCollection<string>? Needs,
         IReadOnlyCollection<string>? Offerings);
-
-    private sealed record CatalogNpcTransgressionHttpResponse(
-        string WoundKey,
-        string TriggerFlag,
-        int RelationshipPenalty);
-
-    private sealed record CatalogNpcWoundHttpResponse(
-        string Key,
-        string WoundRegister,
-        string Reversibility,
-        int TenseThreshold,
-        int RuptureThreshold,
-        IReadOnlyCollection<CatalogNpcTransgressionHttpResponse>? Transgressions,
-        string? RupturedNarrativeKey);
 
     private sealed record CatalogDialogueRequirementHttpResponse(
         string Kind,
@@ -1897,8 +1868,7 @@ public sealed class HttpCatalogContentGateway : ICatalogContentGateway
         string DisplayName,
         string Glyph,
         string Color,
-        int PalaceShardCost,
-        int HimLitShardCost);
+        int PalaceShardCost);
 
     private sealed record CharacterCombatDefinitionsHttpResponse(
         IReadOnlyCollection<CharacterCombatDefinitionHttpResponse>? Definitions);

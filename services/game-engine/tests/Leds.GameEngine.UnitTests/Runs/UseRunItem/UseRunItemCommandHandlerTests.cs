@@ -14,6 +14,22 @@ namespace Leds.GameEngine.UnitTests.Runs.UseRunItem;
 public sealed class UseRunItemCommandHandlerTests
 {
     [Fact]
+    public async Task Handle_ShouldNotMutateAnotherPlayersRun()
+    {
+        var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
+        var runRepo = new Mock<IRunRepository>();
+        runRepo.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>())).ReturnsAsync(run);
+        var handler = new UseRunItemCommandHandler(runRepo.Object);
+
+        var action = () => handler.Handle(new UseRunItemCommand(
+            run.Id.Value, Guid.NewGuid(), run.PlayerSnapshot!.Characters.First().CharacterId, Guid.NewGuid()),
+            CancellationToken.None);
+
+        await action.Should().ThrowAsync<NotFoundException>();
+        runRepo.Verify(r => r.UpdateAsync(It.IsAny<Run>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_ShouldUseItem_AndReturnResponse_WhenItemExists()
     {
         var run = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Item).Run;

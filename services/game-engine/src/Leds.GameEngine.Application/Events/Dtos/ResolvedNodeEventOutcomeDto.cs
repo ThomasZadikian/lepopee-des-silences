@@ -20,12 +20,13 @@ public sealed record ResolvedNodeEventOutcomeDto(
         MapNode node,
         NodeEventResolutionResult result)
     {
+        var eventType = CampaignCombatEvent.Normalize(node.EventType).ToString();
         return new ResolvedNodeEventOutcomeDto(
             node.Id.Value,
-            new[] { node.EventType.ToString() },
-            node.EventType.ToString(),
+            new[] { eventType },
+            eventType,
             result.ResolutionKind.ToString(),
-            node.RiskLevel,
+            MapNode.IsCombatFlavored(node.EventType) ? 0 : node.RiskLevel,
             node.RewardProfile,
             result.Title,
             result.Description,

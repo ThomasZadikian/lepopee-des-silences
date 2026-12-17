@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
 using Leds.GameEngine.Domain.Combats;
@@ -16,8 +17,6 @@ public sealed class CombatFactory : ICombatFactory
     private const int EnemyVitalityBase = 40;
     private const int VitalityPerDifficulty = 50;
 
-    /// <summary>"Loi du Reflet" — the mirrored enemy copy's stats, as a fraction of the original.</summary>
-    private const double MirrorCombatCopyStatMultiplier = 0.6;
 
     /// <summary>Base Mana design rule: every combatant's Mana is 85% of its (scaled)
     /// MaxVitality — see PlayerCharacterStatBlock.CreateDefaultPorteur for the
@@ -51,7 +50,6 @@ public sealed class CombatFactory : ICombatFactory
         int attackPower = 0,
         int defense = 0,
         int speed = 10,
-        PalaceRoomState palaceRoomState = PalaceRoomState.Neutral,
         int focus = 0,
         IReadOnlyDictionary<string, IReadOnlyList<SkillStatusEffectSpec>>? skillEffects = null,
         IReadOnlyDictionary<EmotionalType, int>? typedDamageReductions = null,
@@ -93,23 +91,15 @@ public sealed class CombatFactory : ICombatFactory
         var speedMultiplier = 1.0 + activeModifiers
             .Where(m => m.Type == RunModifierType.SpeedBonus && !m.IsConsumed)
             .Sum(m => m.Value);
-        // "Loi de l'Impôt du Seuil" (law.impot-seuil) insolvency penalty: stacking -2%
-        // team max HP per unpaid room toll this floor. Applied to every Player-side
-        // combatant (protagonist AND companions) — "l'équipe" in the SFD text.
-        var maxVitalityMultiplier = 1.0 - activeModifiers
-            .Where(m => m.Type == RunModifierType.MaxHpReductionPercent && !m.IsConsumed)
-            .Sum(m => m.Value) / 100.0;
         var activeClimate = ResolveActiveClimate(draft.RoomId, activeModifiers);
 
-        // "Loi des Visites Terminées" (law.visites-terminees, liée à room.hopital): "les
-        // sorts de soin sont sans effet dans cette salle" — a room-bound rule (RoomKey),
-        // not a RunModifier/tirage, always active whenever combat happens in that room.
-        var healingBlocked = string.Equals(draft.RoomKey, "room.hopital", StringComparison.OrdinalIgnoreCase);
-
-        // "Loi de la Falaise" (law.falaise, liée à room.falaise): "10% de chance qu'un
-        // combattant aléatoire soit repoussé d'un rang" each turn — same room-bound
-        // convention as healingBlocked above, resolved by Combat.AdvanceTurn.
-        var falaiseWindEnabled = string.Equals(draft.RoomKey, "room.falaise", StringComparison.OrdinalIgnoreCase);
+        // Bound laws are promulgated on entry and cannot be carried into another room.
+        var healingBlocked = string.Equals(draft.RoomKey, "room.hopital", StringComparison.OrdinalIgnoreCase)
+            && activeModifiers.Any(modifier => modifier.Type == RunModifierType.HealingBlocked
+                && modifier.ExpiresAtRoomId == draft.RoomId && !modifier.IsConsumed);
+        var falaiseWindEnabled = string.Equals(draft.RoomKey, "room.falaise", StringComparison.OrdinalIgnoreCase)
+            && activeModifiers.Any(modifier => modifier.Type == RunModifierType.FalaiseWind
+                && modifier.ExpiresAtRoomId == draft.RoomId && !modifier.IsConsumed);
 
         // "Loi de l'Éloge Funèbre" (law.eloge-funebre): a normal ambient-drawn law (not
         // room-bound), baked in from the run's active RunModifiers.
@@ -123,10 +113,6 @@ public sealed class CombatFactory : ICombatFactory
         // "Loi de la Troisième Tasse" (law.troisieme-tasse): same ambient-drawn convention.
         var thirdCupHealCorruptionEnabled = activeModifiers
             .Any(m => m.Type == RunModifierType.ThirdCupHealCorruptionEnabled && !m.IsConsumed);
-
-        // "Loi des Présentations" (law.presentations): same ambient-drawn convention.
-        var presentationsEnabled = activeModifiers
-            .Any(m => m.Type == RunModifierType.PresentationsEnabled && !m.IsConsumed);
 
         // "Loi du Miroir" (law.miroir): same ambient-drawn convention.
         var miroirEnabled = activeModifiers
@@ -188,12 +174,11 @@ public sealed class CombatFactory : ICombatFactory
                         ?? GetDefaultAllySkills(attackPowerMultiplier, skillEffects);
 
                     var maxVitality = AdjustConditionalScalarStat(
-                        Math.Max(1, (int)Math.Round(
-                            (playerState?.MaxVitality ?? 100) * maxVitalityMultiplier)),
+                        Math.Max(1, playerState?.MaxVitality ?? 100),
                         "MaxVitality", roomTheme, activeClimate, effectiveConditionalEffects,
                         minimum: 1);
                     var currentVitality = Math.Min(playerState?.CurrentVitality ?? maxVitality, maxVitality);
-                    var guard = (playerState?.Guard ?? 0) + guardBonus;
+                    var guard = (playerState?.Guard ?? 0) + ally.StartingGuard + guardBonus;
                     var baseMaxMana = playerState?.MaxMana ?? playerState?.Mana ?? 0;
                     var adjustedMaxMana = AdjustConditionalScalarStat(
                         baseMaxMana, "Mana", roomTheme, activeClimate, effectiveConditionalEffects,
@@ -228,6 +213,7 @@ public sealed class CombatFactory : ICombatFactory
                             $"Ally '{ally.AllyKey}' natural emotional register"),
                         characterInstanceId: ally.CharacterInstanceId);
 
+                    ApplyEquipmentEvasion(protagonist, roomTheme, activeClimate, effectiveConditionalEffects);
                     protagonist.ApplyAttackTypeOverride(attackTypeOverride);
                     protagonist.ApplyTypedDamageReductions(typedDamageReductions);
                     protagonist.ApplyEquipmentCombatModifiers(
@@ -268,8 +254,7 @@ public sealed class CombatFactory : ICombatFactory
                     : GetDefaultAllySkills(attackPowerMultiplier, skillEffects);
 
                 var companionMaxVitality = AdjustConditionalScalarStat(
-                    Math.Max(1, (int)Math.Round(
-                        (ally.MaxVitality > 0 ? ally.MaxVitality : 100) * maxVitalityMultiplier)),
+                    ally.MaxVitality > 0 ? ally.MaxVitality : 100,
                     "MaxVitality", roomTheme, activeClimate, effectiveConditionalEffects,
                     minimum: 1);
                 var companionMana = AdjustConditionalScalarStat(
@@ -306,6 +291,7 @@ public sealed class CombatFactory : ICombatFactory
                         $"Ally '{ally.AllyKey}' natural emotional register"),
                     characterInstanceId: ally.CharacterInstanceId);
 
+                ApplyEquipmentEvasion(companion, roomTheme, activeClimate, effectiveConditionalEffects);
                 // Companions keep their own emotional type (no item override).
                 companion.ApplyAttackTypeOverride(null);
                 return companion;
@@ -339,122 +325,41 @@ public sealed class CombatFactory : ICombatFactory
 
         var (bossVitalityMultiplier, bossPowerMultiplier, bossGuardBonus) = EncounterBonus(draft.EncounterType);
 
-        // "Loi du Reflet" (law.reflet): "reflète votre propre équipe dans le camp
-        // adverse" — the next combat's entire enemy side is replaced by a mirror of
-        // the PLAYER's own team (same skills, 60% stats), not by clones of the room's
-        // actual enemies. AI copying "vos trois derniers combats" is simplified to the
-        // mirrored combatant's own (i.e. the ally's) default skill rotation, since no
-        // combat-history tracking exists (documented simplification).
-        var isMirrorCombatCopyActive = activeModifiers.Any(m => m.Type == RunModifierType.MirrorCombatCopy && !m.IsConsumed);
-
-        if (isMirrorCombatCopyActive)
-        {
-            var mirroredEnemies = allies
-                .Select(ally => Combatant.Create(
-                    CombatantId.New(),
-                    sourceKey: $"reflet.{ally.SourceKey}",
-                    displayName: $"Reflet de {ally.DisplayName}",
-                    side: CombatantSide.Enemy,
-                    archetype: ally.Archetype,
-                    maxVitality: Math.Max(1, (int)Math.Round(ally.MaxVitality * MirrorCombatCopyStatMultiplier)),
-                    currentVitality: Math.Max(1, (int)Math.Round(ally.MaxVitality * MirrorCombatCopyStatMultiplier)),
-                    guard: 0,
-                    baseGuard: 0,
-                    mana: ally.Mana,
-                    charge: 0,
-                    skills: ally.Skills,
-                    attackPower: (int)Math.Round(ally.BaseStatSnapshot.AttackPower * MirrorCombatCopyStatMultiplier),
-                    defense: (int)Math.Round(ally.BaseStatSnapshot.Defense * MirrorCombatCopyStatMultiplier),
-                    speed: Math.Max(1, (int)Math.Round(ally.BaseStatSnapshot.Speed * MirrorCombatCopyStatMultiplier)),
-                    focus: (int)Math.Round(ally.BaseStatSnapshot.Focus * MirrorCombatCopyStatMultiplier),
-                    maxMana: ally.MaxMana,
-                    magicAttack: (int)Math.Round(ally.BaseStatSnapshot.MagicAttack * MirrorCombatCopyStatMultiplier),
-                    magicDefense: (int)Math.Round(ally.BaseStatSnapshot.MagicDefense * MirrorCombatCopyStatMultiplier),
-                    naturalEmotionalType: ally.NaturalEmotionalType,
-                    sourceDefinitionKey: ally.SourceDefinitionKey))
-                .ToArray();
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed))
-            {
-                ApplyTurnOrderReversal(allies.Concat(mirroredEnemies));
-            }
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed))
-            {
-                ApplyStrictInitiativeOrder(allies.Concat(mirroredEnemies));
-            }
-
-            if (activeModifiers.Any(m => m.Type == RunModifierType.CruelDestinyForEveryone && !m.IsConsumed))
-            {
-                ApplyCruelDestinyToEveryone(allies.Concat(mirroredEnemies));
-            }
-
-            ApplyClimateStatBundle(activeClimate, allies.Concat(mirroredEnemies));
-            ApplyAllyHealingBonus(activeModifiers, allies);
-            ApplySilenceDuBundle(activeModifiers, allies.Concat(mirroredEnemies));
-
-            var mirrorHitCounterDoubleDamageEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.HitCounterDoubleDamage && !m.IsConsumed);
-            var mirrorFirstHitCriticalEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.FirstHitCritical && !m.IsConsumed);
-            var mirrorLowHpDamageAmplificationEnabled = activeModifiers
-                .Any(m => m.Type == RunModifierType.DamageAmplificationBelowHpThreshold && !m.IsConsumed);
-
-            return new CombatRoster(
-                allies,
-                mirroredEnemies,
-                mirrorHitCounterDoubleDamageEnabled,
-                mirrorFirstHitCriticalEnabled,
-                mirrorLowHpDamageAmplificationEnabled,
-                ComputeDotDurationExtensionTicks(activeModifiers),
-                ComputeDuelDamageAsymmetryEnabled(activeModifiers),
-                dotMagnitudeBonus,
-                healingBlocked,
-                falaiseWindEnabled,
-                postDeathBasicAttackOnlyEnabled,
-                tapisPropreEnabled,
-                thirdCupHealCorruptionEnabled,
-                presentationsEnabled,
-                miroirEnabled,
-                forgottenSkillKey);
-        }
-
-        var enemies = draft.Enemies
+        var enemies = draft.TrainingEnemies ?? draft.Enemies
             .SelectMany(enemy =>
             {
-                var baseVitality = (int)Math.Ceiling(
-                    (EnemyVitalityBase + enemy.BaseDifficulty * VitalityPerDifficulty) * bossVitalityMultiplier); var representativePower = enemy.Skills.Count > 0
+                var build = enemy.CampaignBuild;
+                var difficulty = build is null ? draft.DifficultyMultiplier : 1.0;
+                var baseVitality = build?.MaxVitality ?? (int)Math.Ceiling(
+                    (EnemyVitalityBase + enemy.BaseDifficulty * VitalityPerDifficulty) * bossVitalityMultiplier);
+                var representativePower = enemy.Skills.Count > 0
                     ? enemy.Skills.Max(s => s.BasePower)
                     : 0;
 
-                var scaled = _enemyStatScaler.Scale(baseVitality, representativePower, draft.DifficultyMultiplier);
+                var scaled = _enemyStatScaler.Scale(baseVitality, representativePower, difficulty);
                 var enemyPowerMultiplier = (activeClimate switch
                 {
                     RoomClimate.Grey => 0.90,
                     RoomClimate.Heatwave => 1.10,
                     _ => 1.0
-                }) * bossPowerMultiplier;
-                var enemyStartingGuard = (palaceRoomState == PalaceRoomState.Silent ? 8 : 0) + bossGuardBonus;
+                }) * (build is null ? bossPowerMultiplier : 1.0);
+                var enemyStartingGuard = build?.StartingGuard ?? bossGuardBonus;
 
                 // Attack/Defense/Focus/Speed all keep pace with run depth and active
                 // Palace Laws the same way Vitality/Power do, via the same difficulty
                 // multiplier, so enemy stats genuinely scale as a percentage increase.
-                var scaledAttackPower = _enemyStatScaler.ScaleValue(enemy.AttackPower, draft.DifficultyMultiplier);
-                var scaledDefense = _enemyStatScaler.ScaleValue(enemy.Defense, draft.DifficultyMultiplier);
-                var scaledFocus = _enemyStatScaler.ScaleValue(enemy.Focus, draft.DifficultyMultiplier);
-                var scaledSpeed = _enemyStatScaler.ScaleValue(enemy.Speed, draft.DifficultyMultiplier);
-                var scaledMagicAttack = _enemyStatScaler.ScaleValue(enemy.MagicAttack, draft.DifficultyMultiplier);
-                var scaledMagicDefense = _enemyStatScaler.ScaleValue(enemy.MagicDefense, draft.DifficultyMultiplier);
+                var scaledAttackPower = _enemyStatScaler.ScaleValue(enemy.AttackPower, difficulty);
+                var scaledDefense = _enemyStatScaler.ScaleValue(enemy.Defense, difficulty);
+                var scaledFocus = _enemyStatScaler.ScaleValue(enemy.Focus, difficulty);
+                var scaledSpeed = _enemyStatScaler.ScaleValue(enemy.Speed, difficulty);
+                var scaledMagicAttack = _enemyStatScaler.ScaleValue(enemy.MagicAttack, difficulty);
+                var scaledMagicDefense = _enemyStatScaler.ScaleValue(enemy.MagicDefense, difficulty);
 
                 var skills = enemy.Skills
                     .Select(s =>
                     {
-                        var scaledSkill = _enemyStatScaler.Scale(baseVitality, s.BasePower, draft.DifficultyMultiplier);
-                        var power = ScaleEnemySkillPower(
-                            s.EffectType,
-                            scaledSkill.Power,
-                            enemyPowerMultiplier,
-                            palaceRoomState);
+                        var scaledSkill = _enemyStatScaler.Scale(baseVitality, s.BasePower, difficulty);
+                        var power = Math.Max(1, (int)Math.Round(scaledSkill.Power * enemyPowerMultiplier));
 
                         return CombatantSkill.Create(
                             s.Key,
@@ -496,28 +401,25 @@ public sealed class CombatFactory : ICombatFactory
                         magicAttack: scaledMagicAttack,
                         magicDefense: scaledMagicDefense,
                         movement: enemy.Movement,
+                        rarity: enemy.Rarity,
                         naturalEmotionalType: EmotionalTypeCode.ParseRequired(
                             enemy.EmotionalRegister,
                             $"Enemy '{enemy.EnemyKey}' natural emotional register"),
-                        // Base Mana = 85% of (scaled) Vitality — enemies "cast freely" (see
-                        // CombatSkillEffectResolver.ConsumeResources), so this is purely
-                        // informational, but stays consistent with the player-side rule
-                        // and scales automatically with depth/difficulty instead of
-                        // relying on ~40 hand-authored catalog values.
-                        mana: (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero))
+                        // Legacy encounters derive Mana from Vitality. Campaign profiles
+                        // instead use Catalog Mana before rarity and talents are applied.
+                        mana: build is null
+                            ? (int)Math.Round(scaledEnemyVitality * EnemyManaToVitalityRatio, MidpointRounding.AwayFromZero)
+                            : enemy.Mana,
+                        talentLoadout: build?.Talents,
+                        startingEvasion: build?.StartingEvasion ?? 0,
+                        roomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(draft.CompletedRooms))
                 };
             })
             .ToArray();
 
-        if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed))
-        {
-            ApplyTurnOrderReversal(allies.Concat(enemies));
-        }
+        var turnOrderReversed = activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderReverse && !m.IsConsumed);
 
-        if (activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed))
-        {
-            ApplyStrictInitiativeOrder(allies.Concat(enemies));
-        }
+        var turnOrderLocked = activeModifiers.Any(m => m.Type == RunModifierType.TurnOrderLock && !m.IsConsumed);
 
         if (activeModifiers.Any(m => m.Type == RunModifierType.CruelDestinyForEveryone && !m.IsConsumed))
         {
@@ -549,79 +451,11 @@ public sealed class CombatFactory : ICombatFactory
             postDeathBasicAttackOnlyEnabled,
             tapisPropreEnabled,
             thirdCupHealCorruptionEnabled,
-            presentationsEnabled,
+            false,
             miroirEnabled,
-            forgottenSkillKey);
-    }
-
-    /// <summary>
-    /// "Loi du Sablier Renversé" (law.sablier, Durée: Salle) — "les combattants les plus
-    /// lents agissent en premier, les plus rapides en dernier."
-    /// Mirrors every combatant's base Speed around the roster's [min, max] range via a
-    /// flat Speed StatModifier, producing a genuinely reversed initiative order. Re-derived
-    /// fresh for every combat in the room for as long as the law's RunModifier
-    /// (UntilRoomEnds) stays unconsumed — same pattern as RoomClimate/AttackTypeOverride.
-    /// </summary>
-    private static void ApplyTurnOrderReversal(IEnumerable<Combatant> combatants)
-    {
-        var roster = combatants.ToArray();
-        if (roster.Length == 0)
-            return;
-
-        var minSpeed = roster.Min(c => c.BaseStatSnapshot.Speed);
-        var maxSpeed = roster.Max(c => c.BaseStatSnapshot.Speed);
-
-        foreach (var combatant in roster)
-        {
-            var invertedSpeed = minSpeed + maxSpeed - combatant.BaseStatSnapshot.Speed;
-            var delta = invertedSpeed - combatant.BaseStatSnapshot.Speed;
-
-            if (delta == 0)
-                continue;
-
-            combatant.ApplyStatusEffect(CombatStatusEffect.Create(
-                key: "law-sablier-renverse:speed",
-                displayName: "Sablier renversé",
-                kind: StatusEffectKind.StatModifier,
-                currentTick: 0,
-                durationTicks: 0,
-                magnitude: delta,
-                stat: CombatStat.Speed,
-                isPermanent: true));
-        }
-    }
-
-    /// <summary>
-    /// "Loi de la File Indienne" (law.file-indienne, Durée: Salle) — "aucun combattant
-    /// ne peut agir une seconde fois tant que tous les combattants n'ont pas agi une
-    /// fois." Every combatant's Speed is flattened to the roster's average via a flat
-    /// StatModifier, so Initiative becomes the stable tie-break.
-    /// </summary>
-    private static void ApplyStrictInitiativeOrder(IEnumerable<Combatant> combatants)
-    {
-        var roster = combatants.ToArray();
-        if (roster.Length == 0)
-            return;
-
-        var averageSpeed = (int)Math.Round(roster.Average(c => c.BaseStatSnapshot.Speed));
-
-        foreach (var combatant in roster)
-        {
-            var delta = averageSpeed - combatant.BaseStatSnapshot.Speed;
-
-            if (delta == 0)
-                continue;
-
-            combatant.ApplyStatusEffect(CombatStatusEffect.Create(
-                key: "law-file-indienne:speed",
-                displayName: "File indienne",
-                kind: StatusEffectKind.StatModifier,
-                currentTick: 0,
-                durationTicks: 0,
-                magnitude: delta,
-                stat: CombatStat.Speed,
-                isPermanent: true));
-        }
+            null,
+            turnOrderReversed,
+            turnOrderLocked);
     }
 
     /// <summary>"Loi de la Destinée" (law.destinee, Durée: Salle) — "TOUS les combattants
@@ -668,7 +502,8 @@ public sealed class CombatFactory : ICombatFactory
                 magnitude: 10,
                 tickInterval: CombatTime.TicksPerTurn,
                 isMagnitudePercentOfMax: true,
-                isPermanent: true));
+                isPermanent: true,
+                sourceActionName: "Une destinée cruelle"));
         }
     }
 
@@ -688,6 +523,21 @@ public sealed class CombatFactory : ICombatFactory
             ["MagicAttack"] = CombatStat.MagicAttack,
             ["MagicDefense"] = CombatStat.MagicDefense,
         };
+
+    private static void ApplyEquipmentEvasion(
+        Combatant wearer,
+        string? roomTheme,
+        RoomClimate? climate,
+        IReadOnlyCollection<CatalogItemEquipmentEffect> effects)
+    {
+        var flat = PlayerStatMerger.FlatEquipmentEvasion(effects);
+        var evasion = AdjustConditionalScalarStat(flat, "Evasion", roomTheme, climate, effects, minimum: 0);
+        if (evasion > 0)
+            wearer.ApplyStatusEffect(CombatStatusEffect.Create(
+                key: Combatant.EquipmentEvasionKey, displayName: "Esquive de l’équipement",
+                kind: StatusEffectKind.StatModifier, currentTick: 0, durationTicks: 0,
+                magnitude: evasion, stat: CombatStat.Evasion, isPermanent: true));
+    }
 
     private static int AdjustConditionalScalarStat(
         int baseValue,
@@ -1013,49 +863,7 @@ public sealed class CombatFactory : ICombatFactory
     private static RoomClimate? ResolveActiveClimate(
         Guid roomId,
         IReadOnlyCollection<RunModifier> runModifiers)
-    {
-        var modifier = runModifiers
-            .Where(modifier =>
-                modifier.Type == RunModifierType.RoomClimate &&
-                !modifier.IsConsumed &&
-                modifier.ExpiresAtRoomId == roomId)
-            .OrderByDescending(modifier => modifier.CreatedAtUtc)
-            .FirstOrDefault();
-
-        return modifier?.Value switch
-        {
-            1 => RoomClimate.Grey,
-            2 => RoomClimate.Rain,
-            3 => RoomClimate.Heatwave,
-            4 => RoomClimate.Hail,
-            // Chapitre II "Lois climatiques" — the Compendium's actual 5 canonical
-            // climate states (Accalmie/Pluie violacée/Brume/Orage/Pluie de cendres) do
-            // not match the 4 legacy values above (built before the Compendium existed,
-            // never seeded by any catalog content — kept only for the existing test
-            // suite). Added on, not renumbered, per the append-only convention. Accalmie
-            // (law.repit) is not mapped: it needs a Sévère-law-suspension mechanic
-            // (RunModifierType.SuspendSevereLaws) that doesn't exist yet.
-            5 => RoomClimate.Brume,
-            6 => RoomClimate.Orage,
-            7 => RoomClimate.PluieDeCendres,
-            8 => RoomClimate.PluieViolacee,
-            9 => RoomClimate.Accalmie,
-            _ => null
-        };
-    }
-
-    private enum RoomClimate
-    {
-        Grey,
-        Rain,
-        Heatwave,
-        Hail,
-        Brume,
-        Orage,
-        PluieDeCendres,
-        PluieViolacee,
-        Accalmie
-    }
+        => RoomWeather.Resolve(roomId, runModifiers);
 
     private static string NormalizeCombatEffectType(string skillKey, string effectType)
     {
@@ -1119,27 +927,6 @@ public sealed class CombatFactory : ICombatFactory
         }
 
         return Math.Max(1, (int)Math.Round(basePower * attackPowerMultiplier));
-    }
-
-    private static int ScaleEnemySkillPower(
-        string effectType,
-        int basePower,
-        double climateMultiplier,
-        PalaceRoomState palaceRoomState)
-    {
-        var multiplier = climateMultiplier;
-        if (palaceRoomState == PalaceRoomState.Painful && IsDamageEffect(effectType))
-        {
-            multiplier *= 0.90;
-        }
-
-        return Math.Max(1, (int)Math.Round(basePower * multiplier));
-    }
-
-    private static bool IsDamageEffect(string effectType)
-    {
-        return string.Equals(effectType, "Damage", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(effectType, "DamageVitality", StringComparison.OrdinalIgnoreCase);
     }
 
     private static TacticalAreaShape ParseTacticalAreaShape(string value)

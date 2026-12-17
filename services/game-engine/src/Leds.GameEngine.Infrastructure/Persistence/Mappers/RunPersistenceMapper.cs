@@ -76,7 +76,6 @@ public static class RunPersistenceMapper
             SuspendedSevereLawModifierIdsJson = run.SuspendedSevereLawModifierIds.Count > 0
                 ? JsonSerializer.Serialize(run.SuspendedSevereLawModifierIds)
                 : null,
-            ReputationGainBonusPercent = run.ReputationGainBonusPercent,
             HimLitProtectionEnabled = run.HimLitProtectionEnabled,
             HealingBonusPercent = run.HealingBonusPercent,
             CaliceInfiniEnabled = run.CaliceInfiniEnabled,
@@ -164,6 +163,9 @@ public static class RunPersistenceMapper
                 IsUsableInCombat = item.IsUsableInCombat,
                 IsUsableOutsideCombat = item.IsUsableOutsideCombat,
                 SourceRewardOptionId = item.SourceRewardOptionId,
+                OriginKind = item.Origin?.Kind.ToString(),
+                OriginRoomName = item.Origin?.RoomName,
+                OriginActorName = item.Origin?.ActorName,
                 CreatedAtUtc = item.CreatedAtUtc,
                 IsContainer = item.IsContainer,
                 ContainerCapacity = item.ContainerCapacity,
@@ -172,9 +174,7 @@ public static class RunPersistenceMapper
                 TacticalRange = item.TacticalRange,
                 TacticalAreaShape = item.TacticalAreaShape,
                 RequiresLineOfSight = item.RequiresLineOfSight,
-                GroundRoomId = item.GroundRoomId,
-                GroundX = item.GroundX,
-                GroundY = item.GroundY
+                GroundRoomId = item.GroundRoomId
             }).ToList(),
             RunModifiers = run.RunModifiers.Select(m => new RunModifierEntity
             {
@@ -206,7 +206,13 @@ public static class RunPersistenceMapper
             entity.SnapshotSpeed = snapshot.Speed;
             entity.SnapshotMemoryFragments = JsonSerializer.Serialize(snapshot.MemoryFragments);
             entity.SnapshotActivePalaceLaws = JsonSerializer.Serialize(
-                snapshot.ActivePalaceLaws.Select(l => new { l.LawId.Value, l.Key, l.Name, l.Version, Domains = l.Domains.Select(d => d.ToString()) }));
+                snapshot.ActivePalaceLaws.Select(law => new SnapshotLawDto(
+                    law.LawId.Value.ToString(),
+                    law.Key, law.Name, law.Version,
+                    law.Domains.Select(domain => domain.ToString()).ToArray(),
+                    law.DisplayName, law.Description, law.Duration, law.AppliedAtUtc,
+                    law.ExpiresAtRoomId, law.ConsumedAtUtc, law.Rarity, law.Polarity,
+                    law.IsMajeure, law.RoomKey, law.IsCumulExempt)));
             entity.SnapshotRunItemIds = snapshot.RunItemIds is not null
                 ? JsonSerializer.Serialize(snapshot.RunItemIds)
                 : null;
@@ -226,7 +232,6 @@ public static class RunPersistenceMapper
             RunId = runId,
             Depth = room.Depth,
             RoomType = room.RoomType.ToString(),
-            PalaceState = room.PalaceState.ToString(),
             Theme = room.Theme,
             BossId = room.BossProfile?.BossId,
             BossName = room.BossProfile?.Name,
@@ -236,8 +241,6 @@ public static class RunPersistenceMapper
             State = room.State.ToString(),
             CurrentNodeDepth = room.CurrentNodeDepth,
             MaxNodeDepth = room.MaxNodeDepth,
-            LayoutTemplateKey = room.LayoutTemplateKey,
-            LayoutTemplateVersion = room.LayoutTemplateVersion,
             CatalogRoomKey = room.CatalogBinding?.Key,
             CatalogDisplayName = room.CatalogBinding?.DisplayName,
             CatalogNarrativeText = room.CatalogBinding?.NarrativeText,
@@ -246,25 +249,13 @@ public static class RunPersistenceMapper
             LawPoolKey = room.CatalogBinding?.LawPoolKey,
             CursePoolKey = room.CatalogBinding?.CursePoolKey,
             CatalogIsUnique = room.CatalogBinding?.IsUnique ?? false,
-            GridWidth = room.Grid.Width,
-            GridHeight = room.Grid.Height,
-            GridMovementBudget = room.Grid.MovementBudget,
-            GridMovementBudgetRemaining = room.Grid.MovementBudgetRemaining,
-            GridStartX = room.Grid.StartX,
-            GridStartY = room.Grid.StartY,
-            GridPartyX = room.Grid.PartyX,
-            GridPartyY = room.Grid.PartyY,
-            GridRevealedNodeIdsCsv = string.Join(";", room.Grid.RevealedNodeIds.Select(id => id.Value.ToString())),
-            GridRevealedCellsCsv = string.Join(";", room.Grid.RevealedCells.Select(cell => $"{cell.X},{cell.Y}")),
-            GridElevationCsv = string.Join(",", room.Grid.Elevation),
-            GridObstacleCellsCsv = string.Join(";", room.Grid.Obstacles.Select(cell => $"{cell.X},{cell.Y}")),
-            GridFloorCellsCsv = string.Join(",", room.Grid.FloorMask.Select(cell => cell ? "1" : "0")),
-            GridDoorCellsCsv = string.Join(";", room.Grid.Doors.Select(cell => $"{cell.X},{cell.Y}")),
-            GridSurfaceOverridesCsv = string.Join(";", room.Grid.SurfaceOverrides.Select(kv => $"{kv.Key.X},{kv.Key.Y},{kv.Value}")),
-            GridDecorPlacementsCsv = string.Join(";", room.Grid.DecorPlacements.Select(kv => $"{kv.Key.X},{kv.Key.Y},{kv.Value}")),
-            CurrentGridNodeId = room.CurrentGridNodeId?.Value,
+            CurrentNodeId = room.CurrentNodeId?.Value,
+            HallSconcesExtinguished = room.HallSconcesExtinguished,
+            EntranceMerchantTraded = room.EntranceMerchantTraded,
+            HallExitRestUsed = room.HallExitRestUsed,
+            HallTreasureState = (int)room.LegacyTreasureState,
+            HallTreasureStatesJson = room.TreasureStates.Count == 0 ? null : JsonSerializer.Serialize(room.TreasureStates),
             Nodes = room.Nodes.Select(node => ToEntity(node, room.Id.Value)).ToList(),
-            RoomNpcs = room.RoomNpcs.Select(npc => ToEntity(npc, room.Id.Value)).ToList(),
             LocalRuleStates = room.LocalRuleStates.Select(rs => ToEntity(rs, room.Id.Value)).ToList()
         };
     }
@@ -279,26 +270,6 @@ public static class RunPersistenceMapper
             CumulativeSeverity = state.CumulativeSeverity,
             HasBeenInformed = state.HasBeenInformed,
             TriggeredThresholdsCsv = string.Join(",", state.TriggeredThresholds)
-        };
-    }
-
-    public static RoomNpcEntity ToEntity(RoomNpc npc, Guid roomId)
-    {
-        return new RoomNpcEntity
-        {
-            Id = npc.Id.Value,
-            RoomId = roomId,
-            CatalogNpcKey = npc.CatalogNpcKey,
-            OriginX = npc.OriginX,
-            OriginY = npc.OriginY,
-            X = npc.X,
-            Y = npc.Y,
-            Behavior = npc.Behavior.ToString(),
-            Awareness = npc.Awareness.ToString(),
-            AwarenessRadius = npc.AwarenessRadius,
-            WaypointsCsv = string.Join(";", npc.Waypoints.Select(cell => $"{cell.X},{cell.Y}")),
-            WaypointIndex = npc.WaypointIndex,
-            StepCount = npc.StepCount
         };
     }
 
@@ -317,9 +288,6 @@ public static class RunPersistenceMapper
             IsBoss = node.IsBoss,
             State = node.State.ToString(),
             ChosenEventOptionId = node.ChosenEventOptionId,
-            HiddenState = node.HiddenState.ToString(),
-            DangerTell = node.DangerTell.ToString(),
-            ContactBehavior = node.ContactBehavior.ToString(),
             ExitDestinationRoomKey = node.ExitDestinationRoomKey,
             ExitDestinationDisplayName = node.ExitDestinationDisplayName,
             ParentNodeLinks = node.ParentNodeIds
@@ -364,7 +332,8 @@ public static class RunPersistenceMapper
             CurrentMana = snapshot.CurrentMana,
             SnapshotOrder = order,
             EquippedItemKeysCsv = string.Join(';', snapshot.EquippedItemKeys),
-            EquipmentLoadoutJson = JsonSerializer.Serialize(snapshot.EquipmentLoadout),
+            EquipmentLoadoutJson = JsonSerializer.Serialize(
+                new CharacterLoadoutState(snapshot.EquipmentLoadout, snapshot.EquipmentBaseline, snapshot.TalentKeys, snapshot.EquipmentEvasion)),
             StatBlock = snapshot.StatBlock is not null
                 ? ToStatSnapshotEntity(snapshot.StatBlock, entityId)
                 : null,
@@ -471,59 +440,32 @@ public static class RunPersistenceMapper
         }
 
         var emotionalAffinityMatrix = DeserializeEmotionalAffinityMatrix(entity);
+        var mode = Enum.TryParse<RunMode>(entity.Mode, out var runMode) ? runMode : RunMode.Normal;
         var activeTacticalCombat = entity.ActiveCombat is not null
-            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix)
+            ? TacticalCombatPersistenceMapper.ToDomain(entity.ActiveCombat, emotionalAffinityMatrix, ignoreRiskTier: true)
             : null;
 
         var playerState = entity.PlayerState is not null
             ? PlayerRuntimeStatePersistenceMapper.ToDomain(entity.PlayerState)
             : null;
 
-        var runItems = entity.InventoryItems.Select(item => RunItem.Rehydrate(
-            new RunItemId(item.Id),
-            item.DefinitionKey,
-            item.DisplayName,
-            item.Description,
-            Enum.Parse<RunItemType>(item.Type),
-            Enum.Parse<RunItemRarity>(item.Rarity),
-            item.Quantity,
-            Enum.Parse<RunItemEffectType>(item.EffectType),
-            item.EffectAmount,
-            item.CreatedAtUtc,
-            definitionVersion: item.DefinitionVersion,
-            narrativeText: item.NarrativeText,
-            category: item.Category,
-            usageMode: item.UsageMode,
-            lifecycle: item.Lifecycle,
-            maxStack: item.MaxStack,
-            effectSummary: item.EffectSummary,
-            isUsableInCombat: item.IsUsableInCombat,
-            isUsableOutsideCombat: item.IsUsableOutsideCombat,
-            sourceRewardOptionId: item.SourceRewardOptionId,
-            isContainer: item.IsContainer,
-            containerCapacity: item.ContainerCapacity,
-            isLiquid: item.IsLiquid,
-            containedLiquidDefinitionKey: item.ContainedLiquidDefinitionKey,
-            tacticalRange: item.TacticalRange,
-            tacticalAreaShape: item.TacticalAreaShape,
-            requiresLineOfSight: item.RequiresLineOfSight,
-            groundRoomId: item.GroundRoomId,
-            groundX: item.GroundX,
-            groundY: item.GroundY)).ToList();
+        var runItems = entity.InventoryItems.Select(item => ToDomainRunItem(item)).ToList();
 
-        var runModifiers = entity.RunModifiers.Select(m => RunModifier.Rehydrate(
-            new RunModifierId(m.Id),
-            Enum.Parse<RunModifierType>(m.Type),
-            m.Value,
-            Enum.Parse<RunModifierDuration>(m.Duration),
-            m.SourceType,
-            m.SourceKey,
-            m.CreatedAtUtc,
-            m.ConsumedAtUtc,
-            m.ValueMode ?? "Flat",
-            m.StackPolicy ?? "Additive",
-            m.ExpiresAtRoomId,
-            m.ExpiresAtCombatId)).ToList();
+        var runModifiers = entity.RunModifiers
+            .Where(modifier => modifier.Type is not ("PalaceCombatMemory" or "ReputationChangeDoubled" or "WoundHealingBlocked"))
+            .Select(m => RunModifier.Rehydrate(
+                new RunModifierId(m.Id),
+                Enum.Parse<RunModifierType>(m.Type),
+                m.Value,
+                Enum.Parse<RunModifierDuration>(m.Duration),
+                m.SourceType,
+                m.SourceKey,
+                m.CreatedAtUtc,
+                m.ConsumedAtUtc,
+                m.ValueMode ?? "Flat",
+                m.StackPolicy ?? "Additive",
+                m.ExpiresAtRoomId,
+                m.ExpiresAtCombatId)).ToList();
 
         var playerSnapshot = entity.PlayerSnapshot is not null
             ? ToDomainPlayerSnapshot(entity.PlayerSnapshot)
@@ -578,7 +520,6 @@ public static class RunPersistenceMapper
             lawDenialEnabled: entity.LawDenialEnabled,
             lawDenialLastUsedRoomIndex: entity.LawDenialLastUsedRoomIndex,
             lastPromulgationFloorIndex: entity.LastPromulgationFloorIndex,
-            forgottenSkillKey: entity.ForgottenSkillKey,
             activeTacticalCombat: activeTacticalCombat,
             emotionalAffinityMatrix: emotionalAffinityMatrix,
             suspendedSevereLawModifierIds: string.IsNullOrWhiteSpace(entity.SuspendedSevereLawModifierIdsJson)
@@ -589,14 +530,13 @@ public static class RunPersistenceMapper
             technicalRecoveryState: Enum.TryParse<TechnicalRecoveryState>(entity.TechnicalRecoveryState, out var recoveryState)
                 ? recoveryState
                 : TechnicalRecoveryState.None,
-            reputationGainBonusPercent: entity.ReputationGainBonusPercent,
             himLitProtectionEnabled: entity.HimLitProtectionEnabled,
             healingBonusPercent: entity.HealingBonusPercent,
             caliceInfiniEnabled: entity.CaliceInfiniEnabled,
             caliceInfiniLastUsedRoomIndex: entity.CaliceInfiniLastUsedRoomIndex,
             magicAttack: entity.MagicAttack,
             magicDefense: entity.MagicDefense,
-            mode: Enum.TryParse<RunMode>(entity.Mode, out var runMode) ? runMode : RunMode.Normal);
+            mode: mode);
 
         RehydrateNpcEncounters(run, entity);
         run.RestoreProgressionMode(
@@ -634,7 +574,6 @@ public static class RunPersistenceMapper
     public static Room ToDomain(RoomEntity entity)
     {
         var nodes = entity.Nodes.Select(ToDomain).ToList();
-        var roomNpcs = entity.RoomNpcs.Select(ToDomain).ToList();
         var localRuleStates = entity.LocalRuleStates.Select(ToDomain).ToList();
 
         var bossProfile = string.IsNullOrWhiteSpace(entity.BossId)
@@ -646,42 +585,21 @@ public static class RunPersistenceMapper
                 entity.BossDangerHint ?? throw new InvalidOperationException("Boss danger hint is missing."),
                 entity.BossEnemyTemplateKey ?? throw new InvalidOperationException("Boss enemy template key is missing."));
 
-        var grid = RoomGrid.Rehydrate(
-            entity.GridWidth,
-            entity.GridHeight,
-            entity.GridMovementBudget,
-            entity.GridMovementBudgetRemaining,
-            entity.GridStartX,
-            entity.GridStartY,
-            entity.GridPartyX,
-            entity.GridPartyY,
-            ParseGridRevealedNodeIds(entity.GridRevealedNodeIdsCsv),
-            ParseGridRevealedCells(entity.GridRevealedCellsCsv),
-            ParseGridElevation(entity.GridElevationCsv, entity.GridWidth, entity.GridHeight),
-            ParseGridRevealedCells(entity.GridObstacleCellsCsv).ToArray(),
-            ParseGridFloorCells(entity.GridFloorCellsCsv, entity.GridWidth, entity.GridHeight),
-            ParseGridRevealedCells(entity.GridDoorCellsCsv).ToArray(),
-            ParseGridCellStringMap(entity.GridSurfaceOverridesCsv),
-            ParseGridCellStringMap(entity.GridDecorPlacementsCsv));
-
         var room = Room.Rehydrate(
             new RoomId(entity.Id),
             entity.Depth,
             Enum.Parse<RoomType>(entity.RoomType),
-            string.IsNullOrWhiteSpace(entity.PalaceState)
-                ? PalaceRoomState.Neutral
-                : Enum.Parse<PalaceRoomState>(entity.PalaceState),
             entity.Theme,
             bossProfile,
             Enum.Parse<RoomState>(entity.State),
             entity.CurrentNodeDepth,
             nodes,
-            entity.LayoutTemplateKey,
-            entity.LayoutTemplateVersion,
-            grid,
-            entity.CurrentGridNodeId is { } currentGridNodeId ? new NodeId(currentGridNodeId) : null,
-            roomNpcs,
-            localRuleStates);
+            entity.CurrentNodeId is { } currentNodeId ? new NodeId(currentNodeId) : null,
+            localRuleStates,
+            entity.HallSconcesExtinguished, entity.EntranceMerchantTraded, entity.HallExitRestUsed,
+            (HallTreasureState)entity.HallTreasureState,
+            entity.HallTreasureStatesJson is { } treasureStates
+                ? JsonSerializer.Deserialize<Dictionary<Guid, HallTreasureState>>(treasureStates) : null);
 
         if (!string.IsNullOrWhiteSpace(entity.CatalogRoomKey))
         {
@@ -697,102 +615,6 @@ public static class RunPersistenceMapper
         }
 
         return room;
-    }
-
-    private static IEnumerable<NodeId> ParseGridRevealedNodeIds(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return [];
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(id => new NodeId(Guid.Parse(id)));
-    }
-
-    private static IEnumerable<(int X, int Y)> ParseGridRevealedCells(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return [];
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(pair =>
-            {
-                var parts = pair.Split(',');
-                return (X: int.Parse(parts[0]), Y: int.Parse(parts[1]));
-            });
-    }
-
-    /// <summary>Same "x,y" cell format as <see cref="ParseGridRevealedCells"/>, with a third
-    /// comma-separated component carrying the authored surface/decor key for that cell.</summary>
-    private static IReadOnlyDictionary<(int X, int Y), string> ParseGridCellStringMap(string? csv)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return new Dictionary<(int X, int Y), string>();
-        }
-
-        return csv.Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(triple => triple.Split(',', 3))
-            .ToDictionary(parts => (X: int.Parse(parts[0]), Y: int.Parse(parts[1])), parts => parts[2]);
-    }
-
-    /// <summary>Falls back to a flat (all-zero) map for rooms persisted before this field
-    /// existed — matches this project's nullable/defaulted-column migration convention.</summary>
-    /// <summary>
-    /// Empty means "every cell is floor" — how a room persisted before rooms had a shape must
-    /// be read, matching this project's defaulted-column migration convention. A stored mask of
-    /// the wrong length is treated the same way rather than crashing a run mid-load.
-    /// </summary>
-    private static IReadOnlyList<bool> ParseGridFloorCells(string? csv, int width, int height)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return Enumerable.Repeat(true, width * height).ToArray();
-        }
-
-        var parsed = csv.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(cell => cell == "1")
-            .ToArray();
-
-        return parsed.Length == width * height
-            ? parsed
-            : Enumerable.Repeat(true, width * height).ToArray();
-    }
-
-    /// <summary>Missing/unknown reads back as the enum's default — the "nothing special" value.</summary>
-    private static TEnum ParseEnumOrDefault<TEnum>(string? value) where TEnum : struct, Enum =>
-        Enum.TryParse<TEnum>(value, out var parsed) ? parsed : default;
-
-    private static IReadOnlyList<int> ParseGridElevation(string? csv, int width, int height)
-    {
-        if (string.IsNullOrEmpty(csv))
-        {
-            return new int[width * height];
-        }
-
-        return csv.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(int.Parse)
-            .ToArray();
-    }
-
-    public static RoomNpc ToDomain(RoomNpcEntity entity)
-    {
-        return RoomNpc.Rehydrate(
-            new RoomNpcId(entity.Id),
-            entity.CatalogNpcKey,
-            entity.OriginX,
-            entity.OriginY,
-            entity.X,
-            entity.Y,
-            Enum.Parse<NpcBehaviorArchetype>(entity.Behavior),
-            Enum.Parse<NpcAwarenessState>(entity.Awareness),
-            entity.AwarenessRadius,
-            ParseGridRevealedCells(entity.WaypointsCsv).ToArray(),
-            entity.WaypointIndex,
-            entity.StepCount);
     }
 
     public static LocalRuleState ToDomain(LocalRuleStateEntity entity)
@@ -823,9 +645,6 @@ public static class RunPersistenceMapper
             Enum.Parse<NodeState>(entity.State),
             entity.ChosenEventOptionId,
             string.IsNullOrEmpty(entity.CombatRiskTier) ? null : Enum.Parse<RiskTier>(entity.CombatRiskTier),
-            ParseEnumOrDefault<HiddenState>(entity.HiddenState),
-            ParseEnumOrDefault<DangerTell>(entity.DangerTell),
-            ParseEnumOrDefault<ContactBehavior>(entity.ContactBehavior),
             entity.ExitDestinationRoomKey,
             entity.ExitDestinationDisplayName);
     }
@@ -903,7 +722,10 @@ public static class RunPersistenceMapper
             l.Key,
             l.Name,
             l.Version,
-            l.Domains.Select(d => Enum.Parse<PalaceLawDomain>(d.Trim())).ToArray()
+            l.Domains.Select(d => Enum.Parse<PalaceLawDomain>(d.Trim())).ToArray(),
+            l.DisplayName, l.Description, l.Duration, l.AppliedAtUtc,
+            l.ExpiresAtRoomId, l.ConsumedAtUtc, l.Rarity ?? "Commun", l.Polarity ?? "Neutre",
+            l.IsMajeure, l.RoomKey, l.IsCumulExempt
         )).ToArray();
     }
 
@@ -922,6 +744,60 @@ public static class RunPersistenceMapper
             characters);
     }
 
+    internal static RunItem ToDomainRunItem(RunItemEntity item) =>
+        RunItem.Rehydrate(
+            new RunItemId(item.Id),
+            item.DefinitionKey,
+            item.DisplayName,
+            item.Description,
+            Enum.Parse<RunItemType>(item.Type),
+            Enum.Parse<RunItemRarity>(item.Rarity),
+            item.Quantity,
+            Enum.Parse<RunItemEffectType>(item.EffectType),
+            item.EffectAmount,
+            item.CreatedAtUtc,
+            definitionVersion: item.DefinitionVersion,
+            narrativeText: item.NarrativeText,
+            category: item.Category,
+            usageMode: item.UsageMode,
+            lifecycle: item.Lifecycle,
+            maxStack: item.MaxStack,
+            effectSummary: item.EffectSummary,
+            isUsableInCombat: item.IsUsableInCombat,
+            isUsableOutsideCombat: item.IsUsableOutsideCombat,
+            sourceRewardOptionId: item.SourceRewardOptionId,
+            isContainer: item.IsContainer,
+            containerCapacity: item.ContainerCapacity,
+            isLiquid: item.IsLiquid,
+            containedLiquidDefinitionKey: item.ContainedLiquidDefinitionKey,
+            tacticalRange: item.TacticalRange,
+            tacticalAreaShape: item.TacticalAreaShape,
+            requiresLineOfSight: item.RequiresLineOfSight,
+            groundRoomId: item.GroundRoomId,
+            origin: Enum.TryParse<RunItemOriginKind>(item.OriginKind, out var originKind)
+                ? new RunItemOrigin(originKind, item.OriginRoomName, item.OriginActorName)
+                : null);
+
+    internal static IReadOnlyCollection<RunEquipmentAssignment>? ReadPalaceWardrobeAssignments(string? json)
+    {
+        var loadout = ReadCharacterLoadoutState(json);
+        return loadout.Baseline is not null ? loadout.Assignments : null;
+    }
+
+    // The existing per-character loadout JSON stores both gear and the run talent selection.
+    private sealed record CharacterLoadoutState(
+        IReadOnlyCollection<RunEquipmentAssignment> Assignments, RunEquipmentBaseline? Baseline,
+        IReadOnlyCollection<string>? TalentKeys = null, int EquipmentEvasion = 0);
+
+    private static CharacterLoadoutState ReadCharacterLoadoutState(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new([], null);
+        return json.TrimStart().StartsWith('[')
+            ? new(JsonSerializer.Deserialize<RunEquipmentAssignment[]>(json) ?? [], null)
+            : JsonSerializer.Deserialize<CharacterLoadoutState>(json) ?? new([], null);
+    }
+
     private static RunCharacterSnapshot ToDomainCharacterSnapshot(RunCharacterSnapshotEntity entity)
     {
         if (entity.StatBlock is null)
@@ -936,7 +812,8 @@ public static class RunPersistenceMapper
             .Select(ToDomainCharacterSkillSnapshot)
             .ToList();
 
-        return RunCharacterSnapshot.Rehydrate(
+        var equipment = ReadCharacterLoadoutState(entity.EquipmentLoadoutJson);
+        var snapshot = RunCharacterSnapshot.Rehydrate(
             entity.Id,
             entity.CharacterId,
             entity.DefinitionKey,
@@ -951,9 +828,12 @@ public static class RunPersistenceMapper
             entity.EmotionalRegisterCode,
             entity.CurrentVitality,
             entity.CurrentMana,
-            string.IsNullOrWhiteSpace(entity.EquipmentLoadoutJson)
-                ? []
-                : JsonSerializer.Deserialize<RunEquipmentAssignment[]>(entity.EquipmentLoadoutJson) ?? []);
+            equipment.Assignments);
+        if (equipment.Baseline is not null)
+            snapshot.SetEquipmentBaseline(equipment.Baseline);
+        snapshot.ReplaceTalentKeys(equipment.TalentKeys ?? []);
+        snapshot.SetEquipmentEvasion(equipment.EquipmentEvasion);
+        return snapshot;
     }
 
     private static RunCharacterStatSnapshot ToDomainCharacterStatSnapshot(RunCharacterStatSnapshotEntity entity)
@@ -1011,6 +891,8 @@ public static class RunPersistenceMapper
             Source = offer.Source.ToString(),
             State = offer.State.ToString(),
             DefeatedEnemiesJson = SerializeDefeatedEnemies(offer.DefeatedEnemies),
+            BonusLootJson = offer.BonusLoot.Count == 0 ? null : JsonSerializer.Serialize(offer.BonusLoot),
+            PalaceShardsAwarded = offer.PalaceShardsAwarded,
             CreatedAtUtc = DateTime.UtcNow,
             SelectedAtUtc = null,
             Options = offer.Choices.Select((choice, index) => new RewardOptionEntity
@@ -1024,7 +906,6 @@ public static class RunPersistenceMapper
                 SourceEnemyKey = choice.SourceEnemyKey,
                 SourceEnemyDisplayName = choice.SourceEnemyDisplayName,
                 PalaceShardCost = choice.PalaceShardCost,
-                HimLitShardCost = choice.HimLitShardCost,
                 IsSelected = false,
                 SelectionOrder = index
             }).ToList()
@@ -1052,7 +933,9 @@ public static class RunPersistenceMapper
             choices,
             state,
             selectedChoiceId,
-            DeserializeDefeatedEnemies(entity.DefeatedEnemiesJson));
+            DeserializeDefeatedEnemies(entity.DefeatedEnemiesJson),
+            entity.BonusLootJson is { } json ? JsonSerializer.Deserialize<BonusLootEntry[]>(json) : null,
+            entity.PalaceShardsAwarded);
     }
 
     private sealed record DefeatedEnemyLootEntrySnapshot(
@@ -1112,8 +995,7 @@ public static class RunPersistenceMapper
             entity.PayloadKey ?? string.Empty,
             entity.SourceEnemyKey,
             entity.SourceEnemyDisplayName,
-            entity.PalaceShardCost,
-            entity.HimLitShardCost);
+            entity.PalaceShardCost);
     }
     private static readonly JsonSerializerOptions NpcJsonOptions = new()
     {
@@ -1124,8 +1006,6 @@ public static class RunPersistenceMapper
 
     private sealed record NpcRelationshipSnapshot(
         string NpcKey,
-        int RelationshipScore,
-        Dictionary<string, WoundState> WoundStates,
         List<string> Flags,
         int TimesMet,
         string? CurrentDialogueNodeKey,
@@ -1136,8 +1016,6 @@ public static class RunPersistenceMapper
     {
         var snapshots = relationships.Select(r => new NpcRelationshipSnapshot(
             r.NpcKey,
-            r.RelationshipScore,
-            r.WoundStates.ToDictionary(kv => kv.Key, kv => kv.Value),
             r.Flags.ToList(),
             r.TimesMet,
             r.CurrentDialogueNodeKey,
@@ -1158,8 +1036,6 @@ public static class RunPersistenceMapper
             {
                 run.RehydrateNpcRelationship(NpcRelationship.Rehydrate(
                     snapshot.NpcKey,
-                    snapshot.RelationshipScore,
-                    snapshot.WoundStates,
                     snapshot.Flags,
                     snapshot.TimesMet,
                     snapshot.CurrentDialogueNodeKey,
@@ -1183,6 +1059,17 @@ public static class RunPersistenceMapper
             e.Versions.Select(v => new KnowledgeVersionSnapshot(v.Value, v.Provenance)).ToList())).ToList();
 
         return JsonSerializer.Serialize(snapshots, NpcJsonOptions);
+    }
+
+    internal static void CopyAnalyzedEnemyKnowledge(Run run, string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        foreach (var fact in JsonSerializer.Deserialize<List<KnowledgeEntrySnapshot>>(json, NpcJsonOptions) ?? [])
+        {
+            if (fact.Key.StartsWith(Run.AnalyzedEnemyKnowledgePrefix, StringComparison.OrdinalIgnoreCase)
+                && fact.Versions.Any(version => version.Provenance == MemoryProvenance.Confirmed))
+                run.LearnAnalyzedEnemy(fact.Key[Run.AnalyzedEnemyKnowledgePrefix.Length..]);
+        }
     }
 
     private static void RehydrateKnowledgeEntries(Run run, RunEntity entity)
@@ -1235,7 +1122,18 @@ public static class RunPersistenceMapper
         string Key,
         string Name,
         string Version,
-        string[] Domains);
+        string[] Domains,
+        string? DisplayName = null,
+        string? Description = null,
+        string? Duration = null,
+        DateTime? AppliedAtUtc = null,
+        Guid? ExpiresAtRoomId = null,
+        DateTime? ConsumedAtUtc = null,
+        string? Rarity = null,
+        string? Polarity = null,
+        bool IsMajeure = false,
+        string? RoomKey = null,
+        bool IsCumulExempt = false);
 
     private static (RunStatus Status, RunOutcome? Outcome) NormalizeLifecycle(
         string persistedStatus,

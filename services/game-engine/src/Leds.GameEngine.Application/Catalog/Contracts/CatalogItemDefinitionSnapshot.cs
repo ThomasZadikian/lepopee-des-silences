@@ -29,7 +29,6 @@ public sealed record CatalogItemDefinitionSnapshot(
     int? BasicAttackPower = null,
     string? BasicAttackCategory = null,
     int PalaceShardCost = 0,
-    int HimLitShardCost = 0,
     IReadOnlyCollection<string>? AllowedSlots = null,
     string? UniqueEquipGroup = null,
     IReadOnlyCollection<string>? ProficiencyTags = null);

@@ -53,20 +53,21 @@ public sealed class StubRunRepository : IRunRepository
         return Task.FromResult(exists);
     }
 
+    public Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(Guid playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<PalaceWardrobeSnapshot?>(null);
+
     public Task UpdateAsync(Run run, CancellationToken cancellationToken)
     {
         _runs[run.Id.Value] = run;
         return Task.CompletedTask;
     }
 
+    public Task UpdateWithRewardAsync(Run run, Leds.GameEngine.Domain.Rewards.RewardOffer offer,
+        CancellationToken cancellationToken) => UpdateAsync(run, cancellationToken);
+
     public Task UpdateActiveCombatStateAsync(Run run, CancellationToken cancellationToken)
     {
         _runs[run.Id.Value] = run;
         return Task.CompletedTask;
     }
-    public Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken) =>
-        AddAsync(run, cancellationToken);
-
-    public Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken) =>
-        Task.FromResult<Guid?>(null);
 }

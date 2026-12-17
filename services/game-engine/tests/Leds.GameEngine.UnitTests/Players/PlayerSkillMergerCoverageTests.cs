@@ -92,6 +92,21 @@ public sealed class PlayerSkillMergerCoverageTests
     }
 
     [Fact]
+    public async Task MergeSkills_AllowsFreshTraversalWhenTheOnlyUnpublishedReferencesAreOldSystemSlots()
+    {
+        _gateway.Setup(g => g.GetSkillDefinitionByKeyAsync(It.IsAny<string>(), default))
+            .ReturnsAsync((CatalogSkillDefinition?)null);
+        var authored = Skill("skill.learned", 17);
+        SetupSkill(authored);
+        var character = Character([Fallback("skill.basic.strike"), Fallback("skill.basic.guard"),
+            Fallback(authored.Key)]);
+
+        var merged = await new PlayerSkillMerger(_gateway.Object).MergeSkillsAsync(character, [], default);
+
+        merged.Should().ContainSingle().Which.Key.Should().Be(authored.Key);
+    }
+
+    [Fact]
     public async Task MergeSkills_ShouldApplyWeaponContractAndFallbacksToBasicStrike()
     {
         SetupSkill(Skill("skill.basic.strike", 99));

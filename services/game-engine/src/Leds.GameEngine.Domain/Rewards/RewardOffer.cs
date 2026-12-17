@@ -14,7 +14,8 @@ public sealed class RewardOffer
         RewardOfferState state,
         CombatRiskProfile? combatScaling = null,
         RewardChoiceId? selectedChoiceId = null,
-        IReadOnlyCollection<DefeatedEnemySummary>? defeatedEnemies = null)
+        IReadOnlyCollection<DefeatedEnemySummary>? defeatedEnemies = null,
+        IReadOnlyCollection<BonusLootEntry>? bonusLoot = null, int palaceShardsAwarded = 0)
     {
         Id = id;
         Source = source;
@@ -23,6 +24,8 @@ public sealed class RewardOffer
         CombatScaling = combatScaling;
         SelectedChoiceId = selectedChoiceId;
         DefeatedEnemies = defeatedEnemies ?? [];
+        BonusLoot = bonusLoot?.ToArray() ?? [];
+        PalaceShardsAwarded = palaceShardsAwarded;
     }
 
     public RewardOfferId Id { get; }
@@ -48,6 +51,26 @@ public sealed class RewardOffer
     /// </summary>
     public IReadOnlyCollection<DefeatedEnemySummary> DefeatedEnemies { get; }
 
+    /// <summary>System grants already applied at victory, never selectable reward choices.</summary>
+    public IReadOnlyCollection<BonusLootEntry> BonusLoot { get; private set; }
+
+    public void RecordBonusLoot(IReadOnlyCollection<BonusLootEntry> bonusLoot)
+    {
+        if (!IsPending || BonusLoot.Count != 0)
+            throw new DomainException("Bonus loot must be recorded once on a pending reward offer.");
+        BonusLoot = bonusLoot.ToArray();
+    }
+
+    /// <summary>Victory currency sent to the Player account, independent of bag items.</summary>
+    public int PalaceShardsAwarded { get; private set; }
+
+    public void RecordPalaceShardAward(int amount)
+    {
+        if (!IsPending || PalaceShardsAwarded != 0 || amount <= 0)
+            throw new DomainException("A positive Palace-shard award can only be recorded once.");
+        PalaceShardsAwarded = amount;
+    }
+
     public bool IsPending => State == RewardOfferState.Pending;
 
     public static RewardOffer Rehydrate(
@@ -56,9 +79,10 @@ public sealed class RewardOffer
         IReadOnlyCollection<RewardChoice> choices,
         RewardOfferState state,
         RewardChoiceId? selectedChoiceId = null,
-        IReadOnlyCollection<DefeatedEnemySummary>? defeatedEnemies = null)
+        IReadOnlyCollection<DefeatedEnemySummary>? defeatedEnemies = null,
+        IReadOnlyCollection<BonusLootEntry>? bonusLoot = null, int palaceShardsAwarded = 0)
     {
-        return new RewardOffer(id, source, choices, state, combatScaling: null, selectedChoiceId, defeatedEnemies);
+        return new RewardOffer(id, source, choices, state, combatScaling: null, selectedChoiceId, defeatedEnemies, bonusLoot, palaceShardsAwarded);
     }
 
     public static RewardOffer Create(

@@ -1,14 +1,15 @@
-﻿using Leds.GameEngine.Application.Abstractions;
-using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.Abstractions;
 using Leds.SharedBuildingBlocks.Time;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Catalog.Contracts;
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Combats.Typing;
 using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using MediatR;
@@ -55,16 +56,9 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         StartRunCommand request,
         CancellationToken cancellationToken)
     {
-        var isMapPlaytest = request.Mode == RunMode.DeveloperMapPlaytest;
-        // Validate the actual domain room before any remote call or replacement write.
-        var authoredRoom = isMapPlaytest
-            ? MapPlaytestRoomFactory.Build(request.MapDraft
-                ?? throw new DomainException("Une carte est requise pour le test."))
-            : null;
-
-        var hasOpenRun = !isMapPlaytest && (request.Mode == RunMode.Normal
+        var hasOpenRun = request.Mode == RunMode.Normal
             ? await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, cancellationToken)
-            : await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, request.Mode, cancellationToken));
+            : await _runRepository.HasActiveOrSuspendedAsync(request.PlayerId, request.Mode, cancellationToken);
         if (hasOpenRun)
         {
             throw new DomainException(
@@ -81,7 +75,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
         var progressionSelection = request.Mode != RunMode.Normal
             ? new RunProgressionSelection(RunProgressionMode.Standard, DifficultyLevel.Create(1), null)
             : RunProgressionSelectionPolicy.Resolve(profile.MainStory, request.DifficultyLevel);
-        var permanentItemKeys = (isMapPlaytest ? [] : profile.PermanentItems ?? [])
+        var permanentItemKeys = (profile.PermanentItems ?? [])
             .Select(item => item.ItemDefinitionKey)
             .ToArray();
         var permanentItemDefinitions = await _skillMerger.ResolveEquippedItemsAsync(
@@ -95,27 +89,72 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
 
         var journalEnabled = permanentBehaviors.Contains("run-journal");
         var lawDenialEnabled = permanentBehaviors.Contains("deny-palace-law");
-        var reputationGainBonusPercent = permanentBehaviors.Contains("reputation-gain-plus-ten") ? 10 : 0;
         var himLitProtectionEnabled = permanentBehaviors.Contains("himlit-protection");
         var caliceInfiniEnabled = permanentBehaviors.Contains("infinite-chalice");
 
         var seed = request.Mode == RunMode.DeveloperSandbox
             ? DeveloperSandboxSeed
             : _runGenerator.GenerateSeed();
-        var initialRoom = authoredRoom ?? (request.Mode == RunMode.DeveloperSandbox
+        var initialRoom = request.Mode == RunMode.DeveloperSandbox
             ? await _runGenerator.GenerateInitialRoomForWorldAsync(seed, "developer-island", cancellationToken)
-            : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken));
-        var emotionalAffinityMatrix = ToDomainMatrix(
+            : await _runGenerator.GenerateInitialRoomAsync(seed, cancellationToken);
+        var emotionalAffinityMatrix = EmotionalAffinityMatrixProjection.ToDomain(
             await _catalogContentGateway.GetEmotionalAffinityMatrixAsync(cancellationToken));
         var characterDefinitions = (await _catalogContentGateway
                 .ListCharacterCombatDefinitionsAsync(cancellationToken))
             .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
 
+        if (request.Mode == RunMode.Normal && partyCharacters.Count > 0
+            && characterDefinitions.Values.Any(definition => definition.Kind == "Companion"))
+        {
+            partyCharacters = HallStartingParty.Fill(
+                partyCharacters,
+                await _catalogContentGateway.ListNpcDefinitionsAsync(cancellationToken),
+                characterDefinitions.Keys);
+        }
+
         var mainCharacter = partyCharacters.FirstOrDefault()
             ?? throw new InvalidOperationException("Player snapshot has no available characters.");
 
-        var equippedDefinitions = await _skillMerger.ResolveEquippedItemsAsync(
-            mainCharacter.EquippedItems, cancellationToken);
+        RunItem? hallForgeReserve = null;
+        RunItemOrigin? forgeReserveOrigin = null;
+        var hallChromaticReserves = new List<(RunItem Item, RunItemOrigin? Origin)>();
+        IReadOnlyCollection<RunItem> carriedEquipment = [];
+        IReadOnlyDictionary<Guid, HallStartingEquipment.Loadout> hallLoadouts =
+            new Dictionary<Guid, HallStartingEquipment.Loadout>();
+        if (request.Mode == RunMode.Normal && initialRoom.CatalogBinding is { Key: "room.halldentree" } hall
+            && HallStartingEquipment.IsCanonicalParty(partyCharacters))
+        {
+            var items = await _catalogContentGateway.ListActiveItemDefinitionsAsync(cancellationToken);
+            var previous = await _runRepository.GetLastPalaceWardrobeAsync(request.PlayerId, cancellationToken);
+            hallLoadouts = previous is null
+                ? HallStartingEquipment.Create(partyCharacters, items, hall.DisplayName)
+                : HallStartingEquipment.Restore(partyCharacters, items, previous, hall.DisplayName, out carriedEquipment);
+            var reserve = previous is null ? RunItem.PalaceForgeShardStackLimit : previous.Reserve?.Quantity ?? 0;
+            var shard = items.SingleOrDefault(item => item.Key == RunItem.PalaceForgeShardKey);
+            if (shard is not { Category: "Consumable", IsPermanentEligible: false,
+                    IsUsableInCombat: false, IsUsableOutsideCombat: false, MaxStack: RunItem.PalaceForgeShardStackLimit })
+                throw new InvalidOperationException("The Hall forge reserve is not published by Catalog.");
+            if (reserve > 0)
+            {
+                hallForgeReserve = CatalogRunItemMapper.Create(shard, reserve);
+                forgeReserveOrigin = previous?.Reserve?.Origin
+                    ?? new RunItemOrigin(RunItemOriginKind.Starter, hall.DisplayName);
+            }
+
+            if (previous?.ChromaticReserves is { Count: > 0 } chromatic)
+            {
+                var chromaticShard = items.SingleOrDefault(item => item.Key == RunItem.PalaceChromaticShardKey);
+                if (chromaticShard is not { Category: "Consumable", IsPermanentEligible: false,
+                        IsUsableInCombat: false, IsUsableOutsideCombat: false, MaxStack: RunItem.CanonicalConsumableStackLimit })
+                    throw new InvalidOperationException("The Hall Chromatic material is not published by Catalog.");
+                hallChromaticReserves.AddRange(chromatic.Select(stack =>
+                    (CatalogRunItemMapper.Create(chromaticShard, stack.Quantity), stack.Origin)));
+            }
+        }
+
+        var equippedDefinitions = hallLoadouts.GetValueOrDefault(mainCharacter.CharacterId)?.Definitions
+            ?? await _skillMerger.ResolveEquippedItemsAsync(mainCharacter.EquippedItems, cancellationToken);
         var equipmentEffects = equippedDefinitions
             .SelectMany(item => (item.EquipmentEffects ?? [])
                 .Select(effect => effect with { SourceDefinitionKey = item.Key }))
@@ -230,7 +269,6 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             guardBonusPercent: effectiveStats.GuardBonusPercent,
             journalEnabled: journalEnabled,
             lawDenialEnabled: lawDenialEnabled,
-            reputationGainBonusPercent: reputationGainBonusPercent,
             himLitProtectionEnabled: himLitProtectionEnabled,
             healingBonusPercent: healingBonusPercent,
             caliceInfiniEnabled: caliceInfiniEnabled,
@@ -260,19 +298,16 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 effect.SourceDefinitionKey ?? "equipped-item"));
         }
 
-        // Ambient promulgation ("irréfusabilité") also applies to the very first room of
-        // the run: without this, MoveToNextRoomCommandHandler's guaranteed first-floor
-        // draw would never fire before the player leaves the Hall (StartRun never used to
-        // call the promulgator at all).
-        if (!isMapPlaytest)
-            await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
+        // A new run enters its first room without going through ConfirmRoomExit.
+        run.AssignAmbientWeatherForCurrentRoom();
+        await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, run.CurrentRoom, cancellationToken);
 
         // Plafond d'équipe (SFD v2, §5) : le porteur et au plus trois compagnons. Le roster
         // permanent n'est pas plafonné — le joueur recrute autant qu'il veut — mais seuls les
         // MaxPartySize premiers partent en run. La sélection explicite du compte place le
-        // personnage joué en tête, puis conserve uniquement les compagnons recrutés.
+        // personnage joué en tête ; les places libres de la traversée normale sont prêtées par le Catalogue.
         var characterSnapshots = new List<RunCharacterSnapshot>();
-        foreach (var character in partyCharacters.Take(isMapPlaytest ? 1 : Run.MaxPartySize))
+        foreach (var character in partyCharacters.Take(Run.MaxPartySize))
         {
             if (!characterDefinitions.TryGetValue(character.DefinitionKey, out var characterDefinition))
             {
@@ -280,8 +315,11 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     $"Catalog has no combat definition for player character '{character.DefinitionKey}'.");
             }
 
-            var definitions = await _skillMerger.ResolveEquippedItemsAsync(
-                character.EquippedItems, cancellationToken);
+            var hallLoadout = hallLoadouts.GetValueOrDefault(character.CharacterId);
+            var definitions = hallLoadout?.Definitions
+                ?? (character.CharacterId == mainCharacter.CharacterId
+                    ? equippedDefinitions
+                    : await _skillMerger.ResolveEquippedItemsAsync(character.EquippedItems, cancellationToken));
             var effects = definitions.SelectMany(item => item.EquipmentEffects ?? []).ToArray();
             var effective = _statMerger.ComputeEffectiveStats(character.Stats, effects);
             var weapon = definitions.FirstOrDefault(item =>
@@ -293,7 +331,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                 maxVitality: effective.MaxVitality,
                 attackPower: effective.AttackPower,
                 defense: effective.Defense,
-                startingGuard: character.Stats.StartingGuard,
+                startingGuard: effective.StartingGuard,
                 speed: effective.Speed,
                 initiative: character.Stats.Initiative,
                 focus: effective.Focus,
@@ -323,7 +361,7 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     emotionalRegister: s.EmotionalRegister))
                 .ToArray();
 
-            characterSnapshots.Add(RunCharacterSnapshot.Create(
+            var member = RunCharacterSnapshot.Create(
                 characterId: character.CharacterId,
                 definitionKey: character.DefinitionKey,
                 displayName: character.DisplayName,
@@ -332,11 +370,21 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
                     $"Catalog character '{character.DefinitionKey}' emotional register").ToString(),
                 statBlock: statSnapshot,
                 skills: skillSnapshots,
-                equippedItemKeys: character.EquippedItems,
-                equipmentLoadout: (character.EquipmentLoadout ?? [])
+                equippedItemKeys: definitions.Select(item => item.Key).ToArray(),
+                equipmentLoadout: hallLoadout?.Assignments ?? (character.EquipmentLoadout ?? [])
                     .Select(item => new RunEquipmentAssignment(
-                        Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
-                    .ToArray()));
+                        Guid.NewGuid(), item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin))
+                    .ToArray());
+
+            member.SetEquipmentEvasion(effective.Evasion);
+            if (hallLoadout is not null)
+            {
+                var raw = character.Stats;
+                member.SetEquipmentBaseline(new(raw.MaxVitality, raw.AttackPower, raw.Defense, raw.StartingGuard,
+                    raw.Speed, raw.Initiative, raw.Focus, raw.Mana, raw.Charge, raw.MagicAttack,
+                    raw.MagicDefense, raw.Movement, []));
+            }
+            characterSnapshots.Add(member);
         }
 
         var playerSnapshot = RunPlayerSnapshot.Create(
@@ -346,43 +394,19 @@ public sealed class StartRunCommandHandler : IRequestHandler<StartRunCommand, St
             createdAtUtc: _clock.UtcNow);
 
         run.AttachPlayerSnapshot(playerSnapshot);
+        foreach (var loadout in hallLoadouts.Values)
+            foreach (var item in loadout.Items)
+                run.AddRunItem(item, loadout.Origin);
+        foreach (var item in carriedEquipment)
+            run.AddRunItem(item);
+        if (hallForgeReserve is not null)
+            run.AddRunItem(hallForgeReserve, forgeReserveOrigin);
+        foreach (var (item, origin) in hallChromaticReserves)
+            run.AddRunItem(item, origin);
 
-        var savedScores = isMapPlaytest
-            ? []
-            : await _playerProfileGateway.GetNpcReputationScoresAsync(request.PlayerId, cancellationToken);
-        foreach (var score in savedScores)
-        {
-            var relationship = Domain.Npcs.NpcRelationship.Rehydrate(
-                score.NpcKey,
-                score.Score,
-                woundStates: new Dictionary<string, Domain.Npcs.WoundState>(),
-                flags: [],
-                score.TimesMet,
-                score.CurrentDialogueNodeKey);
-            run.RehydrateNpcRelationship(relationship);
-        }
-
-        if (isMapPlaytest)
-            await _runRepository.ReplaceOpenMapPlaytestAsync(run, cancellationToken);
-        else
-            await _runRepository.AddAsync(run, cancellationToken);
+        run.CaptureRoomEntryState();
+        await _runRepository.AddAsync(run, cancellationToken);
 
         return new StartRunResponse(RunDto.FromDomain(run));
-    }
-
-    private static EmotionalAffinityMatrixSnapshot ToDomainMatrix(
-        CatalogEmotionalAffinityMatrixSnapshot source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return EmotionalAffinityMatrixSnapshot.Create(
-            source.Version,
-            source.Rules.Select(rule => new EmotionalAffinityRuleSnapshot(
-                EmotionalTypeCode.ParseRequired(rule.AttackingRegister, "Affinity attacking register"),
-                EmotionalTypeCode.ParseRequired(rule.DefendingRegister, "Affinity defending register"),
-                Enum.TryParse<DamageEffectiveness>(rule.Outcome, true, out var outcome)
-                    ? outcome
-                    : throw new InvalidOperationException(
-                        $"Catalog affinity outcome '{rule.Outcome}' is invalid."),
-                rule.Multiplier)));
     }
 }

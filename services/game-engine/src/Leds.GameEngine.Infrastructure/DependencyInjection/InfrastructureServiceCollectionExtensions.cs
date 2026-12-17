@@ -13,10 +13,8 @@ using Leds.GameEngine.Application.Effects;
 using Leds.GameEngine.Application.Events.Ports;
 using Leds.GameEngine.Application.Events.Resolution;
 using Leds.GameEngine.Application.Markov;
-using Leds.GameEngine.Application.PalaceLaws.Ports;
 using Leds.GameEngine.Application.Players;
 using Leds.GameEngine.Application.Players.Ports;
-using Leds.GameEngine.Application.Protocol;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.RoomMaps;
 using Leds.GameEngine.Application.Selection.Ports;
@@ -28,17 +26,14 @@ using Leds.GameEngine.Infrastructure.Combats.EncounterComposition;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
 using Leds.GameEngine.Infrastructure.Events.Resolution;
 using Leds.GameEngine.Infrastructure.Generation;
-using Leds.GameEngine.Infrastructure.Generation.Psyche;
 using Leds.GameEngine.Infrastructure.Generation.Randomness;
 using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Bosses;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Reachability;
-using Leds.GameEngine.Infrastructure.Generation.Rooms.States;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Themes;
 using Leds.GameEngine.Infrastructure.Generation.Rooms.Types;
 using Leds.GameEngine.Infrastructure.Markov;
 using Leds.GameEngine.Infrastructure.Outbox;
-using Leds.GameEngine.Infrastructure.PalaceLaws;
 using Leds.GameEngine.Infrastructure.Persistence;
 using Leds.GameEngine.Infrastructure.Persistence.Repositories;
 using Leds.GameEngine.Infrastructure.Players;
@@ -67,12 +62,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICombatActionRecordRepository, EfCombatActionRecordRepository>();
         services.AddScoped<IRewardOfferRepository, EfRewardOfferRepository>();
         services.AddScoped<ISelectionDecisionRepository, EfSelectionDecisionRepository>();
-        services.AddScoped<IPalaceIndicatorRepository, EfPalaceIndicatorRepository>();
 
         services.AddSingleton<ISeededRandomFactory, SeededRandomFactory>();
 
-        services.AddSingleton<EmotionalCalibration>();
-        services.AddSingleton<IRunPsycheEvolver, RunPsycheEvolver>();
         services.AddSingleton<IMarkovTransitionTraceSink, NullMarkovTransitionTraceSink>();
         services.AddSingleton<DeterministicMarkovSampler>();
         services.AddSingleton<MarkovTransitionResolver>();
@@ -80,18 +72,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRoomTypeResolver, MarkovRoomTypeResolver>();
         services.AddSingleton<ICatalogRoomTypeResolver, CatalogMarkovRoomTypeResolver>();
         services.AddSingleton<IRoomReachabilitySelector, RoomReachabilitySelector>();
-        services.AddSingleton<IPalaceRoomStateResolver, MarkovPalaceRoomStateResolver>();
         services.AddSingleton<IRoomThemeResolver, RoomThemeResolver>();
         services.AddSingleton<IRoomBossProfileResolver, RoomBossProfileResolver>();
 
         services.AddSingleton<IRunGenerator, DeterministicRunGenerator>();
 
         services.AddSingleton<IRoomTypeGenerationProfileProvider, HardcodedRoomTypeGenerationProfileProvider>();
-        services.AddSingleton<IRoomStructuralProfileProvider, HardcodedRoomStructuralProfileProvider>();
-        services.AddSingleton<IGridRoomLayoutTemplateProvider, GridRoomLayoutTemplateProvider>();
-        services.AddSingleton<ILocalRuleProvider, HardcodedLocalRuleProvider>();
-        services.AddSingleton<LocalRuleProtocolEvaluator>();
-        services.AddSingleton<IGridRoomGenerator, GridRoomGenerator>();
 
         services.Configure<CatalogGatewayOptions>(
             configuration.GetSection(CatalogGatewayOptions.SectionName));
@@ -156,17 +142,15 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IEventContentResolutionStrategy, NpcEventContentResolutionStrategy>();
         services.AddSingleton<IEventContentResolutionStrategy, RestEventContentResolutionStrategy>();
         services.AddSingleton<IEventContentResolutionStrategy, MerchantEventContentResolutionStrategy>();
-        services.AddSingleton<IEventContentResolutionStrategy, RareEventContentResolutionStrategy>();
 
 
         services.AddSingleton<ICombatantTypeProfileProvider, EmotionalTypeProfileProvider>();
         services.AddSingleton<ICombatSkillEffectResolver, CombatSkillEffectResolver>();
-        services.AddSingleton<Leds.GameEngine.Application.Combats.EnemyTurns.Ai.IEnemyActionPlanner,
-            Leds.GameEngine.Application.Combats.EnemyTurns.Ai.UtilityEnemyActionPlanner>();
         RegisterCanonBossBehaviors(services);
         services.AddSingleton<IEncounterCompositionPolicy, EncounterCompositionPolicy>();
-        services.AddSingleton<IEncounterEnemySelector, DeterministicEncounterEnemySelector>();
-        services.AddSingleton<ICombatEncounterDraftGenerator, CombatEncounterDraftGenerator>();
+        services.AddSingleton<CombatEncounterDraftGenerator>();
+        services.AddSingleton<ICombatEncounterDraftGenerator>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
+        services.AddSingleton<IHallEncounterPreviewProvider>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
 
         services.AddSingleton<DeterministicWeightedSelector>();
 

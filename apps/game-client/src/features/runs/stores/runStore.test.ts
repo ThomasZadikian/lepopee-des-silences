@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { demoPlayerId, useRunStore } from './runStore';
 import { runApi } from '../api/runApi';
+import type { RunDto } from '../types/runTypes';
 import { rewardApi } from '../../rewards/api/rewardApi';
 import { eventChoiceApi } from '../../events/api/eventChoiceApi';
 import { combatApi } from '../../combat/api/combatApi';
@@ -16,9 +17,9 @@ vi.mock('../api/runApi', () => ({
     resetDeveloperSandbox: vi.fn(),
     getRun: vi.fn(),
     getOpenRun: vi.fn(),
+    openEntranceMerchant: vi.fn(),
     resolveCurrentEvent: vi.fn(),
     progressRun: vi.fn(),
-    generateNextNodes: vi.fn(),
     confirmRoomExit: vi.fn(),
     saveAndExitRun: vi.fn(),
     resumeRun: vi.fn(),
@@ -27,14 +28,8 @@ vi.mock('../api/runApi', () => ({
     getPermanentItemCandidates: vi.fn(),
     confirmPermanentItemSelection: vi.fn(),
     removePalaceLaw: vi.fn(),
-    wagerNode: vi.fn(),
-    moveParty: vi.fn(),
-    advanceRoomActors: vi.fn(),
-    interactWithRoomNpc: vi.fn(),
-    chooseRoomNpcDialogueChoice: vi.fn(),
-    enterGridNode: vi.fn(),
+    enterNode: vi.fn(),
     useCaliceInfini: vi.fn(),
-    syncPartySkills: vi.fn(),
     syncPartyStats: vi.fn(),
   },
 }));
@@ -90,6 +85,45 @@ describe('useRunStore computed properties', () => {
       status: 'Active',
       currentRoomNumber: 4,
     });
+  });
+
+  it('ignores a cached Island run when the player opens the Palace threshold', async () => {
+    const values = new Map<string, string>([['rpg:suspended_run_id', 'island-run']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    });
+    try {
+      const store = useRunStore();
+      vi.mocked(runApi.getRun).mockResolvedValue({
+        run: { id: 'island-run', playerId: demoPlayerId, mode: 'DeveloperSandbox', status: 'Suspended', currentRoom: {} },
+      } as Awaited<ReturnType<typeof runApi.getRun>>);
+      vi.mocked(runApi.getOpenRun).mockResolvedValue({
+        run: { id: 'palace-run', mode: 'Normal', status: 'Active' },
+      } as Awaited<ReturnType<typeof runApi.getOpenRun>>);
+      await store.loadResumableRun();
+      expect(store.resumableRun?.id).toBe('palace-run');
+      expect(values.get('rpg:suspended_run_id')).toBe('palace-run');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('saves an Island run without replacing the Palace continuation hint', async () => {
+    const store = useRunStore();
+    store.currentRun = {
+      id: 'island-run', mode: 'DeveloperSandbox', status: 'Active', currentRoom: {},
+    } as RunDto;
+    store.resumableRun = {
+      id: 'palace-run', seed: 'palace', savedAt: '', currentRoomNumber: 1, status: 'Suspended',
+    };
+    vi.mocked(runApi.saveAndExitRun).mockResolvedValue({
+      run: { ...store.currentRun, status: 'Suspended' },
+    } as Awaited<ReturnType<typeof runApi.saveAndExitRun>>);
+    expect(await store.saveAndExitCurrentRun()).toBe(true);
+    expect(store.currentRun).toBeNull();
+    expect(store.resumableRun?.id).toBe('palace-run');
   });
 
   it('uses the authenticated account instead of the legacy demo player', async () => {
@@ -330,6 +364,27 @@ describe('useRunStore actions', () => {
     expect(store.currentRun?.id).toBe('sandbox-1');
   });
 
+  it('loads the live opening combat before exposing a catalog-free training run', async () => {
+    setAuthenticatedSession({
+      accountId: 'account-player-id', sessionId: 'session-id', accessToken: 'access-token',
+      accessTokenExpiresAtUtc: '2026-08-31T13:00:00Z',
+    });
+    selectCharacter('character-2');
+    vi.mocked(runApi.resetDeveloperSandbox).mockResolvedValue({
+      run: { id: 'formation-1', mode: 'DeveloperCombatTraining', status: 'Active',
+        currentRoom: {}, activeCombatId: 'combat-1' },
+    } as any);
+    vi.mocked(combatApi.getCurrentTacticalCombat).mockResolvedValue({ id: 'combat-1', status: 'Active' } as any);
+    const store = useRunStore();
+
+    await store.resetDeveloperSandbox('ranged');
+
+    expect(runApi.resetDeveloperSandbox).toHaveBeenCalledWith('character-2', 'access-token', 'ranged');
+    expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('formation-1');
+    expect(store.currentRun?.id).toBe('formation-1');
+    expect(useTacticalCombatStore().combat?.id).toBe('combat-1');
+  });
+
   it('loads the existing developer sandbox without resetting it', async () => {
     setAuthenticatedSession({
       accountId: 'account-player-id',
@@ -391,6 +446,28 @@ describe('useRunStore actions', () => {
     expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('run-1');
   });
 
+  it('reopens the campfire after reloading a resolved rest without granting recovery again', async () => {
+    const store = useRunStore();
+    const resting = { id: 'run-rest', status: 'Active', currentRoom: {
+      state: 'NodeResolved', currentNodeDepth: 4, nodes: [
+        { id: 'campfire', row: 4, type: 'Rest', state: 'Resolved' },
+      ],
+    } } as RunDto;
+    vi.mocked(runApi.getRun).mockResolvedValue(resting);
+    vi.mocked(runApi.progressRun).mockResolvedValue({
+      ...resting, currentRoom: { ...resting.currentRoom, state: 'Active' },
+    });
+
+    await store.loadRun(resting.id);
+    expect(store.gameplayPhase).toBe('EventOutcome');
+    expect(store.lastOutcome?.resolutionKind).toBe('RestResolved');
+    expect(runApi.resolveCurrentEvent).not.toHaveBeenCalled();
+
+    await store.continueAfterOutcome();
+    expect(runApi.progressRun).toHaveBeenCalledOnce();
+    expect(store.gameplayPhase).toBe('Map');
+  });
+
   it('clearCurrentRun resets all run state', () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1' } as any;
@@ -439,6 +516,28 @@ describe('useRunStore actions', () => {
     vi.unstubAllGlobals();
   });
 
+  it('opens and closes the entrance counter without progressing the graph', async () => {
+    const store = useRunStore();
+    const run = { id: 'run-1', status: 'Active',
+      currentRoom: { id: 'room-1', state: 'Active', canOpenEntranceMerchant: true },
+    } as RunDto;
+    const offer = { id: 'offer-1', source: 'EntranceMerchant', isMerchant: true, choices: [] };
+    store.currentRun = run;
+    vi.mocked(runApi.openEntranceMerchant).mockResolvedValue({
+      run: { ...run, pendingRewardOfferId: offer.id }, rewardOffer: offer,
+    });
+    vi.mocked(rewardApi.selectReward).mockResolvedValue({ run });
+    vi.mocked(runApi.progressRun).mockClear();
+
+    await store.openEntranceMerchant();
+    expect(runApi.openEntranceMerchant).toHaveBeenCalledWith('run-1', 'room-1');
+    expect(store.gameplayPhase).toBe('Reward');
+    await store.selectReward('close-counter');
+    expect(runApi.progressRun).not.toHaveBeenCalled();
+    expect(store.currentRun?.currentRoom).toEqual(run.currentRoom);
+    expect(store.gameplayPhase).toBe('Map');
+  });
+
   it('selectReward surfaces the specific bag-full message when the run bag is full', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'RoomResolved' } as any;
@@ -452,6 +551,39 @@ describe('useRunStore actions', () => {
 
     expect(store.error).toBe('Le sac est plein — il n\'y a plus de place pour cet objet.');
     expect(store.pendingRewardOffer).not.toBeNull();
+  });
+
+  it('opens the ground exchange after a selected combat reward remains on the ground', async () => {
+    const store = useRunStore();
+    const item = { id: 'ground-reward', definitionKey: 'item.loot', displayName: 'Butin', rarity: 'Rare', quantity: 1 };
+    const held = { id: 'held-stack', definitionKey: 'item.held', displayName: 'Objet tenu', quantity: 1 };
+    const before = {
+      id: 'run-1', status: 'Active', pendingRewardOfferId: 'offer-1',
+      currentRoom: { id: 'room-1', state: 'NodeResolved', groundItems: [] },
+      inventoryItems: [held],
+    } as any;
+    store.currentRun = before;
+    store.pendingRewardOffer = { id: 'offer-1', choices: [] } as any;
+
+    const selected = {
+      ...before, pendingRewardOfferId: null,
+      currentRoom: { ...before.currentRoom, groundItems: [item] },
+    };
+    vi.mocked(rewardApi.selectReward).mockResolvedValue({ run: selected, groundItemId: item.id });
+    vi.mocked(runApi.progressRun).mockResolvedValue({
+      run: { ...selected, currentRoom: { ...selected.currentRoom, state: 'Active' } },
+    });
+
+    await store.selectReward('choice-1');
+
+    expect(store.pendingRewardOffer).toBeNull();
+    expect(store.pendingGroundPickupIds).toEqual([item.id]);
+    expect(store.currentRun?.currentRoom.groundItems).toEqual([item]);
+    expect(store.currentRun?.inventoryItems).toEqual([held]);
+
+    store.keepInventoryForGroundItem(item.id);
+    expect(store.pendingGroundPickupIds).toEqual([]);
+    expect(store.currentRun?.currentRoom.groundItems).toEqual([item]);
   });
 
   it('fetches permanent item candidates once a run action lands on Completed', async () => {
@@ -475,20 +607,6 @@ describe('useRunStore actions', () => {
     expect(runApi.getPermanentItemCandidates).toHaveBeenCalledWith('run-1');
     expect(store.permanentItemCandidates).toHaveLength(1);
     expect(store.gameplayPhase).toBe('ItemSelection');
-  });
-
-  it('finishes a map playtest without fetching or offering permanent items', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'preview-1', status: 'Active', mode: 'DeveloperMapPlaytest' } as any;
-    store.permanentItemCandidates = [
-      { itemDefinitionKey: 'item.old', displayName: 'Old', description: '', rarity: 'Epic' },
-    ];
-    vi.mocked(runApi.progressRun).mockResolvedValue({
-      id: 'preview-1', status: 'Resolved', mode: 'DeveloperMapPlaytest', outcome: 'Success', currentRoom: {},
-    } as any);
-    await store.progressRun();
-    expect(runApi.getPermanentItemCandidates).not.toHaveBeenCalled();
-    expect(store.gameplayPhase).toBe('Completed');
   });
 
   it('does not fetch permanent item candidates again once already resolved', async () => {
@@ -594,257 +712,11 @@ describe('useRunStore actions', () => {
     expect(store.currentRun?.activePalaceLaws).toEqual([]);
   });
 
-  it('wagerNode sends the node id and refreshes the run', async () => {
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: { nodes: [{ id: 'node-1', combatRiskTier: 'Tendu' }] },
-    } as any;
-
-    vi.mocked(runApi.wagerNode).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        currentRoom: { nodes: [{ id: 'node-1', combatRiskTier: 'Dangereux' }] },
-      },
-    } as any);
-
-    await store.wagerNode('node-1');
-
-    expect(runApi.wagerNode).toHaveBeenCalledWith('run-1', 'node-1');
-    expect(store.currentRun?.currentRoom.nodes[0].combatRiskTier).toBe('Dangereux');
-  });
-
-  it('movePartyTo sends the target cell and refreshes the run', async () => {
-    vi.useFakeTimers();
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: { grid: { partyX: 0, partyY: 0 } },
-    } as any;
-
-    vi.mocked(runApi.moveParty).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        currentRoom: { state: 'Active', grid: { partyX: 1, partyY: 0 } },
-      },
-      collectedItemIds: [],
-      blockedItemIds: [],
-    } as any);
-    vi.mocked(runApi.advanceRoomActors).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        currentRoom: { state: 'Active', grid: { partyX: 1, partyY: 0 } },
-      },
-      movements: [],
-      triggeredNodeId: null,
-    } as any);
-
-    const moving = store.movePartyTo(1, 0);
-    await vi.runAllTimersAsync();
-    await moving;
-
-    expect(runApi.moveParty).toHaveBeenCalledWith('run-1', 1, 0);
-    expect(runApi.advanceRoomActors).toHaveBeenCalledWith('run-1', 'HostilesOnly');
-    expect(store.currentRun?.currentRoom.grid.partyX).toBe(1);
-  });
-
-  it('movePartyTo resolves a hostile patrol contact only once when combat starts', async () => {
-    vi.useFakeTimers();
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      activeCombatId: null,
-      currentRoom: { state: 'Active', grid: { partyX: 0, partyY: 0 } },
-    } as any;
-
-    vi.mocked(runApi.moveParty).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        activeCombatId: null,
-        currentRoom: { state: 'Active', grid: { partyX: 1, partyY: 0 } },
-      },
-      collectedItemIds: [],
-      blockedItemIds: [],
-    } as any);
-    vi.mocked(runApi.advanceRoomActors).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        activeCombatId: null,
-        currentRoom: { state: 'NodeSelected', grid: { partyX: 1, partyY: 0 } },
-      },
-      movements: [{
-        actorId: 'enemy-1',
-        actorKind: 'Enemy',
-        fromX: 3,
-        fromY: 0,
-        toX: 2,
-        toY: 0,
-      }],
-      triggeredNodeId: 'enemy-1',
-    } as any);
-    vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        activeCombatId: 'combat-1',
-        currentRoom: { state: 'NodeSelected', grid: { partyX: 1, partyY: 0 } },
-      },
-      outcome: { title: 'Une présence vous intercepte' },
-    } as any);
-
-    const moving = store.movePartyTo(1, 0);
-    await vi.runAllTimersAsync();
-    await moving;
-
-    expect(runApi.advanceRoomActors).toHaveBeenCalledWith('run-1', 'HostilesOnly');
-    expect(runApi.resolveCurrentEvent).toHaveBeenCalledTimes(1);
-    expect(store.currentRun?.activeCombatId).toBe('combat-1');
-    expect(store.gameplayPhase).toBe('Combat');
-    expect(store.error).toBeNull();
-  });
-
-  it('advanceRoomActors resolves an idle patrol contact into combat', async () => {
-    vi.useFakeTimers();
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      activeCombatId: null,
-      currentRoom: { state: 'Active', grid: { partyX: 1, partyY: 0 } },
-    } as any;
-
-    vi.mocked(runApi.advanceRoomActors).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        activeCombatId: null,
-        currentRoom: { state: 'NodeSelected', grid: { partyX: 1, partyY: 0 } },
-      },
-      movements: [{
-        actorId: 'enemy-1',
-        actorKind: 'Enemy',
-        fromX: 3,
-        fromY: 0,
-        toX: 2,
-        toY: 0,
-      }],
-      triggeredNodeId: 'enemy-1',
-    } as any);
-    vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
-      run: {
-        id: 'run-1',
-        status: 'Active',
-        activeCombatId: 'combat-1',
-        currentRoom: { state: 'NodeSelected', grid: { partyX: 1, partyY: 0 } },
-      },
-      outcome: { title: 'Une présence vous intercepte' },
-    } as any);
-    vi.mocked(combatApi.getCurrentTacticalCombat).mockResolvedValue({
-      id: 'combat-1',
-    } as any);
-
-    const advancing = store.advanceRoomActors('All');
-    await vi.runAllTimersAsync();
-    await advancing;
-
-    expect(runApi.resolveCurrentEvent).toHaveBeenCalledTimes(1);
-    expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('run-1');
-    expect(useTacticalCombatStore().combat?.id).toBe('combat-1');
-    expect(store.currentRun?.activeCombatId).toBe('combat-1');
-    expect(store.gameplayPhase).toBe('Combat');
-    expect(store.actorsAdvancing).toBe(false);
-    expect(store.error).toBeNull();
-  });
-
-  it('interactWithRoomNpc opens the Catalog dialogue returned for the adjacent actor', async () => {
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: { state: 'Active' },
-    } as any;
-    vi.mocked(runApi.interactWithRoomNpc).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: { state: 'Active' } },
-      actor: { id: 'npc-1' },
-      npcDialogue: {
-        npcKey: 'npc.majordome',
-        speaker: 'Le Majordome',
-        nodeKey: 'seuil',
-        lines: ['Vos pieds, je vous prie.'],
-        choices: [{ choiceId: 'saluer', label: 'Saluer', consequencePreview: '' }],
-        aggregateState: 'Latent',
-        encounterActive: true,
-      },
-      localRuleNotices: [{
-        ruleKey: 'hall-rule',
-        ruleName: 'Protocole du Hall',
-        outcome: 'Informed',
-        message: 'Le majordome vous rappelle le protocole.',
-      }],
-    } as any);
-
-    await store.interactWithRoomNpc('npc-1');
-
-    expect(runApi.interactWithRoomNpc).toHaveBeenCalledWith('run-1', 'npc-1');
-    expect(store.actorInteractionNotice).toBe('Le majordome vous rappelle le protocole.');
-    expect(store.npcDialogue?.speaker).toBe('Le Majordome');
-    expect(store.gameplayPhase).toBe('NpcDialogue');
-  });
-
-  it('selectNpcDialogueChoice uses the room actor dialogue endpoint after a physical interaction', async () => {
-    const store = useRunStore();
-    store.currentRun = {
-      id: 'run-1',
-      status: 'Active',
-      currentRoom: { state: 'Active' },
-    } as any;
-    vi.mocked(runApi.interactWithRoomNpc).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: { state: 'Active' } },
-      actor: { id: 'npc-1' },
-      npcDialogue: {
-        npcKey: 'npc.majordome', speaker: 'Le Majordome', nodeKey: 'seuil',
-        lines: ['Vos pieds.'],
-        choices: [{ choiceId: 'saluer', label: 'Saluer', consequencePreview: '' }],
-        aggregateState: 'Latent', encounterActive: true,
-      },
-      localRuleNotices: [],
-    } as any);
-    vi.mocked(runApi.chooseRoomNpcDialogueChoice).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: { state: 'Active' } },
-      result: {
-        choiceId: 'saluer',
-        accepted: true,
-        message: 'La rencontre se referme.',
-        narrativeFragments: [],
-      },
-      npcDialogue: null,
-    } as any);
-
-    await store.interactWithRoomNpc('npc-1');
-    await store.selectNpcDialogueChoice('saluer');
-
-    expect(runApi.chooseRoomNpcDialogueChoice).toHaveBeenCalledWith('run-1', 'npc-1', 'saluer');
-    expect(eventChoiceApi.chooseCurrentEventOption).not.toHaveBeenCalled();
-    expect(store.npcDialogueEnded).toBe(true);
-
-    await store.continueAfterNpcDialogue();
-    expect(runApi.progressRun).not.toHaveBeenCalled();
-    expect(store.gameplayPhase).toBe('Map');
-  });
-
-  it('enterGridNode selects the node then resolves it immediately, so the room returns to a movable state', async () => {
+  it('enterNode selects the node then resolves it immediately, so the event opens immediately', async () => {
     const store = useRunStore();
     store.currentRun = { id: 'run-1', status: 'Active' } as any;
 
-    vi.mocked(runApi.enterGridNode).mockResolvedValue({
+    vi.mocked(runApi.enterNode).mockResolvedValue({
       run: { id: 'run-1', status: 'Active', currentRoom: { state: 'NodeSelected' } },
     } as any);
     vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
@@ -852,13 +724,39 @@ describe('useRunStore actions', () => {
       outcome: { title: 'Objet trouvé' },
     } as any);
 
-    await store.enterGridNode('node-1');
+    await store.enterNode('node-1');
 
-    expect(runApi.enterGridNode).toHaveBeenCalledWith('run-1', 'node-1');
+    expect(runApi.enterNode).toHaveBeenCalledWith('run-1', 'node-1');
     expect(runApi.resolveCurrentEvent).toHaveBeenCalledWith('run-1');
     expect(store.currentRun?.currentRoom.state).toBe('NodeResolved');
     expect(store.lastOutcome?.title).toBe('Objet trouvé');
     expect(store.error).toBeNull();
+  });
+
+  it('shows a terminal opening in the normal battle before handing off the defeated run', async () => {
+    const store = useRunStore();
+    const tactical = useTacticalCombatStore();
+    const failed = { id: 'run-1', status: 'Resolved', outcome: 'Defeat', currentRoom: { state: 'NodeResolved' } };
+    store.currentRun = { id: 'run-1', status: 'Active' } as any;
+    vi.mocked(runApi.enterNode).mockResolvedValue({
+      run: { id: 'run-1', status: 'Active', currentRoom: { state: 'NodeSelected' } },
+    } as any);
+    vi.mocked(runApi.resolveCurrentEvent).mockResolvedValue({
+      run: failed, outcome: { primaryEventType: 'Combat' },
+      tacticalCombat: { id: 'combat-terminal', status: 'Failed' },
+      tacticalEvents: [{ kind: 'Skill', actorId: 'sentinel', skillName: 'Chute de marbre', impacts: [] }],
+    } as any);
+    vi.mocked(runApi.getRun).mockResolvedValue({ run: failed } as any);
+    vi.mocked(runApi.getPermanentItemCandidates).mockResolvedValue({ candidates: [] });
+
+    await store.enterNode('combat-node');
+    expect(store.gameplayPhase).toBe('Combat');
+    expect(tactical.sidePlaybackBatch?.events[0]?.skillName).toBe('Chute de marbre');
+
+    await store.handleCombatFailed();
+    expect(store.gameplayPhase).toBe('Completed');
+    expect(store.isRunDefeat).toBe(true);
+    expect(tactical.combat).toBeNull();
   });
 
   it('useCaliceInfini calls the API and refreshes the run', async () => {
@@ -878,28 +776,6 @@ describe('useRunStore actions', () => {
 
     expect(runApi.useCaliceInfini).toHaveBeenCalledWith('run-1', undefined);
     expect(store.currentRun?.canUseCaliceInfini).toBe(false);
-  });
-
-  it('syncPartySkills calls the API and refreshes the run', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-
-    vi.mocked(runApi.syncPartySkills).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: {} },
-    } as any);
-
-    await store.syncPartySkills();
-
-    expect(runApi.syncPartySkills).toHaveBeenCalledWith('run-1');
-  });
-
-  it('syncPartySkills is a no-op when there is no active run', async () => {
-    const store = useRunStore();
-    store.currentRun = null;
-
-    await store.syncPartySkills();
-
-    expect(runApi.syncPartySkills).not.toHaveBeenCalled();
   });
 
   it('syncPartyStats calls the API and refreshes the run', async () => {
@@ -924,51 +800,4 @@ describe('useRunStore actions', () => {
     expect(runApi.syncPartyStats).not.toHaveBeenCalled();
   });
 
-  it('selectNpcDialogueChoice queues a reputation popup from a reputation applied effect', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-
-    vi.mocked(eventChoiceApi.chooseCurrentEventOption).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: {} },
-      result: {
-        choiceId: 'choice-1',
-        message: 'ok',
-        narrativeFragments: [],
-        appliedEffects: [{ kind: 'reputation', amount: 2, label: 'Hitomi' }],
-      },
-    } as any);
-
-    await store.selectNpcDialogueChoice('choice-1');
-
-    expect(store.reputationEffects).toHaveLength(1);
-    expect(store.reputationEffects[0]).toMatchObject({ amount: 2, npcName: 'Hitomi' });
-  });
-
-  it('ignores zero-amount reputation effects', async () => {
-    const store = useRunStore();
-    store.currentRun = { id: 'run-1', status: 'Active' } as any;
-
-    vi.mocked(eventChoiceApi.chooseCurrentEventOption).mockResolvedValue({
-      run: { id: 'run-1', status: 'Active', currentRoom: {} },
-      result: {
-        choiceId: 'choice-1',
-        message: 'ok',
-        narrativeFragments: [],
-        appliedEffects: [{ kind: 'reputation', amount: 0, label: 'Hitomi' }],
-      },
-    } as any);
-
-    await store.selectNpcDialogueChoice('choice-1');
-
-    expect(store.reputationEffects).toHaveLength(0);
-  });
-
-  it('dismissReputationEffect removes the effect by id', () => {
-    const store = useRunStore();
-    store.reputationEffects = [{ id: 1, amount: 2, npcName: 'Hitomi' }];
-
-    store.dismissReputationEffect(1);
-
-    expect(store.reputationEffects).toHaveLength(0);
-  });
 });

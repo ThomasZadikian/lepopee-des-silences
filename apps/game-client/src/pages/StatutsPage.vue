@@ -90,15 +90,15 @@ const groups: StatusGroup[] = [
 </script>
 
 <template>
-  <main class="statuts-page" :class="{ 'statuts-page--embedded': props.embedded }">
+  <main class="statuts-page" :class="{ 'statuts-page--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="statuts-page__content">
+    <div class="statuts-page__content carnet-paper carnet-standalone">
       <button v-if="!props.embedded" class="statuts-page__back" @click="router.back()">← sommaire</button>
 
       <h1 class="statuts-page__title">Les statuts</h1>
       <p class="statuts-page__lede">
-        Les effets s’accumulent en <em>stacks</em> et se résorbent au fil des tours tactiques.
+        Les effets s’accumulent en <em>stacks</em> et se résorbent au fil des tours de combat.
       </p>
 
       <section v-for="group in groups" :key="group.title" class="statuts-group">

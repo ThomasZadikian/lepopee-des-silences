@@ -6,5 +6,6 @@ public enum CombatStatus
     Active,
     Completed,
     Failed,
-    Escaped
+    Escaped,
+    ScriptedDefeat
 }

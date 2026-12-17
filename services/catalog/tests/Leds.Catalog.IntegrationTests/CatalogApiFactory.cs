@@ -1,3 +1,5 @@
+using Leds.Catalog.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +17,12 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
             .Build();
 
         await _container.StartAsync();
+
+        var options = new DbContextOptionsBuilder<CatalogDbContext>()
+            .UseNpgsql(GetConnectionString()).Options;
+        await using var catalog = new CatalogDbContext(options);
+        await catalog.Database.MigrateAsync();
+        await CatalogContractFixture.SeedAsync(catalog);
     }
 
     public new async Task DisposeAsync()
@@ -35,7 +43,8 @@ public sealed class CatalogApiFactory : WebApplicationFactory<Program>, IAsyncLi
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:CatalogDb"] = GetConnectionString(),
-                ["CatalogSeed:ApplyOnStartup"] = "true"
+                ["CatalogContent:RunsEnabled"] = "true",
+                ["CatalogSeed:ApplyOnStartup"] = "false"
             });
         });
     }

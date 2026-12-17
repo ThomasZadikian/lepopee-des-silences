@@ -1,38 +1,7 @@
 # Leds.SharedBuildingBlocks
 
-Shared technical building blocks for L’épopée des silences services.
+Primitives techniques de **Le tome des silences - Infinite way**. Ce paquet ne possède aucun modèle du jeu : les résultats, erreurs et abstractions de temps restent indépendants des domaines.
 
-## Purpose
+Les services échangent via leurs contrats, DTO et instantanés, pas via un modèle métier partagé. Ne place pas ici des règles de run, de combat, de Catalogue ou de compte.
 
-This package contains stable, cross-service technical primitives.
-
-It must remain independent from any specific gameplay bounded context.
-
-## Allowed content
-
-- Generic result primitives
-- Generic error primitives
-- Time abstractions
-- Technical abstractions used by multiple services
-
-## Forbidden content
-
-This package must not contain volatile game domain models such as:
-
-- Run
-- Room
-- Node
-- EnemyTemplate
-- SkillTemplate
-- ItemTemplate
-- PalaceLawDefinition
-- EventTemplate
-- CombatInstance
-- Reward
-- PlayerProfile
-
-## Architectural rule
-
-Services may depend on shared technical building blocks, but they must not share their domain models.
-
-Inter-service communication must use contracts, DTOs, snapshots, messages or events.
+Voir la [référence d’architecture](../../docs/reference/architecture.md).

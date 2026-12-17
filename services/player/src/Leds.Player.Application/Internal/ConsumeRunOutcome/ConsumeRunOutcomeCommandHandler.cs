@@ -36,6 +36,26 @@ public sealed class ConsumeRunOutcomeCommandHandler
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        if (request.EventType == "CombatVictoryPalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<CombatPalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.CombatId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
+        if (request.EventType == "MerchantSalePalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<MerchantSalePalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.OfferId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
+
+        if (request.EventType == "HallTreasurePalaceShardsIntegrationEvent")
+        {
+            var credit = System.Text.Json.JsonSerializer.Deserialize<HallTreasurePalaceShardPayload>(request.PayloadJson);
+            return await ApplyPalaceShardsAsync(request, credit?.NodeId, credit?.PlayerId,
+                credit?.Amount, now, cancellationToken);
+        }
+
         var payload = System.Text.Json.JsonSerializer.Deserialize<RunOutcomePayload>(request.PayloadJson);
 
         if (payload is null)
@@ -70,18 +90,35 @@ public sealed class ConsumeRunOutcomeCommandHandler
 
         profile.Touch(now);
 
-        if (payload.NpcReputationScores is { Count: > 0 })
-        {
-            var scores = payload.NpcReputationScores
-                .Select(s => NpcReputationScore.Create(s.NpcKey, s.Score, s.TimesMet, s.CurrentDialogueNodeKey, now))
-                .ToArray();
-            profile.UpsertNpcReputationScores(scores, now);
-        }
-
         await _profileRepository.SaveAsync(profile, cancellationToken);
 
         return new ConsumeRunOutcomeResponse(true, null);
     }
+
+    private async Task<ConsumeRunOutcomeResponse> ApplyPalaceShardsAsync(
+        ConsumeRunOutcomeCommand request, Guid? creditId, Guid? ownerId, int? amount,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (creditId is not { } id || id == Guid.Empty || id != request.EventId
+            || ownerId is not { } owner || owner == Guid.Empty || amount is not > 0)
+            return new(false, "Invalid Palace-shard payout.");
+
+        var playerId = new PlayerId(owner);
+        var profile = await _processedEvents.LockPlayerAsync(playerId, cancellationToken)
+            ? await _profileRepository.GetByIdAsync(playerId, cancellationToken)
+            : null;
+        if (profile is null)
+            return new(false, $"Player '{owner}' not found.");
+
+        profile.Progression.AwardCurrency(amount.Value);
+        profile.Touch(now);
+        await _profileRepository.SaveAsync(profile, cancellationToken);
+        return new(true, null);
+    }
+
+    private sealed record HallTreasurePalaceShardPayload(Guid NodeId, Guid PlayerId, int Amount);
+    private sealed record MerchantSalePalaceShardPayload(Guid OfferId, Guid PlayerId, int Amount);
+    private sealed record CombatPalaceShardPayload(Guid CombatId, Guid PlayerId, int Amount);
 }
 
 internal sealed record RunOutcomePayload(
@@ -91,11 +128,4 @@ internal sealed record RunOutcomePayload(
     Guid PlayerId,
     string Seed,
     int FinalDepth,
-    string GeneratorVersion,
-    IReadOnlyCollection<NpcReputationSnapshot>? NpcReputationScores = null);
-
-internal sealed record NpcReputationSnapshot(
-    string NpcKey,
-    int Score,
-    int TimesMet,
-    string? CurrentDialogueNodeKey);
+    string GeneratorVersion);

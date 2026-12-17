@@ -14,7 +14,13 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
         _httpClient = httpClient;
     }
 
-    public async Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
+    public Task<PlayerRunSnapshot> GetRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
+        => ReadAsync(playerId, cancellationToken);
+
+    public Task<PlayerRunSnapshot> GetTrainingRunSnapshotAsync(Guid playerId, CancellationToken cancellationToken)
+        => ReadAsync(playerId, cancellationToken);
+
+    private async Task<PlayerRunSnapshot> ReadAsync(Guid playerId, CancellationToken cancellationToken)
     {
         var response = await _httpClient.GetAsync(
             $"/api/v2/players/{playerId}/run-snapshot", cancellationToken);
@@ -51,7 +57,8 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
                             $"Player character '{c.DefinitionKey}' has no stat snapshot.");
                     }
 
-                    if (c.SkillKeys is null || c.SkillKeys.Count == 0 || c.SkillKeys.Any(string.IsNullOrWhiteSpace))
+                    var skillKeys = c.SkillKeys ?? [];
+                    if (skillKeys.Any(string.IsNullOrWhiteSpace))
                     {
                         throw new InvalidOperationException(
                             $"Player character '{c.DefinitionKey}' has no valid equipped skill keys.");
@@ -73,7 +80,7 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
 
                     // Only the keys are owned by Player Service. Mechanics are resolved
                     // authoritatively from Catalog by PlayerSkillMerger before use.
-                    var skills = c.SkillKeys.Select(key => new PlayerRunSnapshotCharacterSkill(
+                    var skills = skillKeys.Select(key => new PlayerRunSnapshotCharacterSkill(
                         SkillDefinitionKey: key,
                         DisplayName: string.Empty,
                         SkillType: string.Empty,
@@ -92,7 +99,7 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
                         EquippedItemKeys: c.EquippedItemKeys ?? [],
                         EquipmentLoadout: (c.EquipmentLoadout ?? [])
                             .Select(item => new PlayerRunSnapshotEquipment(
-                                item.ItemInstanceId, item.ItemDefinitionKey, item.Position))
+                                item.ItemInstanceId, item.ItemDefinitionKey, item.Position, item.Origin?.ToDomain()))
                             .ToArray());
                 })
                 .ToArray());
@@ -110,7 +117,7 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
         int MaxVitality,
         int BaseMana,
         int BaseCharge,
-        IReadOnlyCollection<string> SkillKeys,
+        IReadOnlyCollection<string>? SkillKeys,
         PlayerRunSnapshotCharacterStatsResponse? Stats = null,
         IReadOnlyCollection<string>? EquippedItemKeys = null,
         IReadOnlyCollection<PlayerRunSnapshotEquipmentResponse>? EquipmentLoadout = null);
@@ -118,7 +125,8 @@ public sealed class HttpPlayerRunSnapshotGateway : IPlayerRunSnapshotGateway
     private sealed record PlayerRunSnapshotEquipmentResponse(
         Guid ItemInstanceId,
         string ItemDefinitionKey,
-        string Position);
+        string Position,
+        Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin = null);
 
     private sealed record PlayerRunSnapshotCharacterStatsResponse(
         int MaxVitality,

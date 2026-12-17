@@ -24,14 +24,15 @@ export const TEST_ITEM_TYPES: ItemTypeCatalog = {
 };
 
 export const TEST_ITEM_RARITIES: ItemRarityCatalog = {
-  version: 'item-rarities-test-1.0.0',
+  version: 'item-rarities-test-1.2.0',
   definitions: [
-    { code: 'common', displayName: 'Commune', glyph: '○', color: 'oklch(0.65 0.02 270)', palaceShardCost: 150, himLitShardCost: 0 },
-    { code: 'uncommon', displayName: 'Peu commune', glyph: '◇', color: 'oklch(0.80 0.10 150)', palaceShardCost: 250, himLitShardCost: 0 },
-    { code: 'rare', displayName: 'Rare', glyph: '◈', color: 'oklch(0.80 0.10 230)', palaceShardCost: 350, himLitShardCost: 0 },
-    { code: 'epic', displayName: 'Épique', glyph: '❖', color: 'oklch(0.80 0.12 300)', palaceShardCost: 500, himLitShardCost: 25 },
-    { code: 'legendary', displayName: 'Légendaire', glyph: '✶', color: 'oklch(0.85 0.12 85)', palaceShardCost: 750, himLitShardCost: 50 },
-    { code: 'unique', displayName: 'Unique', glyph: '✺', color: 'oklch(0.78 0.15 20)', palaceShardCost: 1000, himLitShardCost: 75 },
+    { code: 'common', displayName: 'Commun', glyph: '○', color: '#a6acb7', palaceShardCost: 150 },
+    { code: 'uncommon', displayName: 'Non commun', glyph: '◇', color: '#82d9a1', palaceShardCost: 250 },
+    { code: 'rare', displayName: 'Rare', glyph: '◈', color: '#78b7ff', palaceShardCost: 350 },
+    { code: 'epic', displayName: 'Épique', glyph: '❖', color: '#c7a2ff', palaceShardCost: 500 },
+    { code: 'legendary', displayName: 'Légendaire', glyph: '✶', color: '#ffae67', palaceShardCost: 750 },
+    { code: 'chromatic', displayName: 'Chromatique', glyph: '✷', color: '#f9d6ff', palaceShardCost: 0 },
+    { code: 'unique', displayName: 'Unique', glyph: '✺', color: '#f29bb2', palaceShardCost: 1000 },
   ],
 };
 
@@ -57,7 +58,6 @@ export const TEST_ITEM_EFFECT_TYPES: ItemEffectTypeCatalog = {
     { code: 'forceweatherorage', displayName: "Invoque l'Orage", glyph: '⚡', color: 'oklch(0.75 0.12 260)' },
     { code: 'forceweatheraccalmie', displayName: "Invoque l'Accalmie", glyph: '❋', color: 'oklch(0.86 0.06 200)' },
     { code: 'rerollweather', displayName: 'Relance la météo', glyph: '↻', color: 'oklch(0.84 0.09 190)' },
-    { code: 'grantteamskillpoints', displayName: "Points de compétence d'équipe", glyph: '✶', color: 'oklch(0.85 0.11 85)' },
     { code: 'granttemporaryskill', displayName: 'Sort temporaire', glyph: '◈', color: 'oklch(0.82 0.10 305)' },
   ],
 };

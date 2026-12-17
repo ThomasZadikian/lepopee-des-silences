@@ -39,6 +39,10 @@ export function useDevTools() {
 
   function clearToken() {
     token.value = '';
+    status.value = 'unknown';
+    statusEnvironment.value = null;
+    error.value = null;
+    message.value = null;
     writeStoredToken('');
   }
 
@@ -55,7 +59,7 @@ export function useDevTools() {
       const response = await devToolsApi.getStatus(token.value);
       status.value = response.enabled ? 'available' : 'unavailable';
       statusEnvironment.value = response.environment;
-      message.value = 'Devtools backend disponibles.';
+      message.value = response.enabled ? 'DevTools disponibles.' : null;
     } catch (caught) {
       status.value = 'unavailable';
       error.value = caught instanceof Error ? caught.message : 'Devtools indisponibles.';
@@ -64,7 +68,7 @@ export function useDevTools() {
     }
   }
 
-  async function runAction(action: (token: string) => Promise<unknown>, successMessage: string) {
+  async function runAction<Result>(action: (token: string) => Promise<Result>, successMessage: string | ((result: Result) => string)) {
     if (!hasToken.value) {
       error.value = 'Token devtools absent.';
       return false;
@@ -74,8 +78,8 @@ export function useDevTools() {
     error.value = null;
     message.value = null;
     try {
-      await action(token.value);
-      message.value = successMessage;
+      const result = await action(token.value);
+      message.value = typeof successMessage === 'function' ? successMessage(result) : successMessage;
       return true;
     } catch (caught) {
       error.value = caught instanceof Error ? caught.message : 'Action devtools echouee.';

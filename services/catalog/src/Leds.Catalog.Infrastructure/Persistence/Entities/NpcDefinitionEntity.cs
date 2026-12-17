@@ -12,6 +12,7 @@ public sealed class NpcDefinitionEntity
     public int? MinDepth { get; set; }
     public int? MaxDepth { get; set; }
     public string CompatibleRoomTypesJson { get; set; } = "[]";
+    // Historical schema column, ignored when loading and seeding NPC definitions.
     public string CompatiblePalaceRoomStatesJson { get; set; } = "[]";
     public string CompatibleRoomClimatesJson { get; set; } = "[]";
     public string TagsJson { get; set; } = "[]";
@@ -20,7 +21,6 @@ public sealed class NpcDefinitionEntity
     public string EmotionalAffinity { get; set; } = string.Empty;
     public bool IsRecurring { get; set; }
     public string? PersonaJson { get; set; }
-    public string WoundsJson { get; set; } = "[]";
     public string? DialogueGraphJson { get; set; }
     public string EncounterKeysJson { get; set; } = "[]";
 

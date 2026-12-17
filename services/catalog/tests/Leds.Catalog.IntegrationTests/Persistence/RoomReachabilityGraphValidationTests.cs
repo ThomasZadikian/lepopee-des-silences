@@ -1,16 +1,10 @@
 using FluentAssertions;
 using Leds.Catalog.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Leds.Catalog.IntegrationTests.Persistence;
 
-/// <summary>
-/// Validates the room reachability graph seeded by <see cref="CatalogSeedRunner"/> against
-/// the invariants from the "Refonte des Rooms" SFD § 7 — since the graph is now editorial
-/// data rather than compiler-checked code, these are the guardrails that catch a content
-/// mistake (orphan reference, unreachable room, a strict chain with no exit) automatically.
-/// </summary>
+/// <summary>Checks persisted room and world relationships on a synthetic graph.</summary>
 [Collection("CatalogPostgres")]
 public sealed class RoomReachabilityGraphValidationTests
 {
@@ -26,8 +20,7 @@ public sealed class RoomReachabilityGraphValidationTests
     {
         var (context, _) = _fixture.CreateContext();
         await using var _ = context;
-        var runner = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await runner.ApplyBaseSeedAsync(CancellationToken.None);
+        await CatalogContractFixture.SeedAsync(context);
 
         var roomIds = await context.RoomDefinitions.Select(r => r.Id).ToListAsync();
         var edges = await context.RoomReachability.ToListAsync();
@@ -40,8 +33,7 @@ public sealed class RoomReachabilityGraphValidationTests
     {
         var (context, _) = _fixture.CreateContext();
         await using var _ = context;
-        var runner = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await runner.ApplyBaseSeedAsync(CancellationToken.None);
+        await CatalogContractFixture.SeedAsync(context);
 
         var worlds = await context.WorldDefinitions.ToListAsync();
         worlds.Should().NotBeEmpty();
@@ -54,33 +46,28 @@ public sealed class RoomReachabilityGraphValidationTests
     }
 
     [Fact]
-    public async Task PalaisRooms_ShouldAllBeAssignedToTheWorld()
+    public async Task MainWorldRooms_ShouldAllBeAssignedToTheWorld()
     {
         var (context, _) = _fixture.CreateContext();
         await using var _ = context;
-        var runner = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await runner.ApplyBaseSeedAsync(CancellationToken.None);
+        await CatalogContractFixture.SeedAsync(context);
 
-        var palais = await context.WorldDefinitions.SingleAsync(w => w.Key == "palais");
-        var hallDentree = await context.RoomDefinitions.SingleAsync(r => r.Key == "room.halldentree");
+        var palais = await context.WorldDefinitions.SingleAsync(w => w.Key == "fixture-world");
+        var hallDentree = await context.RoomDefinitions.SingleAsync(r => r.Key == "fixture.room.main-entry");
 
         hallDentree.WorldDefinitionId.Should().Be(palais.Id);
 
         var palaisRoomCount = await context.RoomDefinitions.CountAsync(r => r.WorldDefinitionId == palais.Id);
-        palaisRoomCount.Should().Be(27);
+        palaisRoomCount.Should().Be(4);
     }
 
     [Theory]
-    [InlineData("room.falaise", "room.enfer1", "room.enfer2", "room.enfer3", "room.enfer4")]
-    [InlineData("room.soleil", "room.chateau", "room.cellule")]
-    [InlineData("room.hopital", "room.cellulehopital", "room.faille")]
-    [InlineData("room.montagne", "room.templempontagne", "room.chambrefunéraire", "room.sousterrainmontagne", "room.cavernedecrystal")]
+    [InlineData("fixture.room.chain-head", "fixture.room.chain-middle", "fixture.room.chain-end")]
     public async Task StrictChain_ShouldBeLinearAndConvergeToAnEmptyChildList(params string[] chainKeysInOrder)
     {
         var (context, _) = _fixture.CreateContext();
         await using var _ = context;
-        var runner = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await runner.ApplyBaseSeedAsync(CancellationToken.None);
+        await CatalogContractFixture.SeedAsync(context);
 
         for (var i = 0; i < chainKeysInOrder.Length; i++)
         {

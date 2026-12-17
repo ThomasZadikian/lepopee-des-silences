@@ -27,15 +27,17 @@ public sealed class EventContentResolverTests
                 new PalaceLawEventContentResolutionStrategy(catalogGateway),
                 new NpcEventContentResolutionStrategy(catalogGateway, new NpcEncounterSelector()),
                 new RestEventContentResolutionStrategy(catalogGateway),
-                new MerchantEventContentResolutionStrategy(catalogGateway),
-                new RareEventContentResolutionStrategy()
+                new MerchantEventContentResolutionStrategy(catalogGateway)
             });
     }
 
-    [Fact]
-    public async Task ResolveAsync_ShouldResolveCombatContent_WhenEventTypeIsCombat()
+    [Theory]
+    [InlineData(NodeEventType.Combat)]
+    [InlineData(NodeEventType.Elite)]
+    [InlineData(NodeEventType.Rare)]
+    public async Task ResolveAsync_ShouldResolveLegacyEncounterNamesAsCombat(NodeEventType type)
     {
-        var result = await _resolver.ResolveAsync(CreateContext(NodeEventType.Combat));
+        var result = await _resolver.ResolveAsync(CreateContext(type));
 
         result.IsSuccess.Should().BeTrue();
 
@@ -46,21 +48,6 @@ public sealed class EventContentResolverTests
         content.Kind.Should().Be(ResolvedEventContentKind.Combat);
         content.EnemyTemplateKey.Should().Be("enemy-shadow-v1");
         content.RiskLevel.Should().Be(25);
-    }
-
-    [Fact]
-    public async Task ResolveAsync_ShouldResolveEliteContent_WhenEventTypeIsElite()
-    {
-        var result = await _resolver.ResolveAsync(CreateContext(NodeEventType.Elite));
-
-        result.IsSuccess.Should().BeTrue();
-
-        var content = result.Value.Should()
-            .BeOfType<ResolvedEliteEventContent>()
-            .Subject;
-
-        content.Kind.Should().Be(ResolvedEventContentKind.Elite);
-        content.EnemyTemplateKey.Should().Be("enemy-shadow-v1");
     }
 
     [Fact]
@@ -164,22 +151,6 @@ public sealed class EventContentResolverTests
             .Subject;
 
         content.MerchantProfileKey.Should().Be("merchant-placeholder-v1");
-    }
-
-    [Fact]
-    public async Task ResolveAsync_ShouldResolveRareContent_WhenEventTypeIsRare()
-    {
-        var result = await _resolver.ResolveAsync(CreateContext(NodeEventType.Rare));
-
-        result.IsSuccess.Should().BeTrue();
-
-        var content = result.Value.Should()
-            .BeOfType<ResolvedRareCombatEventContent>()
-            .Subject;
-
-        content.Kind.Should().Be(ResolvedEventContentKind.RareCombat);
-        content.EnemyTemplateKey.Should().Be("enemy-rare-v1");
-        content.RiskLevel.Should().Be(25);
     }
 
     [Fact]

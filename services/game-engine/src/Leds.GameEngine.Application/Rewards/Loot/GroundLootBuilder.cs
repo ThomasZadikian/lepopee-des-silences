@@ -89,15 +89,7 @@ public sealed class GroundLootBuilder
                 continue;
             }
 
-            items.Add(RunItem.Create(
-                item.Key,
-                item.DisplayName,
-                item.Description,
-                CatalogRunItemMapper.MapType(item.Category),
-                CatalogRunItemMapper.MapRarity(item.Rarity),
-                quantity: 1,
-                CatalogRunItemMapper.MapEffect(item.EffectRunType),
-                effectAmount: item.EffectValue));
+            items.Add(CatalogRunItemMapper.Create(item, quantity: 1));
         }
 
         return items;

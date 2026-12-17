@@ -9,65 +9,6 @@ public sealed class NpcAndStoryCoverageTests
     private static readonly DateTimeOffset Now = new(2026, 8, 27, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void NpcReputationScore_Create_ShouldTrimKeyAndKeepValues()
-    {
-        var score = NpcReputationScore.Create("  npc.erika  ", 4, 2, "dialogue.1", Now);
-
-        score.NpcKey.Should().Be("npc.erika");
-        score.Score.Should().Be(4);
-        score.TimesMet.Should().Be(2);
-        score.CurrentDialogueNodeKey.Should().Be("dialogue.1");
-        score.UpdatedAtUtc.Should().Be(Now);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void NpcReputationScore_Create_ShouldRejectBlankKeys(string npcKey)
-    {
-        var act = () => NpcReputationScore.Create(npcKey, 0, 0, null, Now);
-
-        act.Should().Throw<DomainException>();
-    }
-
-    [Fact]
-    public void NpcReputationScore_ApplyDelta_ShouldReplaceDialogueNode_WhenProvided()
-    {
-        var score = NpcReputationScore.Create("npc.erika", 2, 1, "dialogue.old", Now.AddMinutes(-2));
-
-        score.ApplyDelta(3, 2, "dialogue.new", Now);
-
-        score.Score.Should().Be(5);
-        score.TimesMet.Should().Be(3);
-        score.CurrentDialogueNodeKey.Should().Be("dialogue.new");
-        score.UpdatedAtUtc.Should().Be(Now);
-    }
-
-    [Fact]
-    public void NpcReputationScore_ApplyDelta_ShouldPreserveDialogueNode_WhenNull()
-    {
-        var score = NpcReputationScore.Create("npc.erika", 2, 1, "dialogue.old", Now.AddMinutes(-2));
-
-        score.ApplyDelta(-1, 1, null, Now);
-
-        score.Score.Should().Be(1);
-        score.TimesMet.Should().Be(2);
-        score.CurrentDialogueNodeKey.Should().Be("dialogue.old");
-    }
-
-    [Fact]
-    public void NpcReputationScore_Rehydrate_ShouldRestoreSnapshot()
-    {
-        var score = NpcReputationScore.Rehydrate("npc.majordome", -2, 7, null, Now);
-
-        score.NpcKey.Should().Be("npc.majordome");
-        score.Score.Should().Be(-2);
-        score.TimesMet.Should().Be(7);
-        score.CurrentDialogueNodeKey.Should().BeNull();
-        score.UpdatedAtUtc.Should().Be(Now);
-    }
-
-    [Fact]
     public void MainStoryProgress_Advance_ShouldTrimValuesAndNormalizeBlankCheckpoint()
     {
         var progress = MainStoryProgress.CreateDefault();
@@ -221,25 +162,6 @@ public sealed class NpcAndStoryCoverageTests
         profile.MainStoryProgress.SequenceKey.Should().Be("story");
         profile.MainStoryProgress.UnlockedRoomKeys.Should().NotContain("room.two");
         profile.UpdatedAtUtc.Should().Be(completedAt);
-    }
-
-    [Fact]
-    public void PlayerProfile_UpsertNpcReputationScores_ShouldAddThenUpdateSameNpc()
-    {
-        var profile = PlayerProfile.Create("Reputation Player", Now.AddHours(-1));
-        var first = NpcReputationScore.Create("npc.erika", 2, 1, "dialogue.1", Now.AddMinutes(-2));
-        var update = NpcReputationScore.Create("NPC.ERIKA", 7, 4, "dialogue.2", Now.AddMinutes(-1));
-
-        profile.UpsertNpcReputationScores([first], Now.AddMinutes(-2));
-        profile.UpsertNpcReputationScores([update], Now);
-
-        profile.NpcReputationScores.Should().ContainSingle();
-        var stored = profile.GetNpcReputationScore("npc.erika");
-        stored.Should().NotBeNull();
-        stored!.Score.Should().Be(7);
-        stored.TimesMet.Should().Be(4);
-        stored.CurrentDialogueNodeKey.Should().Be("dialogue.2");
-        profile.GetNpcReputationScore("npc.unknown").Should().BeNull();
     }
 
     [Fact]

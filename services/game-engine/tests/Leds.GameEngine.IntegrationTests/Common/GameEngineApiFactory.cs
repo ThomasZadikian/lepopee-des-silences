@@ -76,6 +76,7 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
                 ["ConnectionStrings:GameEngineDb"] = GetConnectionString(),
                 ["CatalogGateway:BaseUrl"] = "http://catalog.test",
                 ["PlayerGateway:BaseUrl"] = "http://player.test",
+                ["CatalogContent:RunsEnabled"] = "true",
                 ["Outbox:DispatcherEnabled"] = "false",
                 ["DevTools:Enabled"] = "true",
                 ["DevTools:Token"] = DevToolsToken
@@ -98,7 +99,20 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
                     TestAuthenticationScheme,
                     _ => { });
 
-            services.AddSingleton<ICatalogContentGateway, StubCatalogContentGateway>();
+            services.AddSingleton<ICatalogContentGateway>(_ =>
+            {
+                var catalog = new StubCatalogContentGateway();
+                // The Island requires a room-bound enemy, independent of the normal playlist.
+                catalog.ActiveEnemyDefinitions =
+                [
+                    ..catalog.ActiveEnemyDefinitions,
+                    new("developer.enemy.training-dummy", "Mannequin de test", "Mannequin",
+                        "Guard", ["Memory"], 1, 1, 5, ["developer-island", "training-dummy"],
+                        ["skill.basic.strike"], 1, Registre: "neutral",
+                        BoundRoomKeys: ["room.developer-island.hub"])
+                ];
+                return catalog;
+            });
             services.AddSingleton<DeterministicRunGenerator>();
             services.AddSingleton<IRunGenerator>(provider =>
                 new FixedSeedRunGenerator(
@@ -234,8 +248,11 @@ public sealed class TestAuthenticationHandler : AuthenticationHandler<Authentica
         if (string.IsNullOrWhiteSpace(role))
             return Task.FromResult(AuthenticateResult.NoResult());
 
+        var playerId = Guid.TryParse(Request.Headers["X-Test-Player-Id"].ToString(), out var requestedPlayerId)
+            ? requestedPlayerId
+            : GameEngineApiFactory.TestPlayerId;
         var identity = new ClaimsIdentity(
-            [new Claim("sub", GameEngineApiFactory.TestPlayerId.ToString()), new Claim(ClaimTypes.Role, role)],
+            [new Claim("sub", playerId.ToString()), new Claim(ClaimTypes.Role, role)],
             Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));

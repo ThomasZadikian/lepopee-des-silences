@@ -1,3 +1,4 @@
+import type { RunItemOrigin } from '../../runs/types/runTypes';
 export type PlayerCharacterSkillView = {
   skillKey: string;
   unlockedAtUtc: string;
@@ -11,7 +12,6 @@ export type PlayerCharacterStatsView = {
   defense: number;
   startingGuard: number;
   speed: number;
-  initiative: number;
   focus: number;
   mana: number;
   charge: number;
@@ -26,7 +26,6 @@ export type PlayerStatKind =
   | 'Defense'
   | 'StartingGuard'
   | 'Speed'
-  | 'Initiative'
   | 'Focus'
   | 'Mana'
   | 'MagicAttack'
@@ -58,7 +57,6 @@ export type PlayerCharacterView = {
 
 export type PlayerProgressionView = {
   palaceShardCount: number;
-  himLitShardCount?: number;
 };
 
 export type PlayerPermanentItemView = {
@@ -66,6 +64,7 @@ export type PlayerPermanentItemView = {
   sourceRunId: string | null;
   acquiredAtUtc: string;
   containedLiquidDefinitionKey?: string | null;
+  origin?: RunItemOrigin | null;
   itemInstanceId?: string;
 };
 

@@ -16,7 +16,6 @@ public sealed class NpcDefinitionTests
             "alpha-0.8.1",
             tags: ["npc", "generic"],
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null);
 
         npc.Id.Value.Should().NotBeEmpty();
@@ -27,7 +26,6 @@ public sealed class NpcDefinitionTests
         npc.Status.Should().Be(CatalogContentStatus.Draft);
         npc.Tags.Should().BeEquivalentTo("npc", "generic");
         npc.CompatibleRoomTypes.Should().BeEmpty();
-        npc.CompatiblePalaceRoomStates.Should().BeEmpty();
         npc.CompatibleRoomClimates.Should().BeEmpty();
         npc.MinDepth.Should().BeNull();
         npc.MaxDepth.Should().BeNull();
@@ -43,7 +41,6 @@ public sealed class NpcDefinitionTests
             "alpha-0.8.1",
             tags: null,
             compatibleRoomTypes: ["Silence"],
-            compatiblePalaceRoomStates: ["Silent"],
             compatibleRoomClimates: ["Rain"],
             minDepth: 1,
             maxDepth: 5,
@@ -51,7 +48,6 @@ public sealed class NpcDefinitionTests
 
         npc.IsActive.Should().BeTrue();
         npc.CompatibleRoomTypes.Should().BeEquivalentTo("Silence");
-        npc.CompatiblePalaceRoomStates.Should().BeEquivalentTo("Silent");
         npc.CompatibleRoomClimates.Should().BeEquivalentTo("Rain");
         npc.MinDepth.Should().Be(1);
         npc.MaxDepth.Should().Be(5);
@@ -68,7 +64,6 @@ public sealed class NpcDefinitionTests
             "1.0.0",
             tags: ["npc", "NPC", "npc"],
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null);
 
         npc.Tags.Should().HaveCount(1);
@@ -85,7 +80,6 @@ public sealed class NpcDefinitionTests
             "1.0.0",
             tags: null,
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null,
             status: CatalogContentStatus.Active);
 
@@ -103,7 +97,6 @@ public sealed class NpcDefinitionTests
             "1.0.0",
             tags: null,
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null);
 
         npc.BoundRoomKeys.Should().BeEmpty();
@@ -124,7 +117,6 @@ public sealed class NpcDefinitionTests
             "1.0.0",
             tags: null,
             compatibleRoomTypes: null,
-            compatiblePalaceRoomStates: null,
             compatibleRoomClimates: null,
             boundRoomKeys: ["room.room08"],
             offerings: [offering]);

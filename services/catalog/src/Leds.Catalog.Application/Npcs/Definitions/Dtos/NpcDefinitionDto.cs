@@ -11,7 +11,6 @@ public sealed record NpcDefinitionDto(
     string Status,
     IReadOnlyCollection<string> Tags,
     IReadOnlyCollection<string> CompatibleRoomTypes,
-    IReadOnlyCollection<string> CompatiblePalaceRoomStates,
     IReadOnlyCollection<string> CompatibleRoomClimates,
     int? MinDepth,
     int? MaxDepth,
@@ -19,7 +18,6 @@ public sealed record NpcDefinitionDto(
     bool IsRecurring,
     NpcPersonaDto? Persona,
     NpcDialogueGraphDto? DialogueGraph,
-    IReadOnlyCollection<NpcWoundDto> Wounds,
     IReadOnlyCollection<string> EncounterKeys,
     IReadOnlyCollection<string> BoundRoomKeys,
     IReadOnlyCollection<NpcOfferingDto> Offerings)
@@ -35,7 +33,6 @@ public sealed record NpcDefinitionDto(
             definition.Status.ToString(),
             definition.Tags.ToArray(),
             definition.CompatibleRoomTypes.ToArray(),
-            definition.CompatiblePalaceRoomStates.ToArray(),
             definition.CompatibleRoomClimates.ToArray(),
             definition.MinDepth,
             definition.MaxDepth,
@@ -43,9 +40,8 @@ public sealed record NpcDefinitionDto(
             definition.IsRecurring,
             definition.Persona is null ? null : NpcPersonaDto.FromDomain(definition.Persona),
             definition.DialogueGraph is null ? null : NpcDialogueGraphDto.FromDomain(definition.DialogueGraph),
-            definition.Wounds.Select(NpcWoundDto.FromDomain).ToArray(),
             definition.EncounterKeys.ToArray(),
             definition.BoundRoomKeys.ToArray(),
-            definition.Offerings.Select(NpcOfferingDto.FromDomain).ToArray());
+            definition.Offerings.Where(o => o.Kind is not (NpcOfferingKind.StatPoint or NpcOfferingKind.ReputationBoost)).Select(NpcOfferingDto.FromDomain).ToArray());
     }
 }

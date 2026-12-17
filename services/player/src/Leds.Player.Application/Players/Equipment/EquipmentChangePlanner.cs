@@ -172,7 +172,6 @@ public sealed class EquipmentChangePlanner
             Math.Max(0, Value("MagicDefense", stats.MagicDefense)),
             Math.Max(0, Value("StartingGuard", stats.StartingGuard)),
             Math.Max(1, Value("Speed", stats.Speed)),
-            Math.Max(0, Value("Initiative", stats.Initiative)),
             Math.Max(0, Value("Focus", stats.Focus)),
             Math.Max(0, Value("Mana", stats.Mana)),
             stats.Charge,
@@ -214,11 +213,11 @@ public sealed record EquipmentItemPlan(Guid ItemInstanceId, string DefinitionKey
 
 public sealed record EquipmentStats(
     int MaxVitality, int AttackPower, int MagicAttack, int Defense, int MagicDefense,
-    int StartingGuard, int Speed, int Initiative, int Focus, int Mana, int Charge, int Movement)
+    int StartingGuard, int Speed, int Focus, int Mana, int Charge, int Movement)
 {
     public static EquipmentStats From(PlayerCharacterStatBlock stats) => new(
         stats.MaxVitality, stats.AttackPower, stats.MagicAttack, stats.Defense, stats.MagicDefense,
-        stats.StartingGuard, stats.Speed, stats.Initiative, stats.Focus, stats.Mana, stats.Charge, stats.Movement);
+        stats.StartingGuard, stats.Speed, stats.Focus, stats.Mana, stats.Charge, stats.Movement);
 }
 
 public sealed record EquipmentStatDelta(string Stat, int Current, int Projected, int Delta)
@@ -232,7 +231,6 @@ public sealed record EquipmentStatDelta(string Stat, int Current, int Projected,
         new("MagicDefense", current.MagicDefense, projected.MagicDefense, projected.MagicDefense - current.MagicDefense),
         new("StartingGuard", current.StartingGuard, projected.StartingGuard, projected.StartingGuard - current.StartingGuard),
         new("Speed", current.Speed, projected.Speed, projected.Speed - current.Speed),
-        new("Initiative", current.Initiative, projected.Initiative, projected.Initiative - current.Initiative),
         new("Focus", current.Focus, projected.Focus, projected.Focus - current.Focus),
         new("Mana", current.Mana, projected.Mana, projected.Mana - current.Mana),
         new("Movement", current.Movement, projected.Movement, projected.Movement - current.Movement)

@@ -32,7 +32,6 @@ public sealed class ListActiveItemDefinitionsQueryHandlerTests
                     TacticalAreaShape: "Diamond",
                     RequiresLineOfSight: true,
                     PalaceShardCost: 500,
-                    HimLitShardCost: 25,
                     AllowedSlots: ["Accessory"],
                     UniqueEquipGroup: "pomenian-monocle",
                     ProficiencyTags: ["light-accessory"])
@@ -57,7 +56,6 @@ public sealed class ListActiveItemDefinitionsQueryHandlerTests
         item.TacticalAreaShape.Should().Be("Diamond");
         item.RequiresLineOfSight.Should().BeTrue();
         item.PalaceShardCost.Should().Be(500);
-        item.HimLitShardCost.Should().Be(25);
         item.EquipmentEffects.Should().ContainSingle()
             .Which.StatKind.Should().Be("Focus");
     }

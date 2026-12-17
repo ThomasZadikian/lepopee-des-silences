@@ -28,7 +28,7 @@ public sealed class RoomBossProgressionEndpointTests : RunIntegrationTestBase
         // the room contract; ResolveAndHandleCombatAsync already handles event choices and
         // any combat that the selected encounter may legitimately start.
         var encounter = FirstConfirmableNode(room);
-        await MovePartyAndEnterNodeAsync(runId, encounter);
+        await EnterNodeAsync(runId, encounter);
 
         var resolvedPayload = await ResolveAndHandleCombatAsync(runId);
         resolvedPayload.Run.Status.Should().Be("Active");

@@ -1,0 +1,411 @@
+import {
+  DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Scene, ShaderMaterial,
+  SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer,
+} from 'three';
+import atlasUrl from '../../assets/hall-diorama/noeuds.png';
+import atlasInfo from '../../assets/hall-diorama/noeuds.json';
+import { makeConstellationArt } from '../side-battle/constellationArt';
+import { battleFigureFor, battleFigureMetrics } from '../side-battle/battleArtRegistry';
+import { createCharacterSpriteArt } from '../side-battle/characterSpriteArt';
+import { characterSpritesEnabled, spriteBody, type SpriteView } from '../side-battle/characterSprites';
+import type { HallEncounterPreview, RunPartyMemberDto } from '../runs/types/runTypes';
+import { createHallDioramaArt } from './hallDioramaArt';
+import { orbitGesture } from './hallDioramaInput';
+import { hallFloorLinks, hallTrailTone, type HallFloorPoint } from './hallFloorLayout';
+import { placeHallTreasures, type HallTreasurePlacement } from './hallTreasures';
+import {
+  createHallDioramaCamera, HALL_DIORAMA, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets,
+  nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint, type HallDioramaCameraOrbit,
+} from './hallDioramaLayout';
+
+type NodeFrame = keyof typeof atlasInfo.frames;
+type CameraPreset = keyof typeof hallOrbitPresets;
+type PixelCard = ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
+type Projection = NonNullable<ReturnType<typeof projectHallDioramaPoint>>;
+export type DioramaProjection = { nodes: Record<string, Projection>; treasures: Record<string, Projection>; merchant?: Projection; exitRest?: Projection };
+export interface DioramaState {
+  current: string;
+  advancing?: string;
+  reachable: readonly string[];
+  visited: readonly string[];
+  preview: readonly string[];
+  hovered?: string;
+  encounters: readonly HallEncounterPreview[];
+  treasures: readonly Pick<HallTreasurePlacement, 'nodeId' | 'canClaim'>[];
+  party: readonly RunPartyMemberDto[];
+  boss: boolean;
+  exitRest: boolean;
+  merchant: boolean;
+  motion: boolean;
+  lit: boolean;
+}
+
+const orbitByRoom = new Map<string, HallDioramaCameraOrbit>();
+const spriteSide: Record<string, number> = {
+  porteur: 1.04, mina: .89, 'mane-canon': 1, thomas: 1.08, himlit: 1.22, marchand: 1,
+  'sentinelle-seuil': 1.5, 'porteur-plateau': 1.07,
+};
+const offsets = [[-.38, .29], [.35, .46], [-.92, .88], [.96, .95]] as const;
+
+/** A pure direction selector keeps east and west correct as the camera crosses the back. */
+export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView): SpriteView {
+  const a = Math.atan2(Math.sin(relativeYaw), Math.cos(relativeYaw));
+  const abs = Math.abs(a);
+  if (previous && [.39, 1.17, 2.32].some(boundary => Math.abs(abs - boundary) < .045)) return previous;
+  return abs < .39 ? 'S' : abs >= 2.32 ? 'N' : abs < 1.17 ? a > 0 ? 'SE' : 'SW' : a > 0 ? 'E' : 'W';
+}
+
+export function createHallDioramaBoard(
+  host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
+  onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
+) {
+  const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0x100b1b, 0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  host.append(renderer.domElement);
+  const scene = new Scene();
+  const widePreset = nocturne ? nocturneHallWideOrbit : hallOrbitPresets.wide;
+  const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
+  const camera = createHallDioramaCamera(1, widePreset);
+  const gameplay = new Group();
+  const scenery = createHallDioramaArt(redraw);
+  scene.add(scenery.group, gameplay);
+  const texture = new TextureLoader().load(atlasUrl, redraw);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = texture.minFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  const atlasUniforms = { size: { value: new Vector2(...atlasInfo.size as [number, number]) } };
+  const sprites = createCharacterSpriteArt(redraw);
+  const showSprites = characterSpritesEnabled();
+
+  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
+  const orbit: HallDioramaCameraOrbit = { ...goal };
+  let followBlend = orbit.mode === 'follow' ? 1 : 0;
+  const anchors = new Map(floor.map(point => [point.id, point]));
+  const start = anchors.get('start') ?? { x: 0, z: HALL_DIORAMA.entrance };
+  const player = { x: start.x, z: start.z, heading: Math.PI };
+  let travel: { from: { x: number; z: number }; to: { x: number; z: number }; time: number } | undefined;
+  let state: DioramaState | undefined;
+  let frame = 0, prev = 0, time = 0, active = true;
+  let width = 0, height = 0, resizeDirty = true, stateDirty = true;
+  const projectedCamera = [...camera.matrixWorld.elements];
+  const haloGeometry = new PlaneGeometry(2.1, 2.1);
+  const halos = new Map<string, Mesh<PlaneGeometry, ShaderMaterial>>();
+  function glowAt(id: string, point: { x: number; z: number }, warm: boolean) {
+    let halo = halos.get(id);
+    if (!halo) {
+      halo = new Mesh(haloGeometry, new ShaderMaterial({
+        transparent: true, depthWrite: false,
+        uniforms: { fire: { value: warm ? 1 : 0 }, strength: { value: 1 } },
+        vertexShader: `varying vec2 coord; void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader: `uniform float fire; uniform float strength; varying vec2 coord;
+          void main(){float a=1.-smoothstep(.0,.50,length(coord-.5));
+          gl_FragColor=vec4(1.,mix(.69,.43,fire),.13,a*a*.44*strength);}`,
+      }));
+      halo.rotation.x = -Math.PI / 2;
+      gameplay.add(halo);
+      halos.set(id, halo);
+    }
+    halo.position.set(point.x, .038, point.z);
+    halo.visible = true;
+  }
+  const floorCards = new Map<string, ReturnType<typeof makeTile>>();
+  const objects = new Map<string, ReturnType<typeof makeTile>>();
+  const actors = new Map<string, { sprite?: NonNullable<PixelCard>; fallback?: Group; shadow: Mesh; figure: string; heading: number; last?: SpriteView }>();
+  let procedural: ReturnType<typeof makeConstellationArt> | undefined;
+  const shadowGeometry = new PlaneGeometry(1, .52);
+  const shadowMaterial = new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 coord; void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 coord; void main(){float a=1.-smoothstep(.16,.5,length(coord-.5));
+      gl_FragColor=vec4(.04,.023,.065,.66*a);}`,
+  });
+  const edges = hallFloorLinks(floor).map(({ from, to }) => {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const strip = new Mesh(new PlaneGeometry(.035, Math.hypot(dx, dz)), new MeshBasicMaterial({
+      color: 0xffd686, transparent: true, opacity: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+    }));
+    strip.position.set((from.x + to.x) / 2, .032, (from.z + to.z) / 2);
+    strip.rotation.order = 'YXZ';
+    strip.rotation.set(-Math.PI / 2, Math.atan2(dx, dz), 0);
+    gameplay.add(strip);
+    return { from, to, strip };
+  });
+
+  function makeTile(kind: NodeFrame, size: number, isFloor = false) {
+    const shape = new PlaneGeometry(1, 1);
+    if (!isFloor) shape.translate(0, .4375, 0);
+    const rect = { value: new Vector2() };
+    const mat = new MeshBasicMaterial({ map: texture, side: DoubleSide, alphaTest: .14, toneMapped: false,
+      polygonOffset: isFloor, polygonOffsetFactor: -2 });
+    mat.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, { atlasSize: atlasUniforms.size, tileOrigin: rect });
+      shader.fragmentShader = 'uniform vec2 atlasSize; uniform vec2 tileOrigin;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+        vec2 uv = (vMapUv * 128.0 + tileOrigin) / atlasSize;
+        vec4 texel = texture2D(map, uv);
+        diffuseColor *= texel;
+      `);
+    };
+    const mesh = new Mesh(shape, mat);
+    mesh.scale.setScalar(size);
+    if (isFloor) mesh.rotation.x = -Math.PI / 2;
+    gameplay.add(mesh);
+    let shown = kind;
+    function setFrame(key: NodeFrame) {
+      shown = key;
+      const [x, y] = atlasInfo.frames[key].rect;
+      rect.value.set(x!, atlasInfo.size[1]! - y! - 128);
+    }
+    setFrame(kind);
+    return { mesh, setFrame, get frame() { return shown; }, dispose() { mesh.removeFromParent(); shape.dispose(); mat.dispose(); } };
+  }
+
+  function objectAt(id: string, kind: NodeFrame, point: { x: number; z: number }, size = 1.35) {
+    let o = objects.get(id);
+    if (!o) { o = makeTile(kind, size * 2); objects.set(id, o); }
+    o.mesh.position.set(point.x, HALL_DIORAMA.floorY, point.z);
+    o.mesh.visible = true;
+    if (o.frame !== kind) o.setFrame(kind);
+    return o;
+  }
+
+  function actorAt(id: string, figure: string, point: { x: number; z: number }, heading: number) {
+    let a = actors.get(id);
+    if (a && a.figure !== figure) {
+      a.sprite?.card.removeFromParent(); a.fallback?.removeFromParent(); a.shadow.removeFromParent();
+      actors.delete(id); a = undefined;
+    }
+    const size = spriteSide[figure] ?? 1.16;
+    if (!a) {
+      const sprite = showSprites ? sprites.make(figure, size * spriteBody / 64, 'S') : undefined;
+      const shadow = new Mesh(shadowGeometry, shadowMaterial);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.scale.setScalar(size);
+      gameplay.add(shadow);
+      const fallback = sprite?.ready() ? undefined : (procedural ??= makeConstellationArt()).figure(figure);
+      if (sprite) gameplay.add(sprite.card);
+      if (fallback) {
+        const metrics = battleFigureMetrics(figure, id.startsWith('party:') ? 'ally' : 'enemy');
+        fallback.scale.setScalar(size * spriteBody / 64 / metrics.head);
+        gameplay.add(fallback);
+      }
+      a = { sprite, fallback, shadow, figure, heading }; actors.set(id, a);
+    }
+    a.heading = heading;
+    a.shadow.position.set(point.x, .021, point.z);
+    a.shadow.visible = true;
+    if (a.sprite) {
+      a.sprite.card.position.set(point.x, HALL_DIORAMA.floorY, point.z);
+      a.sprite.card.visible = a.sprite.ready();
+    }
+    if (a.fallback) {
+      a.fallback.position.set(point.x, HALL_DIORAMA.floorY, point.z);
+      a.fallback.rotation.y = heading;
+      a.fallback.visible = !a.sprite?.ready();
+    }
+    return true;
+  }
+
+  function frameFloor(next: DioramaState) {
+    const available = new Set(next.reachable), visited = new Set(next.visited);
+    for (const halo of halos.values()) halo.visible = false;
+    for (const point of floor) {
+      const encounter = next.encounters.find(e => e.nodeId === point.id);
+      const hot = available.has(point.id) || next.hovered === point.id;
+      const key: NodeFrame = point.exit && next.boss ? 'boss'
+        : point.id === next.current ? 'selection'
+        : visited.has(point.id) ? 'visite'
+        : hot && encounter?.rarity.toLowerCase() === 'rare' ? 'rencontre-speciale'
+        : hot && encounter ? 'combat'
+        : hot ? 'accessible' : 'verrouille';
+      let card = floorCards.get(point.id);
+      if (!card) { card = makeTile(key, 2.08, true); floorCards.set(point.id, card); }
+      if (card.frame !== key) card.setFrame(key);
+      card.mesh.position.set(point.x, .04, point.z);
+      if (hot) glowAt(`node:${point.id}`, point, false);
+      card.mesh.scale.setScalar(hot ? 2.64 : 2.08);
+      card.mesh.material.color.set(hot || point.id === next.current ? '#fff1be' : visited.has(point.id) ? '#e5c494' : '#84718a');
+    }
+    for (const { from, to, strip } of edges) {
+      const tone = hallTrailTone(from.id, to.id, next);
+      strip.material.opacity = tone === 'hidden' ? .19 : tone === 'visited' ? .6 : 1;
+      strip.material.color.set(tone === 'highlight' ? '#fff0b0' : tone === 'hidden' ? '#b4957c' : '#ffce79');
+    }
+  }
+
+  function updateObjects(next: DioramaState) {
+    for (const o of objects.values()) o.mesh.visible = false;
+    for (const a of actors.values()) { if (a.sprite) a.sprite.card.visible = false; if (a.fallback) a.fallback.visible = false; a.shadow.visible = false; }
+    for (const point of floor) {
+      if (point.rest) {
+        const used = next.visited.includes(point.id);
+        objectAt(`rest:${point.id}`, used ? 'braises' : 'feu-gauche', point);
+        if (!used) glowAt(`fire:${point.id}`, point, true);
+      }
+      const encounter = next.reachable.includes(point.id) && next.encounters.find(e => e.nodeId === point.id);
+      if (encounter && !actorAt(`node:${point.id}`, battleFigureFor(encounter.enemyKey, 'enemy'), point, 0)) objectAt(`fallback:${point.id}`, 'combat', point);
+      if (point.exit && next.boss && !actorAt('himlit', 'himlit', point, 0)) objectAt('himlit', 'boss', point, 1.55);
+    }
+    for (const treasure of placeHallTreasures(floor, next.treasures)) objectAt(`treasure:${treasure.nodeId}`, 'eclats-palais', treasure);
+    if (next.exitRest) { objectAt('exit-rest', 'feu-gauche', HALL_DIORAMA_EXIT_REST); glowAt('fire:exit', HALL_DIORAMA_EXIT_REST, true); }
+    if (next.merchant) {
+      objectAt('cart', 'carriole-face', { x: HALL_DIORAMA_MERCHANT.x - .49, z: HALL_DIORAMA_MERCHANT.z }, 1.22);
+      actorAt('marchand', 'marchand', { x: HALL_DIORAMA_MERCHANT.x + .60, z: HALL_DIORAMA_MERCHANT.z + .23 }, .3);
+    }
+  }
+
+  function projection() {
+    // Use real interactive IDs. Clamp only DOM hit areas, not any world marker,
+    // so doors/available choices can still be clicked at aggressive zoom.
+    function project(point: { x: number; z: number }, lift: number) {
+      const p = projectHallDioramaPoint(camera, point, lift);
+      if (!p) return undefined;
+      return { x: MathUtils.clamp(p.x, 5, 95), y: MathUtils.clamp(p.y, 7, 94) };
+    }
+    const nodes: Record<string, Projection> = {}, treasures: Record<string, Projection> = {};
+    for (const point of floor) {
+      const p = project(point, 0);
+      if (p) nodes[point.id] = p;
+    }
+    for (const site of placeHallTreasures(floor, state?.treasures ?? [])) {
+      const p = project(site, .28);
+      if (p) treasures[site.nodeId] = p;
+    }
+    onProjection({ nodes, treasures, merchant: project(HALL_DIORAMA_MERCHANT, .25), exitRest: project(HALL_DIORAMA_EXIT_REST, .35) });
+  }
+
+  function draw(now: number) {
+    if (!active || !width || !height || !state) return;
+    const dt = prev ? Math.min(.09, (now - prev) / 1000) : .016;
+    prev = now;
+    if (state.motion) time += dt;
+    if (travel) {
+      const ratio = state.motion ? MathUtils.clamp((now - travel.time) / 550, 0, 1) : 1;
+      const blend = ratio * ratio * (3 - 2 * ratio);
+      player.x = MathUtils.lerp(travel.from.x, travel.to.x, blend);
+      player.z = MathUtils.lerp(travel.from.z, travel.to.z, blend);
+      if (ratio === 1) travel = undefined;
+    }
+    const blend = state.motion ? 1 - Math.exp(-7 * dt) : 1;
+    orbit.yaw += Math.atan2(Math.sin(goal.yaw - orbit.yaw), Math.cos(goal.yaw - orbit.yaw)) * blend;
+    orbit.pitch = MathUtils.lerp(orbit.pitch, goal.pitch, blend);
+    orbit.zoom = MathUtils.lerp(orbit.zoom, goal.zoom, blend);
+    followBlend = MathUtils.lerp(followBlend, goal.mode === 'follow' ? 1 : 0, blend);
+    placeHallDioramaCamera(camera, orbit, player, followBlend);
+    scenery.update(camera, state.motion ? dt : 0, time, state.lit);
+    for (const [i, p] of state.party.slice(0, offsets.length).entries()) {
+      if (p.isDefeated) continue;
+      const [x, z] = offsets[i]!;
+      const figure = battleFigureFor(p.definitionKey, 'ally');
+      if (!actorAt(`party:${i}`, figure, { x: player.x + x, z: Math.min(6.78, player.z + z) }, player.heading))
+        objectAt(`party-fallback:${i}`, 'selection', player, .55);
+    }
+    for (const a of actors.values()) {
+      if (!a.shadow.visible || !a.sprite) continue;
+      const card = a.sprite.card;
+      card.visible = a.sprite.ready();
+      if (a.fallback) a.fallback.visible = !card.visible;
+      card.rotation.y = Math.atan2(camera.position.x - card.position.x, camera.position.z - card.position.z);
+      const view = hallDioramaSpriteFace(a.heading - card.rotation.y, a.last);
+      if (view !== a.last) { a.sprite.face(view); a.last = view; }
+    }
+    for (const [id, o] of objects) {
+      if (!o.mesh.visible) continue;
+      o.mesh.rotation.y = Math.atan2(camera.position.x - o.mesh.position.x, camera.position.z - o.mesh.position.z);
+      if (id.startsWith('rest:') || id === 'exit-rest') {
+        if (o.frame === 'braises') continue;
+        const key = atlasInfo.fire.sequence[Math.floor(time * 7) % atlasInfo.fire.sequence.length] as NodeFrame;
+        if (key !== o.frame) o.setFrame(key);
+      } else if (id === 'cart') {
+        const d = Math.abs(Math.atan2(Math.sin(o.mesh.rotation.y), Math.cos(o.mesh.rotation.y)));
+        o.setFrame(d < .38 ? 'carriole-face' : d < 1.12 ? 'carriole-oblique' : d < 2.1 ? 'carriole-profil' : 'carriole-dos');
+      }
+    }
+    for (const [id, halo] of halos) {
+      if (id.startsWith('fire:')) halo.material.uniforms.strength!.value = .93 + .07 * Math.sin(time * 8);
+    }
+    const cameraMoved = camera.matrixWorld.elements.some((value, i) => Math.abs(value - projectedCamera[i]!) > .0001);
+    if (cameraMoved || resizeDirty || stateDirty) {
+      projection();
+      camera.matrixWorld.toArray(projectedCamera);
+      resizeDirty = stateDirty = false;
+    }
+    renderer.render(scene, camera);
+  }
+
+  function tick(now: number) {
+    frame = 0;
+    draw(now);
+    if (active && state?.motion && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+  function redraw() {
+    if (active && !frame && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+  function resize() {
+    width = host.clientWidth; height = host.clientHeight;
+    if (!width || !height) return;
+    camera.aspect = width / height; camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+    resizeDirty = true;
+    redraw();
+  }
+  function remember() {
+    orbitByRoom.delete(orbitKey);
+    orbitByRoom.set(orbitKey, { ...goal });
+    if (orbitByRoom.size > 12) orbitByRoom.delete(orbitByRoom.keys().next().value!);
+    redraw();
+  }
+  function zoomBy(factor: number) {
+    goal.zoom = MathUtils.clamp(goal.zoom * factor, .7, 2.55);
+    remember();
+  }
+  const detachInput = orbitGesture(surface, (dx, dy) => {
+    goal.yaw -= dx * .009;
+    goal.pitch = MathUtils.clamp(goal.pitch + dy * .006, .10, 1.21);
+    remember();
+  }, zoomBy);
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  function lose(event: Event) { event.preventDefault(); active = false; cancelAnimationFrame(frame); onContextLoss(); }
+  renderer.domElement.addEventListener('webglcontextlost', lose);
+  document.addEventListener('visibilitychange', redraw);
+  resize();
+
+  return {
+    zoomBy,
+    turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
+    preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
+    update(next: DioramaState) {
+      const id = next.advancing ?? next.current;
+      if (!state || id !== (state.advancing ?? state.current)) {
+        const target = anchors.get(id) ?? start;
+        if (!state || !next.motion) { player.x = target.x; player.z = target.z; travel = undefined; }
+        else {
+          player.heading = Math.atan2(target.x - player.x, target.z - player.z);
+          travel = { from: { x: player.x, z: player.z }, to: target, time: performance.now() };
+        }
+      }
+      state = next;
+      frameFloor(next);
+      updateObjects(next);
+      stateDirty = true;
+      redraw();
+    },
+    dispose() {
+      active = false;
+      cancelAnimationFrame(frame);
+      detachInput();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', redraw);
+      renderer.domElement.removeEventListener('webglcontextlost', lose);
+      scenery.dispose(); sprites.dispose(); procedural?.dispose(); texture.dispose();
+      shadowGeometry.dispose(); shadowMaterial.dispose(); haloGeometry.dispose();
+      for (const halo of halos.values()) halo.material.dispose();
+      for (const c of [...floorCards.values(), ...objects.values()]) c.dispose();
+      for (const { strip } of edges) { strip.geometry.dispose(); strip.material.dispose(); }
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
+  };
+}

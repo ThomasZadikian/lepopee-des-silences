@@ -1,4 +1,4 @@
-import type { CombatLogEntryDto, CombatRuntimeDto } from '../../combat/types/combatContracts';
+import type { RunItemOrigin } from '../../runs/types/runTypes';
 
 export interface RunItemDto {
   id: string;
@@ -6,20 +6,13 @@ export interface RunItemDto {
   displayName: string;
   description: string;
   type: 'Consumable' | 'Passive' | 'Fragment' | 'Equipment' | 'Relic' | 'Grimoire' | 'WeatherInstrument' | 'SkillEssence' | 'Weapon';
-  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic';
+  rarity: 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+  origin?: RunItemOrigin | null;
   quantity: number;
   effectType: string;
   effectAmount: number;
   isUsable: boolean;
-}
-
-export interface UseGrimoireResponse {
-  runId: string;
-  itemId: string;
-  characterId: string;
-  grantedSkillKey?: string | null;
-  teamSkillPointsGranted: number;
-  itemDepleted: boolean;
+  canTargetCompanionOutsideCombat?: boolean;
 }
 
 export interface GetRunInventoryResponse {
@@ -41,6 +34,4 @@ export interface UseRunItemResponse {
     mana: number;
     charge: number;
   };
-  combat?: CombatRuntimeDto | null;
-  logEntries?: CombatLogEntryDto[] | null;
 }

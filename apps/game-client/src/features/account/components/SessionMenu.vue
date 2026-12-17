@@ -38,7 +38,7 @@ async function logout() {
   <aside class="session-menu" :class="{ 'session-menu--inline': inline }">
     <button
       type="button"
-      class="session-menu__toggle"
+      class="session-menu__toggle carnet-leather"
       aria-label="Ouvrir le menu de session"
       :aria-expanded="isOpen"
       @click="isOpen = !isOpen"
@@ -47,7 +47,9 @@ async function logout() {
       <span>Session</span>
     </button>
 
-    <div v-if="isOpen" class="session-menu__panel">
+    <div v-if="isOpen" class="session-menu__panel carnet-paper" @keydown.esc.stop="isOpen = false">
+      <span class="carnet-folio">Compte</span>
+      <RouterLink v-if="!inline" class="es-btn" :to="{ name: 'account' }" @click="isOpen = false">Mon compte</RouterLink>
       <button
         type="button"
         class="session-menu__logout"

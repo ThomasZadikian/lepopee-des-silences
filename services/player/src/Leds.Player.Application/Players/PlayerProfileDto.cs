@@ -64,10 +64,11 @@ public sealed record PlayerPermanentItemDto(
     Guid? SourceRunId,
     DateTimeOffset AcquiredAtUtc,
     string? ContainedLiquidDefinitionKey = null,
-    Guid ItemInstanceId = default)
+    Guid ItemInstanceId = default,
+    PlayerItemOrigin? Origin = null)
 {
     public static PlayerPermanentItemDto FromDomain(PlayerPermanentItem item) => new(
-        item.ItemDefinitionKey, item.SourceRunId, item.AcquiredAtUtc, item.ContainedLiquidDefinitionKey, item.Id.Value);
+        item.ItemDefinitionKey, item.SourceRunId, item.AcquiredAtUtc, item.ContainedLiquidDefinitionKey, item.Id.Value, item.Origin);
 }
 
 public sealed record PlayerCharacterDto(
@@ -160,7 +161,6 @@ public sealed record PlayerCharacterStatsDto(
     int Defense,
     int StartingGuard,
     int Speed,
-    int Initiative,
     int Focus,
     int Mana,
     int Charge,
@@ -176,7 +176,6 @@ public sealed record PlayerCharacterStatsDto(
             statBlock.Defense,
             statBlock.StartingGuard,
             statBlock.Speed,
-            statBlock.Initiative,
             statBlock.Focus,
             statBlock.Mana,
             statBlock.Charge,
@@ -191,8 +190,7 @@ public sealed record PlayerProgressionDto(
     int TotalRunsCompleted,
     int TotalRunsFailed,
     int TotalRunsAbandoned,
-    int PalaceShardCount,
-    int HimLitShardCount)
+    int PalaceShardCount)
 {
     public static PlayerProgressionDto FromDomain(PlayerProgression progression)
     {
@@ -201,7 +199,6 @@ public sealed record PlayerProgressionDto(
             progression.TotalRunsCompleted,
             progression.TotalRunsFailed,
             progression.TotalRunsAbandoned,
-            progression.PalaceShardCount,
-            progression.HimLitShardCount);
+            progression.PalaceShardCount);
     }
 }

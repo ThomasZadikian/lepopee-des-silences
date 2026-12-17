@@ -17,26 +17,25 @@ public static class TacticalEquipmentAbilityCatalog
         string ItemKey,
         string BehaviorCode,
         string DisplayName,
-        int Range,
         TacticalAreaShape Shape,
-        bool RequiresLineOfSight,
         string TargetingType,
         string UseKey);
 
-    private static readonly IReadOnlyDictionary<string, (string Name, int Range, TacticalAreaShape Shape, bool Los, string Target)> Definitions =
-        new Dictionary<string, (string, int, TacticalAreaShape, bool, string)>(StringComparer.OrdinalIgnoreCase)
+    private static readonly IReadOnlyDictionary<string, (string Name, TacticalAreaShape Shape, string Target)> Definitions =
+        new Dictionary<string, (string, TacticalAreaShape, string)>(StringComparer.OrdinalIgnoreCase)
         {
             ["tactical-extend-periodic-duration"] = (
-                "Aiguille du Relieur", 999, TacticalAreaShape.Single, true, "SingleEnemy"),
+                "Aiguille du Relieur", TacticalAreaShape.Single, "SingleEnemy"),
             ["tactical-temporal-slow"] = (
-                "Aiguille d'arrêt", 999, TacticalAreaShape.Map, false, "AllEnemies"),
+                "Aiguille d'arrêt", TacticalAreaShape.Map, "AllEnemies"),
             ["tactical-mind-control"] = (
-                "Iris améthyste", 2, TacticalAreaShape.Diamond, true, "SingleEnemy"),
+                "Iris améthyste", TacticalAreaShape.Diamond, "SingleEnemy"),
         };
 
     public static IReadOnlyCollection<CombatUsableItemDto> GetUsable(TacticalCombat combat)
     {
-        if (combat.ActiveCombatantId is not { } actorId)
+        if (combat.Status != Domain.Combats.CombatStatus.Active || combat.ActiveCombatantId is not { } actorId
+            || !combat.Allies.Any(ally => ally.Id.Value == actorId && !ally.IsDefeated))
             return [];
 
         return Definitions
@@ -55,9 +54,7 @@ public static class TacticalEquipmentAbilityCatalog
                 0,
                 1,
                 ability.TargetingType,
-                ability.Range,
-                ability.Shape.ToString(),
-                ability.RequiresLineOfSight))
+                ability.Shape.ToString()))
             .ToArray();
     }
 
@@ -88,7 +85,7 @@ public static class TacticalEquipmentAbilityCatalog
         Guid actorId,
         string itemKey,
         string behaviorCode,
-        (string Name, int Range, TacticalAreaShape Shape, bool Los, string Target) definition)
+        (string Name, TacticalAreaShape Shape, string Target) definition)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{actorId:N}:{itemKey}"));
         return new Ability(
@@ -96,9 +93,7 @@ public static class TacticalEquipmentAbilityCatalog
             itemKey,
             behaviorCode,
             definition.Name,
-            definition.Range,
             definition.Shape,
-            definition.Los,
             definition.Target,
             $"equipment:{behaviorCode}");
     }

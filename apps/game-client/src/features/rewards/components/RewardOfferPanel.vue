@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue'
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity'
 import ChipBadge from '@/shared/components/ChipBadge.vue'
+import { itemRarityMeta, type ItemRarityMeta } from '@/shared/theme/typeColors'
 import { computed, ref, watch } from 'vue'
 import DefeatedEnemyList from './DefeatedEnemyList.vue'
 import type { RewardOfferDto } from '../types/rewardTypes'
@@ -11,12 +14,13 @@ const props = withDefaults(
     errorMessage?: string | null
     /** The player's current currency balance — shown only when at least one card has a cost (merchant offers). */
     palaceShardCount?: number
-    himLitShardCount?: number
   }>(),
-  { palaceShardCount: 0, himLitShardCount: 0 },
+  { palaceShardCount: 0 },
 )
 
 const defeatedEnemies = computed(() => props.offer.defeatedEnemies ?? [])
+const bonusLoot = computed(() => props.offer.bonusLoot ?? [])
+const palaceShardsAwarded = computed(() => props.offer.palaceShardsAwarded ?? 0)
 
 const emit = defineEmits<{
   selectReward: [choiceId: string]
@@ -33,7 +37,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const REWARD_TYPE_LABELS: Record<string, string> = {
   Heal:             'Soin',
-  TemporaryItem:    'Objet temporaire',
+  TemporaryItem:    'Objet',
   StatBonus:        'Bonus de stat',
   MemoryFragment:   'Fragment mémoriel',
   Decline:          'Renoncer',
@@ -52,22 +56,10 @@ type NormalizedCard = {
   id: string
   label: string
   description: string
-  rarity: string | undefined
+  rarity: ItemRarityMeta | null
   rewardType: string | undefined
-  tone: 'gold' | 'frost' | null
   sourceEnemyDisplayName: string | null | undefined
   palaceShardCost: number
-  himLitShardCost: number
-}
-
-function getTone(rarity?: string, rewardType?: string): 'gold' | 'frost' | null {
-  const r = (rarity ?? '').toLowerCase()
-  const t = (rewardType ?? '').toLowerCase()
-  if (r.includes('relique') || r.includes('epic') || r.includes('épique')) return 'gold'
-  if (r.includes('rare') || r.includes('mémoire')) return 'frost'
-  if (t === 'memoryfragment') return 'frost'
-  if (t === 'statbonus' || t === 'temporaryitem') return 'gold'
-  return null
 }
 
 const normalizedCards = computed<NormalizedCard[]>(() => {
@@ -78,12 +70,10 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       id: c.id,
       label: c.label,
       description: c.description,
-      rarity: c.rarity,
+      rarity: c.rarity ? itemRarityMeta(c.rarity) : null,
       rewardType: c.rewardType,
-      tone: getTone(c.rarity, c.rewardType),
       sourceEnemyDisplayName: c.sourceEnemyDisplayName,
       palaceShardCost: c.palaceShardCost ?? 0,
-      himLitShardCost: c.himLitShardCost ?? 0,
     })
   }
 
@@ -95,12 +85,10 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
       id,
       label: o.displayName ?? o.name ?? o.label ?? id,
       description: o.description ?? '',
-      rarity: o.rarity,
+      rarity: o.rarity ? itemRarityMeta(o.rarity) : null,
       rewardType: o.rewardType ?? o.type,
-      tone: getTone(o.rarity, o.rewardType ?? o.type),
       sourceEnemyDisplayName: null,
       palaceShardCost: 0,
-      himLitShardCost: 0,
     })
   }
 
@@ -108,12 +96,28 @@ const normalizedCards = computed<NormalizedCard[]>(() => {
 })
 
 const hasAnyCost = computed(() =>
-  normalizedCards.value.some(c => c.palaceShardCost > 0 || c.himLitShardCost > 0),
+  normalizedCards.value.some(c => c.palaceShardCost > 0),
 )
 
 // ── UI state ──────────────────────────────────────────────────────────────
 const selectedId = ref<string | null>(null)
 const taken = ref(false)
+
+// The engine sends a no-op acknowledgement so a victory with no selectable
+// loot is still resumable without presenting "Continuer" as a reward card.
+const continueChoice = computed(() => {
+  const choices = props.offer.choices ?? []
+  const choice = choices[0]
+  return normalizedCards.value.length === 1 && choice?.rewardType === 'Decline'
+    && choice.payloadKey === 'combat:continue' ? choice : null
+})
+
+function continueAfterVictory() {
+  const choice = continueChoice.value
+  if (!choice || isExpiredOrSelected.value || props.isLoading || taken.value) return
+  taken.value = true
+  emit('selectReward', choice.id)
+}
 
 const chosen = computed<NormalizedCard | null>(() =>
   selectedId.value != null
@@ -140,11 +144,7 @@ watch(() => props.errorMessage, (message) => {
 })
 
 function costLabel(card: NormalizedCard): string | null {
-  if (card.palaceShardCost <= 0 && card.himLitShardCost <= 0) return null
-  const parts: string[] = []
-  if (card.palaceShardCost > 0) parts.push(`${card.palaceShardCost} Éclats du Palais`)
-  if (card.himLitShardCost > 0) parts.push(`${card.himLitShardCost} Éclats de Him'Lit`)
-  return parts.join(' · ')
+  return card.palaceShardCost > 0 ? `${card.palaceShardCost} Éclats du Palais` : null
 }
 
 function rewardTypeLabel(rewardType?: string): string {
@@ -174,15 +174,36 @@ const confirmBtnClass = 'es-btn--mint'
           </span>
           <span v-if="hasAnyCost" class="rop-currency">
             <span class="rop-currency__value">{{ palaceShardCount }}</span> Éclats du Palais
-            <span class="rop-currency__sep">·</span>
-            <span class="rop-currency__value">{{ himLitShardCount }}</span> Éclats de Him'Lit
           </span>
         </div>
-        <h2 class="rop-title">{{ offer.title ?? 'Le Palais reconnaît ta traversée' }}</h2>
+        <h2 class="rop-title">{{ offer.title ?? (continueChoice ? 'Victoire' : 'Le Palais reconnaît ta traversée') }}</h2>
       </div>
 
+      <p v-if="palaceShardsAwarded > 0" class="rop-palace-shards">
+        Éclats du Palais · +{{ palaceShardsAwarded }}
+      </p>
+
+      <section v-if="bonusLoot.length" class="rop-bonus" aria-label="Butin bonus">
+        <h3 class="rop-bonus__title">Butin bonus</h3>
+        <p>{{ continueChoice ? "Obtenu à la victoire." : "Obtenu à la victoire, indépendamment de la récompense choisie." }}</p>
+        <ul class="rop-bonus__list">
+          <li v-for="entry in bonusLoot" :key="entry.itemKey" class="nocturne-rarity-surface"
+              v-bind="nocturneRarityAttrs(entry.rarity)">
+            <span class="rop-bonus__name rarity-prism-label" :data-item-rarity="itemRarityMeta(entry.rarity).code">{{ entry.itemDisplayName }} <strong>×{{ entry.inBag + entry.onGround }}</strong></span>
+            <ItemRarityLabel :rarity="entry.rarity" />
+            <span class="rop-bonus__placement">
+              {{ [entry.sourceEnemyDisplayName, entry.inBag ? `${entry.inBag} dans la besace` : '',
+                entry.onGround ? `${entry.onGround} au sol à la victoire` : ''].filter(Boolean).join(' · ') }}
+            </span>
+          </li>
+        </ul>
+      </section>
+
       <!-- Cartes -->
-      <div v-if="normalizedCards.length === 0" class="rop-empty">
+      <template v-if="continueChoice">
+        <p v-if="!bonusLoot.length" class="rop-empty">Aucun butin pour ce combat.</p>
+      </template>
+      <div v-else-if="normalizedCards.length === 0" class="rop-empty">
         Aucune récompense disponible.
       </div>
 
@@ -192,16 +213,21 @@ const confirmBtnClass = 'es-btn--mint'
           :key="card.id"
           type="button"
           :class="[
-            'rop-card',
-            selectedId === card.id && 'rop-card--sel',
+            'rop-card nocturne-rarity-surface',
+            selectedId === card.id && 'rop-card--sel nocturne-rarity-picked',
             isExpiredOrSelected && 'rop-card--frozen',
           ]"
+          v-bind="nocturneRarityAttrs(card.rarity)"
+          :aria-pressed="selectedId === card.id"
           :disabled="isExpiredOrSelected"
           @click="selectCard(card.id)"
         >
           <div class="rop-card__top">
-            <ChipBadge :tone="card.tone ? 'mint' : null">{{ rewardTypeLabel(card.rewardType) }}</ChipBadge>
-            <span v-if="selectedId === card.id" class="rop-card__pick">✓</span>
+            <ItemRarityLabel v-if="card.rarity" class="rop-card__rarity" :rarity="card.rarity" />
+            <ChipBadge v-else :tone="['MemoryFragment', 'StatBonus', 'TemporaryItem'].includes(card.rewardType ?? '') ? 'mint' : null">
+              {{ rewardTypeLabel(card.rewardType) }}
+            </ChipBadge>
+            <span v-if="selectedId === card.id" class="rop-card__pick nocturne-rarity-check" aria-hidden="true">✓</span>
           </div>
           <span v-if="card.sourceEnemyDisplayName" class="rop-card__source">{{ card.sourceEnemyDisplayName }}</span>
           <h3 class="rop-card__name">{{ card.label }}</h3>
@@ -214,7 +240,11 @@ const confirmBtnClass = 'es-btn--mint'
 
       <!-- Footer actions -->
       <div v-if="!isExpiredOrSelected" class="rop-footer">
-        <button
+        <button v-if="continueChoice" type="button" class="es-btn es-btn--lg es-btn--mint"
+          :disabled="isLoading || taken" @click="continueAfterVictory">
+          Continuer
+        </button>
+        <button v-else
           :class="['es-btn', 'es-btn--lg', confirmBtnClass]"
           :disabled="selectedId == null || isLoading"
           :style="{
@@ -313,7 +343,6 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 2px 9px;
 }
 
-.rop-currency__sep { margin: 0 4px; opacity: 0.5; }
 .rop-currency__value { color: var(--ink-2); }
 
 .rop-title {
@@ -332,6 +361,39 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 24px;
 }
 
+.rop-palace-shards {
+  align-self: center;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 13px;
+}
+.rop-bonus {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  padding: 11px 15px;
+}
+.rop-bonus__title { margin: 0; font-size: 15px; }
+.rop-bonus p { margin: 3px 0 8px; color: var(--ink-3); font-size: 11.5px; }
+.rop-bonus__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 7px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rop-bonus__list li {
+  border: 1px solid var(--line-soft);
+  padding: 4px 8px;
+  min-width: 0;
+}
+.rop-bonus__name, .rop-bonus__placement { display: block; overflow-wrap: anywhere; }
+.rop-bonus__name { font-size: 13px; }
+.rop-bonus__placement { font-size: 11.5px; color: var(--ink-3); }
+
 /* ── Cartes compactes — un popup, pas un écran ── */
 .rop-cards__grid {
   display: grid;
@@ -342,7 +404,11 @@ const confirmBtnClass = 'es-btn--mint'
 }
 
 .rop-card {
-  all: unset;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   box-sizing: border-box;
   position: relative;
   display: flex;
@@ -356,8 +422,9 @@ const confirmBtnClass = 'es-btn--mint'
 }
 
 .rop-card:hover:not(.rop-card--frozen) { border-color: var(--mint-dim); }
-.rop-card--sel { border-color: var(--mint-dim); background: var(--panel); }
-.rop-card--frozen { cursor: default; opacity: 0.6; }
+.rop-card--sel { background: var(--panel); }
+.rop-card--frozen { cursor: default; }
+.rop-card--frozen:not(.rop-card--sel) { opacity: 0.75; }
 
 .rop-card__top {
   display: flex;
@@ -366,8 +433,16 @@ const confirmBtnClass = 'es-btn--mint'
   gap: 8px;
 }
 
+.rop-card__rarity {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
+  color: var(--item-rarity-color);
+  padding: 2px 5px;
+  font-family: var(--font-caps);
+  font-size: 9.5px;
+}
+
 .rop-card__pick {
-  color: var(--mint-dim);
   font-size: 13px;
 }
 

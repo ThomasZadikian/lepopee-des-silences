@@ -50,7 +50,6 @@ public sealed class RunEntity
     public int? LastPromulgationFloorIndex { get; set; }
     public string? ForgottenSkillKey { get; set; }
     public string? SuspendedSevereLawModifierIdsJson { get; set; }
-    public int ReputationGainBonusPercent { get; set; }
     public bool HimLitProtectionEnabled { get; set; }
     public int HealingBonusPercent { get; set; }
     public bool CaliceInfiniEnabled { get; set; }

@@ -2,16 +2,10 @@ using System.Text.Json.Serialization;
 using Leds.Player.Application.Players;
 using Leds.Player.Application.Players.AddPermanentItems;
 using Leds.Player.Application.Players.AwardCurrency;
-using Leds.Player.Application.Players.AwardHimLitCurrency;
 using Leds.Player.Application.Players.SpendCurrency;
-using Leds.Player.Application.Players.SpendHimLitCurrency;
 using Leds.Player.Application.Players.ClaimNpcOffering;
 using Leds.Player.Application.Players.ClearPermanentItemContent;
-using Leds.Player.Application.Players.GetNpcReputationScores;
-using Leds.Player.Application.Players.GrantNpcReputationMilestone;
-using Leds.Player.Application.Players.UpsertNpcReputationScores;
 using Leds.Player.Application.Players.HasClaimedNpcOffering;
-using Leds.Player.Application.Players.RecruitCompanion;
 using Leds.Player.Application.Players.SetPermanentItemContent;
 using Leds.Player.Application.Players.UnlockSkill;
 using Leds.Player.Application.Players.AdvanceMainStory;
@@ -66,36 +60,6 @@ public sealed class InternalPlayersController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{playerId:guid}/him-lit-currency/award")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> AwardHimLitCurrency(
-        Guid playerId,
-        [FromBody] AwardHimLitCurrencyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new AwardHimLitCurrencyCommand(playerId, request.Amount);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>Spends "Éclats de Him'Lit" if affordable. 200 with Succeeded=false on
-    /// insolvency — not a 4xx, mirrors SpendCurrency.</summary>
-    [HttpPost("{playerId:guid}/him-lit-currency/spend")]
-    [ProducesResponseType(typeof(SpendHimLitCurrencyResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<SpendHimLitCurrencyResult>> SpendHimLitCurrency(
-        Guid playerId,
-        [FromBody] SpendHimLitCurrencyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new SpendHimLitCurrencyCommand(playerId, request.Amount);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{playerId:guid}/characters/{characterId:guid}/skills/{skillKey}/unlock")]
     [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -107,25 +71,6 @@ public sealed class InternalPlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UnlockSkillCommand(playerId, characterId, skillKey, request?.Source ?? "devtools");
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{playerId:guid}/companions/{companionKey}/recruit")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> RecruitCompanion(
-        Guid playerId,
-        string companionKey,
-        [FromBody] RecruitCompanionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new RecruitCompanionCommand(
-            playerId, companionKey, request.DisplayName,
-            request.MaxVitality, request.AttackPower, request.Defense, request.StartingGuard,
-            request.Speed, request.Initiative, request.Focus, request.Mana, request.Charge,
-            request.SkillKeys, request.MagicAttack, request.MagicDefense);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -161,22 +106,6 @@ public sealed class InternalPlayersController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{playerId:guid}/npcs/{npcKey}/reputation-milestones/{milestoneKey}")]
-    [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<PlayerProfileDto>> GrantReputationMilestone(
-        Guid playerId,
-        string npcKey,
-        string milestoneKey,
-        [FromBody] SourceRunRequest? request,
-        CancellationToken cancellationToken)
-    {
-        var command = new GrantNpcReputationMilestoneCommand(playerId, npcKey, milestoneKey, request?.SourceRunId);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{playerId:guid}/permanent-items")]
     [ProducesResponseType(typeof(PlayerProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -186,7 +115,7 @@ public sealed class InternalPlayersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new AddPermanentItemsCommand(
-            playerId, request.CharacterId, request.ItemDefinitionKeys, request.SourceRunId);
+            playerId, request.CharacterId, request.ItemDefinitionKeys, request.SourceRunId, request.Origin);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -221,30 +150,6 @@ public sealed class InternalPlayersController : ControllerBase
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
-    }
-
-    [HttpGet("{playerId:guid}/npc-reputation-scores")]
-    [ProducesResponseType(typeof(IReadOnlyCollection<NpcReputationScoreDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<IReadOnlyCollection<NpcReputationScoreDto>>> GetNpcReputationScores(
-        Guid playerId,
-        CancellationToken cancellationToken)
-    {
-        var result = await _sender.Send(new GetNpcReputationScoresQuery(playerId), cancellationToken);
-        return Ok(result);
-    }
-
-    [HttpPost("{playerId:guid}/npc-reputation-scores")]
-    [ProducesResponseType(typeof(IReadOnlyCollection<NpcReputationScoreDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<IReadOnlyCollection<NpcReputationScoreDto>>> UpsertNpcReputationScores(
-        Guid playerId,
-        [FromBody] UpsertNpcReputationScoresRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new UpsertNpcReputationScoresCommand(playerId, request.SourceRunId, request.Scores);
-        var result = await _sender.Send(command, cancellationToken);
-        return Ok(result);
     }
 
     [HttpPost("{playerId:guid}/main-story/progress")]
@@ -286,26 +191,7 @@ public sealed record AwardCurrencyRequest([property: JsonRequired] int Amount);
 
 public sealed record SpendCurrencyRequest([property: JsonRequired] int Amount);
 
-public sealed record AwardHimLitCurrencyRequest([property: JsonRequired] int Amount);
-
-public sealed record SpendHimLitCurrencyRequest([property: JsonRequired] int Amount);
-
 public sealed record UnlockSkillRequest(string? Source);
-
-public sealed record RecruitCompanionRequest(
-    string DisplayName,
-    [property: JsonRequired] int MaxVitality,
-    [property: JsonRequired] int AttackPower,
-    [property: JsonRequired] int Defense,
-    [property: JsonRequired] int StartingGuard,
-    [property: JsonRequired] int Speed,
-    [property: JsonRequired] int Initiative,
-    [property: JsonRequired] int Focus,
-    [property: JsonRequired] int Mana,
-    [property: JsonRequired] int Charge,
-    IReadOnlyCollection<string> SkillKeys,
-    int MagicAttack = 0,
-    int MagicDefense = 0);
 
 public sealed record SourceRunRequest(Guid? SourceRunId);
 
@@ -314,13 +200,10 @@ public sealed record HasClaimedNpcOfferingResponse(bool Claimed);
 public sealed record AddPermanentItemsRequest(
     [property: JsonRequired] Guid CharacterId,
     IReadOnlyCollection<string> ItemDefinitionKeys,
-    Guid? SourceRunId);
+    Guid? SourceRunId,
+    Leds.Player.Domain.Players.PlayerItemOrigin? Origin = null);
 
 public sealed record SetPermanentItemContentRequest(string LiquidDefinitionKey);
-
-public sealed record UpsertNpcReputationScoresRequest(
-    [property: JsonRequired] Guid SourceRunId,
-    IReadOnlyCollection<NpcReputationScoreDto> Scores);
 
 public sealed record AdvanceMainStoryRequest(
     string SequenceKey,

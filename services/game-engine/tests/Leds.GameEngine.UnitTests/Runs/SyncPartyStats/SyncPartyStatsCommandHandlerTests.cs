@@ -85,18 +85,23 @@ public sealed class SyncPartyStatsCommandHandlerTests
         return run;
     }
 
-    [Fact]
-    public async Task Handle_ShouldReplaceProtagonistAndCompanionStats_AndPersistTheRun()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_ShouldReplaceProtagonistAndCompanionStats_AndPersistTheRun(bool reverseProfileOrder)
     {
         var run = CreateRunWithProtagonistAndCompanion(out var protagonistId, out var companionId);
 
         var repo = new Mock<IRunRepository>();
         repo.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>())).ReturnsAsync(run);
 
+        var fresh = CreateFreshSnapshot(run.PlayerId, protagonistId, companionId);
+        if (reverseProfileOrder)
+            fresh = fresh with { Characters = fresh.Characters.Reverse().ToArray() };
         var playerGateway = new Mock<IPlayerRunSnapshotGateway>();
         playerGateway
             .Setup(g => g.GetRunSnapshotAsync(run.PlayerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateFreshSnapshot(run.PlayerId, protagonistId, companionId));
+            .ReturnsAsync(fresh);
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
         var skillMerger = new PlayerSkillMerger(catalogGateway.Object);

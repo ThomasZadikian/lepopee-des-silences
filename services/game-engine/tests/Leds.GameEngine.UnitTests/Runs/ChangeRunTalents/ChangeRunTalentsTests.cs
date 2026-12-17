@@ -1,0 +1,324 @@
+using Leds.GameEngine.Application.Runs.Dtos;
+using FluentAssertions;
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Combats;
+using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Combats.Tactical;
+using Leds.GameEngine.Application.Common.Exceptions;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common.Factories;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.Runs.ChangeRunTalents;
+
+public sealed class ChangeRunTalentsTests
+{
+    [Fact]
+    public void ThomasHasThreeClassicRoutesAndOneFinalWithoutHeroics()
+    {
+        var tree = HeroTalentTrees.For("character.thomas");
+        tree.Should().NotBeNull();
+        tree!.Innate.Name.Should().Be("Analyste");
+        tree.Branches.Should().HaveCount(3);
+        tree.Branches.Should().OnlyContain(branch => branch.Talents.Count == 5);
+        tree.Capstone!.Key.Should().Be(ThomasTalents.Final);
+        tree.Heroic.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PorteurTalentProjectionKeepsExistingKeysAndPublishesUpdatedGuardRules()
+    {
+        var (run, hero, _, _) = FreshParty();
+        var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
+        string[] selectedKeys = ["porteur.rupture.1", "porteur.rupture.2"];
+
+        var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selectedKeys, run.PlayerId), default);
+
+        var member = response.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        member.TalentKeys.Should().Equal(selectedKeys);
+        member.TalentTree.Should().NotBeNull();
+        var tree = member.TalentTree!;
+        tree.Innate.Key.Should().Be(TacticalCombat.CounterGuardSkillKey);
+        tree.Innate.Description.Should().Contain("physique ou magique").And.Contain("Élan de garde");
+        tree.Branches.Select(branch => branch.Name).Should().Equal("Effroi", "Rupture", "Déni");
+        var rupture = tree.Branches.Single(branch => branch.Name == "Rupture").Talents;
+        rupture[0].Key.Should().Be(selectedKeys[0]);
+        rupture[0].Name.Should().Be("Garde ferme");
+        rupture[0].Description.Should().Contain("5 % de dégâts en moins");
+        rupture[1].Key.Should().Be(selectedKeys[1]);
+        rupture[1].Name.Should().Be("Seconde ouverture");
+        rupture[1].Description.Should().Contain("sans détourner");
+        rupture[3].Description.Should().Contain("même sans riposte");
+        tree.Capstone!.Key.Should().Be("porteur.final");
+        tree.Capstone.Description.Should().Contain("seulement les coups physiques interceptés");
+    }
+
+    [Fact]
+    public void MixedRingsUnlockTheFinalWithoutChangingWhichEffectEachKeyGrants()
+    {
+        var tree = HeroTalentTrees.For("character.player.self")!;
+        string[] mixed = ["porteur.rupture.1", "porteur.effroi.3", "porteur.rupture.3",
+            "porteur.deni.4", "porteur.deni.5", "porteur.final"];
+        tree.ValidateSelection(mixed[..5]).Should().Equal(mixed);
+        tree.ValidateSelection(mixed).Should().Equal(mixed);
+        mixed[3] = "porteur.rupture.4";
+        tree.ValidateSelection(mixed).Should().Equal(mixed);
+        mixed[1] = "porteur.rupture.2";
+        tree.ValidateSelection(mixed.Reverse().ToArray()).Should().Equal(mixed);
+        HeroTalentTrees.CounterGuardFor(mixed).Should().Be(CounterGuardTalents.Designation
+            | CounterGuardTalents.DelayedRiposte | CounterGuardTalents.DoubleRiposte
+            | CounterGuardTalents.CollectiveRearProtection | CounterGuardTalents.LastBastion | CounterGuardTalents.Frenzy);
+    }
+
+    [Theory]
+    [InlineData("character.player.self")]
+    [InlineData("character.mina")]
+    [InlineData("character.mane")]
+    [InlineData("character.thomas")]
+    public void FifthClassicRankAutomaticallyGrantsTheFinalExactlyOnce(string hero)
+    {
+        var tree = HeroTalentTrees.For(hero)!;
+        var classic = tree.Rings.Select(ring => ring[0].Talent.Key).ToArray();
+        var expected = classic.Append(tree.Capstone!.Key);
+        tree.ValidateSelection(classic[..4]).Should().Equal(classic[..4]);
+        tree.ValidateSelection(classic).Should().Equal(expected);
+        tree.ValidateSelection(expected.ToArray()).Should().Equal(expected);
+        if (tree.Heroic is { } heroic)
+            tree.ValidateSelection([..classic, heroic.Key]).Should().Equal(expected.Append(heroic.Key));
+    }
+
+    [Fact]
+    public void MixedRingsRejectDuplicatesGapsDependenciesAndInventedSlots()
+    {
+        var mina = HeroTalentTrees.For("character.mina")!;
+        mina.ValidateSelection(["mina.the-world.2", "mina.killer-queen.1"]).Should()
+            .Equal("mina.killer-queen.1", "mina.the-world.2");
+        string[][] invalid = [
+            ["mina.the-world.1", "mina.killer-queen.1"],
+            ["mina.killer-queen.1", "mina.the-world.3"],
+            ["mina.the-world.1", "mina.killer-queen.2"],
+            ["mina.killer-queen.1", "mina.future.2"],
+            ["mina.killer-queen.1", "mina.final"]
+        ];
+        foreach (var selection in invalid)
+            FluentActions.Invoking(() => mina.ValidateSelection(selection)).Should().Throw<ConflictException>();
+    }
+
+    [Fact]
+    public void EveryValidPartialPorteurSelectionCanReachTheFifthRing()
+    {
+        var tree = HeroTalentTrees.For("character.player.self")!;
+        IReadOnlyList<string[]> prefixes = [Array.Empty<string>()];
+        foreach (var ring in tree.Rings)
+        {
+            var next = new List<string[]>();
+            foreach (var prefix in prefixes)
+            {
+                var extensions = ring.Where(slot => slot.Requires.All(prefix.Contains)).ToArray();
+                extensions.Should().NotBeEmpty($"no valid Porteur sequence should end at {string.Join(", ", prefix)}");
+                foreach (var slot in extensions)
+                {
+                    string[] extension = [.. prefix, slot.Talent.Key];
+                    var expected = extension.Length == tree.Rings.Count ? extension.Append(tree.Capstone!.Key) : extension;
+                    tree.ValidateSelection(extension).Should().Equal(expected);
+                    next.Add(extension);
+                }
+            }
+
+            prefixes = next;
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 7, 60, 160)]
+    [InlineData(1, 8, 70, 170)]
+    [InlineData(10, 17, 160, 260)]
+    public async Task HeroicSelectionAppliesTheSameBonusOutsideAndInsideCombat(
+        int heroicPoints, int level, int bonus, int maxVitality)
+    {
+        var (run, hero, mina, _) = FreshParty();
+        var stats = hero.StatBlock;
+        run.ReplacePlayerStats(stats.MaxVitality, stats.Mana, stats.Charge, stats.AttackPower, stats.Defense,
+            stats.Speed, stats.Focus, stats.MagicAttack, stats.MagicDefense, 0);
+        var tree = HeroTalentTrees.For(hero.DefinitionKey)!;
+        var selected = new[] { "porteur.rupture.1", "porteur.effroi.3", "porteur.effroi.4",
+            "porteur.effroi.2", "porteur.deni.5" }
+            .Concat(Enumerable.Range(1, heroicPoints).Select(rank => $"porteur.heroic.{rank}"))
+            .ToArray();
+        var handler = new ChangeRunTalentsCommandHandler(Repo(run).Object);
+        var response = await handler.Handle(new(run.Id.Value, hero.CharacterId, selected, run.PlayerId), default);
+
+        var projected = response.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        projected.CombatLevel.Should().Be(level);
+        projected.MaxVitality.Should().Be(maxVitality);
+        projected.MaxMana.Should().Be(CombatTalentProgression.Scale(50, bonus));
+        response.Run.PlayerState!.MaxVitality.Should().Be(projected.MaxVitality);
+        response.Run.PlayerState.MaxMana.Should().Be(projected.MaxMana);
+        response.Run.PlayerState.CurrentVitality.Should().Be(projected.CurrentVitality);
+        response.Run.PlayerState.Mana.Should().Be(projected.Mana);
+        var projectedVitality = projected.CombatStats!.Single(stat => stat.Stat == "MaxVitality");
+        projectedVitality.Talents.Should().Be(bonus);
+        projectedVitality.Total.Should().Be(maxVitality);
+
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var runWithoutTalents = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var removed = await new ChangeRunTalentsCommandHandler(Repo(runWithoutTalents).Object)
+            .Handle(new(runWithoutTalents.Id.Value, hero.CharacterId, [], runWithoutTalents.PlayerId), default);
+        var unscaled = removed.Run.Party!.Members.Single(m => m.Id == hero.CharacterId);
+        unscaled.MaxVitality.Should().Be(100);
+        unscaled.CurrentVitality.Should().Be(restored.PlayerState.CurrentVitality);
+        unscaled.Mana.Should().Be(restored.PlayerState.Mana);
+
+        var node = restored.CurrentRoom.AvailableNodes.First();
+        restored.SelectNode(node.Id.Value);
+        var enemy = Combatant.CreateEnemy("e", "Ennemi", "guard", 100);
+        var heroActor = Actor(hero);
+        heroActor.ApplyVitalityDamage(heroActor.CurrentVitality - restored.PlayerState.CurrentVitality);
+        var battle = new TacticalCombatFactory().CreateFromRoster(CombatId.New(), new CombatRoster(
+            [heroActor, Actor(mina)], [enemy],
+            false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
+            restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
+        restored.StartTacticalCombat(battle);
+        var opening = TacticalCombatRuntimeDto.FromDomain(battle).Allies.Single(ally => ally.Combatant.DisplayName == hero.DisplayName);
+        opening.Level.Should().Be(level);
+        opening.TalentStatBonusPercent.Should().Be(bonus);
+        opening.Combatant.MaxVitality.Should().Be(maxVitality);
+        opening.Combatant.CurrentVitality.Should().Be(projected.CurrentVitality);
+
+        var reopened = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(restored));
+        var resumed = reopened.ActiveTacticalCombat!.CounterGuardPorteur!;
+        resumed.MaxVitality.Should().Be(maxVitality); // The original scale is not applied twice on reload.
+        reopened.SyncProtagonistCombatResources(resumed);
+        reopened.PlayerState.CurrentVitality.Should().Be(restored.PlayerState.CurrentVitality); // Stored resource stays unscaled.
+        RunDto.FromDomain(reopened).Party!.Members.Single(m => m.Id == hero.CharacterId)
+            .CurrentVitality.Should().Be(projected.CurrentVitality);
+    }
+
+    [Fact]
+    public async Task SelectionChangesOnlyTheRunAndSurvivesPersistence()
+    {
+        var (run, hero, mina, mane) = FreshParty();
+        var repo = Repo(run);
+        var handler = new ChangeRunTalentsCommandHandler(repo.Object);
+        var keys = HeroTalentTrees.For(mina.DefinitionKey)!.Branches[0].Talents.Take(4).Select(n => n.Key).ToArray();
+        var response = await handler.Handle(new(run.Id.Value, mina.CharacterId, keys.Reverse().ToArray(), run.PlayerId), default);
+        response.Run.Party!.Members.Single(m => m.Id == mina.CharacterId).TalentKeys.Should().Equal(keys);
+        hero.TalentKeys.Should().BeEmpty();
+        mane.TalentKeys.Should().BeEmpty();
+
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var restoredMina = restored.PlayerSnapshot!.Characters.Single(m => m.CharacterId == mina.CharacterId);
+        restoredMina.TalentKeys.Should().Equal(keys);
+        restoredMina.CurrentVitality.Should().Be(mina.CurrentVitality);
+        handler = new(Repo(restored).Object);
+        await handler.Handle(new(restored.Id.Value, mina.CharacterId, [], restored.PlayerId), default);
+        restoredMina.TalentKeys.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("mina.killer-queen.2")]
+    [InlineData("mina.final")]
+    [InlineData("mina.killer-queen.1", "mina.the-world.1")]
+    [InlineData("mina.killer-queen.1", "mina.killer-queen.1")]
+    [InlineData("mane.branch-1.1")]
+    public async Task InvalidSelectionsAreRejectedWithoutWriting(params string[] invalid)
+    {
+        var (run, _, mina, _) = FreshParty();
+        var repo = Repo(run);
+        var handler = new ChangeRunTalentsCommandHandler(repo.Object);
+        await FluentActions.Awaiting(() => handler.Handle(new(run.Id.Value, mina.CharacterId, invalid, run.PlayerId), default))
+            .Should().ThrowAsync<ConflictException>();
+        repo.Verify(repository => repository.UpdateAsync(It.IsAny<Run>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task NormalBattleInstallsOnlyTheSelectedBranchAndLocksTheCarnet()
+    {
+        var (run, hero, mina, mane) = FreshParty();
+        var thomas = run.PlayerSnapshot!.Characters.Single(member => member.DefinitionKey == "character.thomas");
+        var repo = Repo(run);
+        var handler = new ChangeRunTalentsCommandHandler(repo.Object);
+        var set = HeroTalentTrees.For(mane.DefinitionKey)!.Branches[0].Talents.Select(n => n.Key).Append("mane.final").ToArray();
+        await handler.Handle(new(run.Id.Value, mane.CharacterId, set, run.PlayerId), default);
+        var restored = RunPersistenceMapper.ToDomain(RunPersistenceMapper.ToEntity(run));
+        var node = restored.CurrentRoom.AvailableNodes.First();
+        restored.SelectNode(node.Id.Value);
+        var battle = new TacticalCombatFactory().CreateFromRoster(CombatId.New(), new CombatRoster(
+            [Actor(hero), Actor(mina), Actor(mane), Actor(thomas)], [Combatant.CreateEnemy("e", "Ennemi", "guard", 100,
+                skills: [CombatantSkill.Create("skill.enemy.authored", "Technique ennemie", "Damage", "SingleEnemy", "Damage", 0, 0, 4, emotionalRegister: "Neutral")])],
+            false, false, false, 0, false, 0, false, false, false, false, false, false, false, null),
+            restored.CurrentRoom, node.Id, restored, DateTime.UtcNow);
+        restored.StartTacticalCombat(battle);
+        var dto = TacticalCombatRuntimeDto.FromDomain(battle);
+        var combatMane = dto.Allies.Single(member => member.Combatant.DisplayName == "Mané");
+        combatMane.Level.Should().Be(7);
+        combatMane.TalentStatBonusPercent.Should().Be(60);
+        combatMane.Combatant.Skills.Select(skill => skill.DisplayName).Should().BeEquivalentTo("Compassion", "Vengeance", "Jugement");
+        combatMane.BasicAttack!.Category.Should().Be("Magic");
+        var combatMina = dto.Allies.Single(member => member.Combatant.DisplayName == "Mina");
+        combatMina.BasicAttack!.Category.Should().Be("Magic");
+        combatMina.Combatant.Skills.Should().ContainSingle(skill => skill.Key == MinaCombatKit.StandProud)
+            .Which.Category.Should().Be("Magic");
+        dto.Allies.Single(member => member.Combatant.DisplayName == "Thomas").Combatant.Skills
+            .Should().ContainSingle(skill => skill.Key == ThomasTalents.Analyst);
+        var combatPorteur = dto.Allies.Single(member => member.Combatant.DisplayName == "Le Porteur");
+        combatPorteur.Level.Should().Be(1);
+        // Contre-garde is a dedicated action, not part of the list of combat skills.
+        dto.CounterGuard.Should().NotBeNull();
+        dto.CounterGuard!.PorteurId.Should().Be(combatPorteur.Combatant.Id);
+        for (var turn = 0; turn < dto.Allies.Count + dto.Enemies.Count && battle.ActiveCombatantId != combatPorteur.Combatant.Id; turn++)
+            battle.AdvanceToNextCombatant();
+        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Available.Should().BeTrue();
+        battle.ArmCounterGuard(combatPorteur.Combatant.Id);
+        TacticalCombatRuntimeDto.FromDomain(battle).CounterGuard!.Active.Should().BeTrue();
+        dto.Allies.SelectMany(member => member.Combatant.Skills)
+            .Should().NotContain(skill => skill.Key == "skill.retired.test");
+        dto.Allies.Concat(dto.Enemies).Should().OnlyContain(member =>
+            member.BasicGuard != null && member.BasicGuard.Key == TacticalBasicGuard.Key
+            && member.BasicGuard.EffectiveManaCost == 0);
+        dto.Allies.SelectMany(member => member.Combatant.Skills)
+            .Should().NotContain(skill => skill.Key == TacticalBasicGuard.LegacyKey);
+        dto.Enemies.SelectMany(member => member.Combatant.Skills)
+            .Should().Contain(skill => skill.Key == "skill.enemy.authored");
+        handler = new(Repo(restored).Object);
+        await FluentActions.Awaiting(() => handler.Handle(new(restored.Id.Value, mane.CharacterId, [], restored.PlayerId), default))
+            .Should().ThrowAsync<ConflictException>();
+        await FluentActions.Awaiting(() => handler.Handle(new(restored.Id.Value, mane.CharacterId, [], Guid.NewGuid()), default))
+            .Should().ThrowAsync<NotFoundException>();
+    }
+
+    private static Combatant Actor(RunCharacterSnapshot member) =>
+        Combatant.CreateAlly(member.DefinitionKey, member.DisplayName, "guard", member.StatBlock.MaxVitality,
+            characterInstanceId: member.CharacterId, sourceDefinitionKey: member.DefinitionKey,
+            skills: member.DefinitionKey != "character.player.self" ? [] :
+            [
+                CombatantSkill.Create("skill.retired.test", "Ancien sort injecté", "Damage", "SingleEnemy", "Damage", 0, 0, 5, emotionalRegister: "Neutral"),
+                CombatantSkill.Create("skill.basic.guard", "Garde", "Guard", "Self", "Guard", 0, 0, 5, emotionalRegister: "Neutral")
+            ]);
+
+    private static Mock<IRunRepository> Repo(Run run)
+    {
+        var mock = new Mock<IRunRepository>();
+        mock.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>())).ReturnsAsync(run);
+        return mock;
+    }
+
+    private static (Run, RunCharacterSnapshot, RunCharacterSnapshot, RunCharacterSnapshot) FreshParty()
+    {
+        var run = TestGameEngineFactory.CreateRun();
+        var hero = Member("character.player.self", "Le Porteur");
+        var mina = Member("character.mina", "Mina");
+        var mane = Member("character.mane", "Mané");
+        var thomas = Member("character.thomas", "Thomas");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur", [hero, mina, mane, thomas], DateTimeOffset.UtcNow));
+        return (run, hero, mina, mane);
+    }
+
+    private static RunCharacterSnapshot Member(string key, string name) =>
+        RunCharacterSnapshot.Create(Guid.NewGuid(), key, name,
+            RunCharacterStatSnapshot.Create(100, 12, 7, 0, 10, 10, 0, 50, 0), [], emotionalRegisterCode: "Neutral");
+}

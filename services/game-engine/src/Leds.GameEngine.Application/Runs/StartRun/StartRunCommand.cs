@@ -1,6 +1,5 @@
-﻿using MediatR;
+using MediatR;
 using Leds.GameEngine.Domain.Runs;
-using Leds.GameEngine.Application.DevTools;
 
 namespace Leds.GameEngine.Application.Runs.StartRun;
 
@@ -11,5 +10,4 @@ public sealed record StartRunCommand(
     Guid PlayerId,
     int? DifficultyLevel = null,
     Guid? CharacterId = null,
-    RunMode Mode = RunMode.Normal,
-    MapPlaytestDraft? MapDraft = null) : IRequest<StartRunResponse>;
+    RunMode Mode = RunMode.Normal) : IRequest<StartRunResponse>;

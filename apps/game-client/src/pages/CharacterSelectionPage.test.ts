@@ -36,12 +36,13 @@ describe('CharacterSelectionPage', () => {
     api.getAccount.mockResolvedValue({ role: 'Player', characters: [] });
   });
 
-  it('shows the current archetype and future locked slots', async () => {
+  it('shows the fixed class without presenting a class picker', async () => {
     const wrapper = await mountReadyPage();
 
+    expect(wrapper.get('.account-shell').classes()).toContain('nocturne-ui');
     expect(wrapper.text()).toContain('Porteur');
-    expect(wrapper.findAll('.archetype-card--locked')).toHaveLength(2);
-    expect(wrapper.text()).toContain('archétype immuable');
+    expect(wrapper.find('[role=radiogroup]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Classe fixe');
   });
 
   it('requires a character name before entering the Palace', async () => {
@@ -62,7 +63,7 @@ describe('CharacterSelectionPage', () => {
 
     expect(api.createCharacter).toHaveBeenCalledWith(
       'access-token',
-      { displayName: 'Aster', archetypeKey: 'archetype.porteur' },
+      { displayName: 'Aster' },
     );
     expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
@@ -90,7 +91,7 @@ describe('CharacterSelectionPage', () => {
     expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
-  it.each(['Developer', 'Administrator'])('sends a %s account to the developer island', async (role) => {
+  it.each(['Developer', 'Administrator'])('sends a %s account to the normal threshold', async (role) => {
     api.getAccount.mockResolvedValueOnce({
       role,
       characters: [
@@ -101,7 +102,7 @@ describe('CharacterSelectionPage', () => {
 
     await wrapper.get('[data-character-id="character-dev"]').trigger('click');
 
-    expect(router.push).toHaveBeenCalledWith({ name: 'developer-island' });
+    expect(router.push).toHaveBeenCalledWith({ name: 'threshold' });
   });
 
   it('allows another character to be created without selecting an existing companion', async () => {

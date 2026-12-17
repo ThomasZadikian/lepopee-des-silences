@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Leds.GameEngine.Application.Players;
 
 public sealed record PlayerProfileView(
@@ -55,7 +57,8 @@ public sealed record PlayerPermanentItemView(
     Guid? SourceRunId,
     DateTimeOffset AcquiredAtUtc,
     string? ContainedLiquidDefinitionKey = null,
-    Guid ItemInstanceId = default);
+    Guid ItemInstanceId = default,
+    Leds.GameEngine.Application.Runs.Dtos.RunItemOriginDto? Origin = null);
 
 public sealed record PlayerCharacterStatsView(
     int MaxVitality,
@@ -63,7 +66,7 @@ public sealed record PlayerCharacterStatsView(
     int Defense,
     int StartingGuard,
     int Speed,
-    int Initiative,
+    [property: JsonIgnore] int Initiative,
     int Focus,
     int Mana,
     int Charge,
@@ -72,8 +75,7 @@ public sealed record PlayerCharacterStatsView(
     int Movement = 4);
 
 public sealed record PlayerProgressionView(
-    int PalaceShardCount = 0,
-    int HimLitShardCount = 0);
+    int PalaceShardCount = 0);
 
 public sealed record EquipmentResourceContextView(int? CurrentVitality = null, int? CurrentMana = null);
 
@@ -81,7 +83,7 @@ public sealed record EquipmentItemPlanView(Guid ItemInstanceId, string Definitio
 
 public sealed record EquipmentStatsView(
     int MaxVitality, int AttackPower, int MagicAttack, int Defense, int MagicDefense,
-    int StartingGuard, int Speed, int Initiative, int Focus, int Mana, int Charge, int Movement);
+    int StartingGuard, int Speed, [property: JsonIgnore] int Initiative, int Focus, int Mana, int Charge, int Movement);
 
 public sealed record EquipmentStatDeltaView(string Stat, int Current, int Projected, int Delta);
 

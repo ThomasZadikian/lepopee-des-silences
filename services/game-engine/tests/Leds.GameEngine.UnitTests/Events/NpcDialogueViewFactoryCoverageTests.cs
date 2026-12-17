@@ -37,23 +37,17 @@ public sealed class NpcDialogueViewFactoryCoverageTests
         result.NodeKey.Should().Be("missing");
     }
 
-    [Theory]
-    [InlineData(WoundState.Latent, "base")]
-    [InlineData(WoundState.Tendu, "tense")]
-    [InlineData(WoundState.Rompu, "ruptured")]
-    public void Build_ShouldSelectLinesFromAggregateWoundState(WoundState state, string expected)
+    [Fact]
+    public void Build_ShouldUseBaseLines_WhenLegacyVariantsExist()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
-        var relationship = NpcRelationship.Rehydrate(
-            "npc.test", 0,
-            new Dictionary<string, WoundState> { ["wound"] = state },
-            [], 1, "entry");
+        var relationship = NpcRelationship.Begin("npc.test", "entry");
         var node = CreateNode([], ["base"], ["tense"], ["ruptured"]);
         var npc = CreateNpc(CreateGraph(node));
 
         var result = NpcDialogueViewFactory.Build(npc, relationship, run);
 
-        result!.Lines.Should().ContainSingle(expected);
+        result!.Lines.Should().ContainSingle("base");
         result.EncounterActive.Should().BeTrue();
     }
 
@@ -82,13 +76,10 @@ public sealed class NpcDialogueViewFactoryCoverageTests
     }
 
     [Fact]
-    public void Build_ShouldFilterWoundAndRelationshipScoreRequirements()
+    public void Build_ShouldIgnoreRetiredWoundAndRelationshipScoreRequirements()
     {
         var run = TestGameEngineFactory.CreateRunWithPlayerSnapshot();
-        var relationship = NpcRelationship.Rehydrate(
-            "npc.test", 12,
-            new Dictionary<string, WoundState> { ["scar"] = WoundState.Tendu },
-            [], 1, "entry");
+        var relationship = NpcRelationship.Begin("npc.test", "entry");
 
         var choices = new[]
         {
@@ -104,7 +95,7 @@ public sealed class NpcDialogueViewFactoryCoverageTests
 
         var result = NpcDialogueViewFactory.Build(npc, relationship, run);
 
-        result!.Choices.Select(x => x.ChoiceId).Should().BeEquivalentTo(["wound-ok", "score-ok"]);
+        result!.Choices.Select(x => x.ChoiceId).Should().BeEquivalentTo(choices.Select(c => c.Key));
     }
 
     [Fact]
@@ -142,7 +133,6 @@ public sealed class NpcDialogueViewFactoryCoverageTests
             "description",
             [],
             ["Threshold"],
-            [PalaceRoomState.Neutral],
             [],
             DialogueGraph: graph);
 

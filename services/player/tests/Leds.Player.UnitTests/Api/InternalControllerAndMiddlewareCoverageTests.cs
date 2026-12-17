@@ -7,7 +7,6 @@ using Leds.Player.Application.Common.Exceptions;
 using Leds.Player.Application.Internal.ConsumeRunOutcome;
 using Leds.Player.Application.Players;
 using Leds.Player.Application.Players.ClaimNpcOffering;
-using Leds.Player.Application.Players.GrantNpcReputationMilestone;
 using Leds.Player.Application.Players.Equipment;
 using Leds.Player.Application.Players.UnlockSkill;
 using Leds.Player.Domain.Common;
@@ -90,7 +89,6 @@ public sealed class InternalControllerAndMiddlewareCoverageTests
         var profile = PlayerProfileDto.FromDomain(PlayerProfile.Create("Player", DateTimeOffset.UtcNow));
         sender.Setup(x => x.Send(It.IsAny<UnlockSkillCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(profile);
         sender.Setup(x => x.Send(It.IsAny<ClaimNpcOfferingCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(profile);
-        sender.Setup(x => x.Send(It.IsAny<GrantNpcReputationMilestoneCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(profile);
         var controller = new InternalPlayersController(sender.Object);
 
         (await controller.UnlockSkill(PlayerId, CharacterId, "skill.a", null, CancellationToken.None))
@@ -100,10 +98,6 @@ public sealed class InternalControllerAndMiddlewareCoverageTests
         (await controller.ClaimNpcOffering(PlayerId, "npc", "offer", null, CancellationToken.None))
             .Result.Should().BeOfType<OkObjectResult>();
         (await controller.ClaimNpcOffering(PlayerId, "npc", "offer", new SourceRunRequest(Guid.NewGuid()), CancellationToken.None))
-            .Result.Should().BeOfType<OkObjectResult>();
-        (await controller.GrantReputationMilestone(PlayerId, "npc", "milestone", null, CancellationToken.None))
-            .Result.Should().BeOfType<OkObjectResult>();
-        (await controller.GrantReputationMilestone(PlayerId, "npc", "milestone", new SourceRunRequest(Guid.NewGuid()), CancellationToken.None))
             .Result.Should().BeOfType<OkObjectResult>();
 
         sender.Verify(x => x.Send(

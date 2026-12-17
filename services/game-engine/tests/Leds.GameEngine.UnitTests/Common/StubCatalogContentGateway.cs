@@ -10,7 +10,7 @@ namespace Leds.GameEngine.UnitTests.Common;
 
 public sealed class StubCatalogContentGateway : ICatalogContentGateway
 {
-    public IReadOnlyCollection<CatalogEnemyDefinition> ActiveEnemyDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogEnemyDefinition> ActiveEnemyDefinitions { get; set; } = EnemyDefinitions.Values.ToArray();
 
     public Task<IReadOnlyCollection<CatalogEnemyDefinition>> ListActiveEnemyDefinitionsAsync(
         CancellationToken cancellationToken = default) =>
@@ -52,8 +52,8 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     public CatalogItemRarityCatalog ItemRarityCatalog { get; set; } =
         new("item-rarities-test-1.0.0",
         [
-            new("common", "Commune", "○", "gray", 150, 0),
-            new("legendary", "Légendaire", "✶", "gold", 750, 50)
+            new("common", "Commune", "○", "gray", 150),
+            new("legendary", "Légendaire", "✶", "gold", 750)
         ]);
 
     public Task<CatalogItemRarityCatalog> GetItemRarityCatalogAsync(
@@ -495,11 +495,13 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
             "Palace law definition was not found."));
     }
 
+    public IReadOnlyCollection<PalaceLawDefinitionSnapshot>? ActivePalaceLawDefinitions { get; set; }
+
     public Task<IReadOnlyCollection<PalaceLawDefinitionSnapshot>> ListActivePalaceLawDefinitionsAsync(
         CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyCollection<PalaceLawDefinitionSnapshot>>(
-            PalaceLawDefinitions.Values
+            (ActivePalaceLawDefinitions ?? PalaceLawDefinitions.Values.ToArray())
                 .Where(definition => string.Equals(definition.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(definition => definition.Priority)
                 .ThenBy(definition => definition.Key, StringComparer.OrdinalIgnoreCase)
@@ -1010,15 +1012,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "Un vagabond sans attache qui traverse les couloirs du Palais.",
                 Tags: ["generic", "neutral"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
-                CompatibleRoomClimates: []),
-            ["npc-silent-witness"] = new CatalogNpcDefinition(
-                Key: "npc-silent-witness",
-                DisplayName: "Témoin Silencieux",
-                Description: "Une silhouette figée dans le silence, observatrice immuable.",
-                Tags: ["silence", "witness"],
-                CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [PalaceRoomState.Silent],
                 CompatibleRoomClimates: []),
             ["npc-desert-exile"] = new CatalogNpcDefinition(
                 Key: "npc-desert-exile",
@@ -1026,23 +1019,13 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "Un habitant des sables brûlants, marqué par la chaleur éternelle.",
                 Tags: ["desert", "exile"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: ["Heatwave"]),
-            ["npc-rage-beggar"] = new CatalogNpcDefinition(
-                Key: "npc-rage-beggar",
-                DisplayName: "Mendiant de Rage",
-                Description: "Un être consumé par une colère ancienne, prêt à exploser.",
-                Tags: ["rage", "aggressive"],
-                CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [PalaceRoomState.Enraged],
-                CompatibleRoomClimates: []),
             ["npc-rain-memory-keeper"] = new CatalogNpcDefinition(
                 Key: "npc-rain-memory-keeper",
                 DisplayName: "Gardien des Mémoires de Pluie",
                 Description: "Un archiviste dont les souvenirs s'écoulent comme la pluie.",
                 Tags: ["rain", "memory"],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: ["Rain"]),
             ["npc.test.offering-giver"] = new CatalogNpcDefinition(
                 Key: "npc.test.offering-giver",
@@ -1050,7 +1033,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                 Description: "PNJ de test portant des offres mécaniques.",
                 Tags: [],
                 CompatibleRoomTypes: [],
-                CompatiblePalaceRoomStates: [],
                 CompatibleRoomClimates: [],
                 BoundRoomKeys: ["room.room08"],
                 Offerings:
@@ -1060,7 +1042,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                     new CatalogNpcOffering("offer.currency", "Currency", null, 100, IsMajor: false, UnlockConditions: []),
                     new CatalogNpcOffering("offer.item", "Item", "item.consumable.minor-heal", 1, IsMajor: false, UnlockConditions: []),
                     new CatalogNpcOffering("offer.item.nonstandard", "Item", "item.equipment.sac-nonstandard", 1, IsMajor: false, UnlockConditions: []),
-                    new CatalogNpcOffering("offer.skill.gated", "Skill", "skill.basic.strike", 0, IsMajor: true,
+                    new CatalogNpcOffering("offer.currency.gated", "Currency", null, 25, IsMajor: true,
                         UnlockConditions: [new CatalogDialogueRequirement("RelationshipScoreAtLeast", null, null, null, 5)]),
                     new CatalogNpcOffering("offer.item.container-gated", "Item", "item.consumable.minor-heal", 1, IsMajor: false,
                         UnlockConditions: [new CatalogDialogueRequirement("PlayerHasContainerItem", null, null, null, null)]),
@@ -1118,9 +1100,9 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
                                         "PersistReputationMilestone", null, null, null, null, 0, "trust-earned", null, null, null, null, null)],
                                     null),
                                 new CatalogNpcDialogueChoice(
-                                    "take-gated-skill", "Prendre la compétence réservée à la confiance",
+                                    "take-gated-currency", "Prendre la compétence réservée à la confiance",
                                     [], [new CatalogDialogueConsequence(
-                                        "GrantOffering", null, null, null, null, 0, null, null, "offer.skill.gated", null, null, null)],
+                                        "GrantOffering", null, null, null, null, 0, null, null, "offer.currency.gated", null, null, null)],
                                     null),
                                 new CatalogNpcDialogueChoice(
                                     "take-nonstandard-item", "Prendre l'objet au type non standard",
@@ -1409,7 +1391,7 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
         }
 
         var trimmed = roomType.Trim();
-        var results = EnemyDefinitions.Values
+        var results = ActiveEnemyDefinitions
             .Where(d =>
                 d.CompatibleRoomTypes.Contains(trimmed, StringComparer.OrdinalIgnoreCase) &&
                 d.MinRiskLevel <= riskLevel &&
@@ -1436,10 +1418,25 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     /// Overridable per-test — defaults to empty so every existing test keeps exercising the
     /// legacy "no World configured" fallback path unchanged.
     /// </summary>
-    public IReadOnlyCollection<CatalogRoomDefinition> RoomDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogRoomDefinition> RoomDefinitions { get; set; } =
+    [
+        TestEntry("room.integration-seuil", "palais", "Threshold"),
+        TestEntry("room.developer-island.hub", "developer-island", "Peace"),
+    ];
+
+    private static CatalogRoomDefinition TestEntry(string key, string world, string theme) =>
+        new(Key: key, DisplayName: key, Description: key, NarrativeText: null,
+            RoomFamily: world, RoomRarity: "Common", Theme: theme, MinDepth: 0,
+            MaxDepth: 999, BaseWeight: 1, EnemyPoolKey: null, RewardPoolKey: null, LawPoolKey: null,
+            CursePoolKey: null, BossDefinitionKey: null, IsUnique: false, WorldKey: world,
+            IsWorldEntryRoom: true, TriggersStrictChain: false, ReachableRoomKeys: [key]);
 
     /// <summary>Overridable per-test — see <see cref="RoomDefinitions"/>.</summary>
-    public IReadOnlyCollection<CatalogWorldDefinition> WorldDefinitions { get; set; } = [];
+    public IReadOnlyCollection<CatalogWorldDefinition> WorldDefinitions { get; set; } =
+    [
+        new("palais", "Palais", "room.integration-seuil"),
+        new("developer-island", "Île des développeurs", "room.developer-island.hub"),
+    ];
 
     public Task<IReadOnlyCollection<CatalogRoomDefinition>> ListRoomDefinitionsAsync(
     CancellationToken cancellationToken = default)
@@ -1452,10 +1449,6 @@ public sealed class StubCatalogContentGateway : ICatalogContentGateway
     public Task<IReadOnlyCollection<CatalogRoomThemeAffinity>> ListRoomThemeAffinitiesAsync(
     CancellationToken cancellationToken = default)
     => Task.FromResult<IReadOnlyCollection<CatalogRoomThemeAffinity>>([]);
-
-    public Task<IReadOnlyCollection<CatalogNpcReputationAffinity>> ListNpcReputationAffinitiesAsync(
-    CancellationToken cancellationToken = default)
-    => Task.FromResult<IReadOnlyCollection<CatalogNpcReputationAffinity>>([]);
 
     public Task<IReadOnlyCollection<CatalogRoomTypeDefinition>> ListRoomTypeDefinitionsAsync(
     CancellationToken cancellationToken = default)

@@ -117,10 +117,10 @@ public sealed class EquipmentChangePlannerTests
         var setup = Setup([]);
         setup.Equipment.Add(new EquipmentDefinitionSnapshot(
             "item.heavy", "Chest", ["Chest"], null, [], []));
-        setup.Profile.RecruitCompanion(
-            "companion.test", "Companion", PlayerCharacterStatBlock.CreateDefaultPorteur(),
-            ["skill.companion"], DateTimeOffset.UtcNow);
-        var companion = setup.Profile.Roster.Characters.Single(character => character.CharacterType == "Companion");
+        var companion = PlayerCharacter.Create("companion.test", "Companion",
+            PlayerCharacterStatBlock.CreateDefaultPorteur(),
+            [PlayerCharacterSkill.Create("skill.companion", DateTimeOffset.UtcNow, "test", true)], characterType: "Companion");
+        setup.Profile.Roster.AddCharacter(companion);
         setup.Character.DetachItem(setup.Item.Id);
         companion.AddItem(PlayerCharacterItem.Rehydrate(
             setup.Item.Id, setup.Item.ItemDefinitionKey, setup.Item.AcquiredAtUtc, "test", null));

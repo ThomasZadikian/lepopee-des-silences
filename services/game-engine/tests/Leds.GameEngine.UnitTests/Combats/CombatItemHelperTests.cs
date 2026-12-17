@@ -34,24 +34,20 @@ public sealed class CombatItemHelperTests
         result.Single().TargetingType.Should().Be("SingleAlly");
     }
 
-    [Fact]
-    public void GetUsableBattleItems_ShouldNotReturnNonBattleItems()
+    [Theory]
+    [InlineData(RunItemType.Consumable, RunItemEffectType.Guard, true, true)]
+    [InlineData(RunItemType.Consumable, RunItemEffectType.None, true, false)]
+    [InlineData(RunItemType.Consumable, RunItemEffectType.Heal, false, false)]
+    [InlineData(RunItemType.Equipment, RunItemEffectType.Heal, true, false)]
+    public void GetUsableBattleItems_RequiresACombatEffectAnEligibleItemTypeAndCatalogPermission(
+        RunItemType type, RunItemEffectType effect, bool combatAllowed, bool expected)
     {
-        var run = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Item).Run;
-        var nonBattleItem = RunItem.Create(
-            "item.consumable.guard-shard",
-            "Éclat de garde",
-            "Grants guard",
-            RunItemType.Consumable,
-            RunItemRarity.Common,
-            quantity: 1,
-            RunItemEffectType.Guard,
-            effectAmount: 8);
-        run.AddRunItem(nonBattleItem);
+        var run = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Combat).Run;
+        var item = RunItem.Create("item.example", "Objet", "Test", type, RunItemRarity.Common,
+            1, effect, 8, isUsableInCombat: combatAllowed);
+        run.AddRunItem(item);
 
-        var result = CombatItemHelper.GetUsableBattleItems(run);
-
-        result.Should().BeEmpty();
+        CombatItemHelper.GetUsableBattleItems(run).Should().HaveCount(expected ? 1 : 0);
     }
 
     [Fact]
@@ -129,14 +125,9 @@ public sealed class CombatItemHelperTests
             RunItemEffectType.Heal,
             effectAmount: 10);
         var nonBattleItem = RunItem.Create(
-            "item.non-battle",
-            "Non-Battle Item",
-            "Grants guard",
-            RunItemType.Consumable,
-            RunItemRarity.Common,
-            quantity: 1,
-            RunItemEffectType.Guard,
-            effectAmount: 10);
+            "item.non-battle", "Thé d’exploration", "Heals only outside combat",
+            RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, 10,
+            isUsableInCombat: false);
         run.AddRunItem(battleItem);
         run.AddRunItem(nonBattleItem);
 

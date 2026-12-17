@@ -1,0 +1,268 @@
+/* One palette for Nocturne's traversal UI. Opt in on each modal root because
+   Teleport loses the map's CSS inheritance. Leave login, account administration,
+   legacy Carnet and the battle stage to their own themes. Rarity and resource colors
+   remain semantic accents, not surface colors. */
+.nocturne-ui {
+  --nocturne-void: #0c0b13;
+  --nocturne-panel: #181522;
+  --nocturne-panel-2: #211b2c;
+  --nocturne-raise: #2e2539;
+  --nocturne-selected: #3a2a3d;
+  --nocturne-edge: #cfac776e;
+  --nocturne-accent: #e6bf82;
+  --nocturne-radius: 6px;
+  --nocturne-ink: #f0e5d6;
+  --nocturne-dim: #c6b8bf;
+  --nocturne-surface: radial-gradient(ellipse at 16% 0%, #271e33, #14111d 72%);
+  --nocturne-vellum: linear-gradient(135deg, #261e32, #171320 65%);
+}
+
+:is(.nocturne-ui, .nocturne-ui :is(.carnet-paper,.carnet-leather,.carnet-index)) {
+  color-scheme: dark;
+  --void: var(--nocturne-void);
+  --bg: #13111b;
+  --bg-2: var(--nocturne-panel);
+  --panel: var(--nocturne-panel);
+  --panel-2: var(--nocturne-panel-2);
+  --raise: var(--nocturne-raise);
+  --card-soft: #252032;
+  --ink: var(--nocturne-ink);
+  --ink-2: #e3d3cc;
+  --ink-3: var(--nocturne-dim);
+  --ink-4: #beabb5;
+  --ink-5: #ae9ba9;
+  --line: var(--nocturne-edge);
+  --line-soft: #cfac773b;
+  --line-strong: #dbb783b5;
+  --edge-dim: #aa8b6656;
+  --edge-gold: var(--nocturne-edge);
+  --gold: var(--nocturne-accent);
+  --gold-dim: #d3b17f;
+  --gold-hi: #f7d9a1;
+  --gold-deep: #b39367;
+  --wash-gold: #dab47726;
+  --mint: #b9e3ce;
+  --mint-dim: #a4cdb9;
+  --danger: #ffc0ad;
+  --danger-dim: #dfa598;
+  --mauve: #e1b8f5;
+  --mauve-dim: #cbb0de;
+  --frost: #bed4f5;
+  --frost-dim: #a7bddf;
+  --frost-deep: #9eb4d6;
+  --edge-frost: #a8c1ed77;
+  --wash-frost: #a3a9dc1c;
+  --card-sel-frost: var(--nocturne-selected);
+  --blood: #f8b2a1;
+  --wash-blood: #da856d26;
+  --sap: #b0dec7;
+  --wash-sap: #8ebba020;
+  --ember: #ffce9d;
+  --carnet-edge: var(--line);
+  --carnet-binding: #211827;
+  --carnet-forest: var(--nocturne-selected);
+  --carnet-deep: var(--void);
+  --carnet-parchment: var(--nocturne-vellum);
+  --carnet-leather: var(--nocturne-surface);
+  --carnet-engraving: radial-gradient(ellipse, #262234, #15121e 66%, #100d18);
+  --carnet-engraving-gold: radial-gradient(ellipse, #332336, #1a1424 66%, #100d18);
+  --carnet-shadow: 0 16px 48px #07050bcc;
+}
+
+.nocturne-ui :is(.es-btn,.eo-btn,.ecr-btn,.vlo-proceed-btn,.vlo-seal-btn,.devtools-btn) {
+  color: var(--ink);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--nocturne-radius);
+  box-shadow: none;
+}
+.nocturne-ui :is(.es-btn--mint,.ecr-btn,.vlo-seal-btn) {
+  color: var(--gold-hi);
+  background: #392a2d;
+  border-color: var(--gold-deep);
+}
+.nocturne-ui :is(.es-btn--danger,.devtools-btn--danger) { color: var(--danger); background: #392131; border-color: #b66f697e; }
+.nocturne-ui :is(.es-btn,.eo-btn,.ecr-btn,.vlo-proceed-btn,.vlo-seal-btn,.devtools-btn):enabled:hover {
+  background: var(--nocturne-selected);
+  border-color: var(--gold);
+}
+.nocturne-ui :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+}
+.nocturne-ui :is(button,input,select,textarea,a):focus-visible {
+  outline-color: var(--gold-hi);
+}
+.nocturne-ui :is(.party-drawer.carnet-embedded,.lp-root.carnet-embedded) {
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.nocturne-ui :is(.party-drawer__roster,.party-card__portrait,.run-equipment__hero) {
+  background: radial-gradient(ellipse at 50% 45%, #423249, var(--panel) 70%);
+  border-color: var(--line);
+}
+.nocturne-ui :is(.party-card,.party-card__identity,.lp-root.carnet-embedded .lp-law,.run-equipment) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: var(--nocturne-radius);
+}
+.nocturne-ui .party-card__identity { background: var(--panel-2); border-radius: 0; }
+.nocturne-ui .party-card--defeated { border-color: #a8626d; }
+.nocturne-ui .jm-panel.carnet-paper {
+  --panel-2: var(--nocturne-panel-2);
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: none;
+  border-color: var(--line);
+}
+.nocturne-ui .jm-panel .jm-atlas { background: var(--void); }
+.nocturne-ui .jm-panel :is(.jm-route button,.jm-shelves button,.jm-pin) { color: var(--ink-3); }
+.nocturne-ui .jm-panel :is(.jm-route button[aria-current],.jm-shelves button[aria-pressed=true],.jm-pin[aria-pressed=true]) {
+  color: var(--gold-hi);
+  background: var(--nocturne-selected);
+  border-color: var(--gold-deep);
+}
+.nocturne-ui :is(.bp-cell,.bp-sheet,.run-equipment__details,.imk-preview__card,.carnet-comparison > div) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.nocturne-ui :is(.bp-cell--selected,.carnet-comparison > div + div,.wardrobe-party button[aria-pressed=true]) {
+  background: var(--nocturne-selected);
+  color: var(--gold-hi);
+}
+.nocturne-ui .run-equipment .run-equipment__upgrade:not([data-item-rarity=chromatic]) {
+  background: #392a2d;
+  color: var(--gold-hi);
+  border-color: var(--gold-deep);
+}
+.nocturne-ui .run-equipment .run-equipment__upgrade[data-item-rarity="chromatic"] {
+  background: linear-gradient(var(--panel-2),var(--panel-2)) padding-box, var(--item-rarity-prism) border-box;
+  border-color: transparent;
+  color: var(--ink);
+}
+.nocturne-ui :is(.imk-comparison-tooltip,.imk-preview__card) .is-positive { color: var(--mint); }
+.nocturne-ui :is(.imk-comparison-tooltip,.imk-preview__card) .is-negative { color: var(--danger); }
+
+.nocturne-ui :is(.eo-root,.ecr-root,.rop-screen,.vlo-root) { background: transparent; color: var(--ink); }
+.nocturne-ui :is(.eo-drawer,.eo-choice,.vlo-law-detail,.rop-card,.npc-exit,.npc-choice,.npc-bubble__text) {
+  background: var(--panel-2);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: var(--nocturne-radius);
+}
+.nocturne-ui .npc-bubble--player .npc-bubble__text { background: var(--nocturne-selected); }
+.nocturne-ui :is(.dialogue-history__button,.palace-echo__advance,.law-arrival__panel footer > button,.room-passage__skip) {
+  color: var(--gold-hi);
+  border-color: var(--line);
+  background: var(--panel);
+}
+.nocturne-ui :is(.dialogue-history__panel,.dialogue-history__scene),
+.nocturne-ui .palace-echo :is(.palace-echo__active,.palace-echo__previous) {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--nocturne-vellum);
+}
+.nocturne-ui :is(.merchant__heading,.merchant__body,.merchant__detail) {
+  color: var(--ink);
+  background: var(--nocturne-surface);
+  border-color: var(--line);
+}
+.nocturne-ui :is(.merchant__tabs button,.merchant__list button) { color: var(--ink); background-color: var(--panel-2); }
+.nocturne-ui .merchant__detail .merchant__confirm {
+  border-color: var(--gold-deep);
+  color: var(--gold-hi);
+  background: #392a2d;
+}
+.nocturne-ui .merchant__detail .merchant__confirm:not(:disabled):hover {
+  color: var(--gold-hi);
+  background: var(--nocturne-selected);
+}
+
+.nocturne-ui.diptych :is(.diptych__side--cancel,.diptych__side--confirm) { color: var(--gold-hi); background: var(--panel-2); }
+.nocturne-ui.diptych .diptych__side--danger { color: var(--danger); background: #392131; }
+.nocturne-ui.diptych .diptych__side:hover { background: var(--nocturne-selected); }
+.nocturne-ui.diptych .diptych__side--danger:hover { background: #522b3b; }
+.nocturne-ui.ground-choice::backdrop { background: #0a0714ca; }
+.nocturne-ui .session-menu__panel .session-menu__logout { color: var(--danger); background: var(--panel-2); border-color: var(--line); }
+.nocturne-ui .devtools-panel.carnet-paper :is(.devtools-card,.devtools-subpanel,.devtools-window,.devtools-catalog-sheet,.devtools-catalog-cell) {
+  background: var(--panel-2);
+}
+.nocturne-ui .devtools-panel .devtools-micro-menu .devtools-micro-menu__btn { color: var(--ink); background: var(--panel); }
+.nocturne-ui .devtools-panel .devtools-micro-menu .devtools-micro-menu__btn--active,
+.nocturne-ui .devtools-panel.carnet-paper .devtools-catalog-cell--sel {
+  color: var(--gold-hi);
+  background: var(--nocturne-selected);
+  border-color: var(--gold-deep);
+}
+.nocturne-ui .devtools-panel.carnet-paper :is(.devtools-status--available,.devtools-message--success) { color: var(--mint); }
+.nocturne-ui .devtools-panel.carnet-paper :is(.devtools-status--unavailable,.devtools-message--error,.devtools-btn--danger) {
+  color: var(--danger);
+  background: #392131;
+}
+.nocturne-ui :is(.rcp-root,.room-modifiers) {
+  color: var(--ink);
+  background: var(--panel-2);
+  border-color: var(--line);
+  border-radius: var(--nocturne-radius);
+}
+.nocturne-ui .room-modifiers__heading { color: var(--gold); }
+.nocturne-ui .room-modifiers dd { color: var(--mint); }
+.nocturne-ui .room-modifiers small { color: var(--ink-3); }
+.nocturne-ui .lp-chip--rarity[data-item-rarity] {
+  color: var(--item-rarity-color);
+  border-color: var(--item-rarity-color);
+}
+
+/* The entry sequence shares the traversal palette without changing the
+   account pages that happen to reuse AccountAccessShell. */
+.nocturne-ui.nocturne-entry.carnet-page { background: var(--nocturne-surface) !important; }
+.nocturne-entry .carnet-spread__page { box-shadow: inset 9px 0 18px -13px #090711; }
+.nocturne-entry .threshold-kicker, .nocturne-entry .threshold-subtitle,
+.nocturne-entry .character-card__glyph, .nocturne-entry .character-card__action { color: var(--gold); }
+.nocturne-entry .threshold-title-rule { background: var(--gold-deep); }
+.nocturne-entry .living-walls { --mint-dim: var(--gold-deep); }
+.nocturne-entry .carnet-index .threshold-character-switch,
+.nocturne-entry.threshold-screen .threshold-link,
+.nocturne-entry .carnet-paper .character-card {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--ink);
+  border-radius: var(--nocturne-radius);
+}
+.nocturne-entry.threshold-screen .threshold-link--primary:not(:disabled),
+.nocturne-entry .carnet-paper :is(.character-list__create,.character-selection__submit) {
+  color: var(--gold-hi);
+  background: var(--nocturne-selected);
+  border-color: var(--gold-deep);
+}
+.nocturne-entry .carnet-paper .character-card:hover,
+.nocturne-entry.threshold-screen .threshold-link:not(:disabled):hover,
+.nocturne-entry .carnet-index .threshold-character-switch:hover {
+  background: var(--raise);
+  color: var(--gold-hi);
+  border-color: var(--gold);
+}
+.nocturne-entry :is(.team-hub__tab--active,.tutorial-page__back:hover,.statuts-page__back:hover,.manif-page__back:hover) {
+  color: var(--gold-hi);
+  border-color: var(--gold);
+}
+.nocturne-entry :is(.tutorial-page__back,.statuts-page__back,.manif-page__back,.team-hub__back,.team-hub__tab):focus-visible {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--cancel {
+  color: var(--ink);
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--danger {
+  color: var(--danger);
+  background: #392131;
+  border-color: #b66f697e;
+}
+.nocturne-ui.confirm-dialog.carnet-paper .confirm-btn--danger:hover { background: #522b3b; }

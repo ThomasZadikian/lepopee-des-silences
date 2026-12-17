@@ -3,13 +3,10 @@ using Leds.Player.Application.Abstractions;
 using Leds.Player.Application.Common.Exceptions;
 using Leds.Player.Application.Players.AdvanceMainStory;
 using Leds.Player.Application.Players.AwardCurrency;
-using Leds.Player.Application.Players.AwardHimLitCurrency;
 using Leds.Player.Application.Players.EquipSkill;
-using Leds.Player.Application.Players.GetNpcReputationScores;
 using Leds.Player.Application.Players.UnequipSkill;
 using Leds.Player.Application.Players.UnlockDifficultyLevel;
 using Leds.Player.Application.Players.UnlockSkill;
-using Leds.Player.Application.Players.UpsertNpcReputationScores;
 using Leds.Player.Domain.Players;
 using Moq;
 
@@ -79,29 +76,6 @@ public sealed class PlayerApplicationCoverageTests
         var handler = new AwardCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now));
 
         var act = () => handler.Handle(new AwardCurrencyCommand(Guid.NewGuid(), 1), CancellationToken.None);
-
-        await act.Should().ThrowAsync<NotFoundException>();
-    }
-
-    [Fact]
-    public async Task AwardHimLitCurrency_ShouldPersistHimLitShards()
-    {
-        var (profile, repository) = CreateProfileFixture();
-        var handler = new AwardHimLitCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now));
-
-        var result = await handler.Handle(new AwardHimLitCurrencyCommand(profile.Id.Value, 5), CancellationToken.None);
-
-        result.Progression.HimLitShardCount.Should().Be(5);
-        repository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task AwardHimLitCurrency_ShouldThrow_WhenPlayerDoesNotExist()
-    {
-        var repository = MissingProfileRepository();
-        var handler = new AwardHimLitCurrencyCommandHandler(repository.Object, new FixedTimeProvider(Now));
-
-        var act = () => handler.Handle(new AwardHimLitCurrencyCommand(Guid.NewGuid(), 1), CancellationToken.None);
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
@@ -223,65 +197,6 @@ public sealed class PlayerApplicationCoverageTests
         var handler = new UnlockDifficultyLevelCommandHandler(repository.Object, new FixedTimeProvider(Now));
 
         var act = () => handler.Handle(new UnlockDifficultyLevelCommand(Guid.NewGuid(), 1), CancellationToken.None);
-
-        await act.Should().ThrowAsync<NotFoundException>();
-    }
-
-    [Fact]
-    public async Task UpsertNpcReputationScores_ShouldAddAndProjectScore()
-    {
-        var (profile, repository) = CreateProfileFixture();
-        var handler = new UpsertNpcReputationScoresCommandHandler(repository.Object, new FixedTimeProvider(Now));
-        var command = new UpsertNpcReputationScoresCommand(
-            profile.Id.Value,
-            Guid.NewGuid(),
-            [new NpcReputationScoreDto("npc.majordome", 4, 1, "dialogue.2")]);
-
-        var result = await handler.Handle(command, CancellationToken.None);
-
-        result.Should().ContainSingle();
-        result.Single().NpcKey.Should().Be("npc.majordome");
-        result.Single().Score.Should().Be(4);
-        result.Single().TimesMet.Should().Be(1);
-        result.Single().CurrentDialogueNodeKey.Should().Be("dialogue.2");
-        repository.Verify(r => r.SaveAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task UpsertNpcReputationScores_ShouldThrow_WhenPlayerDoesNotExist()
-    {
-        var repository = MissingProfileRepository();
-        var handler = new UpsertNpcReputationScoresCommandHandler(repository.Object, new FixedTimeProvider(Now));
-
-        var act = () => handler.Handle(
-            new UpsertNpcReputationScoresCommand(Guid.NewGuid(), Guid.NewGuid(), []), CancellationToken.None);
-
-        await act.Should().ThrowAsync<NotFoundException>();
-    }
-
-    [Fact]
-    public async Task GetNpcReputationScores_ShouldProjectStoredScores()
-    {
-        var (profile, repository) = CreateProfileFixture();
-        profile.UpsertNpcReputationScores(
-            [NpcReputationScore.Create("npc.erika", 3, 2, "dialogue.erika", Now.AddMinutes(-1))],
-            Now.AddMinutes(-1));
-        var handler = new GetNpcReputationScoresQueryHandler(repository.Object);
-
-        var result = await handler.Handle(new GetNpcReputationScoresQuery(profile.Id.Value), CancellationToken.None);
-
-        result.Should().ContainSingle();
-        result.Single().NpcKey.Should().Be("npc.erika");
-        result.Single().Score.Should().Be(3);
-    }
-
-    [Fact]
-    public async Task GetNpcReputationScores_ShouldThrow_WhenPlayerDoesNotExist()
-    {
-        var repository = MissingProfileRepository();
-        var handler = new GetNpcReputationScoresQueryHandler(repository.Object);
-
-        var act = () => handler.Handle(new GetNpcReputationScoresQuery(Guid.NewGuid()), CancellationToken.None);
 
         await act.Should().ThrowAsync<NotFoundException>();
     }

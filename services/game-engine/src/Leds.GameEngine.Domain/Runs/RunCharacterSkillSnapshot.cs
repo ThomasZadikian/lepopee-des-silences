@@ -66,6 +66,16 @@ public sealed class RunCharacterSkillSnapshot
     public string EmotionalRegister { get; }
     public string TemporarySlot { get; }
 
+    // Keep old persisted source names readable without offering their spells in new battles.
+    public bool IsAvailableInCombat => TemporarySlot is not
+        ("DevToolsReserve" or "DevTools" or "DeveloperSandbox" or "Grimoire");
+
+    public PlayerRuntimeSkill ToRuntimeSkill() => PlayerRuntimeSkill.Create(
+        SkillDefinitionKey, DisplayName, SkillType, TargetingMode,
+        EffectType, ManaCost, ChargeCost, BasePower, Category,
+        BasePowerIsPercentOfMaxVitality, TacticalRange, TacticalAreaShape,
+        RequiresLineOfSight, Cooldown, IsUltimate, EmotionalRegister);
+
     public static RunCharacterSkillSnapshot Create(
         string skillDefinitionKey,
         string displayName,

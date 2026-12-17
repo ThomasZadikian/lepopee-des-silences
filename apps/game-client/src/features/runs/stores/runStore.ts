@@ -1,24 +1,23 @@
+import { isDeveloperRunMode, type DeveloperTrainingSelection } from '../types/runTypes';
+import type { StartRunResponse, DeveloperTrainingSetup } from '../types/runTypes';
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import { rewardApi } from '../../rewards/api/rewardApi';
 import {
   unwrapRewardOffer,
   unwrapRunFromSelectRewardResponse,
+  unwrapGroundRewardId,
   type RewardOfferDto,
 } from '../../rewards/types/rewardTypes';
 
 import { runApi } from '../api/runApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
+import type { TacticalCombatEventDto } from '../../combat/types/combatContracts';
 import { combatApi } from '../../combat/api/combatApi';
-import {
-  partyWalkDurationMs,
-  prefersReducedMotion,
-} from '../../palace-map/composables/usePartyTokenPath';
 import { getAccessToken, getAuthenticatedAccountId } from '../../account/authSession';
 import { getSelectedCharacterId } from '../../account/selectedCharacter';
 import {
   unwrapRunResponse,
-  type ActorAdvanceMode,
   type NarrativeFragmentDto,
   type NpcDialogueViewDto,
   type PermanentItemCandidateDto,
@@ -47,11 +46,6 @@ export function getActivePlayerId(): string {
 
 const SUSPENDED_RUN_KEY = 'rpg:suspended_run_id';
 
-// Matches TacticalGridMap's actor interpolation. The per-actor stagger prevents a whole room
-// from moving on the same frame while keeping one logical tick compact.
-const ACTOR_STEP_MS = 420;
-const ACTOR_STAGGER_MS = 70;
-
 function getSuspendedRunId(): string | null {
   try { return localStorage.getItem(SUSPENDED_RUN_KEY); } catch { return null; }
 }
@@ -62,11 +56,6 @@ function setSuspendedRunId(runId: string): void {
 
 function clearSuspendedRunId(): void {
   try { localStorage.removeItem(SUSPENDED_RUN_KEY); } catch {}
-}
-
-/** Resolves after `ms`, and immediately when there is nothing to wait for. */
-function delay(ms: number): Promise<void> {
-  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
 export const useRunStore = defineStore('run', () => {
@@ -80,14 +69,9 @@ export const useRunStore = defineStore('run', () => {
   const npcDialogue = ref<NpcDialogueViewDto | null>(null);
   const npcDialogueEchoes = ref<NarrativeFragmentDto[]>([]);
   const npcDialogueEnded = ref(false);
-  const activeRoomNpcId = ref<string | null>(null);
   const lastChoiceResult = ref<CurrentEventChoiceResultDto | null>(null);
 
   const isConfirmingRoomExit = ref(false);
-
-  type ReputationEffect = { id: number; amount: number; npcName: string };
-  const reputationEffects = ref<ReputationEffect[]>([]);
-  let reputationEffectSeq = 0;
 
   const permanentItemCandidates = ref<PermanentItemCandidateDto[]>([]);
   const isPermanentItemSelectionResolved = ref(false);
@@ -101,8 +85,10 @@ export const useRunStore = defineStore('run', () => {
   const runActionError = ref<string | null>(null);
   const groundPickupNotice = ref<string | null>(null);
   const pendingGroundPickupIds = ref<string[]>([]);
-  const actorsAdvancing = ref(false);
-  const actorInteractionNotice = ref<string | null>(null);
+
+  // A fast enemy or a periodic effect may settle a fight before the board mounts.
+  // Show the already resolved opening in this run before handing off to its result.
+  const terminalOpening = shallowRef<{ runId: string; combatId: string } | null>(null);
 
   const isLoading = ref(false);
   const error = ref<string | null>(null);
@@ -112,9 +98,6 @@ export const useRunStore = defineStore('run', () => {
   // -------------------------------------------------------------------------
 
   const currentRoom = computed(() => currentRun.value?.currentRoom ?? null);
-
-  /** Free-roam grid overlay of the current room. */
-  const currentGrid = computed(() => currentRoom.value?.grid ?? null);
 
   const isRunDefeat = computed(() =>
     currentRun.value?.status === 'Failed'
@@ -129,8 +112,13 @@ export const useRunStore = defineStore('run', () => {
 
   const shouldShowRunFailedPanel = computed(() => isRunDefeat.value);
 
+  const shouldReviewTerminalOpening = computed(() => {
+    const opening = terminalOpening.value;
+    return opening != null && opening.runId === currentRun.value?.id
+      && useTacticalCombatStore().combat?.id === opening.combatId;
+  });
   const shouldShowCombatScene = computed(() =>
-    Boolean(currentRun.value?.activeCombatId),
+    Boolean(currentRun.value?.activeCombatId) || shouldReviewTerminalOpening.value,
   );
 
   const shouldShowRewardPanel = computed(() =>
@@ -146,9 +134,9 @@ export const useRunStore = defineStore('run', () => {
 
   const gameplayPhase = computed(() => {
     if (!currentRun.value) return 'Loading';
+    if (shouldReviewTerminalOpening.value) return 'Combat';
 
     if (isRunResolved.value) {
-      if (currentRun.value.mode === 'DeveloperMapPlaytest') return 'Completed';
       if (permanentItemCandidates.value.length > 0 && !isPermanentItemSelectionResolved.value) {
         return 'ItemSelection';
       }
@@ -183,7 +171,6 @@ export const useRunStore = defineStore('run', () => {
     npcDialogue.value = null;
     npcDialogueEchoes.value = [];
     npcDialogueEnded.value = false;
-    activeRoomNpcId.value = null;
   }
 
   async function execute(action: () => Promise<void>) {
@@ -205,7 +192,6 @@ export const useRunStore = defineStore('run', () => {
   // Guarded so it only fires the network call the first time a terminal state is seen —
   // every subsequent execute() call after that is a cheap no-op.
   async function refreshPermanentItemCandidatesIfNeeded() {
-    if (currentRun.value?.mode === 'DeveloperMapPlaytest') return;
     if (!currentRun.value) return;
     if (isPermanentItemSelectionResolved.value) return;
     if (permanentItemCandidates.value.length > 0) return;
@@ -261,116 +247,12 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function wagerNode(nodeId: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.wagerNode(currentRun.value!.id, nodeId);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
-  async function setRoomRiskTier(tier: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.setRoomRiskTier(currentRun.value!.id, tier);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // Tactical grid exploration
-  // -------------------------------------------------------------------------
-
-  async function movePartyTo(x: number, y: number, plannedSteps = 0) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const before = currentRun.value!.currentRoom?.grid;
-      const from = { x: before?.partyX ?? 0, y: before?.partyY ?? 0 };
-
-      const response = await runApi.moveParty(currentRun.value!.id, x, y);
-      currentRun.value = unwrapRunResponse(response);
-      pendingGroundPickupIds.value = response.blockedItemIds;
-      groundPickupNotice.value = response.blockedItemIds.length > 0
-        ? 'Besace pleine : choisissez l’objet à conserver.'
-        : response.collectedItemIds.length > 0
-          ? `${response.collectedItemIds.length} objet${response.collectedItemIds.length > 1 ? 's' : ''} ramassé${response.collectedItemIds.length > 1 ? 's' : ''}.`
-          : null;
-
-      // Walking onto a contact node selects it server-side mid-move (an ambush does not wait
-      // to be clicked), which leaves the room in NodeSelected exactly like enterGridNode does.
-      // Without resolving it here the event never fires and the next move is refused by the
-      // domain guard — the room would simply appear stuck.
-      const after = currentRun.value.currentRoom.grid;
-      const walkDuration = plannedSteps > 0
-        ? partyWalkDurationMs(0, 0, plannedSteps, 0)
-        : partyWalkDurationMs(from.x, from.y, after?.partyX ?? from.x, after?.partyY ?? from.y);
-
-      if (currentRun.value?.currentRoom?.state === 'NodeSelected') {
-        // Let the party actually walk there first. Resolving immediately swaps the board out
-        // for the event screen before the token has moved a single frame, so an ambush read as
-        // a teleport onto the thing that sprang it — losing the approach, which is the only
-        // part of a contact node the player gets to watch.
-        // Step count from the board when it has one: a route that detours around a wall is
-        // longer than the straight-line distance, and waiting only the latter would fire the
-        // event while the party is still walking.
-        await delay(walkDuration);
-      } else {
-        // Neutral NPCs remain frozen for the whole party animation. Hostiles then receive one
-        // reaction step so repeatedly clicking movement cannot permanently freeze pursuit.
-        await delay(walkDuration);
-        await advanceRoomActors('HostilesOnly');
-      }
-
-      await resolveSelectedNodeIfAny();
-    });
-  }
-
-  async function advanceRoomActors(mode: ActorAdvanceMode = 'All') {
-    if (!currentRun.value || actorsAdvancing.value) return;
-    if (currentRun.value.currentRoom?.state !== 'Active') return;
-
-    actorsAdvancing.value = true;
-    try {
-      const response = await runApi.advanceRoomActors(currentRun.value.id, mode);
-      currentRun.value = response.run;
-      const duration = response.movements.length === 0 || prefersReducedMotion()
-        ? 0
-        : ACTOR_STEP_MS + ((response.movements.length - 1) * ACTOR_STAGGER_MS);
-      await delay(duration);
-      await resolveSelectedNodeIfAny();
-    } catch (caught) {
-      error.value = caught instanceof Error
-        ? caught.message
-        : 'Le déplacement des acteurs a échoué.';
-    } finally {
-      actorsAdvancing.value = false;
-    }
-  }
-
-  async function interactWithRoomNpc(roomNpcId: string) {
-    if (!currentRun.value || actorsAdvancing.value) return;
-
-    await execute(async () => {
-      const response = await runApi.interactWithRoomNpc(currentRun.value!.id, roomNpcId);
-      currentRun.value = response.run;
-      resetNpcDialogue();
-      if (response.npcDialogue) {
-        activeRoomNpcId.value = roomNpcId;
-        npcDialogue.value = response.npcDialogue;
-        npcDialogueEnded.value = !response.npcDialogue.encounterActive;
-      }
-      actorInteractionNotice.value = response.localRuleNotices
-        .map(notice => notice.message || notice.ruleName)
-        .filter(Boolean)
-        .join(' · ') || 'Le personnage vous accorde son attention.';
-      const displayedNotice = actorInteractionNotice.value;
-      globalThis.setTimeout(() => {
-        if (actorInteractionNotice.value === displayedNotice) actorInteractionNotice.value = null;
-      }, 3500);
-    });
+  function inspectInfiniteWayGroundItem(groundItemId: string) {
+    const room = currentRun.value?.currentRoom;
+    if (room?.state !== 'Active'
+      || !room.groundItems?.some(item => item.id === groundItemId)) return;
+    if (!pendingGroundPickupIds.value.includes(groundItemId))
+      pendingGroundPickupIds.value = [...pendingGroundPickupIds.value, groundItemId];
   }
 
   async function swapGroundItem(groundItemId: string, heldItemId: string) {
@@ -386,7 +268,7 @@ export const useRunStore = defineStore('run', () => {
       pendingGroundPickupIds.value = pendingGroundPickupIds.value
         .filter((itemId) => itemId !== groundItemId);
       groundPickupNotice.value = pendingGroundPickupIds.value.length > 0
-        ? 'Besace pleine : choisissez l’objet à conserver.'
+        ? 'Pas de place dans la Besace : choisissez l’objet à conserver.'
         : 'Objet échangé. L’objet écarté reste au sol.';
     });
   }
@@ -395,20 +277,12 @@ export const useRunStore = defineStore('run', () => {
     pendingGroundPickupIds.value = pendingGroundPickupIds.value
       .filter((itemId) => itemId !== groundItemId);
     groundPickupNotice.value = pendingGroundPickupIds.value.length > 0
-      ? 'Besace pleine : choisissez l’objet à conserver.'
+      ? 'Pas de place dans la Besace : choisissez l’objet à conserver.'
       : 'Objet laissé au sol.';
   }
 
-  /** Turns a server-side node selection into an actual outcome. Shared by every path that can
-   * leave the room in NodeSelected: entering deliberately, challenging the boss remotely, or
-   * stepping onto a node that triggers on contact. */
   async function resolveSelectedNodeIfAny() {
     if (currentRun.value?.currentRoom?.state !== 'NodeSelected') return;
-    // A combat deliberately keeps its source node selected until victory/defeat resolves it.
-    // Hostile pursuit is resolved inside advanceRoomActors(), then movePartyTo() reaches this
-    // helper once more after the reaction step. Without this guard that second pass asks the
-    // server to start the same encounter again, receives "combat already active", and leaves
-    // the exploration UI looking frozen at the moment of contact.
     if (currentRun.value.activeCombatId) {
       const tactical = useTacticalCombatStore();
       if (tactical.combat?.id !== currentRun.value.activeCombatId) {
@@ -426,6 +300,9 @@ export const useRunStore = defineStore('run', () => {
     if (resolveResponse.tacticalCombat) {
       const tactical = useTacticalCombatStore();
       tactical.setCombat(resolveResponse.tacticalCombat);
+      if (resolveResponse.tacticalCombat.status !== 'Active' && resolveResponse.tacticalEvents?.length) {
+        terminalOpening.value = { runId: resolveResponse.run.id, combatId: resolveResponse.tacticalCombat.id };
+      }
 
       // Quand la créature la plus rapide ouvre le bal, le serveur a déjà joué son tour : il
       // reste à le montrer, sans quoi le joueur reprend la main devant un plateau qui a bougé
@@ -439,33 +316,19 @@ export const useRunStore = defineStore('run', () => {
       // forever on "Le champ de bataille se met en place". Rehydrate through the dedicated GET,
       // the same path used when a run containing an active combat is reopened.
       const tactical = useTacticalCombatStore();
-      tactical.setCombat(await combatApi.getCurrentTacticalCombat(resolveResponse.run.id));
+      const opened = await combatApi.getCurrentTacticalCombat(resolveResponse.run.id);
+      tactical.setCombat(opened);
+      tactical.playOpening(resolveResponse.tacticalEvents ?? [], opened);
     }
 
     await refreshPendingRewardIfNeeded();
   }
 
-  /** Searches around the party for hidden nodes. Optimistic like every other grid action:
-   * the domain rejects it when there is nothing to find
-   * and the message surfaces through `error`. */
-  async function searchParty() {
+  async function enterNode(nodeId: string) {
     if (!currentRun.value) return;
 
     await execute(async () => {
-      const response = await runApi.searchParty(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
-  // Entering a grid node only *selects* it server-side; resolving it into an outcome is a
-  // separate step, so we chain the resolve call
-  // immediately after. Without this, the room stays in NodeSelected forever and the
-  // next move/action is rejected by the domain guard ("Room is not waiting for party movement.").
-  async function enterGridNode(nodeId: string) {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const enterResponse = await runApi.enterGridNode(currentRun.value!.id, nodeId);
+      const enterResponse = await runApi.enterNode(currentRun.value!.id, nodeId);
       currentRun.value = unwrapRunResponse(enterResponse);
 
       await resolveSelectedNodeIfAny();
@@ -481,20 +344,6 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  /**
-   * Grimoire "Valider les choix": re-applies the freshly-equipped skill selection to
-   * the active Run's live combat state (protagonist + companions), so the change is
-   * felt in the next combat instead of only on the next Run. No-op outside a Run.
-   */
-  async function syncPartySkills() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.syncPartySkills(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-    });
-  }
-
   /** Re-applies equipment-derived stats to the active Run. No-op outside a Run. */
   async function syncPartyStats() {
     if (!currentRun.value) return;
@@ -505,19 +354,19 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  function pushReputationEffects(
-    effects?: { kind: string; amount: number; label: string }[] | null,
-  ) {
-    if (!effects) return;
-    for (const effect of effects) {
-      if (effect.kind !== 'reputation' || effect.amount === 0) continue;
-      reputationEffectSeq += 1;
-      reputationEffects.value.push({ id: reputationEffectSeq, amount: effect.amount, npcName: effect.label });
-    }
-  }
+  async function applyPartyTalents(characterId: string, talentKeys: string[]): Promise<boolean> {
+    const run = currentRun.value;
+    if (!run || run.status !== 'Active' || gameplayPhase.value !== 'Map' || isLoading.value
+      || !run.party?.members.some(member => member.id === characterId && member.talentTree)) return false;
 
-  function dismissReputationEffect(id: number) {
-    reputationEffects.value = reputationEffects.value.filter((e) => e.id !== id);
+    let updated = false;
+    await execute(async () => {
+      const response = await runApi.updatePartyTalents(run.id, characterId, talentKeys);
+      if (currentRun.value?.id !== run.id) return;
+      currentRun.value = unwrapRunResponse(response);
+      updated = true;
+    });
+    return updated;
   }
 
   async function refreshPendingRewardIfNeeded() {
@@ -543,13 +392,25 @@ export const useRunStore = defineStore('run', () => {
   // Run lifecycle
   // -------------------------------------------------------------------------
 
-  async function activateStartedRun(run: RunDto) {
+  async function activateStartedRun(run: RunDto, animateOpening = false, openingEvents: TacticalCombatEventDto[] = [],
+    terminalTraining?: StartRunResponse['terminalTrainingOpening']) {
+    // Training can arrive with an already-active fight. Fetch it before exposing
+    // the run so navigation cannot get stuck in the combat preparation screen.
+    const openedCombat = terminalTraining ?? (run.activeCombatId ? await combatApi.getCurrentTacticalCombat(run.id) : null);
+    terminalOpening.value = terminalTraining && openingEvents.length
+      ? { runId: run.id, combatId: terminalTraining.id } : null;
     lastChoiceResult.value = null;
     currentRun.value = run;
     pendingRewardOffer.value = null;
+    pendingGroundPickupIds.value = [];
+    groundPickupNotice.value = null;
     lastOutcome.value = null;
     resetNpcDialogue();
-    useTacticalCombatStore().clearCombat();
+    const tactical = useTacticalCombatStore();
+    if (openedCombat) {
+      tactical.setCombat(openedCombat);
+      if (animateOpening) tactical.playOpening(openingEvents, openedCombat);
+    } else tactical.clearCombat();
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
 
@@ -562,7 +423,9 @@ export const useRunStore = defineStore('run', () => {
       // le composant appelant ne navigue pas vers l'ancienne run.
       currentRun.value = null;
 
-      const response = await runApi.startRun(getActivePlayerId(), getSelectedCharacterId() ?? undefined);
+      const playerId = getActivePlayerId();
+      const characterId = getSelectedCharacterId() ?? undefined;
+      const response = await runApi.startRun(playerId, characterId);
       const run = unwrapRunResponse(response);
       await activateStartedRun(run);
     });
@@ -581,21 +444,36 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function resetDeveloperSandbox() {
+  async function resetDeveloperSandbox(selection?: DeveloperTrainingSelection) {
     await execute(async () => {
-      currentRun.value = null;
       const characterId = getSelectedCharacterId();
       const accessToken = getAccessToken();
       if (!characterId || !accessToken)
         throw new Error('Une session et un personnage sont requis pour rejoindre l’Île des développeurs.');
 
-      const response = await runApi.resetDeveloperSandbox(characterId, accessToken);
+      const response = selection
+        ? await runApi.resetDeveloperSandbox(characterId, accessToken, selection)
+        : await runApi.resetDeveloperSandbox(characterId, accessToken);
       const run = unwrapRunResponse(response);
-      await activateStartedRun(run);
+      await activateStartedRun(run, true, response.combatOpeningEvents);
     });
   }
 
+  async function startHallTraining(runId: string, setup: DeveloperTrainingSetup): Promise<string | null> {
+    let trainingRunId: string | null = null;
+    await execute(async () => {
+      const accessToken = getAccessToken();
+      if (!accessToken) throw new Error('Une session développeur est requise pour rejoindre l’Île.');
+      const response = await runApi.startHallTraining(runId, setup, accessToken);
+      const run = unwrapRunResponse(response);
+      await activateStartedRun(run, true, response.combatOpeningEvents, response.terminalTrainingOpening);
+      trainingRunId = run.id;
+    });
+    return trainingRunId;
+  }
+
   async function loadRun(runId: string) {
+    terminalOpening.value = null;
     await execute(async () => {
       // Auto-resume suspended runs
       const initialResponse = await runApi.getRun(runId);
@@ -611,6 +489,22 @@ export const useRunStore = defineStore('run', () => {
       lastChoiceResult.value = null;
       currentRun.value = run;
       resetNpcDialogue();
+
+      const room = run.currentRoom;
+      // The recovery was saved with the node. Refresh the scene, not the action.
+      const rest = room?.state === 'NodeResolved' && room.nodes?.find(node =>
+        node.row === room.currentNodeDepth && node.state === 'Resolved' && node.type === 'Rest');
+      lastOutcome.value = rest ? {
+        nodeId: rest.id,
+        eventTypes: ['Rest'],
+        primaryEventType: 'Rest',
+        resolutionKind: 'RestResolved',
+        riskLevel: rest.riskLevel,
+        rewardProfile: rest.rewardProfile,
+        title: 'Une halte au coin du feu',
+        description: 'La récupération est déjà enregistrée. Tu peux reprendre la traversée.',
+        requiresPlayerChoice: false,
+      } : null;
 
       const tactical = useTacticalCombatStore();
       if (run.activeCombatId) {
@@ -648,18 +542,6 @@ export const useRunStore = defineStore('run', () => {
     });
   }
 
-  async function generateNextNodes() {
-    if (!currentRun.value) return;
-
-    await execute(async () => {
-      const response = await runApi.generateNextNodes(currentRun.value!.id);
-      currentRun.value = unwrapRunResponse(response);
-      lastOutcome.value = null;
-      resetNpcDialogue();
-      await refreshPendingRewardIfNeeded();
-    });
-  }
-
   // -------------------------------------------------------------------------
   // Combat
   // -------------------------------------------------------------------------
@@ -673,11 +555,12 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = null;
       currentRun.value = run;
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = null;
 
       await refreshPendingRewardIfNeeded();
-      await progressRunInlineIfReady();
+      if (run.status === 'Active') await progressRunInlineIfReady();
     });
   }
 
@@ -690,6 +573,7 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = null;
       currentRun.value = run;
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = null;
       pendingRewardOffer.value = null;
@@ -702,6 +586,7 @@ export const useRunStore = defineStore('run', () => {
     await execute(async () => {
       const response = await runApi.getRun(currentRun.value!.id);
       currentRun.value = unwrapRunResponse(response);
+      terminalOpening.value = null;
       useTacticalCombatStore().clearCombat();
       lastOutcome.value = {
         nodeId: '',
@@ -722,9 +607,48 @@ export const useRunStore = defineStore('run', () => {
   // Rewards
   // -------------------------------------------------------------------------
 
+  async function openEntranceMerchant() {
+    const run = currentRun.value;
+    if (!run?.currentRoom.canOpenEntranceMerchant || gameplayPhase.value !== 'Map' || isLoading.value) return;
+    await execute(async () => {
+      const response = await runApi.openEntranceMerchant(run.id, run.currentRoom.id);
+      if (currentRun.value?.id !== run.id) return;
+      currentRun.value = response.run;
+      pendingRewardOffer.value = response.rewardOffer;
+    });
+  }
+
+  async function useHallExitRest() {
+    const run = currentRun.value;
+    if (!run?.currentRoom.canUseHallExitRest || gameplayPhase.value !== 'Map' || isLoading.value) return false;
+    let used = false;
+    await execute(async () => {
+      const updated = await runApi.useHallExitRest(run.id, run.currentRoom.id);
+      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
+      currentRun.value = updated;
+      used = true;
+    });
+    return used;
+  }
+
+  async function claimHallTreasure(nodeId: string): Promise<number | null> {
+    const run = currentRun.value;
+    if (!run?.currentRoom.hallTreasures?.some(site => site.nodeId === nodeId && site.canClaim)
+      || gameplayPhase.value !== 'Map' || isLoading.value) return null;
+    let awarded: number | null = null;
+    await execute(async () => {
+      const result = await runApi.claimHallTreasure(run.id, run.currentRoom.id, nodeId);
+      if (currentRun.value?.id !== run.id || currentRun.value.currentRoom.id !== run.currentRoom.id) return;
+      currentRun.value = result.run;
+      awarded = result.palaceShardsAwarded;
+    });
+    return awarded;
+  }
+
   async function selectReward(optionId: string) {
     if (!currentRun.value || !pendingRewardOffer.value) return;
 
+    const entranceVisit = pendingRewardOffer.value.source === 'EntranceMerchant';
     await execute(async () => {
       const selectResponse = await rewardApi.selectReward(currentRun.value!.id, {
         choiceId: optionId,
@@ -745,8 +669,11 @@ export const useRunStore = defineStore('run', () => {
 
       await refreshPendingRewardIfNeeded();
 
-      // Pour les rewards non-boss, progresser normalement.
-      await progressRunInlineIfReady();
+      // Le serveur a bien attribué la récompense, mais elle reste au sol si la
+      // Besace ne pouvait pas la prendre. Ouvre l'échange une fois de retour sur la carte.
+      const groundItemId = unwrapGroundRewardId(selectResponse);
+      if (!entranceVisit) await progressRunInlineIfReady();
+      if (groundItemId) inspectInfiniteWayGroundItem(groundItemId);
     });
   }
 
@@ -754,25 +681,48 @@ export const useRunStore = defineStore('run', () => {
   // Room exit
   // -------------------------------------------------------------------------
 
-  /** "Valider la sortie" — walks the party through a confirmed room exit. No boss dependency. */
-  async function confirmRoomExit(nodeId: string) {
-    if (!currentRun.value) return;
+  /** Confirms the exit or receives its already-resolved combat opening. */
+  async function confirmRoomExit(nodeId: string, completedDuelId?: string): Promise<boolean> {
+    const from = currentRun.value;
+    if (!from || isConfirmingRoomExit.value) return false;
 
     isConfirmingRoomExit.value = true;
     error.value = null;
+    const stillAtExit = () => currentRun.value?.id === from.id
+      && currentRun.value.currentRoom.id === from.currentRoom.id;
 
     try {
-      const response = await runApi.confirmRoomExit(currentRun.value.id, nodeId);
+      const response = await runApi.confirmRoomExit(from.id, nodeId, ...(completedDuelId ? [completedDuelId] as const : []));
       const run = unwrapRunResponse(response);
-
+      if (!stillAtExit()) return false;
+      const opened = response.tacticalCombat ?? (run.activeCombatId
+        ? await combatApi.getCurrentTacticalCombat(run.id) : null);
+      if (!stillAtExit()) return false;
+      const newGuard = response.hallExitGuardStarted === true && opened !== null;
+      if (opened) {
+        const tactical = useTacticalCombatStore();
+        tactical.setCombat(opened);
+        if (newGuard) {
+          if (opened.status !== 'Active' && response.tacticalEvents?.length) {
+            terminalOpening.value = { runId: run.id, combatId: opened.id };
+          }
+          tactical.playOpening(response.tacticalEvents ?? [], opened);
+        }
+      }
+      if (completedDuelId && !opened && run.currentRoom.id !== from.currentRoom.id) {
+        useTacticalCombatStore().clearCombat();
+        terminalOpening.value = null;
+      }
       currentRun.value = run;
       lastOutcome.value = null;
       resetNpcDialogue();
       lastChoiceResult.value = null;
+      return newGuard;
     } catch (caught) {
-      error.value = caught instanceof Error
+      if (stillAtExit()) error.value = caught instanceof Error
         ? caught.message
         : 'Impossible de franchir cette sortie.';
+      return false;
     } finally {
       isConfirmingRoomExit.value = false;
     }
@@ -794,7 +744,7 @@ export const useRunStore = defineStore('run', () => {
         try {
           const cachedResponse = await runApi.getRun(cachedRunId);
           const cachedRun = unwrapRunResponse(cachedResponse);
-          if (cachedRun.playerId === getActivePlayerId() &&
+          if (cachedRun.playerId === getActivePlayerId() && !isDeveloperRunMode(cachedRun.mode) &&
               (cachedRun.status === 'Active' || cachedRun.status === 'Suspended')) {
             run = cachedRun;
           }
@@ -808,7 +758,7 @@ export const useRunStore = defineStore('run', () => {
         run = response.run;
       }
 
-      if (!run || (run.status !== 'Active' && run.status !== 'Suspended')) {
+      if (!run || isDeveloperRunMode(run.mode) || (run.status !== 'Active' && run.status !== 'Suspended')) {
         clearSuspendedRunId();
         resumableRun.value = null;
         return;
@@ -844,14 +794,17 @@ export const useRunStore = defineStore('run', () => {
       const response = await runApi.saveAndExitRun(runId);
       const run = unwrapRunResponse(response);
 
-      setSuspendedRunId(run.id);
-      resumableRun.value = {
-        id: run.id,
-        seed: run.seed,
-        savedAt: run.savedAt ?? new Date().toISOString(),
-        currentRoomNumber: run.currentRoomNumber,
-        status: run.status,
-      };
+      // La reprise de l’Île passe par son propre point d’entrée et son API.
+      if (!isDeveloperRunMode(run.mode)) {
+        setSuspendedRunId(run.id);
+        resumableRun.value = {
+          id: run.id,
+          seed: run.seed,
+          savedAt: run.savedAt ?? new Date().toISOString(),
+          currentRoomNumber: run.currentRoomNumber,
+          status: run.status,
+        };
+      }
 
       clearCurrentRun();
       return true;
@@ -876,14 +829,17 @@ export const useRunStore = defineStore('run', () => {
       const response = await runApi.exitMidRoom(runId);
       const run = unwrapRunResponse(response);
 
-      setSuspendedRunId(run.id);
-      resumableRun.value = {
-        id: run.id,
-        seed: run.seed,
-        savedAt: run.savedAt ?? new Date().toISOString(),
-        currentRoomNumber: run.currentRoomNumber,
-        status: run.status,
-      };
+      // La reprise de l’Île passe par son propre point d’entrée et son API.
+      if (!isDeveloperRunMode(run.mode)) {
+        setSuspendedRunId(run.id);
+        resumableRun.value = {
+          id: run.id,
+          seed: run.seed,
+          savedAt: run.savedAt ?? new Date().toISOString(),
+          currentRoomNumber: run.currentRoomNumber,
+          status: run.status,
+        };
+      }
 
       clearCurrentRun();
       return true;
@@ -904,7 +860,7 @@ export const useRunStore = defineStore('run', () => {
     try {
       await runApi.abandonRun(runId);
 
-      clearSuspendedRunId();
+      if (getSuspendedRunId() === runId) clearSuspendedRunId();
       if (resumableRun.value?.id === runId) {
         resumableRun.value = null;
       }
@@ -936,8 +892,11 @@ export const useRunStore = defineStore('run', () => {
   }
 
   function clearCurrentRun() {
+    terminalOpening.value = null;
     currentRun.value = null;
     pendingRewardOffer.value = null;
+    pendingGroundPickupIds.value = [];
+    groundPickupNotice.value = null;
     lastOutcome.value = null;
     resetNpcDialogue();
     useTacticalCombatStore().clearCombat();
@@ -945,7 +904,6 @@ export const useRunStore = defineStore('run', () => {
     error.value = null;
     permanentItemCandidates.value = [];
     isPermanentItemSelectionResolved.value = false;
-    reputationEffects.value = [];
   }
 
   function clearForLogout() {
@@ -1002,7 +960,6 @@ export const useRunStore = defineStore('run', () => {
 
       lastChoiceResult.value = choiceResult;
       lastOutcome.value = null;
-      pushReputationEffects(choiceResult?.appliedEffects);
 
       await refreshPendingRewardIfNeeded();
     });
@@ -1016,16 +973,10 @@ export const useRunStore = defineStore('run', () => {
     if (!currentRun.value) return;
 
     await execute(async () => {
-      const response = activeRoomNpcId.value
-        ? await runApi.chooseRoomNpcDialogueChoice(
-            currentRun.value!.id,
-            activeRoomNpcId.value,
-            choiceId,
-          )
-        : await eventChoiceApi.chooseCurrentEventOption(
-            currentRun.value!.id,
-            { choiceId, optionId: choiceId, eventChoiceId: choiceId },
-          );
+      const response = await eventChoiceApi.chooseCurrentEventOption(
+        currentRun.value!.id,
+        { choiceId, optionId: choiceId, eventChoiceId: choiceId },
+      );
 
       const run = unwrapRunFromEventChoiceResponse(response);
       const choiceResult = unwrapChoiceResultFromEventChoiceResponse(response);
@@ -1039,7 +990,6 @@ export const useRunStore = defineStore('run', () => {
       }
 
       npcDialogueEchoes.value = choiceResult?.narrativeFragments ?? [];
-      pushReputationEffects(choiceResult?.appliedEffects);
 
       if (dialogue) {
         npcDialogue.value = dialogue;
@@ -1054,9 +1004,8 @@ export const useRunStore = defineStore('run', () => {
   }
 
   async function continueAfterNpcDialogue() {
-    const wasRoomActorDialogue = activeRoomNpcId.value !== null;
     resetNpcDialogue();
-    if (!wasRoomActorDialogue) await progressRun();
+    await progressRun();
   }
 
   // -------------------------------------------------------------------------
@@ -1077,7 +1026,6 @@ export const useRunStore = defineStore('run', () => {
   return {
     currentRun,
     currentRoom,
-    currentGrid,
     lastOutcome,
     lastChoiceResult,
     npcDialogue,
@@ -1092,23 +1040,22 @@ export const useRunStore = defineStore('run', () => {
     isRunDefeat,
     gameplayPhase,
     isLoading,
-    actorsAdvancing,
     error,
-    actorInteractionNotice,
     permanentItemCandidates,
     isPermanentItemSelectionResolved,
     isLoadingPermanentItemCandidates,
-    reputationEffects,
-    dismissReputationEffect,
 
     startRun,
     findDeveloperSandbox,
     resetDeveloperSandbox,
+    startHallTraining,
     loadRun,
     progressRun,
-    generateNextNodes,
     loadPendingReward,
     selectReward,
+    openEntranceMerchant,
+    useHallExitRest,
+    claimHallTreasure,
     handleCombatCompleted,
     handleCombatFailed,
     handleCombatEscaped,
@@ -1122,18 +1069,13 @@ export const useRunStore = defineStore('run', () => {
     confirmPermanentItemSelection,
     grantPermanentItem,
     removePalaceLaw,
-    wagerNode,
-    setRoomRiskTier,
-    movePartyTo,
-    advanceRoomActors,
-    interactWithRoomNpc,
     swapGroundItem,
     keepInventoryForGroundItem,
-    searchParty,
-    enterGridNode,
+    inspectInfiniteWayGroundItem,
+    enterNode,
     useCaliceInfini,
-    syncPartySkills,
     syncPartyStats,
+    applyPartyTalents,
 
     resumableRun,
     isLoadingResumableRun,

@@ -16,6 +16,6 @@ public enum LocalRuleConditionType
     ObjectInteraction = 1,
 
     /// <summary>The party interacts with a specific catalog-keyed NPC
-    /// (<see cref="LocalRule.ConditionTargetKey"/>, joined against <see cref="Npcs.RoomNpc.CatalogNpcKey"/>).</summary>
+    /// (<see cref="LocalRule.ConditionTargetKey"/>, joined against the NPC content key).</summary>
     NpcInteraction = 2,
 }

@@ -14,13 +14,21 @@ type TutorialSection = {
 
 const sections: TutorialSection[] = [
   {
-    title: 'Le tour de jeu — le combat tactique',
+    title: 'Infinite Way : choisir son chemin',
+    color: 'var(--mint-dim)',
+    paragraphs: [
+      "Dans chaque salle, choisissez un nœud accessible. Il déclenche un événement, et les branches suivantes s’ouvrent après sa résolution.",
+      "Dans le Hall, survolez un nœud accessible pour repérer les chemins qu’il ouvre. Au fond, choisissez une porte pour passer dans la salle indiquée.",
+    ],
+  },
+  {
+    title: 'Le combat au tour par tour, de profil',
     color: 'var(--mint-dim)',
     paragraphs: [
       "Chaque round annonce son ordre d'initiative. La Vitesse décide qui agit en premier ; quand tous les combattants encore debout ont joué, un nouveau round commence.",
-      "À son tour, un combattant dispose d'un déplacement et d'une action indépendants. Il peut les effectuer dans l'ordre de son choix, ou renoncer à l'un sans perdre l'autre.",
-      "Les obstacles, le relief, la portée et la ligne de vue déterminent les cases valides. Les zones d'effet sont montrées avant validation : cible unique, croix, losange ou carte entière.",
-      "Les statuts exprimés en tours diminuent au fil des rounds. Un effet de trois tours reste donc lisible et prévisible pour les deux camps.",
+      "Chaque combattant occupe un rang : Avant, Milieu ou Arrière. Changer de rang utilise l’action du tour.",
+      "Une attaque physique lancée de l’Avant peut atteindre les trois rangs ennemis ; depuis le Milieu, seulement l’Avant et le Milieu ; depuis l’Arrière, seulement l’Avant. Les compétences magiques ne suivent pas cette limite.",
+      "Les cibles indisponibles sont grisées. Survolez une cible pour lire l’estimation d’un effet ; le journal détaille ensuite les résultats résolus.",
     ],
   },
   {
@@ -33,22 +41,12 @@ const sections: TutorialSection[] = [
     ],
   },
   {
-    title: 'Génération des salles — profondeur, risque, climats',
+    title: 'Génération des salles — profondeur et climats',
     color: 'var(--mint-dim)',
     paragraphs: [
-      "La profondeur mesure votre progression dans le Palais ; le niveau de risque d'une salle influence le nombre et la puissance des ennemis qui s'y trouvent.",
+      "La profondeur mesure votre progression dans le Palais. Les adversaires ordinaires viennent du bestiaire de la pièce et reçoivent +2 % de caractéristiques par pièce franchie, en plus de leur rareté et de leurs talents.",
       "Chaque salle peut porter un climat passager (Gris, Pluie, Canicule, Grêle) qui module temporairement la puissance des ennemis ou la garde de départ des combattants.",
-      "L'état du Palais dans une salle (Neutre, Douloureux, Silencieux…) influence aussi le déroulement des combats qui s'y jouent.",
       "Les Lois du Palais, une fois actives, appliquent des effets qui persistent selon leur portée : le temps de la salle, du combat, ou de toute la run.",
-    ],
-  },
-  {
-    title: 'Réputation et blessures des habitants du Palais',
-    color: 'var(--mint-dim)',
-    paragraphs: [
-      "Chaque choix fait à un PNJ ajuste un score de relation propre à cette rencontre. Ce score, en franchissant certains seuils, fait basculer l'état de ses blessures : Latent, Tendu, puis Rompu.",
-      "Certaines blessures se referment si l'on répare le lien (réversibles) ; d'autres restent ouvertes pour le reste de la traversée une fois rompues (irréversibles).",
-      "Les dons majeurs — objets rares, sorts légendaires — ne sont offerts qu'une seule fois par joueur, et seulement au-delà d'un certain score de relation. La page Réputation récapitule où vous en êtes avec chacun.",
     ],
   },
   {
@@ -63,10 +61,10 @@ const sections: TutorialSection[] = [
 </script>
 
 <template>
-  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded }">
+  <main class="tutorial-page" :class="{ 'tutorial-page--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="tutorial-page__content">
+    <div class="tutorial-page__content carnet-paper carnet-standalone">
       <button v-if="!props.embedded" class="tutorial-page__back" @click="router.back()">← sommaire</button>
 
       <span class="tutorial-page__kicker">Système · comprendre le Palais</span>

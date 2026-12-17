@@ -19,6 +19,123 @@ namespace Leds.GameEngine.UnitTests.Runs.StartRun;
 
 public sealed class StartRunCommandHandlerTests
 {
+    [Theory]
+    [InlineData(RunMode.Normal, "room.halldentree", 100)]
+    [InlineData(RunMode.Normal, "room.halldentree", 99, true)]
+    [InlineData(RunMode.Normal, "room.halldentree", 0, true)]
+    [InlineData(RunMode.Normal, "room.halldentree", 27, true, 2)]
+    [InlineData(RunMode.Normal, "room.other", 0)]
+    [InlineData(RunMode.DeveloperSandbox, "room.halldentree", 0)]
+    public async Task StartingForgeReserveIsOneStackForTheCanonicalHallRunOnly(
+        RunMode mode, string roomKey, int expectedReserve, bool returning = false, int chromaticReserve = 0)
+    {
+        var playerId = Guid.NewGuid();
+        var room = TestGameEngineFactory.CreateThresholdRoom();
+        room.AttachCatalogBinding(new(roomKey, "Hall du Palais", null, null, null, null, null, false));
+        var generator = new Mock<IRunGenerator>();
+        generator.SetupGet(service => service.GeneratorVersion).Returns(Room.InfiniteWayLayout);
+        generator.SetupGet(service => service.MarkovMatrixVersion).Returns("test-matrix");
+        generator.Setup(service => service.GenerateSeed()).Returns("test-hall");
+        generator.Setup(service => service.GenerateInitialRoomAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(room);
+        generator.Setup(service => service.GenerateInitialRoomForWorldAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(room);
+        string[] names = ["player.self", "mina", "thomas", "mane"];
+        var members = names.Select(name => new PlayerRunSnapshotCharacter(
+            Guid.NewGuid(), "character." + name, name, new(100, 12, 6, 0, 10, 0, 0, 20, 0), [])).ToArray();
+        var player = new Mock<IPlayerRunSnapshotGateway>();
+        player.Setup(gateway => gateway.GetRunSnapshotAsync(playerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PlayerRunSnapshot(playerId, "Joueur", members));
+        var catalog = new Mock<ICatalogContentGateway>();
+        var skills = CreateSkillMerger(catalog);
+        catalog.Setup(gateway => gateway.ListCharacterCombatDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(members.Select((member, index) => new CatalogCharacterCombatDefinition(
+                member.DefinitionKey, index == 0 ? "Protagonist" : "Companion", "adaptive", "memoire")).ToArray());
+
+        (string Slug, string Slot)[] pieces = [("casque", "Head"), ("cou", "Neck"), ("cape", "Cape"), ("brassards", "Wrist"),
+            ("main", "Hand"), ("jambiere", "Legs"), ("pied", "Feet"), ("bague", "Ring"), ("bijou", "Relic"),
+            ("epee", "MainWeapon"), ("baton", "MainWeapon"), ("livre", "MainWeapon"), ("sceptre", "MainWeapon")];
+        var definitions = pieces.Select(piece => new CatalogItemDefinitionSnapshot(
+            $"item.palace-starter.{piece.Slug}", "1", piece.Slug, "", null,
+            piece.Slot == "MainWeapon" ? "Weapon" : "Equipment", "HallStarter",
+            "Common", "Equip", "RuntimeRunOnly", "None", 1, false, false, AllowedSlots: [piece.Slot])).ToList();
+        definitions.Add(new(RunItem.PalaceForgeShardKey, "1", "Éclat", "", null, "Consumable",
+            "HallUpgrade", "Common", "NotUsable", "RuntimeRunOnly", "Additive", 100, false, false));
+        catalog.Setup(gateway => gateway.ListActiveItemDefinitionsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(definitions);
+
+        var chromatic = chromaticReserve > 0;
+        var shardOrigin = new RunItemOrigin(RunItemOriginKind.Combat, "Hall du Palais", "Le Veilleur");
+        definitions.Add(new(RunItem.PalaceChromaticShardKey, "1", "Éclat chromatique", "", null, "Consumable",
+            "HallChromaticUpgrade", "Chromatic", "NotUsable", "RuntimeRunOnly", "Additive", 20, false, false));
+        var upgradedKey = chromatic ? "item.palace-starter.casque.chromatic.magicattack" : "item.palace-starter.casque.uncommon";
+        var priorHelmet = RunItem.Rehydrate(RunItemId.New(), upgradedKey, "casque", "",
+            RunItemType.Equipment, chromatic ? RunItemRarity.Chromatic : RunItemRarity.Uncommon, 1, RunItemEffectType.None, 0,
+            DateTime.UnixEpoch, origin: new(RunItemOriginKind.Starter, "Hall du Palais"));
+        if (returning)
+        {
+            definitions.Add(definitions[0] with { Key = upgradedKey, Rarity = chromatic ? "Chromatic" : "Uncommon",
+                EquipmentEffects = chromatic ? [new("StatBonus", "Defense", 15, null, null),
+                    new("StatBonus", "MagicAttack", 5, null, null)] : [new("StatBonus", "Defense", 3, null, null)] });
+        }
+
+        Run? saved = null;
+        var repository = new Mock<IRunRepository>();
+        repository.Setup(repo => repo.AddAsync(It.IsAny<Run>(), It.IsAny<CancellationToken>()))
+            .Callback<Run, CancellationToken>((run, _) => saved = run).Returns(Task.CompletedTask);
+        if (returning)
+        {
+            repository.Setup(repo => repo.GetLastPalaceWardrobeAsync(playerId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PalaceWardrobeSnapshot([priorHelmet],
+                    [new("character.mina", [new(priorHelmet.Id.Value, null, upgradedKey, "Head")])],
+                    expectedReserve == 0 ? null : new PalaceForgeReserve(expectedReserve, new(RunItemOriginKind.Starter, "Hall du Palais")),
+                    chromatic ? [new(RunItem.CanonicalConsumableStackLimit, shardOrigin), new(chromaticReserve, shardOrigin)] : null));
+        }
+
+        var handler = new StartRunCommandHandler(generator.Object, repository.Object, player.Object,
+            CreateProfileGateway(playerId).Object, Mock.Of<IAmbientPalaceLawPromulgator>(), skills,
+            new PlayerStatMerger(), Mock.Of<IClock>(), catalog.Object);
+
+        var created = await handler.Handle(new StartRunCommand(playerId, Mode: mode), default);
+        if (returning)
+        {
+            var mina = saved!.PlayerSnapshot!.Characters.Single(hero => hero.DefinitionKey == "character.mina");
+            var assignment = mina.EquipmentLoadout.Should().ContainSingle().Which;
+            assignment.ItemDefinitionKey.Should().Be(upgradedKey);
+            assignment.RunItemId.Should().NotBe(priorHelmet.Id.Value);
+            saved.OwnedRunItems.Should().ContainSingle(item => item.Id.Value == assignment.RunItemId);
+            saved.OwnedRunItems.Should().NotContain(item => item.DefinitionKey == "item.palace-starter.casque");
+            saved.PlayerSnapshot.Characters.First().EquipmentLoadout.Should().BeEmpty();
+            mina.StatBlock.Defense.Should().Be(chromatic ? 21 : 9);
+            mina.StatBlock.MagicAttack.Should().Be(members[1].Stats.MagicAttack + (chromatic ? 5 : 0));
+        }
+        else if (mode != RunMode.Normal)
+        {
+            repository.Verify(repo => repo.GetLastPalaceWardrobeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        if (expectedReserve == 0)
+        {
+            created.Run.InventoryItems.Should().BeEmpty();
+            saved!.RunItems.Should().BeEmpty();
+        }
+        else
+        {
+            var shard = saved!.RunItems.Should().ContainSingle(item => item.DefinitionKey == RunItem.PalaceForgeShardKey).Which;
+            shard.DefinitionKey.Should().Be(RunItem.PalaceForgeShardKey);
+            shard.Quantity.Should().Be(expectedReserve);
+            shard.Origin.Should().Be(new RunItemOrigin(RunItemOriginKind.Starter, "Hall du Palais"));
+            created.Run.InventoryItems.Should().ContainSingle(item => item.DefinitionKey == RunItem.PalaceForgeShardKey)
+                .Which.Quantity.Should().Be(expectedReserve);
+        }
+
+        if (chromatic)
+            saved!.RunItems.Where(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey
+                    && item.Origin == shardOrigin).Select(item => item.Quantity)
+                .Should().BeEquivalentTo([RunItem.CanonicalConsumableStackLimit, chromaticReserve]);
+        else
+            created.Run.InventoryItems.Should().NotContain(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey);
+    }
+
     [Fact]
     public async Task Handle_ShouldReject_WhenAccountAlreadyHasActiveOrSuspendedRun()
     {
@@ -69,6 +186,9 @@ public sealed class StartRunCommandHandlerTests
                 new CatalogCharacterCombatDefinition(
                     "character.mane", "Companion", "glass-cannon", "rupture")
             ]);
+        gateway
+            .Setup(g => g.ListNpcDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         gateway
             .Setup(g => g.GetSkillDefinitionByKeyAsync(
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -136,13 +256,10 @@ public sealed class StartRunCommandHandlerTests
                 playerId,
                 "Test Player",
                 [],
-                new PlayerProgressionView(0, 0),
+                new PlayerProgressionView(0),
                 permanentItemKeys
                     .Select(key => new PlayerPermanentItemView(key, null, DateTimeOffset.UtcNow))
                     .ToArray()));
-        gateway
-            .Setup(g => g.GetNpcReputationScoresAsync(playerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<NpcReputationScoreView>());
         return gateway;
     }
 
@@ -237,11 +354,11 @@ public sealed class StartRunCommandHandlerTests
         response.Run.Status.Should().Be(RunStatus.Active.ToString());
         var allNodes = response.Run.CurrentRoom.Nodes.ToArray();
 
-        allNodes.Should().HaveCount(6);
+        allNodes.Should().HaveCount(7);
 
         response.Run.CurrentRoom.AvailableNodes
             .Should()
-            .HaveCount(5);
+            .HaveCount(2);
 
         response.Run.CurrentRoom.AvailableNodes
             .Should()
@@ -1216,95 +1333,6 @@ public sealed class StartRunCommandHandlerTests
 
         capturedRun.CaliceInfiniEnabled.Should().BeTrue();
         capturedRun.CanUseCaliceInfini.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Handle_ShouldSetReputationGainBonus_WhenPlayerOwnsPelucheDeMina()
-    {
-        var playerId = Guid.NewGuid();
-        var now = new DateTimeOffset(2026, 7, 12, 12, 0, 0, TimeSpan.Zero);
-
-        var initialRoom = TestGameEngineFactory.CreateThresholdRoom();
-
-        var generator = new Mock<IRunGenerator>();
-        generator.SetupGet(service => service.GeneratorVersion).Returns("gen-0.1.0");
-        generator.SetupGet(service => service.MarkovMatrixVersion).Returns("markov-0.1.0");
-        generator.Setup(service => service.GenerateSeed()).Returns("seed-test-peluche-mina");
-        generator.Setup(service => service.GenerateInitialRoomAsync("seed-test-peluche-mina", CancellationToken.None)).ReturnsAsync(initialRoom);
-
-        var repository = new Mock<IRunRepository>();
-
-        var playerGateway = new Mock<IPlayerRunSnapshotGateway>();
-        playerGateway
-            .Setup(g => g.GetRunSnapshotAsync(playerId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PlayerRunSnapshot(
-                playerId,
-                "Test Player",
-                [new PlayerRunSnapshotCharacter(
-                    Guid.NewGuid(),
-                    "character.player.self",
-                    "Le Porteur",
-                    Stats: new PlayerRunSnapshotCharacterStats(
-                        MaxVitality: 100,
-                        AttackPower: 12,
-                        Defense: 6,
-                        StartingGuard: 0,
-                        Speed: 10,
-                        Initiative: 10,
-                        Focus: 0,
-                        Mana: 0,
-                        Charge: 0),
-                    Skills: [
-                        new PlayerRunSnapshotCharacterSkill(
-                            SkillDefinitionKey: "skill.basic.strike",
-                            DisplayName: "Frappe",
-                            SkillType: "Damage",
-                            TargetingMode: "SingleEnemy",
-                            EffectType: "Damage",
-                            ManaCost: 0,
-                            ChargeCost: 0,
-                            BasePower: 10),
-                        new PlayerRunSnapshotCharacterSkill(
-                            SkillDefinitionKey: "skill.basic.guard",
-                            DisplayName: "Garde",
-                            SkillType: "Defense",
-                            TargetingMode: "Self",
-                            EffectType: "Guard",
-                            ManaCost: 0,
-                            ChargeCost: 0,
-                            BasePower: 5)
-                    ])]));
-
-        var clock = new Mock<IClock>();
-        clock.SetupGet(service => service.UtcNow).Returns(now);
-
-        var catalogGateway = new Mock<ICatalogContentGateway>();
-        var palaceLawPromulgator = new Mock<IAmbientPalaceLawPromulgator>();
-        palaceLawPromulgator
-            .Setup(p => p.PromulgateForRoomTransitionAsync(It.IsAny<Run>(), It.IsAny<Room>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        ConfigurePermanentBehavior(catalogGateway, "canon.item.peluche-mina", "reputation-gain-plus-ten");
-        var playerProfileGateway = CreateProfileGateway(playerId, "canon.item.peluche-mina");
-        var handler = new StartRunCommandHandler(
-            generator.Object,
-            repository.Object,
-            playerGateway.Object,
-            playerProfileGateway.Object,
-            palaceLawPromulgator.Object,
-            CreateSkillMerger(catalogGateway),
-            new PlayerStatMerger(),
-            clock.Object,
-            catalogGateway.Object);
-
-        await handler.Handle(
-            new StartRunCommand(playerId),
-            CancellationToken.None);
-
-        var capturedRun = (Run)repository.Invocations
-            .Single(i => i.Method.Name == nameof(IRunRepository.AddAsync)).Arguments[0];
-
-        capturedRun.ReputationGainBonusPercent.Should().Be(10);
     }
 
     [Fact]

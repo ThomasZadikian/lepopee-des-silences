@@ -6,7 +6,6 @@ public sealed class PlayerProfile
 {
     private readonly List<PlayerPermanentUnlock> _permanentUnlocks;
     private readonly List<PlayerPermanentItem> _permanentItems;
-    private readonly List<NpcReputationScore> _npcReputationScores;
 
     private PlayerProfile(PlayerProfileSnapshot snapshot)
     {
@@ -20,7 +19,6 @@ public sealed class PlayerProfile
         UpdatedAtUtc = snapshot.UpdatedAtUtc;
         _permanentUnlocks = snapshot.PermanentUnlocks?.ToList() ?? [];
         _permanentItems = snapshot.PermanentItems?.ToList() ?? [];
-        _npcReputationScores = snapshot.NpcReputationScores?.ToList() ?? [];
     }
 
     public PlayerId Id { get; }
@@ -32,7 +30,6 @@ public sealed class PlayerProfile
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public IReadOnlyCollection<PlayerPermanentUnlock> PermanentUnlocks => _permanentUnlocks.AsReadOnly();
     public IReadOnlyCollection<PlayerPermanentItem> PermanentItems => _permanentItems.AsReadOnly();
-    public IReadOnlyCollection<NpcReputationScore> NpcReputationScores => _npcReputationScores.AsReadOnly();
 
     public static PlayerProfile Create(string displayName, DateTimeOffset createdAtUtc)
     {
@@ -81,8 +78,6 @@ public sealed class PlayerProfile
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(key => PlayerCharacterSkill.Create(key, now, "archetype", equipped.Contains(key)))
             .ToArray();
-        if (skills.Length == 0)
-            throw new DomainException("An archetype must declare at least one starter skill.");
 
         var character = PlayerCharacter.CreatePlayable(
             "character.player.self", displayName, archetype.Key, archetype.BaseStats, skills);
@@ -92,7 +87,7 @@ public sealed class PlayerProfile
             if (string.IsNullOrWhiteSpace(starter.ItemDefinitionKey))
                 throw new DomainException("Starter item definition key is required.");
             var id = OwnedItemInstanceId.New();
-            var owned = PlayerPermanentItem.Create(id, starter.ItemDefinitionKey, null, now);
+            var owned = PlayerPermanentItem.Create(id, starter.ItemDefinitionKey, null, now, new PlayerItemOrigin("Starter"));
             _permanentItems.Add(owned);
             var item = PlayerCharacterItem.Rehydrate(id, starter.ItemDefinitionKey, now, "archetype", null);
             character.AddItem(item);
@@ -160,7 +155,8 @@ public sealed class PlayerProfile
         PlayerCharacterId ownerCharacterId,
         IReadOnlyCollection<string> itemDefinitionKeys,
         Guid? sourceRunId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        PlayerItemOrigin? origin = null)
     {
         var owner = Roster.GetRequired(ownerCharacterId);
 
@@ -170,7 +166,7 @@ public sealed class PlayerProfile
                 && string.Equals(item.ItemDefinitionKey, itemDefinitionKey, StringComparison.OrdinalIgnoreCase));
             if (owned is null)
             {
-                owned = PlayerPermanentItem.Create(itemDefinitionKey, sourceRunId, now);
+                owned = PlayerPermanentItem.Create(itemDefinitionKey, sourceRunId, now, origin);
                 _permanentItems.Add(owned);
             }
 
@@ -267,34 +263,6 @@ public sealed class PlayerProfile
         Touch(now);
     }
 
-    public void RecruitCompanion(
-        string companionDefinitionKey,
-        string displayName,
-        PlayerCharacterStatBlock statBlock,
-        IReadOnlyCollection<string> skillKeys,
-        DateTimeOffset now)
-    {
-        if (Roster.Characters.Any(c =>
-                string.Equals(c.DefinitionKey, companionDefinitionKey, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(c.CharacterType, "Companion", StringComparison.OrdinalIgnoreCase)))
-            return;
-
-        var skills = skillKeys
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(key => PlayerCharacterSkill.Create(key, now, "npc-offering", isEquipped: true))
-            .ToArray();
-
-        var companion = PlayerCharacter.Create(
-            companionDefinitionKey,
-            displayName,
-            statBlock,
-            skills,
-            characterType: "Companion");
-
-        Roster.AddCharacter(companion);
-        Touch(now);
-    }
-
     public void Touch(DateTimeOffset updatedAtUtc)
     {
         UpdatedAtUtc = updatedAtUtc;
@@ -326,33 +294,6 @@ public sealed class PlayerProfile
             Touch(now);
     }
 
-    public void UpsertNpcReputationScores(IReadOnlyCollection<NpcReputationScore> scores, DateTimeOffset now)
-    {
-        foreach (var score in scores)
-        {
-            var existing = _npcReputationScores.FirstOrDefault(s =>
-                string.Equals(s.NpcKey, score.NpcKey, StringComparison.OrdinalIgnoreCase));
-
-            if (existing is null)
-            {
-                _npcReputationScores.Add(score);
-            }
-            else
-            {
-                existing.ApplyDelta(
-                    score.Score - existing.Score,
-                    score.TimesMet - existing.TimesMet,
-                    score.CurrentDialogueNodeKey,
-                    now);
-            }
-        }
-
-        Touch(now);
-    }
-
-    public NpcReputationScore? GetNpcReputationScore(string npcKey) =>
-        _npcReputationScores.FirstOrDefault(s =>
-            string.Equals(s.NpcKey, npcKey, StringComparison.OrdinalIgnoreCase));
 
     public void LearnSkill(PlayerCharacterId characterId, string skillKey, string? source, DateTimeOffset now)
     {
@@ -381,21 +322,6 @@ public sealed class PlayerProfile
     public bool TrySpendCurrency(DateTimeOffset now, int amount)
     {
         var succeeded = Progression.TrySpendCurrency(amount);
-        if (succeeded)
-            Touch(now);
-
-        return succeeded;
-    }
-
-    public void AwardHimLitCurrency(DateTimeOffset now, int amount)
-    {
-        Progression.AwardHimLitCurrency(amount);
-        Touch(now);
-    }
-
-    public bool TrySpendHimLitCurrency(DateTimeOffset now, int amount)
-    {
-        var succeeded = Progression.TrySpendHimLitCurrency(amount);
         if (succeeded)
             Touch(now);
 
@@ -451,5 +377,4 @@ public sealed record PlayerProfileSnapshot
     public MainStoryProgress? MainStoryProgress { get; init; }
     public IReadOnlyCollection<PlayerPermanentUnlock>? PermanentUnlocks { get; init; }
     public IReadOnlyCollection<PlayerPermanentItem>? PermanentItems { get; init; }
-    public IReadOnlyCollection<NpcReputationScore>? NpcReputationScores { get; init; }
 }

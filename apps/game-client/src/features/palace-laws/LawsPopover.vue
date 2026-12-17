@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, watchEffect } from 'vue';
+import { nocturneRarityAttrs } from '../../shared/theme/nocturneRarity';
 import RoomClimatePanel from '../room-climate/RoomClimatePanel.vue';
 import type { ActivePalaceLawDto, RoomClimateStateDto } from '../runs/types/runTypes';
 import { upcomingRoomsApi } from './api/upcomingRoomsApi';
 import type { UpcomingRoomDto } from './types/upcomingRoomsTypes';
 
 const props = defineProps<{
+  embedded?: boolean;
   laws?: ActivePalaceLawDto[] | null;
   roomClimate?: RoomClimateStateDto | null;
   showRoomClimate?: boolean;
@@ -47,13 +49,14 @@ function primaryDomain(law: ActivePalaceLawDto): string {
 <template>
   <div
     class="lp-root"
-    role="dialog"
-    aria-modal="true"
+    :class="{ 'carnet-embedded': embedded }"
+    :role="embedded ? undefined : 'dialog'"
+    :aria-modal="embedded ? undefined : true"
     aria-label="Influences actives"
     tabindex="-1"
     @keydown.escape="emit('close')"
   >
-    <button class="lp-close" @click="emit('close')" aria-label="Fermer">✕</button>
+    <button v-if="!embedded" class="lp-close" @click="emit('close')" aria-label="Fermer">✕</button>
 
     <RoomClimatePanel v-if="showRoomClimate" :climate="roomClimate" />
 
@@ -66,7 +69,7 @@ function primaryDomain(law: ActivePalaceLawDto): string {
       <div v-for="law in laws" :key="law.key" class="lp-law">
         <div class="lp-law__chips">
           <span v-if="primaryDomain(law)" class="lp-chip">{{ primaryDomain(law) }}</span>
-          <span v-if="law.rarity" class="lp-chip">{{ law.rarity }}</span>
+          <span v-if="law.rarity" class="lp-chip lp-chip--rarity rarity-prism-label" v-bind="nocturneRarityAttrs(law.rarity)">{{ law.rarity }}</span>
           <span v-if="law.polarity" class="lp-chip" :class="{ 'lp-chip--danger': law.polarity === 'Négative' }">{{ law.polarity }}</span>
         </div>
         <span class="lp-law__name">{{ law.displayName || law.key }} <span class="lp-law__version">v{{ law.version }}</span></span>

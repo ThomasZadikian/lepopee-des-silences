@@ -43,6 +43,21 @@ public sealed class PlayerProfileTests
     }
 
     [Fact]
+    public void DraftArchetypeAllowsCharacterWithoutOldItemsOrSkills()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var profile = PlayerProfile.Create("Test", now);
+        var archetype = new ArchetypeDefinitionSnapshot(
+            "archetype.porteur", PlayerCharacterStatBlock.CreateDefaultPorteur(), [], [], [], []);
+
+        var character = profile.CreatePlayableCharacter("Voyageur", archetype, now);
+
+        character.SkillKeys.Should().BeEmpty();
+        character.EquippedSkillKeys.Should().BeEmpty();
+        character.Items.Should().BeEmpty();
+    }
+
+    [Fact]
     public void AwardCurrency_ShouldIncrementProgressionAndTouchProfile()
     {
         var createdAt = DateTimeOffset.UtcNow;
@@ -110,78 +125,6 @@ public sealed class PlayerProfileTests
         var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
 
         var act = () => profile.TrySpendCurrency(DateTimeOffset.UtcNow, 0);
-
-        act.Should().Throw<DomainException>().WithMessage("*Currency amount*");
-    }
-
-    [Fact]
-    public void AwardHimLitCurrency_ShouldIncrementProgressionAndTouchProfile()
-    {
-        var createdAt = DateTimeOffset.UtcNow;
-        var profile = PlayerProfile.Create("Test", createdAt);
-        var awardedAt = createdAt.AddMinutes(5);
-
-        profile.AwardHimLitCurrency(awardedAt, 25);
-
-        profile.Progression.HimLitShardCount.Should().Be(25);
-        profile.UpdatedAtUtc.Should().Be(awardedAt);
-    }
-
-    [Fact]
-    public void AwardHimLitCurrency_ShouldAccumulateAcrossMultipleAwards()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-
-        profile.AwardHimLitCurrency(DateTimeOffset.UtcNow, 25);
-        profile.AwardHimLitCurrency(DateTimeOffset.UtcNow, 50);
-
-        profile.Progression.HimLitShardCount.Should().Be(75);
-    }
-
-    [Fact]
-    public void AwardHimLitCurrency_ShouldRejectNonPositiveAmount()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-
-        var act = () => profile.AwardHimLitCurrency(DateTimeOffset.UtcNow, 0);
-
-        act.Should().Throw<DomainException>().WithMessage("*Currency amount*");
-    }
-
-    [Fact]
-    public void TrySpendHimLitCurrency_ShouldDecrementAndReturnTrue_WhenAffordable()
-    {
-        var createdAt = DateTimeOffset.UtcNow;
-        var profile = PlayerProfile.Create("Test", createdAt);
-        profile.AwardHimLitCurrency(createdAt, 100);
-        var spentAt = createdAt.AddMinutes(5);
-
-        var succeeded = profile.TrySpendHimLitCurrency(spentAt, 30);
-
-        succeeded.Should().BeTrue();
-        profile.Progression.HimLitShardCount.Should().Be(70);
-        profile.UpdatedAtUtc.Should().Be(spentAt);
-    }
-
-    [Fact]
-    public void TrySpendHimLitCurrency_ShouldReturnFalseAndLeaveBalanceUnchanged_WhenInsufficientFunds()
-    {
-        var createdAt = DateTimeOffset.UtcNow;
-        var profile = PlayerProfile.Create("Test", createdAt);
-        profile.AwardHimLitCurrency(createdAt, 10);
-
-        var succeeded = profile.TrySpendHimLitCurrency(createdAt.AddMinutes(5), 30);
-
-        succeeded.Should().BeFalse();
-        profile.Progression.HimLitShardCount.Should().Be(10);
-    }
-
-    [Fact]
-    public void TrySpendHimLitCurrency_ShouldRejectNonPositiveAmount()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-
-        var act = () => profile.TrySpendHimLitCurrency(DateTimeOffset.UtcNow, 0);
 
         act.Should().Throw<DomainException>().WithMessage("*Currency amount*");
     }
@@ -270,54 +213,6 @@ public sealed class PlayerProfileTests
         profile.HasPermanentUnlock("npc.hitomi:offer.skill").Should().BeTrue();
         profile.HasPermanentUnlock("npc.elyas:milestone.trust").Should().BeTrue();
         profile.HasPermanentUnlock("npc.owen:milestone.trust").Should().BeFalse();
-    }
-
-    [Fact]
-    public void RecruitCompanion_ShouldAddCharacterToRoster_WhenNotAlreadyRecruited()
-    {
-        var profile = CreateProfileWithCharacter();
-        var now = DateTimeOffset.UtcNow;
-        var statBlock = PlayerCharacterStatBlock.Create(
-            maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-            speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0);
-
-        profile.RecruitCompanion("character.thomas", "Thomas", statBlock, ["skill.basic.guard"], now);
-
-        profile.Roster.Characters.Should().HaveCount(2);
-        var companion = profile.Roster.Characters.Single(c => c.DefinitionKey == "character.thomas");
-        companion.DisplayName.Should().Be("Thomas");
-        companion.CharacterType.Should().Be("Companion");
-        companion.EquippedSkillKeys.Should().Contain("skill.basic.guard");
-    }
-
-    [Fact]
-    public void RecruitCompanion_ShouldBeIdempotent_WhenCalledTwiceWithSameKey()
-    {
-        var profile = CreateProfileWithCharacter();
-        var now = DateTimeOffset.UtcNow;
-        var statBlock = PlayerCharacterStatBlock.Create(
-            maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-            speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0);
-
-        profile.RecruitCompanion("character.thomas", "Thomas", statBlock, ["skill.basic.guard"], now);
-        profile.RecruitCompanion("character.thomas", "Thomas", statBlock, ["skill.basic.guard"], now);
-
-        profile.Roster.Characters.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public void RecruitCompanion_ShouldNotGrantCatchUpStatPoints_WhenNoCharacterHasInvestedAnyYet()
-    {
-        var profile = PlayerProfile.Create("Test", DateTimeOffset.UtcNow);
-        var now = DateTimeOffset.UtcNow;
-        var statBlock = PlayerCharacterStatBlock.Create(
-            maxVitality: 85, attackPower: 15, defense: 4, startingGuard: 0,
-            speed: 13, initiative: 12, focus: 3, mana: 15, charge: 0);
-
-        profile.RecruitCompanion("character.mane", "Mané", statBlock, ["skill.basic.strike"], now);
-
-        profile.Progression.UnspentStatPoints.Should().Be(0);
-        profile.Progression.TotalStatPointsEarned.Should().Be(0);
     }
 
     [Fact]
@@ -705,8 +600,6 @@ public sealed class PlayerProgressionTests
         progression.TotalRunsStarted.Should().Be(0);
         progression.TotalRunsCompleted.Should().Be(0);
         progression.TotalRunsFailed.Should().Be(0);
-        progression.UnspentStatPoints.Should().Be(0);
-        progression.TotalStatPointsEarned.Should().Be(0);
     }
 }
 

@@ -2,7 +2,6 @@ using FluentAssertions;
 using Leds.Catalog.Infrastructure.Persistence;
 using Leds.Catalog.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Leds.Catalog.IntegrationTests.Persistence;
 
@@ -17,7 +16,7 @@ public sealed class CatalogIntegrityValidatorCoverageTests
     public async Task Validate_should_accumulate_invalid_skill_enemy_npc_and_item_contracts()
     {
         await using var context = _fixture.CreateContext().Context;
-        await new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance).ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedValidationRowsAsync(context);
 
         var skill = await context.SkillDefinitions.FirstAsync(x => x.Status == "Active");
         skill.EmotionalRegister = "unknown-register";
@@ -172,7 +171,7 @@ public sealed class CatalogIntegrityValidatorCoverageTests
     public async Task Validate_should_accumulate_invalid_room_world_law_and_story_contracts()
     {
         await using var context = _fixture.CreateContext().Context;
-        await new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance).ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedValidationRowsAsync(context);
 
         var rooms = await context.RoomDefinitions.Where(x => x.Status == "Active").Take(6).ToArrayAsync();
         rooms.Should().HaveCountGreaterThanOrEqualTo(6);
@@ -195,7 +194,16 @@ public sealed class CatalogIntegrityValidatorCoverageTests
             .Include(x => x.EntryRoomDefinition)
             .FirstAsync();
         world.Version = string.Empty;
-        world.EntryRoomDefinition.Status = "Inactive";
+        // Keep malformed active rooms visible to the validator, regardless of which
+        // seed row happened to be the original entry room.
+        var inactiveEntry = new RoomDefinitionEntity
+        {
+            Id = Guid.NewGuid(), Key = "fixture.room.inactive-entry", DisplayName = "Inactive entry",
+            Description = "Synthetic entry", Version = "1.0", Status = "Inactive",
+            Theme = "Memory", RoomFamily = "Threshold", RoomRarity = "Common"
+        };
+        context.RoomDefinitions.Add(inactiveEntry);
+        world.EntryRoomDefinition = inactiveEntry;
 
         var roomTypes = await context.RoomTypeDefinitions.Where(x => x.Status == "Active").Take(3).ToArrayAsync();
         roomTypes.Should().HaveCountGreaterThanOrEqualTo(3);
@@ -260,18 +268,11 @@ public sealed class CatalogIntegrityValidatorCoverageTests
     public async Task Validate_should_reject_catalog_without_active_core_collections()
     {
         await using var context = _fixture.CreateContext().Context;
-        await new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance).ApplyBaseSeedAsync();
+        var validator = new CatalogIntegrityValidator(context);
+        var draft = () => validator.ValidateDraftAsync();
+        await draft.Should().NotThrowAsync();
 
-        await context.SkillDefinitions.Where(x => x.Status == "Active")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, "Inactive"));
-        await context.EnemyDefinitions.Where(x => x.Status == "Active")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, "Inactive"));
-        await context.NpcDefinitions.Where(x => x.Status == "Active")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, "Inactive"));
-        await context.ItemDefinitions.Where(x => x.Status == "Active")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, "Inactive"));
-
-        var act = () => new CatalogIntegrityValidator(context).ValidateAsync();
+        var act = () => validator.ValidateAsync();
 
         var assertion = await act.Should().ThrowAsync<InvalidOperationException>();
         assertion.Which.Message.Should().Contain("at least one active skill")

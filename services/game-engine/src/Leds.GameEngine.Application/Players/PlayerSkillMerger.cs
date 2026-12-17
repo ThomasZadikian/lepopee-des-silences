@@ -9,9 +9,6 @@ namespace Leds.GameEngine.Application.Players;
 /// Shared skill-merge computation: for a given player-service character snapshot,
 /// resolves the effective combat skill list (equipped skills, re-resolved against the
 /// catalog for authoritative mechanics) plus any skill granted by an equipped item.
-/// Extracted from <c>StartRunCommandHandler</c> so the Grimoire's mid-run skill resync
-/// (<c>SyncPartySkillsCommandHandler</c>) can reuse the exact same merge logic instead
-/// of duplicating it and silently drifting (e.g. dropping item-granted skills).
 /// </summary>
 public sealed class PlayerSkillMerger
 {
@@ -79,7 +76,8 @@ public sealed class PlayerSkillMerger
     /// guarantees the equipped skill KEY is correct — DisplayName/EffectType/BasePower
     /// there can be a best-effort projection. Every key is therefore re-resolved against
     /// Catalog, the authoritative source. A missing definition blocks the run instead of
-    /// manufacturing a Physical/Neutral skill with incomplete mechanics.
+    /// manufacturing a skill with incomplete mechanics. Obsolete built-in slots from old
+    /// character snapshots are ignored when absent from the Catalog.
     /// </summary>
     public async Task<IReadOnlyCollection<MergedCharacterSkill>> MergeSkillsAsync(
         PlayerRunSnapshotCharacter character,
@@ -97,9 +95,15 @@ public sealed class PlayerSkillMerger
             .ToArray();
 
         var grantedSkills = await CollectGrantedSkillsAsync(grantedSkillKeys, cancellationToken);
-        var catalogLearnedSkills = await CollectGrantedSkillsAsync(character.SkillKeys, cancellationToken);
+        var catalogLearnedSkills = await CollectGrantedSkillsAsync(
+            character.SkillKeys, cancellationToken, ignoreMissingLegacySlots: true);
 
         return character.Skills
+            // Old snapshots often list the built-in slots. If the cleared Catalog
+            // no longer carries them, they must not prevent starting a traversal.
+            .Where(skill => !IsLegacySystemSlot(skill.SkillDefinitionKey)
+                || catalogLearnedSkills.Any(known =>
+                    string.Equals(known.Key, skill.SkillDefinitionKey, StringComparison.OrdinalIgnoreCase)))
             .Select(fallback =>
             {
                 var fromCatalog = catalogLearnedSkills.FirstOrDefault(
@@ -156,9 +160,14 @@ public sealed class PlayerSkillMerger
         };
     }
 
+    private static bool IsLegacySystemSlot(string key) =>
+        string.Equals(key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(key, "skill.basic.guard", StringComparison.OrdinalIgnoreCase);
+
     private async Task<IReadOnlyCollection<CatalogSkillDefinition>> CollectGrantedSkillsAsync(
         IReadOnlyCollection<string> skillKeys,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ignoreMissingLegacySlots = false)
     {
         if (skillKeys.Count == 0)
         {
@@ -170,6 +179,7 @@ public sealed class PlayerSkillMerger
         foreach (var skillKey in skillKeys)
         {
             var skill = await _catalogGateway.GetSkillDefinitionByKeyAsync(skillKey, cancellationToken);
+            if (skill is null && ignoreMissingLegacySlots && IsLegacySystemSlot(skillKey)) continue;
             if (skill is null)
                 throw new InvalidOperationException($"Skill definition '{skillKey}' could not be resolved from Catalog.");
 

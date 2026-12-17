@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -10,6 +10,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
 }>();
+
+const reader = ref<HTMLDialogElement | null>(null);
+watch(reader, (dialog) => {
+  if (!dialog) return;
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+}, { flush: 'post' });
 
 const currentPage = ref(0);
 const direction = ref<'flip-next' | 'flip-prev'>('flip-next');
@@ -39,21 +46,24 @@ function close() {
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'ArrowRight') next();
   else if (event.key === 'ArrowLeft') prev();
-  else if (event.key === 'Escape') close();
+  else if (event.key === 'Escape') { event.preventDefault(); close(); }
 }
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="book-fade">
-      <div
+      <dialog
         v-if="modelValue"
+        ref="reader"
+        :aria-label="title"
+        @cancel.prevent="close"
         class="book-backdrop"
         tabindex="-1"
         @click.self="close"
         @keydown="onKeydown"
       >
-        <div class="book panel" role="dialog" :aria-modal="true" :aria-label="title">
+        <div class="book panel carnet-paper" role="dialog" :aria-modal="true" :aria-label="title">
           <header class="book__head">
             <span class="system-label">Carnet</span>
             <h3 class="book__title">{{ title }}</h3>
@@ -78,7 +88,7 @@ function onKeydown(event: KeyboardEvent) {
             <button class="book__nav" :disabled="!canGoNext" @click="next">Page suivante ›</button>
           </footer>
         </div>
-      </div>
+      </dialog>
     </Transition>
   </Teleport>
 </template>
@@ -87,12 +97,20 @@ function onKeydown(event: KeyboardEvent) {
 .book-backdrop {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   z-index: 220;
-  display: grid;
   place-items: center;
   background: color-mix(in oklch, var(--void), transparent 22%);
   backdrop-filter: blur(3px);
 }
+
+.book-backdrop[open] { display: grid; }
 
 .book {
   width: min(34rem, 90vw);

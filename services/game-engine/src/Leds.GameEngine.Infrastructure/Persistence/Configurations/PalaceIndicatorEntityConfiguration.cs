@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Leds.GameEngine.Infrastructure.Persistence.Configurations;
 
-public sealed class PalaceIndicatorEntityConfiguration : IEntityTypeConfiguration<Entities.PalaceIndicatorEntity>
+// Preserve existing tables and rows in EF’s model without registering a runtime reader or writer.
+internal sealed class PalaceIndicatorEntityConfiguration : IEntityTypeConfiguration<Entities.PalaceIndicatorEntity>
 {
     public void Configure(EntityTypeBuilder<Entities.PalaceIndicatorEntity> builder)
     {

@@ -12,6 +12,8 @@ public sealed class RewardOfferEntity
     public string? CatalogRewardTemplateKey { get; set; }
     public string? CatalogRewardTemplateVersion { get; set; }
     public string? DefeatedEnemiesJson { get; set; }
+    public string? BonusLootJson { get; set; }
+    public int PalaceShardsAwarded { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? SelectedAtUtc { get; set; }
 
@@ -35,6 +37,7 @@ public sealed class RewardOptionEntity
     public int? BaseAmount { get; set; }
     public int? ScaledAmount { get; set; }
     public int PalaceShardCost { get; set; }
+    // Preserved historical offer cost. Current prices are exclusively in Palace shards.
     public int HimLitShardCost { get; set; }
     public bool IsSelected { get; set; }
     public int SelectionOrder { get; set; }

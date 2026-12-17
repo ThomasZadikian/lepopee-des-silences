@@ -16,7 +16,7 @@ public static class CatalogItemEquipmentEffectValidator
     };
     private static readonly IReadOnlySet<string> SupportedStatKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "MaxVitality", "AttackPower", "Defense", "Guard", "Speed", "Focus",
+        "MaxVitality", "AttackPower", "Defense", "Guard", "StartingGuard", "Evasion", "Speed", "Focus",
         "MagicAttack", "MagicDefense", "Mana", "Movement", "RunItemCapacity"
     };
     private static readonly IReadOnlySet<string> SupportedRuntimeBehaviors = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -28,7 +28,7 @@ public static class CatalogItemEquipmentEffectValidator
         "tactical-extend-periodic-duration", "tactical-temporal-slow",
         "tactical-mind-control", "known-forge-skill-awards-eight-points",
         "run-journal", "deny-palace-law", "reputation-gain-plus-ten",
-        "himlit-protection", "infinite-chalice"
+        "himlit-protection", "infinite-chalice", "neutral-basic-attack"
     };
 
     public static void Validate(string itemKey, IEnumerable<CatalogItemEquipmentEffect> effects)

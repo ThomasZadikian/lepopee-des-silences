@@ -302,7 +302,7 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateItemRewardOffer_ShouldReturnFourChoices_WhenAbondanceIsActive()
+    public async Task CreateItemRewardOffer_ShouldIgnoreRetiredAbondance()
     {
         var modifier = RunModifier.Create(
             RunModifierType.AbondanceExtraChoiceEnabled, 1, RunModifierDuration.UntilFloorEnds, "PalaceLaw", "law-abondance-test");
@@ -310,7 +310,7 @@ public sealed class RewardOfferFactoryTests
         var offer = await CreateFactory().CreateItemRewardOfferAsync(
             "default", riskLevel: 25, [modifier], "seed", Guid.NewGuid(), Guid.NewGuid());
 
-        offer.Choices.Should().HaveCount(4);
+        offer.Choices.Should().HaveCount(3);
     }
 
     [Fact]
@@ -334,7 +334,7 @@ public sealed class RewardOfferFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task CreateCombatRewardOfferAsync_ShouldIncreaseLowProbabilityItemDropRate_WhenLootChanceBonusModifierIsActive()
+    public async Task CreateCombatRewardOfferAsync_ShouldIgnoreRetiredInvitation()
     {
         var enemy = Combatant.CreateEnemy("enemy.forest.chimere-serpentaire", "Chimere Serpentaire", "Beast", 20);
         var runId = Guid.NewGuid();
@@ -363,8 +363,7 @@ public sealed class RewardOfferFactoryTests
             if (boosted.Choices.Any(c => c.PayloadKey.Contains("venin-cristallise"))) boostedHits++;
         }
 
-        boostedHits.Should().BeGreaterThan(baselineHits,
-            "an active LootChanceBonusPercent modifier should reach the loot builder and increase drop rates");
+        boostedHits.Should().Be(baselineHits);
     }
 
     [Fact]
@@ -509,7 +508,7 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
-    public async Task CreateItemRewardOfferAsync_ShouldSampleFourChoices_WhenAbondanceIsActive_AgainstTheCatalogPool()
+    public async Task CreateItemRewardOfferAsync_ShouldIgnoreRetiredAbondanceWithACatalogTemplate_AgainstTheCatalogPool()
     {
         var options = Enumerable.Range(1, 6).Select(i => CreateOption($"opt-{i}")).ToList();
         var gateway = CreateGatewayWithItemPool(options, maxChoices: 3);
@@ -519,7 +518,7 @@ public sealed class RewardOfferFactoryTests
         var offer = await CreateFactory(gateway.Object).CreateItemRewardOfferAsync(
             "default", riskLevel: 25, [modifier], "seed-chandelle-abondance", Guid.NewGuid(), Guid.NewGuid());
 
-        offer.Choices.Should().HaveCount(4);
+        offer.Choices.Should().HaveCount(3);
     }
 
     // -----------------------------------------------------------------------
@@ -538,35 +537,56 @@ public sealed class RewardOfferFactoryTests
         var gateway = CreateGatewayWithItemPool(options, maxChoices: 2);
 
         var offer = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
+            runSeed: "seed-merchant", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
 
         offer.Choices.Should().HaveCount(3, because: "2 sampled items + the always-free Refuser choice");
 
         var commonChoice = offer.Choices.Single(c => c.PayloadKey.Contains("common-item"));
         commonChoice.PalaceShardCost.Should().Be(150);
-        commonChoice.HimLitShardCost.Should().Be(0);
 
         var epicChoice = offer.Choices.Single(c => c.PayloadKey.Contains("epic-item"));
         epicChoice.PalaceShardCost.Should().Be(500);
-        epicChoice.HimLitShardCost.Should().Be(25);
 
         var declineChoice = offer.Choices.Single(c => c.RewardType == RewardType.Decline);
         declineChoice.PalaceShardCost.Should().Be(0);
-        declineChoice.HimLitShardCost.Should().Be(0);
     }
 
     [Fact]
-    public async Task CreateMerchantRewardOfferAsync_ShouldFallBackToFreeHardcodedChoices_WhenCatalogPoolIsUnavailable()
+    public async Task CreateMerchantRewardOfferAsync_ShouldNotInventStock_WhenCatalogPoolIsUnavailable()
     {
         // CreateFactory() with no gateway hits the unconfigured Mock.Of<ICatalogContentGateway>()
         // default, mirroring how the item-node fallback is exercised above.
         var offer = await CreateFactory().CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-fallback", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
+            runSeed: "seed-merchant-fallback", runId: Guid.NewGuid(), nodeId: Guid.NewGuid());
 
-        offer.Choices.Should().Contain(c => c.RewardType == RewardType.Decline);
-        offer.Choices.Where(c => c.RewardType != RewardType.Decline)
-            .Should().OnlyContain(c => c.PalaceShardCost == 0 && c.HimLitShardCost == 0,
-            because: "the hardcoded fallback pool predates real pricing and stays free.");
+        offer.Choices.Should().ContainSingle().Which.RewardType.Should().Be(RewardType.Decline);
+    }
+
+    [Fact]
+    public async Task HallMerchant_WithTea_SellsOnlyTeaAndStillBuysEligibleConsumables()
+    {
+        const string teaKey = Leds.GameEngine.Application.Rewards.HallMerchantStock.ItemKey;
+        var gateway = CreateGatewayWithItemPool([CreateOption("historical-item")], maxChoices: 1);
+        gateway.Setup(g => g.GetItemDefinitionByKeyAsync(teaKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(new CatalogItemDefinitionSnapshot(
+                teaKey, "1.0", "Reste de thé", "Rend des PV et du mana.", null,
+                "Consumable", "Tea", "Common", "Both", "RuntimeRunOnly", "Stack", 20,
+                IsUsableInCombat: true, IsUsableOutsideCombat: true, EffectValue: 35)));
+        var consumable = RunItem.Create("item.test-consumable", "Consommable", "Un consommable de traversée.",
+            RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, 5,
+            lifecycle: "RuntimeRunOnly", isUsableOutsideCombat: true);
+
+        var offer = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync("test-hall",
+            Guid.NewGuid(), Guid.NewGuid(), saleItems: [consumable], isHall: true, atEntrance: true);
+
+        offer.Source.Should().Be(RewardSource.EntranceMerchant);
+        var purchase = offer.Choices.Should().ContainSingle(c => c.RewardType == RewardType.TemporaryItem).Which;
+        purchase.PayloadKey.Should().StartWith($"item:{teaKey}:").And.EndWith(":HealAndManaRestorePercent:35");
+        purchase.PalaceShardCost.Should().Be(ItemPricing.ForRarity("Common"));
+        offer.Choices.Should().ContainSingle(c => c.RewardType == RewardType.MerchantSale).Which.PayloadKey
+            .Should().StartWith($"sell:{consumable.Id.Value:D}:");
+        offer.Choices.Should().ContainSingle(c => c.PayloadKey == MerchantTrade.Exit);
+        gateway.Verify(g => g.GetRewardTemplateByKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -578,9 +598,9 @@ public sealed class RewardOfferFactoryTests
         var nodeId = Guid.NewGuid();
 
         var first = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
+            runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
         var second = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync(
-            riskLevel: 25, runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
+            runSeed: "seed-merchant-det", runId: runId, nodeId: nodeId);
 
         first.Choices.Select(c => c.PayloadKey).Should().Equal(second.Choices.Select(c => c.PayloadKey));
     }

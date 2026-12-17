@@ -7,6 +7,23 @@ namespace Leds.GameEngine.UnitTests.Runs;
 public sealed class RunItemStackLimitTests
 {
     [Fact]
+    public void PalaceForgeShardsCanShareAStackOfOneHundredWithoutRaisingOtherConsumableCaps()
+    {
+        var shards = RunItem.Create("item.palace-forge-shard", "Éclats", "", RunItemType.Consumable,
+            RunItemRarity.Common, 100, RunItemEffectType.None, 0, maxStack: 100, isUsableOutsideCombat: false);
+        var potion = RunItem.Create("item.potion", "Potion", "", RunItemType.Consumable,
+            RunItemRarity.Common, 20, RunItemEffectType.Heal, 10, maxStack: 100);
+
+        shards.EffectiveMaxStack.Should().Be(100);
+        shards.CanAddQuantity(1).Should().BeFalse();
+        shards.ConsumeOne();
+        shards.CanAddQuantity(1).Should().BeTrue();
+        shards.AddQuantity(1);
+        shards.Quantity.Should().Be(100);
+        potion.EffectiveMaxStack.Should().Be(20);
+    }
+
+    [Fact]
     public void Consumable_stack_defaults_to_twenty()
     {
         var item = RunItem.Create(

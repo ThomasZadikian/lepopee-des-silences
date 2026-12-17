@@ -35,7 +35,6 @@ public static class RunItemEffectTypeCatalog
         new("forceweatherorage", "Invoque l'Orage", "⚡", "oklch(0.78 0.174 260)", RunItemEffectType.ForceWeatherOrage),
         new("forceweatheraccalmie", "Invoque l'Accalmie", "❋", "oklch(0.87 0.087 200)", RunItemEffectType.ForceWeatherAccalmie),
         new("rerollweather", "Relance la météo", "↻", "oklch(0.85 0.131 190)", RunItemEffectType.RerollWeather),
-        new("grantteamskillpoints", "Points de compétence d'équipe", "✶", "oklch(0.86 0.16 85)", RunItemEffectType.GrantTeamSkillPoints),
         new("granttemporaryskill", "Sort temporaire", "◈", "oklch(0.83 0.145 305)", RunItemEffectType.GrantTemporarySkill)
     ];
 

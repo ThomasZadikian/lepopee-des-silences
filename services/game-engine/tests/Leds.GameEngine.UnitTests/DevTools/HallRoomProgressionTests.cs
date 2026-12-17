@@ -1,0 +1,157 @@
+using Leds.GameEngine.Domain.Combats;
+using FluentAssertions;
+using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog.Ports;
+using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Application.PalaceLaws;
+using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Infrastructure.Generation.InfiniteWay;
+using Leds.GameEngine.Infrastructure.Generation.RoomMaps;
+using Leds.GameEngine.UnitTests.Common;
+using MediatR;
+using Moq;
+
+namespace Leds.GameEngine.UnitTests.DevTools;
+
+public sealed class HallRoomProgressionTests
+{
+    private static readonly CatalogRoomDefinition Hall = new(
+        Room.HallCatalogKey, "Hall", "", null, "Palais intérieur", "Common", "Welcome",
+        0, int.MaxValue, 1, null, null, null, null, null, false, "palais", true, false, []);
+
+    [Fact]
+    public async Task DevTools_can_cross_room_eleven_and_continue_beyond_the_floor_boundary()
+    {
+        var (run, repository, generator, catalog) = await CreateHallRunAsync();
+        var law = new Mock<IAmbientPalaceLawPromulgator>();
+        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var service = new DevToolsRunDebugService(repository, generator, catalog,
+            Mock.Of<ICombatResolutionService>(), Mock.Of<IRewardOfferRepository>(), Mock.Of<ISender>(), law.Object);
+
+        var stopped = await service.AdvanceRoomsAsync(run.Id.Value, 10);
+        stopped.Run.CurrentRoomNumber.Should().Be(1);
+        stopped.Run.CurrentRoom.HallExitGuard.Should().Be("Waiting");
+        stopped.Run.CurrentRoom.AvailableNodes.Should().ContainSingle(n => n.Type == "Exit");
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
+
+        var eleven = await service.AdvanceRoomsAsync(run.Id.Value, 10);
+        eleven.Run.CurrentRoomNumber.Should().Be(11);
+        eleven.Run.EnemyRoomStatBonusPercent.Should().Be(20);
+
+        var twelve = await service.AdvanceRoomAsync(run.Id.Value);
+        twelve.Run.CurrentRoomNumber.Should().Be(12);
+        twelve.Run.EnemyRoomStatBonusPercent.Should().Be(22);
+        twelve.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+
+        var later = await service.AdvanceRoomsAsync(run.Id.Value, 10);
+        later.Run.CurrentRoomNumber.Should().Be(22);
+        later.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
+        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(21));
+    }
+
+    [Fact]
+    public async Task Confirming_the_real_Hall_exit_still_works_before_and_after_room_eleven()
+    {
+        var (run, repository, generator, catalog) = await CreateHallRunAsync();
+        var law = new Mock<IAmbientPalaceLawPromulgator>();
+        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        HallExitGuardTestSetup.DefeatGuardForTraversal(run);
+        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
+        for (var expected = 2; expected <= 13; expected++)
+        {
+            while (run.CurrentRoom.AvailableNodes.All(n => n.EventType != NodeEventType.Exit))
+            {
+                run.SelectNode(run.CurrentRoom.AvailableNodes.First().Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+            }
+            var exit = run.CurrentRoom.AvailableNodes.Single(n => n.EventType == NodeEventType.Exit);
+            var outcome = await handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Id.Value), CancellationToken.None);
+            outcome.Run.CurrentRoomNumber.Should().Be(expected);
+            outcome.Run.EnemyRoomStatBonusPercent.Should().Be((expected - 1) * 2);
+            outcome.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
+            outcome.Run.CurrentRoom.AvailableNodes.Should().NotBeEmpty();
+        }
+        run.FloorIndex.Should().Be(1);
+        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
+    }
+
+    [Fact]
+    public async Task Hall_guard_requires_its_own_tactical_victory_and_a_settled_event()
+    {
+        var (run, _, _, _) = await CreateHallRunAsync();
+        var exit = HallExitGuardTestSetup.WalkToExit(run);
+
+        Assert.Throws<DomainException>(() => run.ConfirmRoomExit(exit, BuildRoom(1)));
+        var battle = HallExitGuardTestSetup.StartGuard(run, exit, "canon.enemy.himlit");
+        Assert.Throws<DomainException>(() => run.StartTacticalCombat(battle));
+        Assert.Throws<DomainException>(run.ResolveCurrentEvent);
+        run.HasActiveCombat.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Hall_guard_cannot_be_fled_and_its_scripted_defeat_keeps_the_exit_locked()
+    {
+        var (fleeableRun, _, _, _) = await CreateHallRunAsync();
+        var invalid = HallExitGuardTestSetup.StartGuard(fleeableRun,
+            HallExitGuardTestSetup.WalkToExit(fleeableRun), allowFlee: true);
+        Assert.Throws<DomainException>(() => fleeableRun.StartTacticalCombat(invalid));
+
+        var (run, _, _, _) = await CreateHallRunAsync();
+        var battle = HallExitGuardTestSetup.StartGuard(run, HallExitGuardTestSetup.WalkToExit(run));
+        run.StartTacticalCombat(battle);
+        Assert.Throws<DomainException>(run.EscapeActiveCombat);
+        Assert.Throws<DomainException>(() => run.CompleteActiveCombat(battle.Id));
+        var hero = battle.Allies.Single();
+        var boss = battle.Enemies.Single();
+        battle.ActiveCombatantId.Should().Be(hero.Id.Value);
+        boss.ApplyDamage(int.MaxValue);
+        boss.CurrentVitality.Should().Be(1);
+        battle.AdvanceToNextCombatant();
+        battle.ActiveCombatantId.Should().Be(boss.Id.Value);
+        var script = battle.ResolveHallHimlit();
+        script.Steps.Should().HaveCount(9);
+        script.Steps.Should().OnlyContain(step => step.Impacts.Single().VitalityDelta == 10);
+        script.Steps.Should().OnlyContain(step => step.Moves.Single().Previous != step.Moves.Single().Rank);
+        script.Wave.Single().VitalityDelta.Should().Be(9);
+        hero.CurrentVitality.Should().Be(1);
+        battle.Status.Should().Be(CombatStatus.ScriptedDefeat);
+        battle.ActiveCombatantId.Should().BeNull();
+        run.HasActiveCombat.Should().BeTrue();
+        run.CurrentRoom.HallExitGuardDefeated.Should().BeFalse();
+        Assert.Throws<DomainException>(() => run.CompleteActiveCombat());
+        Assert.Throws<DomainException>(() => run.FailActiveCombat(DateTimeOffset.UtcNow));
+        run.CurrentRoomIndex.Should().Be(0);
+    }
+
+    private static async Task<(Run, StubRunRepository, IRunGenerator, ICatalogContentGateway)> CreateHallRunAsync()
+    {
+        var run = Run.StartNew(Guid.NewGuid(), "hall-room-11", Room.InfiniteWayLayout,
+            "test", BuildRoom(0), DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var repository = new StubRunRepository();
+        await repository.AddAsync(run, CancellationToken.None);
+        var generator = new Mock<IRunGenerator>();
+        generator.Setup(g => g.GenerateSpecificRoomAsync(run, Hall, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => BuildRoom(run.CurrentDepth + 1));
+        var catalog = new StubCatalogContentGateway { RoomDefinitions = [Hall] };
+        return (run, repository, generator.Object, catalog);
+    }
+
+    private static Room BuildRoom(int depth)
+    {
+        var room = InfiniteWayRoomGraph.Create(depth, RoomType.Memory,
+            Hall.Theme, true, null, new HardcodedRoomTypeGenerationProfileProvider().GetProfile(RoomType.Memory),
+            new Random(11), []);
+        room.AttachCatalogBinding(new CatalogRoomBinding(Room.HallCatalogKey, "Hall", null, null, null, null, null, true));
+        return room;
+    }
+}

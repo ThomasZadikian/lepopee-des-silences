@@ -71,13 +71,13 @@ describe('playerApi', () => {
   it('adds the bearer access token to protected character creation', async () => {
     await playerApi.createCharacter('access-token', {
       displayName: 'Aster',
-      archetypeKey: 'archetype.porteur',
     });
 
     expect(fetchMock).toHaveBeenLastCalledWith(
       expect.stringContaining('/api/v2/account/characters'),
       expect.objectContaining({
         method: 'POST',
+        body: JSON.stringify({ displayName: 'Aster' }),
         credentials: 'include',
         headers: expect.objectContaining({ Authorization: 'Bearer access-token' }),
       }),

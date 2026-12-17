@@ -74,6 +74,11 @@ public sealed class DevToolsRunDebugServiceCoverageTests
     [InlineData("rain", 2d)]
     [InlineData("heatwave", 3d)]
     [InlineData("hail", 4d)]
+    [InlineData("brume", 5d)]
+    [InlineData("orage", 6d)]
+    [InlineData("pluieDeCendres", 7d)]
+    [InlineData("pluie violacée", 8d)]
+    [InlineData("accalmie", 9d)]
     public void MapClimate_ShouldMapEverySupportedClimate(string climate, double? expected)
     {
         InvokeMapClimate(climate).Should().Be(expected);

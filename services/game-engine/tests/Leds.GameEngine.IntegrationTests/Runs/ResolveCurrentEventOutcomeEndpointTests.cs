@@ -22,7 +22,7 @@ public sealed class ResolveCurrentEventOutcomeEndpointTests : RunIntegrationTest
         var runId = startRunResponse.Run.Id;
         var node = FirstConfirmableNode(startRunResponse.Run.CurrentRoom);
         var nodeId = node.Id;
-        await MovePartyAndEnterNodeAsync(runId, node);
+        await EnterNodeAsync(runId, node);
 
         var resolveResponse = await Client.PostAsync(
             $"/api/v2/runs/{runId}/current-event/resolve",

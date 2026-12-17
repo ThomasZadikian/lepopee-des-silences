@@ -1,18 +1,12 @@
-﻿using Leds.Catalog.Domain.Npcs;
+using Leds.Catalog.Domain.Npcs;
 
 namespace Leds.Catalog.Application.Npcs.Definitions.Dtos;
 
-public sealed record DialogueRequirementDto(
-    string Kind,
-    string? FlagKey,
-    string? WoundKey,
-    string? RequiredWoundState,
-    int? RequiredRelationshipScore = null)
+public sealed record DialogueRequirementDto(string Kind, string? FlagKey)
 {
-    public static DialogueRequirementDto FromDomain(DialogueRequirement r) => new(
-        r.Kind.ToString(),
-        r.FlagKey,
-        r.WoundKey,
-        r.RequiredWoundState?.ToString(),
-        r.RequiredRelationshipScore);
+    internal static DialogueRequirementDto[] FromDomainList(IEnumerable<DialogueRequirement> requirements) =>
+        requirements
+            .Where(r => r.Kind is not (DialogueRequirementKind.WoundStateAtLeast or DialogueRequirementKind.RelationshipScoreAtLeast))
+            .Select(r => new DialogueRequirementDto(r.Kind.ToString(), r.FlagKey))
+            .ToArray();
 }

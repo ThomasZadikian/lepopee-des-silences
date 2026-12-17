@@ -104,6 +104,9 @@ public sealed class PlayerPermanentItemEntityConfiguration : IEntityTypeConfigur
         builder.Property(i => i.PlayerProfileId).HasColumnName("player_profile_id");
         builder.Property(i => i.ItemDefinitionKey).HasColumnName("item_definition_key").HasMaxLength(160).IsRequired();
         builder.Property(i => i.SourceRunId).HasColumnName("source_run_id");
+        builder.Property(i => i.OriginKind).HasColumnName("origin_kind").HasMaxLength(32);
+        builder.Property(i => i.OriginRoomName).HasColumnName("origin_room_name");
+        builder.Property(i => i.OriginActorName).HasColumnName("origin_actor_name");
         builder.Property(i => i.AcquiredAtUtc).HasColumnName("acquired_at_utc");
         builder.Property(i => i.ContainedLiquidDefinitionKey).HasColumnName("contained_liquid_definition_key").HasMaxLength(256);
         builder.HasIndex(i => new { i.PlayerProfileId, i.ItemDefinitionKey });
@@ -140,27 +143,6 @@ public sealed class PlayerRunStatisticEntityConfiguration : IEntityTypeConfigura
         builder.HasIndex(s => s.RunId).IsUnique();
         builder.HasOne(s => s.PlayerProfile)
             .WithMany(p => p.RunStatistics)
-            .HasForeignKey(s => s.PlayerProfileId)
-            .OnDelete(DeleteBehavior.Cascade);
-    }
-}
-
-public sealed class PlayerNpcReputationScoreEntityConfiguration : IEntityTypeConfiguration<PlayerNpcReputationScoreEntity>
-{
-    public void Configure(EntityTypeBuilder<PlayerNpcReputationScoreEntity> builder)
-    {
-        builder.ToTable("player_npc_reputation_scores");
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.Id).HasColumnName("id");
-        builder.Property(s => s.PlayerProfileId).HasColumnName("player_profile_id");
-        builder.Property(s => s.NpcKey).HasColumnName("npc_key").HasMaxLength(128).IsRequired();
-        builder.Property(s => s.Score).HasColumnName("score").HasDefaultValue(0);
-        builder.Property(s => s.TimesMet).HasColumnName("times_met").HasDefaultValue(0);
-        builder.Property(s => s.CurrentDialogueNodeKey).HasColumnName("current_dialogue_node_key").HasMaxLength(256);
-        builder.Property(s => s.UpdatedAtUtc).HasColumnName("updated_at_utc");
-        builder.HasIndex(s => new { s.PlayerProfileId, s.NpcKey }).IsUnique();
-        builder.HasOne(s => s.PlayerProfile)
-            .WithMany(p => p.NpcReputationScores)
             .HasForeignKey(s => s.PlayerProfileId)
             .OnDelete(DeleteBehavior.Cascade);
     }

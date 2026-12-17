@@ -14,65 +14,6 @@ namespace Leds.GameEngine.UnitTests.Runs;
 public sealed class RunDeepBranchCoverageTests
 {
     [Fact]
-    public void GrantGrimoireSkill_ShouldCoverValidationReplacementProtagonistAndCompanionPaths()
-    {
-        var run = CreateRunWithTwoCharacters(out var protagonistId, out var companionId);
-        var runtime = RuntimeSkill("skill.temp.deluge-mineur");
-        var snapshot = SnapshotSkill("skill.temp.deluge-mineur");
-
-        Assert.Throws<DomainException>(() => run.GrantGrimoireSkill(
-            new RunItemId(Guid.NewGuid()), protagonistId, runtime, snapshot));
-
-        var wrongType = Item("item.not-grimoire", RunItemType.Consumable, RunItemEffectType.GrantTemporarySkill, 1);
-        run.AddRunItem(wrongType);
-        Assert.Throws<DomainException>(() => run.GrantGrimoireSkill(wrongType.Id, protagonistId, runtime, snapshot));
-
-        var wrongEffect = Item("item.grimoire-wrong-effect", RunItemType.Grimoire, RunItemEffectType.Heal, 1);
-        run.AddRunItem(wrongEffect);
-        Assert.Throws<DomainException>(() => run.GrantGrimoireSkill(wrongEffect.Id, protagonistId, runtime, snapshot));
-
-        var missingCharacterItem = Item("item.grimoire-missing-character", RunItemType.Grimoire,
-            RunItemEffectType.GrantTemporarySkill, 1);
-        run.AddRunItem(missingCharacterItem);
-        Assert.Throws<DomainException>(() => run.GrantGrimoireSkill(
-            missingCharacterItem.Id, Guid.NewGuid(), runtime, snapshot));
-
-        var protagonistGrimoire = Item("item.grimoire-protagonist", RunItemType.Grimoire,
-            RunItemEffectType.GrantTemporarySkill, 2);
-        run.AddRunItem(protagonistGrimoire);
-        run.GrantGrimoireSkill(protagonistGrimoire.Id, protagonistId, runtime, snapshot).Should().BeFalse();
-        run.PlayerState.Skills.Should().Contain(skill => skill.Key == runtime.Key);
-
-        var companionGrimoire = Item("item.grimoire-companion", RunItemType.Grimoire,
-            RunItemEffectType.GrantTemporarySkill, 1);
-        run.AddRunItem(companionGrimoire);
-        run.GrantGrimoireSkill(companionGrimoire.Id, companionId,
-                RuntimeSkill("skill.temp.ecriture-appliquee"), SnapshotSkill("skill.temp.ecriture-appliquee"))
-            .Should().BeTrue();
-        run.PlayerSnapshot!.Characters.Single(c => c.CharacterId == companionId).Skills
-            .Should().Contain(skill => skill.TemporarySlot == "Grimoire");
-    }
-
-    [Fact]
-    public void ConsumeGrimoire_ShouldCoverCombatMissingWrongTypeAndStackDepletionPaths()
-    {
-        var run = CreateRunWithTwoCharacters(out _, out _);
-        var item = Item("item.grimoire-stack", RunItemType.Grimoire, RunItemEffectType.GrantTemporarySkill, 2);
-        run.AddRunItem(item);
-        run.StartTacticalCombat(CreateCombat(run, run.CurrentRoom.Nodes.First().Id));
-        Assert.Throws<DomainException>(() => run.ConsumeGrimoire(item.Id));
-
-        SetPrivate(run, "_activeTacticalCombat", null);
-        SetProperty(run, nameof(Run.ActiveCombatId), null);
-        Assert.Throws<DomainException>(() => run.ConsumeGrimoire(new RunItemId(Guid.NewGuid())));
-        var wrong = Item("item.not-grimoire-consume", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        run.AddRunItem(wrong);
-        Assert.Throws<DomainException>(() => run.ConsumeGrimoire(wrong.Id));
-        run.ConsumeGrimoire(item.Id).Should().BeFalse();
-        run.ConsumeGrimoire(item.Id).Should().BeTrue();
-    }
-
-    [Fact]
     public void StartTacticalCombat_ShouldCoverEveryGuardAndSuccessPath()
     {
         var run = TestGameEngineFactory.CreateRun();
@@ -111,7 +52,9 @@ public sealed class RunDeepBranchCoverageTests
         var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id);
         fixture.Run.StartTacticalCombat(combat);
         Assert.Throws<DomainException>(() => fixture.Run.CompleteActiveCombat(CombatId.New()));
+        fixture.Run.PlayerState.GainGuard(24);
         fixture.Run.CompleteActiveCombat(combat.Id);
+        fixture.Run.PlayerState.Guard.Should().Be(0);
         fixture.Run.HasActiveCombat.Should().BeFalse();
         fixture.TargetNode.State.Should().Be(NodeState.Resolved);
     }
@@ -123,22 +66,15 @@ public sealed class RunDeepBranchCoverageTests
         Assert.Throws<DomainException>(() => noCombat.EscapeActiveCombat());
 
         var fixture = TestGameEngineFactory.CreateRunWithSelectedTargetNode(NodeEventType.Combat);
-        var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id, escapePosition: new GridPosition(0, 0));
+        var combat = CreateCombat(fixture.Run, fixture.TargetNode.Id, canFlee: true);
         fixture.Run.StartTacticalCombat(combat);
         Assert.Throws<DomainException>(() => fixture.Run.EscapeActiveCombat());
         SetProperty(combat, nameof(TacticalCombat.Status), CombatStatus.Escaped);
+        fixture.Run.PlayerState.GainGuard(24);
         fixture.Run.EscapeActiveCombat();
+        fixture.Run.PlayerState.Guard.Should().Be(0);
         fixture.Run.HasActiveCombat.Should().BeFalse();
         fixture.TargetNode.State.Should().Be(NodeState.Resolved);
-    }
-
-    [Fact]
-    public void AdvanceRoomActors_ShouldCoverNormalAndActiveCombatGuards()
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        run.AdvanceRoomActors(ActorAdvanceMode.All).Should().NotBeNull();
-        run.StartTacticalCombat(CreateCombat(run, run.CurrentRoom.Nodes.First().Id));
-        Assert.Throws<DomainException>(() => run.AdvanceRoomActors(ActorAdvanceMode.HostilesOnly));
     }
 
     [Fact]
@@ -151,7 +87,9 @@ public sealed class RunDeepBranchCoverageTests
         var otherGround = Item("item.other-ground", RunItemType.Consumable, RunItemEffectType.Heal, 1);
         run.AddRunItem(held);
         run.AddRunItem(otherHeld);
-        run.DropCombatLootOnGround([ground, otherGround], 0, 0);
+        for (var index = 2; index < run.RunItemCapacity; index++)
+            run.AddRunItem(Item($"item.capacity.{index}", RunItemType.Consumable, RunItemEffectType.Heal, 1));
+        run.DropCombatLootOnGround([ground, otherGround]);
 
         Assert.Throws<DomainException>(() => run.SwapGroundItemIntoInventory(ground.Id, ground.Id));
         Assert.Throws<DomainException>(() => run.SwapGroundItemIntoInventory(new RunItemId(Guid.NewGuid()), held.Id));
@@ -175,7 +113,7 @@ public sealed class RunDeepBranchCoverageTests
         var stack = Item("item.stack", RunItemType.Consumable, RunItemEffectType.Heal, 1);
         run.AddRunItem(stack);
         var merge = Item("item.stack", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        merge.PlaceOnGround(run.CurrentRoom.Id.Value, 1, 1);
+        merge.PlaceOnGround(run.CurrentRoom.Id.Value);
         AddPersistedItem(run, merge);
         InvokeTryCollect(run, merge).Should().BeTrue();
 
@@ -183,13 +121,13 @@ public sealed class RunDeepBranchCoverageTests
         for (var index = 0; index < fullRun.RunItemCapacity; index++)
             fullRun.AddRunItem(Item($"item.capacity.{index}", RunItemType.Consumable, RunItemEffectType.Heal, 1));
         var blocked = Item("item.blocked", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        blocked.PlaceOnGround(fullRun.CurrentRoom.Id.Value, 1, 1);
+        blocked.PlaceOnGround(fullRun.CurrentRoom.Id.Value);
         AddPersistedItem(fullRun, blocked);
         InvokeTryCollect(fullRun, blocked).Should().BeFalse();
 
         var freshRun = TestGameEngineFactory.CreateRun();
         var fresh = Item("item.fresh", RunItemType.Consumable, RunItemEffectType.Heal, 1);
-        fresh.PlaceOnGround(freshRun.CurrentRoom.Id.Value, 1, 1);
+        fresh.PlaceOnGround(freshRun.CurrentRoom.Id.Value);
         AddPersistedItem(freshRun, fresh);
         InvokeTryCollect(freshRun, fresh).Should().BeTrue();
         fresh.IsOnGround.Should().BeFalse();
@@ -214,48 +152,18 @@ public sealed class RunDeepBranchCoverageTests
         law.IsConsumed.Should().BeFalse();
     }
 
-    private static Run CreateRunWithTwoCharacters(out Guid protagonistId, out Guid companionId)
-    {
-        var run = TestGameEngineFactory.CreateRun();
-        protagonistId = Guid.NewGuid();
-        companionId = Guid.NewGuid();
-        var stats = RunCharacterStatSnapshot.Create(100, 12, 8, 0, 10, 10, 5, 20, 0);
-        var normal = RunCharacterSkillSnapshot.Create(
-            "skill.basic.strike", "Frappe", "Damage", "SingleEnemy", "Damage", 0, 0, 10,
-            emotionalRegister: "Neutral");
-        var protagonist = RunCharacterSnapshot.Create(
-            protagonistId, "character.player.self", "Porteur", stats,
-            [normal, SnapshotSkill("skill.temp.construction-ephemere")],
-            emotionalRegisterCode: "Neutral");
-        var companion = RunCharacterSnapshot.Create(
-            companionId, "character.companion.test", "Compagnon", stats, [normal],
-            emotionalRegisterCode: "Neutral");
-        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(
-            run.PlayerId, "Joueur", [protagonist, companion], DateTimeOffset.UtcNow));
-        return run;
-    }
-
-    private static PlayerRuntimeSkill RuntimeSkill(string key) =>
-        PlayerRuntimeSkill.Create(key, key, "Damage", "SingleEnemy", "Damage", 0, 0, 12,
-            tacticalRange: 2, tacticalAreaShape: "Single", emotionalRegister: "Neutral");
-
-    private static RunCharacterSkillSnapshot SnapshotSkill(string key) =>
-        RunCharacterSkillSnapshot.Create(key, key, "Damage", "SingleEnemy", "Damage", 0, 0, 12,
-            tacticalRange: 2, tacticalAreaShape: "Single", emotionalRegister: "Neutral", temporarySlot: "Grimoire");
-
     private static RunItem Item(string key, RunItemType type, RunItemEffectType effectType, int quantity) =>
         RunItem.Create(key, key, "Test", type, default, quantity, effectType, 10);
 
     private static TacticalCombat CreateCombat(
-        Run run, NodeId nodeId, RunId? runId = null, GridPosition? escapePosition = null)
+        Run run, NodeId nodeId, RunId? runId = null, bool canFlee = false)
     {
-        var battlefield = TacticalBattlefield.Rehydrate(4, 2, new int[8],
-            Enumerable.Repeat(true, 8).ToArray(), Enumerable.Repeat(true, 8).ToArray());
         var ally = Combatant.CreateAlly("player.self", "Porteur", "Porteur", 100);
         var enemy = Combatant.CreateEnemy("enemy.test", "Écho", "Bruiser", 50);
         return TacticalCombat.Create(CombatId.New(), runId ?? run.Id, run.CurrentRoom.Id, nodeId,
-            battlefield, [(ally, new GridPosition(0, 0))], [(enemy, new GridPosition(3, 1))],
-            DateTime.UtcNow, escapePosition: escapePosition,
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
+            DateTime.UtcNow, canFlee: canFlee,
             emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
     }
 

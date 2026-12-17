@@ -33,6 +33,7 @@ public sealed class HttpCatalogContentGatewayIntegrationTests : IAsyncLifetime
                 builder.UseSetting(
                     "ConnectionStrings:CatalogDb",
                     _container.GetConnectionString());
+                builder.UseSetting("CatalogContent:RunsEnabled", "false");
                 builder.UseSetting("CatalogSeed:ApplyOnStartup", "true");
             });
 
@@ -49,181 +50,41 @@ public sealed class HttpCatalogContentGatewayIntegrationTests : IAsyncLifetime
         }
     }
 
-    // ── Palace Laws ───────────────────────────────────────────────────
-
     [Fact]
-    public async Task GetPalaceLawDefinitionByKeyAsync_ShouldReturnSeededLaw()
+    public async Task EmptyDraftDoesNotRepublishLegacyGameplay()
     {
-        var all = await _gateway.ListActivePalaceLawDefinitionsAsync();
-        var first = all.FirstOrDefault();
-
-        first.Should().NotBeNull();
-
-        var result = await _gateway.GetPalaceLawDefinitionByKeyAsync(first!.Key);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Key.Should().Be(first.Key);
+        (await _gateway.ListActivePalaceLawDefinitionsAsync()).Should().BeEmpty();
+        (await _gateway.ListAvailableCurseDefinitionsAsync()).Should().BeEmpty();
+        (await _gateway.ListNpcDefinitionsAsync()).Should().BeEmpty();
+        (await _gateway.GetItemDefinitionByKeyAsync("canon.item.tome-38")).IsFailure.Should().BeTrue();
+        (await _gateway.GetEffectSetByKeyAsync("effect.law.silence-du")).IsFailure.Should().BeTrue();
+        (await _gateway.GetRewardTemplateByKeyAsync("reward.item.default")).IsFailure.Should().BeTrue();
+        (await _gateway.GetEnemyDefinitionByKeyAsync("canon.enemy.lamiz")).Should().BeNull();
+        (await _gateway.GetSkillDefinitionByKeyAsync("skill.basic.strike")).Should().BeNull();
+        (await _gateway.GetRoomBossProfileAsync("Memory")).Should().BeNull();
     }
 
     [Fact]
-    public async Task GetPalaceLawDefinitionByKeyAsync_ShouldFail_ForUnknownKey()
+    public async Task DraftPreservesGatewayContractsForMissingDefinitions()
     {
-        var result = await _gateway.GetPalaceLawDefinitionByKeyAsync("law-nonexistent");
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("catalog.palace_law_definition_not_found");
-    }
-
-    // ── Curses ────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetCurseDefinitionByKeyAsync_ShouldReturnSeededCurse()
-    {
-        var all = await _gateway.ListAvailableCurseDefinitionsAsync();
-        var first = all.FirstOrDefault();
-
-        first.Should().NotBeNull();
-
-        var result = await _gateway.GetCurseDefinitionByKeyAsync(first!.Key);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Key.Should().Be(first.Key);
-    }
-
-    [Fact]
-    public async Task GetCurseDefinitionByKeyAsync_ShouldFail_ForUnknownKey()
-    {
-        var result = await _gateway.GetCurseDefinitionByKeyAsync("curse-nonexistent");
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("catalog.curse_definition_not_found");
-    }
-
-    // ── Item Definitions ──────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetItemDefinitionByKeyAsync_ShouldReturnSeededItem()
-    {
-        var result = await _gateway.GetItemDefinitionByKeyAsync("canon.item.tome-38");
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Key.Should().Be("canon.item.tome-38");
-    }
-
-    [Fact]
-    public async Task GetItemDefinitionByKeyAsync_ShouldFail_ForUnknownKey()
-    {
-        var result = await _gateway.GetItemDefinitionByKeyAsync("item-nonexistent");
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("catalog.item_definition_not_found");
-    }
-
-    // ── Effect Sets ───────────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetEffectSetByKeyAsync_ShouldReturnSeededEffectSet()
-    {
-        var result = await _gateway.GetEffectSetByKeyAsync("effect.law.silence-du");
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Key.Should().Be("effect.law.silence-du");
-    }
-
-    [Fact]
-    public async Task GetEffectSetByKeyAsync_ShouldFail_ForUnknownKey()
-    {
-        var result = await _gateway.GetEffectSetByKeyAsync("effect-nonexistent");
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("catalog.effect_set_not_found");
-    }
-
-    // ── Reward Templates ──────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetRewardTemplateByKeyAsync_ShouldReturnSeededTemplate()
-    {
-        var result = await _gateway.GetRewardTemplateByKeyAsync("reward.item.default");
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Key.Should().Be("reward.item.default");
-    }
-
-    [Fact]
-    public async Task GetRewardTemplateByKeyAsync_ShouldFail_ForUnknownKey()
-    {
-        var result = await _gateway.GetRewardTemplateByKeyAsync("reward-nonexistent");
-
-        result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("catalog.reward_template_not_found");
-    }
-
-    // ── Enemy Definitions ─────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetEnemyDefinitionByKeyAsync_ShouldReturnSeededEnemy()
-    {
-        var result = await _gateway.GetEnemyDefinitionByKeyAsync("canon.enemy.lamiz");
-
-        result.Should().NotBeNull();
-        result!.Key.Should().Be("canon.enemy.lamiz");
-    }
-
-    [Fact]
-    public async Task GetEnemyDefinitionByKeyAsync_ShouldReturnNull_ForUnknownKey()
-    {
-        var result = await _gateway.GetEnemyDefinitionByKeyAsync("enemy-nonexistent");
-
-        result.Should().BeNull();
-    }
-
-    // ── Skill Definitions ─────────────────────────────────────────────
-
-    [Fact]
-    public async Task GetSkillDefinitionByKeyAsync_ShouldReturnSeededSkill()
-    {
-        var result = await _gateway.GetSkillDefinitionByKeyAsync("skill.basic.strike");
-
-        result.Should().NotBeNull();
-        result!.Key.Should().Be("skill.basic.strike");
-    }
-
-    [Fact]
-    public async Task GetSkillDefinitionByKeyAsync_ShouldReturnNull_ForUnknownKey()
-    {
-        var result = await _gateway.GetSkillDefinitionByKeyAsync("skill-nonexistent");
-
-        result.Should().BeNull();
-    }
-
-    // ── Room Boss Definitions ─────────────────────────────────────────
-
-    [Fact]
-    public async Task GetRoomBossProfileAsync_ShouldReturnSeededBoss()
-    {
-        var result = await _gateway.GetRoomBossProfileAsync("Memory");
-
-        result.Should().NotBeNull();
-        result!.RoomType.Should().Be("Memory");
-    }
-
-    [Fact]
-    public async Task GetRoomBossProfileAsync_ShouldReturnNull_ForUnknownRoomType()
-    {
-        var result = await _gateway.GetRoomBossProfileAsync("UnknownRoomType");
-
-        result.Should().BeNull();
-    }
-
-    // ── NPC Definitions ───────────────────────────────────────────────
-
-    [Fact]
-    public async Task ListNpcDefinitionsAsync_ShouldReturnCollection()
-    {
-        var result = await _gateway.ListNpcDefinitionsAsync();
-
-        result.Should().NotBeNull();
+        var law = await _gateway.GetPalaceLawDefinitionByKeyAsync("law-nonexistent");
+        law.IsFailure.Should().BeTrue();
+        law.Error.Code.Should().Be("catalog.palace_law_definition_not_found");
+        var curse = await _gateway.GetCurseDefinitionByKeyAsync("curse-nonexistent");
+        curse.IsFailure.Should().BeTrue();
+        curse.Error.Code.Should().Be("catalog.curse_definition_not_found");
+        var item = await _gateway.GetItemDefinitionByKeyAsync("item-nonexistent");
+        item.IsFailure.Should().BeTrue();
+        item.Error.Code.Should().Be("catalog.item_definition_not_found");
+        var effect = await _gateway.GetEffectSetByKeyAsync("effect-nonexistent");
+        effect.IsFailure.Should().BeTrue();
+        effect.Error.Code.Should().Be("catalog.effect_set_not_found");
+        var reward = await _gateway.GetRewardTemplateByKeyAsync("reward-nonexistent");
+        reward.IsFailure.Should().BeTrue();
+        reward.Error.Code.Should().Be("catalog.reward_template_not_found");
+        (await _gateway.GetEnemyDefinitionByKeyAsync("enemy-nonexistent")).Should().BeNull();
+        (await _gateway.GetSkillDefinitionByKeyAsync("skill-nonexistent")).Should().BeNull();
+        (await _gateway.GetRoomBossProfileAsync("UnknownRoomType")).Should().BeNull();
     }
 
     // ── Anti-regression: no method throws NotAvailableYet ─────────────

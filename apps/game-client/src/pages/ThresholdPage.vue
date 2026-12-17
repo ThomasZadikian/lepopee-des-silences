@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { GAME_TITLE } from '../shared/config/branding';
+import CarnetSpread from '../shared/components/CarnetSpread.vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import SessionMenu from '../features/account/components/SessionMenu.vue';
 import { clearSelectedCharacter } from '../features/account/selectedCharacter';
+import { getTraversalAvailability, type TraversalAvailability } from '../features/runs/api/traversalAvailability';
+import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
+import RoomPassage from '../features/runs/components/RoomPassage.vue';
+import { providePalaceDialogueHistory } from '../features/dialogue/dialogueHistory';
 import { useRunStore } from '../features/runs/stores/runStore';
 
 const router   = useRouter();
@@ -14,12 +20,26 @@ const resumableRun = computed(() => runStore.resumableRun);
 const hasResumable = computed(() => Boolean(resumableRun.value));
 const lifecycleError = computed(() => runStore.runActionError || runStore.error);
 
-onMounted(() => runStore.loadResumableRun());
+const availability = ref<TraversalAvailability | null>(null);
+const traversalsEnabled = computed(() => availability.value?.enabled === true);
+const hallCombatLoop = computed(() => availability.value?.hallCombatLoop === true);
+
+onMounted(async () => {
+  try {
+    availability.value = await getTraversalAvailability();
+  } catch {
+    availability.value = { enabled: false, message: 'Impossible de vérifier si les traversées sont ouvertes.' };
+  }
+  if (traversalsEnabled.value) await runStore.loadResumableRun();
+});
 
 const showConfirm = ref(false);
 const isTransitioning = ref(false);
 const transitionLabel = ref('');
-
+const openingRunId = ref<string | null>(null);
+providePalaceDialogueHistory(openingRunId);
+let active = true;
+onBeforeUnmount(() => { active = false; });
 function startTransition(label: string) {
   transitionLabel.value = label;
   isTransitioning.value = true;
@@ -27,11 +47,22 @@ function startTransition(label: string) {
 
 async function resumeRun() {
   const run = resumableRun.value;
-  if (!run) return;
+  if (!traversalsEnabled.value || !run || isTransitioning.value) return;
   startTransition('Vous reprenez votre traversée…');
   try {
     await runStore.loadRun(run.id);
     if (runStore.currentRun?.id) await router.push(`/run/${run.id}`);
+  } finally {
+    isTransitioning.value = false;
+  }
+}
+
+async function finishOpening() {
+  const runId = openingRunId.value;
+  if (!runId) return;
+  openingRunId.value = null;
+  try {
+    if (active && runStore.currentRun?.id === runId) await router.push(`/run/${runId}`);
   } finally {
     isTransitioning.value = false;
   }
@@ -42,10 +73,14 @@ async function startRun() {
   try {
     await runStore.startRun();
     const runId = runStore.currentRun?.id;
-    if (!runId) return;
-    await router.push(`/run/${runId}`);
+    if (!active || !runId) return;
+    if (allowsPalaceCinematic()) {
+      openingRunId.value = runId;
+    } else {
+      await router.push(`/run/${runId}`);
+    }
   } finally {
-    isTransitioning.value = false;
+    if (!openingRunId.value) isTransitioning.value = false;
   }
 }
 
@@ -54,6 +89,7 @@ function onClickReprendre() {
 }
 
 function onClickNouvelle() {
+  if (!traversalsEnabled.value || isTransitioning.value) return;
   if (hasResumable.value) {
     showConfirm.value = true;
     return;
@@ -67,6 +103,7 @@ async function changeCharacter() {
 }
 
 async function confirmAbandon() {
+  if (!traversalsEnabled.value || isTransitioning.value) return;
   showConfirm.value = false;
   startTransition('Le Palais referme l’ancienne traversée…');
   const abandoned = await runStore.abandonResumableRun();
@@ -75,7 +112,7 @@ async function confirmAbandon() {
     return;
   }
 
-  await startRun();
+  if (active) await startRun();
 }
 
 /** Constante du monde du Palais (structure fixe à 27 salles) — pas une donnée de run. */
@@ -83,24 +120,35 @@ const TOTAL_ROOMS = 27;
 </script>
 
 <template>
-  <main class="threshold-screen">
+  <main class="threshold-screen carnet-page nocturne-ui nocturne-entry" :inert="!!openingRunId">
     <LivingWalls veins motes />
     <SessionMenu />
 
     <div class="threshold-content">
+      <CarnetSpread kicker="Carnet du Pèlerin · Infinite Way" title="Le Seuil" description="Commencer ou retrouver une traversée.">
+        <template #index>
+          <div class="carnet-index__links">
+            <button type="button" class="threshold-character-switch" @click="changeCharacter">Changer de personnage</button>
+            <RouterLink class="es-btn" :to="{ name: 'tutoriel' }">Aide & références</RouterLink>
+          </div>
+        </template>
       <div class="threshold-title-block">
         <span class="threshold-kicker">Le Palais</span>
-        <h1 class="threshold-title">L'Épopée des Silences</h1>
-        <span class="threshold-subtitle">Le regard d'Elise</span>
+        <h1 class="threshold-title">Au seuil du Palais</h1>
+        <span class="threshold-subtitle">{{ GAME_TITLE }}</span>
         <div class="threshold-title-rule" />
       </div>
+
+      <p v-if="availability && !traversalsEnabled" role="status" class="threshold-info">
+        {{ availability.message }}
+      </p>
 
       <div class="threshold-links">
         <button
           type="button"
           class="threshold-link"
-          :class="{ 'threshold-link--disabled': !hasResumable }"
-          :disabled="!hasResumable || runStore.isLoadingResumableRun || isTransitioning"
+          :class="{ 'threshold-link--primary': hasResumable }"
+          :disabled="!traversalsEnabled || !hasResumable || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickReprendre"
         >
           <span class="threshold-link__glyph">◈</span>
@@ -112,36 +160,39 @@ const TOTAL_ROOMS = 27;
         <button
           type="button"
           class="threshold-link"
-          :disabled="runStore.isLoadingResumableRun || isTransitioning"
+          :class="{ 'threshold-link--primary': !hasResumable }"
+          :disabled="!traversalsEnabled || runStore.isLoadingResumableRun || isTransitioning"
           @click="onClickNouvelle"
         >
           <span class="threshold-link__glyph">○</span>
           <span class="threshold-link__label">Nouvelle traversée</span>
         </button>
+
       </div>
 
-      <div v-if="resumableRun" class="threshold-info">
+      <p v-if="hallCombatLoop" class="threshold-info">Hall du Palais · Traversée de combat en boucle.</p>
+
+      <div v-if="traversalsEnabled && resumableRun" class="threshold-info">
         <span>Semence <span class="threshold-info__value">{{ resumableRun.seed }}</span></span>
         <span class="threshold-info__sep">·</span>
-        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span> / {{ TOTAL_ROOMS }}</span>
+        <span>Salle <span class="threshold-info__value">{{ resumableRun.currentRoomNumber }}</span><template v-if="!hallCombatLoop"> / {{ TOTAL_ROOMS }}</template></span>
       </div>
 
       <p v-if="lifecycleError" class="threshold-error">{{ lifecycleError }}</p>
 
-      <button type="button" class="threshold-character-switch" @click="changeCharacter">
-        Changer de personnage
-      </button>
+      </CarnetSpread>
     </div>
+
 
     <!-- ── Modale de confirmation ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
         <div v-if="showConfirm" class="confirm-backdrop" @click.self="showConfirm = false" @keydown.esc.stop="showConfirm = false">
-          <div class="confirm-dialog">
+          <div class="confirm-dialog carnet-paper nocturne-ui">
             <div class="confirm-dialog__body">
               <h2 class="confirm-dialog__title">Abandonner la traversée&nbsp;?</h2>
               <p class="confirm-dialog__desc">
-                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }} sur {{ TOTAL_ROOMS }} — sera perdue. Le Palais n'attend pas deux fois.
+                La traversée en cours — semence {{ resumableRun?.seed }}, salle {{ resumableRun?.currentRoomNumber }}<template v-if="!hallCombatLoop"> sur {{ TOTAL_ROOMS }}</template> — sera perdue. Le Palais n'attend pas deux fois.
               </p>
             </div>
             <div class="confirm-dialog__actions">
@@ -160,15 +211,17 @@ const TOTAL_ROOMS = 27;
     <!-- ── Transition plein écran ── -->
     <Teleport to="body">
       <Transition name="threshold-flood">
-        <div v-if="isTransitioning" class="threshold-transition">
+        <div v-if="isTransitioning && !openingRunId" class="threshold-transition nocturne-ui">
           <span class="threshold-transition__label">{{ transitionLabel }}</span>
         </div>
       </Transition>
+      <RoomPassage v-if="openingRunId" class="nocturne-ui" variant="opening" @finish="finishOpening" />
     </Teleport>
   </main>
 </template>
 
 <style scoped>
+
 .threshold-screen {
   position: relative;
   width: 100%;
@@ -253,15 +306,15 @@ const TOTAL_ROOMS = 27;
   transition: color .6s cubic-bezier(0.5, 0, 0.5, 1);
 }
 
-.threshold-link:hover:not(.threshold-link--disabled) {
+.threshold-link:hover:not(:disabled) {
   color: var(--mint);
 }
 
-.threshold-link:hover:not(.threshold-link--disabled) .threshold-link__glyph {
+.threshold-link:hover:not(:disabled) .threshold-link__glyph {
   color: var(--mint);
 }
 
-.threshold-link--disabled {
+.threshold-link:disabled {
   cursor: not-allowed;
   color: var(--ink-5);
 }
@@ -272,7 +325,7 @@ const TOTAL_ROOMS = 27;
   transition: color .6s;
 }
 
-.threshold-link--disabled .threshold-link__glyph {
+.threshold-link:disabled .threshold-link__glyph {
   color: var(--ink-5);
 }
 
@@ -291,7 +344,8 @@ const TOTAL_ROOMS = 27;
 .threshold-info {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 5px 16px;
   padding: 11px 22px;
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
@@ -338,7 +392,7 @@ const TOTAL_ROOMS = 27;
 }
 
 .confirm-dialog {
-  width: 400px;
+  width: min(400px, calc(100vw - 2rem));
   background: var(--panel);
   border: 1px solid var(--line);
 }
@@ -403,7 +457,7 @@ const TOTAL_ROOMS = 27;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 55%, var(--mint) 0%, var(--void) 74%);
+  background: var(--nocturne-surface);
 }
 
 .threshold-transition__label {
@@ -411,7 +465,7 @@ const TOTAL_ROOMS = 27;
   font-style: italic;
   font-size: 20px;
   letter-spacing: 0.02em;
-  color: var(--void);
+  color: var(--gold-hi);
 }
 
 .threshold-flood-enter-active { transition: opacity 1.2s cubic-bezier(0.5, 0, 0.5, 1); }

@@ -4,16 +4,14 @@ using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Domain.Combats;
-using Leds.GameEngine.Application.PalaceLaws.Ports;
 using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
 using Leds.GameEngine.Application.Rewards.SelectReward;
 using Leds.GameEngine.Application.Runs.Dtos;
-using Leds.GameEngine.Application.Runs.EnterGridNode;
+using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.GetRunById;
-using Leds.GameEngine.Application.Runs.PalaceIndicators;
 using Leds.GameEngine.Application.Runs.ProgressRun;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rewards;
@@ -45,15 +43,7 @@ public sealed class CurrentRoomIndexHandlerTests
             .Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var palaceIndicatorRepository = new Mock<IPalaceIndicatorRepository>();
-        palaceIndicatorRepository
-            .Setup(r => r.GetByRunIdAsync(run.Id.Value, CancellationToken.None))
-            .ReturnsAsync([]);
-
-        var handler = new GetRunByIdQueryHandler(
-            repository.Object,
-            palaceIndicatorRepository.Object,
-            new PalacePublicIndicatorProjectionService());
+        var handler = new GetRunByIdQueryHandler(repository.Object);
 
         var response = await handler.Handle(
             new GetRunByIdQuery(run.Id.Value),
@@ -66,25 +56,24 @@ public sealed class CurrentRoomIndexHandlerTests
     }
 
     // -----------------------------------------------------------------------
-    // EnterGridNode
+    // SelectNode
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task EnterGridNode_ShouldPreserveCurrentRoomIndex()
+    public async Task SelectNode_ShouldPreserveCurrentRoomIndex()
     {
         var run = TestGameEngineFactory.CreateRun(NodeEventType.Item);
         var selectedNode = run.CurrentRoom.AvailableNodes.First();
-        run.MoveParty(selectedNode.Lane, selectedNode.Row);
 
         var repository = new Mock<IRunRepository>();
         repository
             .Setup(r => r.GetByIdAsync(run.Id, CancellationToken.None))
             .ReturnsAsync(run);
 
-        var handler = new EnterGridNodeCommandHandler(repository.Object);
+        var handler = new SelectNodeCommandHandler(repository.Object);
 
         var response = await handler.Handle(
-            new EnterGridNodeCommand(run.Id.Value, selectedNode.Id.Value),
+            new SelectNodeCommand(run.Id.Value, selectedNode.Id.Value),
             CancellationToken.None);
 
         response.Run.CurrentRoomIndex.Should().Be(0,

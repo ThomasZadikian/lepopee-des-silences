@@ -24,12 +24,13 @@ public static class CombatPersistenceMapper
             CombatId = combatId,
             SourceKey = combatant.SourceKey,
             SourceDefinitionKey = combatant.SourceDefinitionKey,
+            Rarity = combatant.Rarity,
             CharacterInstanceId = combatant.CharacterInstanceId,
             DisplayName = combatant.DisplayName,
             Side = combatant.Side.ToString(),
             Archetype = combatant.Archetype,
             NaturalEmotionalRegister = combatant.NaturalEmotionalType.ToString(),
-            MaxVitality = combatant.MaxVitality,
+            MaxVitality = combatant.BaseMaxVitality,
             CurrentVitality = combatant.CurrentVitality,
             Guard = combatant.Guard,
             BaseGuard = combatant.BaseGuard,
@@ -138,7 +139,8 @@ public static class CombatPersistenceMapper
         bool IsPermanent = false,
         Guid?[]? StackSourceIds = null,
         int? AffinityOutcome = null,
-        int AffinityPriority = 0);
+        int AffinityPriority = 0,
+        CombatStatusOrigin[]? StackOrigins = null);
 
     // Kind == SkillGrant only (e.g. "Création") — a snapshot of the target's skills
     // at cast time, temporarily usable by whoever holds the status effect. Mirrors
@@ -182,7 +184,10 @@ public static class CombatPersistenceMapper
             e.IsPermanent,
             e.StackSourceIds.ToArray(),
             e.AffinityOutcome is null ? null : (int)e.AffinityOutcome.Value,
-            e.AffinityPriority)).ToArray();
+            e.AffinityPriority,
+            e.StackOrigins.Any(source => source.ActionName is not null || source.CasterName is not null || source.IsPhysical)
+                ? e.StackOrigins.ToArray()
+                : null)).ToArray();
 
         return JsonSerializer.Serialize(snapshots);
     }
@@ -229,7 +234,8 @@ public static class CombatPersistenceMapper
                 s.IsPermanent,
                 s.StackSourceIds,
                 s.AffinityOutcome is null ? null : (DamageEffectiveness)s.AffinityOutcome.Value,
-                s.AffinityPriority);
+                s.AffinityPriority,
+                s.StackOrigins);
         }
     }
 
@@ -349,7 +355,8 @@ public static class CombatPersistenceMapper
                 entity.NaturalEmotionalRegister,
                 $"Combatant '{entity.SourceKey}' natural emotional register"),
             characterInstanceId: entity.CharacterInstanceId,
-            sourceDefinitionKey: entity.SourceDefinitionKey);
+            sourceDefinitionKey: entity.SourceDefinitionKey,
+            rarity: entity.Rarity);
         foreach (var modifier in DeserializeEmotionalAffinityModifiers(entity.EmotionalAffinityModifiersJson))
             combatant.ApplyEmotionalAffinityModifier(modifier);
         foreach (var effect in DeserializeStatusEffects(entity.StatusEffectsJson))

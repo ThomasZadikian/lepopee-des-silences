@@ -39,7 +39,6 @@ public sealed class CatalogRunItemMapperTests
     [InlineData(RunItemType.Weapon, "Weapon")]
     [InlineData(RunItemType.Equipment, "Accessory")]
     [InlineData(RunItemType.Relic, "Relic")]
-    [InlineData(RunItemType.Grimoire, "Relic")]
     [InlineData(RunItemType.WeatherInstrument, "Relic")]
     [InlineData(RunItemType.SkillEssence, "Relic")]
     public void MapEquipSlot_ShouldResolveEquippableKinds_WhenUsageModeIsEquip(RunItemType type, string expectedSlot)
@@ -51,6 +50,7 @@ public sealed class CatalogRunItemMapperTests
     [InlineData(RunItemType.Consumable)]
     [InlineData(RunItemType.Passive)]
     [InlineData(RunItemType.Fragment)]
+    [InlineData(RunItemType.Grimoire)]
     public void MapEquipSlot_ShouldReturnNull_ForNonEquippableKinds(RunItemType type)
     {
         CatalogRunItemMapper.MapEquipSlot(type, "Equip").Should().BeNull();

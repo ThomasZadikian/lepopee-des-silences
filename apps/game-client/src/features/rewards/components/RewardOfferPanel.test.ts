@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import RewardOfferPanel from './RewardOfferPanel.vue';
 import type { RewardOfferDto } from '../types/rewardTypes';
+
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
+
+beforeEach(() => {
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+});
 
 const baseOffer: RewardOfferDto = {
   id: 'offer-1',
@@ -28,7 +35,7 @@ function mountPanel(
   offer: RewardOfferDto,
   isLoading = false,
   errorMessage: string | null = null,
-  currency?: { palaceShardCount?: number; himLitShardCount?: number },
+  currency?: { palaceShardCount?: number },
 ) {
   return mount(RewardOfferPanel, {
     props: { offer, isLoading, errorMessage, ...currency },
@@ -75,6 +82,31 @@ describe('RewardOfferPanel', () => {
   it('shows an empty state when no choices are provided', () => {
     const wrapper = mountPanel({ ...baseOffer, choices: [] });
     expect(wrapper.text()).toContain('Aucune récompense disponible');
+  });
+
+  it('lets a victory with no selectable loot continue in one click', async () => {
+    const offer: RewardOfferDto = {
+      ...baseOffer, source: 'Combat',
+      choices: [{ id: 'next', rewardType: 'Decline', label: 'Continuer', description: '', payloadKey: 'combat:continue' }],
+    };
+    const wrapper = mountPanel(offer);
+    expect(wrapper.text()).toContain('Aucun butin pour ce combat.');
+    expect(wrapper.findAll('.rop-card')).toHaveLength(0);
+    const button = wrapper.get('button');
+    expect(button.text()).toBe('Continuer');
+    await button.trigger('click');
+    expect(wrapper.emitted('selectReward')).toEqual([['next']]);
+  });
+
+  it('shows guaranteed loot without asking the player to choose it', () => {
+    const wrapper = mountPanel({
+      ...baseOffer, source: 'Combat',
+      choices: [{ id: 'next', rewardType: 'Decline', label: 'Continuer', description: '', payloadKey: 'combat:continue' }],
+      bonusLoot: [{ itemKey: 'tea', itemDisplayName: 'Reste de thé', rarity: 'Rare', inBag: 1, onGround: 0 }],
+    });
+    expect(wrapper.get('[aria-label="Butin bonus"]').text()).toContain('Reste de thé');
+    expect(wrapper.text()).not.toContain('Aucun butin');
+    expect(wrapper.findAll('.rop-card')).toHaveLength(0);
   });
 
   it('renders one card per choice', () => {
@@ -141,6 +173,23 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.find('.rop-card').exists()).toBe(true);
   });
 
+  it('shows the Catalog rarity on an item offer without recoloring non-items', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      choices: [
+        { id: 'item', rewardType: 'TemporaryItem', label: 'Objet', description: 'Un objet.', rarity: 'Legendary' },
+        { id: 'heal', rewardType: 'Heal', label: 'Soin', description: 'PV.' },
+      ],
+    });
+    const [item, heal] = wrapper.findAll('.rop-card');
+    expect(item.get('.rop-card__rarity').text()).toBe('Légendaire');
+    expect(item.attributes('data-item-rarity')).toBe('legendary');
+    expect(item.get('.nocturne-rarity-label__diamond').attributes('aria-hidden')).toBe('true');
+    expect(heal.attributes('data-item-rarity')).toBeUndefined();
+    expect(item.element.style.getPropertyValue('--item-rarity-color')).toBe('#ffae67');
+    expect(heal.find('.rop-card__rarity').exists()).toBe(false);
+  });
+
   it('disables interaction when isLoading is true', async () => {
     const wrapper = mountPanel(baseOffer, true);
     await wrapper.find('.rop-card').trigger('click');
@@ -199,6 +248,46 @@ describe('RewardOfferPanel', () => {
     expect(wrapper.findAll('.rop-card__source').length).toBe(3);
   });
 
+  it('shows the victory account currency even when no object dropped', () => {
+    const wrapper = mountPanel({ ...baseOffer, palaceShardsAwarded: 32, bonusLoot: [] });
+    expect(wrapper.text()).toContain('Éclats du Palais · +32');
+    expect(wrapper.find('[aria-label="Butin bonus"]').exists()).toBe(false);
+  });
+
+  it('shows guaranteed bonus loot separately from the selectable rewards', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      bonusLoot: [
+        { itemKey: 'item.palace-forge-shard', itemDisplayName: 'Éclat de forge du Palais', rarity: 'Common',
+          inBag: 1, onGround: 1, sourceEnemyDisplayName: 'Le Majordome' },
+        { itemKey: 'item.hall.butler-tea', itemDisplayName: 'Reste de thé', rarity: 'Rare',
+          inBag: 1, onGround: 0, sourceEnemyDisplayName: 'Le Majordome' },
+      ],
+    });
+    const section = wrapper.get('section[aria-label="Butin bonus"]');
+    expect(section.text()).toContain('Éclat de forge du Palais ×2');
+    expect(section.text()).toContain('Le Majordome · 1 dans la besace · 1 au sol à la victoire');
+    expect(section.text()).toContain('Reste de thé ×1');
+    expect(section.findAll('button')).toHaveLength(0);
+    expect(wrapper.findAll('.rop-card')).toHaveLength(baseOffer.choices?.length ?? 0);
+  });
+
+  it('marks a guaranteed Chromatic shard in the bonus section with its prism', () => {
+    const wrapper = mountPanel({
+      ...baseOffer,
+      bonusLoot: [{ itemKey: 'item.palace-chromatic-shard', itemDisplayName: 'Éclat chromatique', rarity: 'Chromatic',
+        inBag: 1, onGround: 0, sourceEnemyDisplayName: 'Veilleur' }],
+    });
+    const prism = wrapper.get('[aria-label="Butin bonus"] .rarity-prism-label[data-item-rarity="chromatic"]');
+    expect(prism.text()).toContain('Éclat chromatique ×1');
+    expect(wrapper.get('.rop-bonus__list li').attributes('data-item-rarity')).toBe('chromatic');
+    expect(wrapper.get('.rop-bonus__list .nocturne-rarity-label').text()).toBe('Chromatique');
+  });
+
+  it('does not announce bonus loot when the offer has no guaranteed grant', () => {
+    expect(mountPanel({ ...baseOffer, bonusLoot: [] }).find('.rop-bonus').exists()).toBe(false);
+  });
+
   it('does not show the defeated-enemies sidebar when defeatedEnemies is absent', () => {
     const wrapper = mountPanel(baseOffer);
     expect(wrapper.find('.del').exists()).toBe(false);
@@ -224,6 +313,7 @@ describe('RewardOfferPanel', () => {
     expect(popoverText).toContain('30%');
     expect(popoverText).toContain('Cendre bénite');
     expect(popoverText).toContain('40%');
+    expect(popover?.querySelector('.del-pop__loot-rarity')?.textContent?.trim()).toBe('Rare');
   });
 
   // ── Merchant purchase: price display + insufficient-funds error handling ──
@@ -237,7 +327,7 @@ describe('RewardOfferPanel', () => {
         label: 'Objet du marchand',
         description: 'Un objet à vendre.',
         palaceShardCost: 500,
-        himLitShardCost: 25,
+        ...{ himLitShardCost: 25 }, // Legacy payload: this field no longer affects the price.
       },
       {
         id: 'c-decline',
@@ -251,7 +341,7 @@ describe('RewardOfferPanel', () => {
   it('shows the price on a merchant choice with a cost', () => {
     const wrapper = mountPanel(merchantOffer);
     expect(wrapper.text()).toContain('500 Éclats du Palais');
-    expect(wrapper.text()).toContain("25 Éclats de Him'Lit");
+    expect(wrapper.text()).not.toContain("Him\'Lit");
   });
 
   it('does not show a price on a free choice', () => {
@@ -286,14 +376,14 @@ describe('RewardOfferPanel', () => {
   // ── Player currency display (only relevant when the offer has a cost) ──
 
   it('shows the player\'s current currency balance when the offer has a cost', () => {
-    const wrapper = mountPanel(merchantOffer, false, null, { palaceShardCount: 340, himLitShardCount: 12 });
+    const wrapper = mountPanel(merchantOffer, false, null, { palaceShardCount: 340 });
     expect(wrapper.find('.rop-currency').exists()).toBe(true);
     expect(wrapper.text()).toContain('340');
-    expect(wrapper.text()).toContain('12');
+    expect(wrapper.find('.rop-currency').text()).toBe('340 Éclats du Palais');
   });
 
   it('hides the currency balance when no choice in the offer has a cost', () => {
-    const wrapper = mountPanel(baseOffer, false, null, { palaceShardCount: 340, himLitShardCount: 12 });
+    const wrapper = mountPanel(baseOffer, false, null, { palaceShardCount: 340 });
     expect(wrapper.find('.rop-currency').exists()).toBe(false);
   });
 

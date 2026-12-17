@@ -19,28 +19,18 @@ public sealed class PalaceLawMapperCoverageTests
         "EnableTurnOrderLock",
         "EnableRoomTraversalHpDrain",
         "EnableHitCounterDoubleDamage",
-        "EnableMirrorCombatCopy",
         "EnableFirstHitCritical",
         "EnableLowHpDamageAmplification",
         "EnableDotDurationExtension",
         "EnableDuelDamageAsymmetry",
         "EnableCruelDestinyForEveryone",
         "EnableAllyHealingBonus",
-        "EnableReputationChangeDoubled",
         "EnableSilenceDuActive",
-        "EnableWoundHealingBlocked",
         "EnableConsumablesRestrictedInCombat",
         "EnablePostDeathBasicAttackOnly",
         "EnableTapisPropreEnabled",
         "EnableThirdCupHealCorruption",
-        "EnableAbondanceExtraChoice",
-        "EnablePresentations",
         "EnableMiroir",
-        "EnableLootChanceBonus",
-        "EnableSkillForgotten",
-        "EnableRoomToll",
-        "EnableCurrencyGainBonus",
-        "EnableItemNodeReroll",
         "EnableSuspendSevereLaws",
         "EnableUpcomingRoomNamesReveal"
     };
@@ -56,6 +46,24 @@ public sealed class PalaceLawMapperCoverageTests
 
         act.Should().NotThrow();
         act().Effects.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("EnableMirrorCombatCopy")]
+    [InlineData("EnableReputationChangeDoubled")]
+    [InlineData("EnableWoundHealingBlocked")]
+    [InlineData("EnableAbondanceExtraChoice")]
+    [InlineData("EnablePresentations")]
+    [InlineData("EnableLootChanceBonus")]
+    [InlineData("EnableSkillForgotten")]
+    [InlineData("EnableRoomToll")]
+    [InlineData("EnableCurrencyGainBonus")]
+    [InlineData("EnableItemNodeReroll")]
+    public void RetiredEffectTokensDoNotActivateGameplay(string effectType)
+    {
+        var definition = Definition(Effect(effectType, value: 2, condition: null));
+
+        PalaceLawMapper.CreatePalaceLaw(definition).Effects.Should().BeEmpty();
     }
 
     [Theory]

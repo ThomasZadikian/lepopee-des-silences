@@ -4,12 +4,15 @@ using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Rewards.Ports;
+using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Runs;
 using Leds.SharedBuildingBlocks.Time;
@@ -17,15 +20,7 @@ using MediatR;
 
 namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 
-/// <summary>
-/// Fait agir le combattant actif. Le noyau de résolution est <b>exactement celui de l'ATB</b> :
-/// dégâts, statuts, DoT et Lois passent par <see cref="ICombatSkillEffectResolver"/>, qui ne
-/// connaît que <see cref="ICombatContext"/> et ignore tout de l'ordonnancement.
-/// </summary>
-/// <remarks>
-/// Ce que ce handler ajoute par-dessus, et que l'ATB n'a pas : la portée, la ligne de vue et la
-/// zone d'effet. C'est là, et seulement là, que le positionnement entre en jeu.
-/// </remarks>
+/// <summary>Validates an allied skill against the formations, then resolves and advances the turn.</summary>
 public sealed class UseTacticalSkillCommandHandler
     : IRequestHandler<UseTacticalSkillCommand, TacticalCombatResponse>
 {
@@ -34,19 +29,22 @@ public sealed class UseTacticalSkillCommandHandler
     private readonly ICombatResolutionService _combatResolution;
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly IClock _clock;
+    private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public UseTacticalSkillCommandHandler(
         IRunRepository runRepository,
         ICombatSkillEffectResolver effectResolver,
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
-        IClock clock)
+        IClock clock,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
         _effectResolver = effectResolver;
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _clock = clock;
+        _enemyTurns = enemyTurns;
     }
 
     public async Task<TacticalCombatResponse> Handle(
@@ -65,15 +63,36 @@ public sealed class UseTacticalSkillCommandHandler
             .FirstOrDefault(c => c.Id.Value == actorId)
             ?? throw new DomainException($"Combatant '{actorId}' is not part of this combat.");
 
+        if (actor.IsDefeated || actor.Side != CombatantSide.Player
+            || (request.ActorId is { } expected && expected != actorId))
+            throw new ConflictException("Ce combattant n’a plus la main.");
+
         if (combat.TurnStateOf(actorId).HasActed)
             throw new ConflictException("This combatant has already acted this turn.");
 
-        var skill = actor.Skills.FirstOrDefault(s =>
+        var isBasicAttack = request.SkillKey == TacticalBasicAttack.Key;
+        var isBasicGuard = request.SkillKey is TacticalBasicGuard.Key or TacticalBasicGuard.LegacyKey;
+        var isNativeAction = isBasicAttack || isBasicGuard;
+        var skill = isBasicAttack ? TacticalBasicAttack.For(actor)
+            : isBasicGuard ? TacticalBasicGuard.For(actor) : actor.Skills.FirstOrDefault(s =>
             string.Equals(s.Key, request.SkillKey, StringComparison.Ordinal))
             ?? throw new DomainException(
                 $"'{actor.DisplayName}' does not know skill '{request.SkillKey}'.");
 
-        if (!string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
+        if (skill.Key == Domain.Combats.Tactical.TacticalCombat.LastOathSkillKey
+            && combat.LastOathUnavailableReason(actor) is { } oathRestriction)
+            throw new ConflictException(oathRestriction);
+
+        if (skill.Key == ThomasTalents.Alteration)
+        {
+            if (request.ChosenRegister is not { } choice || !ThomasTalents.SelectableRegisters.Contains(choice, StringComparer.OrdinalIgnoreCase))
+                throw new ConflictException("Choisis un registre valide pour Altération.");
+            skill = skill.WithEmotionalRegister(EmotionalTypeCode.ParseRequired(choice, "Altération"));
+        }
+        else if (request.ChosenRegister is not null)
+            throw new ConflictException("Seule Altération peut choisir un registre.");
+
+        if (!isNativeAction && !string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
             && string.Equals(
                 skill.Key,
                 combat.ForgottenSkillKey,
@@ -83,16 +102,14 @@ public sealed class UseTacticalSkillCommandHandler
                 $"Loi de l’Oubli Partiel : « {skill.DisplayName} » est oubliée pour cet étage.");
         }
 
-        if (combat.TapisPropreEnabled
-            && !actor.HasActedThisCombat
-            && string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase))
+        if (combat.IsAttackBlockedByTapisPropre(actor, skill))
         {
             throw new ConflictException(
                 "Loi du Tapis Propre : la première activation ne peut pas être une attaque.");
         }
 
         if (combat.NextActionRestrictedToBasicAttack
-            && !string.Equals(skill.Key, "skill.basic.strike", StringComparison.OrdinalIgnoreCase))
+            && !TacticalBasicAttack.IsAnyBasicKey(skill.Key))
         {
             throw new ConflictException(
                 "Loi de l'Éloge Funèbre : seule une attaque basique est permise après une mort.");
@@ -103,14 +120,16 @@ public sealed class UseTacticalSkillCommandHandler
                 $"« {skill.DisplayName} » est encore en recharge pour "
                 + $"{combat.RemainingCooldown(actorId, skill.Key)} activation(s).");
 
-        var effectiveManaCost = Math.Max(
-            0,
-            (int)Math.Round(
-                // EffectiveSkillCostReductionPercent is negative for a beneficial reduction
-                // (e.g. -5 for Mina's "Protection de Him'Lit"), so adding it (not subtracting)
-                // is what shrinks the cost.
-                skill.ManaCost * (1.0 + actor.EffectiveSkillCostReductionPercent / 100.0))
-            + actor.EffectiveFlatManaCostBonus);
+        var target = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
+            ? actorId
+            : request.TargetCombatantId;
+        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, target);
+
+        if (target is null || targets.Count == 0)
+            throw new ConflictException("Aucune cible valide dans la zone visée.");
+
+        var effectiveManaCost = isNativeAction ? 0
+            : CombatSkillEffectResolver.EffectiveManaCost(combat, actor, skill, targets.First());
         var missingMana = Math.Max(0, effectiveManaCost - actor.Mana);
         var vitalityCost = missingMana * 2;
         if (vitalityCost > 0 && !request.ConfirmVitalitySacrifice)
@@ -120,120 +139,94 @@ public sealed class UseTacticalSkillCommandHandler
                 + $"{vitalityCost} Vitalité pour remplacer {missingMana} Mana manquante.");
         }
 
-        var origin = combat.PositionOf(actorId);
-        var tactical = TacticalSkillProfile.For(skill);
-        var effectiveRange = actor.HasTacticalSlow
-            ? Math.Max(1, tactical.Range / 2)
-            : tactical.Range;
-        var requestedTarget = new GridPosition(request.TargetX, request.TargetY);
-        var intendedTarget = skill.TargetingType == "Self" || tactical.AreaShape == TacticalAreaShape.Map
-            ? origin
-            : requestedTarget;
-
-        if (tactical.OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
-            throw new ConflictException($"« {skill.DisplayName} » a déjà été utilisé dans ce combat.");
-
-        if (!TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                intendedTarget,
-                effectiveRange,
-                tactical.RequiresLineOfSight))
-        {
-            throw new ConflictException(
-                $"La case ({intendedTarget.X}, {intendedTarget.Y}) est hors de portée de « {skill.DisplayName} ».");
-        }
-
-        var shape = tactical.AreaShape;
-        var hostile = TacticalTargeting.IsHostile(skill.TargetingType);
-        var interceptor = tactical.RequiresLineOfSight && shape != TacticalAreaShape.Map
-            ? TacticalTargeting.FindInterceptor(combat, origin, intendedTarget)
-            : null;
-        var target = interceptor is null
-            ? intendedTarget
-            : combat.PositionOf(interceptor.Id.Value);
-
-        var affectedCells = shape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, target, shape);
-
-        var targets = TacticalTargeting.ResolveTargets(
-                combat, affectedCells, actor.Side, hostile, shape)
-            .ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-
-        if (targets.Count == 0)
-            throw new ConflictException("Aucune cible valide dans la zone visée.");
-
-        combat.OrientToward(actorId, target);
-
         // Relevé avant résolution : le noyau partagé n'annonce pas ses chiffres, on les mesure.
-        var before = TacticalImpactRecorder.Capture(targets);
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
 
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
+        var leapingStrike = targets.Any(candidate => SideBattleTargeting.IsLeapingStrike(combat, actor, skill, candidate));
         var resolution = _effectResolver.Resolve(combat, actor, skill, targets);
         var logEntries = new List<CombatLogEntryDto>(resolution.LogEntries);
         var events = new List<TacticalCombatEventDto>();
 
-        foreach (var affected in targets)
+        if (resolution.PrimaryEvents is { } primaryEvents)
         {
-            var facingTarget = interceptor is not null && affected.Id == interceptor.Id
-                ? origin
-                : shape == TacticalAreaShape.Single ? origin : target;
-            combat.OrientToward(affected.Id.Value, facingTarget);
+            // Damage numbers stay attached to their own hit. Charge is still paid once
+            // per useful target, as for any single action, regardless of strike count.
+            var chargeImpacts = primaryEvents.SelectMany(cast => cast.Impacts)
+                .Where(impact => targets.Any(t => t.Id.Value == impact.CombatantId))
+                .GroupBy(impact => impact.CombatantId)
+                .Select(group => group.Last() with
+                {
+                    VitalityDelta = group.Sum(impact => impact.VitalityDelta),
+                    Defeated = group.Any(impact => impact.Defeated),
+                }).ToArray();
+            TacticalChargeRules.AwardUsefulAction(actor, targets, chargeImpacts);
+            events.AddRange(primaryEvents);
+        }
+        else
+        {
+            var impacts = resolution.PrimaryImpacts ?? TacticalImpactRecorder.Diff(before, observed, resolution.LogEntries, combat);
+            var chargeTargets = resolution.AllyRedirects is { Count: > 0 } redirects
+                ? targets.Concat(observed.Where(unit => redirects.Any(redirect => redirect.ProtectorId == unit.Id.Value)))
+                    .DistinctBy(unit => unit.Id).ToArray()
+                : targets;
+            var chargeImpacts = impacts.Where(impact => chargeTargets.Any(t => t.Id.Value == impact.CombatantId)).ToArray();
+            TacticalChargeRules.AwardUsefulAction(actor, chargeTargets, chargeImpacts);
+            events.Add(TacticalCombatEventDto.Skill(
+                actorId,
+                actor.DisplayName,
+                skill.Key,
+                skill.DisplayName,
+                target.Value,
+                impacts, allyRedirects: resolution.AllyRedirects,
+                visual: leapingStrike ? TacticalActionVisual.Leap
+                    : TacticalActionVisual.ForSkill(skill, TacticalActionVisual.MainWeaponKey(run.PlayerSnapshot, combat, actor)))
+                with
+                {
+                    HeroicCues = TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLanding"),
+                    HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
+                });
         }
 
-        var impacts = TacticalImpactRecorder.Diff(before, targets, combat, resolution.LogEntries);
-        TacticalChargeRules.AwardUsefulAction(actor, targets, impacts);
-        events.Add(TacticalCombatEventDto.Skill(
-            actorId,
-            actor.DisplayName,
-            skill.Key,
-            skill.DisplayName,
-            target,
-            impacts));
+        var directEvents = events.ToArray();
+        if (resolution.FollowUpEvents is { } ownFollowUp) events.AddRange(ownFollowUp);
+        var scanned = resolution.LogEntries.Where(entry => entry.Type == CombatSkillEffectResolver.ThomasScanLog)
+            .SelectMany(entry => entry.TargetIds).ToHashSet();
+        foreach (var unit in combat.Enemies.Where(enemy => scanned.Contains(enemy.Id.Value)))
+        {
+            if (Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(unit))
+                events.Add(new("HimlitAnalysisObscured", unit.Id.Value, unit.DisplayName, null, null, actorId, []));
+            else if (ThomasTalents.Has(actor, 1, 5))
+                run.LearnAnalyzedEnemy(unit.SourceDefinitionKey);
+        }
+        AppendMutualStrike(combat, actor, targets, directEvents, events, logEntries);
 
-        if (combat.TryConsumeMirrorTrigger(actor)
+        // A copy must have a legal target before spending the one trigger.
+        if (!combat.Enemies.Any(Domain.Combats.Tactical.TacticalCombat.IsHallHimlit) && combat.MiroirEnabled && !combat.HasMirrorTriggered && !isNativeAction
+            && PalaceMirrorRules.OffensiveCopy(skill, actor, targets) is { } mirrorSkill
             && combat.GetFastestLivingEnemy() is { } mirror)
         {
-            var mirrorHostile = TacticalTargeting.IsHostile(skill.TargetingType);
-            var mirrorTargets = (mirrorHostile
-                    ? combat.Allies.Where(candidate => !candidate.IsDefeated)
-                        .OrderBy(candidate => combat.DistanceBetween(
-                            mirror.Id.Value,
-                            candidate.Id.Value))
-                        .ThenBy(candidate => candidate.Id.Value)
-                        .Take(1)
-                    : [mirror])
-                .ToList();
+            var center = SideBattleTargeting.LegalCenters(combat, mirror, mirrorSkill)
+                .OrderBy(candidate => combat.DistanceBetween(mirror.Id.Value, candidate.Id.Value))
+                .ThenBy(candidate => candidate.Id.Value)
+                .FirstOrDefault();
+            var mirrorTargets = SideBattleTargeting.ResolveTargets(combat, mirror, mirrorSkill, center?.Id.Value);
 
-            if (tactical.AreaShape == TacticalAreaShape.Map)
+            if (center is not null && mirrorTargets.Count > 0 && combat.TryConsumeMirrorTrigger(actor))
             {
-                mirrorTargets = combat.Allies.Concat(combat.Enemies)
-                    .Where(candidate => !candidate.IsDefeated)
-                    .ToList();
-            }
-
-            if (mirrorTargets.Count > 0)
-            {
-                var mirrorTarget = tactical.AreaShape == TacticalAreaShape.Map
-                    ? combat.PositionOf(mirror.Id.Value)
-                    : combat.PositionOf(mirrorTargets[0].Id.Value);
-                var mirrorBefore = TacticalImpactRecorder.Capture(mirrorTargets);
-                combat.OrientToward(mirror.Id.Value, mirrorTarget);
+                var mirrorBefore = TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
                 var mirrorResolution = _effectResolver.Resolve(
                     combat,
                     mirror,
-                    skill.WithoutResourceCosts(),
+                    mirrorSkill,
                     mirrorTargets);
-                var mirrorImpacts = TacticalImpactRecorder.Diff(
+                var mirrorImpacts = mirrorResolution.PrimaryImpacts ?? TacticalImpactRecorder.Diff(
                     mirrorBefore,
-                    mirrorTargets,
-                    combat,
-                    mirrorResolution.LogEntries);
+                    observed,
+                    mirrorResolution.LogEntries,
+                    combat);
                 logEntries.Add(new CombatLogEntryDto(
                     _clock.UtcNow.UtcDateTime,
                     "PalaceLaw",
@@ -247,24 +240,28 @@ public sealed class UseTacticalSkillCommandHandler
                     mirror.DisplayName,
                     skill.Key,
                     skill.DisplayName,
-                    mirrorTarget,
-                    mirrorImpacts));
+                    mirrorSkill.TacticalAreaShape == TacticalAreaShape.Map ? mirror.Id.Value : mirrorTargets.First().Id.Value,
+                    mirrorImpacts,
+                    allyRedirects: mirrorResolution.AllyRedirects,
+                    visual: TacticalActionVisual.ForSkill(mirrorSkill)) with
+                {
+                    MinaDetonations = TacticalImpactRecorder.ActionDetonations(mirrorResolution.LogEntries),
+                    HallSconcesExtinguishedBy = mirrorResolution.HallSconcesExtinguishedBy,
+                });
+                if (mirrorResolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
             }
         }
 
-        if (tactical.OncePerCombat)
-            combat.MarkOnceSkillUsed(skill.Key);
-
         combat.MarkActiveCombatantActed(skill);
 
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        logEntries.AddRange(following.LogEntries);
+        events.AddRange(following.Events);
+
+        CombatDamageRecorder.Record(combat, events);
         var rewardOffer = await SettleAsync(run, combat, cancellationToken);
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
-
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         var actionEntry = new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,
@@ -276,31 +273,55 @@ public sealed class UseTacticalSkillCommandHandler
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             [actionEntry, .. logEntries],
             events);
     }
 
-    /// <summary>
-    /// Reporte l'état du protagoniste dans la run, puis applique l'issue du combat s'il vient
-    /// de s'achever.
-    /// </summary>
-    /// <remarks>
-    /// Sans cet appel, un combat tactique gagné laissait la run figée : le statut de l'agrégat
-    /// passait bien à « Completed », mais rien ne créait l'offre de récompense ni ne rendait la
-    /// main à l'exploration. C'est exactement ce que fait la pile ATB après chaque action ; le
-    /// service de résolution est commun aux deux depuis qu'il prend un `ICombatContext`.
-    /// </remarks>
+    private void AppendMutualStrike(Domain.Combats.Tactical.TacticalCombat battle, Combatant actor,
+        IReadOnlyCollection<Combatant> targets, IReadOnlyList<TacticalCombatEventDto> direct,
+        List<TacticalCombatEventDto> events, List<CombatLogEntryDto> log)
+    {
+        var thomas = battle.Allies.FirstOrDefault(ThomasTalents.IsThomas);
+        if (thomas is null || actor.IsDefeated
+            || ThomasTalents.Effect(thomas, ThomasTalents.LinkEffect)?.FirstStackSourceId is not { } partnerId) return;
+        var supporter = actor == thomas ? battle.Allies.FirstOrDefault(ally => ally.Id.Value == partnerId)
+            : actor.Id.Value == partnerId ? thomas : null;
+        if (supporter is not { CanPerformRiposte: true }) return;
+        var damaged = direct.SelectMany(cast => cast.Impacts)
+            .Where(hit => !hit.Missed && ((!hit.VitalityCapacityOnly && hit.VitalityDelta > 0) || hit.GuardAbsorbed > 0))
+            .Select(hit => hit.CombatantId).ToHashSet();
+        var target = targets.FirstOrDefault(unit => unit.Side == CombatantSide.Enemy && !unit.IsDefeated
+            && damaged.Contains(unit.Id.Value));
+        if (target is null) return;
+
+        var strike = ThomasTalents.MutualStrike(supporter != thomas && ThomasTalents.Has(thomas, 2, 3));
+        var observed = battle.Allies.Concat(battle.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, true, battle);
+        var reaction = _effectResolver.Resolve(battle, supporter, strike, [target]);
+        log.AddRange(reaction.LogEntries);
+        events.Add(TacticalCombatEventDto.Skill(supporter.Id.Value, supporter.DisplayName, strike.Key,
+            strike.DisplayName, target.Id.Value, reaction.PrimaryImpacts
+                ?? TacticalImpactRecorder.Diff(before, observed, reaction.LogEntries, battle),
+            allyRedirects: reaction.AllyRedirects, visual: "fist") with
+            {
+                Automatic = true,
+                MinaDetonations = TacticalImpactRecorder.ActionDetonations(reaction.LogEntries),
+                HallSconcesExtinguishedBy = reaction.HallSconcesExtinguishedBy,
+            });
+        if (reaction.FollowUpEvents is { } followUp) events.AddRange(followUp);
+    }
+
+    /// <summary>Copies protagonist resources back into the run and settles any terminal outcome.</summary>
     private async Task<RewardOffer?> SettleAsync(
         Run run,
         Domain.Combats.Tactical.TacticalCombat combat,
         CancellationToken cancellationToken)
     {
-        var protagonist = combat.Allies.FirstOrDefault(a => a.Side == CombatantSide.Player);
+        var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
-            run.PlayerState.SyncFromCombat(
-                protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
         }
 
         return await _combatResolution.ApplyOutcomeAsync(

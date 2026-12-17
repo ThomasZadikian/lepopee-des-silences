@@ -48,8 +48,11 @@ function Invoke-TestServiceProcess {
         PlayerDb = $env:ConnectionStrings__PlayerDb
         CatalogDb = $env:ConnectionStrings__CatalogDb
         Seed = $env:CatalogSeed__ApplyOnStartup
+        RunsEnabled = $env:CatalogContent__RunsEnabled
+        PublishHall = $env:CatalogContent__PublishHallCombatLoop
         Cors = $env:Cors__AllowedOrigins__0
         DevTools = $env:DevTools__Enabled
+        DevToolsToken = $env:DevTools__Token
         ViteDevTools = $env:VITE_GAME_CLIENT_DEVTOOLS_ENABLED
         ViteEngine = $env:VITE_GAME_ENGINE_API_URL
         VitePlayer = $env:VITE_PLAYER_API_URL
@@ -71,16 +74,19 @@ Set-Alias -Name Invoke-WebRequest -Value Invoke-TestReadinessRequest -Scope Scri
 
 $previousDb = $env:ConnectionStrings__CatalogDb
 $previousDotnetEnvironment = $env:DOTNET_ENVIRONMENT
+$previousDevToolsToken = $env:DevTools__Token
+$previousDevToolsOverride = $env:GAME_ENGINE_DEVTOOLS_TOKEN
 try {
     $env:ConnectionStrings__CatalogDb = 'Host=remote.invalid'
     $env:DOTNET_ENVIRONMENT = 'Production'
+    Remove-Item Env:GAME_ENGINE_DEVTOOLS_TOKEN, Env:DevTools__Token -ErrorAction SilentlyContinue
 
     & $startScript
     Assert-LedsStartup ($global:LedsLauncherTest.NativeCommands.Count -eq 3) 'Expected Docker check, npm ci and compose up.'
     Assert-LedsStartup ($global:LedsLauncherTest.NativeCommands[0] -eq 'docker info') 'Docker should be checked first.'
     Assert-LedsStartup ($global:LedsLauncherTest.NativeCommands[1] -match '^npm\.cmd --prefix .+ ci$') 'Client must use the lockfile.'
     Assert-LedsStartup ($global:LedsLauncherTest.NativeCommands[2] -match '^docker compose -f .+docker-compose\.dev\.yml up -d --wait --wait-timeout 90$') 'Expected to wait for the local Compose stack without replacing volumes.'
-    Assert-LedsStartup ($global:LedsLauncherTest.Secrets.Count -eq 3) 'Three persistent auth secrets must be created.'
+    Assert-LedsStartup ($global:LedsLauncherTest.Secrets.Count -eq 4) 'Three auth secrets and a separate local DevTools token must be created.'
     Assert-LedsStartup ($global:LedsLauncherTest.Started.Count -eq 4) 'Expected the three APIs and one client process.'
     Assert-LedsStartup ($global:LedsLauncherTest.Started[0].Command -match 'Leds\.Catalog\.Api --launch-profile http') 'Catalog launch profile changed.'
     Assert-LedsStartup ($global:LedsLauncherTest.Started[1].Command -match 'Leds\.Player\.Api --launch-profile http') 'Player launch profile changed.'
@@ -93,7 +99,9 @@ try {
         Assert-LedsStartup ($process.EngineDb -match '^Host=127\.0\.0\.1;Port=5432;Database=leds_game_engine;') 'Game Engine DB must stay local.'
         Assert-LedsStartup ($process.PlayerDb -match '^Host=127\.0\.0\.1;Port=5433;Database=leds_player;') 'Player DB must stay local.'
         Assert-LedsStartup ($process.CatalogDb -match '^Host=127\.0\.0\.1;Port=5434;Database=leds_catalog;') 'Catalog seeding must stay local.'
-        Assert-LedsStartup ($process.Seed -eq 'true') 'Fresh Catalog needs its base data.'
+        Assert-LedsStartup ($process.RunsEnabled -eq 'true') 'The local launcher must enable normal traversals.'
+        Assert-LedsStartup ($process.PublishHall -eq 'true') 'The local launcher must publish the Hall catalog.'
+        Assert-LedsStartup ($process.Seed -eq 'false') 'Do not reintroduce the legacy catalog seed.'
         Assert-LedsStartup ($process.Cors -eq 'http://localhost:5173') 'Browser origin must match Vite.'
         Assert-LedsStartup ($process.DevTools -eq 'true' -and $process.ViteDevTools -eq 'true') 'Enable DevTools in API and browser.'
         Assert-LedsStartup ($process.ViteEngine -eq 'http://localhost:5187' -and $process.VitePlayer -eq 'http://localhost:5189') 'Browser APIs must target local URLs.'
@@ -106,9 +114,15 @@ try {
     Assert-LedsStartup ($env:ConnectionStrings__CatalogDb -eq 'Host=remote.invalid') 'Restore the parent shell connection string.'
     Assert-LedsStartup ($env:DOTNET_ENVIRONMENT -eq 'Production') 'Restore the parent shell .NET environment.'
 
+    $devToken = $global:LedsLauncherTest.Secrets['DevTools:Token']
+    Assert-LedsStartup ([Convert]::FromBase64String($devToken).Length -eq 32) 'The local DevTools token is a dedicated random key.'
+    Assert-LedsStartup ($global:LedsLauncherTest.Started[2].DevToolsToken -eq $devToken) 'The Game Engine must receive the local DevTools token.'
+    Assert-LedsStartup ([string]::IsNullOrEmpty($env:DevTools__Token)) 'The launcher must restore the parent process token.'
+
     $existingMfa = $global:LedsLauncherTest.Secrets['Authentication:MfaProtectionKey']
     & $startScript
     Assert-LedsStartup ($global:LedsLauncherTest.Secrets['Authentication:MfaProtectionKey'] -eq $existingMfa) 'Restart must not rotate the persisted MFA key.'
+    Assert-LedsStartup ($global:LedsLauncherTest.Secrets['DevTools:Token'] -eq $devToken) 'Restart must not rotate the local DevTools token.'
 
     $global:LedsLauncherTest.NpmExitCode = 9
     $global:LedsLauncherTest.Started.Clear()
@@ -121,6 +135,8 @@ try {
 finally {
     [Environment]::SetEnvironmentVariable('ConnectionStrings__CatalogDb', $previousDb, 'Process')
     [Environment]::SetEnvironmentVariable('DOTNET_ENVIRONMENT', $previousDotnetEnvironment, 'Process')
+    [Environment]::SetEnvironmentVariable('DevTools__Token', $previousDevToolsToken, 'Process')
+    [Environment]::SetEnvironmentVariable('GAME_ENGINE_DEVTOOLS_TOKEN', $previousDevToolsOverride, 'Process')
     Remove-Variable LedsLauncherTest -Scope Global
 }
 

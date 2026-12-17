@@ -22,6 +22,7 @@ public enum RunModifierType
     // Ajoutés en fin de liste uniquement : les valeurs sont sérialisées par nom (voir
     // RunModifierEntity.Type), mais on évite quand même de réordonner par prudence.
     TurnOrderLock = 16,
+    /// <summary>Sablier renversé: ascending effective speed, with no speed stat change.</summary>
     TurnOrderReverse = 17,
 
     /// <summary>"Loi de la Curée" (law.curee) — +15% damage taken while below 25% max
@@ -50,7 +51,7 @@ public enum RunModifierType
     /// <summary>"Loi de la Destinée" (law.destinee) — every combatant, both sides, receives
     /// the exact "Une destinée cruelle" bundle (canon.skill.destinee-cruelle) for the room:
     /// +20% Attack/Defense/Speed/Focus and a 10%-max-HP DoT with no end.
-    /// Applied once at CombatFactory time (like TurnOrderReverse) — no Combat-level flag
+    /// Applied once at CombatFactory time — no Combat-level flag
     /// needed since nothing has to be checked live during the fight.</summary>
     CruelDestinyForEveryone = 26,
 
@@ -58,17 +59,6 @@ public enum RunModifierType
     /// player's own team (allies only, unlike the Chapitre II climate bundles which are
     /// symmetric) is boosted +20% for the floor. See CombatFactory.ApplyAllyHealingBonus.</summary>
     AllyHealingBonus = 27,
-
-    /// <summary>"Loi du Nom Retenu" (law.nom-retenu) — every NPC reputation change for the
-    /// floor (both gains AND losses/transgressions) is doubled. See
-    /// Run.ScaleReputationGain.</summary>
-    ReputationChangeDoubled = 28,
-
-    /// <summary>"Loi du Témoin" (law.temoin) — armed NPC wounds cannot be soothed for the
-    /// floor, neither by a dialogue act ("SootheWound") nor by score threshold
-    /// ("RefreshWounds") — worsening (arming/rupturing) is unaffected. See
-    /// NpcEventChoiceResolver's IsWoundHealingBlocked check.</summary>
-    WoundHealingBlocked = 29,
 
     /// <summary>"Loi du Silence Dû" (law.silence-du) — both sides: Physical-category
     /// skills deal +8% damage, and every Player-side skill cast costs +2 flat mana. See
@@ -86,8 +76,8 @@ public enum RunModifierType
     PostDeathBasicAttackOnly = 32,
 
     /// <summary>"Loi du Tapis Propre" (law.tapis-propre) — each combatant's (either side)
-    /// first turn of combat cannot be a Damage-type skill; support/buff/debuff/movement
-    /// only. See Combatant.HasActedThisCombat/CombatSkillActionValidator.</summary>
+    /// first activation cannot use a Damage-type skill. See
+    /// <see cref="Combats.Tactical.TacticalCombat.IsAttackBlockedByTapisPropre"/>.</summary>
     TapisPropreEnabled = 33,
 
     /// <summary>"Loi de la Troisième Tasse" (law.troisieme-tasse) — every heal
@@ -180,4 +170,9 @@ public enum RunModifierType
     /// not a guess; only each room's internal grid/nodes stay hidden until actually
     /// entered.</summary>
     UpcomingRoomNamesRevealEnabled = 45,
+    // Traversal preparation, not a numerical modifier or a palace law.
+    ThresholdLanternCharge = 46,
+    ThresholdLanternReveal = 47,
+    HealingBlocked = 48,
+    FalaiseWind = 49,
 }

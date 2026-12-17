@@ -4,9 +4,12 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PartyDrawer from './PartyDrawer.vue';
 import type { RunPartyMemberDto, RunModifierDto, RunItemDto } from '../types/runTypes';
+import { useItemVocabulary } from '../../item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../../item-vocabulary/testFixtures';
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
 });
 
 function mountDrawer(
@@ -85,7 +88,7 @@ describe('PartyDrawer', () => {
 
   it('shows guard stat when guard > 0', () => {
     const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('GARDE');
+    expect(wrapper.text()).toContain('Garde');
     expect(wrapper.text()).toContain('10');
   });
 
@@ -102,7 +105,7 @@ describe('PartyDrawer', () => {
 
   it('shows charge stat when charge > 0', () => {
     const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('CHARGE');
+    expect(wrapper.text()).toContain('Charge');
     expect(wrapper.text()).toContain('2');
   });
 
@@ -120,14 +123,33 @@ describe('PartyDrawer', () => {
 
   it('shows empty state when no allies', () => {
     const wrapper = mountDrawer([]);
-    expect(wrapper.text()).toContain('Données disponibles en combat uniquement.');
+    expect(wrapper.text()).toContain('Aucun allié dans la traversée.');
+  });
+
+  it('shows a live roster meter and opens Besace without duplicating inventory in the Carnet', async () => {
+    const wrapper = mount(PartyDrawer, { props: {
+      embedded: true, allies: [baseAlly], modifiers: null, items: [baseItem],
+    } });
+    expect(wrapper.get('[role="meter"]').attributes('aria-valuenow')).toBe('75');
+    expect(wrapper.text()).toContain('1 type d’objet collecté');
+    expect(wrapper.text()).not.toContain('Potion de soin');
+    await wrapper.get('.party-drawer__besace button').trigger('click');
+    expect(wrapper.emitted('openBesace')).toHaveLength(1);
   });
 
   it('displays modifiers section', () => {
     const wrapper = mountDrawer(null, [baseModifier]);
-    expect(wrapper.text()).toContain('Modificateurs actifs');
+    expect(wrapper.text()).toContain('Effets de la traversée');
     expect(wrapper.text()).toContain('Garde initiale');
     expect(wrapper.text()).toContain('+5');
+  });
+
+  it('describes a palace law and the remaining floor scope without exposing enum names', () => {
+    const wrapper = mountDrawer(null, [{ ...baseModifier, type: 'FirstHitCritical', duration: 'UntilFloorEnds', value: 1 }]);
+    expect(wrapper.text()).toContain('Premier coup réussi garanti critique');
+    expect(wrapper.text()).toContain('Jusqu’à la fin de l’étage');
+    expect(wrapper.text()).not.toContain('FirstHitCritical');
+    expect(wrapper.text()).not.toContain('+1');
   });
 
   it('displays items section', () => {
@@ -142,11 +164,12 @@ describe('PartyDrawer', () => {
     expect(wrapper.text()).toContain('×3');
   });
 
-  it('shows rarity tone for epic items', () => {
+  it('uses the shared violet accent and label for epic items', () => {
     const item = { ...baseItem, rarity: 'Epic' };
     const wrapper = mountDrawer(null, null, [item]);
     const chip = wrapper.find('.party-drawer__item .pd-chip');
-    expect(chip.classes()).toContain('pd-chip--mint');
+    expect(chip.text()).toBe('Épique');
+    expect(chip.attributes('style')).toContain('--item-rarity-color: #c7a2ff');
   });
 
   it('shows empty state when all sections are empty', () => {
@@ -167,44 +190,28 @@ describe('PartyDrawer', () => {
     expect(wrapper.exists()).toBe(true);
   });
 
-  it('shows skills when available', () => {
-    const wrapper = mountDrawer([baseAlly]);
-    expect(wrapper.text()).toContain('Frappe');
-  });
-
-  it('shows the three dedicated temporary slots and their assigned skill', () => {
-    const ally = {
-      ...baseAlly,
-      skills: [
-        ...baseAlly.skills,
-        {
-          key: 'skill.temp.grimoire',
-          displayName: 'Souffle emprunté',
-          skillType: 'Damage',
-          targetingMode: 'Single',
-          temporarySlot: 'Grimoire' as const,
-        },
-      ],
-    };
-    const wrapper = mountDrawer([ally]);
-
-    expect(wrapper.findAll('.party-card__temporary-slot')).toHaveLength(3);
-    expect(wrapper.text()).toContain('Temp. I');
-    expect(wrapper.text()).toContain('Temp. II');
-    expect(wrapper.text()).toContain('Temp. III');
-    expect(wrapper.text()).toContain('Souffle emprunté');
-  });
-
-  it('hides skills section when no skills', () => {
-    const ally = { ...baseAlly, skills: [] };
-    const wrapper = mountDrawer([ally]);
-    expect(wrapper.find('.party-card__skills').exists()).toBe(false);
+  it('shows the four heroes, level and mana without exposing a spell loadout', () => {
+    const hero = { ...baseAlly, definitionKey: 'character.player.self', combatLevel: 3, maxMana: 40,
+      combatStats: [{ stat: 'Mana', base: 30, equipment: 8, talents: 2, total: 40 }] };
+    const allies = [hero, ...['Mina', 'Thomas', 'Mané'].map((name, index) => ({
+      ...baseAlly, id: name, displayName: name, definitionKey: 'character.' + name,
+      isDefeated: index === 2, currentVitality: index === 2 ? 0 : 50, isActive: false,
+    }))];
+    const wrapper = mountDrawer(allies);
+    expect(wrapper.findAll('.party-card')).toHaveLength(4);
+    expect(wrapper.get('[aria-label="Mana : Héros"]').attributes()).toMatchObject({
+      'aria-valuenow': '5', 'aria-valuemax': '40',
+    });
+    expect(wrapper.text()).toContain('Niv. 3');
+    expect(wrapper.get('[aria-label="Vitalité : Mané"]').attributes('aria-valuenow')).toBe('0');
+    expect(wrapper.text()).not.toContain('Frappe');
+    expect(wrapper.text()).not.toContain('Temp.');
   });
 
   it('formats modifier duration correctly', () => {
     const mod = { ...baseModifier, duration: 'Permanent' };
     const wrapper = mountDrawer(null, [mod]);
-    expect(wrapper.text()).toContain('permanent');
+    expect(wrapper.text()).toContain('Permanent');
   });
 
   it('formats modifier source correctly', () => {

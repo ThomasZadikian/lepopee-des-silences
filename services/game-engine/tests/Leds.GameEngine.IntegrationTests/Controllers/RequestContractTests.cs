@@ -18,23 +18,19 @@ public sealed class RequestContractTests
     public void RequiredValueTypesCannotSilentlyBecomeZeroOrEmptyGuid()
     {
         AssertRequired(new StartRunRequest(Id), "playerId");
+        AssertRequired(new ArmCounterGuardRequest(Id), "actorId");
         AssertRequired(new SelectRewardRequest(Id), "choiceId");
-        AssertRequired(new MovePartyRequest(0, 0), "targetX", "targetY");
         AssertRequired(new SwapGroundItemRequest(Id), "heldItemId");
-        AssertRequired(new MoveTacticalCombatantRequest(0, 0), "targetX", "targetY");
-        AssertRequired(new UseTacticalSkillRequest("skill.basic.guard", 0, 0), "targetX", "targetY");
-        AssertRequired(new UseTacticalItemRequest(Id, 0, 0), "itemId", "targetX", "targetY");
-        AssertRequired(new UseGrimoireRequest(Id), "characterId");
+        AssertRequired(new UseTacticalItemRequest(Id), "itemId");
         AssertRequired(new PourRunItemLiquidRequest(Id), "liquidItemId");
     }
 
     [Fact]
-    public void ZeroCoordinatesAndOptionalSkillConfirmationKeepTheirSemantics()
+    public void UnitTargetIdsAndOptionalSkillConfirmationKeepTheirSemantics()
     {
         var request = JsonSerializer.Deserialize<UseTacticalSkillRequest>(
-            """{"skillKey":"skill.basic.guard","targetX":0,"targetY":0}""", JsonOptions);
-        Assert.Equal(0, request!.TargetX);
-        Assert.Equal(0, request.TargetY);
+            JsonSerializer.Serialize(new { skillKey = "skill.basic.strike", targetCombatantId = Id }), JsonOptions);
+        Assert.Equal(Id, request!.TargetCombatantId);
         Assert.False(request.ConfirmVitalitySacrifice);
     }
 
@@ -48,6 +44,7 @@ public sealed class RequestContractTests
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
+                    ["CatalogContent:RunsEnabled"] = "true",
                     ["Outbox:DispatcherEnabled"] = "false"
                 }));
         });
@@ -61,6 +58,25 @@ public sealed class RequestContractTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(body.TryGetProperty("errors", out var errors));
         Assert.Equal(JsonValueKind.Object, errors.ValueKind);
+    }
+
+    [Fact]
+    public async Task CounterGuardRequiresAuthenticationEvenWhenTraversalsEnabled()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Authentication:Jwt:SigningKey", "request-contract-test-jwt-key-not-for-production");
+            builder.UseSetting("CatalogContent:RunsEnabled", "true");
+            builder.UseSetting("Outbox:DispatcherEnabled", "false");
+        });
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+        using var response = await client.PostAsJsonAsync($"/api/v2/runs/{Id}/tactical-combat/counter-guard",
+            new ArmCounterGuardRequest(Id));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private static void AssertRequired<T>(T request, params string[] fields)

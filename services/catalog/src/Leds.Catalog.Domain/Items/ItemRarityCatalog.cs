@@ -11,7 +11,7 @@ namespace Leds.Catalog.Domain.Items;
 /// </summary>
 public static class ItemRarityCatalog
 {
-    public const string Version = "item-rarities-1.0.0";
+    public const string Version = "item-rarities-1.2.0";
 
     private static readonly IReadOnlyList<ItemRarityDefinition> Definitions = BuildDefinitions();
 
@@ -19,20 +19,21 @@ public static class ItemRarityCatalog
     {
         (string Code, string DisplayName, string Glyph, string Color, ItemRarity Value)[] raw =
         [
-            ("common", "Commune", "○", "oklch(0.65 0.02 270)", ItemRarity.Common),
-            ("uncommon", "Peu commune", "◇", "oklch(0.81 0.145 150)", ItemRarity.Uncommon),
-            ("rare", "Rare", "◈", "oklch(0.81 0.145 230)", ItemRarity.Rare),
-            ("epic", "Épique", "❖", "oklch(0.81 0.174 300)", ItemRarity.Epic),
-            ("legendary", "Légendaire", "✶", "oklch(0.86 0.174 85)", ItemRarity.Legendary),
-            ("unique", "Unique", "✺", "oklch(0.81 0.18 20)", ItemRarity.Unique)
+            ("common", "Commun", "○", "#a6acb7", ItemRarity.Common),
+            ("uncommon", "Non commun", "◇", "#82d9a1", ItemRarity.Uncommon),
+            ("rare", "Rare", "◈", "#78b7ff", ItemRarity.Rare),
+            ("epic", "Épique", "❖", "#c7a2ff", ItemRarity.Epic),
+            ("legendary", "Légendaire", "✶", "#ffae67", ItemRarity.Legendary),
+            ("chromatic", "Chromatique", "✷", "#f9d6ff", ItemRarity.Chromatic),
+            ("unique", "Unique", "✺", "#f29bb2", ItemRarity.Unique)
         ];
 
         return raw
             .Select(r =>
             {
-                var (palaceShardCost, himLitShardCost) = ItemPricing.ForRarity(r.Value);
+                var palaceShardCost = ItemPricing.ForRarity(r.Value);
                 return new ItemRarityDefinition(
-                    r.Code, r.DisplayName, r.Glyph, r.Color, r.Value, palaceShardCost, himLitShardCost);
+                    r.Code, r.DisplayName, r.Glyph, r.Color, r.Value, palaceShardCost);
             })
             .ToArray();
     }
@@ -87,5 +88,4 @@ public sealed record ItemRarityDefinition(
     string Glyph,
     string Color,
     ItemRarity Value,
-    int PalaceShardCost,
-    int HimLitShardCost);
+    int PalaceShardCost);

@@ -14,7 +14,6 @@ public sealed class GameEngineDbContext : DbContext
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
     public DbSet<MapNodeEntity> MapNodes => Set<MapNodeEntity>();
     public DbSet<MapNodeParentNodeEntity> MapNodeParentNodes => Set<MapNodeParentNodeEntity>();
-    public DbSet<RoomNpcEntity> RoomNpcs => Set<RoomNpcEntity>();
     public DbSet<LocalRuleStateEntity> LocalRuleStates => Set<LocalRuleStateEntity>();
     public DbSet<RunMemoryFragmentEntity> RunMemoryFragments => Set<RunMemoryFragmentEntity>();
     public DbSet<RunJournalEntryEntity> RunJournalEntries => Set<RunJournalEntryEntity>();
@@ -39,7 +38,6 @@ public sealed class GameEngineDbContext : DbContext
     public DbSet<RewardOptionEntity> RewardOptions => Set<RewardOptionEntity>();
     public DbSet<SelectionDecisionEntity> SelectionDecisions => Set<SelectionDecisionEntity>();
     public DbSet<AdaptiveInfluenceEntity> AdaptiveInfluences => Set<AdaptiveInfluenceEntity>();
-    public DbSet<PalaceIndicatorEntity> PalaceIndicators => Set<PalaceIndicatorEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -18,8 +18,7 @@ public sealed class ItemRaritiesController : ControllerBase
             definition.DisplayName,
             definition.Glyph,
             definition.Color,
-            definition.PalaceShardCost,
-            definition.HimLitShardCost
+            definition.PalaceShardCost
         })
     });
 }

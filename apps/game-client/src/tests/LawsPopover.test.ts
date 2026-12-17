@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { useItemVocabulary } from '../features/item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../features/item-vocabulary/testFixtures';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import type { ActivePalaceLawDto } from '../features/runs/types/runTypes.ts';
 
@@ -70,6 +72,15 @@ describe('LawsPopover', () => {
     expect(mountPanel([baseLaw]).text()).toContain('Combat');
   });
 
+  it('takes its rarity accent from the Catalog, independent of domain and polarity', () => {
+    useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+    const wrapper = mountPanel([{ ...baseLaw, rarity: 'Rare', polarity: 'Négative' }]);
+    const rarity = wrapper.get('.lp-chip--rarity');
+    expect(rarity.attributes('data-item-rarity')).toBe('rare');
+    expect(rarity.attributes('style')).toContain('--item-rarity-color: #78b7ff;');
+    expect(wrapper.get('.lp-chip--danger').attributes('data-item-rarity')).toBeUndefined();
+  });
+
   it('displays the law version', () => {
     expect(mountPanel([baseLaw]).text()).toContain('1.0');
   });
@@ -77,14 +88,14 @@ describe('LawsPopover', () => {
   it('renders the Room climate panel when requested', () => {
     const wrapper = mountPanel(null, 'Rain');
 
-    expect(wrapper.text()).toContain('Climat de Room');
+    expect(wrapper.text()).toContain('Météo de la salle');
     expect(wrapper.text()).toContain('Pluie');
   });
 
   it('renders the Room climate empty state when requested without active climate', () => {
     const wrapper = mountPanel(null, null);
 
-    expect(wrapper.text()).toContain('Aucun climat actif dans cette Room.');
+    expect(wrapper.text()).toContain('Aucun climat actif dans cette salle.');
   });
 
   it('emits close when the close button is clicked', async () => {

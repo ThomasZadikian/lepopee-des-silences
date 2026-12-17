@@ -38,12 +38,6 @@ public sealed class TacticalOncePerCombatTests
 
     private static TacticalCombat CreateCombat()
     {
-        var battlefield = TacticalBattlefield.Rehydrate(
-            width: 2,
-            height: 1,
-            elevation: [0, 0],
-            walkable: [true, true],
-            isFloor: [true, true]);
         var ally = Combatant.CreateAlly("player.self", "Porteur", "Porteur", 40);
         var enemy = Combatant.CreateEnemy("enemy.test", "Écho", "Bruiser", 20);
 
@@ -52,9 +46,8 @@ public sealed class TacticalOncePerCombatTests
             new RunId(Guid.NewGuid()),
             new RoomId(Guid.NewGuid()),
             new NodeId(Guid.NewGuid()),
-            battlefield,
-            [(ally, new GridPosition(0, 0))],
-            [(enemy, new GridPosition(1, 0))],
+            [(ally, new SideBattlePosition(SideBattleRank.Front, 0))],
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))],
             DateTime.UtcNow,
             emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
     }

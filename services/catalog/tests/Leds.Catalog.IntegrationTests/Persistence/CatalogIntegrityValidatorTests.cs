@@ -2,7 +2,6 @@ using FluentAssertions;
 using Leds.Catalog.Infrastructure.Persistence;
 using Leds.Catalog.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Leds.Catalog.IntegrationTests.Persistence;
 
@@ -14,11 +13,10 @@ public sealed class CatalogIntegrityValidatorTests
     public CatalogIntegrityValidatorTests(CatalogPostgresFixture fixture) => _fixture = fixture;
 
     [Fact]
-    public async Task Canonical_seed_should_pass_the_cross_definition_publication_gate()
+    public async Task Valid_contract_fixtures_should_pass_the_cross_definition_publication_gate()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
         var validator = new CatalogIntegrityValidator(context);
 
         var act = () => validator.ValidateAsync();
@@ -30,8 +28,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_a_dialogue_choice_references_a_missing_node()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -65,8 +62,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_a_dialogue_node_has_duplicate_choice_keys()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -101,8 +97,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_the_entry_node_does_not_exist()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.DialogueGraphJson = """
@@ -129,8 +124,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_not_gate_publication_on_legacy_enemy_menace()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var enemy = await context.EnemyDefinitions.FirstAsync();
         enemy.MenaceLevel = 0;
@@ -145,8 +139,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_reject_active_legacy_stat_point_offerings()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
 
         var npc = await context.NpcDefinitions.FirstAsync();
         npc.OfferingsJson = """
@@ -171,8 +164,7 @@ public sealed class CatalogIntegrityValidatorTests
     public async Task Validate_should_fail_when_active_story_entry_step_is_missing()
     {
         await using var context = _fixture.CreateContext().Context;
-        var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-        await seed.ApplyBaseSeedAsync();
+        await CatalogContractFixture.SeedAsync(context);
         context.StorySequenceDefinitions.Add(new StorySequenceDefinitionEntity
         {
             Id = Guid.NewGuid(),
@@ -203,33 +195,130 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
-    public async Task Canonical_reseed_should_repair_existing_enemy_menace_levels()
+    public async Task Draft_bootstrap_should_be_idempotent_and_leave_existing_catalog_data_untouched()
     {
-        var (context, connectionString) = _fixture.CreateContext();
-        await using (context)
-        {
-            var seed = new CatalogSeedRunner(context, NullLogger<CatalogSeedRunner>.Instance);
-            await seed.ApplyBaseSeedAsync();
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogContractFixture.SeedAsync(context);
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context);
+        var archetype = await context.ArchetypeDefinitions.SingleAsync();
+        archetype.DisplayName = "Existing configuration";
+        await context.SaveChangesAsync();
 
-            var regularEnemy = await context.EnemyDefinitions
-                .SingleAsync(enemy => enemy.Key == "canon.enemy.enfant-argile");
-            var bossEnemy = await context.EnemyDefinitions
-                .SingleAsync(enemy => enemy.Key == "canon.enemy.himlit");
-            regularEnemy.MenaceLevel = 0;
-            bossEnemy.MenaceLevel = 0;
-            await context.SaveChangesAsync();
-        }
+        await CatalogDraftBootstrap.EnsureCharacterArchetypeAsync(context);
 
-        await using var reseedContext = _fixture.CreateContext(connectionString);
-        var reseed = new CatalogSeedRunner(reseedContext, NullLogger<CatalogSeedRunner>.Instance);
-        await reseed.ApplyBaseSeedAsync();
+        var stored = await context.ArchetypeDefinitions.AsNoTracking().SingleAsync();
+        stored.DisplayName.Should().Be("Existing configuration");
+        stored.Id.Should().Be(archetype.Id);
+        (await context.ItemDefinitions.CountAsync()).Should().Be(7);
+        (await context.SkillDefinitions.CountAsync()).Should().Be(6);
+    }
 
-        var repairedLevels = await reseedContext.EnemyDefinitions
-            .Where(enemy => enemy.Key == "canon.enemy.enfant-argile" || enemy.Key == "canon.enemy.himlit")
-            .ToDictionaryAsync(enemy => enemy.Key, enemy => enemy.MenaceLevel);
+    [Fact]
+    public async Task CombatHallBootstrapPublishesItsEnemiesAndStarterEquipmentIdempotently()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        var previousShard = await context.ItemDefinitions.SingleAsync(item => item.Key == "item.palace-forge-shard");
+        previousShard.MaxStack = 20;
+        previousShard.Description = "Tenue de traversée";
+        await context.SaveChangesAsync();
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await new CatalogIntegrityValidator(context).ValidateAsync(hallCombatLoop: true);
 
-        repairedLevels["canon.enemy.enfant-argile"].Should().Be(2);
-        repairedLevels["canon.enemy.himlit"].Should().Be(10);
-        await new CatalogIntegrityValidator(reseedContext).ValidateAsync();
+        var residents = await context.EnemyDefinitions.AsNoTracking().Include(enemy => enemy.StatBlock)
+            .OrderBy(enemy => enemy.Key).ToArrayAsync();
+        residents.Select(enemy => enemy.Key).Should().Equal("canon.enemy.majordome", "canon.enemy.porteur-plateau",
+            "canon.enemy.sentinelle-seuil", "canon.enemy.veilleur-tapis");
+        residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(145, 75, 105, 90);
+        residents[0].Rarity.Should().Be("Rare");
+        residents[0].StatBlock!.StartingGuard.Should().Be(10);
+        residents.Should().OnlyContain(enemy => enemy.BoundRoomKeysJson == "[\"room.halldentree\"]");
+        (await context.SkillDefinitions.CountAsync()).Should().Be(20);
+        var fear = await context.SkillDefinitions.SingleAsync(skill => skill.Key == "skill.hall.butler.bow-fear");
+        fear.EmotionalRegister.Should().Be("Effroi");
+        fear.BasePower.Should().Be(16);
+        var items = await context.ItemDefinitions.AsNoTracking().ToArrayAsync();
+        items.Should().HaveCount(112);
+        var tea = items.Single(item => item.Key == "item.hall.butler-tea");
+        tea.EffectRunType.Should().Be("HealAndManaRestorePercent");
+        tea.EffectValue.Should().Be(35);
+        tea.IsUsableInCombat.Should().BeTrue();
+        tea.IsUsableOutsideCombat.Should().BeTrue();
+        tea.Lifecycle.Should().Be("RuntimeRunOnly");
+        items.Where(item => item.FlavorTag == "HallStarter").Should().HaveCount(109)
+            .And.OnlyContain(item => item.Status == "Active" && item.Lifecycle == "RuntimeRunOnly"
+                && item.MaxStack == 1 && item.UsageMode == "Equip");
+        var chromatic = items.Single(item => item.Key == "item.palace-chromatic-shard");
+        chromatic.Rarity.Should().Be("Chromatic");
+        chromatic.IsUsableOutsideCombat.Should().BeFalse();
+        chromatic.IsUsableInCombat.Should().BeFalse();
+        var variants = items.Where(item => item.Rarity == "Chromatic" && item.FlavorTag == "HallStarter").ToArray();
+        variants.Should().HaveCount(44);
+        variants.Should().NotContain(item => item.Key == "item.palace-starter.casque.chromatic.defense");
+        variants.Single(item => item.Key == "item.palace-starter.casque.chromatic.magicattack")
+            .Description.Should().Be("+15 de défense physique. +5 d’attaque magique.");
+        var shard = items.Single(item => item.Key == "item.palace-forge-shard");
+        shard.IsUsableOutsideCombat.Should().BeFalse();
+        shard.MaxStack.Should().Be(100);
+        shard.Id.Should().Be(previousShard.Id);
+        shard.Description.Should().Contain("Tenue permanente");
+        items.Where(item => item.Category is "Weapon" or "Equipment" or "Relic")
+            .Should().OnlyContain(item => item.Key.StartsWith("item.palace-starter.", StringComparison.Ordinal));
+        items.Single(item => item.Key == "item.palace-starter.casque.uncommon")
+            .Description.Should().Be("+3 de défense physique.");
+        items.Single(item => item.Key == "item.palace-starter.jambiere.legendary")
+            .Description.Should().Be("+5 points d’esquive.");
+        items.Single(item => item.Key == "item.palace-starter.epee.legendary")
+            .Description.Should().Be("+30 d’attaque physique.");
+        items.Single(item => item.Key == "item.palace-starter.bague.legendary")
+            .Description.Should().Be("+24 de vitalité maximale.");
+        items.Where(item => item.Category == "Weapon").Should().HaveCount(32)
+            .And.OnlyContain(item => item.AllowedSlotsJson == "[\"MainWeapon\"]");
+        items.Single(item => item.Key == "item.palace-starter.jambiere").EquipmentEffectsJson.Should().Contain("Evasion");
+        items.Single(item => item.Key == "item.palace-starter.pied").EquipmentEffectsJson.Should().Contain("StartingGuard");
+        var starterNpcs = await context.NpcDefinitions.AsNoTracking().Select(npc => npc.Key).ToArrayAsync();
+        starterNpcs.Should().BeEquivalentTo(new[] { "npc.hall-starter-mina", "npc.hall-starter-thomas", "npc.hall-starter-mane" });
+    }
+
+    [Fact]
+    public async Task HallBootstrapRefreshesThomasOffenseWithoutReplacingHisPublishedNpc()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        var thomas = await context.NpcDefinitions.SingleAsync(npc => npc.Key == "npc.hall-starter-thomas");
+        var originalId = thomas.Id;
+        thomas.Version = "hall-starter-1";
+        thomas.OfferingsJson = thomas.OfferingsJson!
+            .Replace("\"attackPower\":15", "\"attackPower\":12", StringComparison.Ordinal)
+            .Replace("\"magicAttack\":12", "\"magicAttack\":7", StringComparison.Ordinal);
+        await context.SaveChangesAsync();
+
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+
+        var updated = await context.NpcDefinitions.AsNoTracking().SingleAsync(npc => npc.Key == "npc.hall-starter-thomas");
+        updated.Id.Should().Be(originalId);
+        updated.Version.Should().Be("hall-starter-2");
+        using var offerings = System.Text.Json.JsonDocument.Parse(updated.OfferingsJson!);
+        var kit = offerings.RootElement[0].GetProperty("companionKit");
+        kit.GetProperty("attackPower").GetInt32().Should().Be(15);
+        kit.GetProperty("magicAttack").GetInt32().Should().Be(12);
+        kit.GetProperty("maxVitality").GetInt32().Should().Be(110);
+    }
+
+    [Fact]
+    public async Task Draft_validation_should_still_reject_invalid_active_definitions()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogContractFixture.SeedAsync(context);
+        var item = await context.ItemDefinitions.SingleAsync(row => row.Key == "fixture.item.chalk");
+        item.AllowedSlotsJson = "[]";
+        await context.SaveChangesAsync();
+
+        var act = () => new CatalogIntegrityValidator(context).ValidateDraftAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*equippable definitions require at least one AllowedSlot*");
     }
 }

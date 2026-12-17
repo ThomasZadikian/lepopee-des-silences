@@ -1,36 +1,33 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
-import type { ChooseCurrentEventOptionResponse } from '../../events/types/eventTypes';
+
+import type { RewardOfferDto } from '../../rewards/types/rewardTypes';
 
 import type {
-  ActorAdvanceMode,
-  AdvanceRoomActorsResponse,
   ConfirmPermanentItemSelectionResponse,
-  GenerateNextNodesResponse,
+  ConfirmRoomExitResponse,
+  DeveloperTrainingScenario,
+  DeveloperTrainingSelection,
+  DeveloperTrainingSetup,
   GetOpenRunResponse,
+  HallEncounterPreviewsResponse,
+  HallTreasureClaimResponse,
   GetPermanentItemCandidatesResponse,
-  InteractWithRoomNpcResponse,
-  MovePartyResponse,
   ResolveCurrentEventResponse,
   RunResponse,
+  RunDto,
   StartRunResponse,
   SwapGroundItemResponse,
 } from '../types/runTypes';
 
 export const runApi = {
-  /** Lance une run avec le système de combat tactique. */
+  /** Lance une nouvelle traversée. */
   startRun(playerId: string, characterId?: string, difficultyLevel?: number) {
-    return gameEngineApi.post<StartRunResponse, {
-      playerId: string;
-      characterId?: string;
-      difficultyLevel?: number;
-    }>(
-      '/api/v2/runs',
-      {
-        playerId,
-        ...(characterId === undefined ? {} : { characterId }),
-        ...(difficultyLevel === undefined ? {} : { difficultyLevel }),
-      },
-    );
+    const body = {
+      playerId,
+      ...(characterId === undefined ? {} : { characterId }),
+      ...(difficultyLevel === undefined ? {} : { difficultyLevel }),
+    };
+    return gameEngineApi.post<StartRunResponse>('/api/v2/runs', body);
   },
 
   getDeveloperSandbox(characterId: string, accessToken: string) {
@@ -40,16 +37,45 @@ export const runApi = {
     );
   },
 
-  resetDeveloperSandbox(characterId: string, accessToken: string) {
-    return gameEngineApi.postWithHeaders<StartRunResponse, { characterId: string }>(
+  resetDeveloperSandbox(characterId: string, accessToken: string, selection?: DeveloperTrainingSelection) {
+    const setup = typeof selection === 'object' ? selection : undefined;
+    const scenario = typeof selection === 'string' ? selection : undefined;
+    return gameEngineApi.postWithHeaders<StartRunResponse, {
+      characterId: string; scenario?: DeveloperTrainingScenario; setup?: DeveloperTrainingSetup;
+    }>(
       '/api/dev/v2/sandboxes/reset',
-      { characterId },
+      { characterId, ...(scenario && { scenario }), ...(setup && { setup }) },
+      { Authorization: `Bearer ${accessToken}` },
+    );
+  },
+
+  startHallTraining(runId: string, setup: DeveloperTrainingSetup, accessToken: string) {
+    return gameEngineApi.postWithHeaders<StartRunResponse, DeveloperTrainingSetup>(
+      `/api/dev/v2/sandboxes/from-hall/${encodeURIComponent(runId)}`, setup,
       { Authorization: `Bearer ${accessToken}` },
     );
   },
 
   getRun(runId: string) {
     return gameEngineApi.get<RunResponse>(`/api/v2/runs/${runId}`);
+  },
+
+  getHallEncounterPreviews(runId: string, roomId: string) {
+    return gameEngineApi.get<HallEncounterPreviewsResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/encounter-previews`);
+  },
+
+  openEntranceMerchant(runId: string, roomId: string) {
+    return gameEngineApi.post<{ run: RunDto; rewardOffer: RewardOfferDto }>(
+      `/api/v2/runs/${runId}/rooms/${roomId}/entrance-merchant`,
+    );
+  },
+
+  useHallExitRest(runId: string, roomId: string) {
+    return gameEngineApi.post<RunDto>(`/api/v2/runs/${runId}/rooms/${roomId}/exit-rest`);
+  },
+
+  claimHallTreasure(runId: string, roomId: string, nodeId: string) {
+    return gameEngineApi.post<HallTreasureClaimResponse>(`/api/v2/runs/${runId}/rooms/${roomId}/treasure/${nodeId}`);
   },
 
   getOpenRun(playerId: string) {
@@ -65,22 +91,16 @@ export const runApi = {
   },
 
   progressRun(runId: string) {
-    return gameEngineApi.post<GenerateNextNodesResponse>(
+    return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/progress`,
     );
   },
 
-  generateNextNodes(runId: string) {
-    return gameEngineApi.post<GenerateNextNodesResponse>(
-      `/api/v2/runs/${runId}/nodes/next`,
-    );
-  },
-
-  /** "Valider la sortie" — walks the party through a confirmed room exit (see NodeDto's
-   * exitDestinationRoomKey/exitDestinationDisplayName). No boss dependency anymore. */
-  confirmRoomExit(runId: string, nodeId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/exit`,
+  /** Confirms the exit or opens its required encounter in the same room. */
+  confirmRoomExit(runId: string, nodeId: string, completedDuelId?: string) {
+    const ack = completedDuelId ? `?completedDuelId=${encodeURIComponent(completedDuelId)}` : '';
+    return gameEngineApi.post<ConfirmRoomExitResponse>(
+      `/api/v2/runs/${runId}/nodes/${nodeId}/exit${ack}`,
     );
   },
 
@@ -129,46 +149,6 @@ export const runApi = {
     );
   },
 
-  wagerNode(runId: string, nodeId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/nodes/${nodeId}/wager`,
-    );
-  },
-
-  setRoomRiskTier(runId: string, tier: string) {
-    return gameEngineApi.post<RunResponse, { tier: string }>(
-      `/api/v2/runs/${runId}/rooms/current/risk-tier`,
-      { tier },
-    );
-  },
-
-  moveParty(runId: string, targetX: number, targetY: number) {
-    return gameEngineApi.post<MovePartyResponse, { targetX: number; targetY: number }>(
-      `/api/v2/runs/${runId}/party/move`,
-      { targetX, targetY },
-    );
-  },
-
-  advanceRoomActors(runId: string, mode: ActorAdvanceMode) {
-    return gameEngineApi.post<AdvanceRoomActorsResponse, { mode: ActorAdvanceMode }>(
-      `/api/v2/runs/${runId}/rooms/current/actors/advance`,
-      { mode },
-    );
-  },
-
-  interactWithRoomNpc(runId: string, roomNpcId: string) {
-    return gameEngineApi.post<InteractWithRoomNpcResponse>(
-      `/api/v2/runs/${runId}/rooms/current/npcs/${roomNpcId}/interact`,
-    );
-  },
-
-  chooseRoomNpcDialogueChoice(runId: string, roomNpcId: string, choiceId: string) {
-    return gameEngineApi.post<ChooseCurrentEventOptionResponse, { choiceId: string }>(
-      `/api/v2/runs/${runId}/rooms/current/npcs/${roomNpcId}/dialogue/choices`,
-      { choiceId },
-    );
-  },
-
   swapGroundItem(runId: string, groundItemId: string, heldItemId: string) {
     return gameEngineApi.post<SwapGroundItemResponse, { heldItemId: string }>(
       `/api/v2/runs/${runId}/ground-items/${groundItemId}/swap`,
@@ -176,27 +156,22 @@ export const runApi = {
     );
   },
 
-  /** Searches the ground around the party for hidden nodes. No body — the party can only
-   * ever search where it already stands. */
-  searchParty(runId: string) {
-    return gameEngineApi.post<RunResponse>(`/api/v2/runs/${runId}/party/search`);
-  },
-
-  enterGridNode(runId: string, nodeId: string) {
+  enterNode(runId: string, nodeId: string) {
     return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/nodes/${nodeId}/enter`,
-    );
-  },
-
-  syncPartySkills(runId: string) {
-    return gameEngineApi.post<RunResponse>(
-      `/api/v2/runs/${runId}/sync-skills`,
     );
   },
 
   syncPartyStats(runId: string) {
     return gameEngineApi.post<RunResponse>(
       `/api/v2/runs/${runId}/sync-stats`,
+    );
+  },
+
+  updatePartyTalents(runId: string, characterId: string, talentKeys: string[]) {
+    return gameEngineApi.post<RunResponse, { talentKeys: string[] }>(
+      `/api/v2/runs/${encodeURIComponent(runId)}/party/${encodeURIComponent(characterId)}/talents`,
+      { talentKeys },
     );
   },
 

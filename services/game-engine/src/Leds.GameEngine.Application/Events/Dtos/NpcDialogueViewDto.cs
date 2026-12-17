@@ -6,5 +6,4 @@ public sealed record NpcDialogueViewDto(
     string NodeKey,
     IReadOnlyCollection<string> Lines,
     IReadOnlyCollection<NodeEventChoiceDto> Choices,
-    string AggregateState,
     bool EncounterActive);

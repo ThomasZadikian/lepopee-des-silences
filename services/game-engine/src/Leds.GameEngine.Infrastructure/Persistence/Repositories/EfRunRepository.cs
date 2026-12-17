@@ -1,4 +1,7 @@
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.DevTools;
+using Leds.GameEngine.Domain.Rooms;
+using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Runs;
 using Leds.GameEngine.Infrastructure.Persistence.Entities;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
@@ -10,10 +13,12 @@ namespace Leds.GameEngine.Infrastructure.Persistence.Repositories;
 public sealed class EfRunRepository : IRunRepository
 {
     private readonly GameEngineDbContext _dbContext;
+    private readonly bool _developerTrainingEnabled;
 
-    public EfRunRepository(GameEngineDbContext dbContext)
+    public EfRunRepository(GameEngineDbContext dbContext, DeveloperCombatTrainingAccess? trainingAccess = null)
     {
         _dbContext = dbContext;
+        _developerTrainingEnabled = trainingAccess?.Enabled == true;
     }
 
     public async Task<Run?> GetByIdAsync(RunId runId, CancellationToken cancellationToken)
@@ -24,8 +29,6 @@ public sealed class EfRunRepository : IRunRepository
             .Include(run => run.Rooms)
                 .ThenInclude(room => room.Nodes)
                     .ThenInclude(node => node.ParentNodeLinks)
-            .Include(run => run.Rooms)
-                .ThenInclude(room => room.RoomNpcs)
             .Include(run => run.Rooms)
                 .ThenInclude(room => room.LocalRuleStates)
             .Include(run => run.MemoryFragments)
@@ -51,52 +54,30 @@ public sealed class EfRunRepository : IRunRepository
             .Include(run => run.PlayerSnapshot)
                 .ThenInclude(snapshot => snapshot!.Characters)
                     .ThenInclude(c => c.Skills)
-            .FirstOrDefaultAsync(run => run.Id == runId.Value, cancellationToken);
+            .FirstOrDefaultAsync(run => run.Id == runId.Value && run.GeneratorVersion == Room.InfiniteWayLayout
+                && (run.Mode == nameof(RunMode.Normal) || run.Mode == nameof(RunMode.DeveloperSandbox)
+                    || (_developerTrainingEnabled && run.Mode == nameof(RunMode.DeveloperCombatTraining))), cancellationToken);
 
         return entity is null ? null : RunPersistenceMapper.ToDomain(entity);
     }
 
     public async Task AddAsync(Run run, CancellationToken cancellationToken)
     {
+        // Normal traversals are exclusive per player. Each one inherits the previous
+        // normal run's bestiary; no sandbox writes to or backfills the campaign record.
+        if (run.Mode == RunMode.Normal)
+        {
+            var previousKnowledge = await _dbContext.Runs.AsNoTracking()
+                .Where(previous => previous.PlayerId == run.PlayerId && previous.Mode == nameof(RunMode.Normal)
+                    && previous.GeneratorVersion == Room.InfiniteWayLayout)
+                .OrderByDescending(previous => previous.CreatedAtUtc).ThenByDescending(previous => previous.Id)
+                .Select(previous => previous.KnowledgeEntriesJson)
+                .FirstOrDefaultAsync(cancellationToken);
+            RunPersistenceMapper.CopyAnalyzedEnemyKnowledge(run, previousKnowledge);
+        }
         var entity = RunPersistenceMapper.ToEntity(run);
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    public Task<Guid?> GetMapPlaytestOwnerAsync(RunId runId, CancellationToken cancellationToken) =>
-        _dbContext.Runs.AsNoTracking()
-            .Where(run => run.Id == runId.Value && run.Mode == nameof(RunMode.DeveloperMapPlaytest))
-            .Select(run => (Guid?)run.PlayerId)
-            .SingleOrDefaultAsync(cancellationToken);
-
-    public async Task ReplaceOpenMapPlaytestAsync(Run run, CancellationToken cancellationToken)
-    {
-        if (run.Mode != RunMode.DeveloperMapPlaytest)
-            throw new InvalidOperationException("Only a map playtest can replace another map playtest.");
-
-        // Build/map the new aggregate before touching any existing session. A failed
-        // insert rolls back closure of the previous playtest; Normal/Sandbox are excluded.
-        var entity = RunPersistenceMapper.ToEntity(run);
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable, cancellationToken);
-        var now = entity.CreatedAtUtc;
-        await _dbContext.Runs
-            .Where(previous => previous.PlayerId == run.PlayerId &&
-                previous.Mode == nameof(RunMode.DeveloperMapPlaytest) &&
-                (previous.Status == nameof(RunStatus.Active) || previous.Status == nameof(RunStatus.Suspended)))
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(previous => previous.Status, nameof(RunStatus.Resolved))
-                .SetProperty(previous => previous.Outcome, nameof(RunOutcome.Abandon))
-                .SetProperty(previous => previous.EndedAtUtc, now)
-                .SetProperty(previous => previous.UpdatedAtUtc, now)
-                .SetProperty(previous => previous.ActiveCombatId, (Guid?)null)
-                .SetProperty(previous => previous.PendingRewardOfferId, (Guid?)null)
-                .SetProperty(previous => previous.Revision, previous => previous.Revision + 1),
-                cancellationToken);
-
-        _dbContext.Runs.Add(entity);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<Run?> GetOpenByPlayerIdAsync(
@@ -113,6 +94,7 @@ public sealed class EfRunRepository : IRunRepository
             .AsNoTracking()
             .Where(entity => entity.PlayerId == playerId &&
                 entity.Mode == mode.ToString() &&
+                entity.GeneratorVersion == Room.InfiniteWayLayout &&
                 (entity.Status == nameof(RunStatus.Active) ||
                  entity.Status == nameof(RunStatus.Suspended)))
             .Select(entity => (Guid?)entity.Id)
@@ -138,12 +120,68 @@ public sealed class EfRunRepository : IRunRepository
             .AnyAsync(
                 entity => entity.PlayerId == playerId &&
                     entity.Mode == mode.ToString() &&
+                    entity.GeneratorVersion == Room.InfiniteWayLayout &&
                     (entity.Status == nameof(RunStatus.Active) ||
                      entity.Status == nameof(RunStatus.Suspended)),
                 cancellationToken);
     }
 
-    public async Task UpdateAsync(Run run, CancellationToken cancellationToken)
+    public async Task<PalaceWardrobeSnapshot?> GetLastPalaceWardrobeAsync(
+        Guid playerId, CancellationToken cancellationToken)
+    {
+        // Skip sandbox/training and load only the inventory and the four loadouts, never the room/combat graph.
+        var previous = await _dbContext.Runs.AsNoTracking().AsSplitQuery()
+            .Where(run => run.PlayerId == playerId && run.Mode == nameof(RunMode.Normal)
+                && run.Status == nameof(RunStatus.Resolved) && run.GeneratorVersion == Room.InfiniteWayLayout
+                && run.Rooms.Any(room => room.CatalogRoomKey == "room.halldentree"))
+            .OrderByDescending(run => run.CreatedAtUtc).ThenByDescending(run => run.Id)
+            .Select(run => new
+            {
+                Members = run.PlayerSnapshot!.Characters.Select(member => new
+                {
+                    member.DefinitionKey,
+                    member.EquipmentLoadoutJson
+                }).ToList(),
+                Items = run.InventoryItems.Where(item => item.GroundRoomId == null && item.Quantity > 0
+                    && (item.Type == nameof(RunItemType.Equipment) || item.Type == nameof(RunItemType.Weapon)
+                        || (item.Type == nameof(RunItemType.Relic) && item.UsageMode == "Equip")
+                        || item.DefinitionKey == RunItem.PalaceForgeShardKey
+                        || item.DefinitionKey == RunItem.PalaceChromaticShardKey)).ToList()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is null) return null;
+
+        var members = previous.Members.Select(member => new
+        {
+            member.DefinitionKey,
+            Assignments = RunPersistenceMapper.ReadPalaceWardrobeAssignments(member.EquipmentLoadoutJson)
+        }).ToArray();
+        if (members.Length != Run.MaxPartySize || members.Any(member => member.Assignments is null))
+            return null;
+
+        var items = previous.Items.Where(item =>
+                item.DefinitionKey is not (RunItem.PalaceForgeShardKey or RunItem.PalaceChromaticShardKey))
+            .ToDictionary(item => item.Id, item => RunPersistenceMapper.ToDomainRunItem(item));
+        PalaceForgeReserve ToReserve(RunItemEntity material) =>
+            new(material.Quantity, RunPersistenceMapper.ToDomainRunItem(material).Origin);
+        var reserve = previous.Items.SingleOrDefault(item => item.DefinitionKey == RunItem.PalaceForgeShardKey);
+        var chromatic = previous.Items
+            .Where(item => item.DefinitionKey == RunItem.PalaceChromaticShardKey)
+            .Select(ToReserve).ToArray();
+        return new PalaceWardrobeSnapshot(items.Values.ToArray(), members.Select(member =>
+            new PalaceWardrobeMember(member.DefinitionKey, member.Assignments!
+                .Where(slot => slot.SourceOwnedItemInstanceId is null && items.ContainsKey(slot.RunItemId))
+                .ToArray())).ToArray(),
+            reserve is null ? null : ToReserve(reserve), chromatic);
+    }
+
+    public Task UpdateAsync(Run run, CancellationToken cancellationToken) =>
+        SaveAsync(run, null, cancellationToken);
+
+    public Task UpdateWithRewardAsync(Run run, RewardOffer offer, CancellationToken cancellationToken) =>
+        SaveAsync(run, offer, cancellationToken);
+
+    private async Task SaveAsync(Run run, RewardOffer? offer, CancellationToken cancellationToken)
     {
         var runId = run.Id.Value;
         await using var transaction = await _dbContext.Database.BeginTransactionAsync(
@@ -156,8 +194,6 @@ public sealed class EfRunRepository : IRunRepository
             .Include(r => r.Rooms)
                 .ThenInclude(room => room.Nodes)
                     .ThenInclude(node => node.ParentNodeLinks)
-            .Include(r => r.Rooms)
-                .ThenInclude(room => room.RoomNpcs)
             .Include(r => r.Rooms)
                 .ThenInclude(room => room.LocalRuleStates)
             .Include(r => r.MemoryFragments)
@@ -211,6 +247,11 @@ public sealed class EfRunRepository : IRunRepository
         entity.Revision = nextRevision;
         _dbContext.Runs.Add(entity);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        if (offer is not null)
+        {
+            _dbContext.RewardOffers.Add(RunPersistenceMapper.ToRewardOfferEntity(offer, runId));
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         run.AcceptPersistedRevision(nextRevision);
     }
@@ -250,8 +291,12 @@ public sealed class EfRunRepository : IRunRepository
             existingRoom.State = incomingRoom.State;
             existingRoom.CurrentNodeDepth = incomingRoom.CurrentNodeDepth;
             existingRoom.MaxNodeDepth = incomingRoom.MaxNodeDepth;
-            existingRoom.LayoutTemplateKey = incomingRoom.LayoutTemplateKey;
-            existingRoom.LayoutTemplateVersion = incomingRoom.LayoutTemplateVersion;
+            existingRoom.CurrentNodeId = incomingRoom.CurrentNodeId;
+            existingRoom.HallSconcesExtinguished = incomingRoom.HallSconcesExtinguished;
+            existingRoom.EntranceMerchantTraded = incomingRoom.EntranceMerchantTraded;
+            existingRoom.HallExitRestUsed = incomingRoom.HallExitRestUsed;
+            existingRoom.HallTreasureState = incomingRoom.HallTreasureState;
+            existingRoom.HallTreasureStatesJson = incomingRoom.HallTreasureStatesJson;
 
             UpdateNodes(existingRoom, incomingRoom);
         }
@@ -374,6 +419,9 @@ public sealed class EfRunRepository : IRunRepository
                     IsUsableInCombat = incomingItem.IsUsableInCombat,
                     IsUsableOutsideCombat = incomingItem.IsUsableOutsideCombat,
                     SourceRewardOptionId = incomingItem.SourceRewardOptionId,
+                    OriginKind = incomingItem.OriginKind,
+                    OriginRoomName = incomingItem.OriginRoomName,
+                    OriginActorName = incomingItem.OriginActorName,
                     IsContainer = incomingItem.IsContainer,
                     ContainerCapacity = incomingItem.ContainerCapacity,
                     IsLiquid = incomingItem.IsLiquid,
@@ -382,20 +430,18 @@ public sealed class EfRunRepository : IRunRepository
                     TacticalAreaShape = incomingItem.TacticalAreaShape,
                     RequiresLineOfSight = incomingItem.RequiresLineOfSight,
                     GroundRoomId = incomingItem.GroundRoomId,
-                    GroundX = incomingItem.GroundX,
-                    GroundY = incomingItem.GroundY,
                     CreatedAtUtc = incomingItem.CreatedAtUtc
                 };
                 existing.InventoryItems.Add(newItem);
                 continue;
             }
 
-            // Only mutable field is Quantity (stacking consumables).
             existingItem.Quantity = incomingItem.Quantity;
+            existingItem.OriginKind = incomingItem.OriginKind;
+            existingItem.OriginRoomName = incomingItem.OriginRoomName;
+            existingItem.OriginActorName = incomingItem.OriginActorName;
             existingItem.ContainedLiquidDefinitionKey = incomingItem.ContainedLiquidDefinitionKey;
             existingItem.GroundRoomId = incomingItem.GroundRoomId;
-            existingItem.GroundX = incomingItem.GroundX;
-            existingItem.GroundY = incomingItem.GroundY;
         }
     }
 
@@ -464,6 +510,7 @@ public sealed class EfRunRepository : IRunRepository
             existingCombatant.DisplayName = incomingCombatant.DisplayName;
             existingCombatant.Side = incomingCombatant.Side;
             existingCombatant.Archetype = incomingCombatant.Archetype;
+            existingCombatant.Rarity = incomingCombatant.Rarity;
             existingCombatant.MaxVitality = incomingCombatant.MaxVitality;
             existingCombatant.CurrentVitality = incomingCombatant.CurrentVitality;
             existingCombatant.Guard = incomingCombatant.Guard;

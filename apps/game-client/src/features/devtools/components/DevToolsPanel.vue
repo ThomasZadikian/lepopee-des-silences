@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { useRunStore } from '../../runs/stores/runStore';
-import { skillsApi } from '../../party/api/skillsApi';
 import { itemsApi } from '../../party/api/itemsApi';
 import { lawsApi } from '../../palace-laws/api/lawsApi';
 import { cursesApi } from '../../palace-laws/api/cursesApi';
 import { useTacticalCombatStore } from '../../combat/stores/useTacticalCombatStore';
 import { usePlayerStore } from '../../party/stores/playerStore';
-import type { SkillDefinitionView } from '../../party/types/skillTypes';
 import type { ItemDefinitionView } from '../../party/types/itemTypes';
 import type { PalaceLawDefinitionView } from '../../palace-laws/types/lawTypes';
 import type { CurseDefinitionView } from '../../palace-laws/types/curseTypes';
 import { devToolsApi } from '../api/devToolsApi';
 import { useDevTools } from '../composables/useDevTools';
-import type { DevToolsCombatRiskTier, DevToolsRunPsycheResponse, PalaceRoomStateKey, RoomClimateKey } from '../types/devToolsTypes';
+import type { RoomClimateKey } from '../types/devToolsTypes';
 import DevToolsTokenGate from './DevToolsTokenGate.vue';
 import DevToolsMicroMenu from './DevToolsMicroMenu.vue';
 
@@ -28,34 +26,20 @@ const emit = defineEmits<{
 
 const runStore = useRunStore();
 const playerStore = usePlayerStore();
+const isSandbox = computed(() => runStore.currentRun?.mode === 'DeveloperSandbox');
 const tacticalCombatStore = useTacticalCombatStore();
 const devTools = useDevTools();
-const psyche = ref<DevToolsRunPsycheResponse | null>(null);
-const allSkills = ref<SkillDefinitionView[]>([]);
 const allItems = ref<ItemDefinitionView[]>([]);
 const allLaws = ref<PalaceLawDefinitionView[]>([]);
 const allCurses = ref<CurseDefinitionView[]>([]);
 
 onMounted(() => {
-  if (devTools.hasToken.value) {
-    void devTools.checkStatus();
-    void reloadPsyche();
-  }
+  if (devTools.hasToken.value) void connect();
   void playerStore.loadProfile();
-  void loadAllSkills();
   void loadAllItems();
   void loadAllLaws();
   void loadAllCurses();
 });
-
-async function loadAllSkills() {
-  try {
-    const response = await skillsApi.listActive();
-    allSkills.value = response.skills;
-  } catch {
-    // best-effort : la fenêtre Sorts affiche juste une liste vide en cas d'échec
-  }
-}
 
 async function loadAllItems() {
   try {
@@ -87,32 +71,20 @@ async function loadAllCurses() {
 async function refreshServerState() {
   await runStore.loadRun(props.runId);
   await playerStore.loadProfile(); // garde le profil joueur synchro après chaque action (sorts / points)
-  await reloadPsyche(); // garde la vue psyché synchro après chaque action (ex. advance rooms)
 }
 
-async function reloadPsyche() {
-  if (!devTools.hasToken.value) return;
-  try {
-    psyche.value = await devToolsApi.getPsyche(devTools.token.value, props.runId);
-  } catch {
-    // best-effort : le bouton « Rafraîchir » fait remonter les erreurs explicitement
-  }
-}
-
-function refreshPsyche() {
-  void devTools.runAction(async (token) => {
-    psyche.value = await devToolsApi.getPsyche(token, props.runId);
-  }, 'Psyché chargée.');
-}
-
-async function execute(action: (token: string) => Promise<unknown>, successMessage: string) {
+async function execute<Result>(action: (token: string) => Promise<Result>, successMessage: string | ((result: Result) => string)) {
   const ok = await devTools.runAction(action, successMessage);
   if (ok) await refreshServerState();
 }
 
+async function connect() {
+  await devTools.checkStatus();
+}
+
 function saveToken(token: string) {
   devTools.saveToken(token);
-  void devTools.checkStatus();
+  void connect();
 }
 
 function clearToken() {
@@ -120,7 +92,7 @@ function clearToken() {
 }
 
 function advanceRoom() {
-  void execute((token) => devToolsApi.advanceRoom(token, props.runId), 'Room avancee.');
+  void execute((token) => devToolsApi.advanceRoom(token, props.runId), result => result.message);
 }
 
 function addAlly(companionNpcKey: string) {
@@ -142,11 +114,7 @@ function addItem(itemDefinitionKey: string, quantity: number) {
 }
 
 function advanceRooms(count: number) {
-  void execute((token) => devToolsApi.advanceRooms(token, props.runId, count), `${count} rooms avancees.`);
-}
-
-function forcePalaceState(state: PalaceRoomStateKey) {
-  void execute((token) => devToolsApi.forcePalaceRoomState(token, props.runId, state), 'Etat de room force.');
+  void execute((token) => devToolsApi.advanceRooms(token, props.runId, count), result => result.message);
 }
 
 function forceClimate(climate: RoomClimateKey) {
@@ -169,17 +137,10 @@ function clearCurses() {
   void execute((token) => devToolsApi.clearCurses(token, props.runId), 'Curses effacees.');
 }
 
-function startCombatScenario(riskTier: DevToolsCombatRiskTier) {
+function startCombatScenario() {
   void execute(
-    (token) => devToolsApi.startCombatScenario(token, props.runId, riskTier),
-    `Combat ${riskTier.toLocaleLowerCase('fr-FR')} lancé.`,
-  );
-}
-
-function unlockSkill(characterId: string, skillKey: string) {
-  void execute(
-    (token) => devToolsApi.unlockSkill(token, props.runId, characterId, skillKey),
-    'Sort débloqué pour cette sandbox.',
+    (token) => devToolsApi.startCombatScenario(token, props.runId),
+    'Combat lancé.',
   );
 }
 
@@ -218,16 +179,20 @@ function applyStatus(
 </script>
 
 <template>
-  <aside class="devtools-panel" aria-label="Game client devtools">
+  <aside class="devtools-panel carnet-paper" aria-label="Outils de développement">
     <header class="devtools-panel__header">
       <div>
-        <p class="devtools-kicker">Game client</p>
+        <p class="devtools-kicker">{{ isSandbox ? "Île des développeurs" : "Traversée normale · Développement" }}</p>
         <h2>DevTools</h2>
       </div>
       <button class="devtools-close" type="button" aria-label="Fermer devtools" @click="emit('close')">
         x
       </button>
     </header>
+
+    <p v-if="!isSandbox" class="devtools-muted">
+      Les commandes modifient cette traversée locale. Les règles normales de sauvegarde et de progression restent actives.
+    </p>
 
     <DevToolsTokenGate
       :has-token="devTools.hasToken.value"
@@ -236,7 +201,7 @@ function applyStatus(
       :is-loading="devTools.isLoading.value"
       @save-token="saveToken"
       @clear-token="clearToken"
-      @check-status="devTools.checkStatus"
+      @check-status="connect"
     />
 
     <p v-if="devTools.message.value" class="devtools-message devtools-message--success">
@@ -247,19 +212,15 @@ function applyStatus(
     </p>
 
     <DevToolsMicroMenu
-      :disabled="!devTools.hasToken.value"
+      :disabled="devTools.status.value !== 'available'"
       :is-loading="devTools.isLoading.value"
-      :characters="playerStore.profile?.characters ?? []"
-      :all-skills="allSkills"
       :all-items="allItems"
       :all-laws="allLaws"
       :all-curses="allCurses"
-      :psyche="psyche"
       :combat="tacticalCombatStore.combat"
       @start-combat-scenario="startCombatScenario"
       @advance-room="advanceRoom"
       @advance-rooms="advanceRooms"
-      @force-palace-state="forcePalaceState"
       @force-climate="forceClimate"
       @activate-law="activateLaw"
       @clear-laws="clearLaws"
@@ -268,8 +229,6 @@ function applyStatus(
       @add-ally="addAlly"
       @remove-ally="removeAlly"
       @add-item="addItem"
-      @unlock-skill="unlockSkill"
-      @refresh-psyche="refreshPsyche"
       @kill-enemies="killEnemies"
       @kill-enemy="killEnemy"
       @set-vitals="setVitals"

@@ -25,13 +25,13 @@ public sealed class WorldDefinitionEndpointTests
         var payload = await response.Content.ReadFromJsonAsync<ListWorldDefinitionsResponse>();
 
         payload.Should().NotBeNull();
-        var palais = payload!.Definitions.Should().ContainSingle(w => w.Key == "palais").Subject;
-        palais.EntryRoomKey.Should().Be("room.halldentree");
+        var palais = payload!.Definitions.Should().ContainSingle(w => w.Key == "fixture-world").Subject;
+        palais.EntryRoomKey.Should().Be("fixture.room.main-entry");
         palais.Status.Should().Be("Active");
 
         var developerIsland = payload.Definitions.Should()
-            .ContainSingle(w => w.Key == "developer-island").Subject;
-        developerIsland.EntryRoomKey.Should().Be("room.developer-island.hub");
+            .ContainSingle(w => w.Key == "fixture-sandbox").Subject;
+        developerIsland.EntryRoomKey.Should().Be("fixture.room.sandbox");
         developerIsland.Status.Should().Be("Active");
     }
 

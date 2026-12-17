@@ -88,9 +88,8 @@ public sealed class FinalPureDomainBranchMarginTests
         Assert.Throws<DomainException>(() => depleted.ConsumeOne());
         stack.ConsumeOne();
 
-        Assert.Throws<DomainException>(() => stack.PlaceOnGround(Guid.Empty, 0, 0));
-        Assert.Throws<DomainException>(() => stack.PlaceOnGround(Guid.NewGuid(), -1, 0));
-        stack.PlaceOnGround(Guid.NewGuid(), 2, 3);
+        Assert.Throws<DomainException>(() => stack.PlaceOnGround(Guid.Empty));
+        stack.PlaceOnGround(Guid.NewGuid());
         stack.IsOnGround.Should().BeTrue();
         stack.CollectFromGround();
         stack.IsOnGround.Should().BeFalse();

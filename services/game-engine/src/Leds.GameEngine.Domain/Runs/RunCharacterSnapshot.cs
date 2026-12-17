@@ -45,6 +45,20 @@ public sealed class RunCharacterSnapshot
     public IReadOnlyCollection<RunCharacterSkillSnapshot> Skills => _skills.AsReadOnly();
     public IReadOnlyCollection<string> EquippedItemKeys { get; private set; }
     public IReadOnlyCollection<RunEquipmentAssignment> EquipmentLoadout { get; private set; }
+    public RunEquipmentBaseline? EquipmentBaseline { get; private set; }
+    public int EquipmentEvasion { get; private set; }
+
+    public void SetEquipmentEvasion(int evasion) => EquipmentEvasion = Math.Max(0, evasion);
+    public IReadOnlyCollection<string> TalentKeys { get; private set; } = [];
+
+    public void ReplaceTalentKeys(IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        TalentKeys = Array.AsReadOnly(keys.ToArray());
+    }
+
+    public void SetEquipmentBaseline(RunEquipmentBaseline equipmentBaseline) =>
+        EquipmentBaseline ??= equipmentBaseline;
 
     public static RunCharacterSnapshot Create(
         Guid characterId,
@@ -83,14 +97,14 @@ public sealed class RunCharacterSnapshot
     }
 
     /// <summary>
-    /// Grimoire mid-run resync: replaces this companion's effective combat skills so the
+    /// Replaces this companion's effective combat skills so the
     /// next combat casts with the freshly-validated selection instead of the loadout
     /// frozen at StartRun (see <see cref="Run.ReplaceCharacterSkills"/>).
     /// </summary>
     public void ReplaceSkills(IReadOnlyCollection<RunCharacterSkillSnapshot> skills)
     {
-        if (skills is null || skills.Count == 0)
-            throw new DomainException("Character must have at least one skill.");
+        if (skills is null)
+            throw new DomainException("A spell-loadout collection is required.");
 
         _skills.Clear();
         _skills.AddRange(skills);
@@ -176,4 +190,11 @@ public sealed record RunEquipmentAssignment(
     Guid RunItemId,
     Guid? SourceOwnedItemInstanceId,
     string ItemDefinitionKey,
-    string Position);
+    string Position,
+    RunItemOrigin? Origin = null);
+
+/// <summary>Frozen base stats and original profile gear for run-only equipment changes.</summary>
+public sealed record RunEquipmentBaseline(
+    int MaxVitality, int AttackPower, int Defense, int StartingGuard, int Speed,
+    int Initiative, int Focus, int Mana, int Charge, int MagicAttack, int MagicDefense,
+    int Movement, IReadOnlyCollection<RunEquipmentAssignment> ProfileEquipment);

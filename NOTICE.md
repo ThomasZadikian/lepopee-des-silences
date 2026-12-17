@@ -1,6 +1,6 @@
 # Notice — Propriété intellectuelle
 
-Ce dépôt contient le code source du projet **L’épopée des silences**.
+Ce dépôt contient le code source du jeu **Le tome des silences - Infinite way**.
 
 ## Code source
 
@@ -22,11 +22,11 @@ SPDX-License-Identifier: `CC-BY-NC-SA-4.0`
 
 ## Univers narratif et éléments créatifs
 
-L’univers narratif de **L’épopée des silences** n’est pas placé sous licence open source.
+L’univers narratif de **L’épopée des silences**, distinct du jeu **Le tome des silences - Infinite way**, n’est pas placé sous licence open source.
 
 Sont notamment protégés par droit d’auteur et tous droits réservés :
 
-- le nom **L’épopée des silences** ;
+- les noms **L’épopée des silences** et **Le tome des silences - Infinite way** ;
 - le **Tome des silences** ;
 - les personnages ;
 - les textes narratifs ;

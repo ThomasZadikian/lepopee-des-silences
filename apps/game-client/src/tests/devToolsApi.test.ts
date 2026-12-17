@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError, httpRequest } from '../shared/api/httpClient';
-import { devToolsApi, devToolsUnavailableMessage } from '../features/devtools/api/devToolsApi';
+import { devToolsApi } from '../features/devtools/api/devToolsApi';
 
 vi.mock('../shared/api/httpClient', async () => {
   class MockHttpError extends Error {
@@ -69,38 +69,4 @@ describe('devToolsApi', () => {
     );
   });
 
-  it('unlocks skills only through the sandbox run endpoint', async () => {
-    await devToolsApi.unlockSkill('local-token', 'run-1', 'character-1', 'skill.writer.touch');
-
-    expect(httpRequest).toHaveBeenCalledWith(
-      '/api/dev/v2/runs/run-1/characters/character-1/skills/skill.writer.touch/unlock',
-      expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          'X-Leds-DevTools-Token': 'local-token',
-        }),
-      }),
-    );
-  });
-
-  it('starts a combat scenario with the requested risk tier', async () => {
-    await devToolsApi.startCombatScenario('local-token', 'run-1', 'Fatal');
-
-    expect(httpRequest).toHaveBeenCalledWith(
-      '/api/dev/v2/runs/run-1/combat-scenarios/start',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ riskTier: 'Fatal' }),
-        headers: expect.objectContaining({
-          'X-Leds-DevTools-Token': 'local-token',
-        }),
-      }),
-    );
-  });
-
-  it('maps protected or unavailable endpoints to a generic devtools error', async () => {
-    vi.mocked(httpRequest).mockRejectedValueOnce(new HttpError('Forbidden', 403, null));
-
-    await expect(devToolsApi.getStatus('bad-token')).rejects.toThrow(devToolsUnavailableMessage);
-  });
 });

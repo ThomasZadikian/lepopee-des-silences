@@ -166,11 +166,8 @@ public sealed class CombatSkillEffectResolverEquippedItemTests
         _resolver.Resolve(combat, enemy, lethalSkill, [ally]);
 
         ally.Status.Should().Be(CombatantStatus.Defeated);
-        // The ultimate's manaCost/chargeCost (999/999) would normally be unaffordable —
-        // proof the free-cast bypasses ConsumeResources entirely, per
-        // "ignore-all-costs-and-cooldown". A defenseless enemy forces the 115% variation:
-        // round(10 * 1.15) = 12.
-        enemy.CurrentVitality.Should().Be(88);
+        // A 999 mana/charge technique must still fire when the relic bypasses costs.
+        enemy.CurrentVitality.Should().Be(100 - TestDirectDamage.Neutral(combat, ally, enemy, ultimate));
     }
 
     [Fact]

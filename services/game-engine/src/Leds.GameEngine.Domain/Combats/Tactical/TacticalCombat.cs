@@ -7,38 +7,28 @@ using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Domain.Combats.Tactical;
 
-/// <summary>
-/// L'agrégat de combat tactique : tour par tour sur grille, ordre d'initiative dérivé de la
-/// Vitesse, deux actions indépendantes par tour.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Implémente <see cref="ICombatContext"/> afin que le noyau de résolution — dégâts,
-/// statuts, DoT et Lois — reste indépendant de l’interface et de la persistance.
-/// </para>
-/// <para>
-/// Ce que cet agrégat ne fait pas, volontairement : pas de jauge, pas de tempo, pas de momentum,
-/// pas de coût d'investissement. L'ordre d'action est fixe et lisible d'un coup d'œil ; la
-/// profondeur vient du positionnement, de la portée et des scripts ennemis, pas de l'horloge.
-/// </para>
-/// </remarks>
-public sealed class TacticalCombat : ICombatContext
+/// <summary>Combat au tour par tour : formations sur trois rangs et initiative par vitesse.</summary>
+public sealed partial class TacticalCombat : ICombatContext
 {
     private readonly List<Combatant> _allies;
     private readonly List<Combatant> _enemies;
-    private readonly Dictionary<Guid, GridPosition> _positions;
-    private readonly Dictionary<Guid, TacticalFacing> _facings;
+    private readonly Dictionary<Guid, SideBattlePosition> _positions;
     private readonly Dictionary<Guid, TacticalTurnState> _turnStates = new();
     private readonly Dictionary<(Guid CombatantId, string SkillKey), int> _skillCooldowns = new();
     private readonly Dictionary<Guid, int> _activationCounts = new();
     private readonly Dictionary<Guid, bool> _lastActivationUsedMagic = new();
-    // Consumed by whichever application handler just called AdvanceToNextCombatant
-    // (EndTacticalTurnCommandHandler, TacticalEnemyTurnDriver) to surface DoT/HoT ticks as
-    // their own timeline event — see BeginActiveActivation. Overwritten every activation, so
-    // it only ever reflects the most recent one; that is also the only one a single top-level
-    // AdvanceToNextCombatant call ever reports back to.
-    private Guid? _lastActivationCombatantId;
-    private IReadOnlyCollection<StatusTickEvent> _lastActivationStatusTicks = [];
+    // One handoff can auto-skip several activations. Preserve their ticks in order.
+    private readonly List<ActivationTicks> _activationStatusTicks = [];
+    public sealed record ActivationTicks(
+        Guid CombatantId, string Name, IReadOnlyCollection<StatusTickEvent> Ticks,
+        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsAfter = null,
+        IReadOnlyList<PeriodicStatusSnapshot>? PeriodicEffectsBefore = null,
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsAfter = null,
+        IReadOnlyList<NonVitalityStatusSnapshot>? NonVitalityEffectsBefore = null,
+        int? MaxVitalityBefore = null,
+        int? MaxVitalityAfter = null,
+        int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null,
+        bool SecondOpeningExpired = false, Guid? HallSconcesExtinguishedBy = null);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, HashSet<string>> _equippedItemKeys;
@@ -50,33 +40,31 @@ public sealed class TacticalCombat : ICombatContext
         RunId runId,
         RoomId roomId,
         NodeId nodeId,
-        TacticalBattlefield battlefield,
         List<Combatant> allies,
         List<Combatant> enemies,
-        Dictionary<Guid, GridPosition> positions,
+        Dictionary<Guid, SideBattlePosition> positions,
         DateTime createdAtUtc,
-        Dictionary<Guid, TacticalFacing>? facings = null,
-        GridPosition? escapePosition = null,
+        bool canFlee = false,
         RiskTier riskTier = RiskTier.Calme,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
         Id = id;
         RunId = runId;
         RoomId = roomId;
         NodeId = nodeId;
-        Battlefield = battlefield;
         _allies = allies;
         _enemies = enemies;
         _positions = positions;
-        _facings = facings ?? positions.Keys.ToDictionary(id => id, _ => TacticalFacing.South);
         foreach (var combatantId in positions.Keys)
         {
             _activationCounts[combatantId] = 0;
             _lastActivationUsedMagic[combatantId] = false;
         }
         CreatedAtUtc = createdAtUtc;
-        EscapePosition = escapePosition;
+        FleePermitted = canFlee;
         RiskTier = riskTier;
         EmotionalAffinityMatrix = emotionalAffinityMatrix
             ?? throw new DomainException("A Catalog emotional affinity matrix snapshot is required.");
@@ -87,6 +75,8 @@ public sealed class TacticalCombat : ICombatContext
                 pair => pair.Value.ToHashSet(StringComparer.OrdinalIgnoreCase));
         Status = CombatStatus.Active;
         RoundNumber = 1;
+        TurnOrderReversed = turnOrderReversed;
+        TurnOrderLocked = turnOrderLocked;
 
         RebuildInitiativeOrder();
     }
@@ -95,35 +85,42 @@ public sealed class TacticalCombat : ICombatContext
     public RunId RunId { get; }
     public RoomId RoomId { get; }
     public NodeId NodeId { get; }
-    public TacticalBattlefield Battlefield { get; }
     public CombatStatus Status { get; private set; }
     public DateTime CreatedAtUtc { get; }
+    public CombatDamageMeter DamageMeter { get; } = new();
 
     /// <summary>Round courant, à partir de 1. L'initiative est recalculée à chaque nouveau round.</summary>
     public int RoundNumber { get; private set; }
 
     public IReadOnlyCollection<Combatant> Allies => _allies.AsReadOnly();
+    public Combatant? Protagonist => _allies.FirstOrDefault(ally =>
+        ally.Side == CombatantSide.Player && PositionOf(ally.Id.Value).Slot == 0);
+
     public IReadOnlyCollection<Combatant> Enemies => _enemies.AsReadOnly();
     public EmotionalAffinityMatrixSnapshot EmotionalAffinityMatrix { get; }
 
     private IEnumerable<Combatant> AllCombatants => _allies.Concat(_enemies);
 
     /// <summary>
-    /// L'ordre d'action du round, du plus rapide au plus lent. Exposé parce qu'il doit
-    /// être affiché : sa prévisibilité est la contrepartie de l'abandon du tempo ATB.
+    /// L'ordre d'action du round, du plus rapide au plus lent, affiché par le client.
     /// </summary>
+    public bool TurnOrderReversed { get; }
+    public bool TurnOrderLocked { get; }
+
     public IReadOnlyList<Guid> InitiativeOrder => _initiativeOrder.AsReadOnly();
     public IReadOnlySet<string> UsedOnceSkillKeys => _usedOnceSkillKeys;
 
     public Guid? ActiveCombatantId =>
-        _activeIndex >= 0 && _activeIndex < _initiativeOrder.Count
+        Status != CombatStatus.ScriptedDefeat && _activeIndex >= 0 && _activeIndex < _initiativeOrder.Count
             ? _initiativeOrder[_activeIndex]
             : null;
 
     public bool HasLivingAllies => _allies.Any(a => !a.IsDefeated);
     public bool HasLivingEnemies => _enemies.Any(e => !e.IsDefeated);
-    public GridPosition? EscapePosition { get; }
-    public bool CanEscape => EscapePosition.HasValue && Status == CombatStatus.Active;
+    public bool FleePermitted { get; }
+    public bool CanFlee => FleePermitted && Status == CombatStatus.Active
+        && _allies.Any(ally => ally.Id.Value == ActiveCombatantId && !ally.IsDefeated
+            && RankOf(ally) == SideBattleRank.Back && !TurnStateOf(ally.Id.Value).HasActed);
     public RiskTier RiskTier { get; }
     public IReadOnlyDictionary<Guid, IReadOnlyCollection<string>> EquippedItemKeys =>
         _equippedItemKeys.ToDictionary(
@@ -134,6 +131,10 @@ public sealed class TacticalCombat : ICombatContext
         _equippedItemKeys.TryGetValue(combatantId, out var keys)
         && keys.Any(key => key.Equals($"behavior:{behaviorCode}", StringComparison.OrdinalIgnoreCase)
             || key.StartsWith($"behavior:{behaviorCode}|", StringComparison.OrdinalIgnoreCase));
+
+    // A temporary offensive register override still takes priority over the weapon's default.
+    public bool HasNeutralBasicAttack(Combatant actor) =>
+        actor.AttackTypeOverride is null && HasEquipmentBehavior(actor.Id.Value, "neutral-basic-attack");
 
     public bool TryGetEquipmentBehaviorSource(
         Guid combatantId,
@@ -155,116 +156,18 @@ public sealed class TacticalCombat : ICombatContext
     public IReadOnlyDictionary<Guid, int> ActivationCounts => _activationCounts;
     public IReadOnlyDictionary<Guid, bool> LastActivationUsedMagic => _lastActivationUsedMagic;
     /// <summary>Who the most recent activation's DoT/HoT/guard ticks (if any) landed on.</summary>
-    public Guid? LastActivationCombatantId => _lastActivationCombatantId;
-    public IReadOnlyCollection<StatusTickEvent> LastActivationStatusTicks => _lastActivationStatusTicks;
+    public IReadOnlyList<ActivationTicks> ActivationStatusTicks => _activationStatusTicks;
     public IReadOnlySet<Guid> CannotRevive => _cannotRevive;
     public int StatusClockFor(Guid combatantId) =>
         _activationCounts.GetValueOrDefault(combatantId) * CombatTime.TicksPerTurn;
 
     //  Positions 
 
-    /// <summary>
-    /// Cases tenues par un combattant encore debout. Un combattant à terre libère la sienne :
-    /// le champ de bataille se dégage à mesure que le combat avance.
-    /// </summary>
-    public IReadOnlySet<GridPosition> OccupiedCells() =>
-        AllCombatants
-            .Where(c => !c.IsDefeated)
-            .Select(c => _positions[c.Id.Value])
-            .ToHashSet();
+    public IReadOnlyDictionary<Guid, SideBattlePosition> Positions => _positions;
 
-    public IReadOnlyDictionary<Guid, TacticalFacing> Facings => _facings;
-    public IReadOnlyDictionary<Guid, GridPosition> Positions => _positions;
-
-    public TacticalFacing FacingOf(Guid combatantId) =>
-        _facings.TryGetValue(combatantId, out var facing)
-            ? facing
-            : throw new DomainException($"Combatant '{combatantId}' has no tactical facing.");
-
-    public void OrientToward(Guid combatantId, GridPosition target)
+    public sealed record TacticalTurnState(bool HasActed)
     {
-        var origin = PositionOf(combatantId);
-        var dx = target.X - origin.X;
-        var dy = target.Y - origin.Y;
-        if (dx == 0 && dy == 0)
-            return;
-
-        _facings[combatantId] = Math.Abs(dx) > Math.Abs(dy)
-            ? (dx > 0 ? TacticalFacing.East : TacticalFacing.West)
-            : (dy > 0 ? TacticalFacing.South : TacticalFacing.North);
-    }
-
-    public TacticalAttackArc AttackArcOf(Guid attackerId, Guid targetId)
-    {
-        var attacker = PositionOf(attackerId);
-        var target = PositionOf(targetId);
-        var dx = Math.Sign(attacker.X - target.X);
-        var dy = Math.Sign(attacker.Y - target.Y);
-        var (fx, fy) = FacingOf(targetId) switch
-        {
-            TacticalFacing.North => (0, -1),
-            TacticalFacing.East => (1, 0),
-            TacticalFacing.South => (0, 1),
-            TacticalFacing.West => (-1, 0),
-            _ => (0, 0)
-        };
-        var dot = (fx * dx) + (fy * dy);
-
-        return dot switch
-        {
-            > 0 => TacticalAttackArc.Face,
-            < 0 => TacticalAttackArc.Back,
-            _ => TacticalAttackArc.Flank
-        };
-    }
-
-    private void OrientInitialFormations()
-    {
-        foreach (var combatant in AllCombatants.Where(c => !c.IsDefeated))
-        {
-            var nearestOpponent = AllCombatants
-                .Where(other => !other.IsDefeated && other.Side != combatant.Side)
-                .OrderBy(other => PositionOf(combatant.Id.Value)
-                    .ManhattanDistanceTo(PositionOf(other.Id.Value)))
-                .ThenBy(other => other.Id.Value)
-                .FirstOrDefault();
-
-            if (nearestOpponent is not null)
-                OrientToward(combatant.Id.Value, PositionOf(nearestOpponent.Id.Value));
-        }
-    }
-
-    public void OrientTowardNearestVisibleEnemy(Guid combatantId)
-    {
-        var combatant = RequireCombatant(combatantId);
-        var origin = PositionOf(combatantId);
-        var nearest = AllCombatants
-            .Where(other => !other.IsDefeated && other.Side != combatant.Side)
-            .Where(other =>
-            {
-                var position = PositionOf(other.Id.Value);
-                return Battlefield.ElevationAt(origin) > Battlefield.ElevationAt(position)
-                    || TacticalMovement.HasLineOfSight(Battlefield, origin, position);
-            })
-            .OrderBy(other => origin.ManhattanDistanceTo(PositionOf(other.Id.Value)))
-            .ThenBy(other => other.Id.Value)
-            .FirstOrDefault();
-
-        if (nearest is not null)
-            OrientToward(combatantId, PositionOf(nearest.Id.Value));
-    }
-
-    //  conomie d'action 
-
-    /// <summary>
-    /// L'état du tour d'un combattant : s'est-il déplacé, a-t-il agi. Les deux sont indépendants
-    /// (SFD v2, §8) — renoncer à l'un ne pénalise ni ne bonifie l'autre, et les quatre
-    /// combinaisons sont légales.
-    /// </summary>
-    public sealed record TacticalTurnState(bool HasMoved, bool HasActed)
-    {
-        public static readonly TacticalTurnState Fresh = new(false, false);
-        public bool IsSpent => HasMoved && HasActed;
+        public static readonly TacticalTurnState Fresh = new(false);
     }
 
     public TacticalTurnState TurnStateOf(Guid combatantId) =>
@@ -273,8 +176,14 @@ public sealed class TacticalCombat : ICombatContext
     public bool HasUsedOnceSkill(string skillKey) =>
         _usedOnceSkillKeys.Contains(skillKey);
 
+    private static string EquipmentTriggerKey(Guid combatantId, string triggerKey) =>
+        $"equipment-trigger:{combatantId:N}:{triggerKey}";
+
+    public bool HasConsumedEquipmentTrigger(Guid combatantId, string triggerKey) =>
+        _usedOnceSkillKeys.Contains(EquipmentTriggerKey(combatantId, triggerKey));
+
     public bool TryConsumeEquipmentTrigger(Guid combatantId, string triggerKey) =>
-        _usedOnceSkillKeys.Add($"equipment-trigger:{combatantId:N}:{triggerKey}");
+        _usedOnceSkillKeys.Add(EquipmentTriggerKey(combatantId, triggerKey));
 
     public int RemainingCooldown(Guid combatantId, string skillKey) =>
         _skillCooldowns.GetValueOrDefault((combatantId, skillKey), 0);
@@ -298,15 +207,20 @@ public sealed class TacticalCombat : ICombatContext
     //  Déroulé 
 
     /// <summary>
-    /// Recalcule l'ordre d'initiative : Vitesse effective décroissante, égalités tranchées par
+    /// Recalcule l'ordre d'initiative : Vitesse effective décroissante (croissante sous
+    /// Sablier renversé), égalités tranchées par
     /// nom pour que l'ordre reste déterministe d'une exécution à l'autre. Les combattants à
     /// terre en sortent.
     /// </summary>
     public void RebuildInitiativeOrder()
     {
-        _initiativeOrder = AllCombatants
-            .Where(c => !c.IsDefeated)
-            .OrderByDescending(c => c.EffectiveSpeed)
+        var living = AllCombatants.Where(combatant => !combatant.IsDefeated);
+        // File Indienne ignores speed without modifying it. Sablier remains
+        // a distinct sort direction for a roster that is not ordered by name.
+        _initiativeOrder = living
+            .OrderBy(combatant => IsHallHimlit(combatant) ? 1 : 0)
+            .ThenBy(combatant => TurnOrderLocked ? 0
+                : TurnOrderReversed ? combatant.EffectiveSpeed : -combatant.EffectiveSpeed)
             .ThenBy(c => c.DisplayName, StringComparer.Ordinal)
             .ThenBy(c => c.Id.Value)
             .Select(c => c.Id.Value)
@@ -316,10 +230,9 @@ public sealed class TacticalCombat : ICombatContext
     }
 
     /// <summary>
-    /// Réanime un allié sur la première case libre trouvée par anneaux autour de
-    /// l'utilisateur, puis reconstruit immédiatement toute l'initiative.
+    /// Réanime un allié sur son rang et son emplacement, à temps pour le prochain round.
     /// </summary>
-    public GridPosition ReviveNear(Guid defeatedAllyId, Guid userId, int vitality)
+    public void Revive(Guid defeatedAllyId, int vitality)
     {
         EnsureActive();
 
@@ -330,31 +243,7 @@ public sealed class TacticalCombat : ICombatContext
         if (_cannotRevive.Contains(defeatedAllyId))
             throw new DomainException("This ally cannot be revived during this combat.");
 
-        var origin = PositionOf(userId);
-        var occupied = OccupiedCells();
-        var destination = Enumerable.Range(0, Battlefield.Height)
-            .SelectMany(y => Enumerable.Range(0, Battlefield.Width)
-                .Select(x => new GridPosition(x, y)))
-            .Where(Battlefield.IsWalkable)
-            .Where(cell => !occupied.Contains(cell))
-            .Where(cell => cell != origin)
-            .OrderBy(cell => origin.ManhattanDistanceTo(cell))
-            .ThenBy(cell => cell.Y)
-            .ThenBy(cell => cell.X)
-            .FirstOrDefault();
-
-        if (destination == default
-            && (!Battlefield.IsWalkable(destination) || occupied.Contains(destination)))
-        {
-            throw new DomainException("No free cell is available to revive this ally.");
-        }
-
         ally.Revive(vitality);
-        _positions[defeatedAllyId] = destination;
-        _turnStates.Clear();
-        RebuildInitiativeOrder();
-        BeginActiveActivation();
-        return destination;
     }
 
     /// <summary>
@@ -362,10 +251,33 @@ public sealed class TacticalCombat : ICombatContext
     /// Cela évite les incohérences où un combattant mort pourrait encore avoir son tour.
     /// </summary>
     /// <param name="combatantId">L'ID du combattant vaincu.</param>
-    public void OnCombatantDefeated(Guid combatantId)
+    public void OnCombatantDefeated(Guid combatantId) => OnCombatantDefeated(combatantId, activationEvents: null);
+
+    private void OnCombatantDefeated(Guid combatantId, List<ActivationTicks>? activationEvents)
     {
         var wasActive = ActiveCombatantId == combatantId;
         var defeated = RequireCombatant(combatantId);
+        CleanTrainingBossEffects(defeated);
+        OnButlerEscortDefeated(defeated, activationEvents);
+        OnWatcherDefeated(defeated);
+        defeated.RemoveStatusEffect(CollectiveRearProtectionKey);
+        defeated.RemoveStatusEffect(SteadfastGuardKey);
+        defeated.RemoveStatusEffect(FlurryEffectKey);
+        defeated.RemoveStatusEffect(Combatant.LastBastionStatusKey);
+        defeated.RemoveStatusEffect(FrenzyKey);
+        if (CounterGuardProtectorId == combatantId)
+            ClearCounterGuard();
+        if (defeated == CounterGuardPorteur)
+        {
+            _counterGuardInterceptionPending = false;
+            _counterGuardDelayedWindows.Clear();
+            defeated.RemoveStatusEffect(CounterGuardElanEffectKey);
+            ConsumeCounterGuardResolve(defeated);
+            ClearLeapingStrikeExposure(defeated);
+        }
+        if (ActiveInterception is { } interception
+            && (interception.ProtectedId == combatantId || interception.ProtectorId == combatantId))
+            ActiveInterception = null;
         if (HasEquipmentBehavior(combatantId, "prevent-revive-signature-on-death"))
         {
             _cannotRevive.Add(combatantId);
@@ -398,18 +310,17 @@ public sealed class TacticalCombat : ICombatContext
             }
         }
 
-        // Retirer le combattant de l'ordre d'initiative
-        _initiativeOrder.Remove(combatantId);
-
-        // Si c'était le combattant actif, avancer au suivant
-        if (wasActive)
+        // Keep the outgoing slot until the action (including sacrifices) finishes.
+        // Removing a fighter who already acted must not shift the active fighter.
+        if (!wasActive)
         {
-            AdvanceToNextCombatant();
-        }
-        // Sinon, ajuster l'index si nécessaire (ex: si on a retiré un combattant avant l'actif)
-        else if (_activeIndex >= _initiativeOrder.Count)
-        {
-            _activeIndex = Math.Max(0, _initiativeOrder.Count - 1);
+            var removedIndex = _initiativeOrder.IndexOf(combatantId);
+            if (removedIndex >= 0)
+            {
+                _initiativeOrder.RemoveAt(removedIndex);
+                if (removedIndex < _activeIndex)
+                    _activeIndex--;
+            }
         }
     }
 
@@ -423,13 +334,31 @@ public sealed class TacticalCombat : ICombatContext
     /// </summary>
     public void AdvanceToNextCombatant()
     {
+        _activationStatusTicks.Clear();
+        AdvanceActivation();
+    }
+
+    private void AdvanceActivation()
+    {
         EnsureActive();
 
-        if (ActiveCombatantId is { } outgoingId && !TurnStateOf(outgoingId).HasActed)
-            OrientTowardNearestVisibleEnemy(outgoingId);
-
         if (ActiveCombatantId is { } completedId)
-            RequireCombatant(completedId).AdvanceEmotionalAffinityModifiers();
+        {
+            var completed = RequireCombatant(completedId);
+            completed.AdvanceEmotionalAffinityModifiers();
+            AdvanceFullOwnerTurnCooldowns(completedId);
+            ExpirePorteurTurnEffects(completed);
+            EndMinaActivation(completed);
+            if (completed == CounterGuardPorteur)
+            {
+                ExpireCounterGuardElan(completed);
+                ExpireLeapingStrikeExposure(completed);
+                ExpireLastBastion(completed);
+            }
+        }
+
+        if (ActiveCombatantId is { } defeatedId && IsDefeated(defeatedId))
+            _activeIndex--;
 
         // Filtrer les combattants vaincus de l'ordre d'initiative pour éviter les incohérences
         _initiativeOrder = _initiativeOrder.Where(id => !IsDefeated(id)).ToList();
@@ -470,11 +399,23 @@ public sealed class TacticalCombat : ICombatContext
         if (ActiveCombatantId is not { } combatantId)
             return;
 
+        if (ActiveInterception?.ProtectedId == combatantId)
+            ActiveInterception = null;
+        var counterGuardExpired = CounterGuardProtectorId == combatantId;
+        var keptOathExpired = counterGuardExpired && CounterGuardUpgrades.HasFlag(CounterGuardTalents.KeptOath)
+            && CounterGuardPorteur is { } oathOwner && HasArmedLastOath(oathOwner);
+        if (counterGuardExpired)
+            ClearCounterGuard();
+        var secondOpeningExpired = CounterGuardPorteur?.Id.Value == combatantId
+            && _counterGuardDelayedWindows.Count > 0;
+        if (secondOpeningExpired)
+            _counterGuardDelayedWindows.Clear();
+
         _activationCounts[combatantId] = _activationCounts.GetValueOrDefault(combatantId) + 1;
         CurrentTick++;
 
         foreach (var key in _skillCooldowns.Keys
-                     .Where(key => key.CombatantId == combatantId)
+                     .Where(key => key.CombatantId == combatantId && !UsesFullOwnerTurnCooldown(key.SkillKey))
                      .ToArray())
         {
             var remaining = _skillCooldowns[key] - 1;
@@ -486,16 +427,89 @@ public sealed class TacticalCombat : ICombatContext
 
         var combatant = RequireCombatant(combatantId);
         var wasAlive = !combatant.IsDefeated;
-        var statusTicks = combatant.TickStatusEffects(StatusClockFor(combatantId));
-        _lastActivationCombatantId = combatantId;
-        _lastActivationStatusTicks = statusTicks;
+        var statusClock = StatusClockFor(combatantId);
+        var earlierClock = statusClock - CombatTime.TicksPerTurn;
+        var periodicBefore = PeriodicStatusSnapshot.Capture(combatant, earlierClock);
+        var nonVitalityBefore = NonVitalityStatusSnapshot.Capture(combatant, earlierClock);
+        var forcedRankMove = ResolveMinaForcedRankMove(combatant);
+        var eligibleForSteadfast = IsEligibleForSteadfastGuard(combatant);
+        var watcherPeriodicTransfers = new List<ActivationTicks>();
+        var statusTicks = combatant.TickStatusEffects(statusClock, CounterGuardDamageMultiplier(combatant)
+            * WatcherIncomingMultiplier(combatant) * ButlerIncomingMultiplier(combatant) * MinaCombatKit.IncomingDamageMultiplier(combatant) * ManeTalents.IncomingDamageMultiplier(combatant),
+            WatcherProtector(combatant) is not null || ManeTalents.Effect(combatant, ManeTalents.Soothing) is not null ? SharePeriodicDamage : null,
+            status => status.FirstStackSourceId is { } sourceId && AllCombatants.FirstOrDefault(unit => unit.Id.Value == sourceId) is { } source
+                ? ButlerOutgoingMultiplier(source) : 1m);
+
+        int SharePeriodicDamage(CombatStatusEffect effect, int incoming)
+        {
+            incoming = ManeTalents.ReduceNextPeriodicDamage(combatant, incoming);
+            if (WatcherProtector(combatant) is not { } watcher) return incoming;
+            var transferred = WatcherSharedAmount(watcher, Math.Min(combatant.CurrentVitality, Math.Max(0, incoming - combatant.Guard)));
+            if (transferred <= 0) return incoming;
+            var hpBefore = watcher.CurrentVitality;
+            var guardBefore = watcher.Guard;
+            var dealt = (int)Math.Round(transferred * WatcherIncomingMultiplier(watcher), MidpointRounding.AwayFromZero);
+            if (dealt > 0) watcher.ApplyDamage(dealt);
+            var shareExtinguishedSconces = WatcherObserveAllyDamage(watcher);
+            watcherPeriodicTransfers.Add(new ActivationTicks(watcher.Id.Value, watcher.DisplayName,
+                [new(WatcherProtected, "Regard protecteur", StatusEffectKind.DamageOverTime, dealt, false,
+                    effect.StackSourceIds, hpBefore - watcher.CurrentVitality, watcher.IsDefeated, guardBefore - watcher.Guard)],
+                HallSconcesExtinguishedBy: shareExtinguishedSconces ? watcher.Id.Value : null));
+            if (watcher.IsDefeated)
+            {
+                RegisterCombatantDefeated();
+                OnCombatantDefeated(watcher.Id.Value, watcherPeriodicTransfers);
+            }
+            return incoming - transferred;
+        }
+        var tickExtinguishedSconces = false;
+        foreach (var tick in statusTicks.Where(tick => tick.Kind == StatusEffectKind.DamageOverTime
+            && !tick.Expired && (tick.AppliedAmount > 0 || tick.GuardAbsorbed > 0)))
+        {
+            tickExtinguishedSconces |= WatcherObserveAllyDamage(combatant);
+            TryApplyMinaWorldExposure(combatant);
+            if (tick.StackSourceIds.OfType<Guid>().FirstOrDefault() is var caster && caster != Guid.Empty
+                && AllCombatants.FirstOrDefault(c => c.Id.Value == caster) is { } source)
+            {
+                RecordWatcherThreat(source, tick.AppliedAmount ?? 0);
+                RecordSentinelDamage(source, tick.AppliedAmount ?? 0);
+            }
+        }
+        if (eligibleForSteadfast && statusTicks.Any(tick => tick.Kind == StatusEffectKind.DamageOverTime
+            && !tick.Expired && tick.AppliedAmount > 0))
+            ApplySteadfastGuard(combatant);
+        if ((counterGuardExpired || secondOpeningExpired) && !combatant.IsDefeated)
+            GrantCounterGuardResolve(combatant, keptOathExpired ? 10 : CounterGuardResolvePerCharge);
+
+        var periodicAfter = periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null;
+
+        void RecordActivation()
+        {
+            var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock);
+            var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
+            if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired
+                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces)
+                _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
+                    periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
+                    nonVitalityChanged ? nonVitalityAfter : null,
+                    nonVitalityChanged ? nonVitalityBefore : null,
+                    CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove,
+                    SecondOpeningExpired: secondOpeningExpired,
+                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null));
+            _activationStatusTicks.AddRange(watcherPeriodicTransfers);
+            _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
+        }
+
         AwardPeriodicCharge(combatant, statusTicks, wasAlive);
         if (combatant.IsDefeated)
         {
+            RecordActivation();
             RegisterCombatantDefeated();
-            OnCombatantDefeated(combatantId);
+            OnCombatantDefeated(combatantId, _activationStatusTicks);
             CompleteIfAllEnemiesDefeated();
             FailIfAllAlliesDefeated();
+            if (Status == CombatStatus.Active)
+                AdvanceActivation();
             return;
         }
 
@@ -520,7 +534,10 @@ public sealed class TacticalCombat : ICombatContext
             combatant.GainMana(regenerated);
         }
 
-        ApplyMetronomeIfActive();
+        var metronome = ApplyMetronomeIfActive(combatantId);
+        RecordActivation();
+        if (metronome is not null)
+            _activationStatusTicks.Add(metronome);
         ApplyFalaiseWindIfActive();
 
         if (Status == CombatStatus.Active
@@ -529,18 +546,18 @@ public sealed class TacticalCombat : ICombatContext
         {
             ConsumeBasicAttackRestriction();
             MarkActiveCombatantActed();
-            AdvanceToNextCombatant();
+            AdvanceActivation();
         }
     }
 
-    private void ApplyMetronomeIfActive()
+    private ActivationTicks? ApplyMetronomeIfActive(Guid activeCombatantId)
     {
         if (CurrentTick % 5 != 0
             || !_allies.Any(ally =>
                 !ally.IsDefeated
                 && HasEquipmentBehavior(ally.Id.Value, "team-silence-every-five-activations")))
         {
-            return;
+            return null;
         }
 
         var target = _enemies
@@ -549,14 +566,26 @@ public sealed class TacticalCombat : ICombatContext
             .ThenBy(enemy => enemy.Id.Value)
             .FirstOrDefault();
         if (target is null)
-            return;
+            return null;
 
+        var targetId = target.Id.Value;
+        var clock = StatusClockFor(targetId);
+        // The active holder's effects are already included in RecordActivation, so only
+        // emit a distinct status frame when the metronome affected somebody else.
+        var before = targetId != activeCombatantId ? NonVitalityStatusSnapshot.Capture(target, clock) : null;
         target.ApplyStatusEffect(CombatStatusEffect.Create(
             "equipment.metronome-choeur.silence",
             "Silence du métronome",
             StatusEffectKind.Silence,
-            StatusClockFor(target.Id.Value),
+            clock,
             CombatTime.TicksPerTurn));
+        if (before is null)
+            return null;
+
+        var after = NonVitalityStatusSnapshot.Capture(target, clock);
+        return NonVitalityStatusSnapshot.StateChanged(before, after)
+            ? new ActivationTicks(targetId, target.DisplayName, [], NonVitalityEffectsAfter: after, NonVitalityEffectsBefore: before)
+            : null;
     }
 
     private void ApplyFalaiseWindIfActive()
@@ -579,26 +608,8 @@ public sealed class TacticalCombat : ICombatContext
             $"falaise-cible|{Id.Value:N}|{CurrentTick}");
         var pushed = living[Math.Min(living.Length - 1, (int)(sample * living.Length))];
         var position = PositionOf(pushed.Id.Value);
-        var direction = new[]
-            {
-                (Dx: -1, Dy: 0, Distance: position.X),
-                (Dx: 1, Dy: 0, Distance: Battlefield.Width - 1 - position.X),
-                (Dx: 0, Dy: -1, Distance: position.Y),
-                (Dx: 0, Dy: 1, Distance: Battlefield.Height - 1 - position.Y)
-            }
-            .OrderBy(candidate => candidate.Distance)
-            .ThenBy(candidate => candidate.Dy)
-            .ThenBy(candidate => candidate.Dx)
-            .First();
-
-        ForceMove(pushed.Id.Value, direction.Dx, direction.Dy, 1);
-        if (!pushed.IsDefeated)
-            return;
-
-        RegisterCombatantDefeated();
-        OnCombatantDefeated(pushed.Id.Value);
-        CompleteIfAllEnemiesDefeated();
-        FailIfAllAlliesDefeated();
+        if (position.Rank != SideBattleRank.Back)
+            ChangeFormationRank(pushed, position.Rank + 1);
     }
 
     private void AwardPeriodicCharge(
@@ -655,155 +666,58 @@ public sealed class TacticalCombat : ICombatContext
         }
     }
 
-    /// <summary>Ce qu'a coûté un déplacement, et par où il est passé.</summary>
-    public sealed record TacticalMoveResult(int Cost, IReadOnlyList<GridPosition> Path);
-    public sealed record TacticalForcedMoveResult(
-        IReadOnlyList<GridPosition> Path,
-        int CollisionDamage,
-        int FallDamage,
-        bool EliminatedByVoid);
+    public SideBattleRank RankOf(Combatant combatant) => PositionOf(combatant.Id.Value).Rank;
 
-    /// <summary>
-    /// Déplace le combattant actif. Échoue si la case est hors de portée, occupée, ou s'il s'est
-    /// déjà déplacé ce tour. Ne consomme pas son action : se déplacer et agir sont indépendants.
-    /// </summary>
-    public TacticalMoveResult MoveActiveCombatant(GridPosition destination)
+    // Passing a turn still ends that activation. This law must not require a
+    // change of rank (or a support skill) before it ever lets the actor attack.
+    public bool IsAttackBlockedByTapisPropre(Combatant actor, CombatantSkill skill) =>
+        TapisPropreEnabled
+        && _activationCounts.GetValueOrDefault(actor.Id.Value) <= 1
+        && string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase);
+
+    private string? VoluntaryRankMoveRejection(Combatant actor, SideBattleRank rank)
+    {
+        if (actor.IsDefeated) return "A defeated combatant cannot change rank.";
+        if (MinaCombatKit.BlocksRankMovement(actor)) return "Une unité immobilisée ne peut pas changer de rang.";
+        if (ButlerIsRankLocked(actor) && rank != SideBattleRank.Back)
+            return "Le Majordome reste à l’Arrière tant que ses alliés sont debout.";
+        return RankOf(actor) == rank ? "This combatant already occupies this rank." : null;
+    }
+
+    public IReadOnlyList<SideBattleRank> LegalVoluntaryMoveRanks(Combatant actor) =>
+        Status != CombatStatus.Active || ActiveCombatantId != actor.Id.Value
+            || TurnStateOf(actor.Id.Value).HasActed
+            ? []
+            : Enum.GetValues<SideBattleRank>().Where(rank => VoluntaryRankMoveRejection(actor, rank) is null).ToArray();
+
+    public void MoveActiveCombatantToRank(SideBattleRank rank)
     {
         EnsureActive();
 
-        var combatantId = ActiveCombatantId
-            ?? throw new DomainException("No combatant is currently active.");
+        if (!Enum.IsDefined(rank))
+            throw new DomainException("Unknown battle rank.");
 
-        var state = TurnStateOf(combatantId);
-        if (state.HasMoved)
-            throw new DomainException("This combatant has already moved this turn.");
+        var id = ActiveCombatantId ?? throw new DomainException("No combatant is currently active.");
+        var combatant = RequireCombatant(id);
+        if (VoluntaryRankMoveRejection(combatant, rank) is { } rejection)
+            throw new DomainException(rejection);
+        var origin = PositionOf(id);
 
-        var combatant = RequireCombatant(combatantId);
-        var origin = PositionOf(combatantId);
-
-        var occupied = OccupiedCells().ToHashSet();
-        occupied.Remove(origin); // on ne se bloque pas soi-même
-        var traversableAllies = AllCombatants
-            .Where(c => !c.IsDefeated && c.Id.Value != combatantId && c.Side == combatant.Side)
-            .Select(c => PositionOf(c.Id.Value))
-            .ToHashSet();
-
-        var reachable = TacticalMovement.ReachableCells(
-            Battlefield,
-            origin,
-            TacticalMovement.BudgetFor(combatant.HasTacticalSlow
-                ? Math.Max(1, combatant.EffectiveMovement / 2)
-                : combatant.EffectiveMovement),
-            occupied,
-            traversableAllies);
-
-        if (!reachable.TryGetValue(destination, out var cost))
-            throw new DomainException($"{destination} is out of this combatant's movement range.");
-
-        // Le chemin est renvoyé avec le coût : le client doit pouvoir montrer le trajet réel,
-        // qui contourne murs et montées, plutôt que de faire glisser la figure en ligne droite.
-        var path = TacticalMovement.PathTo(
-            Battlefield,
-            origin,
-            destination,
-            TacticalMovement.BudgetFor(combatant.HasTacticalSlow
-                ? Math.Max(1, combatant.EffectiveMovement / 2)
-                : combatant.EffectiveMovement),
-            occupied,
-            traversableAllies) ?? [destination];
-
-        _positions[combatantId] = destination;
-        _turnStates[combatantId] = state with { HasMoved = true };
-
-        // Une seule unité alliée vivante suffit à évacuer le groupe. La fuite est immédiate à
-        // l'arrivée : aucun ennemi ne reçoit un tour supplémentaire après que la sortie est
-        // atteinte.
-        if (combatant.Side == CombatantSide.Player && EscapePosition == destination)
-            Status = CombatStatus.Escaped;
-
-        return new TacticalMoveResult(cost, path);
+        MarkActiveCombatantActed();
+        ChangeFormationRank(combatant, rank, voluntary: true);
+        ApplySentinelSafeMove(combatant, origin.Rank, rank);
+        ConsumeBasicAttackRestriction();
     }
 
-    public TacticalForcedMoveResult ForceMove(
-        Guid combatantId,
-        int deltaX,
-        int deltaY,
-        int distance)
+    public void Flee()
     {
         EnsureActive();
-        if (Math.Abs(deltaX) + Math.Abs(deltaY) != 1)
-            throw new DomainException("Forced movement direction must be orthogonal.");
-        if (distance < 1)
-            throw new DomainException("Forced movement distance must be positive.");
+        if (!CanFlee)
+            throw new DomainException("A side battle can only be fled from the back rank.");
 
-        var pushed = RequireCombatant(combatantId);
-        if (pushed.IsDefeated)
-            throw new DomainException("A defeated combatant cannot be pushed.");
-
-        var current = PositionOf(combatantId);
-        var path = new List<GridPosition>();
-        var fallDamage = 0;
-
-        for (var step = 0; step < distance; step++)
-        {
-            var next = new GridPosition(current.X + deltaX, current.Y + deltaY);
-            if (!Battlefield.Contains(next) || !Battlefield.IsFloor(next))
-            {
-                pushed.MarkDefeated();
-                return new TacticalForcedMoveResult(path, 0, fallDamage, true);
-            }
-
-            var occupant = AllCombatants.FirstOrDefault(c =>
-                !c.IsDefeated
-                && c.Id.Value != combatantId
-                && PositionOf(c.Id.Value) == next);
-            if (!Battlefield.IsWalkable(next) || occupant is not null)
-            {
-                var remaining = distance - step;
-                var collisionDamage = EnvironmentalDamage(pushed.MaxVitality, remaining);
-                ApplyEnvironmentalDamage(pushed, collisionDamage);
-                if (occupant is not null)
-                    ApplyEnvironmentalDamage(occupant, Round(collisionDamage / 2.0));
-
-                return new TacticalForcedMoveResult(
-                    path,
-                    collisionDamage,
-                    fallDamage,
-                    false);
-            }
-
-            var descendedLevels = Math.Max(
-                0,
-                Battlefield.ElevationAt(current) - Battlefield.ElevationAt(next));
-            if (descendedLevels > 0)
-            {
-                var stepFallDamage = EnvironmentalDamage(
-                    pushed.MaxVitality,
-                    descendedLevels);
-                fallDamage += stepFallDamage;
-                ApplyEnvironmentalDamage(pushed, stepFallDamage);
-                if (pushed.IsDefeated)
-                    return new TacticalForcedMoveResult(path, 0, fallDamage, false);
-            }
-
-            current = next;
-            _positions[combatantId] = current;
-            path.Add(current);
-        }
-
-        return new TacticalForcedMoveResult(path, 0, fallDamage, false);
-    }
-
-    private static int EnvironmentalDamage(int maxVitality, int units) =>
-        Round(maxVitality * 0.05 * units);
-
-    private static int Round(double value) =>
-        (int)Math.Round(value, MidpointRounding.AwayFromZero);
-
-    private static void ApplyEnvironmentalDamage(Combatant combatant, int amount)
-    {
-        if (amount > 0 && !combatant.IsDefeated)
-            combatant.ApplyDamage(amount);
+        // Preserve the last valid rank for rendering after the run escapes.
+        MarkActiveCombatantActed();
+        Status = CombatStatus.Escaped;
     }
 
     /// <summary>
@@ -829,24 +743,19 @@ public sealed class TacticalCombat : ICombatContext
             StringComparison.OrdinalIgnoreCase);
 
         if (usedSkill is { Cooldown: > 0 })
-            _skillCooldowns[(combatantId, usedSkill.Key)] = usedSkill.Cooldown;
+            _skillCooldowns[(combatantId, usedSkill.Key)] = usedSkill.Cooldown
+                + (UsesFullOwnerTurnCooldown(usedSkill.Key) ? 1 : 0);
     }
 
-    /// <summary>Portée effective entre deux combattants, en distance de Manhattan.</summary>
-    public int DistanceBetween(Guid a, Guid b) => PositionOf(a).ManhattanDistanceTo(PositionOf(b));
-
-    /// <summary>
-    /// Un tir depuis une position dominante gagne en précision et en puissance (SFD v2, §11).
-    /// Ne vaut que pour les attaques à distance : au contact, la hauteur ne donne rien.
-    /// </summary>
-    public bool HasHeightAdvantage(Guid attackerId, Guid targetId)
-        => Battlefield.ElevationAt(PositionOf(attackerId))
-           > Battlefield.ElevationAt(PositionOf(targetId));
-
-    public bool HasLineOfSight(Guid fromId, Guid toId)
-        => TacticalMovement.HasLineOfSight(Battlefield, PositionOf(fromId), PositionOf(toId));
-
-    //  Issue 
+    /// <summary>Proximity along the two opposing formations, independent of visual slots.</summary>
+    public int DistanceBetween(Guid a, Guid b)
+    {
+        var first = (int)PositionOf(a).Rank;
+        var second = (int)PositionOf(b).Rank;
+        return RequireCombatant(a).Side == RequireCombatant(b).Side
+            ? Math.Abs(first - second)
+            : first + second + 1;
+    }
 
     public void CompleteIfAllEnemiesDefeated()
     {
@@ -856,20 +765,19 @@ public sealed class TacticalCombat : ICombatContext
 
     public void FailIfAllAlliesDefeated()
     {
-        if (Status == CombatStatus.Active && !HasLivingAllies)
+        if (Status == CombatStatus.Active && !HasLivingAllies && !_enemies.Any(IsHallHimlit))
             Status = CombatStatus.Failed;
     }
 
     //  ICombatContext 
 
     /// <summary>
-    /// Temps courant, en ticks. Le tactique partage l'unité de l'ATB pour que les durées de
-    /// statut et de DoT soient authorisées une seule fois : un round avance d'un tour plein.
+    /// Horloge du combat, avancée à chaque activation.
     /// </summary>
     public int CurrentTick { get; private set; }
 
     /// <inheritdoc />
-    /// <remarks>Le round tient lieu de tour : les deux systèmes comptent la même chose.</remarks>
+    /// <remarks>Le numéro du tour global est celui du round.</remarks>
     public int TurnNumber => RoundNumber;
 
     public bool LowHpDamageAmplificationEnabled { get; private init; }
@@ -952,7 +860,8 @@ public sealed class TacticalCombat : ICombatContext
             StatusClockFor(target.Id.Value),
             CombatTime.TicksPerTurn * 4,
             magnitude: 3,
-            tickInterval: CombatTime.TicksPerTurn));
+            tickInterval: CombatTime.TicksPerTurn,
+            sourceActionName: "Loi de la Troisième Tasse"));
 
         return (Math.Max(
             1,
@@ -966,9 +875,8 @@ public sealed class TacticalCombat : ICombatContext
         RunId runId,
         RoomId roomId,
         NodeId nodeId,
-        TacticalBattlefield battlefield,
-        IReadOnlyCollection<(Combatant Combatant, GridPosition Position)> allies,
-        IReadOnlyCollection<(Combatant Combatant, GridPosition Position)> enemies,
+        IReadOnlyCollection<(Combatant Combatant, SideBattlePosition Position)> allies,
+        IReadOnlyCollection<(Combatant Combatant, SideBattlePosition Position)> enemies,
         DateTime createdAtUtc,
         bool hitCounterDoubleDamageEnabled = false,
         bool firstHitCriticalEnabled = false,
@@ -980,17 +888,21 @@ public sealed class TacticalCombat : ICombatContext
         bool postDeathBasicAttackOnlyEnabled = false,
         bool tapisPropreEnabled = false,
         bool thirdCupHealCorruptionEnabled = false,
-        GridPosition? escapePosition = null,
+        bool canFlee = false,
         RiskTier riskTier = RiskTier.Calme,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null,
         bool falaiseWindEnabled = false,
         bool presentationsEnabled = false,
         bool miroirEnabled = false,
         string? forgottenSkillKey = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool allySupportGranted = false,
+        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
+        IReadOnlyDictionary<Guid, (IReadOnlyCollection<CombatantSkill> Skills, int Points)>? heroKits = null,
+        bool talentTechniquesOnly = false,
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
-        ArgumentNullException.ThrowIfNull(battlefield);
-
         if (allies.Count == 0)
             throw new DomainException("A tactical combat requires at least one ally.");
         if (enemies.Count == 0)
@@ -999,31 +911,32 @@ public sealed class TacticalCombat : ICombatContext
             throw new DomainException(
                 $"A tactical combat fields at most {Run.MaxPartySize} allies (got {allies.Count}).");
 
-        var positions = new Dictionary<Guid, GridPosition>();
+        var positions = new Dictionary<Guid, SideBattlePosition>();
 
-        foreach (var (combatant, position) in allies.Concat(enemies))
+        foreach (var formation in new[] { allies, enemies })
         {
-            if (!battlefield.IsWalkable(position))
-                throw new DomainException(
-                    $"{combatant.DisplayName} cannot deploy on {position}: the cell is not walkable.");
+            var slots = new HashSet<int>();
+            foreach (var (combatant, position) in formation)
+            {
+                if (!Enum.IsDefined(position.Rank) || position.Slot < 0 || !slots.Add(position.Slot))
+                    throw new DomainException($"Invalid battle slot for {combatant.DisplayName}.");
 
-            if (positions.ContainsValue(position))
-                throw new DomainException(
-                    $"{combatant.DisplayName} cannot deploy on {position}: the cell is already taken.");
-
-            positions[combatant.Id.Value] = position;
+                positions.Add(combatant.Id.Value, position);
+            }
         }
 
         var combat = new TacticalCombat(
-            id, runId, roomId, nodeId, battlefield,
+            id, runId, roomId, nodeId,
             [.. allies.Select(a => a.Combatant)],
             [.. enemies.Select(e => e.Combatant)],
             positions,
             createdAtUtc,
-            escapePosition: escapePosition,
+            canFlee: canFlee,
             riskTier: riskTier,
             equippedItemKeys: equippedItemKeys,
-            emotionalAffinityMatrix: emotionalAffinityMatrix)
+            emotionalAffinityMatrix: emotionalAffinityMatrix,
+            turnOrderReversed: turnOrderReversed,
+            turnOrderLocked: turnOrderLocked)
         {
             HitCounterDoubleDamageEnabled = hitCounterDoubleDamageEnabled,
             FirstHitCriticalEnabled = firstHitCriticalEnabled,
@@ -1039,8 +952,35 @@ public sealed class TacticalCombat : ICombatContext
             PresentationsEnabled = presentationsEnabled,
             MiroirEnabled = miroirEnabled,
             ForgottenSkillKey = forgottenSkillKey,
+            AllySupportGranted = allySupportGranted,
+            CounterGuardUpgrades = counterGuardTalents,
         };
-        combat.OrientInitialFormations();
+        if (talentTechniquesOnly)
+        {
+            foreach (var ally in combat._allies)
+                ally.KeepOnlyBasicTacticalActions();
+        }
+
+        combat.GrantPorteurCombatTalentSkills();
+        if (combat.PorteurTalentProgression.StatBonusPercent > 0
+            && combat.CounterGuardPorteur is { } porteur)
+        {
+            porteur.ApplyStartingStatBonus(combat.PorteurTalentProgression.StatBonusPercent);
+        }
+
+        if (heroKits is not null)
+        {
+            foreach (var ally in combat._allies)
+            {
+                if (!heroKits.TryGetValue(ally.Id.Value, out var kit))
+                    continue;
+                ally.InstallHeroKit(kit.Skills);
+                ally.ApplyStartingStatBonus(kit.Points * CombatTalentProgression.StatPercentPerPoint);
+                MinaCombatKit.ApplyPassives(combat, ally);
+            }
+        }
+        if (combat.PorteurTalentProgression.Points > 0 || heroKits?.Count > 0)
+            combat.RebuildInitiativeOrder();
         combat.BeginActiveActivation();
         return combat;
     }
@@ -1059,10 +999,9 @@ public sealed class TacticalCombat : ICombatContext
         RunId runId,
         RoomId roomId,
         NodeId nodeId,
-        TacticalBattlefield battlefield,
         IReadOnlyCollection<Combatant> allies,
         IReadOnlyCollection<Combatant> enemies,
-        IReadOnlyDictionary<Guid, GridPosition> positions,
+        IReadOnlyDictionary<Guid, SideBattlePosition> positions,
         IReadOnlyDictionary<Guid, TacticalTurnState> turnStates,
         IReadOnlyList<Guid> initiativeOrder,
         int activeIndex,
@@ -1084,9 +1023,8 @@ public sealed class TacticalCombat : ICombatContext
         bool hasFirstHitLanded = false,
         int currentTick = 0,
         IEnumerable<string>? usedOnceSkillKeys = null,
-        IReadOnlyDictionary<Guid, TacticalFacing>? facings = null,
         IReadOnlyDictionary<(Guid CombatantId, string SkillKey), int>? skillCooldowns = null,
-        GridPosition? escapePosition = null,
+        bool canFlee = false,
         RiskTier riskTier = RiskTier.Calme,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null,
         IReadOnlyDictionary<Guid, int>? activationCounts = null,
@@ -1097,23 +1035,32 @@ public sealed class TacticalCombat : ICombatContext
         bool miroirEnabled = false,
         bool hasMirrorTriggered = false,
         string? forgottenSkillKey = null,
-        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null)
+        EmotionalAffinityMatrixSnapshot? emotionalAffinityMatrix = null,
+        bool allySupportGranted = false,
+        bool allySupportUsed = false,
+        Interception? activeInterception = null,
+        Guid? counterGuardProtectorId = null,
+        Guid? counterGuardProtectedId = null,
+        CounterGuardTalents counterGuardTalents = CounterGuardTalents.None,
+        IReadOnlyCollection<CounterGuardDelayedWindow>? counterGuardDelayedWindows = null,
+        bool turnOrderReversed = false,
+        bool turnOrderLocked = false)
     {
-        ArgumentNullException.ThrowIfNull(battlefield);
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(turnStates);
         ArgumentNullException.ThrowIfNull(initiativeOrder);
 
         var combat = new TacticalCombat(
-            id, runId, roomId, nodeId, battlefield,
+            id, runId, roomId, nodeId,
             [.. allies], [.. enemies],
             positions.ToDictionary(p => p.Key, p => p.Value),
             createdAtUtc,
-            facings?.ToDictionary(pair => pair.Key, pair => pair.Value),
-            escapePosition,
+            canFlee,
             riskTier,
             equippedItemKeys,
-            emotionalAffinityMatrix)
+            emotionalAffinityMatrix,
+            turnOrderReversed,
+            turnOrderLocked)
         {
             Status = status,
             RoundNumber = roundNumber,
@@ -1133,11 +1080,23 @@ public sealed class TacticalCombat : ICombatContext
             MiroirEnabled = miroirEnabled,
             HasMirrorTriggered = hasMirrorTriggered,
             ForgottenSkillKey = forgottenSkillKey,
+            AllySupportGranted = allySupportGranted,
+            CounterGuardUpgrades = counterGuardTalents,
+            AllySupportUsed = allySupportUsed,
+            ActiveInterception = activeInterception,
+            CounterGuardProtectorId = counterGuardProtectorId,
             HitCounter = hitCounter,
             HasFirstHitLanded = hasFirstHitLanded,
             CurrentTick = currentTick,
         };
 
+        combat.GrantPorteurCombatTalentSkills();
+
+        if (counterGuardTalents.HasFlag(CounterGuardTalents.DelayedRiposte)
+            && combat.CounterGuardPorteur is { IsDefeated: false } porteur
+            && (counterGuardDelayedWindows ?? []).FirstOrDefault(window => window.ProtectedId == porteur.Id.Value
+                && window.TriggerRound >= roundNumber && window.FirstEligibleTick <= currentTick + 1) is { } pendingWindow)
+            combat._counterGuardDelayedWindows.Add(pendingWindow);
         combat._initiativeOrder = [.. initiativeOrder];
         combat._activeIndex = activeIndex;
 
@@ -1188,7 +1147,7 @@ public sealed class TacticalCombat : ICombatContext
         AllCombatants.FirstOrDefault(c => c.Id.Value == combatantId)
         ?? throw new DomainException($"Combatant '{combatantId}' is not part of this combat.");
 
-    public GridPosition PositionOf(Guid combatantId) =>
+    public SideBattlePosition PositionOf(Guid combatantId) =>
         _positions.TryGetValue(combatantId, out var position)
             ? position
             : throw new DomainException($"Combatant '{combatantId}' is not on the battlefield.");

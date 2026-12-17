@@ -14,28 +14,17 @@ const mocks = vi.hoisted(() => ({
     grantPermanentItem: vi.fn(),
     syncPartyStats: vi.fn(),
   },
-  playerStore: {
-    permanentItems: [] as any[],
-    profile: null as any,
-    isLoading: false,
-    loadProfile: vi.fn(),
-    equipItem: vi.fn(),
-    unequipItem: vi.fn(),
-  },
+
 }));
 
 vi.mock('../../features/runs/stores/runStore', () => ({
   useRunStore: () => mocks.runStore,
 }));
 
-vi.mock('../../features/party/stores/playerStore', () => ({
-  usePlayerStore: () => mocks.playerStore,
-}));
-
 vi.mock('../../features/inventory/api/inventoryApi', () => ({
   inventoryApi: {
     useItem: vi.fn(),
-    readGrimoire: vi.fn(),
+    changeRunEquipment: vi.fn(),
   },
 }));
 
@@ -45,7 +34,7 @@ vi.mock('../../features/party/api/itemsApi', () => ({
 
 vi.mock('../theme/typeColors', () => ({
   itemTypeMeta: (type?: string | null) => ({ label: type ?? 'Objet', glyph: '*', color: 'type-color' }),
-  itemRarityMeta: (rarity?: string | null) => ({ label: rarity ?? 'Common', glyph: '·', color: 'rarity-color' }),
+  itemRarityMeta: (rarity?: string | null) => ({ code: rarity?.toLowerCase(), label: rarity ?? 'Common', glyph: '·', color: '#78b7ff' }),
   itemEffectTypeMeta: (effect?: string | null) => ({ label: effect ?? 'Effet', glyph: '+', color: 'effect-color' }),
 }));
 
@@ -61,7 +50,6 @@ function item(overrides: Record<string, unknown> = {}) {
     isUsable: false,
     effectType: 'None',
     effectAmount: 0,
-    tacticalRange: undefined,
     tacticalAreaShape: undefined,
     requiresLineOfSight: false,
     equipSlot: undefined,
@@ -99,35 +87,43 @@ describe('BesacePanel coverage margin', () => {
           {
             id: 'char-1',
             displayName: 'Thomas',
-            skills: [{ displayName: 'Ancien grimoire', temporarySlot: 'Grimoire' }],
+            skills: [],
           },
         ],
       },
     };
     mocks.runStore.shouldShowCombatScene = false;
-    mocks.playerStore.permanentItems = [];
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [] }],
-    };
-    mocks.playerStore.isLoading = false;
     vi.mocked(itemsApi.listActive).mockResolvedValue({ items: [] } as any);
     vi.mocked(inventoryApi.useItem).mockResolvedValue({} as any);
-    vi.mocked(inventoryApi.readGrimoire).mockResolvedValue({} as any);
   });
 
-  it('groups every category and covers effect, tactical, value and readable fallbacks', async () => {
+  it('uses Catalog rarity separately from the checked selection and the item category', async () => {
+    const wrapper = mountPanel([item({ id: 'armor', type: 'Equipment', displayName: 'Cape', rarity: 'Rare' })]);
+    const cell = findCell(wrapper, 'Cape');
+    expect(cell.attributes('data-item-rarity')).toBe('rare');
+    expect(cell.attributes('style')).toContain('--item-rarity-color: #78b7ff');
+    expect(cell.get('.nocturne-rarity-label__diamond').attributes('aria-hidden')).toBe('true');
+    expect(cell.get('.bp-cell__rarity').text()).toBe('Rare');
+    expect(cell.attributes('aria-pressed')).toBe('false');
+    await cell.trigger('click');
+    expect(cell.attributes('aria-pressed')).toBe('true');
+    expect(cell.get('.nocturne-rarity-check').attributes('aria-hidden')).toBe('true');
+    expect(wrapper.get('.bp-sheet').attributes('data-item-rarity')).toBe('rare');
+  });
+
+  it('groups every category and covers effect, rank area, value and readable fallbacks', async () => {
     vi.mocked(itemsApi.listActive).mockResolvedValue({
       items: [
         { key: 'weapon', readablePages: [], palaceShardCost: 4, himLitShardCost: 2 },
-        { key: 'book', readablePages: ['p1', 'p2'], palaceShardCost: null, himLitShardCost: null },
-        { key: 'free', readablePages: null, palaceShardCost: 0, himLitShardCost: 0 },
+        { key: 'book', readablePages: ['p1', 'p2'], palaceShardCost: null },
+        { key: 'free', readablePages: null, palaceShardCost: 0 },
       ],
     } as any);
     const items = [
-      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalRange: 3, tacticalAreaShape: 'Cross', requiresLineOfSight: true }),
-      item({ id: 'a', definitionKey: 'accessory', displayName: 'Accessoire', equipSlot: 'Accessory', type: 'Equipment', effectType: 'NarrativeFragment', effectAmount: 0, tacticalRange: 2, tacticalAreaShape: 'Diamond', requiresLineOfSight: false }),
-      item({ id: 'r', definitionKey: 'relic', displayName: 'Relique', equipSlot: 'Relic', type: 'Relic', tacticalRange: 9, tacticalAreaShape: 'Map' }),
-      item({ id: 'c', definitionKey: 'consumable', displayName: 'Soin', type: 'Consumable', isUsable: true, effectType: 'Heal', effectAmount: 10, tacticalRange: 1 }),
+      item({ id: 'w', definitionKey: 'weapon', displayName: 'Arme', equipSlot: 'Weapon', type: 'Weapon', quantity: 2, effectType: 'HealthPercent', effectAmount: 25, tacticalAreaShape: 'Cross', origin: { kind: 'Combat', roomName: 'Hall du Palais', actorName: 'Sentinelle du seuil' } }),
+      item({ id: 'a', definitionKey: 'accessory', displayName: 'Accessoire', equipSlot: 'Accessory', type: 'Equipment', effectType: 'NarrativeFragment', effectAmount: 0, tacticalAreaShape: 'Diamond' }),
+      item({ id: 'r', definitionKey: 'relic', displayName: 'Relique', equipSlot: 'Relic', type: 'Relic', tacticalAreaShape: 'Map' }),
+      item({ id: 'c', definitionKey: 'consumable', displayName: 'Soin', type: 'Consumable', isUsable: true, effectType: 'Heal', effectAmount: 10, tacticalAreaShape: 'Single' }),
       item({ id: 'o', definitionKey: 'free', displayName: 'Autre', type: 'Misc', effectType: 'Heal', effectAmount: 0 }),
       item({ id: 'b', definitionKey: 'book', displayName: 'Livre', type: 'Book' }),
     ];
@@ -142,26 +138,29 @@ describe('BesacePanel coverage margin', () => {
 
     await findCell(wrapper, 'Arme').trigger('click');
     expect(wrapper.text()).toContain('+25% HealthPercent');
-    expect(wrapper.text()).toContain('croix (rayon 1)');
-    expect(wrapper.text()).toContain('ligne de vue requise');
-    expect(wrapper.text()).toContain("4 éclats · 2 éclats de Him'Lit");
+    expect(wrapper.text()).toContain('Zone : Même rang');
+    expect(wrapper.find('.bp-sheet__origin').text()).toBe('Provenance : Hall du Palais · Sentinelle du seuil');
+    expect(wrapper.text()).not.toContain('ligne de vue');
+    expect(wrapper.find('.bp-sheet__value').text()).toContain('4 éclats du Palais');
+    expect(wrapper.find('.bp-sheet__value').text()).not.toContain("Him'Lit");
 
     await findCell(wrapper, 'Accessoire').trigger('click');
     expect(wrapper.text()).toContain('NarrativeFragment');
-    expect(wrapper.text()).toContain('losange (rayon 2)');
-    expect(wrapper.text()).toContain('ignore la ligne de vue');
+    expect(wrapper.text()).toContain('Zone : Rang visé et rangs voisins');
+    expect(wrapper.text()).not.toContain('ligne de vue');
 
     await findCell(wrapper, 'Relique').trigger('click');
-    expect(wrapper.text()).toContain('carte entière');
+    expect(wrapper.text()).toContain('Zone : Toute l’arène');
     expect(wrapper.find('.bp-sheet__effect').exists()).toBe(false);
 
     await findCell(wrapper, 'Soin').trigger('click');
     expect(wrapper.text()).toContain('+10 Heal');
-    expect(wrapper.text()).toContain('cible unique');
+    expect(wrapper.text()).toContain('Zone : Cible unique');
 
     await findCell(wrapper, 'Autre').trigger('click');
     expect(wrapper.find('.bp-sheet__effect').exists()).toBe(false);
     expect(wrapper.find('.bp-sheet__contract').exists()).toBe(false);
+    expect(wrapper.find('.bp-sheet__origin').text()).toBe('Provenance : Non renseignée');
     expect(wrapper.find('.bp-sheet__value').exists()).toBe(false);
 
     await findCell(wrapper, 'Livre').trigger('click');
@@ -186,7 +185,7 @@ describe('BesacePanel coverage margin', () => {
     await findCell(wrapper, 'Potion').trigger('click');
     await wrapper.find('.bp-btn').trigger('click');
     await flushPromises();
-    expect(inventoryApi.useItem).toHaveBeenCalledWith('run-1', 'use');
+    expect(inventoryApi.useItem).toHaveBeenCalledWith('run-1', 'use', 'char-1');
     expect(mocks.runStore.loadRun).toHaveBeenCalledWith('run-1');
     expect(wrapper.find('.bp-sheet').exists()).toBe(false);
 
@@ -202,68 +201,95 @@ describe('BesacePanel coverage margin', () => {
     expect(wrapper.text()).toContain("L'utilisation a échoué.");
   });
 
-  it('reads a grimoire, shows replacement warning, and handles read errors', async () => {
-    const grimoire = item({ id: 'grim', definitionKey: 'grim', displayName: 'Grimoire', type: 'Grimoire' });
-    const wrapper = mountPanel([grimoire]);
+  it('targets the selected living companion with a supported potion, never the default character', async () => {
+    mocks.runStore.currentRun.party.members.push(
+      { id: 'ally', displayName: 'Mané', skills: [] },
+      { id: 'ko', displayName: 'Élise', skills: [], isDefeated: true },
+    );
+    const wrapper = mountPanel([item({
+      id: 'potion', displayName: 'Baume', type: 'Consumable', effectType: 'Heal',
+      isUsable: true, canTargetCompanionOutsideCombat: true,
+    })]);
+    await findCell(wrapper, 'Baume').trigger('click');
+
+    const targetSelect = wrapper.get('select');
+    expect(wrapper.text()).toContain('Utiliser sur');
+    expect(targetSelect.get('option[value="ko"]').attributes('disabled')).toBeDefined();
+    await targetSelect.setValue('ally');
+    await wrapper.get('.bp-btn').trigger('click');
     await flushPromises();
 
-    await findCell(wrapper, 'Grimoire').trigger('click');
-    expect(wrapper.text()).toContain('Remplace Ancien grimoire');
-    expect(wrapper.find('select').element.value).toBe('char-1');
-
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(inventoryApi.readGrimoire).toHaveBeenCalledWith('run-1', 'grim', 'char-1');
-    expect(mocks.runStore.loadRun).toHaveBeenCalled();
-
-    vi.mocked(inventoryApi.readGrimoire).mockRejectedValueOnce(new Error('Lecture interdite'));
-    await findCell(wrapper, 'Grimoire').trigger('click');
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Lecture interdite');
-
-    vi.mocked(inventoryApi.readGrimoire).mockRejectedValueOnce('bad');
-    await wrapper.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(wrapper.text()).toContain('La lecture a échoué.');
+    expect(inventoryApi.useItem).toHaveBeenCalledExactlyOnceWith('run-1', 'potion', 'ally');
   });
 
-  it('grants and equips a run-found item, synchronizes stats, then covers unequip and full-slot states', async () => {
-    const weapon = item({ id: 'weapon', definitionKey: 'weapon', displayName: 'Lame', equipSlot: 'Weapon', type: 'Weapon' });
-    const wrapper = mountPanel([weapon]);
+  it('does not present a resurrection item as usable outside combat', async () => {
+    const wrapper = mountPanel([item({
+      id: 'revive', displayName: 'Baume de dernier recours', type: 'Consumable',
+      effectType: 'RevivePercent', isUsable: true,
+    })]);
+    await findCell(wrapper, 'Baume de dernier recours').trigger('click');
+
+    expect(wrapper.text()).toContain('En combat uniquement, sur un allié K.O.');
+    expect(wrapper.find('.bp-btn').exists()).toBe(false);
+  });
+
+  it('equips the Gantelet de trempe on a run-only ally from Besace without creating a permanent item', async () => {
+    mocks.runStore.currentRun.party.members.push({ id: 'test', displayName: 'Mina', skills: [] });
+    vi.mocked(itemsApi.listActive).mockResolvedValue({
+      items: [{ key: 'item.gantelet-trempe', allowedSlots: ['Hand'] }],
+    } as any);
+    vi.mocked(inventoryApi.changeRunEquipment).mockResolvedValue({
+      run: { ...mocks.runStore.currentRun, inventoryItems: [] },
+    });
+    const wrapper = mountPanel([item({
+      id: 'gantelet-123', definitionKey: 'item.gantelet-trempe', displayName: 'Gantelet de trempe',
+      type: 'Equipment', usageMode: 'Equip',
+    })]);
     await flushPromises();
 
-    await findCell(wrapper, 'Lame').trigger('click');
-    expect(wrapper.text()).toContain('sac permanent');
-    await wrapper.find('.bp-btn').trigger('click');
+    await findCell(wrapper, 'Gantelet de trempe').trigger('click');
+    await wrapper.findAll('select')[0]!.setValue('test');
+    expect(wrapper.findAll('select')[1]!.element.value).toBe('Hand');
+    expect(wrapper.get('.bp-btn').attributes('disabled')).toBeUndefined();
+    await wrapper.get('.bp-btn').trigger('click');
     await flushPromises();
-    expect(mocks.runStore.grantPermanentItem).toHaveBeenCalledWith('weapon', 'char-1');
-    expect(mocks.playerStore.loadProfile).toHaveBeenCalled();
-    expect(mocks.playerStore.equipItem).toHaveBeenCalledWith('char-1', 'weapon');
-    expect(mocks.runStore.syncPartyStats).toHaveBeenCalled();
 
-    wrapper.unmount();
-    mocks.playerStore.permanentItems = [{ itemDefinitionKey: 'weapon' }];
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [{ itemKey: 'weapon', isEquipped: true, slot: 'Weapon' }] }],
-    };
-    const equipped = mountPanel([weapon]);
-    await flushPromises();
-    await findCell(equipped, 'Lame').trigger('click');
-    expect(equipped.find('.bp-btn').text()).toBe('Déséquiper');
-    await equipped.find('.bp-btn').trigger('click');
-    await flushPromises();
-    expect(mocks.playerStore.unequipItem).toHaveBeenCalledWith('char-1', 'weapon');
+    expect(inventoryApi.changeRunEquipment).toHaveBeenCalledExactlyOnceWith('run-1', 'test', 'Hand', 'gantelet-123');
+    expect(mocks.runStore.grantPermanentItem).not.toHaveBeenCalled();
+    expect(mocks.runStore.syncPartyStats).not.toHaveBeenCalled();
+    expect(wrapper.find('.bp-sheet').exists()).toBe(false);
+  });
 
-    equipped.unmount();
-    mocks.playerStore.profile = {
-      characters: [{ id: 'char-1', items: [{ itemKey: 'other', isEquipped: true, slot: 'Weapon' }] }],
-    };
-    const full = mountPanel([weapon]);
+  it('shows a historical grimoire without offering to learn or use it', async () => {
+    const itemInSave = item({ id: 'legacy', definitionKey: 'legacy', displayName: 'Ancien ouvrage', type: 'Grimoire', isUsable: true });
+    const wrapper = mountPanel([itemInSave]);
     await flushPromises();
-    await findCell(full, 'Lame').trigger('click');
-    expect(full.text()).toContain('déjà occupé');
-    expect(full.find('.bp-btn').attributes('disabled')).toBeDefined();
+
+    await findCell(wrapper, 'Ancien ouvrage').trigger('click');
+    expect(wrapper.text()).toContain('Cet ancien objet ne permet plus d’apprendre de sort.');
+    expect(wrapper.find('.bp-sheet__actions button').exists()).toBe(false);
+  });
+
+  it('warns before replacing the selected ring and shows authoritative rejection', async () => {
+    mocks.runStore.currentRun.party.members[0].equipmentLoadout = [{ position: 'Ring2', definitionKey: 'old-ring' }];
+    vi.mocked(itemsApi.listActive).mockResolvedValue({
+      items: [{ key: 'ring', allowedSlots: ['Ring'] }, { key: 'old-ring', displayName: 'Bague portée', rarity: 'Rare' }],
+    } as any);
+    vi.mocked(inventoryApi.changeRunEquipment).mockRejectedValueOnce(new Error('Seconde bague unique interdite'));
+    const wrapper = mountPanel([item({
+      id: 'ring-instance', definitionKey: 'ring', displayName: 'Bague', type: 'Equipment', usageMode: 'Equip',
+    })]);
+    await flushPromises();
+    await findCell(wrapper, 'Bague').trigger('click');
+    await wrapper.findAll('select')[1]!.setValue('Ring2');
+    expect(wrapper.text()).toContain('Remplace l’objet porté');
+    expect(wrapper.get('.bp-sheet__previous').attributes('data-item-rarity')).toBe('rare');
+    expect(wrapper.get('.bp-sheet__previous').text()).toContain('Bague portée');
+    await wrapper.get('.bp-btn').trigger('click');
+    await flushPromises();
+
+    expect(inventoryApi.changeRunEquipment).toHaveBeenCalledExactlyOnceWith('run-1', 'char-1', 'Ring2', 'ring-instance');
+    expect(wrapper.get('[role="alert"]').text()).toBe('Seconde bague unique interdite');
   });
 
   it('handles empty bags and catalog failures without surfacing an error', async () => {

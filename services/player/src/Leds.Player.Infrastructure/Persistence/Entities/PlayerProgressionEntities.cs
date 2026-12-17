@@ -66,6 +66,9 @@ public sealed class PlayerPermanentItemEntity
     public Guid? SourceRunId { get; set; }
     public DateTimeOffset AcquiredAtUtc { get; set; }
     public string? ContainedLiquidDefinitionKey { get; set; }
+    public string? OriginKind { get; set; }
+    public string? OriginRoomName { get; set; }
+    public string? OriginActorName { get; set; }
 
     public PlayerProfileEntity PlayerProfile { get; set; } = null!;
 }
@@ -89,19 +92,6 @@ public sealed class PlayerRunStatisticEntity
     public int CombatsLost { get; set; }
     public int RewardsSelected { get; set; }
     public int TotalItemsUsed { get; set; }
-
-    public PlayerProfileEntity PlayerProfile { get; set; } = null!;
-}
-
-public sealed class PlayerNpcReputationScoreEntity
-{
-    public Guid Id { get; set; }
-    public Guid PlayerProfileId { get; set; }
-    public string NpcKey { get; set; } = string.Empty;
-    public int Score { get; set; }
-    public int TimesMet { get; set; }
-    public string? CurrentDialogueNodeKey { get; set; }
-    public DateTimeOffset UpdatedAtUtc { get; set; }
 
     public PlayerProfileEntity PlayerProfile { get; set; } = null!;
 }

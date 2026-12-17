@@ -1,0 +1,38 @@
+import { BackSide, BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
+import { expect, it, vi } from 'vitest';
+import { createRearProtectionOutline } from './rearProtectionOutline';
+
+it('attaches one shared green back-face outline per pose mesh only when protection starts', () => {
+  const root = new Group();
+  const joint = new Group();
+  root.add(joint);
+  const geometry = new BoxGeometry();
+  const paint = new MeshBasicMaterial({ color: '#ab6648' });
+  const arm = new Mesh(geometry, paint);
+  const body = new Mesh(geometry, paint);
+  joint.add(arm);
+  root.add(body);
+  const outline = createRearProtectionOutline();
+  const update = outline.register(root);
+  update(false);
+  expect(arm.children).toHaveLength(0);
+  update(true);
+  const armHull = arm.children[0] as Mesh<BoxGeometry, MeshBasicMaterial>;
+  const bodyHull = body.children[0] as Mesh;
+  expect(armHull.name).toBe('rear-protection-outline');
+  expect(armHull.geometry).toBe(geometry);
+  expect(armHull.material).toBe(bodyHull.material);
+  expect(armHull.material.side).toBe(BackSide);
+  expect(armHull.material.color.getHexString()).toBe('80f5ac');
+  expect(armHull.visible).toBe(true);
+  update(false);
+  expect(armHull.visible).toBe(false);
+  update(true);
+  expect(arm.children).toEqual([armHull]);
+  expect(armHull.visible).toBe(true);
+  const dispose = vi.spyOn(armHull.material, 'dispose');
+  outline.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+  paint.dispose();
+  geometry.dispose();
+});

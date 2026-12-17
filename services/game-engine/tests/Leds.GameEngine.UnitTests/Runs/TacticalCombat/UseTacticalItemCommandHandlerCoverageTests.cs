@@ -4,7 +4,10 @@ using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.Typing;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.UnitTests.Common;
+using Leds.GameEngine.UnitTests.Common.Factories;
 
 namespace Leds.GameEngine.UnitTests.Runs.TacticalItems;
 
@@ -128,6 +131,27 @@ public sealed class UseTacticalItemCommandHandlerCoverageTests
     }
 
     [Fact]
+    public void ThirdCupHalvesTheHealthPortionOfAnItemAndPoisonsWithoutReducingMana()
+    {
+        var actor = CreateAlly(speed: 100);
+        var target = CreateAlly(mana: 10, maxMana: 100);
+        target.ApplyVitalityDamage(60);
+        var item = CreateItem(RunItemEffectType.HealAndManaRestorePercent, 24);
+        var run = TestGameEngineFactory.CreateRun();
+        var enemy = Combatant.CreateEnemy("enemy.guard", "Gardien", "guard", 100, speed: 5);
+        var combat = Enumerable.Range(1, 200)
+            .Select(i => CreateBattle(actor, [target], run, enemy, new CombatId(new Guid(i, 0, 0, new byte[8])), true))
+            .First(candidate => DeterministicCombatRoll.UnitInterval(
+                $"troisieme-tasse|{candidate.Id.Value:N}|{target.Id.Value:N}|{candidate.CurrentTick}") < .10);
+
+        InvokeApplyEffect(actor, item, [target], combat);
+
+        target.CurrentVitality.Should().Be(52);
+        target.Mana.Should().Be(34);
+        target.StatusEffects.Should().ContainSingle(effect => effect.Key == "troisieme-tasse-poison");
+    }
+
+    [Fact]
     public void ApplyEffect_ShouldIgnoreDefeatedTargets()
     {
         var actor = CreateAlly();
@@ -160,11 +184,13 @@ public sealed class UseTacticalItemCommandHandlerCoverageTests
     private static void InvokeApplyEffect(
         Combatant actor,
         RunItem item,
-        IReadOnlyCollection<Combatant> targets)
+        IReadOnlyCollection<Combatant> targets, TacticalCombat? combat = null)
     {
+        combat ??= CreateBattle(actor, targets, TestGameEngineFactory.CreateRun(),
+            Combatant.CreateEnemy("enemy.guard", "Gardien", "guard", 100), CombatId.New(), false);
         try
         {
-            ApplyEffectMethod.Invoke(null, [null, actor, item, targets]);
+            ApplyEffectMethod.Invoke(null, [combat, actor, item, targets]);
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
@@ -172,7 +198,16 @@ public sealed class UseTacticalItemCommandHandlerCoverageTests
         }
     }
 
-    private static Combatant CreateAlly(int mana = 0, int? maxMana = null) =>
+    private static TacticalCombat CreateBattle(
+        Combatant actor, IReadOnlyCollection<Combatant> targets, Run run, Combatant enemy,
+        CombatId combatId, bool thirdCup) =>
+        TacticalCombat.Create(combatId, run.Id, run.CurrentRoom.Id, run.CurrentRoom.Nodes.First().Id,
+            new[] { actor }.Concat(targets).DistinctBy(unit => unit.Id)
+                .Select((unit, index) => (unit, new SideBattlePosition(SideBattleRank.Front, index))).ToArray(),
+            [(enemy, new SideBattlePosition(SideBattleRank.Front, 0))], DateTime.UtcNow,
+            thirdCupHealCorruptionEnabled: thirdCup, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+
+    private static Combatant CreateAlly(int mana = 0, int? maxMana = null, int speed = 10) =>
         Combatant.Create(
             CombatantId.New(),
             "player.self",
@@ -185,6 +220,7 @@ public sealed class UseTacticalItemCommandHandlerCoverageTests
             baseGuard: 0,
             mana: mana,
             charge: 0,
+            speed: speed,
             maxMana: maxMana);
 
     private static RunItem CreateItem(RunItemEffectType effectType, int amount) =>

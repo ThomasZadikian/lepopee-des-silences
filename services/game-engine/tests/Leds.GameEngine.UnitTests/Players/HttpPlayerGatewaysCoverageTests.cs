@@ -77,8 +77,7 @@ public sealed class HttpPlayerGatewaysCoverageTests
     }
 
     [Theory]
-    [InlineData("null")]
-    [InlineData("[]")]
+    [InlineData("[null]")]
     [InlineData("[\"\"]")]
     public async Task RunSnapshotGateway_ShouldRejectInvalidSkillKeys(string skillKeysJson)
     {
@@ -92,6 +91,33 @@ public sealed class HttpPlayerGatewaysCoverageTests
         var gateway = new HttpPlayerRunSnapshotGateway(Client(_ => Json(HttpStatusCode.OK, json)));
         var act = () => gateway.GetRunSnapshotAsync(Guid.NewGuid(), CancellationToken.None);
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*no valid equipped skill keys*");
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public async Task RunSnapshotGateway_AllowsAnEmptySpellLoadoutForBothModes(string skillKeysJson)
+    {
+        var playerId = Guid.NewGuid();
+        var characterId = Guid.NewGuid();
+        var json = $$"""
+        {"PlayerId":"{{playerId}}","DisplayName":"P","Characters":[{
+          "CharacterId":"{{characterId}}","DefinitionKey":"character.player.self","DisplayName":"Porteur",
+          "MaxVitality":1,"BaseMana":0,"BaseCharge":0,"SkillKeys":{{skillKeysJson}},"EquippedItemKeys":[],
+          "Stats":{"MaxVitality":1,"AttackPower":0,"Defense":0,"StartingGuard":0,"Speed":0,"Initiative":0,"Focus":0,"Mana":0,"Charge":0}
+        }]}
+        """;
+        var gateway = new HttpPlayerRunSnapshotGateway(Client(_ => Json(HttpStatusCode.OK, json)));
+
+        var result = await gateway.GetTrainingRunSnapshotAsync(playerId, CancellationToken.None);
+        result.PlayerId.Should().Be(playerId);
+        result.Characters.Single().CharacterId.Should().Be(characterId);
+        result.Characters.Single().Skills.Should().BeEmpty();
+
+        var standard = await gateway.GetRunSnapshotAsync(playerId, CancellationToken.None);
+        standard.PlayerId.Should().Be(playerId);
+        standard.Characters.Single().CharacterId.Should().Be(characterId);
+        standard.Characters.Single().Skills.Should().BeEmpty();
     }
 
     [Fact]
@@ -173,7 +199,6 @@ public sealed class HttpPlayerGatewaysCoverageTests
         [
             Json(HttpStatusCode.OK, "{\"Succeeded\":true}"),
             Json(HttpStatusCode.OK, "null"),
-            Json(HttpStatusCode.OK, "{\"Succeeded\":false}"),
             Json(HttpStatusCode.OK, "{\"Claimed\":true}"),
             Json(HttpStatusCode.OK, "null")
         ]);
@@ -181,7 +206,6 @@ public sealed class HttpPlayerGatewaysCoverageTests
 
         (await gateway.TrySpendCurrencyAsync(playerId, 1, CancellationToken.None)).Should().BeTrue();
         (await gateway.TrySpendCurrencyAsync(playerId, 1, CancellationToken.None)).Should().BeFalse();
-        (await gateway.TrySpendHimLitCurrencyAsync(playerId, 1, CancellationToken.None)).Should().BeFalse();
         (await gateway.HasClaimedNpcOfferingAsync(playerId, "npc", "offer", CancellationToken.None)).Should().BeTrue();
         (await gateway.HasClaimedNpcOfferingAsync(playerId, "npc", "offer", CancellationToken.None)).Should().BeFalse();
     }
@@ -194,38 +218,14 @@ public sealed class HttpPlayerGatewaysCoverageTests
         foreach (Func<HttpPlayerProfileGateway, Task> call in new Func<HttpPlayerProfileGateway, Task>[]
                  {
                      g => g.TrySpendCurrencyAsync(playerId, 1, CancellationToken.None),
-                     g => g.TrySpendHimLitCurrencyAsync(playerId, 1, CancellationToken.None),
                      g => g.HasClaimedNpcOfferingAsync(playerId, "npc", "offer", CancellationToken.None),
                      g => g.ClaimNpcOfferingAsync(playerId, "npc", "offer", null, CancellationToken.None),
-                     g => g.GrantReputationMilestoneAsync(playerId, "npc", "milestone", null, CancellationToken.None),
-                     g => g.GetNpcReputationScoresAsync(playerId, CancellationToken.None),
-                     g => g.UpsertNpcReputationScoresAsync(playerId, Guid.NewGuid(), [], CancellationToken.None)
                  })
         {
             var gateway = new HttpPlayerProfileGateway(Client(_ => Json(HttpStatusCode.NotFound, "missing")));
             var act = () => call(gateway);
             await act.Should().ThrowAsync<NotFoundException>();
         }
-    }
-
-    [Fact]
-    public async Task ProfileGateway_ShouldMapReputationAndAllowSuccessfulVoidCalls()
-    {
-        var playerId = Guid.NewGuid();
-        var responses = new Queue<HttpResponseMessage>(
-        [
-            Json(HttpStatusCode.OK, "[{\"NpcKey\":\"npc.erika\",\"Score\":4,\"TimesMet\":2,\"CurrentDialogueNodeKey\":\"node.2\"}]"),
-            Json(HttpStatusCode.OK, "{}"),
-            Json(HttpStatusCode.OK, "{}")
-        ]);
-        var gateway = new HttpPlayerProfileGateway(Client(_ => responses.Dequeue()));
-
-        var scores = await gateway.GetNpcReputationScoresAsync(playerId, CancellationToken.None);
-        scores.Should().ContainSingle();
-        scores.Single().NpcKey.Should().Be("npc.erika");
-
-        await gateway.ClaimNpcOfferingAsync(playerId, "npc", "offer", null, CancellationToken.None);
-        await gateway.GrantReputationMilestoneAsync(playerId, "npc", "milestone", null, CancellationToken.None);
     }
 
     [Fact]

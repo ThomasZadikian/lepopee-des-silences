@@ -13,29 +13,9 @@ public sealed class InternalRequestContractTests
     {
         AssertRequired(new AwardCurrencyRequest(10), "amount");
         AssertRequired(new SpendCurrencyRequest(10), "amount");
-        AssertRequired(new AwardHimLitCurrencyRequest(10), "amount");
-        AssertRequired(new SpendHimLitCurrencyRequest(10), "amount");
         AssertRequired(new AddPermanentItemsRequest(Id, ["item-1"], null), "characterId");
-        AssertRequired(new UpsertNpcReputationScoresRequest(Id, []), "sourceRunId");
         AssertRequired(new RunOutcomeRequest(Id, "RunFailedIntegrationEvent", "v1",
             DateTime.UnixEpoch, "{}"), "eventId", "occurredAtUtc");
-    }
-
-    [Fact]
-    public void RecruitCompanionRequiresTheAuthoredStatsButAcceptsZeroAndOptionalMagic()
-    {
-        var written = new RecruitCompanionRequest("Compagnon", 10, 4, 0, 0, 2, 0, 0, 0, 0, ["skill.basic.guard"]);
-        AssertRequired(written, "maxVitality", "attackPower", "defense", "startingGuard", "speed",
-            "initiative", "focus", "mana", "charge");
-
-        var json = JsonSerializer.SerializeToNode(written, JsonOptions)!.AsObject();
-        json.Remove("magicAttack");
-        json.Remove("magicDefense");
-        var read = json.Deserialize<RecruitCompanionRequest>(JsonOptions);
-        Assert.Equal(0, read!.MagicAttack);
-        Assert.Equal(0, read.MagicDefense);
-        Assert.Equal(0, read.Defense);
-        Assert.Equal(0, read.Mana);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ public sealed class SmtpAccountEmailSender : IAccountEmailSender
         CancellationToken cancellationToken) =>
         SendAsync(
             recipient,
-            "Confirmez votre adresse — L'épopée des silences",
+            $"Confirmez votre adresse — {PlayerBranding.GameTitle}",
             "verify-email",
             rawToken,
             cancellationToken);
@@ -37,7 +37,7 @@ public sealed class SmtpAccountEmailSender : IAccountEmailSender
         CancellationToken cancellationToken) =>
         SendAsync(
             recipient,
-            "Réinitialisez votre mot de passe — L'épopée des silences",
+            $"Réinitialisez votre mot de passe — {PlayerBranding.GameTitle}",
             "password-reset",
             rawToken,
             cancellationToken);

@@ -63,8 +63,15 @@ public sealed class PlayerStatMerger
             RunItemCapacity: EffectiveStat("RunItemCapacity", Run.DefaultRunItemCapacity),
             // e.g. Bague de Iris: +20% of whatever Guard the protagonist would otherwise
             // start combat with (Law/climate-derived — see CombatFactory's guardBonus).
-            GuardBonusPercent: StatBonusPercent("Guard"));
+            GuardBonusPercent: StatBonusPercent("Guard"),
+            StartingGuard: Math.Max(0, EffectiveStat("StartingGuard", stats.StartingGuard)),
+            Evasion: Math.Max(0, FlatEquipmentEvasion(equipmentEffects)));
     }
+    internal static int FlatEquipmentEvasion(IReadOnlyCollection<CatalogItemEquipmentEffect> effects) =>
+        effects.Where(effect => effect.Condition is null
+                && string.Equals(effect.Kind, "StatBonus", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(effect.StatKind, "Evasion", StringComparison.OrdinalIgnoreCase))
+            .Sum(effect => effect.Amount ?? 0);
 }
 
 public sealed record EffectiveCharacterStats(
@@ -79,4 +86,6 @@ public sealed record EffectiveCharacterStats(
     int Charge,
     int Movement,
     int RunItemCapacity,
-    int GuardBonusPercent);
+    int GuardBonusPercent,
+    int StartingGuard,
+    int Evasion);

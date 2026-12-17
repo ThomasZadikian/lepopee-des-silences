@@ -4,5 +4,5 @@ public enum RunMode
 {
     Normal = 0,
     DeveloperSandbox = 1,
-    DeveloperMapPlaytest = 2
+    DeveloperCombatTraining = 2
 }

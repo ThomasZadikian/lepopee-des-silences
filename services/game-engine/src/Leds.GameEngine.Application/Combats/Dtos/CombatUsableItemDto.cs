@@ -13,6 +13,10 @@ public sealed record CombatUsableItemDto(
     int EffectAmount,
     int Quantity,
     string TargetingType,
-    int TacticalRange,
     string TacticalAreaShape,
-    bool RequiresLineOfSight);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<Guid>? LegalTargetIds = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<TacticalTargetPreviewDto>? TargetPreviews = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? UnavailableReason = null);

@@ -5,6 +5,9 @@ namespace Leds.GameEngine.Domain.Runs;
 public sealed class RunItem
 {
     public const int CanonicalConsumableStackLimit = 20;
+    public const string PalaceForgeShardKey = "item.palace-forge-shard";
+    public const int PalaceForgeShardStackLimit = 100;
+    public const string PalaceChromaticShardKey = "item.palace-chromatic-shard";
 
     private RunItem(
         RunItemId id,
@@ -34,9 +37,7 @@ public sealed class RunItem
         int tacticalRange,
         string tacticalAreaShape,
         bool requiresLineOfSight,
-        Guid? groundRoomId,
-        int? groundX,
-        int? groundY)
+        Guid? groundRoomId)
     {
         Id = id;
         DefinitionKey = definitionKey;
@@ -54,8 +55,8 @@ public sealed class RunItem
         EffectType = effectType;
         EffectAmount = effectAmount;
         EffectSummary = effectSummary;
-        IsUsableInCombat = isUsableInCombat ?? IsCombatEffect(effectType);
-        IsUsableOutsideCombat = isUsableOutsideCombat ?? true;
+        IsUsableInCombat = type != RunItemType.Grimoire && (isUsableInCombat ?? IsCombatEffect(effectType));
+        IsUsableOutsideCombat = type != RunItemType.Grimoire && (isUsableOutsideCombat ?? true);
         SourceRewardOptionId = sourceRewardOptionId;
         CreatedAtUtc = createdAtUtc;
         IsContainer = isContainer;
@@ -68,8 +69,6 @@ public sealed class RunItem
             : tacticalAreaShape.Trim();
         RequiresLineOfSight = requiresLineOfSight;
         GroundRoomId = groundRoomId;
-        GroundX = groundX;
-        GroundY = groundY;
     }
 
     public RunItemId Id { get; }
@@ -86,14 +85,31 @@ public sealed class RunItem
     public int Quantity { get; private set; }
     public int? MaxStack { get; }
     public int EffectiveMaxStack => IsStackableType(Type)
-        ? Math.Clamp(MaxStack ?? CanonicalConsumableStackLimit, 1, CanonicalConsumableStackLimit)
+        ? Math.Clamp(MaxStack ?? StackLimit, 1, StackLimit)
         : 1;
+    private int StackLimit => Type == RunItemType.Consumable && DefinitionKey == PalaceForgeShardKey
+        ? PalaceForgeShardStackLimit : CanonicalConsumableStackLimit;
     public RunItemEffectType EffectType { get; }
     public int EffectAmount { get; }
     public string? EffectSummary { get; }
     public bool IsUsableInCombat { get; }
     public bool IsUsableOutsideCombat { get; }
     public Guid? SourceRewardOptionId { get; }
+    public RunItemOrigin? Origin { get; private set; }
+
+    /// <summary>Assign once at acquisition; moving/equipping an item does not change provenance.</summary>
+    internal void RecordOrigin(RunItemOrigin origin) => Origin ??= origin;
+
+    internal void MergeStack(RunItem incoming)
+    {
+        AddQuantity(incoming.Quantity);
+        if (Origin?.Kind == RunItemOriginKind.Mixed || incoming.Origin?.Kind == RunItemOriginKind.Mixed)
+            Origin = new RunItemOrigin(RunItemOriginKind.Mixed);
+        else if (Origin is null || incoming.Origin is null)
+            Origin = null;
+        else if (Origin != incoming.Origin)
+            Origin = new RunItemOrigin(RunItemOriginKind.Mixed);
+    }
     public DateTime CreatedAtUtc { get; }
     public bool IsContainer { get; }
     public int? ContainerCapacity { get; }
@@ -103,9 +119,7 @@ public sealed class RunItem
     public string TacticalAreaShape { get; }
     public bool RequiresLineOfSight { get; }
     public Guid? GroundRoomId { get; private set; }
-    public int? GroundX { get; private set; }
-    public int? GroundY { get; private set; }
-    public bool IsOnGround => GroundRoomId.HasValue && GroundX.HasValue && GroundY.HasValue;
+    public bool IsOnGround => GroundRoomId.HasValue;
 
     public static RunItem Create(
         string definitionKey,
@@ -118,7 +132,19 @@ public sealed class RunItem
         int effectAmount,
         bool isContainer = false,
         int? containerCapacity = null,
-        bool isLiquid = false)
+        bool isLiquid = false,
+        string? definitionVersion = null,
+        string? narrativeText = null,
+        string? category = null,
+        string? usageMode = null,
+        string? lifecycle = null,
+        int? maxStack = null,
+        bool? isUsableInCombat = null,
+        bool? isUsableOutsideCombat = null,
+        Guid? sourceRewardOptionId = null,
+        int tacticalRange = 4,
+        string tacticalAreaShape = "Single",
+        bool requiresLineOfSight = false)
     {
         if (string.IsNullOrWhiteSpace(definitionKey))
             throw new DomainException("Item definition key is required.");
@@ -138,33 +164,24 @@ public sealed class RunItem
             effectType,
             effectAmount,
             DateTime.UtcNow,
-            definitionVersion: null,
-            narrativeText: null,
-            category: null,
-            usageMode: null,
-            lifecycle: null,
-            maxStack: null,
+            definitionVersion: definitionVersion,
+            narrativeText: narrativeText,
+            category: category,
+            usageMode: usageMode,
+            lifecycle: lifecycle,
+            maxStack: maxStack,
             effectSummary: null,
-            isUsableInCombat: null,
-            isUsableOutsideCombat: null,
-            sourceRewardOptionId: null,
+            isUsableInCombat: isUsableInCombat,
+            isUsableOutsideCombat: isUsableOutsideCombat,
+            sourceRewardOptionId: sourceRewardOptionId,
             isContainer: isContainer,
             containerCapacity: containerCapacity,
             isLiquid: isLiquid,
             containedLiquidDefinitionKey: null,
-            // Every current caller (reward payloads, NPC grants, devtools) has no per-item
-            // tactical data to pass — the reward payload format doesn't carry it (see
-            // RewardOfferFactory's "reward.item.default" comment). Range 1 left a support item
-            // (BattleTargetingType "SingleAlly") usable only on an adjacent ally, which in
-            // practice meant "cannot select the ally I actually want to heal" as soon as the
-            // party wasn't standing shoulder to shoulder. 4 keeps it a deliberate throw across
-            // part of the battlefield rather than the whole map, without requiring adjacency.
-            tacticalRange: 4,
-            tacticalAreaShape: "Single",
-            requiresLineOfSight: false,
-            groundRoomId: null,
-            groundX: null,
-            groundY: null);
+            tacticalRange: tacticalRange,
+            tacticalAreaShape: tacticalAreaShape,
+            requiresLineOfSight: requiresLineOfSight,
+            groundRoomId: null);
     }
 
     public static RunItem Rehydrate(
@@ -196,8 +213,7 @@ public sealed class RunItem
         string tacticalAreaShape = "Single",
         bool requiresLineOfSight = false,
         Guid? groundRoomId = null,
-        int? groundX = null,
-        int? groundY = null)
+        RunItemOrigin? origin = null)
     {
         return new RunItem(
             id, definitionKey, displayName, description,
@@ -206,7 +222,23 @@ public sealed class RunItem
             maxStack, effectSummary, isUsableInCombat, isUsableOutsideCombat,
             sourceRewardOptionId, isContainer, containerCapacity, isLiquid, containedLiquidDefinitionKey,
             tacticalRange, tacticalAreaShape, requiresLineOfSight,
-            groundRoomId, groundX, groundY);
+            groundRoomId) { Origin = origin };
+    }
+
+    public bool IsPalaceWardrobeEquipment => Type is RunItemType.Equipment or RunItemType.Weapon
+        || Type == RunItemType.Relic && string.Equals(UsageMode, "Equip", StringComparison.OrdinalIgnoreCase);
+
+    public RunItem CopyForNextTraversal()
+    {
+        if (IsOnGround || !IsPalaceWardrobeEquipment)
+            throw new DomainException("Only owned equipment can carry forward to a new traversal.");
+
+        return Rehydrate(RunItemId.New(), DefinitionKey, DisplayName, Description, Type, Rarity, Quantity,
+            EffectType, EffectAmount, CreatedAtUtc, DefinitionVersion, NarrativeText, Category, UsageMode,
+            Lifecycle, MaxStack, EffectSummary, IsUsableInCombat, IsUsableOutsideCombat,
+            isContainer: IsContainer, containerCapacity: ContainerCapacity, isLiquid: IsLiquid,
+            containedLiquidDefinitionKey: ContainedLiquidDefinitionKey, tacticalRange: TacticalRange,
+            tacticalAreaShape: TacticalAreaShape, requiresLineOfSight: RequiresLineOfSight, origin: Origin);
     }
 
     public void AddQuantity(int amount)
@@ -271,7 +303,15 @@ public sealed class RunItem
       or RunItemEffectType.RevivePercent
       or RunItemEffectType.HealPercentAndEvasion;
 
-    public string BattleTargetingType => EffectType == RunItemEffectType.RevivePercent
+    public bool CanTargetCompanionOutsideCombat => EffectType is
+        RunItemEffectType.Heal or RunItemEffectType.ManaRestore
+        or RunItemEffectType.HealAndManaRestorePercent or RunItemEffectType.HealPercent
+        or RunItemEffectType.ConditionalHealOrPoison or RunItemEffectType.HealPercentAndCleanseDot
+        or RunItemEffectType.HealPercentAndSilence or RunItemEffectType.HealPercentAndEvasion;
+
+    public bool IsButlerTea => DefinitionKey == Combats.Tactical.TacticalCombat.ButlerTeaItem;
+
+    public string BattleTargetingType => IsButlerTea ? "AllAllies" : EffectType == RunItemEffectType.RevivePercent
         ? "DefeatedAlly"
         : "SingleAlly";
 
@@ -280,23 +320,20 @@ public sealed class RunItem
         && Quantity > 0
         && IsBattleItem;
 
-    public void PlaceOnGround(Guid roomId, int x, int y)
+    public bool CanConsumeInCombat =>
+        IsConsumableType(Type) && Quantity > 0 && IsUsableInCombat && IsCombatEffect(EffectType);
+
+    public void PlaceOnGround(Guid roomId)
     {
         if (roomId == Guid.Empty)
             throw new DomainException("Ground item room is required.");
-        if (x < 0 || y < 0)
-            throw new DomainException("Ground item coordinates cannot be negative.");
 
         GroundRoomId = roomId;
-        GroundX = x;
-        GroundY = y;
     }
 
     public void CollectFromGround()
     {
         GroundRoomId = null;
-        GroundX = null;
-        GroundY = null;
     }
 
     private static bool IsStackableType(RunItemType type) => type is

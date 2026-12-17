@@ -1,4 +1,5 @@
 ﻿using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Domain.PalaceLaws;
 
@@ -77,7 +78,7 @@ public sealed class ActivePalaceLaw
             ConsumedAtUtc = consumedAt;
     }
 
-    public static ActivePalaceLaw From(PalaceLaw law)
+    public static ActivePalaceLaw From(PalaceLaw law, Guid? roomId = null)
     {
         ArgumentNullException.ThrowIfNull(law);
 
@@ -85,6 +86,9 @@ public sealed class ActivePalaceLaw
         {
             throw new DomainException("An active palace law must target at least one domain.");
         }
+
+        var roomScoped = roomId.HasValue && law.Effects.Count > 0
+            && law.Effects.All(effect => effect.Duration == RunModifierDuration.UntilRoomEnds);
 
         return new ActivePalaceLaw(
             law.Id,
@@ -94,9 +98,9 @@ public sealed class ActivePalaceLaw
             law.Domains,
             displayName: law.Name,
             description: law.Description,
-            duration: "UntilRunEnds",
+            duration: roomScoped ? nameof(RunModifierDuration.UntilRoomEnds) : nameof(RunModifierDuration.UntilRunEnds),
             appliedAtUtc: DateTime.UtcNow,
-            expiresAtRoomId: null,
+            expiresAtRoomId: roomScoped ? roomId : null,
             consumedAtUtc: null,
             rarity: law.Rarity,
             polarity: law.Polarity,

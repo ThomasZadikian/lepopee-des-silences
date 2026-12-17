@@ -15,8 +15,6 @@ import type {
 vi.mock('../../../party/api/playerApi', () => ({
   playerApi: {
     getProfile: vi.fn(),
-    equipSkill: vi.fn(),
-    unequipSkill: vi.fn(),
     equipItem: vi.fn(),
     unequipItem: vi.fn(),
     previewEquipmentChange: vi.fn(),
@@ -41,7 +39,7 @@ function baseCharacter(overrides: Partial<PlayerCharacterView> = {}): PlayerChar
     skills: [],
     stats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10,focus: 0, mana: 0, charge: 0,
+      speed: 10, focus: 0, mana: 0, charge: 0,
     },
     maxEquippedItems: 3,
     items: [
@@ -79,11 +77,11 @@ function equipmentPlan(overrides: Partial<EquipmentChangePlanView> = {}): Equipm
     blockingReasons: [],
     currentEffectiveStats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0, movement: 4,
+      speed: 10, focus: 0, mana: 0, charge: 0, movement: 4,
     },
     projectedEffectiveStats: {
       maxVitality: 100, attackPower: 12, defense: 9, startingGuard: 0,
-      speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0, movement: 4,
+      speed: 10, focus: 0, mana: 0, charge: 0, movement: 4,
     },
     statDeltas: [{ stat: 'Defense', current: 6, projected: 9, delta: 3 }],
     currentTemporarySkills: [],
@@ -160,7 +158,7 @@ describe('ItemManagementTab', () => {
     const character = baseCharacter({
       baseStats: {
         maxVitality: 90, attackPower: 10, defense: 6, startingGuard: 0,
-        speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0,
+        speed: 10, focus: 0, mana: 0, charge: 0,
       },
     });
     usePlayerStore().profile = baseProfile(character);
@@ -170,7 +168,7 @@ describe('ItemManagementTab', () => {
 
     expect(stats.text()).toMatch(/Vitalité100\s*\+10/);
     expect(stats.text()).toMatch(/Attaque12\s*\+2/);
-    expect(stats.text()).toContain('Déplacement4');
+    expect(stats.text()).not.toContain('Déplacement');
   });
 
   it('renders the permanent inventory as an item grid', () => {
@@ -440,7 +438,7 @@ describe('ItemManagementTab', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 
-  it('shows the tactical contract of a weapon', async () => {
+  it('shows the power and category of a weapon', async () => {
     vi.mocked(itemsApi.listActive).mockResolvedValue({
       items: [{
         key: 'item.relic.tome',
@@ -452,9 +450,7 @@ describe('ItemManagementTab', () => {
         equipSlot: 'Weapon',
         effectRunType: null,
         effectValue: 0,
-        tacticalRange: 4,
         tacticalAreaShape: 'Single',
-        requiresLineOfSight: true,
         basicAttackPower: 12,
         basicAttackCategory: 'Magic',
       }],
@@ -473,7 +469,7 @@ describe('ItemManagementTab', () => {
     const wrapper = mount(ItemManagementTab, { props: { character } });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('12 puissance · portée 4 · magique · ligne de vue');
+    expect(wrapper.text()).toContain('12 puissance · magique');
   });
 
   it('lists only the permanent items owned by the selected character', () => {

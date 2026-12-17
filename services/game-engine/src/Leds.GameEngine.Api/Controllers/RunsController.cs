@@ -1,43 +1,44 @@
+using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs;
+using Leds.GameEngine.Application.Runs.EntranceMerchant;
+using Leds.GameEngine.Application.Runs.HallRest;
+using Leds.GameEngine.Application.Runs.HallTreasure;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Combats.Dtos;
+using Leds.GameEngine.Application.Events;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Runs.AbandonRun;
-using Leds.GameEngine.Application.Runs.AdvanceRoomActors;
-using Leds.GameEngine.Application.Runs.ChooseRoomNpcDialogueChoice;
 using Leds.GameEngine.Application.Runs.ConfirmPermanentItemSelection;
 using Leds.GameEngine.Application.Runs.EmptyRunItemContainer;
-using Leds.GameEngine.Application.Runs.EnterGridNode;
+using Leds.GameEngine.Application.Runs.SelectNode;
 using Leds.GameEngine.Application.Runs.ExitMidRoom;
 using Leds.GameEngine.Application.Runs.GetPermanentItemCandidates;
 using Leds.GameEngine.Application.Runs.GetRunById;
 using Leds.GameEngine.Application.Runs.GetOpenRunForPlayer;
 using Leds.GameEngine.Application.Runs.GetRunInventory;
-using Leds.GameEngine.Application.Runs.GetRunReputation;
 using Leds.GameEngine.Application.Runs.GetUpcomingRooms;
-using Leds.GameEngine.Application.Runs.MoveParty;
-using Leds.GameEngine.Application.Runs.InteractWithRoomNpc;
 using Leds.GameEngine.Application.Runs.SwapGroundItem;
 using Leds.GameEngine.Application.Runs.TacticalCombat;
-using Leds.GameEngine.Application.Runs.Search;
 using Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 using Leds.GameEngine.Application.Runs.PourRunItemLiquid;
 using Leds.GameEngine.Application.Runs.ProgressRun;
-using Leds.GameEngine.Application.Runs.RaiseNodeRisk;
 using Leds.GameEngine.Application.Runs.RemovePalaceLaw;
 using Leds.GameEngine.Application.Runs.UseCaliceInfini;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.ResumeRun;
 using Leds.GameEngine.Application.Runs.SaveAndExitRun;
-using Leds.GameEngine.Application.Runs.SetRoomRiskTier;
 using Leds.GameEngine.Application.Runs.StartRun;
-using Leds.GameEngine.Application.Runs.SyncPartySkills;
 using Leds.GameEngine.Application.Runs.SyncPartyStats;
 using Leds.GameEngine.Application.Runs.UseRunItem;
-using Leds.GameEngine.Application.Runs.UseGrimoire;
+using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Rooms;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.Security.Claims;
 
 namespace Leds.GameEngine.Api.Controllers;
 
@@ -83,6 +84,46 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(query, cancellationToken);
 
         return Ok(response);
+    }
+
+    [Authorize]
+    [HttpGet("{runId:guid}/rooms/{roomId:guid}/encounter-previews")]
+    public async Task<ActionResult<HallEncounterPreviewsResponse>> GetEncounterPreviews(
+        Guid runId, Guid roomId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new GetHallEncounterPreviews(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/rooms/{roomId:guid}/entrance-merchant")]
+    public async Task<ActionResult<OpenEntranceMerchantResponse>> OpenEntranceMerchant(
+        Guid runId, Guid roomId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new OpenEntranceMerchantCommand(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/rooms/{roomId:guid}/exit-rest")]
+    public async Task<ActionResult<RunDto>> UseHallExitRest(
+        Guid runId, Guid roomId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new UseHallExitRestCommand(runId, roomId, playerId), cancellationToken));
+    }
+
+    [Authorize]
+    [HttpPost("{runId:guid}/rooms/{roomId:guid}/treasure/{nodeId:guid}")]
+    public async Task<ActionResult<ClaimHallTreasureResponse>> ClaimHallTreasure(
+        Guid runId, Guid roomId, Guid nodeId, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId)) return Unauthorized();
+        return Ok(await _sender.Send(new ClaimHallTreasureCommand(runId, roomId, nodeId, playerId), cancellationToken));
     }
 
     [HttpGet("open")]
@@ -135,9 +176,10 @@ public sealed class RunsController : ControllerBase
     public async Task<ActionResult<ConfirmRoomExitResponse>> ConfirmRoomExit(
         Guid runId,
         Guid nodeId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? completedDuelId = null)
     {
-        var command = new ConfirmRoomExitCommand(runId, nodeId);
+        var command = new ConfirmRoomExitCommand(runId, nodeId, completedDuelId);
 
         var response = await _sender.Send(command, cancellationToken);
 
@@ -213,9 +255,19 @@ public sealed class RunsController : ControllerBase
     [FromBody] ChooseCurrentEventOptionCommand request,
     CancellationToken cancellationToken)
     {
+        Guid? authenticatedPlayerId = null;
+        if (HallAllySupport.IsRequestChoice(request.ChoiceId))
+        {
+            var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(subject, out var owner))
+                return Unauthorized();
+            authenticatedPlayerId = owner;
+        }
+
         var command = new ChooseCurrentEventOptionCommand(
             runId,
-            request.ChoiceId);
+            request.ChoiceId,
+            authenticatedPlayerId);
 
         var response = await _sender.Send(command, cancellationToken);
 
@@ -237,33 +289,51 @@ public sealed class RunsController : ControllerBase
     }
 
     [HttpPost("{runId:guid}/inventory/{itemId:guid}/use")]
+    [Authorize]
     [ProducesResponseType(typeof(UseRunItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UseRunItemResponse>> UseRunItem(
-    Guid runId,
-    Guid itemId,
-    CancellationToken cancellationToken)
+        Guid runId,
+        Guid itemId,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UseRunItemRequest? request,
+        CancellationToken cancellationToken)
     {
-        var command = new UseRunItemCommand(runId, itemId);
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        var command = new UseRunItemCommand(runId, itemId, request?.TargetCharacterId, playerId);
         var response = await _sender.Send(command, cancellationToken);
         return Ok(response);
     }
 
-    [HttpPost("{runId:guid}/inventory/{itemId:guid}/read-grimoire")]
-    [ProducesResponseType(typeof(UseGrimoireResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<UseGrimoireResponse>> UseGrimoire(
-        Guid runId,
-        Guid itemId,
-        [FromBody] UseGrimoireRequest request,
+    [HttpPost("{runId:guid}/party/{characterId:guid}/talents")]
+    [Authorize]
+    public async Task<ActionResult<ChangeRunTalentsResponse>> ChangeTalents(
+        Guid runId, Guid characterId, [FromBody] ChangeRunTalentsRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await _sender.Send(
-            new UseGrimoireCommand(runId, itemId, request.CharacterId),
-            cancellationToken);
-        return Ok(response);
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ChangeRunTalentsCommand(
+            runId, characterId, request.TalentKeys, playerId), cancellationToken));
+    }
+
+    [HttpPost("{runId:guid}/party/{characterId:guid}/equipment/{position}")]
+    [Authorize]
+    public async Task<ActionResult<ChangeRunEquipmentResponse>> ChangeEquipment(
+        Guid runId, Guid characterId, string position, [FromBody] ChangeRunEquipmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ChangeRunEquipmentCommand(
+            runId, characterId, position, request.ItemId, playerId, request.UpgradeFromKey), cancellationToken));
     }
 
     [HttpPost("{runId:guid}/inventory/{containerItemId:guid}/pour")]
@@ -292,19 +362,6 @@ public sealed class RunsController : ControllerBase
     {
         var command = new EmptyRunItemContainerCommand(runId, containerItemId);
         var response = await _sender.Send(command, cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpGet("{runId:guid}/reputation")]
-    [ProducesResponseType(typeof(GetRunReputationResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<GetRunReputationResponse>> GetRunReputation(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var query = new GetRunReputationQuery(runId);
-        var response = await _sender.Send(query, cancellationToken);
-
         return Ok(response);
     }
 
@@ -365,115 +422,6 @@ public sealed class RunsController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("{runId:guid}/nodes/{nodeId:guid}/wager")]
-    [ProducesResponseType(typeof(RaiseNodeRiskResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<RaiseNodeRiskResponse>> RaiseNodeRisk(
-        Guid runId,
-        Guid nodeId,
-        CancellationToken cancellationToken)
-    {
-        var command = new RaiseNodeRiskCommand(runId, nodeId);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>Room-wide difficulty selector: sets every still-available combat-flavored
-    /// node in the current room to the chosen tier at once.</summary>
-    [HttpPost("{runId:guid}/rooms/current/risk-tier")]
-    [ProducesResponseType(typeof(SetRoomRiskTierResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SetRoomRiskTierResponse>> SetRoomRiskTier(
-        Guid runId,
-        [FromBody] SetRoomRiskTierRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!Enum.TryParse<RiskTier>(request.Tier, ignoreCase: true, out var tier))
-        {
-            return BadRequest($"Unknown risk tier '{request.Tier}'.");
-        }
-
-        var command = new SetRoomRiskTierCommand(runId, tier);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/party/move")]
-    [ProducesResponseType(typeof(MovePartyResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<MovePartyResponse>> MoveParty(
-        Guid runId,
-        [FromBody] MovePartyRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new MovePartyCommand(runId, request.TargetX, request.TargetY);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/actors/advance")]
-    [ProducesResponseType(typeof(AdvanceRoomActorsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AdvanceRoomActorsResponse>> AdvanceRoomActors(
-        Guid runId,
-        [FromBody] AdvanceRoomActorsRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!Enum.GetNames<ActorAdvanceMode>()
-                .Contains(request.Mode, StringComparer.OrdinalIgnoreCase)
-            || !Enum.TryParse<ActorAdvanceMode>(request.Mode, ignoreCase: true, out var mode))
-        {
-            return BadRequest($"Unknown actor advance mode '{request.Mode}'.");
-        }
-
-        var response = await _sender.Send(
-            new AdvanceRoomActorsCommand(runId, mode),
-            cancellationToken);
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/npcs/{roomNpcId:guid}/interact")]
-    [ProducesResponseType(typeof(InteractWithRoomNpcResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<InteractWithRoomNpcResponse>> InteractWithRoomNpc(
-        Guid runId,
-        Guid roomNpcId,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(
-            new InteractWithRoomNpcCommand(runId, roomNpcId),
-            cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/rooms/current/npcs/{roomNpcId:guid}/dialogue/choices")]
-    [ProducesResponseType(typeof(ChooseCurrentEventOptionResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ChooseCurrentEventOptionResponse>> ChooseRoomNpcDialogueChoice(
-        Guid runId,
-        Guid roomNpcId,
-        [FromBody] RoomNpcDialogueChoiceRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _sender.Send(
-            new ChooseRoomNpcDialogueChoiceCommand(runId, roomNpcId, request.ChoiceId),
-            cancellationToken);
-
-        return Ok(response);
-    }
-
     [HttpPost("{runId:guid}/ground-items/{groundItemId:guid}/swap")]
     [ProducesResponseType(typeof(SwapGroundItemResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -487,24 +435,6 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(
             new SwapGroundItemCommand(runId, groundItemId, request.HeldItemId),
             cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>
-    /// Searches the ground around the party for hidden nodes, spending movement budget.
-    /// No body: the party can only ever search where it already stands.
-    /// </summary>
-    [HttpPost("{runId:guid}/party/search")]
-    [ProducesResponseType(typeof(SearchResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SearchResponse>> Search(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var command = new SearchCommand(runId);
-        var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }
@@ -526,25 +456,37 @@ public sealed class RunsController : ControllerBase
     }
 
     /// <summary>
-    /// Déplace le combattant tactique actif sans consommer son action.
+    /// Tente de fuir depuis le rang arrière.
     /// </summary>
-    [HttpPost("{runId:guid}/tactical-combat/move")]
+    [HttpPost("{runId:guid}/tactical-combat/flee")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<TacticalCombatResponse>> MoveTacticalCombatant(
+    public async Task<ActionResult<TacticalCombatResponse>> FleeSideBattle(
         Guid runId,
-        [FromBody] MoveTacticalCombatantRequest request,
+        [FromBody] FleeSideBattleRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new MoveTacticalCombatantCommand(runId, request.TargetX, request.TargetY);
+        var command = new FleeSideBattleCommand(runId, request.ActorId);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }
 
+    [HttpPost("{runId:guid}/tactical-combat/rank")]
+    [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TacticalCombatResponse>> MoveSideBattleRank(
+        Guid runId, [FromBody] MoveSideBattleRankRequest request, CancellationToken cancellationToken)
+    {
+        var response = await _sender.Send(new MoveSideBattleRankCommand(
+            runId, request.Rank, request.ActorId), cancellationToken);
+        return Ok(response);
+    }
+
     /// <summary>
-    /// Fait agir le combattant tactique actif sur une case. Ne consomme pas son déplacement.
+    /// Utilise une compétence sur la cible choisie.
     /// </summary>
     [HttpPost("{runId:guid}/tactical-combat/skill")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
@@ -558,16 +500,30 @@ public sealed class RunsController : ControllerBase
         var command = new UseTacticalSkillCommand(
             runId,
             request.SkillKey,
-            request.TargetX,
-            request.TargetY,
-            request.ConfirmVitalitySacrifice);
+            request.TargetCombatantId,
+            request.ConfirmVitalitySacrifice,
+            request.ActorId,
+            request.ChosenRegister);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
     }
 
+    [HttpPost("{runId:guid}/tactical-combat/counter-guard")]
+    [Authorize]
+    public async Task<ActionResult<TacticalCombatResponse>> ArmCounterGuard(
+        Guid runId, [FromBody] ArmCounterGuardRequest request, CancellationToken cancellationToken)
+    {
+        var subject = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(subject, out var playerId))
+            return Unauthorized();
+
+        return Ok(await _sender.Send(new ArmCounterGuardCommand(
+            runId, playerId, request.ActorId, request.ProtectedId, request.DestinationRank), cancellationToken));
+    }
+
     /// <summary>
-    /// Utilise un objet de l'inventaire partagé. L'objet consomme l'action, jamais le déplacement.
+    /// Utilise un objet de l’inventaire partagé et consomme l’action.
     /// </summary>
     [HttpPost("{runId:guid}/tactical-combat/item")]
     [ProducesResponseType(typeof(TacticalCombatResponse), StatusCodes.Status200OK)]
@@ -581,9 +537,7 @@ public sealed class RunsController : ControllerBase
         var response = await _sender.Send(new UseTacticalItemCommand(
             runId,
             request.ItemId,
-            request.TargetX,
-            request.TargetY,
-            request.TargetCombatantId), cancellationToken);
+            request.TargetCombatantId, request.ActorId), cancellationToken);
 
         return Ok(response);
     }
@@ -598,37 +552,24 @@ public sealed class RunsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TacticalCombatResponse>> EndTacticalTurn(
         Guid runId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? actorId = null)
     {
-        var response = await _sender.Send(new EndTacticalTurnCommand(runId), cancellationToken);
+        var response = await _sender.Send(new EndTacticalTurnCommand(runId, actorId), cancellationToken);
 
         return Ok(response);
     }
 
     [HttpPost("{runId:guid}/nodes/{nodeId:guid}/enter")]
-    [ProducesResponseType(typeof(EnterGridNodeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(SelectNodeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<EnterGridNodeResponse>> EnterGridNode(
+    public async Task<ActionResult<SelectNodeResponse>> SelectNode(
         Guid runId,
         Guid nodeId,
         CancellationToken cancellationToken)
     {
-        var command = new EnterGridNodeCommand(runId, nodeId);
-        var response = await _sender.Send(command, cancellationToken);
-
-        return Ok(response);
-    }
-
-    [HttpPost("{runId:guid}/sync-skills")]
-    [ProducesResponseType(typeof(SyncPartySkillsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<SyncPartySkillsResponse>> SyncPartySkills(
-        Guid runId,
-        CancellationToken cancellationToken)
-    {
-        var command = new SyncPartySkillsCommand(runId);
+        var command = new SelectNodeCommand(runId, nodeId);
         var response = await _sender.Send(command, cancellationToken);
 
         return Ok(response);
@@ -672,31 +613,26 @@ public sealed record StartRunRequest(
     int? DifficultyLevel = null,
     Guid? CharacterId = null);
 
-public sealed record MovePartyRequest(
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY);
-public sealed record AdvanceRoomActorsRequest(string Mode);
-public sealed record RoomNpcDialogueChoiceRequest(string ChoiceId);
-public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
-public sealed record SetRoomRiskTierRequest(string Tier);
 
-public sealed record MoveTacticalCombatantRequest(
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY);
+public sealed record SwapGroundItemRequest([property: JsonRequired] Guid HeldItemId);
+
+public sealed record FleeSideBattleRequest(Guid? ActorId = null);
+
+public sealed record MoveSideBattleRankRequest(string Rank, [property: JsonRequired] Guid ActorId);
 
 public sealed record UseTacticalSkillRequest(
     string SkillKey,
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY,
-    bool ConfirmVitalitySacrifice = false);
+    Guid? TargetCombatantId = null,
+    bool ConfirmVitalitySacrifice = false,
+    Guid? ActorId = null,
+    string? ChosenRegister = null);
 
 public sealed record UseTacticalItemRequest(
     [property: JsonRequired] Guid ItemId,
-    [property: JsonRequired] int TargetX,
-    [property: JsonRequired] int TargetY,
-    Guid? TargetCombatantId = null);
+    Guid? TargetCombatantId = null,
+    Guid? ActorId = null);
 
-public sealed record UseGrimoireRequest([property: JsonRequired] Guid CharacterId);
+public sealed record UseRunItemRequest(Guid? TargetCharacterId);
 
 public sealed record UseCaliceInfiniRequest(Guid? TargetCombatantId);
 
@@ -704,3 +640,9 @@ public sealed record ConfirmPermanentItemSelectionRequest(
     IReadOnlyCollection<string> ItemDefinitionKeys, Guid? CharacterId = null);
 
 public sealed record PourRunItemLiquidRequest([property: JsonRequired] Guid LiquidItemId);
+
+public sealed record ChangeRunEquipmentRequest(Guid? ItemId, string? UpgradeFromKey = null);
+public sealed record ChangeRunTalentsRequest(IReadOnlyCollection<string>? TalentKeys);
+
+
+public sealed record ArmCounterGuardRequest([property: JsonRequired] Guid ActorId, Guid? ProtectedId = null, string? DestinationRank = null);

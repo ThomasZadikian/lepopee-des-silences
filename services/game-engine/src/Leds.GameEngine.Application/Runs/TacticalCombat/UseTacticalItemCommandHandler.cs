@@ -31,19 +31,22 @@ public sealed class UseTacticalItemCommandHandler
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly IClock _clock;
     private readonly ICombatSkillEffectResolver _skillEffectResolver;
+    private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public UseTacticalItemCommandHandler(
         IRunRepository runRepository,
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
         IClock clock,
-        ICombatSkillEffectResolver skillEffectResolver)
+        ICombatSkillEffectResolver skillEffectResolver,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _clock = clock;
         _skillEffectResolver = skillEffectResolver;
+        _enemyTurns = enemyTurns;
     }
 
     public async Task<TacticalCombatResponse> Handle(
@@ -58,6 +61,8 @@ public sealed class UseTacticalItemCommandHandler
         var actor = combat.Allies.Concat(combat.Enemies)
             .First(c => c.Id.Value == actorId);
 
+        if (actor.IsDefeated || (request.ActorId is { } expected && expected != actorId))
+            throw new ConflictException("Ce combattant n’a plus la main.");
         if (actor.Side != CombatantSide.Player)
             throw new ConflictException("Only an allied active combatant can use the shared inventory.");
         if (combat.TurnStateOf(actorId).HasActed)
@@ -77,17 +82,19 @@ public sealed class UseTacticalItemCommandHandler
                 combat,
                 actor,
                 equipmentAbility,
-                new GridPosition(request.TargetX, request.TargetY),
+                request.TargetCombatantId,
                 cancellationToken);
         }
 
+        if (CombatItemHelper.ConsumablesBlockedByPalaceLaw(run))
+            throw new ConflictException("Loi des Poches Cousues : les consommables sont interdits en combat.");
+
         var item = run.RunItems.FirstOrDefault(i => i.Id.Value == request.ItemId)
             ?? throw new NotFoundException("Run item", request.ItemId);
-        if (!item.IsUsable || !item.IsUsableInCombat)
+        if (!item.CanConsumeInCombat || (item.IsButlerTea && item.IsOnGround))
             throw new ConflictException($"« {item.DisplayName} » cannot be used in combat.");
 
-        var origin = combat.PositionOf(actorId);
-        var requestedTarget = new GridPosition(request.TargetX, request.TargetY);
+        var requestedTarget = item.IsButlerTea ? actor.Id.Value : request.TargetCombatantId;
         var shape = ParseShape(item.TacticalAreaShape);
 
         if (item.EffectType == RunItemEffectType.RevivePercent)
@@ -98,65 +105,45 @@ public sealed class UseTacticalItemCommandHandler
             if (defeated is null)
                 throw new ConflictException("A defeated ally must be selected for this item.");
 
-            var before = TacticalImpactRecorder.Capture([defeated]);
-            var vitality = Math.Max(1,
-                (int)Math.Round(defeated.MaxVitality * item.EffectAmount / 100.0,
-                    MidpointRounding.AwayFromZero));
-            var destination = combat.ReviveNear(defeated.Id.Value, actorId, vitality);
+            var before = TacticalImpactRecorder.Capture([defeated], combat: combat);
+            var vitality = CombatHealingMath.ForRevive(defeated, item.EffectAmount);
+            combat.Revive(defeated.Id.Value, vitality);
             item.ConsumeOne();
 
-            var impacts = TacticalImpactRecorder.Diff(before, [defeated], combat);
+            var impacts = TacticalImpactRecorder.Diff(before, [defeated], combat: combat);
             TacticalChargeRules.AwardUsefulAction(actor, [defeated], impacts);
             combat.MarkActiveCombatantActed();
             return await PersistAndRespond(
-                run, combat, actor, item, destination, [defeated], impacts, cancellationToken);
+                run, combat, actor, item, defeated.Id.Value, [defeated], impacts, cancellationToken);
         }
 
-        var effectiveItemRange = actor.HasTacticalSlow
-            ? Math.Max(1, item.TacticalRange / 2)
-            : item.TacticalRange;
-        if (!TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                requestedTarget,
-                effectiveItemRange,
-                item.RequiresLineOfSight))
-        {
-            throw new ConflictException(
-                $"La case ({requestedTarget.X}, {requestedTarget.Y}) est hors de portée de « {item.DisplayName} ».");
-        }
-
-        var interceptor = item.RequiresLineOfSight && shape != TacticalAreaShape.Map
-            ? TacticalTargeting.FindInterceptor(combat, origin, requestedTarget)
-            : null;
-        var targetCell = interceptor is null
-            ? requestedTarget
-            : combat.PositionOf(interceptor.Id.Value);
-        var affectedCells = shape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, targetCell, shape);
-        var targets = TacticalTargeting.ResolveTargets(
-                combat, affectedCells, actor.Side, hostileOnly: false, shape)
-            .ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-        if (targets.Count == 0)
+        var targets = ResolveSideItemTargets(combat, actor, item, requestedTarget, shape);
+        if (requestedTarget is null || targets.Count == 0)
             throw new ConflictException("Aucune cible valide dans la zone visée.");
 
-        combat.OrientToward(actorId, targetCell);
-        var beforeTargets = TacticalImpactRecorder.Capture(targets);
+        var beforeTargets = TacticalImpactRecorder.Capture(targets, combat: combat);
         ApplyEffect(combat, actor, item, targets);
-        foreach (var target in targets)
-            combat.OrientToward(target.Id.Value, shape == TacticalAreaShape.Single ? origin : targetCell);
 
-        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets, combat);
+        var targetImpacts = TacticalImpactRecorder.Diff(beforeTargets, targets, combat: combat);
         TacticalChargeRules.AwardUsefulAction(actor, targets, targetImpacts);
         item.ConsumeOne();
         combat.MarkActiveCombatantActed();
 
         return await PersistAndRespond(
-            run, combat, actor, item, targetCell, targets, targetImpacts, cancellationToken);
+            run, combat, actor, item, requestedTarget.Value, targets, targetImpacts, cancellationToken);
+    }
+
+    private static List<Combatant> ResolveSideItemTargets(
+        Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, RunItem item,
+        Guid? targetId, TacticalAreaShape shape)
+    {
+        var eligible = combat.Allies.Where(ally => !ally.IsDefeated
+            && (item.BattleTargetingType != "Self" || ally.Id == actor.Id)).ToList();
+        var target = eligible.FirstOrDefault(ally => ally.Id.Value == targetId);
+        if (target is null)
+            return [];
+
+        return SideBattleTargeting.InRankArea(combat, target, eligible, shape).ToList();
     }
 
     private async Task<TacticalCombatResponse> UseEquipmentAbilityAsync(
@@ -164,15 +151,16 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat,
         Combatant actor,
         TacticalEquipmentAbilityCatalog.Ability ability,
-        GridPosition requestedTarget,
+        Guid? requestedTarget,
         CancellationToken cancellationToken)
     {
         if (combat.HasUsedOnceSkill(ability.UseKey))
             throw new ConflictException($"« {ability.DisplayName} » a déjà été utilisé dans ce combat.");
 
-        var origin = combat.PositionOf(actor.Id.Value);
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = TacticalImpactRecorder.Capture(observed, combat: combat);
         var targets = new List<Combatant>();
-        var targetCell = requestedTarget;
+        var targetId = requestedTarget;
         var extraLogEntries = new List<CombatLogEntryDto>();
 
         switch (ability.BehaviorCode)
@@ -192,23 +180,13 @@ public sealed class UseTacticalItemCommandHandler
                         isMagnitudePercentOfBaseStat: true));
                 }
 
-                targetCell = origin;
+                targetId = actor.Id.Value;
                 break;
 
             case "tactical-extend-periodic-duration":
-                if (!TacticalTargeting.IsInRange(
-                        combat.Battlefield,
-                        origin,
-                        requestedTarget,
-                        ability.Range,
-                        ability.RequiresLineOfSight))
-                {
-                    throw new ConflictException("La cible de l’Aiguille du Relieur est hors de portée.");
-                }
-
                 var target = combat.Enemies.FirstOrDefault(enemy =>
                     !enemy.IsDefeated
-                    && combat.PositionOf(enemy.Id.Value) == requestedTarget)
+                    && enemy.Id.Value == requestedTarget)
                     ?? throw new ConflictException("L’Aiguille du Relieur exige un ennemi vivant.");
                 var now = combat.StatusClockFor(target.Id.Value);
                 var periodicEffects = target.StatusEffects
@@ -225,20 +203,9 @@ public sealed class UseTacticalItemCommandHandler
                 }
 
                 targets.Add(target);
-                combat.OrientToward(actor.Id.Value, requestedTarget);
                 break;
 
             case "tactical-mind-control":
-                if (!TacticalTargeting.IsInRange(
-                        combat.Battlefield,
-                        origin,
-                        requestedTarget,
-                        ability.Range,
-                        ability.RequiresLineOfSight))
-                {
-                    throw new ConflictException("La cible de l’Iris améthyste est hors de portée.");
-                }
-
                 // "Force un ennemi non-boss à attaquer son propre camp" — the domain model
                 // has no boss/non-boss flag on Combatant, so this is resolved against any
                 // living enemy (documented simplification: harmless in practice, since a
@@ -246,7 +213,7 @@ public sealed class UseTacticalItemCommandHandler
                 // the ability then refuses to fire below).
                 var mindControlled = combat.Enemies.FirstOrDefault(enemy =>
                     !enemy.IsDefeated
-                    && combat.PositionOf(enemy.Id.Value) == requestedTarget)
+                    && enemy.Id.Value == requestedTarget)
                     ?? throw new ConflictException("L’Iris améthyste exige un ennemi vivant.");
 
                 var forcedTarget = combat.Enemies
@@ -275,17 +242,27 @@ public sealed class UseTacticalItemCommandHandler
 
                 targets.Add(mindControlled);
                 targets.Add(forcedTarget);
-                targetCell = requestedTarget;
                 break;
 
             default:
                 throw new ConflictException($"L’effet de « {ability.DisplayName} » n’est pas implémenté.");
         }
 
+        // A Relieur extension or Iris-forced spell can change these statuses before the
+        // next activation. Preserve the special ability's existing charge and turn rules.
+        var itemImpacts = TacticalImpactRecorder.Diff(before, observed, extraLogEntries, combat);
+        var statusImpacts = itemImpacts
+            .Where(impact => impact.PeriodicEffectsAfter is not null || impact.NonVitalityEffectsAfter is not null)
+            .ToArray();
         combat.MarkOnceSkillUsed(ability.UseKey);
         combat.MarkActiveCombatantActed();
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        CombatDamageRecorder.Record(combat, [
+            TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName, ability.ItemKey, ability.DisplayName,
+                targets.FirstOrDefault()?.Id.Value ?? actor.Id.Value, itemImpacts), .. following.Events
+        ]);
+        await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
             _clock.UtcNow.UtcDateTime,
@@ -299,15 +276,15 @@ public sealed class UseTacticalItemCommandHandler
             RunDto.FromDomain(run),
             TacticalCombatRuntimeDto.FromDomain(
                 combat,
-                CombatItemHelper.GetUsableBattleItems(run, combat)),
-            [log, .. extraLogEntries],
+                CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            [log, .. extraLogEntries, .. following.LogEntries],
             [TacticalCombatEventDto.Item(
                 actor.Id.Value,
                 actor.DisplayName,
                 ability.ItemKey,
                 ability.DisplayName,
-                targetCell,
-                [])]);
+                targetId ?? actor.Id.Value,
+                statusImpacts), .. following.Events]);
     }
 
     private static void ApplyEffect(
@@ -321,18 +298,18 @@ public sealed class UseTacticalItemCommandHandler
             switch (item.EffectType)
             {
                 case RunItemEffectType.Heal:
-                    Heal(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    Heal(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;
                 case RunItemEffectType.HealPercent:
                 case RunItemEffectType.ConditionalHealOrPoison:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     break;
                 case RunItemEffectType.HealPercentAndCleanseDot:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.DispelOneStatusStack(e => e.Kind == StatusEffectKind.DamageOverTime);
                     break;
                 case RunItemEffectType.HealPercentAndSilence:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.ApplyStatusEffect(CombatStatusEffect.Create(
                         "item.status.silence",
                         "Silence",
@@ -341,7 +318,7 @@ public sealed class UseTacticalItemCommandHandler
                         CombatTime.TicksPerTurn));
                     break;
                 case RunItemEffectType.HealPercentAndEvasion:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.ApplyStatusEffect(CombatStatusEffect.Create(
                         "item.status.brume-evasion",
                         "Brume d'esquive",
@@ -361,7 +338,7 @@ public sealed class UseTacticalItemCommandHandler
                     target.GainGuard(item.EffectAmount);
                     break;
                 case RunItemEffectType.HealAndManaRestorePercent:
-                    HealPercent(target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
+                    HealPercent(combat, target, item.EffectAmount, actor.EffectiveHealingBonusPercent);
                     target.GainMana(Math.Max(1,
                         (int)Math.Round(target.MaxMana * item.EffectAmount / 100.0,
                             MidpointRounding.AwayFromZero)));
@@ -373,19 +350,17 @@ public sealed class UseTacticalItemCommandHandler
         }
     }
 
-    private static void HealPercent(Combatant target, int percent, int bonusPercent)
-        => Heal(target,
-            Math.Max(1, (int)Math.Round(target.MaxVitality * percent / 100.0,
-                MidpointRounding.AwayFromZero)),
-            bonusPercent);
+    private static void HealPercent(Domain.Combats.Tactical.TacticalCombat combat, Combatant target, int percent, int bonusPercent) =>
+        Heal(combat, target, percent, bonusPercent, percentage: true);
 
-    private static void Heal(Combatant target, int amount, int bonusPercent)
+    private static void Heal(Domain.Combats.Tactical.TacticalCombat combat, Combatant target, int amount, int bonusPercent, bool percentage = false)
     {
-        var resolved = Math.Max(1,
-            (int)Math.Round(amount * (1.0 + bonusPercent / 100.0),
-                MidpointRounding.AwayFromZero));
-        if (target.CurrentVitality < target.MaxVitality)
-            target.ApplyHeal(resolved);
+        if (target.CurrentVitality >= target.MaxVitality)
+            return;
+
+        var resolved = CombatHealingMath.ForItem(target, amount, bonusPercent, percentage);
+        var (heal, _) = combat.ApplyThirdCupRollIfActive(target, resolved);
+        target.ApplyHeal(heal);
     }
 
     private async Task<TacticalCombatResponse> PersistAndRespond(
@@ -393,23 +368,16 @@ public sealed class UseTacticalItemCommandHandler
         Domain.Combats.Tactical.TacticalCombat combat,
         Combatant actor,
         RunItem item,
-        GridPosition target,
+        Guid target,
         IReadOnlyCollection<Combatant> targets,
         IReadOnlyList<TacticalImpactDto> impacts,
         CancellationToken cancellationToken)
     {
-        var protagonist = combat.Allies.FirstOrDefault(a => a.Side == CombatantSide.Player);
-        if (protagonist is not null)
-        {
-            run.PlayerState.SyncFromCombat(
-                protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
-        }
-
-        var rewardOffer = await _combatResolution.ApplyOutcomeAsync(
-            run, combat, _clock.UtcNow, cancellationToken);
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (rewardOffer is not null)
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
+        var following = SideBattleTurn.Apply(combat, _enemyTurns);
+        var use = TacticalCombatEventDto.Item(actor.Id.Value, actor.DisplayName,
+            item.DefinitionKey, item.DisplayName, target, impacts);
+        CombatDamageRecorder.Record(combat, [use, .. following.Events]);
+        await PersistCombatAsync(run, combat, cancellationToken);
 
         var log = new CombatLogEntryDto(
             _clock.UtcNow.UtcDateTime,
@@ -421,15 +389,23 @@ public sealed class UseTacticalItemCommandHandler
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
-            [log],
-            [TacticalCombatEventDto.Item(
-                actor.Id.Value,
-                actor.DisplayName,
-                item.DefinitionKey,
-                item.DisplayName,
-                target,
-                impacts)]);
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
+            [log, .. following.LogEntries],
+            [use, .. following.Events]);
+    }
+
+    private async Task PersistCombatAsync(
+        Run run, Domain.Combats.Tactical.TacticalCombat combat, CancellationToken cancellationToken)
+    {
+        var protagonist = combat.Protagonist;
+        if (protagonist is not null)
+        {
+            run.SyncProtagonistCombatResources(protagonist);
+        }
+
+        var rewardOffer = await _combatResolution.ApplyOutcomeAsync(
+            run, combat, _clock.UtcNow, cancellationToken);
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
     }
 
     private static TacticalAreaShape ParseShape(string shape)

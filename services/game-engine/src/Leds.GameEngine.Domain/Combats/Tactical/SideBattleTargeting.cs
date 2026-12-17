@@ -1,0 +1,121 @@
+namespace Leds.GameEngine.Domain.Combats.Tactical;
+
+/// <summary>Range and areas are defined by rank alone; per-fighter slots never change reach.</summary>
+public static class SideBattleTargeting
+{
+    public static IEnumerable<Combatant> LegalCenters(
+        TacticalCombat combat, Combatant actor, CombatantSkill skill)
+    {
+        if (skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map)
+            return [actor];
+        if (skill.Key == MinaCombatKit.GoldExperience && MinaCombatKit.IsCritical(actor))
+            return actor.IsDefeated ? [] : [actor];
+
+        if (skill.Key == ManeTalents.Pity) return ManeTalents.PityTargets(combat, actor);
+
+        if (skill.Key == ThomasTalents.Link)
+            return combat.Allies.Where(other => other != actor && !other.IsDefeated
+                && ThomasTalents.Effect(other, ThomasTalents.AllyProtection)?.FirstStackSourceId == actor.Id.Value);
+
+        var hostile = IsHostile(skill.TargetingType);
+        return combat.Allies.Concat(combat.Enemies)
+            .Where(other => !other.IsDefeated && (skill.TargetingType == "AllyOrEnemy" || (actor.Side != other.Side) == hostile))
+            .Where(other => (skill.Key is not (TacticalCombat.WatcherWard or ThomasTalents.Analyst) || other != actor) && CanReach(combat, actor, skill, other))
+            .OrderBy(other => combat.PositionOf(other.Id.Value).Slot);
+    }
+
+    public static IReadOnlyCollection<Combatant> ResolveTargets(
+        TacticalCombat combat, Combatant actor, CombatantSkill skill, Guid? targetId)
+    {
+        var centers = LegalCenters(combat, actor, skill).ToList();
+        var target = centers.FirstOrDefault(other => other.Id.Value == targetId);
+        if (target is null)
+            return [];
+
+        if (ManeTalents.ExpandTargets(combat, actor, skill, target) is { } maneTargets) return maneTargets;
+
+        if (skill.Key == TacticalCombat.PlateauGrandService)
+            return TacticalCombat.PlateauTargets(combat, actor, skill, target);
+
+        var shape = skill.TacticalAreaShape;
+        if (shape == TacticalAreaShape.Map)
+        {
+            return combat.Allies.Concat(combat.Enemies)
+                .Where(other => !other.IsDefeated && CanReach(combat, actor, skill, other))
+                .ToList();
+        }
+
+        if (skill.TargetingType == "Self")
+            return [actor];
+
+        // Cross catches a rank; Diamond also catches adjacent ranks, but no physical
+        // area effect hits someone a physical attack cannot reach from the source rank.
+        return InRankArea(combat, target, centers, shape);
+    }
+
+    public static bool IsHostile(string targetingType) =>
+        targetingType switch
+        {
+            "SingleEnemy" or "AllEnemies" => true,
+            "Self" or "SingleAlly" or "AllAllies" or "AllyOrEnemy" => false,
+            _ => throw new Leds.GameEngine.Domain.Common.DomainException(
+                $"Unsupported targeting type: {targetingType}.")
+        };
+
+    public static bool CanReach(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target) =>
+        IsDedicatedBond(skill) ? !actor.IsDefeated && IsLeapingStrike(combat, actor, skill, target)
+            : actor.Side == target.Side
+            || (actor.Side == CombatantSide.Player && TacticalCombat.IsHallHimlit(target))
+            || MinaCombatKit.CanIgnoreRank(actor, skill)
+            || TacticalCombat.IsPlateauRanged(skill)
+            || (TacticalCombat.IsTrainingBoss(actor) && skill.Key == TacticalCombat.TrainingBossRotation)
+            || (TacticalCombat.WatcherTalent(actor, "Inquisition", 4)
+                && TacticalCombat.WatcherStatus(target, TacticalCombat.WatcherSentence)?.FirstStackSourceId == actor.Id.Value)
+            || !UsesOrdinaryRankReach(skill)
+            || SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target))
+            || IsLeapingStrike(combat, actor, skill, target);
+
+    // A magical base attack still uses melee rank reach. Temps dérobé keeps Rémanence's
+    // authored reach restriction when CanIgnoreRank does not explicitly override it.
+    private static bool UsesOrdinaryRankReach(CombatantSkill skill) =>
+        string.Equals(skill.Category, "Physical", StringComparison.OrdinalIgnoreCase)
+        || TacticalBasicAttack.Is(skill) || skill.Key == MinaCombatKit.StandProud;
+
+    public static bool IsDedicatedBond(CombatantSkill skill) =>
+        string.Equals(skill.Key, TacticalCombat.RankWideLeapSkillKey, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The dedicated technique and the passive extension of basic Attack are independent.
+    /// Starting legality is checked separately so a resolved rank-wide Bond keeps its scale on
+    /// every recipient, even if an earlier hit in that same row spent a reflected-damage effect.
+    /// </summary>
+    public static bool IsLeapingStrike(TacticalCombat combat, Combatant actor, CombatantSkill skill, Combatant target)
+    {
+        if (combat.CounterGuardPorteur != actor || target.Side != CombatantSide.Enemy || target.IsDefeated)
+            return false;
+
+        if (IsDedicatedBond(skill))
+            return combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.RankWideLeap);
+
+        return !actor.IsDefeated && combat.CounterGuardUpgrades.HasFlag(CounterGuardTalents.LeapingStrike)
+            && TacticalBasicAttack.IsAnyBasicKey(skill.Key)
+            && TacticalCombat.IsCounterGuardInterceptable(skill)
+            && TacticalCombat.IsCounterGuardMelee(skill)
+            && combat.RankOf(actor) is SideBattleRank.Middle or SideBattleRank.Back
+            && !SideBattleRanks.CanReachPhysically(combat.RankOf(actor), combat.RankOf(target));
+    }
+
+    public static IReadOnlyCollection<Combatant> InRankArea(
+        TacticalCombat combat, Combatant target, IEnumerable<Combatant> eligible, TacticalAreaShape shape)
+    {
+        if (shape == TacticalAreaShape.Single)
+            return [target];
+
+        var rank = combat.RankOf(target);
+        return eligible
+            .Where(other => shape == TacticalAreaShape.Map
+                || Math.Abs((int)combat.RankOf(other) - (int)rank)
+                    <= (shape == TacticalAreaShape.Cross ? 0 : 1))
+            .ToList();
+    }
+}

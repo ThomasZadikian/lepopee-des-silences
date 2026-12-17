@@ -2,9 +2,13 @@ using FluentAssertions;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats;
+using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.EncounterComposition;
 using Leds.GameEngine.Application.Combats.EncounterDrafts;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Infrastructure.Combats.EncounterDrafts;
+using Leds.GameEngine.Infrastructure.Persistence.Mappers;
+using Leds.GameEngine.UnitTests.Common;
 using Moq;
 
 namespace Leds.GameEngine.UnitTests.Combats.EncounterDrafts;
@@ -149,7 +153,7 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new Leds.GameEngine.Domain.Combats.CombatRiskProfile(
                 Leds.GameEngine.Domain.Combats.CombatTier.Normal,
                 Leds.GameEngine.Domain.Combats.RiskTier.Tendu,
-                1.0, 1.0, 1.0, 0));
+                1.0, 1.0, 0));
         return new CombatEncounterDraftGenerator(gateway.Object, policy.Object, riskProfileResolver.Object);
     }
 
@@ -166,6 +170,65 @@ public sealed class CombatEncounterDraftGeneratorTests
         draft.Enemies.Single().EnemyKey.Should().Be("enemy.threshold.doubt-fragment");
     }
 
+    [Theory]
+    [InlineData("Common", 0)]
+    [InlineData("Uncommon", 25)]
+    [InlineData("Rare", 75)]
+    [InlineData("Epic", 125)]
+    [InlineData("Legendary", 175)]
+    [InlineData("Chromatic", 225)]
+    public async Task GenerateAsync_ShouldPreserveCatalogRarityThroughCombatPersistence(string rarity, int expectedPercent)
+    {
+        var definition = FragmentDoute with { Rarity = rarity };
+        var generator = CreateGenerator(CreateGatewayWithSkills([definition]), CreatePolicyThatReturns([definition]));
+
+        // The encounter is a standard combat; a Rare Catalog definition must not turn
+        // it into a rare encounter, and it must not lose rarity on re-opening the combat.
+        var draft = await generator.GenerateAsync(DefaultContext);
+        draft.EncounterType.Should().Be("Combat");
+        CombatEncounterDraftEnemyDto.FromDomain(draft.Enemies.Single()).Rarity.Should().Be(rarity);
+
+        var factory = new CombatFactory();
+        var roster = factory.BuildRoster(CombatId.New(), draft);
+        roster.Allies.Single().Rarity.Should().BeNull();
+        var enemy = roster.Enemies.Single();
+        var ordinary = factory.BuildRoster(CombatId.New(),
+            draft with { Enemies = [draft.Enemies.Single() with { Rarity = null }] }).Enemies.Single();
+        int Boosted(int value) => (int)Math.Round(value * (1m + expectedPercent / 100m), MidpointRounding.AwayFromZero);
+        enemy.MaxVitality.Should().Be(Boosted(ordinary.MaxVitality));
+        enemy.EffectiveAttackPower.Should().Be(Boosted(ordinary.EffectiveAttackPower));
+        enemy.EffectiveSpeed.Should().Be(Boosted(ordinary.EffectiveSpeed));
+
+        var stored = CombatPersistenceMapper.ToEntity(enemy, Guid.NewGuid());
+        stored.Rarity.Should().Be(rarity);
+        var reloaded = CombatPersistenceMapper.ToDomain(stored);
+        var dto = CombatantRuntimeDto.FromDomain(reloaded, 0, TestEmotionalAffinityMatrix.Create());
+        dto.Rarity.Should().Be(rarity);
+        dto.RarityStatBonusPercent.Should().Be(expectedPercent);
+        dto.MaxVitality.Should().Be(enemy.MaxVitality);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_OrdinaryNodesOfTheSameRoomCanHaveDifferentEnemyRarity()
+    {
+        var gateway = CreateGatewayWithSkills([FragmentDoute]);
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([FragmentDoute]);
+        var generator = CreateGenerator(gateway);
+        var context = DefaultContext with
+        {
+            RunId = Guid.Parse("00000000-0000-0000-0000-00000000002a"),
+            RoomId = Guid.Parse("00000000-0000-0000-0000-000000000063"),
+            NodeId = Guid.Parse("00000000-0000-0000-0000-0000000002ca"),
+            InfiniteWayEncounterSeed = "chromatic-node",
+        };
+
+        (await generator.GenerateAsync(context)).Enemies.Single().Rarity.Should().Be("Chromatic");
+        (await generator.GenerateAsync(context)).Enemies.Single().Rarity.Should().Be("Chromatic");
+        var ordinaryNode = context with { NodeId = Guid.Parse("00000000-0000-0000-0000-000000000064") };
+        (await generator.GenerateAsync(ordinaryNode)).Enemies.Single().Rarity.Should().Be("Common");
+    }
+
     [Fact]
     public async Task GenerateAsync_ShouldFilterByRoomTypeAndRiskLevel_ThroughGateway()
     {
@@ -176,6 +239,35 @@ public sealed class CombatEncounterDraftGeneratorTests
 
         gateway.Verify(g => g.ListCompatibleEnemyDefinitionsAsync(
             "Threshold", 2, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_InfiniteWayUsesExactRoomResidentsBeforeCoarseCatalogFilters()
+    {
+        const string room = "room.couloirs";
+        var resident = ResistanceInterieure with
+        {
+            CompatibleRoomTypes = ["Memory"],
+            BoundRoomKeys = [room],
+            MinRiskLevel = 3
+        };
+        var gateway = CreateGatewayWithSkills([FragmentDoute]);
+        gateway.Setup(g => g.ListActiveEnemyDefinitionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([FragmentDoute, resident]);
+
+        var policy = new Mock<IEncounterCompositionPolicy>();
+        var realPolicy = new Leds.GameEngine.Infrastructure.Combats.EncounterComposition.EncounterCompositionPolicy();
+        policy.Setup(p => p.Compose(It.IsAny<EncounterCompositionContext>()))
+            .Returns((EncounterCompositionContext context) => realPolicy.Compose(context));
+
+        var draft = await CreateGenerator(gateway, policy).GenerateAsync(
+            DefaultContext with { RoomKey = room, InfiniteWayEncounterSeed = "test-seed" });
+
+        draft.Enemies.Count.Should().BeInRange(1, 3);
+        draft.Enemies.Should().OnlyContain(enemy => enemy.EnemyKey == resident.Key);
+        draft.Enemies.SelectMany(enemy => enemy.Skills).Should().Contain(skill => skill.Key == SkillShield.Key);
+        gateway.Verify(g => g.ListCompatibleEnemyDefinitionsAsync(
+            It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -353,7 +445,7 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new Leds.GameEngine.Domain.Combats.CombatRiskProfile(
                 Leds.GameEngine.Domain.Combats.CombatTier.Normal,
                 Leds.GameEngine.Domain.Combats.RiskTier.Tendu,
-                1.0, 1.0, 1.0, 0));
+                1.0, 1.0, 0));
 
         var generator = new CombatEncounterDraftGenerator(gateway.Object, policy.Object, riskProfileResolver.Object);
         var draft = await generator.GenerateAsync(DefaultContext);
@@ -363,8 +455,10 @@ public sealed class CombatEncounterDraftGeneratorTests
         draft.Enemies.Should().Contain(e => e.EnemyKey == ResistanceInterieure.Key);
     }
 
-    [Fact]
-    public async Task GenerateAsync_ShouldApplyEliteStatBonus_OnlyToThePreferredEnemy()
+    [Theory]
+    [InlineData("Elite")]
+    [InlineData("Rare")]
+    public async Task GenerateAsync_ShouldNotApplyLegacyEncounterStatBonus(string historicalLabel)
     {
         var preferredEnemy = ResistanceInterieure with { AttackPower = 10, Defense = 10 };
         var escortEnemy = FragmentDoute with { AttackPower = 10, Defense = 10 };
@@ -376,10 +470,9 @@ public sealed class CombatEncounterDraftGeneratorTests
             .Returns(new EncounterCompositionResult(
                 DifficultyBudget: 5,
                 EnemyCount: 2,
-                SelectedEnemies: new[] { preferredEnemy, escortEnemy },
-                PreferredEnemyKey: preferredEnemy.Key));
+                SelectedEnemies: new[] { preferredEnemy, escortEnemy }));
 
-        var context = DefaultContext with { EncounterType = "Elite" };
+        var context = DefaultContext with { EncounterType = historicalLabel };
         var generator = CreateGenerator(gateway, policy);
 
         var draft = await generator.GenerateAsync(context);
@@ -387,12 +480,9 @@ public sealed class CombatEncounterDraftGeneratorTests
         var preferred = draft.Enemies.Single(e => e.EnemyKey == preferredEnemy.Key);
         var escort = draft.Enemies.Single(e => e.EnemyKey == escortEnemy.Key);
 
-        // The preferred pick receives both the two-enemy group scaling (0.92) and the
-        // Elite bonus (1.5): ceil(10 * 0.92 * 1.5) = 14.
-        preferred.AttackPower.Should().Be(14);
-        preferred.Defense.Should().Be(14);
-
-        // The escort receives group scaling, but no Elite bonus.
+        draft.EncounterType.Should().Be("Combat");
+        preferred.AttackPower.Should().Be(10);
+        preferred.Defense.Should().Be(10);
         escort.AttackPower.Should().Be(10);
         escort.Defense.Should().Be(10);
     }

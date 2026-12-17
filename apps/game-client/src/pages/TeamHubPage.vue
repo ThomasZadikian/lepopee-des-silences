@@ -1,29 +1,32 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
 import CharacterPicker from '../features/party/components/CharacterPicker.vue';
 import TeamOverviewTab from '../features/runs/components/team-management/TeamOverviewTab.vue';
 import CharacterStatsTab from '../features/runs/components/team-management/CharacterStatsTab.vue';
-import GrimoireTab from '../features/runs/components/team-management/GrimoireTab.vue';
+import RunAllyLoadout from '../features/runs/components/team-management/RunAllyLoadout.vue';
 import ItemManagementTab from '../features/runs/components/team-management/ItemManagementTab.vue';
+import PalaceWardrobePortrait from '../features/runs/components/team-management/PalaceWardrobePortrait.vue';
+import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
 import BesacePanel from '../shared/components/BesacePanel.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
+import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { useRunStore } from '../features/runs/stores/runStore';
 import type { RunItemDto } from '../features/runs/types/runTypes';
 
-type TabKey = 'equipe' | 'statistiques' | 'grimoire' | 'equipement' | 'besace';
+type TabKey = 'equipe' | 'statistiques' | 'equipement' | 'besace';
 
 const props = defineProps<{
   embedded?: boolean;
+  hideNavigation?: boolean;
   initialTab?: TabKey;
 }>();
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: 'equipe', label: 'Équipe' },
   { key: 'statistiques', label: 'Statistiques' },
-  { key: 'grimoire', label: 'Grimoire' },
   { key: 'equipement', label: 'Équipement' },
   { key: 'besace', label: 'Besace' },
 ];
@@ -48,62 +51,80 @@ const characters = computed(() => {
     .map((member) => rosterById.get(member.id))
     .filter((character): character is NonNullable<typeof character> => Boolean(character));
 });
-const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'grimoire' || activeTab.value === 'equipement');
+const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'equipement');
 
-const selectedCharacterId = ref<string | null>(null);
-const selectedCharacter = computed(() =>
-  characters.value.find((c) => c.id === selectedCharacterId.value) ?? characters.value[0] ?? null,
+const sharedHero = inject(runInspectionHero, null);
+const selectedCharacterId = props.embedded && sharedHero ? sharedHero : ref<string | null>(null);
+const runParty = computed(() => runStore.currentRun?.party?.members ?? []);
+const selectedRunMember = computed(() =>
+  runParty.value.find((member) => member.id === selectedCharacterId.value) ?? runParty.value[0] ?? null,
+);
+const selectedCharacter = computed(() => selectedRunMember.value
+  ? characters.value.find((character) => character.id === selectedRunMember.value?.id) ?? null
+  : characters.value.find((character) => character.id === selectedCharacterId.value) ?? characters.value[0] ?? null,
 );
 
 const runItems = computed<RunItemDto[]>(() => runStore.currentRun?.inventoryItems ?? []);
 const runCapacity = computed(() => runStore.currentRun?.runItemCapacity ?? null);
-
 onMounted(async () => {
   // Toujours rafraîchi à l'ouverture : un profil déjà en cache (visite précédente, autre
   // page) peut dater d'avant qu'un compagnon n'ait été recruté en cours de run — s'arrêter
   // au premier chargement laissait la liste des personnages figée sur son état d'alors.
   await playerStore.loadProfile();
-  selectedCharacterId.value = characters.value[0]?.id ?? null;
+  selectedCharacterId.value ??= runParty.value[0]?.id ?? characters.value[0]?.id ?? null;
 });
 </script>
 
 <template>
-  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded }">
+  <main class="team-hub" :class="{ 'team-hub--embedded': props.embedded, 'carnet-page nocturne-ui nocturne-entry': !props.embedded }">
     <LivingWalls v-if="!props.embedded" />
 
-    <div class="team-hub__content">
+    <div class="team-hub__content" :class="{ 'carnet-paper carnet-standalone': !props.embedded }">
       <button v-if="!props.embedded" class="team-hub__back" @click="router.back()">← sommaire</button>
 
-      <h1 class="team-hub__title">Équipe</h1>
+      <h1 v-if="!hideNavigation" class="team-hub__title">Équipe</h1>
 
-      <nav class="team-hub__tabs" aria-label="Sections de l'équipe">
+      <nav v-if="!hideNavigation" class="team-hub__tabs" aria-label="Sections de l'équipe">
         <button
           v-for="tab in tabs"
           :key="tab.key"
           type="button"
           class="team-hub__tab"
           :class="{ 'team-hub__tab--active': activeTab === tab.key }"
+          :aria-current="activeTab === tab.key ? 'page' : undefined"
           @click="activeTab = tab.key"
         >
           {{ tab.label }}
         </button>
       </nav>
 
-      <CharacterPicker
-        v-if="needsCharacter && characters.length"
-        v-model="selectedCharacterId"
-        :characters="characters"
-        class="team-hub__picker"
-      />
+      <div v-if="needsCharacter && (selectedRunMember || characters.length > 1)" class="team-hub__context">
+        <nav v-if="selectedRunMember" class="wardrobe-party" :aria-label="activeTab === 'equipement' ? 'Héros du vestiaire' : 'Héros de la galerie'">
+          <button v-for="member in runParty" :key="member.id" type="button"
+            :aria-pressed="selectedRunMember.id === member.id" @click="selectedCharacterId = member.id">
+            <PalaceWardrobePortrait :definition-key="member.definitionKey" compact />
+            {{ member.displayName }}
+          </button>
+        </nav>
+        <CharacterPicker
+          v-else
+          v-model="selectedCharacterId"
+          :characters="characters"
+          class="team-hub__picker"
+        />
+      </div>
 
-      <p v-if="playerStore.isLoading && !characters.length && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
+      <RunEquipmentTab v-if="activeTab === 'equipement' && selectedRunMember && runStore.currentRun"
+        :key="selectedRunMember.id" :member="selectedRunMember" :run-id="runStore.currentRun.id" :items="runItems" />
+      <RunAllyLoadout v-else-if="activeTab === 'statistiques' && selectedRunMember"
+        :key="selectedRunMember.id" :member="selectedRunMember" />
+      <p v-else-if="playerStore.isLoading && !playerStore.profile && activeTab !== 'besace'" class="team-hub__status">Chargement…</p>
       <p v-else-if="needsCharacter && !selectedCharacter" class="team-hub__status">Aucun personnage disponible.</p>
       <p v-else-if="activeTab === 'equipe' && !characters.length" class="team-hub__status">Aucun personnage disponible.</p>
 
       <TeamOverviewTab v-else-if="activeTab === 'equipe'" :characters="characters" />
-      <CharacterStatsTab v-else-if="activeTab === 'statistiques'" :character="selectedCharacter!" />
-      <GrimoireTab v-else-if="activeTab === 'grimoire'" :character="selectedCharacter!" />
-      <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" />
+      <CharacterStatsTab v-else-if="activeTab === 'statistiques'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
+      <ItemManagementTab v-else-if="activeTab === 'equipement'" :character="selectedCharacter!" :key="selectedCharacter!.id" />
 
       <template v-else-if="activeTab === 'besace'">
         <p v-if="!runStore.currentRun" class="team-hub__status">Aucune run active.</p>
@@ -114,6 +135,31 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.wardrobe-party { display:flex; flex-wrap:wrap; gap:.4rem; }
+.wardrobe-party button { display:flex; align-items:center; gap:.35rem; text-align:left; padding:.22rem .55rem;
+  border:1px solid #9a794f; border-radius:.35rem; color:#ffe6bb; background:#242637; font:inherit; cursor:pointer; }
+.wardrobe-party button:focus-visible { outline:2px solid #d6a959; outline-offset:2px; }
+.wardrobe-party button[aria-pressed=true] { background:#433141; border-color:#d6a959; box-shadow:inset 0 0 0 1px #d6a959; }
+
+.team-hub__context {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1.25rem;
+  padding: .8rem 1rem;
+  margin-bottom: 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+}
+.team-hub__context :deep(.character-picker__chip) {
+  min-height: 2.45rem;
+  font: 600 .95rem/1.2 var(--font);
+  padding: .45rem .8rem;
+  border-radius: 5px;
+  background: var(--panel);
+}
 .team-hub {
   position: relative;
   min-height: 100dvh;
@@ -122,12 +168,12 @@ onMounted(async () => {
   font-family: var(--font);
 }
 
-.team-hub--embedded { min-height: 0; }
+.team-hub--embedded { min-height: 0; background: transparent; }
 
 .team-hub__content {
   position: relative;
   z-index: 2;
-  max-width: 900px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 48px 40px 96px;
 }
@@ -188,15 +234,27 @@ onMounted(async () => {
   border-color: var(--mint-dim);
 }
 
-.team-hub__picker {
-  margin-bottom: 20px;
-}
+.team-hub__picker { margin: 0; }
 
 .team-hub__status {
   margin-top: 24px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: .08em;
-  color: var(--ink-4);
+  font: .95rem/1.45 var(--font);
+  color: var(--ink-3);
+}
+
+:global(.palace-screen--nocturne .team-hub--embedded .team-hub__context) {
+  background:transparent; border:0; border-bottom:1px solid #b69a6b45; border-radius:0; padding:.15rem 0 .4rem; margin-bottom:.45rem;
+}
+:global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button) {
+  border:0; border-bottom:1px solid transparent; border-radius:0; background:none; color:#e5d8c0; padding:.18rem .48rem;
+}
+:global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button[aria-pressed=true]) {
+  border-bottom-color:#d5ac71; background:none; box-shadow:none; color:#ffdf9d;
+}
+
+@media(max-height:520px), (max-width:440px) {
+  :global(.palace-screen--nocturne .team-hub--embedded .team-hub__context) { margin-bottom:.2rem; padding:.1rem 0 .2rem; }
+  :global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button) { padding:.1rem .27rem; font-size:.72rem; }
+  :global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party .wardrobe-portrait--compact) { width:1.55rem; height:1.55rem; }
 }
 </style>

@@ -1,4 +1,4 @@
-﻿using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Events.ChooseEventOption;
 using Leds.GameEngine.Application.Events.Dtos;
@@ -68,7 +68,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
             return Fade(choiceId);
         }
 
-        var choice = node.Choices.FirstOrDefault(c =>
+        var choice = HallAllySupport.IsRequestChoice(choiceId) ? null : node.Choices.FirstOrDefault(c =>
             string.Equals(c.Key, choiceId, StringComparison.OrdinalIgnoreCase));
 
         if (choice is null)
@@ -89,12 +89,10 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
 
         var fragments = new List<NarrativeFragmentDto>();
         var effects = new List<AppliedConsequenceEffect>();
-        var conditioningState = relationship.AggregateState;
-
-        var applicable = choice.Consequences
-            .Where(c => c.WhenWoundState is null ||
-                        string.Equals(c.WhenWoundState, conditioningState.ToString(), StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        // Old content can still contain fracture-conditioned variants. Keep the
+        // neutral path and its ordinary rewards, not the old wound-specific outcomes.
+        var applicable = choice.Consequences.Where(c => c.WhenWoundState is null
+            || string.Equals(c.WhenWoundState, "Latent", StringComparison.OrdinalIgnoreCase)).ToArray();
 
         IReadOnlyCollection<CatalogRewardCursePool> pools =
             applicable.Any(c => c.Kind == "RewardOrCurseRoll")
@@ -105,9 +103,6 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
         {
             await ApplyConsequenceAsync(consequence, npc, run, sourceNode, relationship, pools, fragments, effects, cancellationToken);
         }
-
-        EvaluateTransgressions(npc, run, relationship);
-        RefreshWounds(npc, run, relationship);
 
         relationship.AdvanceTo(choice.NextNodeKey);
         var encounterCompleted = string.IsNullOrWhiteSpace(choice.NextNodeKey);
@@ -142,38 +137,10 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                 }
                 break;
 
-            case "AdjustRelationship":
-                var appliedDelta = run.ScaleReputationGain(consequence.RelationshipDelta, npc.Key);
-                relationship.AdjustScore(appliedDelta);
-                if (appliedDelta != 0)
-                {
-                    effects.Add(new AppliedConsequenceEffect("reputation", appliedDelta, npc.DisplayName));
-                }
-                break;
-
             case "SetMemoryFlag":
                 if (!string.IsNullOrWhiteSpace(consequence.MemoryFlag))
                 {
                     relationship.SetFlag(consequence.MemoryFlag);
-                }
-                break;
-
-            case "ArmWound":
-                if (!string.IsNullOrWhiteSpace(consequence.WoundKey))
-                {
-                    relationship.SetWoundState(consequence.WoundKey, WoundState.Rompu, canRevert: false);
-                }
-                break;
-
-            case "SootheWound":
-                if (!string.IsNullOrWhiteSpace(consequence.WoundKey))
-                {
-                    var wound = npc.Wounds?.FirstOrDefault(w =>
-                        string.Equals(w.Key, consequence.WoundKey, StringComparison.OrdinalIgnoreCase));
-                    var canRevert = wound is not null &&
-                        !string.Equals(wound.Reversibility, "Irreversible", StringComparison.OrdinalIgnoreCase) &&
-                        !IsWoundHealingBlocked(run);
-                    relationship.SetWoundState(consequence.WoundKey, WoundState.Latent, canRevert);
                 }
                 break;
 
@@ -193,8 +160,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                 if (!string.IsNullOrWhiteSpace(consequence.MemoryFlag))
                 {
                     relationship.SetFlag(consequence.MemoryFlag);
-                    await _playerProfileGateway.GrantReputationMilestoneAsync(
-                        run.PlayerId, npc.Key, consequence.MemoryFlag, run.Id.Value, cancellationToken);
+                    // Preserve authored in-run dialogue / quest flags only.
                 }
                 break;
 
@@ -203,7 +169,7 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
         }
     }
 
-    // ── Offres (compétence / objet / point de compétence) ────────────────────
+    // ── Offres de progression et objets ────────────────────
 
     private async Task<NarrativeFragmentDto> GrantOfferingAsync(
         CatalogDialogueConsequence consequence,
@@ -215,18 +181,31 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
         var offering = npc.Offerings?.FirstOrDefault(o =>
             string.Equals(o.Key, consequence.OfferingKey, StringComparison.OrdinalIgnoreCase));
 
-        if (offering is null || !RequirementsMet(offering.UnlockConditions, relationship, run))
+        if (offering is null
+            || string.Equals(offering.Kind, "Companion", StringComparison.OrdinalIgnoreCase)
+            || !RequirementsMet(offering.UnlockConditions, relationship, run))
         {
             return new NarrativeFragmentDto(npc.DisplayName, "Rien ne se produit.");
         }
 
-        // Historical STATPOINT content is retained for catalog traceability but cannot be
-        // claimed until SFD-090 defines its non-base-stat replacement.
+        // Ignore retired stat-point rewards from unpublished historical content.
         if (string.Equals(offering.Kind, "StatPoint", StringComparison.OrdinalIgnoreCase))
         {
             return new NarrativeFragmentDto(
                 npc.DisplayName,
-                "Cette offrande attend encore sa règle de progression canonique.");
+                "Cette offrande de points de statistiques a été retirée.");
+        }
+
+        if (string.Equals(offering.Kind, "Skill", StringComparison.OrdinalIgnoreCase))
+        {
+            return new NarrativeFragmentDto(
+                npc.DisplayName,
+                "Cette offrande de sort a été retirée.");
+        }
+
+        if (string.Equals(offering.Kind, "ReputationBoost", StringComparison.OrdinalIgnoreCase))
+        {
+            return new NarrativeFragmentDto(npc.DisplayName, "Cette offrande de réputation a été retirée.");
         }
 
         if (offering.IsMajor)
@@ -255,65 +234,11 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
     {
         switch (offering.Kind)
         {
-            case "Skill":
-                if (string.IsNullOrWhiteSpace(offering.TargetKey) || run.PlayerSnapshot is null)
-                {
-                    return "Rien ne se produit.";
-                }
-
-                var protagonistId = run.PlayerSnapshot.Characters.First().CharacterId;
-                await _playerProfileGateway.UnlockSkillAsync(
-                    run.PlayerId, protagonistId, offering.TargetKey, cancellationToken, source: $"npc:{npc.Key}");
-                return $"Une nouvelle compétence s'inscrit en toi — {offering.TargetKey}.";
-
             case "Currency":
                 var currencyAmount = offering.Amount > 0 ? offering.Amount : 1;
 
-                // "Loi du Prêteur" (law.preteur): currency gains are boosted while active.
-                var currencyGainBonusPercent = run.RunModifiers
-                    .Where(m => m.Type == RunModifierType.CurrencyGainBonusPercent && !m.IsConsumed)
-                    .Sum(m => m.Value);
-                var boostedCurrencyAmount = (int)Math.Round(
-                    currencyAmount * (1 + currencyGainBonusPercent / 100.0));
-
-                await _playerProfileGateway.AwardCurrencyAsync(run.PlayerId, boostedCurrencyAmount, cancellationToken);
-                return $"+{boostedCurrencyAmount} Éclats du Palais.";
-
-            case "Companion":
-                if (string.IsNullOrWhiteSpace(offering.TargetKey))
-                {
-                    return "Rien ne se produit.";
-                }
-
-                var kit = offering.CompanionKit
-                    ?? throw new DomainException(
-                        $"Companion offering '{offering.Key}' has no Catalog kit.");
-                await _playerProfileGateway.RecruitCompanionAsync(
-                    run.PlayerId, offering.TargetKey, npc.DisplayName,
-                    maxVitality: kit.MaxVitality,
-                    attackPower: kit.AttackPower,
-                    defense: kit.Defense,
-                    startingGuard: kit.StartingGuard,
-                    speed: kit.Speed,
-                    initiative: kit.Initiative,
-                    focus: kit.Focus,
-                    mana: kit.Mana,
-                    charge: kit.Charge,
-                    skillKeys: kit.SkillKeys,
-                    cancellationToken,
-                    magicAttack: kit.MagicAttack,
-                    magicDefense: kit.MagicDefense);
-                return $"{npc.DisplayName} se joint à vous, désormais — pour de bon.";
-
-            case "ReputationBoost":
-                if (string.IsNullOrWhiteSpace(offering.TargetKey))
-                {
-                    return "Rien ne se produit.";
-                }
-
-                var boost = offering.Amount > 0 ? offering.Amount : 0;
-                run.AdjustNpcRelationshipScore(offering.TargetKey, boost);
-                return $"Un mot glissé en votre faveur — {offering.TargetKey} vous voit désormais autrement.";
+                await _playerProfileGateway.AwardCurrencyAsync(run.PlayerId, currencyAmount, cancellationToken);
+                return $"+{currencyAmount} Éclats du Palais.";
 
             case "Item":
                 if (string.IsNullOrWhiteSpace(offering.TargetKey))
@@ -335,26 +260,16 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                 // la run — même règle qu'à la sélection de récompense.
                 if (itemDef.IsPermanentEligible)
                 {
-                    await _playerProfileGateway.AddPermanentItemsAsync(
+                    await _playerProfileGateway.AddPermanentItemsWithOriginAsync(
                         run.PlayerId, run.PlayerSnapshot!.Characters.First().CharacterId,
-                        [itemDef.Key], run.Id.Value, cancellationToken);
+                        [itemDef.Key], run.Id.Value,
+                        new RunItemOrigin(RunItemOriginKind.Gift, run.CurrentRoom.CatalogBinding?.DisplayName, npc.DisplayName),
+                        cancellationToken);
                     return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
                 }
 
-                // Category/ItemType/Rarity are free-authored strings in the catalog (not enum-backed
-                // at rest) — mapping them straight through Enum.Parse throws for almost any real
-                // catalog value (e.g. ItemType "Container"/"Potion", Rarity "Legendary"/"Unique" has
-                // no RunItemRarity equivalent). Map defensively instead of trusting an exact match.
-                run.AddRunItem(RunItem.Create(
-                    itemDef.Key, itemDef.DisplayName, itemDef.Description,
-                    CatalogRunItemMapper.MapType(itemDef.Category),
-                    CatalogRunItemMapper.MapRarity(itemDef.Rarity),
-                    quantity: offering.Amount > 0 ? offering.Amount : 1,
-                    CatalogRunItemMapper.MapEffect(itemDef.EffectRunType),
-                    effectAmount: itemDef.EffectValue,
-                    isContainer: itemDef.IsContainer,
-                    containerCapacity: itemDef.ContainerCapacity,
-                    isLiquid: itemDef.IsLiquid));
+                run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity: Math.Max(1, offering.Amount)),
+                    new RunItemOrigin(RunItemOriginKind.Gift, run.CurrentRoom.CatalogBinding?.DisplayName, npc.DisplayName));
                 return $"{npc.DisplayName} te tend {itemDef.DisplayName}.";
 
             default:
@@ -498,21 +413,6 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
                 case "FlagAbsent":
                     if (requirement.FlagKey is not null && relationship.HasFlag(requirement.FlagKey)) return false;
                     break;
-                case "WoundStateAtLeast":
-                    if (requirement.WoundKey is null ||
-                        !Enum.TryParse<WoundState>(requirement.RequiredWoundState, ignoreCase: true, out var required) ||
-                        relationship.GetWoundState(requirement.WoundKey) < required)
-                    {
-                        return false;
-                    }
-                    break;
-                case "RelationshipScoreAtLeast":
-                    if (requirement.RequiredRelationshipScore is not int minScore ||
-                        relationship.RelationshipScore < minScore)
-                    {
-                        return false;
-                    }
-                    break;
                 case "PlayerHasContainerItem":
                     if (!run.RunItems.Any(item => item.IsContainer))
                     {
@@ -551,48 +451,6 @@ public sealed class NpcEventChoiceResolver : ICurrentEventChoiceResolver, INpcDi
     private static bool HasCompanion(Run run, string companionDefinitionKey)
         => run.PlayerSnapshot?.Characters.Any(c =>
             string.Equals(c.DefinitionKey, companionDefinitionKey, StringComparison.OrdinalIgnoreCase)) == true;
-
-    private static void EvaluateTransgressions(CatalogNpcDefinition npc, Run run, NpcRelationship relationship)
-    {
-        if (npc.Wounds is null) return;
-
-        foreach (var wound in npc.Wounds)
-        {
-            foreach (var transgression in wound.Transgressions)
-            {
-                var marker = $"__armed:{wound.Key}:{transgression.TriggerFlag}";
-                if (relationship.HasFlag(transgression.TriggerFlag) && !relationship.HasFlag(marker))
-                {
-                    // "Loi du Nom Retenu" (RunModifierType.ReputationChangeDoubled) doubles
-                    // transgression penalties too, not just gains — routed through the same
-                    // ScaleReputationGain used for positive dialogue consequences.
-                    relationship.AdjustScore(run.ScaleReputationGain(transgression.RelationshipPenalty, npc.Key));
-                    relationship.SetWoundState(wound.Key, WoundState.Rompu, canRevert: false);
-                    relationship.SetFlag(marker);
-                }
-            }
-        }
-    }
-
-    private static void RefreshWounds(CatalogNpcDefinition npc, Run run, NpcRelationship relationship)
-    {
-        if (npc.Wounds is null) return;
-
-        var woundHealingBlocked = IsWoundHealingBlocked(run);
-        foreach (var wound in npc.Wounds)
-        {
-            var canRevert = string.Equals(wound.Reversibility, "SoothableByScore", StringComparison.OrdinalIgnoreCase)
-                && !woundHealingBlocked;
-            relationship.RefreshFromScore(wound.Key, wound.TenseThreshold, wound.RuptureThreshold, canRevert);
-        }
-    }
-
-    /// <summary>"Loi du Témoin" (RunModifierType.WoundHealingBlocked) — armed wounds cannot
-    /// be soothed for the floor, either by act or by score; worsening is unaffected since
-    /// NpcRelationship.SetWoundState always allows a state that's >= the current one
-    /// regardless of canRevert.</summary>
-    private static bool IsWoundHealingBlocked(Run run)
-        => run.GetActiveModifiers(RunModifierType.WoundHealingBlocked).Count > 0;
 
     private static CurrentEventChoiceResolutionResult Fade(string choiceId)
     {

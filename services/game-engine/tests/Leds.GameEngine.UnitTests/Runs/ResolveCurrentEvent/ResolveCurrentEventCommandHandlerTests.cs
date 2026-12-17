@@ -15,6 +15,7 @@ using Leds.GameEngine.Application.Events.ResolveNodeEvent;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.Loot;
 using Leds.GameEngine.Application.Rewards.RewardOfferFactory;
+using Leds.GameEngine.Application.Runs.ChangeRunTalents;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
@@ -127,6 +128,55 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         repository.Verify(
             repo => repo.UpdateAsync(run, CancellationToken.None),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task Rest_RecoversLivingPartyOnceWithoutRevivingOrOpeningLoot()
+    {
+        var run = Run.StartNew(Guid.NewGuid(), "rest-test", Room.InfiniteWayLayout, "test",
+            TestGameEngineFactory.CreateThresholdRoom(NodeEventType.Rest), DateTimeOffset.UtcNow,
+            maxHp: 100, currentHp: 100, mana: 40, maxMana: 40,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+        TestGameEngineFactory.EnterNode(run, run.CurrentRoom.AvailableNodes.Single(node => node.EventType == NodeEventType.Rest));
+        var stats = RunCharacterStatSnapshot.Create(100, 12, 7, 0, 10, 10, 0, 40, 0);
+        RunCharacterSnapshot Member(string key) =>
+            RunCharacterSnapshot.Create(Guid.NewGuid(), key, key, stats, [], emotionalRegisterCode: "Neutral");
+        var porteur = Member("character.player.self");
+        var mina = Member("character.mina");
+        var thomas = Member("character.thomas");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur",
+            [porteur, mina, thomas], DateTimeOffset.UtcNow));
+        var maxHp = run.PlayerState.MaxVitality;
+        var maxMana = run.PlayerState.MaxMana;
+        run.ApplyVitalityLoss(maxHp / 2);
+        run.PlayerState.SpendMana(maxMana / 2);
+        var beforeHp = run.PlayerState.CurrentVitality;
+        var beforeMana = run.PlayerState.Mana;
+        mina.UpdateCurrentResources(97, 2);
+        thomas.UpdateCurrentResources(0, 2);
+
+        var repository = new Mock<IRunRepository>();
+        repository.Setup(repo => repo.GetByIdAsync(run.Id, CancellationToken.None)).ReturnsAsync(run);
+        var handler = CreateHandler(repository, CreateDispatcherMock(NodeEventResolutionKind.RestResolved));
+        var request = new ResolveCurrentEventCommand(run.Id.Value);
+
+        var response = await handler.Handle(request, CancellationToken.None);
+
+        response.Outcome.ResolutionKind.Should().Be("RestResolved");
+        response.Run.CurrentRoom.State.Should().Be(RoomState.NodeResolved.ToString());
+        run.PendingRewardOfferId.Should().BeNull();
+        run.CurrentHp.Should().Be(beforeHp + (int)Math.Round(maxHp * 0.25));
+        run.PlayerState.Mana.Should().Be(beforeMana + (int)Math.Round(maxMana * 0.25));
+        mina.CurrentVitality.Should().Be(100);
+        mina.CurrentMana.Should().Be(12);
+        thomas.CurrentVitality.Should().Be(0);
+        thomas.CurrentMana.Should().Be(2);
+
+        await FluentActions.Awaiting(() => handler.Handle(request, CancellationToken.None))
+            .Should().ThrowAsync<Leds.GameEngine.Domain.Common.DomainException>();
+        run.CurrentHp.Should().Be(beforeHp + (int)Math.Round(maxHp * 0.25));
+        mina.CurrentMana.Should().Be(12);
+        repository.Verify(repo => repo.UpdateAsync(run, CancellationToken.None), Times.Once);
     }
 
     [Fact]
@@ -245,7 +295,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         // Room transitioned to NodeResolved — ready for progress.
         response.Run.CurrentRoom.State.Should().Be(RoomState.NodeResolved.ToString());
 
-        // CurrentNodeDepth has not advanced (ProgressRun is a separate command).
+        // The selected node is on the entry row.
         response.Run.CurrentRoom.CurrentNodeDepth.Should().Be(0);
 
         // The target node is now Resolved.
@@ -264,12 +314,49 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.Outcome.Description.Should().NotBeNullOrWhiteSpace();
     }
 
-    [Fact]
-    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent()
+    [Theory]
+    [InlineData(false, RunMode.Normal, 0, 1)]
+    [InlineData(true, RunMode.Normal, 0, 1)]
+    [InlineData(true, RunMode.Normal, 3, 4)]
+    [InlineData(true, RunMode.Normal, 6, 7)]
+    [InlineData(true, RunMode.DeveloperSandbox, 6, 1)]
+    public async Task Handle_ShouldIncludeEncounterDraft_ForCombatEvent(
+        bool hasCatalogBinding, RunMode mode, int companionTalentPoints, int expectedReferenceLevel)
     {
-        var run = TestGameEngineFactory.CreateRun(NodeEventType.Combat);
-        var selectedNode = run.CurrentRoom.AvailableNodes.First();
-        TestGameEngineFactory.EnterNode(run, selectedNode);
+        Run run;
+        MapNode selectedNode;
+        if (hasCatalogBinding)
+        {
+            selectedNode = TestGameEngineFactory.CreateMapNode(row: 0, lane: 1);
+            var room = Room.Create(0, RoomType.Memory, "Welcome",
+                null, [selectedNode]);
+            room.AttachCatalogBinding(new CatalogRoomBinding(
+                "room.halldentree", "Hall", null, null, null, null, null, false));
+            run = Run.StartNew(Guid.NewGuid(), "infinite-way-seed", "gen-test", "markov-test",
+                room, DateTimeOffset.UtcNow, mode: mode,
+                emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+            run.SelectNode(selectedNode.Id.Value);
+        }
+        else
+        {
+            run = TestGameEngineFactory.CreateRun(NodeEventType.Combat);
+            selectedNode = run.CurrentRoom.AvailableNodes.First();
+            TestGameEngineFactory.EnterNode(run, selectedNode);
+        }
+
+        var stats = RunCharacterStatSnapshot.Create(100, 12, 7, 0, 10, 10, 0, 50, 0);
+        RunCharacterSnapshot Member(string key, string name) =>
+            RunCharacterSnapshot.Create(Guid.NewGuid(), key, name, stats, [], emotionalRegisterCode: "Neutral");
+        var porteur = Member("character.player.self", "Le Porteur");
+        var mina = Member("character.mina", "Mina");
+        var thomas = Member("character.thomas", "Thomas");
+        var mane = Member("character.mane", "Mané");
+        run.AttachPlayerSnapshot(RunPlayerSnapshot.Create(run.PlayerId, "Joueur",
+            [porteur, mina, thomas, mane], DateTimeOffset.UtcNow));
+        var tree = HeroTalentTrees.For(mane.DefinitionKey)!;
+        var keys = tree.Branches[0].Talents.Take(companionTalentPoints).Select(node => node.Key);
+        mane.ReplaceTalentKeys(tree.ValidateSelection(
+            (companionTalentPoints == 6 ? keys.Append(tree.Capstone!.Key) : keys).ToArray()));
 
         var repository = new Mock<IRunRepository>();
         repository
@@ -292,13 +379,12 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
-        // catalog to enrich them with status effects; an unconfigured mock returns null
-        // here (Moq's default for a reference-type Task<T> result), which NREs on the
-        // foreach inside it. An empty catalog is a legitimate answer for these tests.
         catalogGateway
             .Setup(g => g.ListSkillDefinitionsByKeysAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<CatalogSkillDefinition>());
+            .ReturnsAsync([
+                new CatalogSkillDefinition("skill.basic.strike", "Frappe", "Inflige un coup de mêlée.",
+                    "Damage", "SingleEnemy", "Damage", 0, 0, 8, [], "Neutral")
+            ]);
         var draftEnemy = new CatalogEnemyDefinition(
             "enemy.threshold.doubt-fragment", "Fragment de Doute", "", "Fragile",
             new[] { "Threshold" }, 1, 1, 2, new[] { "fragile" }, new[] { "skill.basic.strike" },
@@ -349,6 +435,21 @@ public sealed class ResolveCurrentEventCommandHandlerTests
         response.EncounterDraft.Allies.Should().NotBeEmpty();
         response.EncounterDraft.Enemies.Should().Contain(e =>
             e.EnemyKey == "enemy.threshold.doubt-fragment");
+
+        response.TacticalCombat!.SkillDescriptions.Should().Contain(
+            "skill.basic.strike", "Inflige un coup de mêlée.");
+        catalogGateway.Verify(gateway => gateway.ListSkillDefinitionsByKeysAsync(
+            It.Is<IReadOnlyCollection<string>>(keys => keys.Contains("skill.basic.strike")),
+            It.IsAny<CancellationToken>()), Times.Once);
+
+        var expectedRoomKey = hasCatalogBinding ? "room.halldentree" : null;
+        var expectedSeed = mode == RunMode.Normal ? run.Seed : null;
+        draftGenerator.Verify(generator => generator.GenerateAsync(
+            It.Is<CombatEncounterDraftContext>(context => context.RoomKey == expectedRoomKey
+                && context.InfiniteWayEncounterSeed == expectedSeed
+                && context.HeroLevel == expectedReferenceLevel
+                && context.NodeId == selectedNode.Id.Value),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -371,7 +472,6 @@ public sealed class ResolveCurrentEventCommandHandlerTests
             Description: "Le Seigneur du Palais.",
             Tags: [],
             CompatibleRoomTypes: [],
-            CompatiblePalaceRoomStates: [],
             CompatibleRoomClimates: [],
             DialogueGraph: new CatalogNpcDialogueGraph(
                 "npc.himlit.dialogue", "1.0", "rencontre-p1-calme",
@@ -385,7 +485,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
+        // LoadBattleSkillMetadataAsync always looks up enemy/party skill keys against the
         // catalog to enrich them with status effects; an unconfigured mock returns null
         // here (Moq's default for a reference-type Task<T> result), which NREs on the
         // foreach inside it. An empty catalog is a legitimate answer for these tests.
@@ -470,7 +570,7 @@ public sealed class ResolveCurrentEventCommandHandlerTests
 
         var catalogGateway = new Mock<ICatalogContentGateway>();
 
-        // BuildSkillEffectsAsync always looks up enemy/party skill keys against the
+        // LoadBattleSkillMetadataAsync always looks up enemy/party skill keys against the
         // catalog to enrich them with status effects; an unconfigured mock returns null
         // here (Moq's default for a reference-type Task<T> result), which NREs on the
         // foreach inside it. An empty catalog is a legitimate answer for these tests.

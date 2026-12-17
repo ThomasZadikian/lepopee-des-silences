@@ -17,12 +17,20 @@ function baseCharacter(): PlayerCharacterView {
     skills: [],
     stats: {
       maxVitality: 100, attackPower: 12, defense: 6, startingGuard: 0,
-      speed: 10, initiative: 10, focus: 0, mana: 0, charge: 0,
+      speed: 10, focus: 0, mana: 0, charge: 0,
     },
   };
 }
 
 describe('CharacterStatsTab', () => {
+  it.each(['player.self', 'mina', 'thomas'])('uses head-to-toe art for the permanent profile of %s', definition => {
+    const character = { ...baseCharacter(), definitionKey: `character.${definition}` };
+    const view = mount(CharacterStatsTab, { props: { character } });
+    const expected = definition === 'player.self' ? 'porteur' : definition;
+    expect(view.get('.cst-portrait img').attributes('src')).toContain(`${expected}-figure`);
+    view.unmount();
+  });
+
   it('renders effective stats without permanent allocation controls', () => {
     const wrapper = mount(CharacterStatsTab, { props: { character: baseCharacter() } });
 

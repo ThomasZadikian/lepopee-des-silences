@@ -1,6 +1,7 @@
 using Leds.GameEngine.Application.Combats.Actions;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Effects;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
@@ -33,37 +34,12 @@ public interface ITacticalEnemyTurnDriver
 /// pour toujours — le joueur n'a pas la main, et rien ne la lui rend.
 /// </para>
 /// </remarks>
-public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
+public sealed partial class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
 {
     private sealed record EnemySkillPlan(
         CombatantSkill Skill,
-        GridPosition Target,
+        Guid TargetId,
         IReadOnlyCollection<Combatant> Targets);
-
-    /// <summary>
-    /// Les cases qu'un geste adverse s'apprête à couvrir, pour que le joueur puisse les lire
-    /// avant que le coup ne parte.
-    /// </summary>
-    /// <remarks>
-    /// La forme fait foi : c'est elle que la résolution emploiera. On y adjoint les cases des
-    /// cibles réellement retenues, parce qu'une interception (SFD §6.4) peut ramener dans la
-    /// liste un combattant situé hors de la zone nominale, et qu'il serait malhonnête de le
-    /// frapper sans l'avoir annoncé. Une forme <c>carte</c> ne s'annonce pas case par case —
-    /// on se rabat sur les seules cibles, faute de quoi le plateau entier clignoterait.
-    /// </remarks>
-    private static IReadOnlyList<GridPosition> TelegraphCellsFor(
-        Domain.Combats.Tactical.TacticalCombat combat, EnemySkillPlan action)
-    {
-        var shape = TacticalSkillProfile.For(action.Skill).AreaShape;
-
-        var cells = shape == TacticalAreaShape.Map
-            ? []
-            : TacticalTargeting.CellsInArea(combat.Battlefield, action.Target, shape);
-
-        return [.. cells
-            .Concat(action.Targets.Select(t => combat.PositionOf(t.Id.Value)))
-            .Distinct()];
-    }
 
     /// <summary>
     /// Plafond de sécurité sur les tours enchaînés. Un combat réel n'en produit qu'une poignée ;
@@ -75,8 +51,9 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     /// <summary>Seuil de PV pour déclencher un soin (50%).</summary>
     private const double HealThreshold = 0.5;
 
-    /// <summary>Seuil de garde pour déclencher un buff (30% de la garde max).</summary>
-    private const double GuardThreshold = 0.3;
+    // Optional authored skill preferences; target legality and resources still belong to BuildPlan.
+    internal const string PreferUnmarkedTargets = "ai:prefer-unmarked";
+    internal const string PreferCoverage = "ai:prefer-coverage";
 
     private readonly ICombatSkillEffectResolver _effectResolver;
     private readonly IClock _clock;
@@ -107,7 +84,20 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 throw new InvalidOperationException(
                     "Tactical enemy turns did not settle; aborting to avoid an endless loop.");
 
-            log.AddRange(PlayOneTurn(combat, events));
+            var actor = combat.Enemies.First(enemy => enemy.Id.Value == combat.ActiveCombatantId);
+            if (!actor.IsDefeated)
+                events.Add(TacticalCombatEventDto.Turn(actor.Id.Value, actor.DisplayName));
+
+            if (Domain.Combats.Tactical.TacticalCombat.IsHallHimlit(actor))
+            {
+                events.AddRange(RewriteHallDuel(combat, actor));
+                break;
+            }
+
+            if (combat.TrainingBoss is not null && _effectResolver is CombatSkillEffectResolver bossEffects)
+                bossEffects.ResolveTrainingBossPhases(combat, events, log);
+            if (combat.ActiveCombatantId is { } active && combat.Enemies.Any(enemy => enemy.Id.Value == active && !enemy.IsDefeated))
+                log.AddRange(PlayOneTurn(combat, events));
 
             combat.FailIfAllAlliesDefeated();
             combat.CompleteIfAllEnemiesDefeated();
@@ -116,9 +106,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                 break;
 
             combat.AdvanceToNextCombatant();
-            var tick = Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvent(combat);
-            if (tick is not null)
-                events.Add(tick);
+            events.AddRange(Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(combat));
         }
 
         return new TacticalEnemyTurnsResult(log, events);
@@ -127,13 +115,7 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
     private static bool IsEnemyTurn(Domain.Combats.Tactical.TacticalCombat combat) =>
         combat.ActiveCombatantId is { } id && combat.Enemies.Any(e => e.Id.Value == id);
 
-    /// <summary>
-    /// Un tour ennemi : choisir une proie, marcher vers elle, frapper si elle est à portée.
-    /// </summary>
-    /// <remarks>
-    /// L'ordre — cible, puis chemin — vient de <see cref="TacticalEnemyAi"/> : une créature hors
-    /// de portée avance quand même plutôt que de gâcher son tour sur place.
-    /// </remarks>
+    /// <summary>Choose a legal action or advance toward the front rank.</summary>
     private IReadOnlyCollection<CombatLogEntryDto> PlayOneTurn(
         Domain.Combats.Tactical.TacticalCombat combat,
         List<TacticalCombatEventDto> events)
@@ -143,87 +125,96 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         var actorId = combat.ActiveCombatantId!.Value;
         var actor = combat.Enemies.First(e => e.Id.Value == actorId);
 
+        if (_effectResolver is CombatSkillEffectResolver sentinelEffects)
+            sentinelEffects.ResolveSentinelPendingSeal(combat, actor, events, log);
+        if (actor.IsDefeated || combat.Status != CombatStatus.Active || combat.Allies.All(x => x.IsDefeated))
+            return log;
         var prey = TacticalEnemyAi.ChooseTarget(combat, actorId);
         if (prey is null)
             return log;
 
-        var destination = TacticalEnemyAi.ChooseDestination(combat, actorId, prey);
-
-        if (destination != combat.PositionOf(actorId))
+        var action = ChooseAction(combat, actor, prey, out var options);
+        var rank = combat.RankOf(actor);
+        var canAdvance = rank != SideBattleRank.Front && !MinaCombatKit.BlocksRankMovement(actor) && !combat.ButlerIsRankLocked(actor);
+        var guardSkill = TacticalBasicGuard.For(actor);
+        var guardPlan = CanUseSkillUnderLaws(combat, actor, guardSkill)
+            ? BuildPlan(combat, actor, guardSkill, actor) : null;
+        if (guardPlan is not null)
         {
-            var move = combat.MoveActiveCombatant(destination);
-            events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, move.Path));
-
-            log.Add(new CombatLogEntryDto(
-                OccurredAtUtc: _clock.UtcNow.UtcDateTime,
-                Type: "TacticalMove",
-                Message: $"{actor.DisplayName} avance en ({destination.X}, {destination.Y}) "
-                         + $"pour {move.Cost} de mouvement.",
-                ActorId: actorId,
-                SkillKey: null,
-                TargetIds: []));
+            options = [.. options, TacticalBasicGuard.Name];
+            if (!canAdvance) action ??= guardPlan;
         }
-
-        var action = ChooseAction(combat, actor, prey);
         if (action is null)
         {
-            combat.ConsumeBasicAttackRestriction();
-            log.Add(new CombatLogEntryDto(
-                OccurredAtUtc: _clock.UtcNow.UtcDateTime,
-                Type: "EnemyTurnResolved",
-                Message: $"{actor.DisplayName} avance, mais reste hors de portée.",
-                ActorId: actorId,
-                SkillKey: null,
-                TargetIds: []));
+            if (canAdvance)
+            {
+                var nextRank = (SideBattleRank)((int)rank - 1);
+                combat.MoveActiveCombatantToRank(nextRank);
+                events.Add(TacticalCombatEventDto.Move(actorId, actor.DisplayName, nextRank, rank));
+                log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "TacticalMove",
+                    $"{actor.DisplayName} se rapproche.", actorId, null, []));
+            }
+            else
+            {
+                combat.ConsumeBasicAttackRestriction();
+                combat.MarkActiveCombatantActed();
+                log.Add(new CombatLogEntryDto(_clock.UtcNow.UtcDateTime, "EnemyTurnResolved",
+                    $"{actor.DisplayName} attend.", actorId, null, []));
+            }
             return log;
         }
-
-        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(action.Targets);
-        if (combat.PresentationsEnabled && !actor.HasActedThisCombat)
-        {
-            log.Add(new CombatLogEntryDto(
-                _clock.UtcNow.UtcDateTime,
-                "ActionForecast",
-                $"{actor.DisplayName} annonce « {action.Skill.DisplayName} » et sa cible.",
-                actorId,
-                action.Skill.Key,
-                [.. action.Targets.Select(target => target.Id.Value)]));
-        }
-        combat.OrientToward(actorId, action.Target);
+        var optionCooldowns = ProjectOptionCooldowns(combat, actor);
+        var threatened = (action.Skill.Key == TacticalCombat.ButlerFearBow ? combat.Allies : action.Targets)
+            .Where(target => target.Side != actor.Side && !target.IsDefeated)
+            .Select(target => target.Id.Value).ToArray();
+        // Guard and durable effects (including caster buffs or reflected damage) must
+        // travel with this cast, not surface together when its whole turn queue settles.
+        var observed = combat.Allies.Concat(combat.Enemies).ToArray();
+        var before = Runs.TacticalCombat.TacticalImpactRecorder.Capture(observed, includeStateEffects: true, combat: combat);
         if (combat.NextActionRestrictedToBasicAttack)
             combat.ConsumeBasicAttackRestriction();
 
-        // La zone est relevée AVANT la résolution : une cible vaincue quitte aussitôt la grille
-        // (SFD §20.1) et sa case ne figurerait plus dans l'annonce, alors que c'est précisément
-        // là que le coup est parti.
-        var telegraph = TelegraphCellsFor(combat, action);
-
         var resolution = _effectResolver.Resolve(combat, actor, action.Skill, action.Targets);
-        foreach (var affected in action.Targets)
-        {
-            var facingTarget = TacticalSkillProfile.For(action.Skill).AreaShape == TacticalAreaShape.Single
-                ? combat.PositionOf(actorId)
-                : action.Target;
-            combat.OrientToward(affected.Id.Value, facingTarget);
-        }
-        var impacts = Runs.TacticalCombat.TacticalImpactRecorder.Diff(
-            before, action.Targets, combat, resolution.LogEntries);
-        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, action.Targets, impacts);
-
-        var tactical = TacticalSkillProfile.For(action.Skill);
-        if (tactical.OncePerCombat)
-            combat.MarkOnceSkillUsed(action.Skill.Key);
+        var impacts = resolution.PrimaryImpacts ?? Runs.TacticalCombat.TacticalImpactRecorder.Diff(
+            before, observed, resolution.LogEntries, combat);
+        // A redirected recipient is a real target for Charge, unlike a passive
+        // change to an unrelated unit that happened in the same cast.
+        var chargeTargets = resolution.AllyRedirects is { Count: > 0 } redirects
+            ? action.Targets.Concat(observed.Where(unit =>
+                redirects.Any(redirect => redirect.ProtectorId == unit.Id.Value))).DistinctBy(unit => unit.Id).ToArray()
+            : action.Targets;
+        var chargeImpacts = impacts.Where(i => chargeTargets.Any(t => t.Id.Value == i.CombatantId)).ToArray();
+        Runs.TacticalCombat.TacticalChargeRules.AwardUsefulAction(actor, chargeTargets, chargeImpacts);
 
         combat.MarkActiveCombatantActed(action.Skill);
+        var seal = action.Skill.Key is TacticalCombat.SentinelSealKey or TacticalCombat.SentinelGateKey
+            ? combat.ActiveSentinelSeals.SingleOrDefault(pending => pending.CasterId == actorId)
+            : null;
+        var sealCue = seal is null ? null : new SentinelSealDto(seal.CasterId,
+            seal.Ranks.Select(SideBattleRanks.WireName).ToArray(),
+            seal.SafeRank is { } safe ? SideBattleRanks.WireName(safe) : null);
 
         events.Add(TacticalCombatEventDto.Skill(
             actorId,
             actor.DisplayName,
             action.Skill.Key,
             action.Skill.DisplayName,
-            action.Target,
+            action.TargetId,
             impacts,
-            telegraph));
+            options,
+            resolution.AllyRedirects,
+            visual: action.Skill.Key == TacticalCombat.TrainingBossRotation ? "spin"
+                : TacticalCombat.IsHallButler(actor) && TacticalBasicAttack.Is(action.Skill) ? "staff"
+                : TacticalActionVisual.ForSkill(action.Skill)) with
+            {
+                HeroicCues = Runs.TacticalCombat.TacticalImpactRecorder.HeroicCues(resolution.LogEntries, "HeroicLastBreath", "HeroicSecondWind"),
+                OptionCooldowns = optionCooldowns,
+                ThreatenedTargetIds = threatened.Length > 0 && sealCue is null ? threatened : null,
+                SentinelSeal = sealCue,
+                MinaDetonations = Runs.TacticalCombat.TacticalImpactRecorder.ActionDetonations(resolution.LogEntries),
+                HallSconcesExtinguishedBy = resolution.HallSconcesExtinguishedBy,
+            });
+        if (resolution.FollowUpEvents is { } followUp) events.AddRange(followUp);
 
         log.Add(new CombatLogEntryDto(
             OccurredAtUtc: _clock.UtcNow.UtcDateTime,
@@ -238,14 +229,64 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         return log;
     }
 
+    private static IReadOnlyDictionary<string, EnemySkillCooldownDto>? ProjectOptionCooldowns(
+        TacticalCombat combat, Combatant actor)
+    {
+        if (combat.CooldownsOf(actor.Id.Value).Count == 0) return null;
+        var active = actor.Skills.GroupBy(skill => skill.DisplayName, StringComparer.Ordinal)
+            .Select(group => (Name: group.Key, Cooldown: group.Select(skill =>
+                new EnemySkillCooldownDto(combat.RemainingCooldown(actor.Id.Value, skill.Key), skill.Cooldown))
+                .OrderBy(cooldown => cooldown.Remaining).First()))
+            .Where(option => option.Cooldown.Remaining > 0)
+            .ToDictionary(option => option.Name, option => option.Cooldown, StringComparer.Ordinal);
+        return active.Count == 0 ? null : active;
+    }
+
     /// <summary>
     /// La compétence offensive ou utilitaire la plus adaptée que l'ennemi peut utiliser.
     /// Priorise les soins et protections nécessaires, puis l'action offensive la plus forte.
     /// Les zones et les camps passent par les mêmes règles que les actions du joueur.
     /// </summary>
     private EnemySkillPlan? ChooseAction(
-        Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, Combatant prey)
+        Domain.Combats.Tactical.TacticalCombat combat, Combatant actor, Combatant prey,
+        out IReadOnlyList<string> options)
     {
+        options = [];
+        if (TacticalCombat.IsHallButler(actor))
+            return ChooseButlerAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
+        if (TacticalCombat.IsHallPlateau(actor))
+            return ChoosePlateauAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
+        if (TacticalCombat.IsHallSentinel(actor))
+        {
+            var plans = DeveloperSentinelTraining.Candidates(combat, actor)
+                .Where(candidate => CanUseSkillUnderLaws(combat, actor, candidate.Skill)
+                    && actor.Mana >= candidate.Skill.ManaCost
+                    && !string.Equals(candidate.Skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase))
+                .Select(candidate => BuildPlan(combat, actor, candidate.Skill, candidate.Target))
+                .OfType<EnemySkillPlan>().ToArray();
+            options = plans.Select(plan => plan.Skill.DisplayName).Distinct().ToArray();
+            return plans.FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
+        }
+        if (TacticalCombat.IsHallWatcher(actor))
+            return ChooseWatcherAction(combat, actor, prey, out options) ?? FallbackBasic(combat, actor, prey, ref options);
+        if (TacticalCombat.IsTrainingBoss(actor))
+        {
+            var rank = combat.RankOf(actor);
+            var priorities = combat.Allies.Where(unit => !unit.IsDefeated)
+                .OrderBy(unit => unit.CurrentVitality + unit.Guard)
+                .ThenBy(unit => unit.EffectiveDefense)
+                .ThenBy(unit => combat.PositionOf(unit.Id.Value).Slot).ToArray();
+            var plans = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill))
+                .Where(skill => skill.Key == DeveloperBossTraining.Sweep.Key ? rank == SideBattleRank.Front
+                    : rank != SideBattleRank.Front || !TacticalCombat.HasTrainingBossTalent(actor, 2))
+                .Select(skill => priorities
+                    .Where(unit => skill.Key != TacticalCombat.TrainingBossRotation || combat.RankOf(unit) == SideBattleRank.Middle)
+                    .Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(plan => plan is not null))
+                .OfType<EnemySkillPlan>().ToArray();
+            options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
+            return plans.FirstOrDefault(plan => plan.Skill.Key == TacticalCombat.TrainingBossRotation)
+                ?? plans.FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
+        }
         var scripted = _bossBehaviors.FirstOrDefault(behavior =>
                 string.Equals(behavior.BossKey, actor.SourceKey, StringComparison.OrdinalIgnoreCase))
             ?.DecideAction(new BossDecisionContext(combat, actor));
@@ -262,7 +303,10 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             {
                 var plan = BuildPlan(combat, actor, scriptedSkill, scriptedTarget);
                 if (plan is not null)
+                {
+                    options = [plan.Skill.DisplayName];
                     return plan;
+                }
             }
         }
 
@@ -273,44 +317,150 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
                             s.Key,
                             combat.ForgottenSkillKey,
                             StringComparison.OrdinalIgnoreCase))
-            .Where(s => TacticalTargeting.IsHostile(s.TargetingType))
-            .Select(s => BuildPlan(combat, actor, s, prey))
+            .Where(s => SideBattleTargeting.IsHostile(s.TargetingType))
+            .Select(skill => ChooseOffensiveCenter(combat, actor, prey, skill))
             .Where(p => p is not null)
             .Cast<EnemySkillPlan>()
             .ToList();
 
-        var utility = ChooseBestUtilityPlan(combat, actor, offensivePlans.Count > 0);
-        if (utility is not null)
-            return utility;
+        var utilityPlans = RankUtilityPlans(combat, actor, offensivePlans.Count > 0);
+        options = [.. offensivePlans.Concat(utilityPlans)
+            .Select(plan => plan.Skill.DisplayName)
+            .Distinct(StringComparer.Ordinal)];
+        if (utilityPlans.Count > 0)
+            return utilityPlans[0];
 
         return offensivePlans
-            .OrderByDescending(p => SkillPriority(combat, actor, p.Skill))
+            .OrderByDescending(p => SkillPriority(actor, p.Skill))
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
+            .FirstOrDefault() ?? FallbackBasic(combat, actor, prey, ref options);
+    }
+
+    private static EnemySkillPlan? FallbackBasic(TacticalCombat combat, Combatant actor, Combatant prey,
+        ref IReadOnlyList<string> options)
+    {
+        if (!CanUseSkillUnderLaws(combat, actor, TacticalBasicAttack.Descriptor)) return null;
+        var plan = ChooseOffensiveCenter(combat, actor, prey, TacticalBasicAttack.Descriptor);
+        if (plan is not null) options = [.. options, TacticalBasicAttack.Descriptor.DisplayName];
+        return plan;
+    }
+
+    private static EnemySkillPlan? ChooseButlerAction(TacticalCombat combat, Combatant actor, Combatant prey,
+        out IReadOnlyList<string> options)
+    {
+        var candidates = actor.Skills.Where(skill => actor.Mana >= skill.ManaCost && CanUseSkillUnderLaws(combat, actor, skill)
+            && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)
+            && (skill.Key != TacticalCombat.ButlerCall || combat.OpenEnemySlots > 0))
+            .Select(skill =>
+            {
+                var target = skill.Key == TacticalCombat.ButlerTea
+                    ? combat.Enemies.Where(ally => !ally.IsDefeated && ally.CurrentVitality * 4 <= ally.MaxVitality * 3)
+                        .OrderBy(ally => (decimal)ally.CurrentVitality / ally.MaxVitality).FirstOrDefault() ?? prey
+                    : actor;
+                return BuildPlan(combat, actor, skill, target);
+            }).OfType<EnemySkillPlan>().ToArray();
+        options = candidates.Select(plan => plan.Skill.DisplayName).ToArray();
+        // No authored action or target priority: rotate the legal techniques.
+        return candidates.Length == 0 ? null
+            : candidates[(Math.Max(1, combat.ActivationCounts.GetValueOrDefault(actor.Id.Value)) - 1) % candidates.Length];
+    }
+
+    private static EnemySkillPlan? ChooseWatcherAction(TacticalCombat combat, Combatant actor, Combatant prey,
+        out IReadOnlyList<string> options)
+    {
+        var enlightened = TacticalCombat.WatcherTalent(actor, "Clairvoyance", 1);
+        var inquisitor = TacticalCombat.WatcherTalent(actor, "Inquisition", 1);
+        var locked = TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherFocus)?.FirstStackSourceId;
+        if (inquisitor && locked is null)
+        {
+            locked = prey.Id.Value;
+            combat.ApplyWatcherStatus(actor, prey, TacticalCombat.WatcherFocus, "Cible de l’Inquisition", 1);
+        }
+        var opponents = combat.Allies.Where(unit => !unit.IsDefeated)
+            .OrderByDescending(unit => enlightened ? TacticalCombat.WatcherThreat(unit) : 0)
+            .ThenByDescending(unit => enlightened ? Math.Max(unit.EffectiveAttackPower, unit.EffectiveMagicAttack) : 0)
+            .ThenByDescending(unit => inquisitor && unit.Id.Value == locked)
+            .ThenByDescending(unit => unit.Id == prey.Id)
+            .ThenBy(unit => unit.CurrentVitality)
+            .ThenBy(unit => combat.PositionOf(unit.Id.Value).Slot).ToArray();
+        var companions = combat.Enemies.Where(unit => unit != actor && !unit.IsDefeated)
+            .OrderBy(unit => unit.CurrentVitality / (decimal)unit.MaxVitality).ToArray();
+
+        var skills = actor.Skills.Where(skill => CanUseSkillUnderLaws(combat, actor, skill)
+            && !string.Equals(skill.Key, combat.ForgottenSkillKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var plans = new List<EnemySkillPlan>();
+        var midSentence = opponents.FirstOrDefault() is { } primary
+            && TacticalCombat.WatcherStatus(primary, TacticalCombat.WatcherMark) is not null;
+        var priorities = midSentence
+            ? new[] { TacticalCombat.WatcherWard, TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight,
+                TacticalCombat.WatcherInquisition, TacticalCombat.WatcherLantern, TacticalCombat.WatcherAttack }
+            : new[] { TacticalCombat.WatcherWard, TacticalCombat.WatcherVigil, TacticalCombat.WatcherSight,
+                TacticalCombat.WatcherLantern, TacticalCombat.WatcherInquisition, TacticalCombat.WatcherAttack };
+        foreach (var key in priorities)
+        {
+            if (skills.FirstOrDefault(skill => skill.Key == key) is not { } skill || actor.Mana < skill.ManaCost)
+                continue;
+            IEnumerable<Combatant> centers = key switch
+            {
+                TacticalCombat.WatcherWard => companions.Where(unit => combat.WatcherProtector(unit) is null),
+                TacticalCombat.WatcherVigil => companions.Length > 0
+                    && actor.CurrentVitality * 2 <= actor.MaxVitality
+                    && TacticalCombat.WatcherStatus(actor, TacticalCombat.WatcherSacrifice) is null ? [actor] : [],
+                TacticalCombat.WatcherSight => opponents.Take(1)
+                    .Where(unit => TacticalCombat.WatcherStatus(unit, TacticalCombat.WatcherMarkedBySight) is null),
+                TacticalCombat.WatcherLantern => opponents.Where(unit =>
+                    TacticalCombat.WatcherStatus(unit, "hall.watcher.blue-fire") is null),
+                _ => opponents,
+            };
+            var plan = centers.Select(unit => BuildPlan(combat, actor, skill, unit)).FirstOrDefault(p => p is not null);
+            if (plan is not null) plans.Add(plan);
+        }
+        options = plans.Select(plan => plan.Skill.DisplayName).ToArray();
+        return plans.FirstOrDefault();
+    }
+
+    private static EnemySkillPlan? ChooseOffensiveCenter(TacticalCombat combat, Combatant actor, Combatant prey,
+        CombatantSkill skill)
+    {
+        var preferCoverage = skill.Tags.Contains(PreferCoverage, StringComparer.Ordinal);
+        var preferUnmarked = skill.Tags.Contains(PreferUnmarkedTargets, StringComparer.Ordinal);
+        var effectKeys = preferUnmarked
+            ? skill.StatusEffects.Where(effect => !effect.AppliesToActor).Select(effect => effect.Key).ToArray() : [];
+
+        var centers = SideBattleTargeting.LegalCenters(combat, actor, skill);
+        if (!preferCoverage && effectKeys.Length == 0)
+            return centers.OrderBy(target => target.Id == prey.Id ? 0 : 1)
+                .ThenBy(target => target.CurrentVitality)
+                .ThenBy(target => target.Id.Value)
+                .Select(target => BuildPlan(combat, actor, skill, target))
+                .FirstOrDefault(plan => plan is not null);
+
+        return centers.Select(target => (Target: target, Plan: BuildPlan(combat, actor, skill, target)))
+            .Where(candidate => candidate.Plan is not null)
+            .OrderByDescending(candidate => preferCoverage ? candidate.Plan!.Targets.Count : 0)
+            .ThenByDescending(candidate => effectKeys.Length == 0 ? 0 : candidate.Plan!.Targets.Count(target =>
+                effectKeys.Any(key => !target.StatusEffects.Any(active =>
+                    active.Key == key && !active.IsExpired(combat.StatusClockFor(target.Id.Value))))))
+            .ThenBy(candidate => candidate.Target.Id == prey.Id ? 0 : 1)
+            .ThenBy(candidate => candidate.Target.CurrentVitality)
+            .ThenBy(candidate => candidate.Target.Id.Value)
+            .Select(candidate => candidate.Plan)
             .FirstOrDefault();
     }
 
+    private static bool IsGuard(CombatantSkill skill) => skill.SkillType == "Guard" || skill.EffectType == "Guard";
+
     private static double SkillPriority(
-        TacticalCombat combat,
         Combatant actor,
         CombatantSkill skill)
     {
-        var rare = skill.IsUltimate
-            || skill.Tags.Any(tag =>
-                string.Equals(tag, "Rare", StringComparison.OrdinalIgnoreCase));
-        var rareMultiplier = combat.RiskTier switch
-        {
-            RiskTier.Calme => rare ? 0.6 : 1.0,
-            RiskTier.Tendu => rare ? 0.9 : 1.0,
-            RiskTier.Dangereux or RiskTier.Perilleux => rare ? 1.25 : 1.0,
-            _ => rare ? 1.6 : 1.0
-        };
         var familyAggression = actor.Archetype.ToLowerInvariant() switch
         {
             "rupture" or "skirmisher" or "bruiser" => 1.15,
             "support" or "guard" => 0.9,
             _ => 1.0
         };
-        return skill.BasePower * rareMultiplier * familyAggression;
+        return skill.BasePower * familyAggression;
     }
 
     private static EnemySkillPlan? BuildPlan(
@@ -319,91 +469,44 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         CombatantSkill skill,
         Combatant intendedTarget)
     {
-        var tactical = TacticalSkillProfile.For(skill);
-        if (tactical.OncePerCombat && combat.HasUsedOnceSkill(skill.Key))
-            return null;
         if (combat.RemainingCooldown(actor.Id.Value, skill.Key) > 0)
             return null;
         if (skill.ChargeCost > actor.Charge)
             return null;
 
+        if (skill.Key == TacticalCombat.TrainingBossRotation && actor.Mana < skill.ManaCost) return null;
         var missingMana = Math.Max(0, skill.ManaCost - actor.Mana);
         var lethalSacrifice = missingMana * 2 >= actor.CurrentVitality && missingMana > 0;
-        if (lethalSacrifice && !MayChooseLethalSacrifice(combat, actor))
+        if (lethalSacrifice)
             return null;
 
-        var origin = combat.PositionOf(actor.Id.Value);
-        var intendedCenter = skill.TargetingType == "Self" || tactical.AreaShape == TacticalAreaShape.Map
-            ? origin
-            : combat.PositionOf(intendedTarget.Id.Value);
-
-        var effectiveRange = actor.HasTacticalSlow
-            ? Math.Max(1, tactical.Range / 2)
-            : tactical.Range;
-        if (!TacticalTargeting.IsInRange(
-                combat.Battlefield,
-                origin,
-                intendedCenter,
-                effectiveRange,
-                tactical.RequiresLineOfSight))
+        var center = skill.TargetingType == "Self" || skill.TacticalAreaShape == TacticalAreaShape.Map
+            ? actor.Id.Value
+            : intendedTarget.Id.Value;
+        var targets = SideBattleTargeting.ResolveTargets(combat, actor, skill, center);
+        if (targets.Count == 0 || (IsGuard(skill) && targets.All(target => target.Guard > 0)))
             return null;
-
-        var interceptor = tactical.RequiresLineOfSight
-            && tactical.AreaShape != TacticalAreaShape.Map
-                ? TacticalTargeting.FindInterceptor(combat, origin, intendedCenter)
-                : null;
-        var center = interceptor is null
-            ? intendedCenter
-            : combat.PositionOf(interceptor.Id.Value);
-        var affectedCells = tactical.AreaShape == TacticalAreaShape.Map
-            ? null
-            : TacticalTargeting.CellsInArea(combat.Battlefield, center, tactical.AreaShape);
-        var targets = TacticalTargeting.ResolveTargets(
-                combat,
-                affectedCells,
-                actor.Side,
-                TacticalTargeting.IsHostile(skill.TargetingType),
-                tactical.AreaShape)
-            .ToList();
-
-        if (interceptor is not null && targets.All(t => t.Id != interceptor.Id))
-            targets.Add(interceptor);
-
-        return targets.Count == 0 ? null : new EnemySkillPlan(skill, center, targets);
-    }
-
-    private static bool MayChooseLethalSacrifice(
-        TacticalCombat combat,
-        Combatant actor)
-    {
-        if ((int)combat.RiskTier < (int)RiskTier.Dangereux)
-            return false;
-
-        var familyAllowsSacrifice = actor.Archetype.ToLowerInvariant() switch
-        {
-            "support" or "guard" or "fragile" => combat.RiskTier == RiskTier.Fatal,
-            _ => true
-        };
-        return familyAllowsSacrifice;
+        return new EnemySkillPlan(skill, center, targets);
     }
 
     /// <summary>
-    /// Choisit la meilleure compétence utilitaire en fonction du contexte (O-009).
+    /// Énumère les options utilitaires pertinentes, dans le même ordre de priorité (O-009).
     /// </summary>
-    private EnemySkillPlan? ChooseBestUtilityPlan(
+    private IReadOnlyList<EnemySkillPlan> RankUtilityPlans(
         TacticalCombat combat,
         Combatant actor,
         bool hasOffensiveSkills)
     {
         var allies = combat.Enemies.Where(e => !e.IsDefeated).ToList();
         var utilitySkills = actor.Skills
+            .Where(s => !string.Equals(s.Key, TacticalBasicGuard.LegacyKey, StringComparison.OrdinalIgnoreCase))
             .Where(s => CanUseSkillUnderLaws(combat, actor, s))
             .Where(s => string.IsNullOrWhiteSpace(combat.ForgottenSkillKey)
                         || !string.Equals(
                             s.Key,
                             combat.ForgottenSkillKey,
                             StringComparison.OrdinalIgnoreCase))
-            .Where(s => !TacticalTargeting.IsHostile(s.TargetingType))
+            .Where(s => !SideBattleTargeting.IsHostile(s.TargetingType))
             .ToList();
 
         var wounded = allies
@@ -411,35 +514,28 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
             .OrderBy(e => e.CurrentVitality / (double)e.MaxVitality)
             .ThenBy(e => e.Id.Value)
             .ToList();
-        var healingPlan = utilitySkills
-            .Where(s => s.SkillType == "Heal" || s.EffectType == "Heal")
-            .SelectMany(s => wounded.Select(target => BuildPlan(combat, actor, s, target)))
-            .FirstOrDefault(p => p is not null);
-        if (healingPlan is not null)
-            return healingPlan;
+        var exposed = allies.Where(e => e.Guard == 0).OrderBy(e => e.Id.Value).ToList();
 
-        var exposed = allies
-            .Where(e => e.Guard <= e.MaxVitality * GuardThreshold)
-            .OrderBy(e => e.Guard)
-            .ThenBy(e => e.Id.Value)
-            .ToList();
-        var guardPlan = utilitySkills
-            .Where(s => s.SkillType == "Guard" || s.EffectType == "Guard")
-            .SelectMany(s => exposed.Select(target => BuildPlan(combat, actor, s, target)))
-            .FirstOrDefault(p => p is not null);
-        if (guardPlan is not null)
-            return guardPlan;
+        IEnumerable<EnemySkillPlan> PlansFor(IEnumerable<CombatantSkill> skills, IReadOnlyList<Combatant> candidates) =>
+            skills.Select(skill => candidates.Select(target => BuildPlan(combat, actor, skill, target))
+                    .FirstOrDefault(plan => plan is not null))
+                .OfType<EnemySkillPlan>();
 
-        if (hasOffensiveSkills)
-            return null;
+        var preferred = PlansFor(utilitySkills.Where(s => s.SkillType == "Heal" || s.EffectType == "Heal"), wounded)
+            .Concat(PlansFor(utilitySkills.Where(IsGuard), exposed))
+            .ToArray();
+        if (preferred.Length > 0)
+            return preferred;
+
+        if (hasOffensiveSkills || combat.RankOf(actor) != SideBattleRank.Front)
+            return [];
 
         return utilitySkills
             .Select(s => BuildPlan(combat, actor, s, actor))
-            .Where(p => p is not null)
-            .Cast<EnemySkillPlan>()
+            .OfType<EnemySkillPlan>()
             .OrderByDescending(p => p.Skill.BasePower)
             .ThenBy(p => p.Skill.Key, StringComparer.Ordinal)
-            .FirstOrDefault();
+            .ToArray();
     }
 
     private static bool CanUseSkillUnderLaws(
@@ -448,19 +544,11 @@ public sealed class TacticalEnemyTurnDriver : ITacticalEnemyTurnDriver
         CombatantSkill skill)
     {
         if (combat.NextActionRestrictedToBasicAttack
-            && !string.Equals(
-                skill.Key,
-                "skill.basic.strike",
-                StringComparison.OrdinalIgnoreCase))
+            && !TacticalBasicAttack.IsAnyBasicKey(skill.Key))
         {
             return false;
         }
 
-        return !combat.TapisPropreEnabled
-            || actor.HasActedThisCombat
-            || !string.Equals(
-                skill.SkillType,
-                "Damage",
-                StringComparison.OrdinalIgnoreCase);
+        return !combat.IsAttackBlockedByTapisPropre(actor, skill);
     }
 }

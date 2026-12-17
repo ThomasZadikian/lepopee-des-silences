@@ -10,6 +10,8 @@ public sealed record ArchetypeDefinitionSnapshot(
     IReadOnlyCollection<string> StarterKnownSkills,
     IReadOnlyCollection<string> StarterEquippedSkills)
 {
+    public const string PorteurKey = "archetype.porteur";
+
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Key)) throw new DomainException("Archetype key is required.");

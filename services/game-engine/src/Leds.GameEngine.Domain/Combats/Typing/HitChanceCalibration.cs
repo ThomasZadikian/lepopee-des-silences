@@ -1,21 +1,26 @@
 namespace Leds.GameEngine.Domain.Combats.Typing;
 
-/// <summary>
-/// Single tuning surface for the hit/miss roll on damaging skills. Deterministic,
-/// like <see cref="CriticalHitCalibration"/> — see <see cref="DeterministicCombatRoll"/>.
-/// </summary>
+public enum HitOutcome
+{
+    Landed,
+    Missed,
+    Dodged
+}
+
+/// <summary>Partitions a single deterministic roll between a hit, a dodge and a miss.</summary>
 public static class HitChanceCalibration
 {
-    /// <summary>Base chance to hit, before any equipment/effect bonus.</summary>
-    public const double BaseHitChance = 0.90;
+    public const int BaseAccuracyPercent = 97;
 
-    /// <summary>
-    /// Maps an attacker's equipment-driven hit chance bonus (percentage points,
-    /// e.g. 10 for Lunettes d'érudit) onto the final hit chance, capped at 100%.
-    /// </summary>
-    public static double HitChanceFromBonus(int bonusPercent)
+    public static HitOutcome Resolve(double roll, int accuracyModifier, int targetEvasion)
     {
-        var chance = BaseHitChance + bonusPercent / 100.0;
-        return chance > 1.0 ? 1.0 : chance;
+        var accuracy = (double)BaseAccuracyPercent + accuracyModifier;
+        if (roll >= Math.Clamp(accuracy, 0, 100) / 100)
+            return HitOutcome.Missed;
+
+        // Only the rolls that passed accuracy but would not beat the defender's
+        // evasion count as dodges. Extra accuracy can still overcome evasion.
+        var chanceToLand = Math.Clamp(accuracy - Math.Max(0, targetEvasion), 0, 100) / 100;
+        return roll >= chanceToLand ? HitOutcome.Dodged : HitOutcome.Landed;
     }
 }

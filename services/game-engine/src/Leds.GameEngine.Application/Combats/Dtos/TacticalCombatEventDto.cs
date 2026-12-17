@@ -1,18 +1,14 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
+
 namespace Leds.GameEngine.Application.Combats.Dtos;
 
-/// <summary>Ce qu'un combattant a encaissé, à l'endroit où il l'a encaissé.</summary>
+/// <summary>Ce qu'un combattant a encaissé.</summary>
 public sealed record TacticalImpactDto(
     Guid CombatantId,
-    int X,
-    int Y,
-    /// <summary>Vitalité perdue. Négative pour un soin — la même case sert aux deux.</summary>
+    /// <summary>Vitalité perdue. Négative pour un soin.</summary>
     int VitalityDelta,
     bool Defeated,
-    /// <summary>
-    /// Le coup est parti mais n'a pas touché. Sans ce drapeau, une esquive est indistinguable
-    /// d'une compétence sans effet chiffré : dans les deux cas la vitalité ne bouge pas, et
-    /// le joueur voit une action se lancer sans jamais savoir pourquoi elle n'a rien fait.
-    /// </summary>
+    /// <summary>La précision de l'attaquant a échoué.</summary>
     bool Missed = false,
     /// <summary>
     /// Ce que la Garde a encaissé à la place de la vitalité. Un coup entièrement absorbé laisse
@@ -27,101 +23,169 @@ public sealed record TacticalImpactDto(
     /// entrées de journal WeaknessHit/ResistedHit/ImmuneHit (TacticalImpactRecorder.Diff).
     /// Null quand l'effet fut neutre (ni faiblesse, ni résistance, ni immunité).
     /// </summary>
-    string? Effectiveness = null);
+    string? Effectiveness = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int GuardGranted = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalAppliedEffectDto>? AppliedEffects = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    TacticalPeriodicEffectDto? PeriodicEffect = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? PeriodicEffectsAfter = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? PeriodicEffectsBefore = null,
+    /// <summary>Full non-vitality list after this impact (null = unchanged, empty = cleared).</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsAfter = null,
+    /// <summary>Full non-vitality list just before this impact, for reconstructing replay start.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CombatantStatusEffectDto>? NonVitalityEffectsBefore = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MaxVitalityBefore = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MaxVitalityAfter = null,
+    /// <summary>A temporary capacity grant or clamp changes HP, but is not a heal or attack.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool VitalityCapacityOnly = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<Guid>? SharedProtectionFor = null,
+    /// <summary>A landed critical hit confirmed by the resolver, including hits absorbed by Guard.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Critical = false,
+    /// <summary>La précision aurait suffi sans l'esquive de la cible.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Dodged = false,
+    [property: System.Text.Json.Serialization.JsonIgnore]
+    TacticalDamageCredit? DamageCredit = null,
+    /// <summary>Resolved shield and reflected-contact cues; they never add a damage event.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalReflectionCueDto>? ReflectionCues = null);
 
-/// <summary>Une case du trajet, dans l'ordre où elle est foulée.</summary>
-public sealed record TacticalStepDto(int X, int Y);
+public sealed record TacticalReflectionCueDto(string Kind, string Phase, Guid OtherId);
 
-/// <summary>
-/// Un moment du combat, décrit assez précisément pour être <b>rejoué</b> à l'écran.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Le serveur résout un tour entier d'un coup — c'est la bonne façon de garantir l'autorité et
-/// la cohérence. Mais un joueur qui voit l'état d'avant puis l'état d'après ne comprend rien à
-/// ce qui s'est passé : les figures se téléportent et les dégâts apparaissent sans cause.
-/// </para>
-/// <para>
-/// Cette chronologie est le remède : elle ne rejoue pas la <i>décision</i> — elle est prise, et
-/// définitivement — mais sa <i>mise en scène</i>. Le client la déroule à son rythme, avec un
-/// temps de réflexion avant chaque geste ennemi et un pas de marche par case.
-/// </para>
-/// </remarks>
+public sealed record TacticalDamageCredit(Guid SourceId, string SkillKey, string SkillName);
+
+public sealed record TacticalPeriodicEffectDto(string Name, IReadOnlyList<Guid> SourceIds,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? EffectKey = null);
+
+public sealed record TacticalAppliedEffectDto(string Key, string Name, string Kind);
+
+public sealed record MinaDetonationDto(Guid TargetId, string Kind);
+
+public sealed record EnemySkillCooldownDto(int Remaining, int Total);
+
+/// <summary>An authoritative action or periodic effect, replayed by the client in order.</summary>
 public sealed record TacticalCombatEventDto(
-    /// <summary>« Move », « Skill » ou « Item ».</summary>
     string Kind,
     Guid ActorId,
     string ActorName,
-    /// <summary>Le trajet, case par case. Vide pour une action.</summary>
-    IReadOnlyList<TacticalStepDto> Path,
     string? SkillKey,
     string? SkillName,
-    int? TargetX,
-    int? TargetY,
+    Guid? TargetId,
     IReadOnlyList<TacticalImpactDto> Impacts,
-    /// <summary>
-    /// Les cases que ce geste va couvrir, annoncées <b>avant</b> qu'il ne parte.
-    /// </summary>
-    /// <remarks>
-    /// C'est la seule information qu'aucun état ne porte : une fois le coup résolu, la zone a
-    /// disparu et il n'en reste que les conséquences. Renseignée par le serveur plutôt que
-    /// devinée côté client, parce que lui seul connaît la forme réellement employée et les
-    /// cibles réellement retenues — et parce qu'une cible manquée doit tout de même figurer
-    /// dans la zone annoncée. Pour un déplacement, c'est le trajet lui-même.
-    /// </remarks>
-    IReadOnlyList<TacticalStepDto>? TelegraphCells = null)
+    string? Rank = null,
+    string? PreviousRank = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? Options = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<AllyRedirectDto>? AllyRedirects = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? AllyProtectorId = null,
+    /// <summary>Optional presentation cue; never changes the targets or impacts of the action.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Visual = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? DelayedRiposteProtectedId = null,
+    // Snapshot while the enemy is choosing, not after its chosen action starts a new cooldown.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, EnemySkillCooldownDto>? OptionCooldowns = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? SpawnedId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Automatic = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool CounterGuardExpired = false,
+    // Source of truth for the floor telegraph, not a reconstruction from the chosen target.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    SentinelSealDto? SentinelSeal = null,
+    // A ground impact can occur even when the entire rank is empty or takes no damage.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? GroundRanks = null,
+    // Confirmed detonations, never inferred from displayed names or an applied fuse.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<MinaDetonationDto>? MinaDetonations = null,
+    // Intended targets selected before the action resolves; independent of hits and redirects.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<Guid>? ThreatenedTargetIds = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool SecondOpeningExpired = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<HeroicCombatCueDto>? HeroicCues = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? WatcherPullSourceId = null,
+    // The hall changed on this action, at the confirmed impact on this fighter.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? HallSconcesExtinguishedBy = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null)
 {
+    public const string TurnKind = "Turn";
     public const string MoveKind = "Move";
     public const string SkillKind = "Skill";
     public const string ItemKind = "Item";
     public const string TickKind = "Tick";
+    public const string AllyKind = "Ally";
 
-    private static IReadOnlyList<TacticalStepDto> Cells(
-        IEnumerable<Domain.Combats.Tactical.GridPosition> cells) =>
-        [.. cells.Select(p => new TacticalStepDto(p.X, p.Y))];
+    // A playback boundary, not a skill, impact or extra simulation step.
+    public static TacticalCombatEventDto Turn(Guid actorId, string actorName) =>
+        new(TurnKind, actorId, actorName, null, null, null, []);
+
+    public static TacticalCombatEventDto Ally(Guid actorId, string actorName, string allyName, Guid targetId, Guid protectorId) =>
+        new(AllyKind, actorId, actorName, null, allyName, targetId, [], AllyProtectorId: protectorId);
 
     public static TacticalCombatEventDto Move(
-        Guid actorId, string actorName, IEnumerable<Domain.Combats.Tactical.GridPosition> path)
-    {
-        // Le trajet EST l'annonce : le montrer avant de l'emprunter dit d'où la créature va
-        // surgir, ce qui devient illisible une fois qu'elle est arrivée.
-        var steps = Cells(path);
-
-        return new(MoveKind, actorId, actorName, steps, null, null, null, null, [], steps);
-    }
+        Guid actorId, string actorName, SideBattleRank? rank = null, SideBattleRank? previousRank = null) =>
+        new(MoveKind, actorId, actorName, null, null, null, [],
+            rank is { } destination ? SideBattleRanks.WireName(destination) : null,
+            previousRank is { } origin ? SideBattleRanks.WireName(origin) : null);
 
     public static TacticalCombatEventDto Skill(
-        Guid actorId,
-        string actorName,
-        string skillKey,
-        string skillName,
-        Domain.Combats.Tactical.GridPosition target,
-        IReadOnlyList<TacticalImpactDto> impacts,
-        IEnumerable<Domain.Combats.Tactical.GridPosition>? telegraphCells = null) =>
-        new(SkillKind, actorId, actorName, [], skillKey, skillName, target.X, target.Y, impacts,
-            telegraphCells is null ? [new TacticalStepDto(target.X, target.Y)] : Cells(telegraphCells));
+        Guid actorId, string actorName, string skillKey, string skillName, Guid targetId,
+        IReadOnlyList<TacticalImpactDto> impacts, IReadOnlyList<string>? options = null,
+        IReadOnlyList<AllyRedirectDto>? allyRedirects = null, string? visual = null) =>
+        new(SkillKind, actorId, actorName, skillKey, skillName, targetId, impacts, Options: options,
+            AllyRedirects: allyRedirects, Visual: visual);
 
     public static TacticalCombatEventDto Item(
-        Guid actorId,
-        string actorName,
-        string itemKey,
-        string itemName,
-        Domain.Combats.Tactical.GridPosition target,
-        IReadOnlyList<TacticalImpactDto> impacts,
-        IEnumerable<Domain.Combats.Tactical.GridPosition>? telegraphCells = null) =>
-        new(ItemKind, actorId, actorName, [], itemKey, itemName, target.X, target.Y, impacts,
-            telegraphCells is null ? [new TacticalStepDto(target.X, target.Y)] : Cells(telegraphCells));
-
-    /// <summary>
-    /// A DoT/HoT tick landing on whoever's activation just began — no actor decision, no path,
-    /// no telegraph, just what a status effect did to its owner on its own. <paramref
-    /// name="impacts"/> carries one entry per periodic effect that dealt damage or healing this
-    /// activation (several stacked DoTs can tick in the same one).
-    /// </summary>
-    public static TacticalCombatEventDto Tick(
-        Guid combatantId,
-        string combatantName,
-        Domain.Combats.Tactical.GridPosition position,
+        Guid actorId, string actorName, string itemKey, string itemName, Guid targetId,
         IReadOnlyList<TacticalImpactDto> impacts) =>
-        new(TickKind, combatantId, combatantName, [], null, null, position.X, position.Y, impacts, null);
+        new(ItemKind, actorId, actorName, itemKey, itemName, targetId, impacts);
+
+    public static TacticalCombatEventDto Tick(
+        Guid combatantId, string combatantName, IReadOnlyList<TacticalImpactDto> impacts) =>
+        new(TickKind, combatantId, combatantName, null, null, combatantId, impacts);
+}
+
+/// <summary>Actual change of recipient decided by the combat engine.</summary>
+public sealed record AllyRedirectDto(
+    Guid ProtectedId,
+    Guid ProtectorId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Kind = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<TacticalRankChangeDto>? RankChanges = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? DelayedRiposteTriggerRound = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsDamageCancelled = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsHeroicCounterGuard = false);
+
+public sealed record HeroicCombatCueDto(string Key, Guid TargetId);
+
+public sealed record TacticalRankChangeDto(Guid CombatantId, string PreviousRank, string Rank)
+{
+    public static TacticalRankChangeDto FromDomain(TacticalCombat.CounterGuardRankChange change) =>
+        new(change.CombatantId, SideBattleRanks.WireName(change.Previous), SideBattleRanks.WireName(change.Rank));
 }

@@ -19,6 +19,9 @@ public sealed class GetPalaceLawDefinitionByKeyQueryHandler
         GetPalaceLawDefinitionByKeyQuery request,
         CancellationToken cancellationToken)
     {
+        if (RetiredPalaceLaws.Contains(request.Key))
+            return new GetPalaceLawDefinitionByKeyResponse(null);
+
         if (_readStore is IPalaceLawDefinitionDtoReadStore dtoReadStore)
         {
             return new GetPalaceLawDefinitionByKeyResponse(

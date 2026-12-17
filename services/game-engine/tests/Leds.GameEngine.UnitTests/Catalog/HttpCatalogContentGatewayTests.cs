@@ -701,58 +701,6 @@ public sealed class HttpCatalogContentGatewayTests
     }
 
     [Fact]
-    public async Task ListNpcDefinitionsAsync_ShouldMapPalaceRoomStates_WhenPresent()
-    {
-        var httpResponse = new
-        {
-            Definitions = new[]
-            {
-                new
-                {
-                    Key = "npc-silent-witness",
-                    Name = "Témoin silencieux",
-                    Description = "Une silhouette figée.",
-                    Tags = Array.Empty<string>(),
-                    CompatibleRoomTypes = Array.Empty<string>(),
-                    CompatiblePalaceRoomStates = new[] { "Silent" },
-                    CompatibleRoomClimates = Array.Empty<string>(),
-                    MinDepth = (int?)null,
-                    MaxDepth = (int?)null,
-                    EmotionalAffinity = "silence"
-                },
-                new
-                {
-                    Key = "npc-rage-beggar",
-                    Name = "Mendiant de rage",
-                    Description = "Une créature en colère.",
-                    Tags = Array.Empty<string>(),
-                    CompatibleRoomTypes = Array.Empty<string>(),
-                    CompatiblePalaceRoomStates = new[] { "Enraged" },
-                    CompatibleRoomClimates = Array.Empty<string>(),
-                    MinDepth = (int?)null,
-                    MaxDepth = (int?)null,
-                    EmotionalAffinity = "rupture"
-                }
-            }
-        };
-
-        var json = JsonSerializer.Serialize(httpResponse, JsonOptions);
-        var handler = CreateMockHandler(json, HttpStatusCode.OK);
-        var client = new HttpClient(handler.Object) { BaseAddress = new Uri("http://localhost:5193") };
-        var gateway = new HttpCatalogContentGateway(client);
-
-        var npcs = await gateway.ListNpcDefinitionsAsync();
-
-        var silentWitness = npcs.Single(n => n.Key == "npc-silent-witness");
-        silentWitness.CompatiblePalaceRoomStates.Should()
-            .BeEquivalentTo(new[] { Leds.GameEngine.Domain.Rooms.PalaceRoomState.Silent });
-
-        var rageBeggar = npcs.Single(n => n.Key == "npc-rage-beggar");
-        rageBeggar.CompatiblePalaceRoomStates.Should()
-            .BeEquivalentTo(new[] { Leds.GameEngine.Domain.Rooms.PalaceRoomState.Enraged });
-    }
-
-    [Fact]
     public async Task ListNpcDefinitionsAsync_ShouldMapRoomClimates_WhenPresent()
     {
         var httpResponse = new

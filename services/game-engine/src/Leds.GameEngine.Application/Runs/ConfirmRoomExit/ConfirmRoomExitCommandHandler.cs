@@ -3,9 +3,10 @@ using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.PalaceLaws;
-using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.ChangeRunEquipment;
 using Leds.GameEngine.Domain.Common;
+using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
@@ -18,7 +19,7 @@ namespace Leds.GameEngine.Application.Runs.ConfirmRoomExit;
 /// "Valider la sortie" — replaces the old EnterInterlude + MoveToNextRoom pair. Walking onto
 /// an Exit node (see NodeEventType.Exit) and confirming it generates the destination room —
 /// lazily, only now, never at the moment the current room's exits were fixed — and performs
-/// the transition. No longer requires the room's boss to be defeated.
+/// the transition. At the first Hall door the same interaction opens its guard encounter first.
 /// </summary>
 public sealed class ConfirmRoomExitCommandHandler
     : IRequestHandler<ConfirmRoomExitCommand, ConfirmRoomExitResponse>
@@ -27,23 +28,21 @@ public sealed class ConfirmRoomExitCommandHandler
     private readonly IRunGenerator _runGenerator;
     private readonly ICatalogContentGateway _catalogContentGateway;
     private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
-    private readonly IPlayerProfileGateway _playerProfileGateway;
-    private readonly IClock? _clock;
+    private readonly HallExitGuardEncounter? _hallGuard;
 
     public ConfirmRoomExitCommandHandler(
         IRunRepository runRepository,
         IRunGenerator runGenerator,
         ICatalogContentGateway catalogContentGateway,
         IAmbientPalaceLawPromulgator palaceLawPromulgator,
-        IPlayerProfileGateway playerProfileGateway,
-        IClock? clock = null)
+        IClock? clock = null,
+        HallExitGuardEncounter? hallGuard = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
         _catalogContentGateway = catalogContentGateway;
         _palaceLawPromulgator = palaceLawPromulgator;
-        _playerProfileGateway = playerProfileGateway;
-        _clock = clock;
+        _hallGuard = hallGuard;
     }
 
     public async Task<ConfirmRoomExitResponse> Handle(
@@ -59,20 +58,31 @@ public sealed class ConfirmRoomExitCommandHandler
             throw new NotFoundException("Run", request.RunId);
         }
 
+        var exitNodeId = new NodeId(request.NodeId);
+        CombatId? completedDuelId = request.CompletedDuelId is { } acknowledged ? new CombatId(acknowledged) : null;
+        if (completedDuelId is { } duelId)
+        {
+            if (run.HasAcknowledgedHallDuelOutro(exitNodeId, duelId))
+                return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
+            run.EnsureCanAcknowledgeHallDuelOutro(exitNodeId, duelId);
+        }
+
         var leftRoom = run.CurrentRoom;
-        var exitNode = leftRoom.GetNode(new NodeId(request.NodeId));
+        var exitNode = leftRoom.GetNode(exitNodeId);
 
         if (exitNode.EventType != NodeEventType.Exit)
         {
             throw new DomainException("This node is not an exit.");
         }
 
-        if (run.Mode == RunMode.DeveloperMapPlaytest)
-        {
-            run.CompleteMapPlaytest(exitNode.Id, _clock?.UtcNow ?? DateTimeOffset.UtcNow);
-            await _runRepository.UpdateAsync(run, cancellationToken);
-            return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
-        }
+        if (run.MustDefeatHallExitGuard && completedDuelId is null)
+            return await (_hallGuard ?? throw new InvalidOperationException("Hall exit guard is not configured."))
+                .OpenAsync(run, exitNode.Id, cancellationToken);
+
+        // Valider avant de générer un nouveau Hall, y compris si un butin reste à valider.
+        if (completedDuelId is null
+            && (run.HasActiveCombat || run.HasPendingRewardOffer || !leftRoom.AvailableNodes.Contains(exitNode)))
+            throw new DomainException("Cette sortie n’est pas encore accessible.");
 
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the
         // catalog can change between when this exit was placed and when it's confirmed.
@@ -80,52 +90,27 @@ public sealed class ConfirmRoomExitCommandHandler
 
         var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
 
-        var floorEndResult = run.ConfirmRoomExit(exitNode.Id, nextRoom);
+        var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
+        var leftWithoutCombat = !HasResolvedCombatNode(leftRoom);
+        run.ConfirmRoomExit(exitNode.Id, nextRoom, applyRoomTraversalDrain: leftWithoutCombat, completedDuelId: completedDuelId);
+        run.AssignAmbientWeatherForCurrentRoom();
 
-        // "Loi du Prêteur" (law.preteur): the floor just ended while the currency-gain
-        // bonus was still active — the Palais claws back a fraction of the current
-        // total, interest included.
-        if (floorEndResult.PreteurClawbackDue)
+        await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(
+            run, nextRoom, previousRoomLawKeys, cancellationToken);
+
+        if (completedDuelId is null && !leftWithoutCombat && run.Mode == RunMode.Normal && run.GeneratorVersion == Room.InfiniteWayLayout
+            && leftRoom.CatalogBinding is { Key: "room.halldentree" } hall
+            && (run.RunItems.FirstOrDefault(item => item.DefinitionKey == PalaceEquipmentUpgrade.MaterialKey)
+                ?.CanAddQuantity(1) ?? true))
         {
-            var profile = await _playerProfileGateway.GetProfileAsync(run.PlayerId, cancellationToken);
-            var clawbackAmount = (int)Math.Floor(
-                profile.Progression.PalaceShardCount * Run.PreteurClawbackFraction);
-
-            if (clawbackAmount > 0)
-            {
-                await _playerProfileGateway.TrySpendCurrencyAsync(run.PlayerId, clawbackAmount, cancellationToken);
-            }
+            var shard = await _catalogContentGateway.GetItemDefinitionByKeyAsync(
+                PalaceEquipmentUpgrade.MaterialKey, cancellationToken);
+            if (shard.IsSuccess)
+                run.AddRunItem(CatalogRunItemMapper.Create(shard.Value, 1),
+                    new RunItemOrigin(RunItemOriginKind.Exploration, hall.DisplayName));
         }
 
-        // Ambient promulgation ("irréfusabilité") replaces the old player-chosen "Loi" map
-        // node: a law may now be promulgated automatically on entering the new room.
-        await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(run, nextRoom, cancellationToken);
-
-        // "Loi de l'Impôt du Seuil" (law.impot-seuil): a toll is charged at the entry of
-        // the new room, once the room's promulgated law state above is finalized.
-        // Insolvency applies a stacking max-HP debuff instead of blocking the transition
-        // (the SFD's "le Palais prélève en nature").
-        var roomTollAmount = (int)run.RunModifiers
-            .Where(m => m.Type == RunModifierType.RoomTollAmount && !m.IsConsumed)
-            .Sum(m => m.Value);
-
-        if (roomTollAmount > 0)
-        {
-            var paid = await _playerProfileGateway.TrySpendCurrencyAsync(
-                run.PlayerId, roomTollAmount, cancellationToken);
-
-            if (!paid)
-            {
-                run.ApplyRoomTollInsolvencyDebuff();
-            }
-        }
-
-        // Dévoration: chip HP away when the room just left had no combat resolution at all.
-        if (!HasResolvedCombatNode(leftRoom))
-        {
-            run.OnRoomEnteredWithoutCombat();
-        }
-
+        run.CaptureRoomEntryState();
         await _runRepository.UpdateAsync(run, cancellationToken);
 
         return new ConfirmRoomExitResponse(RunDto.FromDomain(run));
@@ -152,7 +137,7 @@ public sealed class ConfirmRoomExitCommandHandler
 
     private static bool HasResolvedCombatNode(Room room)
     {
-        return room.Nodes.Any(node =>
+        return room.HallExitGuardDefeated || room.Nodes.Any(node =>
             node.State == NodeState.Resolved &&
             node.EventType is NodeEventType.Combat or NodeEventType.Elite
                 or NodeEventType.RoomBoss or NodeEventType.FinalBoss);

@@ -20,21 +20,7 @@ namespace Leds.GameEngine.Application.Runs.TacticalCombat;
 /// Clôt le tour du combattant actif, puis joue les tours ennemis jusqu'à ce qu'un allié
 /// reprenne la main.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Contrairement à l'ATB — où les tours ennemis sont pilotés en temps réel par le client via
-/// <c>AdvanceCombatTurnCommand</c> — le tactique les résout <b>en une fois, côté serveur</b>.
-/// Le tour par tour n'a pas d'horloge à faire couler : laisser le client redemander tour après
-/// tour n'apporterait qu'un aller-retour réseau par ennemi, sans rien changer au résultat.
-/// L'enchaînement lui-même vit dans <see cref="ITacticalEnemyTurnDriver"/>, parce que
-/// l'ouverture du combat en a besoin autant que la fin de tour.
-/// </para>
-/// <para>
-/// La contrepartie, c'est que le client recevrait un saut d'état incompréhensible : figures
-/// téléportées, dégâts sans cause. D'où la chronologie renvoyée à côté de l'état final — la
-/// décision est prise et définitive, seule sa mise en scène reste à jouer, au rythme du client.
-/// </para>
-/// </remarks>
+/// <remarks>The server settles the handoff and returns a replayable event for each resolved action.</remarks>
 public sealed class EndTacticalTurnCommandHandler
     : IRequestHandler<EndTacticalTurnCommand, TacticalCombatResponse>
 {
@@ -67,51 +53,51 @@ public sealed class EndTacticalTurnCommandHandler
 
         var combat = run.RequireActiveTacticalCombat();
 
+        if (combat.Enemies.Any(enemy => enemy.Id.Value == combat.ActiveCombatantId)
+            || (request.ActorId is { } actorId && actorId != combat.ActiveCombatantId))
+            throw new ConflictException("Ce combattant n’a plus la main.");
+
         // L'issue se fige à la fin du tour actif. La défaite a priorité si un
         // sacrifice élimine simultanément le dernier allié et le dernier ennemi.
         combat.FailIfAllAlliesDefeated();
         combat.CompleteIfAllEnemiesDefeated();
 
-        TacticalCombatEventDto? handoffTick = null;
+        IReadOnlyList<TacticalCombatEventDto> handoffTicks = [];
         if (combat.Status == CombatStatus.Active)
         {
+            // Older saves can still point at an already-KO ally. The handoff can
+            // skip that slot without giving it any action or consuming the next law.
             if (combat.ActiveCombatantId is { } activeId
+                && combat.Allies.Any(ally => ally.Id.Value == activeId && !ally.IsDefeated)
                 && !combat.TurnStateOf(activeId).HasActed)
             {
                 combat.ConsumeBasicAttackRestriction();
             }
             combat.AdvanceToNextCombatant();
-            handoffTick = TacticalImpactRecorder.BuildTickEvent(combat);
+            handoffTicks = TacticalImpactRecorder.BuildTickEvents(combat);
         }
 
         var enemyTurns = combat.Status == CombatStatus.Active
             ? _enemyTurns.PlayWhileEnemyHasInitiative(combat)
             : new TacticalEnemyTurnsResult([], []);
 
-        var events = handoffTick is null
-            ? enemyTurns.Events
-            : (IReadOnlyList<TacticalCombatEventDto>)[handoffTick, .. enemyTurns.Events];
+        IReadOnlyList<TacticalCombatEventDto> events = [.. handoffTicks, .. enemyTurns.Events];
 
-        var protagonist = combat.Allies.FirstOrDefault(a => a.Side == CombatantSide.Player);
+        CombatDamageRecorder.Record(combat, events);
+        var protagonist = combat.Protagonist;
         if (protagonist is not null)
         {
-            run.PlayerState.SyncFromCombat(
-                protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            run.SyncProtagonistCombatResources(protagonist);
         }
 
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(
             run, combat, _clock.UtcNow, cancellationToken);
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
-
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new TacticalCombatResponse(
             RunDto.FromDomain(run),
-            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat)),
+            TacticalCombatRuntimeDto.FromDomain(combat, CombatItemHelper.GetUsableBattleItems(run, combat), run),
             enemyTurns.LogEntries,
             events);
     }

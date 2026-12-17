@@ -1,6 +1,8 @@
 using Leds.GameEngine.Api.Middleware;
 using Leds.GameEngine.Api.DevTools;
 using Leds.GameEngine.Application.DependencyInjection;
+using Leds.GameEngine.Application.Combats.EncounterDrafts;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Infrastructure.DependencyInjection;
 using Leds.GameEngine.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,14 +13,30 @@ using System.Text;
 const string CorsPolicyName = "LedsCorsPolicy";
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers(options => options.Filters.Add<MapPlaytestAccessFilter>());
+builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
+var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
+foreach (var builtIn in new[] { HallWatcherProfile.Create(), HallButlerProfile.Create(),
+    DeveloperPlateauTraining.CampaignProfile(), DeveloperSentinelTraining.CampaignProfile() })
+{
+    if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey, builtIn.EnemyKey, StringComparison.OrdinalIgnoreCase)))
+        enemyProfiles = [.. enemyProfiles, builtIn];
+}
+builder.Services.AddSingleton(new CampaignEnemyProfiles(enemyProfiles));
+builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
+{
+    var environment = provider.GetRequiredService<IWebHostEnvironment>();
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    return new DeveloperCombatTrainingAccess(environment.IsDevelopment() && DevToolsOptions.FromConfiguration(configuration).Enabled
+        && configuration.GetValue("CatalogContent:DeveloperTrainingEnabled", true));
+});
 
 var signingKey = builder.Configuration["Authentication:Jwt:SigningKey"];
 if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
@@ -84,8 +102,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors(CorsPolicyName);
-
 app.UseAuthentication();
+app.UseTraversalAvailability();
 app.UseAuthorization();
 
 app.MapControllers();

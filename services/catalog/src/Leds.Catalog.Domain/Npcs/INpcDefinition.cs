@@ -8,7 +8,6 @@ public interface INpcDefinition : ICatalogContent
 
     IReadOnlyCollection<string> CompatibleRoomTypes { get; }
 
-    IReadOnlyCollection<string> CompatiblePalaceRoomStates { get; }
 
     IReadOnlyCollection<string> CompatibleRoomClimates { get; }
 
@@ -22,7 +21,6 @@ public interface INpcDefinition : ICatalogContent
 
     NpcDialogueGraph? DialogueGraph { get; }
 
-    IReadOnlyCollection<NpcWound> Wounds { get; }
 
     IReadOnlyCollection<string> EncounterKeys { get; }
 

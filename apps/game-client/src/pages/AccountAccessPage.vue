@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getSelectedCharacterId } from '../features/account/selectedCharacter';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 
@@ -216,7 +217,7 @@ async function submitMfaEnrollment() {
   const session = await playerApi.confirmMfaEnrollment(challengeToken, totpCode.value);
   setAuthenticatedSession(session);
   setChallengeToken(null);
-  await router.push({ name: 'character-selection' });
+  await router.push({ name: getSelectedCharacterId() ? 'threshold' : 'character-selection' });
 }
 
 async function submitMfaChallenge() {
@@ -226,7 +227,7 @@ async function submitMfaChallenge() {
   const session = await playerApi.completeMfaChallenge(challengeToken, totpCode.value);
   setAuthenticatedSession(session);
   setChallengeToken(null);
-  await router.push({ name: 'character-selection' });
+  await router.push({ name: getSelectedCharacterId() ? 'threshold' : 'character-selection' });
 }
 
 async function submitPasswordReset() {

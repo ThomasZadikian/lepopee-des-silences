@@ -1,6 +1,9 @@
 using Leds.GameEngine.Application.Combats.Typing;
+using Leds.GameEngine.Application.DevTools;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Typing;
+using Leds.GameEngine.Domain.Combats.Tactical;
+using Leds.GameEngine.Domain.Combats.StatusEffects;
 
 namespace Leds.GameEngine.Application.Combats.Dtos;
 
@@ -33,7 +36,10 @@ public sealed record CombatantRuntimeDto(
     IReadOnlyCollection<CombatantSkillRuntimeDto> Skills,
     int HitChanceBonusPercent = 0,
     int Evasion = 0,
-    int CriticalChanceBonusPercent = 0)
+    int CriticalChanceBonusPercent = 0,
+    string? Rarity = null,
+    EnemyTalentTreeDto? EnemyTalents = null,
+    int RarityStatBonusPercent = 0)
 {
     // Stateless pure provider; safe to share. Resolves the emotional type and
     // affinities (honours an item-driven AttackTypeOverride on the combatant).
@@ -42,11 +48,16 @@ public sealed record CombatantRuntimeDto(
     public static CombatantRuntimeDto FromDomain(
         Combatant combatant,
         int currentTick,
-        EmotionalAffinityMatrixSnapshot emotionalAffinityMatrix)
+        EmotionalAffinityMatrixSnapshot emotionalAffinityMatrix,
+        Func<Guid, string?>? resolveCaster = null)
     {
         var profile = TypeProvider.Resolve(
             combatant,
             emotionalAffinityMatrix);
+
+        var periodic = PeriodicStatusSnapshot.Capture(combatant, currentTick)
+            .ToDictionary(e => e.Key, e => CombatantStatusEffectDto.FromPeriodicSnapshot(e, resolveCaster),
+                StringComparer.OrdinalIgnoreCase);
 
         return new CombatantRuntimeDto(
             Id: combatant.Id.Value,
@@ -56,6 +67,12 @@ public sealed record CombatantRuntimeDto(
             DisplayName: combatant.DisplayName,
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,
+            Rarity: combatant.Rarity,
+            RarityStatBonusPercent: combatant.RarityStatBonusPercent,
+            EnemyTalents: combatant.EnemyTalents is { } tree
+                ? EnemyTalentTreeDto.FromProgression(tree.Progression, tree.BranchName,
+                    tree.Entries.Select(node => new EnemyTalentDto(node.Name, node.Detail, node.Kind)).ToArray())
+                : DeveloperBossTraining.Describe(combatant) ?? DeveloperEnemyTalentTraining.Describe(combatant),
             MaxVitality: combatant.MaxVitality,
             CurrentVitality: combatant.CurrentVitality,
             Guard: combatant.Guard,
@@ -63,7 +80,7 @@ public sealed record CombatantRuntimeDto(
             MaxMana: combatant.MaxMana,
             Charge: combatant.Charge,
             Status: combatant.Status.ToString(),
-            NaturalEmotionalRegister: CodeOf(combatant.NaturalEmotionalType),
+            NaturalEmotionalRegister: CodeOf(ThomasTalents.EffectiveNaturalType(combatant)),
             EffectiveAttackRegister: CodeOf(profile.AttackType),
             IncomingAffinities: Enum.GetValues<EmotionalType>()
                 .Select(register => ResolveIncomingAffinity(profile, register))
@@ -80,17 +97,10 @@ public sealed record CombatantRuntimeDto(
             Evasion: combatant.EffectiveEvasion,
             CriticalChanceBonusPercent: combatant.EffectiveCriticalChanceBonusPercent,
             StatusEffects: combatant.StatusEffects
-                .Select(e => new CombatantStatusEffectDto(
-                    e.Key,
-                    e.DisplayName,
-                    e.Kind.ToString(),
-                    e.Stat.ToString(),
-                    e.Magnitude,
-                    e.Stacks,
-                    e.IsMagnitudePercentOfBaseStat,
-                    e.PeekPerTickAmount(combatant.MaxVitality),
-                    e.IsPermanent ? null : Math.Max(0, e.ExpiresAtTick - currentTick),
-                    e.IsPermanent))
+                .Where(e => e.Key != Combatant.EquipmentEvasionKey && !TacticalCombat.IsPrivateWatcherMarker(e.Key) && !ManeTalents.IsPrivateStatus(e.Key))
+                .Where(e => !combatant.IsDefeated || !PeriodicStatusSnapshot.IsVitalityOverTime(e))
+                .Select(e => periodic.GetValueOrDefault(e.Key) ?? CombatantStatusEffectDto.FromNonVitalitySnapshot(
+                    NonVitalityStatusSnapshot.FromEffect(e, combatant, currentTick), resolveCaster))
                 .ToArray(),
             Skills: combatant.Skills
                 .Select(skill => CombatantSkillRuntimeDto.FromDomain(skill) with
@@ -159,3 +169,13 @@ public sealed record CombatantAffinityModifierDto(
     int MultiplierPercent,
     int Priority,
     int? RemainingActivations);
+
+public sealed record EnemyTalentTreeDto(int? Level, string? BranchName, int BranchRank, int BranchSize,
+    IReadOnlyList<EnemyTalentDto> Talents, int TalentPoints = 0, int TalentStatBonusPercent = 0)
+{
+    internal static EnemyTalentTreeDto FromProgression(CombatTalentProgression progression, string? branchName,
+        IReadOnlyList<EnemyTalentDto> talents) => new(progression.Level, branchName, progression.BranchRank,
+        progression.BranchSize, talents, progression.Points, progression.StatBonusPercent);
+}
+
+public sealed record EnemyTalentDto(string Name, string Detail, string Kind);

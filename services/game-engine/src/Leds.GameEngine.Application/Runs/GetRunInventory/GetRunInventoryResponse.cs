@@ -1,3 +1,4 @@
+using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Catalog;
 using Leds.GameEngine.Domain.Runs;
 
@@ -26,7 +27,9 @@ public sealed record RunItemDto(
     int TacticalRange = 1,
     string TacticalAreaShape = "Single",
     bool RequiresLineOfSight = false,
-    string? EquipSlot = null)
+    string? EquipSlot = null,
+    bool CanTargetCompanionOutsideCombat = false,
+    RunItemOriginDto? Origin = null)
 {
     public static RunItemDto FromDomain(RunItem item) => new(
         item.Id.Value,
@@ -47,5 +50,7 @@ public sealed record RunItemDto(
         item.TacticalRange,
         item.TacticalAreaShape,
         item.RequiresLineOfSight,
-        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode));
+        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode),
+        item.CanTargetCompanionOutsideCombat,
+        RunItemOriginDto.FromDomain(item.Origin));
 }

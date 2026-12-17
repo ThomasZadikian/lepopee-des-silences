@@ -16,7 +16,6 @@ export type ItemRarityDefinition = {
   glyph: string;
   color: string;
   palaceShardCost: number;
-  himLitShardCost: number;
 };
 
 export type ItemRarityCatalog = {

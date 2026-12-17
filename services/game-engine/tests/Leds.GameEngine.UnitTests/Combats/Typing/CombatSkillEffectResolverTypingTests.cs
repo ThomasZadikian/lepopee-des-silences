@@ -23,9 +23,7 @@ public sealed class CombatSkillEffectResolverTypingTests
 
         var result = _resolver.Resolve(combat, hero, skill, [enemy]);
 
-        // enemy.EffectiveDefense is 0, so TacticalDamageFormula forces
-        // round(10 * 1.15) = 12 as the base, then the x1.5 weakness multiplier: 18.
-        enemy.CurrentVitality.Should().Be(80 - 18);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, hero, enemy, skill), 1.5));
         result.LogEntries.Should().Contain(e => e.Type == "WeaknessHit");
     }
 
@@ -38,9 +36,7 @@ public sealed class CombatSkillEffectResolverTypingTests
 
         var result = _resolver.Resolve(combat, hero, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0), then the x0.75 resistance
-        // multiplier: round(12 * 0.75) = 9.
-        enemy.CurrentVitality.Should().Be(80 - 9);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Scale(TestDirectDamage.Neutral(combat, hero, enemy, skill), .75));
         result.LogEntries.Should().Contain(e => e.Type == "ResistedHit");
     }
 
@@ -52,8 +48,7 @@ public sealed class CombatSkillEffectResolverTypingTests
 
         _resolver.Resolve(combat, hero, skill, [enemy]);
 
-        // base = round(10 * 1.15) = 12 (defense is 0), neutral type match => unchanged.
-        enemy.CurrentVitality.Should().Be(68);
+        enemy.CurrentVitality.Should().Be(80 - TestDirectDamage.Neutral(combat, hero, enemy, skill));
     }
 
     private static (TacticalCombat Combat, Combatant Hero, Combatant Enemy) CreateCombat(

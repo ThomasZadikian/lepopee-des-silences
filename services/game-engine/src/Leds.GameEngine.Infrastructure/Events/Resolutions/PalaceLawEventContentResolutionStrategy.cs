@@ -6,6 +6,7 @@ using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Events.Contracts;
 using Leds.GameEngine.Application.Events.Resolution;
 using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.Domain.PalaceLaws;
 using Leds.SharedBuildingBlocks.Errors;
 using Leds.SharedBuildingBlocks.Results;
 
@@ -39,7 +40,7 @@ public sealed class PalaceLawEventContentResolutionStrategy : IEventContentResol
         var activeLawKeys = (context.ActivePalaceLawKeys ?? [])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var eligiblePalaceLaws = (await _catalogContentGateway.ListActivePalaceLawDefinitionsAsync(cancellationToken))
-            .Where(law => !activeLawKeys.Contains(law.Key))
+            .Where(law => !RetiredPalaceLaws.Contains(law.Key) && !activeLawKeys.Contains(law.Key))
             .OrderBy(law => law.Priority)
             .ThenBy(law => law.Key, StringComparer.OrdinalIgnoreCase)
             .ToArray();

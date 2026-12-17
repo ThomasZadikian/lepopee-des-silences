@@ -3,7 +3,7 @@ import { HttpError, httpRequest } from './httpClient';
 import { getAccessToken } from '../../features/account/authSession';
 import { environment } from '../config/environment';
 
-vi.mock('../../features/account/authSession', () => ({ getAccessToken: vi.fn(() => null) }));
+vi.mock('../../features/account/authSession', () => ({ getAccessToken: vi.fn(() => null), renewAuthenticatedSessionIfNeeded: vi.fn(async () => ({ accessToken: 'map-session' })) }));
 
 vi.mock('../config/environment', () => ({
   environment: {

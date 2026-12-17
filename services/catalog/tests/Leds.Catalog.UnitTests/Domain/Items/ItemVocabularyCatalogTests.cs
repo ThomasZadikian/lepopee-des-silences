@@ -30,14 +30,13 @@ public sealed class ItemVocabularyCatalogTests
     [Fact]
     public void ItemRarityCatalog_ShouldExposeEveryDefinitionAndStableCodes()
     {
-        ItemRarityCatalog.All.Should().HaveCount(6);
+        ItemRarityCatalog.All.Should().HaveCount(7);
         foreach (var definition in ItemRarityCatalog.All)
         {
             ItemRarityCatalog.CodeOf(definition.Value).Should().Be(definition.Code);
             ItemRarityCatalog.TryParse(definition.Code, out var parsed).Should().BeTrue();
             parsed.Should().Be(definition.Value);
             definition.PalaceShardCost.Should().BeGreaterThanOrEqualTo(0);
-            definition.HimLitShardCost.Should().BeGreaterThanOrEqualTo(0);
         }
     }
 

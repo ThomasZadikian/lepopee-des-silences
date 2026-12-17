@@ -25,16 +25,21 @@ public static class DamageCalculator
         double critChance,
         double critRoll,
         int minimumDamage = 1,
-        double critMultiplier = CriticalHitCalibration.CritMultiplier)
+        double critMultiplier = CriticalHitCalibration.CritMultiplier,
+        DamageEffectiveness? effectivenessOverride = null)
     {
         if (basePower < 0)
         {
             basePower = 0;
         }
 
-        var effectiveness = defender.EffectivenessAgainst(attackType);
+        var naturalEffectiveness = defender.EffectivenessAgainst(attackType);
+        var effectiveness = naturalEffectiveness == DamageEffectiveness.Immune
+            ? naturalEffectiveness : effectivenessOverride ?? naturalEffectiveness;
         var localMultiplier = Math.Max(0.0, 1.0 + defender.MultiplierPercentAgainst(attackType) / 100.0);
-        var typeMultiplier = defender.BaseMultiplierAgainst(attackType) * localMultiplier;
+        var baseMultiplier = effectiveness == naturalEffectiveness ? defender.BaseMultiplierAgainst(attackType)
+            : effectiveness == DamageEffectiveness.Weak ? 1.5 : 1.0;
+        var typeMultiplier = baseMultiplier * localMultiplier;
 
         // An immune hit can never crit (it deals nothing); otherwise a crit lands
         // when the deterministic roll falls under the attacker's crit chance.

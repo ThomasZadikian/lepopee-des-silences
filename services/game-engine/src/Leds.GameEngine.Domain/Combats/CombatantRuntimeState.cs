@@ -35,7 +35,7 @@ public sealed class CombatantRuntimeState
     public int CurrentGuard { get; private set; }
     public int CurrentFocus { get; private set; }
     public int CurrentMana { get; private set; }
-    public int MaxMana { get; }
+    public int MaxMana { get; private set; }
     public decimal CurrentCharge { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
@@ -103,6 +103,16 @@ public sealed class CombatantRuntimeState
             lastAttackerId,
             resolvedMaxMana,
             tookPowerfulHitSinceLastAction);
+    }
+
+    internal void ApplyStartingStatFactor(decimal factor)
+    {
+        CurrentVitality = CombatTalentProgression.ScaleByFactor(CurrentVitality, factor);
+        CurrentGuard = CombatTalentProgression.ScaleByFactor(CurrentGuard, factor);
+        CurrentFocus = CombatTalentProgression.ScaleByFactor(CurrentFocus, factor);
+        CurrentMana = CombatTalentProgression.ScaleByFactor(CurrentMana, factor);
+        MaxMana = CombatTalentProgression.ScaleByFactor(MaxMana, factor);
+        CurrentCharge = Math.Min(5m, Math.Round(CurrentCharge * factor, 1, MidpointRounding.AwayFromZero));
     }
 
     public void ApplyDamage(int amount)

@@ -35,9 +35,9 @@ public sealed class NpcDefinitionEndpointTests
         var response = await _client.GetAsync("/api/v2/catalog/npc-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListNpcDefinitionsResponse>();
 
-        var hitomi = payload!.Definitions.Should().ContainSingle(d => d.Key == "npc.hitomi").Subject;
+        var hitomi = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.npc.room-bound").Subject;
 
-        hitomi.BoundRoomKeys.Should().BeEquivalentTo("room.room08");
+        hitomi.BoundRoomKeys.Should().BeEquivalentTo("fixture.room.main-entry");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class NpcDefinitionEndpointTests
         var response = await _client.GetAsync("/api/v2/catalog/npc-definitions");
         var payload = await response.Content.ReadFromJsonAsync<ListNpcDefinitionsResponse>();
 
-        var majordome = payload!.Definitions.Should().ContainSingle(d => d.Key == "npc.majordome").Subject;
+        var majordome = payload!.Definitions.Should().ContainSingle(d => d.Key == "fixture.npc.unbound").Subject;
 
         majordome.BoundRoomKeys.Should().BeEmpty();
     }
@@ -57,12 +57,10 @@ public sealed class NpcDefinitionEndpointTests
         Guid Id, string Key, string Name, string Description, string Version, string Status,
         IReadOnlyCollection<string> Tags,
         IReadOnlyCollection<string> CompatibleRoomTypes,
-        IReadOnlyCollection<string> CompatiblePalaceRoomStates,
         IReadOnlyCollection<string> CompatibleRoomClimates,
         int? MinDepth, int? MaxDepth,
         string EmotionalAffinity, bool IsRecurring,
         object? Persona, object? DialogueGraph,
-        IReadOnlyCollection<object> Wounds,
         IReadOnlyCollection<string> EncounterKeys,
         IReadOnlyCollection<string> BoundRoomKeys,
         IReadOnlyCollection<object> Offerings);

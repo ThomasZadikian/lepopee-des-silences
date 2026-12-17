@@ -38,6 +38,7 @@ describe('useDevTools', () => {
     expect(devTools.token.value).toBe('');
     expect(devTools.hasToken.value).toBe(false);
     expect(window.localStorage.getItem('leds:game-client:devtools-token')).toBeNull();
+    expect(devTools.status.value).toBe('unknown');
   });
 
   it('trims whitespace when saving token', () => {
@@ -72,7 +73,7 @@ describe('useDevTools', () => {
 
     expect(devTools.status.value).toBe('available');
     expect(devTools.statusEnvironment.value).toBe('local');
-    expect(devTools.message.value).toBe('Devtools backend disponibles.');
+    expect(devTools.message.value).toBe('DevTools disponibles.');
   });
 
   it('checkStatus sets unavailable when backend disabled', async () => {
@@ -117,6 +118,13 @@ describe('useDevTools', () => {
     expect(action).toHaveBeenCalledWith('test-token');
     expect(devTools.message.value).toBe('Action succeeded');
     expect(devTools.error.value).toBeNull();
+  });
+
+  it('can show the actual result of a partial room advance', async () => {
+    const devTools = useDevTools();
+    devTools.saveToken('test-token');
+    await devTools.runAction(async () => ({ message: '2 salles franchies.' }), result => result.message);
+    expect(devTools.message.value).toBe('2 salles franchies.');
   });
 
   it('runAction sets error on action failure', async () => {

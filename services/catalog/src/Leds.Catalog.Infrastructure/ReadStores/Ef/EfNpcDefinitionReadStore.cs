@@ -37,7 +37,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
     {
         var tags = JsonSerializer.Deserialize<List<string>>(entity.TagsJson) ?? [];
         var compatibleRoomTypes = JsonSerializer.Deserialize<List<string>>(entity.CompatibleRoomTypesJson) ?? [];
-        var compatiblePalaceRoomStates = JsonSerializer.Deserialize<List<string>>(entity.CompatiblePalaceRoomStatesJson) ?? [];
         var compatibleRoomClimates = JsonSerializer.Deserialize<List<string>>(entity.CompatibleRoomClimatesJson) ?? [];
 
         // Persisted Catalog content is authoritative. Invalid data must not silently
@@ -46,7 +45,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
 
         var persona = DeserializeOrNull<NpcPersona>(entity.PersonaJson);
         var dialogueGraph = DeserializeOrNull<NpcDialogueGraph>(entity.DialogueGraphJson);
-        var wounds = JsonSerializer.Deserialize<List<NpcWound>>(entity.WoundsJson, JsonOptions) ?? [];
         var encounterKeys = JsonSerializer.Deserialize<List<string>>(entity.EncounterKeysJson, JsonOptions) ?? [];
         var boundRoomKeys = JsonSerializer.Deserialize<List<string>>(entity.BoundRoomKeysJson, JsonOptions) ?? [];
         var offerings = JsonSerializer.Deserialize<List<NpcOffering>>(entity.OfferingsJson ?? "[]", JsonOptions) ?? [];
@@ -58,7 +56,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
             entity.Version,
             tags,
             compatibleRoomTypes,
-            compatiblePalaceRoomStates,
             compatibleRoomClimates,
             entity.MinDepth,
             entity.MaxDepth,
@@ -66,7 +63,6 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
             affinity,
             persona,
             dialogueGraph,
-            wounds,
             encounterKeys,
             entity.IsRecurring,
             boundRoomKeys,

@@ -7,13 +7,9 @@ beforeEach(() => {
   useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
 });
 
-// paintGroundItems() (TacticalGridMap.vue) delegates its ground-loot glow color straight to
-// this function — canvas painting itself isn't unit-testable through jsdom (see
-// TacticalGridMap.test.ts's header comment), so this is what actually guards that every
-// RunItemRarity tier the backend can drop on the ground gets its own distinct color instead
-// of collapsing back to the old 2-tier Legendary/everything-else check.
+// Les cartes de récompense et la Besace distinguent les degrés de rareté.
 describe('itemRarityMeta', () => {
-  it.each(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Unique'])(
+  it.each(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Chromatic', 'Unique'])(
     'resolves a real color for rarity "%s"',
     (rarity) => {
       const meta = itemRarityMeta(rarity);
@@ -23,7 +19,7 @@ describe('itemRarityMeta', () => {
   );
 
   it('gives every rarity tier a distinct color', () => {
-    const colors = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Unique']
+    const colors = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Chromatic', 'Unique']
       .map((rarity) => itemRarityMeta(rarity).color);
 
     expect(new Set(colors).size).toBe(colors.length);

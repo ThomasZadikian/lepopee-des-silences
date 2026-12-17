@@ -37,15 +37,15 @@ public sealed class EnemyDefinitionEndpointTests
         payload.Definitions.Should().OnlyContain(d => d.Status == "Active");
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("canon.enemy.sentinelle-seuil")
-            .And.Contain("canon.enemy.imperatrice");
+            .Contain("fixture.enemy.sentinel")
+            .And.Contain("fixture.enemy.final");
     }
 
     [Fact]
     public async Task GetEnemyDefinitionByKey_ShouldReturnExpectedEnemy()
     {
         var response = await _client.GetAsync(
-            "/api/v2/catalog/enemy-definitions/canon.enemy.sentinelle-seuil");
+            "/api/v2/catalog/enemy-definitions/fixture.enemy.sentinel");
 
         var body = await response.Content.ReadAsStringAsync();
 
@@ -58,8 +58,8 @@ public sealed class EnemyDefinitionEndpointTests
         payload.Should().NotBeNull();
         payload!.Definition.Should().NotBeNull();
 
-        payload.Definition!.Key.Should().Be("canon.enemy.sentinelle-seuil");
-        payload.Definition.Name.Should().Be("Sentinelle du Seuil");
+        payload.Definition!.Key.Should().Be("fixture.enemy.sentinel");
+        payload.Definition.Name.Should().Be("Test sentinel");
         payload.Definition.Status.Should().Be("Active");
         payload.Definition.Archetype.Should().Be("Bruiser");
         payload.Definition.BaseDifficulty.Should().Be(2);
@@ -67,7 +67,7 @@ public sealed class EnemyDefinitionEndpointTests
         payload.Definition.MaxRiskLevel.Should().Be(4);
         payload.Definition.CompatibleRoomTypes.Should().Contain("Silence");
         payload.Definition.Tags.Should().Contain("silence");
-        payload.Definition.SkillKeys.Should().Contain("canon.skill.flamme-froide");
+        payload.Definition.SkillKeys.Should().Contain("fixture.skill.frost");
     }
 
     [Fact]
@@ -126,8 +126,8 @@ public sealed class EnemyDefinitionEndpointTests
         payload!.Definitions.Should().NotBeEmpty();
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("canon.enemy.choeur-muet")
-            .And.Contain("canon.enemy.page-inachevee");
+            .Contain("fixture.enemy.chorus")
+            .And.Contain("fixture.enemy.page");
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class EnemyDefinitionEndpointTests
     }
 
     [Fact]
-    public async Task DeveloperIsland_ShouldPublishRoomBoundRareEnemyEligibleAtEveryRiskTier()
+    public async Task RoomBoundRareEnemy_ShouldBeEligibleAtEveryRiskTier()
     {
         for (var riskLevel = 1; riskLevel <= 5; riskLevel++)
         {
@@ -166,9 +166,9 @@ public sealed class EnemyDefinitionEndpointTests
 
             payload.Should().NotBeNull();
             payload!.Definitions.Should().ContainSingle(definition =>
-                definition.Key == "developer.enemy.rare-training-dummy"
+                definition.Key == "fixture.enemy.rare-bound"
                 && definition.Rarity == "Rare"
-                && definition.BoundRoomKeys.Contains("room.developer-island.hub"));
+                && definition.BoundRoomKeys.Contains("fixture.room.sandbox"));
         }
     }
 
@@ -212,7 +212,7 @@ public sealed class EnemyDefinitionEndpointTests
         payload!.Definitions.Should().NotBeEmpty();
         payload.Definitions.Select(d => d.Key)
             .Should()
-            .Contain("canon.enemy.himlit");
+            .Contain("fixture.enemy.final");
     }
 
     private sealed record ListEnemyDefinitionsResponse(

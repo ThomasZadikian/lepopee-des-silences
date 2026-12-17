@@ -40,7 +40,6 @@ public sealed class CatalogDbContext : DbContext
     public DbSet<CatalogTagEntity> CatalogTags => Set<CatalogTagEntity>();
     public DbSet<CatalogSeedVersionEntity> CatalogSeedVersions => Set<CatalogSeedVersionEntity>();
     public DbSet<NpcDefinitionEntity> NpcDefinitions => Set<NpcDefinitionEntity>();
-    public DbSet<NpcReputationAffinityEntity> NpcReputationAffinities => Set<NpcReputationAffinityEntity>();
     public DbSet<RewardCursePoolEntity> RewardCursePools => Set<RewardCursePoolEntity>();
     public DbSet<EnemyLootTableEntity> EnemyLootTables => Set<EnemyLootTableEntity>();
     public DbSet<GenericLootPoolEntity> GenericLootPools => Set<GenericLootPoolEntity>();

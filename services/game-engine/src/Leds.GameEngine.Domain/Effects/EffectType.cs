@@ -96,4 +96,6 @@ public enum EffectType
     EnableSuspendSevereLaws,
     /// <summary>"Édit des Portes Ouvertes" (law.portes-ouvertes) → RunModifierType.UpcomingRoomNamesRevealEnabled.</summary>
     EnableUpcomingRoomNamesReveal,
+    EnableHealingBlocked,
+    EnableFalaiseWind,
 }

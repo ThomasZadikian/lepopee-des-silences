@@ -1,68 +1,45 @@
 import { gameEngineApi } from '../../../shared/api/gameEngineApi';
-import type {
-  TacticalCombatRuntimeDto,
-  TacticalCombatResponse,
-} from '../types/combatContracts';
+import type { TacticalCombatRuntimeDto, SideCombatRank, TacticalCombatResponse } from '../types/combatContracts';
 
 export const combatApi = {
   getCurrentTacticalCombat(runId: string) {
-    return gameEngineApi.get<TacticalCombatRuntimeDto>(
-      `/api/v2/runs/${runId}/tactical-combat`,
+    return gameEngineApi.get<TacticalCombatRuntimeDto>(`/api/v2/runs/${runId}/tactical-combat`);
+  },
+
+  flee(runId: string, actorId: string) {
+    return gameEngineApi.post<TacticalCombatResponse, { actorId: string }>(
+      `/api/v2/runs/${runId}/tactical-combat/flee`, { actorId },
     );
   },
 
-  moveTacticalCombatant(runId: string, targetX: number, targetY: number) {
-    return gameEngineApi.post<TacticalCombatResponse, { targetX: number; targetY: number }>(
-      `/api/v2/runs/${runId}/tactical-combat/move`,
-      { targetX, targetY },
+  moveTacticalRank(runId: string, rank: SideCombatRank, actorId: string) {
+    return gameEngineApi.post<TacticalCombatResponse, { rank: SideCombatRank; actorId: string }>(
+      `/api/v2/runs/${runId}/tactical-combat/rank`, { rank, actorId },
     );
   },
 
-  useTacticalSkill(
-    runId: string,
-    skillKey: string,
-    targetX: number,
-    targetY: number,
-    confirmVitalitySacrifice = false,
-  ) {
+  useTacticalSkill(runId: string, skillKey: string, targetCombatantId: string, confirmVitalitySacrifice: boolean, actorId: string, chosenRegister?: string) {
     return gameEngineApi.post<
       TacticalCombatResponse,
-      {
-        skillKey: string;
-        targetX: number;
-        targetY: number;
-        confirmVitalitySacrifice: boolean;
-      }
-    >(`/api/v2/runs/${runId}/tactical-combat/skill`, {
-      skillKey,
-      targetX,
-      targetY,
-      confirmVitalitySacrifice,
-    });
+      { skillKey: string; targetCombatantId: string; confirmVitalitySacrifice: boolean; actorId: string; chosenRegister?: string }
+    >(`/api/v2/runs/${runId}/tactical-combat/skill`, { skillKey, targetCombatantId, confirmVitalitySacrifice, actorId, ...(chosenRegister && { chosenRegister }) });
   },
 
-  useTacticalItem(
-    runId: string,
-    itemId: string,
-    targetX: number,
-    targetY: number,
-    targetCombatantId?: string,
-  ) {
-    return gameEngineApi.post<
-      TacticalCombatResponse,
-      { itemId: string; targetX: number; targetY: number; targetCombatantId?: string }
-    >(`/api/v2/runs/${runId}/tactical-combat/item`, {
-      itemId,
-      targetX,
-      targetY,
-      targetCombatantId,
-    });
+  useTacticalItem(runId: string, itemId: string, targetCombatantId: string, actorId: string) {
+    return gameEngineApi.post<TacticalCombatResponse, { itemId: string; targetCombatantId: string; actorId: string }>(
+      `/api/v2/runs/${runId}/tactical-combat/item`, { itemId, targetCombatantId, actorId },
+    );
   },
 
-  endTacticalTurn(runId: string) {
+  armCounterGuard(runId: string, actorId: string, destinationRank?: string) {
+    return gameEngineApi.post<TacticalCombatResponse, { actorId: string; destinationRank?: string }>(
+      `/api/v2/runs/${runId}/tactical-combat/counter-guard`, { actorId, ...(destinationRank && { destinationRank }) },
+    );
+  },
+
+  endTacticalTurn(runId: string, actorId: string) {
     return gameEngineApi.post<TacticalCombatResponse>(
-      `/api/v2/runs/${runId}/tactical-combat/end-turn`,
-      {},
+      `/api/v2/runs/${runId}/tactical-combat/end-turn?actorId=${encodeURIComponent(actorId)}`, {},
     );
   },
 };

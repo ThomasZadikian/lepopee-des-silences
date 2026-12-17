@@ -1,5 +1,6 @@
-﻿using Leds.GameEngine.Application.Catalog;
-using Leds.GameEngine.Domain.PalaceLaws;
+using Leds.GameEngine.Application.Catalog;
+using Leds.GameEngine.Domain.Combats;
+using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 
 namespace Leds.GameEngine.Application.Runs.Dtos;
@@ -45,7 +46,6 @@ public sealed record RunDto(
     PlayerRuntimeStateDto? PlayerState,
     IReadOnlyCollection<RunModifierDto>? ActiveModifiers = null,
     RunPartySnapshotDto? Party = null,
-    IReadOnlyCollection<PalacePublicIndicatorDto>? PalaceIndicators = null,
     bool JournalEnabled = false,
     IReadOnlyCollection<RunJournalEntryDto>? JournalEntries = null,
     bool LawDenialEnabled = false,
@@ -59,24 +59,29 @@ public sealed record RunDto(
     string? StoryDifficulty = null,
     int? DifficultyLevel = null,
     StoryRunOverlayDto? Story = null,
-    string Mode = "Normal")
+    string Mode = "Normal",
+    int EnemyRoomStatBonusPercent = 0,
+    Guid? DeveloperSourceRunId = null)
 {
-    public static RunDto FromDomain(
-        Run run,
-        IReadOnlyCollection<PalaceIndicator>? palaceIndicators = null,
-        IReadOnlyCollection<PalacePublicIndicatorDto>? projectedPalaceIndicators = null)
+    public static RunDto FromDomain(Run run)
     {
+        var weather = RoomWeather.ModifierFor(run.CurrentRoomId.Value, run.RunModifiers);
         var activeModifiers = run.RunModifiers
-            .Where(m => !m.IsConsumed)
+            .Where(m => !m.IsConsumed && m.Type is not RunModifierType.ThresholdLanternCharge
+                and not RunModifierType.ThresholdLanternReveal)
+            .Where(m => m.Type != RunModifierType.RoomClimate || (m.Id == weather?.Id && m.Value > 0))
             .Select(RunModifierDto.FromDomain)
             .ToArray();
 
-        var publicIndicators = projectedPalaceIndicators?.ToArray()
-            ?? (palaceIndicators ?? [])
-                .Where(indicator => !indicator.IsExpired)
-                .Select(PalacePublicIndicatorDto.FromDomain)
-                .ToArray();
-        var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems);
+        var currentRoomDto = RoomDto.FromDomain(run.CurrentRoom, run.RunModifiers, run.GroundItems)
+            with
+            {
+                CanOpenEntranceMerchant = run.CanOpenEntranceMerchant,
+                CanUseHallExitRest = run.CanUseHallExitRest,
+                HallExitGuard = !run.HasHallExitGuard ? null : run.MustDefeatHallExitGuard ? "Waiting" : "Defeated",
+                HallTreasures = run.VisibleHallTreasureNodeIds()
+                    .Select(id => new HallTreasureDto(id.Value, run.CanClaimHallTreasure(id))).ToArray()
+            };
 
         return new RunDto(
             run.Id.Value,
@@ -98,10 +103,9 @@ public sealed record RunDto(
             CanResume: run.Status == RunStatus.Suspended,
             SavedAt: run.SavedAt,
             AbandonedAt: run.Outcome == RunOutcome.Abandon ? run.EndedAt : null,
-            PlayerState: PlayerRuntimeStateDto.FromDomain(run.PlayerState),
+            PlayerState: PlayerRuntimeStateDto.FromDomain(run),
             ActiveModifiers: activeModifiers.Length > 0 ? activeModifiers : null,
-            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState),
-            PalaceIndicators: publicIndicators,
+            Party: RunPartySnapshotDto.FromDomain(run.PlayerSnapshot, run.PlayerState, run.OwnedRunItems),
             JournalEnabled: run.JournalEnabled,
             JournalEntries: run.JournalEntries.Select(RunJournalEntryDto.FromDomain).ToArray(),
             LawDenialEnabled: run.LawDenialEnabled,
@@ -115,7 +119,10 @@ public sealed record RunDto(
             StoryDifficulty: run.StoryDifficulty?.ToString(),
             DifficultyLevel: run.DifficultyLevel?.Value,
             Story: run.StoryOverlay is null ? null : StoryRunOverlayDto.FromDomain(run.StoryOverlay),
-            Mode: run.Mode.ToString());
+            Mode: run.Mode.ToString(),
+            EnemyRoomStatBonusPercent: EnemyRoomProgression.StatBonusPercent(
+                run.Mode == RunMode.Normal ? run.CurrentRoomIndex : 0),
+            DeveloperSourceRunId: DevTools.DeveloperHallTraining.SourceRunId(run));
     }
 }
 
@@ -143,47 +150,6 @@ public sealed record RunJournalEntryDto(
         entry.RoomIndex + 1,
         entry.RoomDisplayName,
         entry.Text);
-}
-
-public sealed record PalacePublicIndicatorDto(
-    string Key,
-    string Label,
-    string? Description,
-    string? Category,
-    string? Level,
-    string? Tone,
-    string? Source)
-{
-    public static PalacePublicIndicatorDto FromDomain(PalaceIndicator indicator)
-    {
-        ArgumentNullException.ThrowIfNull(indicator);
-
-        var publicIntensity = NormalizePublicIntensity(indicator.Intensity);
-
-        return new PalacePublicIndicatorDto(
-            indicator.IndicatorKey,
-            indicator.DisplayLabel,
-            indicator.NarrativeText,
-            Category: null,
-            Level: publicIntensity.Level,
-            Tone: publicIntensity.Tone,
-            Source: "run");
-    }
-
-    private static (string? Level, string? Tone) NormalizePublicIntensity(string intensity)
-    {
-        var normalized = intensity.Trim().ToLowerInvariant();
-
-        return normalized switch
-        {
-            "low" or "medium" or "high" or "critical" => (normalized, null),
-            "calm" or "stable" => (null, "calm"),
-            "unstable" or "tense" => (null, "unstable"),
-            "danger" or "dangerous" => (null, "danger"),
-            "mystery" or "unknown" => (null, "mystery"),
-            _ => (null, null)
-        };
-    }
 }
 
 public sealed record RunModifierDto(
@@ -224,7 +190,9 @@ public sealed record RunItemDto(
     // Weapon/Accessory/Relic, or null when this Type isn't equippable at all — same
     // CatalogRunItemMapper.MapEquipSlot authority as the catalog item listing and the
     // actual equip command, so the frontend never re-derives it.
-    string? EquipSlot = null)
+    string? EquipSlot = null,
+    bool CanTargetCompanionOutsideCombat = false,
+    RunItemOriginDto? Origin = null)
 {
     public static RunItemDto FromDomain(RunItem item) => new(
         item.Id.Value,
@@ -244,5 +212,7 @@ public sealed record RunItemDto(
         item.TacticalRange,
         item.TacticalAreaShape,
         item.RequiresLineOfSight,
-        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode));
+        CatalogRunItemMapper.MapEquipSlot(item.Type, item.UsageMode),
+        item.CanTargetCompanionOutsideCombat,
+        RunItemOriginDto.FromDomain(item.Origin));
 }

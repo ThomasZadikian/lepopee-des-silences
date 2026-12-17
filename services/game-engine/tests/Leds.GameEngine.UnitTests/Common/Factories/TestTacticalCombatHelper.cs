@@ -31,18 +31,12 @@ public static class TestTacticalCombatHelper
         bool thirdCupHealCorruptionEnabled = false,
         IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? equippedItemKeys = null)
     {
-        var grid = RoomGrid.CreateInitial(
-            width: 4, height: 4, movementBudget: 26,
-            startX: 0, startY: 0, nodes: []);
-
-        var battlefield = TacticalBattlefield.FromRoomGrid(grid);
-
         var allyPositions = allies
-            .Select((a, i) => (a, new GridPosition(0, i)))
+            .Select((a, i) => (a, new SideBattlePosition(SideBattleRank.Front, i)))
             .ToArray();
 
         var enemyPositions = enemies
-            .Select((e, i) => (e, new GridPosition(3, i)))
+            .Select((e, i) => (e, new SideBattlePosition(SideBattleRank.Front, i)))
             .ToArray();
 
         return TacticalCombat.Create(
@@ -50,7 +44,6 @@ public static class TestTacticalCombatHelper
             runId,
             roomId,
             nodeId,
-            battlefield,
             allyPositions,
             enemyPositions,
             DateTime.UtcNow,

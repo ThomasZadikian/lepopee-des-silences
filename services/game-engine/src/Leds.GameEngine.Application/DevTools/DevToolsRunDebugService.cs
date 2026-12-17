@@ -4,17 +4,20 @@ using Leds.GameEngine.Application.Catalog.Contracts;
 using Leds.GameEngine.Application.Catalog.Ports;
 using Leds.GameEngine.Application.Combats.Dtos;
 using Leds.GameEngine.Application.Combats.Resolution;
+using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 using Leds.GameEngine.Application.PalaceLaws;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Runs.ResolveCurrentEvent;
 using Leds.GameEngine.Application.Runs.Dtos;
+using Leds.GameEngine.Application.Runs.TacticalCombat;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.StatusEffects;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Common;
 using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.PalaceLaws;
+using Leds.GameEngine.Domain.Rewards;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 using MediatR;
@@ -37,6 +40,8 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
     private readonly ICombatResolutionService _combatResolution;
     private readonly IRewardOfferRepository _rewardOfferRepository;
     private readonly ISender _sender;
+    private readonly IAmbientPalaceLawPromulgator _palaceLawPromulgator;
+    private readonly ITacticalEnemyTurnDriver? _enemyTurns;
 
     public DevToolsRunDebugService(
         IRunRepository runRepository,
@@ -44,7 +49,9 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         ICatalogContentGateway catalogContentGateway,
         ICombatResolutionService combatResolution,
         IRewardOfferRepository rewardOfferRepository,
-        ISender sender)
+        ISender sender,
+        IAmbientPalaceLawPromulgator palaceLawPromulgator,
+        ITacticalEnemyTurnDriver? enemyTurns = null)
     {
         _runRepository = runRepository;
         _runGenerator = runGenerator;
@@ -52,36 +59,26 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         _combatResolution = combatResolution;
         _rewardOfferRepository = rewardOfferRepository;
         _sender = sender;
+        _palaceLawPromulgator = palaceLawPromulgator;
+        _enemyTurns = enemyTurns;
     }
 
     public async Task<DevToolsCombatScenarioResult> StartCombatScenarioAsync(
         Guid runId,
-        string riskTier,
         CancellationToken cancellationToken = default)
     {
-        if (!Enum.TryParse<RiskTier>(riskTier, ignoreCase: true, out var parsedRiskTier))
-            throw new DomainException($"Unsupported combat risk tier '{riskTier}'.");
-
         var run = await GetRunAsync(runId, cancellationToken);
         if (run.HasActiveCombat)
-            throw new DomainException("A combat is already active in this sandbox.");
+            throw new DomainException("A combat is already active in this run.");
         if (run.HasPendingRewardOffer)
             throw new DomainException("Select or discard the pending reward before starting another combat.");
         if (run.CurrentRoom.State != RoomState.Active)
             throw new DomainException("The current room must be in exploration state before starting a combat scenario.");
 
-        var combatPlan = FindReachableCombatNode(run.CurrentRoom)
+        var node = run.CurrentRoom.AvailableNodes.FirstOrDefault(node => node.EventType == NodeEventType.Combat)
             ?? throw new DomainException("The current room has no available standard combat node.");
-        var (node, path, cost) = combatPlan;
 
-        node.SetCombatRiskTier(parsedRiskTier);
-        if (run.CurrentRoom.Grid.PartyX != node.Lane || run.CurrentRoom.Grid.PartyY != node.Row)
-        {
-            // Explicit developer teleport along a valid path. Supplying only the target node keeps
-            // unrelated exploration events from intercepting the scenario launcher.
-            run.CurrentRoom.Grid.MoveTo(path, cost, [node]);
-        }
-        run.EnterGridNode(node.Id.Value);
+        run.SelectNode(node.Id.Value);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 
@@ -94,42 +91,11 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             ?? throw new DomainException("The selected developer scenario did not start a tactical combat.");
 
         return new DevToolsCombatScenarioResult(
-            $"Standard combat started at risk tier {parsedRiskTier}.",
+            "Standard combat started.",
             resolved.Run,
             draft,
             combat,
             resolved.TacticalEvents ?? []);
-    }
-
-    private static (MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?
-        FindReachableCombatNode(Room room)
-    {
-        var occupiedDestinations = room.RoomNpcs
-            .Select(npc => (npc.X, npc.Y))
-            .ToHashSet();
-
-        return room.Nodes
-            .Where(node =>
-                node.EventType == NodeEventType.Combat
-                && node.State == NodeState.Available
-                && !node.IsHidden
-                && !occupiedDestinations.Contains((node.Lane, node.Row)))
-            .Select(node =>
-            {
-                if (node.Lane == room.Grid.PartyX && node.Row == room.Grid.PartyY)
-                    return (Node: node, Route: ((IReadOnlyList<(int X, int Y)> Path, int Cost)?)([], 0));
-
-                return (Node: node, Route: room.Grid.FindPath(node.Lane, node.Row));
-            })
-            .Where(candidate => candidate.Route is not null)
-            .OrderBy(candidate => candidate.Route!.Value.Cost)
-            .ThenBy(candidate => candidate.Node.Id.Value)
-            .Select(candidate =>
-                ((MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?) (
-                    candidate.Node,
-                    candidate.Route!.Value.Path,
-                    candidate.Route.Value.Cost))
-            .FirstOrDefault();
     }
 
     public async Task<DevToolsRunDebugResult> AdvanceRoomAsync(
@@ -150,78 +116,88 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var run = await GetRunAsync(runId, cancellationToken);
         var advanced = 0;
+        var pathChanged = false;
+        string? blocked = null;
 
         for (var i = 0; i < count; i++)
         {
-            if (IsClosed(run) || run.CurrentDepth >= 10)
+            // The limit is a batch size, not a limit on the run's depth.
+            blocked = IsClosed(run) ? "Cette traversée est terminée."
+                : run.HasActiveCombat ? "Termine le combat en cours."
+                : run.HasPendingRewardOffer ? "Décide d’abord quoi faire du butin."
+                : run.CurrentRoom.State != RoomState.Active ? "Reviens à l’exploration de la salle."
+                : null;
+            if (blocked is not null)
                 break;
 
-            // Advancing rooms is an explicit debug fast-forward: keep the real walkable grid,
-            // destination resolution, room generation and exit confirmation, but deliberately
-            // suppress intermediate content interactions. Otherwise a contact node can stop the
-            // move and make the tool incapable of crossing an authored hub such as the Hall.
-            var exitPlan = FindReachableExit(run.CurrentRoom);
-            if (exitPlan is null)
-                break;
-
-            var (exitNode, path, cost) = exitPlan.Value;
-            var grid = run.CurrentRoom.Grid;
-            if (grid.PartyX != exitNode.Lane || grid.PartyY != exitNode.Row)
+            // The authorized developer command skips events, not the graph's links.
+            // Use the ordinary room transition after replaying a path with no effects.
+            var exitPath = FindExitPath(run.CurrentRoom);
+            if (exitPath.Count == 0)
             {
-                grid.MoveTo(path, cost, [exitNode]);
+                blocked = "Aucun chemin accessible ne mène à une sortie.";
+                break;
             }
 
+            foreach (var node in exitPath.SkipLast(1))
+            {
+                run.SelectNode(node.Id.Value);
+                run.ResolveCurrentEvent();
+                run.ProgressCurrentRoom();
+                pathChanged = true;
+            }
+            if (run.MustDefeatHallExitGuard)
+            {
+                blocked = "Him’Lit garde la porte. Termine le combat pour franchir le seuil.";
+                break;
+            }
+            var exitNode = exitPath[^1];
             var destination = await ResolveExitDestinationAsync(exitNode, cancellationToken);
             var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
+            var previousRoomLawKeys = AmbientPalaceLawPromulgator.CaptureDepartureKeys(run);
             run.ConfirmRoomExit(exitNode.Id, nextRoom);
+            if (run.Mode == RunMode.Normal)
+            {
+                run.AssignAmbientWeatherForCurrentRoom();
+                await _palaceLawPromulgator.PromulgateForRoomTransitionAsync(
+                    run, nextRoom, previousRoomLawKeys, cancellationToken);
+                run.CaptureRoomEntryState();
+            }
             advanced++;
         }
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
+        if (advanced > 0 || pathChanged)
+            await _runRepository.UpdateAsync(run, cancellationToken);
 
+        var progress = advanced switch
+        {
+            0 => "Aucune salle franchie.",
+            1 => "1 salle franchie.",
+            _ => $"{advanced} salles franchies."
+        };
         return new DevToolsRunDebugResult(
-            advanced == 1 ? "Advanced 1 room." : $"Advanced {advanced} rooms.",
+            blocked is null ? progress : $"{progress} {blocked}",
             RunDto.FromDomain(run));
     }
 
-    private static (MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?
-        FindReachableExit(Room room)
+    private static IReadOnlyList<MapNode> FindExitPath(Room room)
     {
-        var occupiedDestinations = room.RoomNpcs
-            .Select(npc => (npc.X, npc.Y))
-            .ToHashSet();
+        var pending = new Queue<MapNode[]>(room.AvailableNodes.OrderBy(node => node.Lane)
+            .Select(node => new[] { node }));
+        var visited = new HashSet<NodeId>();
+        while (pending.TryDequeue(out var path))
+        {
+            var last = path[^1];
+            if (!visited.Add(last.Id))
+                continue;
+            if (last.EventType == NodeEventType.Exit)
+                return path;
+            foreach (var next in room.Nodes.Where(node => node.State == NodeState.Available
+                         && node.ParentNodeIds.Contains(last.Id)).OrderBy(node => node.Lane))
+                pending.Enqueue([.. path, next]);
+        }
 
-        return room.Nodes
-            .Where(node =>
-                node.EventType == NodeEventType.Exit
-                && node.State == NodeState.Available
-                && !occupiedDestinations.Contains((node.Lane, node.Row)))
-            .Select(node =>
-                (Node: node, Route: room.Grid.FindPath(node.Lane, node.Row)))
-            .Where(candidate => candidate.Route is not null)
-            .OrderBy(candidate => candidate.Route!.Value.Cost)
-            .Select(candidate =>
-                ((MapNode Node, IReadOnlyList<(int X, int Y)> Path, int Cost)?)(
-                    candidate.Node,
-                    candidate.Route!.Value.Path,
-                    candidate.Route.Value.Cost))
-            .FirstOrDefault();
-    }
-
-    public async Task<DevToolsRunDebugResult> ForceCurrentRoomPalaceStateAsync(
-        Guid runId,
-        string state,
-        CancellationToken cancellationToken = default)
-    {
-        if (!Enum.TryParse<PalaceRoomState>(state, ignoreCase: true, out var parsedState))
-            throw new DomainException($"Unsupported palace room state '{state}'.");
-
-        var run = await GetRunAsync(runId, cancellationToken);
-        run.CurrentRoom.DebugSetPalaceState(parsedState);
-
-        await _runRepository.UpdateAsync(run, cancellationToken);
-
-        return new DevToolsRunDebugResult("Current room palace state forced.", RunDto.FromDomain(run));
+        return [];
     }
 
     public async Task<DevToolsRunDebugResult> ForceCurrentRoomClimateAsync(
@@ -232,18 +208,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var run = await GetRunAsync(runId, cancellationToken);
         var climateValue = MapClimate(climate);
 
-        ClearCurrentRoomClimate(run);
-
-        if (climateValue is not null)
-        {
-            run.AddRunModifier(RunModifier.Create(
-                RunModifierType.RoomClimate,
-                climateValue.Value,
-                RunModifierDuration.UntilRoomEnds,
-                sourceType: "DevTools",
-                sourceKey: $"devtools.room-climate.{run.CurrentRoomId.Value}",
-                expiresAtRoomId: run.CurrentRoomId.Value));
-        }
+        run.DebugSetCurrentRoomWeather(climateValue.HasValue ? (RoomClimate)(int)climateValue.Value : null);
 
         await _runRepository.UpdateAsync(run, cancellationToken);
 
@@ -262,7 +227,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         var definitionResult = await _catalogContentGateway.GetPalaceLawDefinitionByKeyAsync(
             lawKey.Trim(), cancellationToken);
 
-        if (definitionResult.IsFailure)
+        if (definitionResult.IsFailure || RetiredPalaceLaws.Contains(definitionResult.Value.Key))
             throw new NotFoundException($"Palace law definition '{lawKey}' was not found.");
 
         run.ActivatePalaceLaw(PalaceLawMapper.CreatePalaceLaw(definitionResult.Value));
@@ -447,63 +412,14 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         var itemDef = itemResult.Value;
 
-        // DevTools inventory is deliberately run-scoped, including items normally eligible
-        // for the permanent backpack. Resetting the sandbox must leave the player profile
-        // untouched.
-        run.AddRunItem(RunItem.Create(
-            itemDef.Key, itemDef.DisplayName, itemDef.Description,
-            CatalogRunItemMapper.MapType(itemDef.Category),
-            CatalogRunItemMapper.MapRarity(itemDef.Rarity),
-            quantity: quantity,
-            CatalogRunItemMapper.MapEffect(itemDef.EffectRunType),
-            effectAmount: itemDef.EffectValue,
-            isContainer: itemDef.IsContainer,
-            containerCapacity: itemDef.ContainerCapacity,
-            isLiquid: itemDef.IsLiquid));
+        // Add only to the current run inventory. This endpoint never writes the player profile,
+        // even for an item otherwise eligible for permanent ownership through normal game rules.
+        run.AddRunItem(CatalogRunItemMapper.Create(itemDef, quantity),
+            new RunItemOrigin(RunItemOriginKind.DevTools));
 
         await _runRepository.UpdateAsync(run, cancellationToken);
         return new DevToolsRunDebugResult(
             $"'{itemDef.DisplayName}' added to the besace (×{quantity}).",
-            RunDto.FromDomain(run));
-    }
-
-    public async Task<DevToolsRunDebugResult> UnlockSandboxSkillAsync(
-        Guid runId,
-        Guid characterId,
-        string skillKey,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(skillKey))
-            throw new DomainException("Skill key is required.");
-
-        var run = await GetRunAsync(runId, cancellationToken);
-        var character = run.PlayerSnapshot?.Characters
-            .FirstOrDefault(candidate => candidate.CharacterId == characterId)
-            ?? throw new NotFoundException("Run character", characterId);
-        var skill = await _catalogContentGateway.GetSkillDefinitionByKeyAsync(
-            skillKey.Trim(), cancellationToken)
-            ?? throw new NotFoundException("Skill definition", skillKey);
-
-        var snapshotSkill = ToSnapshotSkill(skill, temporarySlot: "DeveloperSandbox");
-        var snapshotSkills = character.Skills
-            .Where(existing => !string.Equals(
-                existing.SkillDefinitionKey, skill.Key, StringComparison.OrdinalIgnoreCase))
-            .Append(snapshotSkill)
-            .ToArray();
-        run.ReplaceCharacterSkills(characterId, snapshotSkills);
-
-        if (run.PlayerSnapshot!.Characters.First().CharacterId == characterId)
-        {
-            var runtimeSkills = run.PlayerState.Skills
-                .Where(existing => !string.Equals(existing.Key, skill.Key, StringComparison.OrdinalIgnoreCase))
-                .Append(ToRuntimeSkill(skill))
-                .ToArray();
-            run.ReplacePlayerSkills(runtimeSkills);
-        }
-
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        return new DevToolsRunDebugResult(
-            $"Skill '{skill.DisplayName}' unlocked for this sandbox.",
             RunDto.FromDomain(run));
     }
 
@@ -521,11 +437,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         combat.CompleteIfAllEnemiesDefeated();
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new DevToolsCombatDebugResult("Enemies killed.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
@@ -545,11 +457,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
         combat.CompleteIfAllEnemiesDefeated();
         var rewardOffer = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
-        await _runRepository.UpdateAsync(run, cancellationToken);
-        if (rewardOffer is not null)
-        {
-            await _rewardOfferRepository.AddAsync(run.Id, rewardOffer, cancellationToken);
-        }
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, rewardOffer, cancellationToken);
 
         return new DevToolsCombatDebugResult("Enemies killed.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
@@ -573,11 +481,30 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             .SingleOrDefault(combatant => combatant.Id.Value == combatantId)
             ?? throw new NotFoundException("Combatant", combatantId);
 
+        var wasDefeated = combatant.IsDefeated;
+        var wasActive = combat.ActiveCombatantId == combatantId;
         combatant.DebugSetVitals(vitality, guard);
-        combat.CompleteIfAllEnemiesDefeated();
-        combat.FailIfAllAlliesDefeated();
 
-        await _runRepository.UpdateAsync(run, cancellationToken);
+        RewardOffer? reward = null;
+        if (combatant.IsDefeated && (!wasDefeated || wasActive))
+        {
+            if (!wasDefeated)
+            {
+                combat.RegisterCombatantDefeated();
+                combat.OnCombatantDefeated(combatantId);
+            }
+            combat.FailIfAllAlliesDefeated();
+            combat.CompleteIfAllEnemiesDefeated();
+            if (wasActive && combat.Status == CombatStatus.Active)
+                SideBattleTurn.Apply(combat, _enemyTurns);
+
+            if (combat.Protagonist is { } protagonist)
+                run.PlayerState.SyncFromCombat(protagonist.CurrentVitality, protagonist.Guard, protagonist.Mana, 0);
+            reward = await _combatResolution.ApplyOutcomeAsync(run, combat, DateTimeOffset.UtcNow, cancellationToken);
+        }
+
+        await _runRepository.SaveTacticalOutcomeAsync(_rewardOfferRepository, run, reward, cancellationToken);
+
         return new DevToolsCombatDebugResult("Combatant vitals updated.", TacticalCombatRuntimeDto.FromDomain(combat));
     }
 
@@ -598,7 +525,7 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             .SingleOrDefault(c => c.Id.Value == combatantId)
             ?? throw new NotFoundException("Combatant", combatantId);
 
-        combatant.ApplyStatusEffect(BuildDebugStatus(statusKey, stacks, durationTicks, combat.CurrentTick));
+        combatant.ApplyStatusEffect(BuildDebugStatus(statusKey, stacks, durationTicks, combat.StatusClockFor(combatantId)));
         combat.CompleteIfAllEnemiesDefeated();
         combat.FailIfAllAlliesDefeated();
 
@@ -635,24 +562,6 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
         };
     }
 
-    private static RunCharacterSkillSnapshot ToSnapshotSkill(
-        CatalogSkillDefinition skill,
-        string temporarySlot) =>
-        RunCharacterSkillSnapshot.Create(
-            skill.Key, skill.DisplayName, skill.SkillType, skill.TargetingType,
-            skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower,
-            skill.Category, skill.BasePowerIsPercentOfMaxVitality,
-            skill.TacticalRange, skill.TacticalAreaShape, skill.RequiresLineOfSight,
-            skill.Cooldown, skill.IsUltimate, skill.EmotionalRegister, temporarySlot);
-
-    private static PlayerRuntimeSkill ToRuntimeSkill(CatalogSkillDefinition skill) =>
-        PlayerRuntimeSkill.Create(
-            skill.Key, skill.DisplayName, skill.SkillType, skill.TargetingType,
-            skill.EffectType, skill.ManaCost, skill.ChargeCost, skill.BasePower,
-            skill.Category, skill.BasePowerIsPercentOfMaxVitality,
-            skill.TacticalRange, skill.TacticalAreaShape, skill.RequiresLineOfSight,
-            skill.Cooldown, skill.IsUltimate, skill.EmotionalRegister);
-
     private async Task<Run> GetRunAsync(Guid runId, CancellationToken cancellationToken)
     {
         return await _runRepository.GetByIdAsync(new RunId(runId), cancellationToken)
@@ -661,7 +570,12 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
 
     private static TacticalCombat GetActiveCombat(Run run)
     {
-        return run.ActiveTacticalCombat ?? throw new DomainException("Run has no active tactical combat.");
+        var combat = run.ActiveTacticalCombat ?? throw new DomainException("Run has no active tactical combat.");
+        if (combat.Enemies.Any(TacticalCombat.IsHallHimlit))
+            throw new ConflictException("Ce duel scripté ne peut pas être modifié dans les outils de test.");
+        // Manual health/status changes are not measured attacks and must not be used as a clean benchmark.
+        combat.DamageMeter.MarkPartial();
+        return combat;
     }
 
     private static bool IsClosed(Run run)
@@ -685,27 +599,20 @@ public sealed class DevToolsRunDebugService : IDevToolsRunDebugService
             ?? throw new DomainException("This exit no longer leads anywhere.");
     }
 
-    private static void ClearCurrentRoomClimate(Run run)
-    {
-        var now = DateTime.UtcNow;
-        foreach (var modifier in run.RunModifiers.Where(modifier =>
-            modifier.Type == RunModifierType.RoomClimate &&
-            modifier.ExpiresAtRoomId == run.CurrentRoomId.Value &&
-            !modifier.IsConsumed))
-        {
-            modifier.Consume(now);
-        }
-    }
-
     private static double? MapClimate(string? climate)
     {
         return climate?.Trim().ToLowerInvariant() switch
         {
             "none" => null,
-            "grey" => 1,
-            "rain" => 2,
-            "heatwave" => 3,
-            "hail" => 4,
+            "grey" or "grisaille" => (int)RoomClimate.Grey,
+            "rain" or "pluie" => (int)RoomClimate.Rain,
+            "heatwave" or "canicule" => (int)RoomClimate.Heatwave,
+            "hail" or "grêle" or "grele" => (int)RoomClimate.Hail,
+            "brume" => (int)RoomClimate.Brume,
+            "orage" => (int)RoomClimate.Orage,
+            "pluiedecendres" or "pluie-de-cendres" or "pluie de cendres" => (int)RoomClimate.PluieDeCendres,
+            "pluieviolacee" or "pluie-violacee" or "pluie violacée" => (int)RoomClimate.PluieViolacee,
+            "accalmie" => (int)RoomClimate.Accalmie,
             _ => throw new DomainException($"Unsupported room climate '{climate}'.")
         };
     }

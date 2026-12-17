@@ -22,29 +22,15 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         Invoke("EncounterBonus", "Elite").Should().NotBeNull();
         Invoke("EncounterBonus", "Rare").Should().NotBeNull();
         Invoke("EncounterBonus", "Combat").Should().NotBeNull();
-        ((bool)Invoke("IsDamageEffect", "Damage")!).Should().BeTrue();
-        ((bool)Invoke("IsDamageEffect", "damagevitality")!).Should().BeTrue();
-        ((bool)Invoke("IsDamageEffect", "Heal")!).Should().BeFalse();
         Invoke("ParseTacticalAreaShape", "single").Should().NotBeNull();
         Action invalidShape = () => Invoke("ParseTacticalAreaShape", "not-a-shape");
         invalidShape.Should().Throw<DomainException>();
     }
 
     [Fact]
-    public void InitiativeLawHelpers_ShouldHandleEmptyUniformAndMixedRosters()
+    public void CruelDestinyShouldHandleEmptyAndPopulatedRosters()
     {
-        Invoke("ApplyTurnOrderReversal", (object)Array.Empty<Combatant>());
-        Invoke("ApplyStrictInitiativeOrder", (object)Array.Empty<Combatant>());
         Invoke("ApplyCruelDestinyToEveryone", (object)Array.Empty<Combatant>());
-        var uniform = new[] { CombatantWithSpeed("a", 10), CombatantWithSpeed("b", 10) };
-        Invoke("ApplyTurnOrderReversal", (object)uniform);
-        Invoke("ApplyStrictInitiativeOrder", (object)uniform);
-        var reversed = new[] { CombatantWithSpeed("slow", 5), CombatantWithSpeed("middle", 10), CombatantWithSpeed("fast", 15) };
-        Invoke("ApplyTurnOrderReversal", (object)reversed);
-        reversed[0].EffectiveSpeed.Should().BeGreaterThan(reversed[2].EffectiveSpeed);
-        var flattened = new[] { CombatantWithSpeed("slow-flat", 5), CombatantWithSpeed("middle-flat", 10), CombatantWithSpeed("fast-flat", 15) };
-        Invoke("ApplyStrictInitiativeOrder", (object)flattened);
-        flattened.Select(c => c.EffectiveSpeed).Distinct().Should().ContainSingle();
         var destined = CombatantWithSpeed("destined", 10);
         Invoke("ApplyCruelDestinyToEveryone", (object)new[] { destined });
         destined.StatusEffects.Should().Contain(effect => effect.Key == "law-destinee:dot");
@@ -143,9 +129,6 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         ((int)Invoke("ScalePlayerSkillPower", "Damage", 12, 2.0)!).Should().Be(24);
         ((int)Invoke("ScalePlayerSkillPower", "DamageVitality", 12, 2.0)!).Should().Be(24);
 
-        ((int)Invoke("ScaleEnemySkillPower", "Damage", 10, 1.0, PalaceRoomState.Neutral)!).Should().Be(10);
-        ((int)Invoke("ScaleEnemySkillPower", "Damage", 10, 1.0, PalaceRoomState.Painful)!).Should().Be(9);
-        ((int)Invoke("ScaleEnemySkillPower", "Heal", 10, 1.0, PalaceRoomState.Painful)!).Should().Be(10);
     }
 
     [Fact]
@@ -266,9 +249,7 @@ public sealed class CombatFactoryDeepBranchCoverageTests
         catch (TargetInvocationException exception) when (exception.InnerException is not null) { throw exception.InnerException; }
     }
 
-    private static Type ClimateType() =>
-        typeof(CombatFactory).GetNestedType("RoomClimate", BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException("RoomClimate enum was not found.");
+    private static Type ClimateType() => typeof(RoomClimate);
 
     private static CatalogItemEquipmentEffect Effect(string kind, string? stat, int? amount, string? condition) =>
         new(kind, stat, amount, null, null, Condition: condition, SourceDefinitionKey: $"test.{Guid.NewGuid():N}");

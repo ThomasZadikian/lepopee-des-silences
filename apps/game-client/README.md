@@ -1,5 +1,17 @@
-# Vue 3 + TypeScript + Vite
+# Client web · Le tome des silences - Infinite way
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Le client affiche l’exploration par nœuds, le combat de profil et le Carnet du Pèlerin. Le Game Engine décide de la légalité des actions et de leur résultat. Le client ne réimplémente pas une règle de combat pour la prévisualiser.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+Lance de préférence la chaîne complète depuis le [README racine](../../README.md). Pour travailler sur le client seul avec les API déjà lancées, utilise les valeurs de [`.env.example`](.env.example) dans un fichier local non versionné :
+
+```sh
+npm ci
+npm run dev
+npm run test:coverage
+npm run build
+```
+
+- [Portail documentaire](../../docs/README.md)
+- [Design et ergonomie](../../docs/reference/regles-de-design.md)
+- [Génération d’unités et rendu](../../docs/reference/generation-unites.md)
+- [Vérification et livraison](../../docs/reference/verification-et-livraison.md)
