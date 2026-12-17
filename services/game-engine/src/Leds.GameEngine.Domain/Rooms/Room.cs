@@ -114,6 +114,8 @@ public sealed class Room
     }
 
     public const string HallCatalogKey = "room.halldentree";
+    public const string PalierCatalogKey = "room.palier";
+    public bool IsPalier => CatalogBinding?.Key == PalierCatalogKey;
     public bool IsEntranceHall => CatalogBinding?.Key == HallCatalogKey;
     public bool HallSconcesExtinguished { get; private set; }
 

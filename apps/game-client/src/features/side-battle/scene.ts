@@ -10,6 +10,9 @@ import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
 import { characterSpriteFor, characterSpritesEnabled, combatSpriteView } from './characterSprites';
 import { createCharacterSpriteArt } from './characterSpriteArt';
+import { createPalierCombatFigures } from './palierCombatFigures';
+import { palierEnemyVisual, TOME_FIGURE } from './palierCombatArt';
+import { palierTomeDuration } from './palierTome';
 import { createFigureTone } from './figureTone';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
@@ -27,13 +30,14 @@ type Rig = {
   shadow: Mesh;
   model: Group;
   sprite?: ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
+  palierVisual?: ReturnType<ReturnType<typeof createPalierCombatFigures>['make']>;
   mute: (muted: boolean, highlight?: Fighter['side']) => void;
   setProtectionAura: (visible: boolean) => void;
   joints: Partial<Record<Joint, { node: Group; x: number; y: number }>>;
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean }) {
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean; palier?: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
@@ -47,7 +51,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const diorama = room?.diorama && !island ? createHallDioramaBattleStage(() => {
     if (canRenderDiorama) render();
   }) : undefined;
-  const hall = room && !island && !diorama ? createSharedHallStage(room.doors) : undefined;
+  const hall = room && !room.palier && !island && !diorama ? createSharedHallStage(room.doors) : undefined;
   if (island) {
     scene.background = new Color(islandPalette.sky);
     scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
@@ -70,19 +74,27 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     for (const rig of figures.values()) syncSprite(rig);
     render();
   }) : undefined;
+  const palierArt = room?.palier ? createPalierCombatFigures(() => {
+    if (disposed) return;
+    for (const rig of figures.values()) syncSprite(rig);
+    render();
+  }) : undefined;
   function syncSprite(rig: Rig) {
-    if (!rig.sprite) return;
-    rig.model.visible = !rig.sprite.ready();
-    rig.sprite.card.visible = !rig.model.visible;
+    const visual = rig.sprite ?? rig.palierVisual;
+    if (!visual) return;
+    rig.model.visible = !visual.ready();
+    visual.card.visible = !rig.model.visible;
   }
   const tone = createFigureTone();
   const rearProtection = createRearProtectionOutline();
   let muted = new Set<string>();
   let highlighted: { id: string; side: Fighter['side'] } | null = null;
   const shadowGeometry = new CircleGeometry(.62, 18);
-  const shadowMaterial = new MeshBasicMaterial({ color: '#143348', transparent: true, opacity: .43, depthWrite: false });
+  const shadowMaterial = new MeshBasicMaterial({ color: room?.palier ? '#090608' : '#143348', transparent: true, opacity: .43, depthWrite: false });
   let frame = 0;
   let previous: Battle['last'];
+  let lastTomeCue: BattlePose | null = null;
+  let tomeStarted = 0;
   const counterGuard = createInterposeTracker();
   let movedAnchor = false;
   let movingFormation: ReturnType<typeof formationMotion>;
@@ -97,7 +109,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let dioramaTime = 0;
   let fighters: Battle['fighters'] = [];
   const floorCracks = createSentinelFloorCracks(allyFloorRankCenters);
-  scene.add(diorama?.group ?? hall?.group ?? island?.group ?? art.hall(), floorCracks.group);
+  if (!room?.palier) scene.add(diorama?.group ?? hall?.group ?? island?.group ?? art.hall());
+  scene.add(floorCracks.group);
   const key = new DirectionalLight(hall || diorama ? '#ffe4be' : '#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
@@ -248,7 +261,25 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         rig.sprite.face(combatSpriteView(fighter.side, Math.cos(turn) < 0));
         rig.sprite.card.rotation.y = -rig.root.rotation.y;
       }
-      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36 + (entry?.lean ?? 0);
+      rig.root.rotation.z = (rig.palierVisual && fighter.figure === TOME_FIGURE ? 0 : waiting.lean) + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36 + (entry?.lean ?? 0);
+      if (rig.palierVisual) {
+        syncSprite(rig);
+        rig.palierVisual.card.rotation.y = -rig.root.rotation.y;
+        const t = now / 1000 + index * .43;
+        const idle = motion && opening === null && !!fighter.hp && !isAttacking && !isTarget;
+        const mode = idle ? palierEnemyVisual(fighter.figure)?.idle : undefined;
+        rig.palierVisual.card.position.y = mode === 'flutter' ? .07 + .075 * Math.sin(t * 2.3) + .043 * Math.sin(t * 3.14)
+          : mode === 'drift' ? .055 + .045 * Math.sin(t * 1.5) : 0;
+        rig.palierVisual.card.rotation.z = mode === 'breath' ? .020 * Math.sin(t * 1.65) : mode === 'drift' ? .027 * Math.sin(t * 1.17) : 0;
+        if (fighter.figure === TOME_FIGURE) {
+          const cue = motion && lastTomeCue?.actor === fighter.id && fighter.hp ? lastTomeCue : null;
+          const readyAction = cue?.tomeAction ?? 'face';
+          const duration = readyAction === 'ecrire' || readyAction === 'raturer' || readyAction === 'tourner'
+            ? palierTomeDuration[readyAction] : 0;
+          const elapsed = cue ? duration * motionCueProgress(cue, now - tomeStarted) : 0;
+          rig.palierVisual.update(readyAction, elapsed, idle && !cue ? .006 * Math.sin(t * 1.6) : 0);
+        }
+      }
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ + (entry?.z ?? 0));
       const isInterposed = fighter.id === interpose?.id;
       const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.watcherPull || active?.action.riposteChain || active?.action.flurryChain)
@@ -300,6 +331,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     portraitsCoverStage = hideSubjects;
     openingAt = motion ? startEntranceAt : null;
     idle = motion && battle.outcome === 'active';
+    const tomeCue = motion && cue?.tomeAction ? cue : null;
+    if (lastTomeCue !== tomeCue) {
+      lastTomeCue = tomeCue;
+      tomeStarted = now;
+    }
+    if (room?.palier) {
+      canvas.dataset.palierFoes = fighters.filter(fighter => fighter.hp && palierEnemyVisual(fighter.figure))
+        .map(fighter => fighter.figure).join(' ');
+      if (fighters.some(fighter => fighter.hp && fighter.figure === TOME_FIGURE)) {
+        canvas.dataset.palierTome = tomeCue?.tomeAction ?? 'face';
+      } else delete canvas.dataset.palierTome;
+    }
     for (const fighter of fighters) {
       const existing = figures.get(fighter.id);
       if (existing) {
@@ -314,6 +357,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const sprite = spriteKey ? spriteArt?.make(spriteKey,
         battleFigureMetrics(fighter.figure, fighter.side).head, combatSpriteView(fighter.side, false)) : undefined;
       if (sprite) root.add(sprite.card);
+      const palierVisual = fighter.side === 'enemy'
+        ? palierArt?.make(fighter.figure, battleFigureMetrics(fighter.figure, fighter.side).head) : undefined;
+      if (palierVisual) root.add(palierVisual.card);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
@@ -330,6 +376,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const mute: Rig['mute'] = (unavailable, highlight) => {
         muteModel(unavailable, highlight);
         sprite?.tone(unavailable, highlight);
+        palierVisual?.tone(unavailable, highlight);
       };
       mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
       const protectModel = rearProtection.register(model);
@@ -338,7 +385,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         sprite?.protect(visible);
       };
       setProtectionAura(hasAllyProtectionAura(fighter));
-      figures.set(fighter.id, { root, model, sprite, shadow, joints: pivots, mute, setProtectionAura });
+      figures.set(fighter.id, { root, model, sprite, palierVisual, shadow, joints: pivots, mute, setProtectionAura });
     }
     counterGuard.update(cue, now, motion);
     if (!motion || !last || last.action === 'pass') {
@@ -390,6 +437,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     canvas.remove();
     tone.dispose();
     spriteArt?.dispose();
+    palierArt?.dispose();
     rearProtection.dispose();
     floorCracks.dispose();
     lights?.dispose();

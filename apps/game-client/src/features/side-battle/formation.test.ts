@@ -9,6 +9,15 @@ const { fighters } = makeBattleFixture();
 const pilgrim = fighters[0]!, scribe = fighters[2]!, watcher = fighters[4]!;
 
 describe('formation du combat de profil', () => {
+  it('uses the moving pages rather than a lunge from the Tome pedestal', () => {
+    const cue = { actor: 'tome', target: 'hero', action: 'enemy', motion: 'claw',
+      message: '', tomeAction: 'tourner' } as const;
+    for (const progress of [.15, .45, .70, 1]) {
+      expect(combatMotion(cue, { x: 4, z: 0 }, { x: -4, z: 0 }, progress))
+        .toMatchObject({ x: 0, z: 0, lift: 0, tilt: 0 });
+    }
+  });
+
   it('moves a Bond animation across the arena in an arc and returns to the original rank', () => {
     const source = { x: -9, z: 2 };
     const target = { x: 6, z: -2 };

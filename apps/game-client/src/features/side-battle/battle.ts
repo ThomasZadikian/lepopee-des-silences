@@ -7,6 +7,7 @@ import type { MannequinSpellArt } from './mannequinSpellArt';
 import type { PlateauArt } from './plateauSignature';
 import type { PorteurMotionArt } from './porteurSpellArt';
 import type { HimlitDuelPose } from './himlitDuel';
+import type { PalierTomeAction } from './palierTome';
 import type { CombatRank } from './ranks';
 
 export type BattleAction = 'strike' | 'cover' | 'interrupt' | 'pass' | 'move' | 'enemy';
@@ -18,6 +19,8 @@ export type BattlePose = {
   action: BattleAction;
   message: string;
   motion?: CombatMotion;
+  /** A presentation cue, not a skill, an effect, or a request to the engine. */
+  tomeAction?: PalierTomeAction;
   timing?: MotionTiming;
   spellFootprint?: SpellFootprintTone;
   porteurArt?: PorteurMotionArt;

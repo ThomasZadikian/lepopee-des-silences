@@ -1,5 +1,6 @@
 import type { Fighter } from './battle';
 import { battleFigureMetrics } from './battleArtRegistry';
+import { palierEnemyVisual } from './palierCombatArt';
 import { profileDesigns } from './figureProfiles';
 
 // Fixed floor-to-head heights in stage units, independent of level and rarity.
@@ -11,11 +12,13 @@ const enemyHeights: Readonly<Record<string, number>> = {
   'veilleur-tapis': 1.43, 'veilleur-lanterne': 1.43, 'sentinelle-seuil': 1.46,
   'grand-mannequin': 1.69, 'imperatrice-vipere': 1.67,
   'oeil-du-visionnaire': 1.19, homoncule: 1.20, 'enfant-argile': .95,
-  'echo-colere': 1.27, 'echo-politesse': 1.21,
+  'echo-colere': 1.27, 'tome-ouvert': 2.55 * 1.28,
   'training-dummy': 1.15, 'training-warden': 1.31,
 };
 
 export function fighterVisualHeight(fighter: Fighter) {
+  const palier = fighter.side === 'enemy' ? palierEnemyVisual(fighter.figure) : undefined;
+  if (palier) return palier.height;
   const metrics = battleFigureMetrics(fighter.figure, fighter.side);
   const heights = fighter.side === 'ally' ? heroHeights : enemyHeights;
   return Object.hasOwn(heights, fighter.figure)
@@ -29,6 +32,7 @@ const portraitAspects: Readonly<Record<string, number>> = {
   porteur: 235 / 512, thomas: 346 / 512, 'mane-canon': 344 / 512, mina: 423 / 512,
   himlit: 332 / 512, majordome: 316 / 512, 'porteur-plateau': 493 / 512, 'veilleur-tapis': 502 / 512,
   'veilleur-lanterne': 502 / 512, 'sentinelle-seuil': 512 / 490,
+  'copiste-aveugle': 716 / 1024, 'page-inachevee': 500 / 1024, 'echo-politesse': 500 / 1024, 'tome-ouvert': 709 / 1024,
 };
 
 export function openingPortraitSize(fighter: Fighter) {

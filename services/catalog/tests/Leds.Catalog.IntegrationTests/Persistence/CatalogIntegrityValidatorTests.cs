@@ -282,6 +282,56 @@ public sealed class CatalogIntegrityValidatorTests
     }
 
     [Fact]
+    public async Task PalierPublishesOnlyItsOrdinaryBestiaryAndFirstHallLink()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        var hallBefore = await context.RoomDefinitions.SingleAsync(room => room.Key == "room.halldentree");
+        hallBefore.NarrativeText = "Contenu Hall déjà personnalisé";
+        var sentinelBefore = await context.EnemyDefinitions.Include(enemy => enemy.StatBlock)
+            .SingleAsync(enemy => enemy.Key == "canon.enemy.sentinelle-seuil");
+        sentinelBefore.StatBlock!.MaxVitality = 123;
+        var itemsBefore = await context.ItemDefinitions.AsNoTracking().OrderBy(item => item.Key)
+            .Select(item => new { item.Id, item.Key, item.Description }).ToArrayAsync();
+        await context.SaveChangesAsync();
+
+        for (var restart = 0; restart < 2; restart++)
+        {
+            await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+            await CatalogPalierBootstrap.ApplyAsync(context);
+            context.ChangeTracker.Clear();
+        }
+        await new CatalogIntegrityValidator(context).ValidateAsync(hallCombatLoop: true);
+        var itemsAfter = await context.ItemDefinitions.AsNoTracking().OrderBy(item => item.Key)
+            .Select(item => new { item.Id, item.Key, item.Description }).ToArrayAsync();
+        itemsAfter.Should().Equal(itemsBefore);
+
+        var readStore = new Leds.Catalog.Infrastructure.ReadStores.Ef.EfRoomDefinitionReadStore(context);
+        var rooms = await readStore.ListActiveAsync(CancellationToken.None);
+        rooms.Select(room => room.Key).Should().BeEquivalentTo("room.halldentree", "room.palier");
+        var hall = rooms.Single(room => room.Key == "room.halldentree");
+        hall.ReachableRoomKeys.Should().Equal("room.palier");
+        hall.Id.Should().Be(hallBefore.Id);
+        hall.NarrativeText.Should().Be("Contenu Hall déjà personnalisé");
+        var palier = rooms.Single(room => room.Key == "room.palier");
+        palier.ReachableRoomKeys.Should().BeEmpty();
+        palier.BossDefinitionKey.Should().BeNull();
+
+        var enemies = await context.EnemyDefinitions.AsNoTracking().Include(enemy => enemy.StatBlock).ToArrayAsync();
+        var residents = enemies.Where(enemy => enemy.BoundRoomKeysJson.Contains("room.palier", StringComparison.Ordinal))
+            .OrderBy(enemy => enemy.Key).ToArray();
+        residents.Select(enemy => enemy.Key).Should().Equal("canon.enemy.copiste-aveugle", "canon.enemy.echo-politesse",
+            "canon.enemy.page-inachevee", "canon.enemy.porteur-plateau");
+        residents.Select(enemy => enemy.StatBlock!.MaxVitality).Should().Equal(46, 38, 36, 75);
+        residents.Last().BoundRoomKeysJson.Should().Contain("room.halldentree");
+        enemies.Should().NotContain(enemy => enemy.IsBoss);
+        enemies.Single(enemy => enemy.Key == sentinelBefore.Key).StatBlock!.MaxVitality.Should().Be(123);
+        (await context.SkillDefinitions.CountAsync()).Should().Be(32);
+        var dictee = await context.SkillDefinitions.SingleAsync(skill => skill.Key == "canon.skill.dictee");
+        dictee.EffectsJson.Should().Contain("MagicDefense").And.Contain("5000");
+    }
+
+    [Fact]
     public async Task HallBootstrapRefreshesThomasOffenseWithoutReplacingHisPublishedNpc()
     {
         await using var context = _fixture.CreateContext().Context;

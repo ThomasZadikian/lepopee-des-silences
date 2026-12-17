@@ -241,6 +241,10 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
   const pose = actionPose(action?.reading ? 'cover' : action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
   if (action?.reading) return { ...pose, x: 0, z: 0, lift: 0, tilt: 0, recoil: 0 };
   const dx = target.x - actor.x, dz = target.z - actor.z;
+  if (action?.tomeAction) {
+    // The effect is animated on the book, not by moving its pedestal.
+    return { ...actionPose('pass', progress), x: 0, z: 0, tilt: 0, recoil: Math.sign(dx) * pose.contact * .24 };
+  }
   if (action?.standProud) {
     // The projected figure makes the strike, not the source unit. Only the
     // target can take the usual contact recoil from this decorative action.

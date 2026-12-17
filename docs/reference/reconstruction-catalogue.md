@@ -1,7 +1,7 @@
 # Reconstruction du Catalogue
 
-Le lanceur local ouvre la boucle de combat du Hall sans l’ancien contenu de jeu. Aucun ancien objet,
-sort, ennemi, PNJ ou butin n’est injecté dans une base neuve. La structure des
+Le lanceur local ouvre les pièces explicitement raccordées, sans réimporter le catalogue historique.
+Le Hall conserve son jeu de données publié. Le Palier reprend uniquement la pièce et le bestiaire documentés ci-dessous. La structure des
 services et le moteur, dont la topologie, les décors et les règles de combat,
 sont conservés. Une base déjà peuplée n’est pas purgée : les anciennes définitions et les sauvegardes ne sont ni effacées ni converties. L’amorçage d’équipement part d’une liste fermée : les 13 pièces du Palais dans leurs 5 raretés et l’Éclat de forge. L’import de contenu externe ne peuple pas les définitions d’équipement.
 
@@ -39,13 +39,13 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
 - `CatalogContent:PublishHallCombatLoop=true` dans **Catalog** publie l’entrée
   `palais` → `room.halldentree`, l’archétype nu du Porteur s’il manque,
   et les trois résidents : Porteur de Plateau, Sentinelle du Seuil et Veilleur.
-  Le pack historique n’est pas chargé à cette étape.
+  Le pack historique n’est jamais chargé en bloc.
 - Le moteur compose des groupes de 1 à 3 résidents distincts ; le Veilleur n’est
   jamais seul. Les anciennes fiches du Hall restent stockées, mais ne participent
   plus au tirage lorsque le bestiaire reconstruit est présent. Rareté et talents
   suivent les règles de la campagne, pas les réglages de l’atelier. Les nœuds
   n’ont plus de classe de danger ni de bonus liés à cette classe.
-- Cinq choix de graphe précèdent la porte **Retour au Hall**. Un Repos est
+- Cinq choix de graphe précèdent la porte. Elle mène au Palier après le premier duel et conserve le retour au Hall lors des visites suivantes. Un Repos est
   tiré parmi les deuxième à quatrième rangées ; la Halte du seuil et le
   Comptoir sont hors graphe. Le premier passage enchaîne le
   [duel scénarisé de Him’Lit](../sfd/125-himlit-au-seuil.md), sa conclusion
@@ -56,6 +56,12 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
   Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est
   équipé en Commun à l’ouverture d’une nouvelle traversée normale ; ses
   paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.
+
+## Le Palier
+
+- Le Palier (`room.palier`) suit le Hall après la conclusion scénarisée, sans gain de butin ni soin gratuit. Un Repos facultatif est accessible dès l’entrée ; le Comptoir conserve le fonctionnement commun.
+- Les rencontres ordinaires utilisent le Copiste aveugle, la Page inachevée, l’Écho de politesse et le Porteur de Plateau. Les trois premières fiches reprennent leurs valeurs historiques sans rééquilibrage ; la dernière réutilise la définition existante.
+- La porte des Couloirs et celle de Méditation restent fermées tant que leur destination n’est pas raccordée. Le retour temporaire au Hall évite une impasse de traversée. Le Tome est présent visuellement, sans rencontre jouable ni génération de règles à partir de la maquette. Voir la [référence artistique V2](palier-v2.md).
 
 ### Butin des combats normaux
 

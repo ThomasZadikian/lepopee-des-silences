@@ -1,0 +1,66 @@
+import { MathUtils } from 'three';
+import implantation from '../../assets/palier/implantation.json';
+import type { NodeDto } from '../runs/types/runTypes';
+import type { HallFloorPoint } from './hallFloorLayout';
+
+const [tomeX, tomeY, tomeZ] = implantation.diorama.tome.xyz as [number, number, number];
+export const PALIER_TOME = { x: tomeX, y: tomeY, z: tomeZ, width: implantation.diorama.tome.largeur };
+export const PALIER_MERCHANT = { x: -7.45, z: 7.6 };
+export const PALIER_DOORS = implantation.diorama.portes.map(door => ({
+  x: door.xyz[0]!, z: door.xyz[2]! + .81,
+}));
+export const PALIER_ENTRY = { x: 0, z: 8.18 };
+export const PALIER_FRAMING = implantation.diorama.camera;
+export const PALIER_ORBIT = {
+  yaw: PALIER_FRAMING.azimutRad, pitch: PALIER_FRAMING.elevationRad, zoom: 1, mode: 'wide', framing: 'palier',
+} as const;
+
+type LayoutNode = Pick<NodeDto, 'id' | 'type' | 'row' | 'lane' | 'parentNodeIds' | 'exitDestinationRoomKey'>;
+export type PalierFloorPoint = HallFloorPoint & { tome?: true; doorIndex?: 0 | 1 };
+
+/** A visual placement only. Exits respond to catalogue identity, not to the random graph's lane. */
+export function layoutPalierDiorama(nodes: readonly LayoutNode[]): PalierFloorPoint[] {
+  const ordinary = nodes.filter(node => node.type !== 'Exit');
+  const first = Math.min(0, ...ordinary.map(node => node.row));
+  const last = Math.max(first + 1, ...ordinary.map(node => node.row));
+  const rows = new Map<number, LayoutNode[]>();
+  for (const node of ordinary) {
+    const row = rows.get(node.row) ?? [];
+    row.push(node);
+    rows.set(node.row, row);
+  }
+  const parents = (node: LayoutNode) => node.parentNodeIds.length ? node.parentNodeIds : ['start'];
+  const points: PalierFloorPoint[] = [{ id: 'start', row: -1, ...PALIER_ENTRY, parents: [], exit: false }];
+  for (const [row, group] of [...rows].sort(([a], [b]) => a - b)) {
+    const sorted = group.sort((a, b) => a.lane - b.lane);
+    sorted.forEach((node, slot) => {
+      const isTome = node.type === 'RoomBoss' || node.type === 'FinalBoss';
+      const progress = (row - first) / (last - first);
+      const x = sorted.length === 1 ? 0
+        : (2 * slot / (sorted.length - 1) - 1) * (sorted.length > 3 ? 7.55 : 4.8);
+      points.push({ id: node.id, row, parents: parents(node), exit: false,
+        x: isTome ? 0 : x,
+        z: isTome ? -6.08 : MathUtils.lerp(5.36, -4.56, progress),
+        ...(node.type === 'Rest' && { rest: true }), ...(isTome && { tome: true }),
+      });
+    });
+  }
+  // A fallback to the Hall returns by the stair, not by either unbuilt room.
+  const exitNodes = nodes.filter(node => node.type === 'Exit').sort((a, b) => a.lane - b.lane);
+  exitNodes.forEach((node, slot) => {
+    const key = node.exitDestinationRoomKey;
+    const index = key === 'room.couloirs' ? 0 : key === 'room.meditation' ? 1 : undefined;
+    points.push({ id: node.id, row: node.row, parents: parents(node), exit: true,
+      ...(index !== undefined ? { ...PALIER_DOORS[index]!, doorIndex: index } : { x: 2.45 + slot * 1.65, z: 8.88 }),
+    });
+  });
+  return points;
+}
+
+export function palierOpenDoors(floor: readonly PalierFloorPoint[], reachable: readonly string[]): [number, number] {
+  const available = new Set(reachable);
+  const result: [number, number] = [0, 0];
+  for (const point of floor)
+    if (point.doorIndex !== undefined && available.has(point.id)) result[point.doorIndex] = 1;
+  return result;
+}

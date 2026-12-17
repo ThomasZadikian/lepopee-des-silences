@@ -22,6 +22,7 @@ import { asCombatRank, rankDistance, rankLabels } from './ranks';
 import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
+import { TOME_FIGURE } from './palierCombatArt';
 import { nativeStrikeArt } from './nativeStrikeArt';
 import { mannequinSpellArt } from './mannequinSpellArt';
 import { plateauArtFor } from './plateauSignature';
@@ -933,7 +934,8 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
             && eventTarget(firstRapid) === targetId ? 2 : 1);
         const plateauArt = plateauArtFor(event, targetId);
         const mannequinArt = mannequinSpellArt(event);
-        const nativeArt = nativeStrikeArt(event);
+        const turnsTomeLeaf = actor.figure === TOME_FIGURE && event.kind === 'Skill' && event.skillKey === basicAttackKey;
+        const nativeArt = turnsTomeLeaf ? undefined : nativeStrikeArt(event);
         const played: NonNullable<Battle['last']> = {
           actor: actor.id, target, action, message: actionText, timing,
           ...(spellFootprint && { spellFootprint }),
@@ -941,6 +943,9 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
           ...(plateauArt && { plateauArt }),
           ...(mannequinArt && { mannequinArt }),
           ...(nativeArt && { nativeStrikeArt: nativeArt }),
+          // The existing ordinary attack can turn a leaf; no Tome-specific rule
+          // is inferred from a skill name, raw damage, or combat-room identity.
+          ...(turnsTomeLeaf && { tomeAction: 'tourner' as const }),
           ...(reading && { reading: true }),
           ...(forcedPull && { watcherPull: true }),
           ...(isWatcherLanternCast(event, targetId) && { watcherLantern: true }),

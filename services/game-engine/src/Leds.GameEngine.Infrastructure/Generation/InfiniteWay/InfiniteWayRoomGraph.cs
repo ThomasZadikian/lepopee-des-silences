@@ -49,10 +49,11 @@ public static class InfiniteWayRoomGraph
     public static Room Create(
         int depth, RoomType type, string theme, bool isHall, RoomBossProfile? boss,
         RoomTypeGenerationProfile profile, Random stream, IReadOnlyList<CatalogRoomDefinition> destinations,
-        bool training = false)
+        bool training = false, bool isPalier = false)
     {
         if (isHall)
-            return CreateHall(depth, type, theme, profile, stream);
+            return CreateHall(depth, type, theme, profile, stream,
+                depth == 0 ? destinations.FirstOrDefault(destination => destination.Key == Room.PalierCatalogKey) : null);
 
         var opening = new List<MapNode>();
         var middle = new List<MapNode>();
@@ -62,6 +63,11 @@ public static class InfiniteWayRoomGraph
         {
             eventType = !training && eventType == NodeEventType.Merchant
                 ? NodeEventType.Combat : CampaignCombatEvent.Normalize(eventType);
+            // The archive has no authored item, curse or narrative nodes yet.
+            // Reuse the campaign encounters and rests without exposing legacy
+            // placeholder rewards or dialogues. Entry trade is a separate action.
+            if (isPalier && eventType is not (NodeEventType.Combat or NodeEventType.Rest or NodeEventType.RoomBoss))
+                eventType = NodeEventType.Combat;
             return CreateEvent(eventType, row, x, parents, profile, stream);
         }
 
@@ -90,8 +96,12 @@ public static class InfiniteWayRoomGraph
         else
         {
             for (var i = 0; i < DefaultEntry.Length; i++)
-                opening.Add(Event(Pick(DefaultEntry[i]),
-                    0, 2 + i * 2, []));
+            {
+                var kind = Pick(DefaultEntry[i]);
+                // Offer the established rest action before the first possible combat
+                // after Him’Lit's duel. Arrival itself never changes the party's health.
+                opening.Add(Event(isPalier && i == 0 ? NodeEventType.Rest : kind, 0, 2 + i * 2, []));
+            }
 
             for (var i = 0; i < StandardMiddle.Length; i++)
             {
@@ -138,14 +148,16 @@ public static class InfiniteWayRoomGraph
         var exitParents = exitSources.Select(node => node.Id).ToArray();
         var exits = destinations.Take(3).Select((destination, i) => MapNode.Create(NodeEventType.Exit, 0,
             "exit", exitRow, destinations.Count == 1 ? 5 : 2 + i * 3, exitParents,
-            exitDestinationRoomKey: destination.Key, exitDestinationDisplayName: destination.DisplayName)).ToList();
+            exitDestinationRoomKey: destination.Key,
+            exitDestinationDisplayName: isPalier && destination.Key == Room.HallCatalogKey
+                ? "Retour au Hall" : destination.DisplayName)).ToList();
         if (exits.Count == 0)
             exits.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", exitRow, 5, exitParents, exitDestinationDisplayName: "Poursuivre"));
 
         return Room.Create(depth, type, theme, boss, [.. opening, .. middle, .. last, .. depthExtension, .. exits]);
     }
 
-    private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream)
+    private static Room CreateHall(int depth, RoomType type, string theme, RoomTypeGenerationProfile profile, Random stream, CatalogRoomDefinition? destination)
     {
         var restRow = stream.Next(1, 4);
         var restIndex = stream.Next(HallLanesByRow[restRow].Length);
@@ -167,7 +179,8 @@ public static class InfiniteWayRoomGraph
         }
 
         all.Add(MapNode.Create(NodeEventType.Exit, 0, "exit", HallLanesByRow.Length, 5, previous.Select(node => node.Id).ToArray(),
-            exitDestinationRoomKey: Room.HallCatalogKey, exitDestinationDisplayName: "Retour au Hall"));
+            exitDestinationRoomKey: destination?.Key ?? Room.HallCatalogKey,
+            exitDestinationDisplayName: destination?.DisplayName ?? "Retour au Hall"));
         // The scripted guardian belongs to the exit, never to a graph lane.
         return Room.Create(depth, type, theme, null, all);
     }

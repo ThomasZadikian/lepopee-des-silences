@@ -85,6 +85,59 @@ public sealed class HallRoomProgressionTests
         law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()), Times.Exactly(12));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Scripted_defeat_keeps_its_one_vitality_and_acknowledgement_crosses_to_Palier_once(bool savedHall)
+    {
+        const string palierKey = "room.palier";
+        var palier = Hall with
+        {
+            Key = palierKey, DisplayName = "Palier", MinDepth = 1, Theme = "Memory",
+            IsWorldEntryRoom = false,
+        };
+        var catalog = new StubCatalogContentGateway
+        {
+            RoomDefinitions = [Hall with { ReachableRoomKeys = [palierKey] }, palier],
+            WorldDefinitions = [new("palais", "Palais", Hall.Key)],
+        };
+        var generator = Leds.GameEngine.UnitTests.Common.Factories.TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var initial = savedHall ? BuildRoom(0) : await generator.GenerateInitialRoomAsync("hall-palier-outro");
+        var run = Run.StartNew(Guid.NewGuid(), "hall-palier-outro", Room.InfiniteWayLayout,
+            generator.MarkovMatrixVersion, initial, DateTimeOffset.UtcNow, emotionalAffinityMatrix: TestEmotionalAffinityMatrix.Create());
+        var repository = new StubRunRepository();
+        await repository.AddAsync(run, CancellationToken.None);
+        var law = new Mock<IAmbientPalaceLawPromulgator>();
+        law.Setup(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        var handler = new ConfirmRoomExitCommandHandler(repository, generator, catalog, law.Object);
+
+        var exit = HallExitGuardTestSetup.WalkToExit(run);
+        var battle = HallExitGuardTestSetup.StartGuard(run, exit);
+        run.StartTacticalCombat(battle);
+        battle.AdvanceToNextCombatant();
+        battle.ResolveHallHimlit();
+        run.SyncProtagonistCombatResources(battle.Allies.Single());
+
+        run.CurrentRoomIndex.Should().Be(0);
+        run.PlayerState.CurrentVitality.Should().Be(1);
+        run.HasPendingRewardOffer.Should().BeFalse();
+        var wrong = () => handler.Handle(new ConfirmRoomExitCommand(run.Id.Value, exit.Value, Guid.NewGuid()), CancellationToken.None);
+        await wrong.Should().ThrowAsync<DomainException>();
+        run.CurrentRoomIndex.Should().Be(0);
+
+        var request = new ConfirmRoomExitCommand(run.Id.Value, exit.Value, battle.Id.Value);
+        var first = await handler.Handle(request, CancellationToken.None);
+        var replay = await handler.Handle(request, CancellationToken.None);
+        first.Run.CurrentRoom.CatalogRoomKey.Should().Be(palierKey);
+        first.Run.CurrentRoomNumber.Should().Be(2);
+        replay.Run.CurrentRoom.Id.Should().Be(first.Run.CurrentRoom.Id);
+        run.PlayerState.CurrentVitality.Should().Be(1);
+        run.HasPendingRewardOffer.Should().BeFalse();
+        law.Verify(p => p.PromulgateForRoomTransitionAsync(run, It.IsAny<Room>(), It.IsAny<IReadOnlySet<string>>(), It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
     [Fact]
     public async Task Hall_guard_requires_its_own_tactical_victory_and_a_settled_event()
     {

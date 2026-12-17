@@ -79,14 +79,14 @@ public sealed class ConfirmRoomExitCommandHandler
             return await (_hallGuard ?? throw new InvalidOperationException("Hall exit guard is not configured."))
                 .OpenAsync(run, exitNode.Id, cancellationToken);
 
-        // Valider avant de générer un nouveau Hall, y compris si un butin reste à valider.
+        // Valider avant de générer la pièce suivante, y compris si un butin reste à valider.
         if (completedDuelId is null
             && (run.HasActiveCombat || run.HasPendingRewardOffer || !leftRoom.AvailableNodes.Contains(exitNode)))
             throw new DomainException("Cette sortie n’est pas encore accessible.");
 
         // Re-resolve fresh rather than trusting a possibly-stale cached definition — the
         // catalog can change between when this exit was placed and when it's confirmed.
-        var destination = await ResolveDestinationAsync(exitNode, cancellationToken);
+        var destination = await ResolveDestinationAsync(run, exitNode, cancellationToken);
 
         var nextRoom = await _runGenerator.GenerateSpecificRoomAsync(run, destination, cancellationToken);
 
@@ -117,7 +117,7 @@ public sealed class ConfirmRoomExitCommandHandler
     }
 
     private async Task<CatalogRoomDefinition?> ResolveDestinationAsync(
-        MapNode exitNode, CancellationToken cancellationToken)
+        Run run, MapNode exitNode, CancellationToken cancellationToken)
     {
         if (exitNode.ExitDestinationRoomKey is null)
         {
@@ -129,6 +129,19 @@ public sealed class ConfirmRoomExitCommandHandler
         var definitions = await _catalogContentGateway.ListRoomDefinitionsAsync(cancellationToken);
         var destination = definitions.FirstOrDefault(d =>
             string.Equals(d.Key, exitNode.ExitDestinationRoomKey, StringComparison.OrdinalIgnoreCase));
+
+        // Old saves already contain the placeholder Hall → Hall node. Migrate
+        // only that first Hall's passage, after verifying the scripted duel or
+        // the actual exit state, not the saved graph or the party resources.
+        if (run.HasHallExitGuard && destination is { Key: Room.HallCatalogKey }
+            && destination.ReachableRoomKeys.Contains(Room.PalierCatalogKey))
+        {
+            var nextDepth = run.CurrentDepth + 1;
+            var palier = definitions.FirstOrDefault(definition => definition.Key == Room.PalierCatalogKey
+                && definition.MinDepth <= nextDepth && nextDepth <= definition.MaxDepth);
+            if (palier is not null)
+                return palier;
+        }
 
         return destination
             ?? throw new DomainException(

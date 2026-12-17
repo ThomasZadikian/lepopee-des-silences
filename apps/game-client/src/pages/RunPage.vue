@@ -30,6 +30,7 @@ import { hallSpiralCoverMs, hallSpiralRevealMs } from '../features/infinite-way/
 import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
+import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
 import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
@@ -87,7 +88,7 @@ const hallEncounterPreviews = ref<HallEncounterPreviewsResponse>();
 watch(() => runStore.currentRun?.currentRoom.id, async (roomId, _, onCleanup) => {
   hallEncounterPreviews.value = undefined;
   const run = runStore.currentRun;
-  if (!roomId || !run || run.mode !== 'Normal' || run.currentRoom.catalogRoomKey !== HALL_ROOM_KEY || !getAccessToken()) return;
+  if (!roomId || !normalAuthoredRoom(run) || !getAccessToken()) return;
   let active = true;
   onCleanup(() => { active = false; });
   try {
@@ -154,7 +155,11 @@ function revealHandoff(passage: Handoff) {
 function normalHall(run: RunDto | null | undefined): run is RunDto {
   return run?.mode === 'Normal' && run.currentRoom.catalogRoomKey === HALL_ROOM_KEY;
 }
-// Pause only a confirmed, non-interactive rest in the normal Hall. The server
+function normalAuthoredRoom(run: RunDto | null | undefined): run is RunDto {
+  return run?.mode === 'Normal' && (run.currentRoom.catalogRoomKey === HALL_ROOM_KEY
+    || run.currentRoom.catalogRoomKey === PALIER_ROOM_KEY);
+}
+// Pause only a confirmed, non-interactive rest in an authored room. The server
 // has already recorded the recovery before the film starts; finishing only
 // returns the resolved node to exploration.
 type RestScene = 'entering' | 'playing' | 'returning' | 'retry';
@@ -187,7 +192,7 @@ const restRetry = ref<HTMLButtonElement>();
 const restOutcomeKey = computed(() => {
   const run = runStore.currentRun;
   const outcome = runStore.lastOutcome;
-  if (!normalHall(run) || run.currentRoom.state !== 'NodeResolved'
+  if (!normalAuthoredRoom(run) || run.currentRoom.state !== 'NodeResolved'
     || runStore.gameplayPhase !== 'EventOutcome' || outcome?.resolutionKind !== 'RestResolved'
     || isChoiceOutcome(outcome)) return null;
   return `${run.id}:${run.currentRoom.id}:${outcome.nodeId}`;
@@ -251,7 +256,7 @@ async function restAtHallExit() {
   else await finishRestScene();
 }
 
-async function enterHallRest(nodeId: string, from: RunDto) {
+async function enterCampRest(nodeId: string, from: RunDto) {
   const routeId = route.params.runId;
   restScene.value = 'entering';
   await Promise.all([runStore.enterNode(nodeId), startSceneFade()]);
@@ -271,8 +276,8 @@ async function handleNodeEnter(nodeId: string) {
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
   const node = from?.currentRoom.availableNodes.find(node => node.id === nodeId);
-  if (normalHall(from) && node?.type === 'Rest') return enterHallRest(nodeId, from);
-  const passage = normalHall(from) && node?.type === 'Combat' && motionForPassage()
+  if (normalAuthoredRoom(from) && node?.type === 'Rest') return enterCampRest(nodeId, from);
+  const passage = normalAuthoredRoom(from) && node?.type === 'Combat' && motionForPassage()
     ? startHandoff('entry', from) : null;
   // Fetch the arena while the room winds in, rather than after it disappears.
   if (passage) void loadHallSideBattle().catch(() => { /* The async component owns its normal error path. */ });
@@ -298,11 +303,11 @@ async function finishSideCombat(status: 'Completed' | 'Failed' | 'Escaped') {
   if (status === 'Failed') { await runStore.handleCombatFailed(); return; }
   if (status === 'Escaped') { await runStore.handleCombatEscaped(); return; }
   const routeId = route.params.runId;
-  const passage = normalHall(from) && motionForPassage() ? startHandoff('return', from) : null;
+  const passage = normalAuthoredRoom(from) && motionForPassage() ? startHandoff('return', from) : null;
   try {
     await runStore.handleCombatCompleted();
     await nextTick();
-    const sameRoom = normalHall(from) && route.params.runId === routeId && !runStore.error
+    const sameRoom = normalAuthoredRoom(from) && route.params.runId === routeId && !runStore.error
       && runStore.currentRun?.id === from.id && runStore.currentRoom?.id === from.currentRoom.id;
     if (sameRoom && (isMapPhase.value || runStore.gameplayPhase === 'Reward')) {
       // The board already derives the camera from the server-confirmed node.

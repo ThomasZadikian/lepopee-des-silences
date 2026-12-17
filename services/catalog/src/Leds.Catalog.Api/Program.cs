@@ -41,7 +41,10 @@ using (var scope = app.Services.CreateScope())
     }
 
     if (hallCombatLoop)
+    {
         await CatalogHallCombatLoopBootstrap.ApplyAsync(dbContext);
+        await CatalogPalierBootstrap.ApplyAsync(dbContext);
+    }
     else if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
         await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
 

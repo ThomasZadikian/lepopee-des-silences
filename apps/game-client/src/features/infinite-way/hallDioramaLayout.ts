@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { type HallFloorPoint } from './hallFloorLayout';
+import { PALIER_FRAMING } from './palierDioramaLayout';
 
 export const HALL_DIORAMA = {
   halfSide: 7,
@@ -32,7 +33,7 @@ export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
 }
 
 export function createHallDioramaCamera(aspect: number, orbit: HallDioramaCameraOrbit) {
-  const camera = new PerspectiveCamera(39, aspect, .1, 180);
+  const camera = new PerspectiveCamera(orbit.framing === 'palier' ? PALIER_FRAMING.fovVerticalDeg : 39, aspect, .1, 180);
   placeHallDioramaCamera(camera, orbit);
   return camera;
 }
@@ -41,13 +42,15 @@ export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, 
   const elevation = MathUtils.clamp(pitch, .10, 1.21);
   // Nocturne brings the normal desktop view closer, but leaves enough width
   // for the full play surface on narrow canvases. Free zoom still works.
-  const wideDistance = framing === 'nocturne' ? Math.max(26.55, 35.9 / camera.aspect) : Math.max(33, 31 / camera.aspect);
-  const followDistance = Math.max(15, 15 / camera.aspect);
+  const wideDistance = framing === 'palier' ? Math.max(PALIER_FRAMING.distance, 60 / camera.aspect)
+    : framing === 'nocturne' ? Math.max(26.55, 35.9 / camera.aspect) : Math.max(33, 31 / camera.aspect);
+  const followDistance = framing === 'palier' ? Math.max(25, 29 / camera.aspect) : Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
-  const pivot = { x: .65 * (focus?.x ?? 0) * followBlend, z: .73 * (focus?.z ?? 0) * followBlend };
-  const y = MathUtils.lerp(1.1, .34, followBlend);
+  const pivot = { x: .65 * (focus?.x ?? 0) * followBlend,
+    z: (framing === 'palier' ? PALIER_FRAMING.cible[2]! * (1 - followBlend) : 0) + .73 * (focus?.z ?? 0) * followBlend };
+  const y = MathUtils.lerp(framing === 'palier' ? PALIER_FRAMING.cible[1]! : 1.1, .34, followBlend);
   camera.position.set(pivot.x + horizontal * Math.sin(yaw), y + distance * Math.sin(elevation), pivot.z + horizontal * Math.cos(yaw));
   camera.lookAt(pivot.x, y, pivot.z);
   camera.updateMatrixWorld();
@@ -73,4 +76,4 @@ export const hallOrbitPresets = {
 
 export const nocturneHallWideOrbit = { ...hallOrbitPresets.wide, pitch: .62, framing: 'nocturne' } as const;
 
-export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow'; framing?: 'nocturne' };
+export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow'; framing?: 'nocturne' | 'palier' };

@@ -8,6 +8,8 @@ import type { OpeningPhase } from './battleEntrance';
 import type { TalentStageCue } from './talentStageEffects';
 import { makeBattleFixture } from './battle.fixture';
 import type { ImpactQuality } from './battleImpactPresentation';
+import { PALIER_ROOM_KEY, TOME_FIGURE } from './palierCombatArt';
+import type { RoomDto } from '../runs/types/runTypes';
 import type { LiveCommand } from './liveBattle';
 import type { SideCombatRank, TacticalCombatantRuntimeDto, TacticalCombatRuntimeDto } from '../combat/types/combatContracts';
 
@@ -24,6 +26,12 @@ const heal: LiveCommand = {
   key: 'skill:heal', label: 'Soin', description: 'Soin ciblé', action: 'cover',
   needsTarget: true, disabled: false, targetIds: ['guardian'], unavailableTargetIds: [],
 };
+const palierRoom: RoomDto = {
+  id: 'palier', depth: 2, roomType: 'Main', theme: 'Memory', state: 'Active',
+  currentNodeDepth: 1, maxNodeDepth: 5, totalNodeCount: 0, bossPreview: null,
+  nodes: [], availableNodes: [], groundItems: [], catalogRoomKey: PALIER_ROOM_KEY,
+};
+
 const enemy = (id: string, name: string) => ({
   rank: 'back', slot: 0, skillCooldowns: {}, hasActed: false, canInspect: true,
   combatant: {
@@ -33,7 +41,7 @@ const enemy = (id: string, name: string) => ({
   },
 }) satisfies TacticalCombatantRuntimeDto;
 
-function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
+function sceneFixture(commands: LiveCommand[] = [atk, heal], room?: RoomDto, motion = false) {
   const battle = shallowRef(makeBattleFixture());
   const presenting = ref(false);
   const openingPhase = ref<OpeningPhase>('faceoff');
@@ -54,7 +62,7 @@ function sceneFixture(commands: LiveCommand[] = [atk, heal]) {
     koHandoff, sentinelSeals, sentinelFracture, skipKnockedOut: mock.skip,
   });
   const view = mount(HallSideBattle, {
-    props: { runId: 'active', motion: false }, attachTo: document.body,
+    props: { runId: 'active', motion, room }, attachTo: document.body,
     slots: { session: '<button>Session</button>', 'developer-tools': '<button>DevTools</button>' },
     global: { stubs: { EnemyBattleDossier: {
       props: ['enemy'],
@@ -69,6 +77,42 @@ beforeEach(() => {
   Object.defineProperties(HTMLDialogElement.prototype, {
     showModal: { configurable: true, value: vi.fn() },
     close: { configurable: true, value: vi.fn() },
+  });
+});
+
+describe('Palier, scène de profil', () => {
+  it('uses the 2:1 archives and creature alpha cards without adding a boss to an ordinary fight', async () => {
+    const { view, battle } = sceneFixture(undefined, palierRoom);
+    const art = ['copiste-aveugle', 'page-inachevee', 'echo-politesse'];
+    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.side === 'enemy'
+      ? { ...fighter, figure: art.shift()! } : fighter) };
+    await flushPromises();
+
+    const backdrop = view.get('[data-room-art="palier-archives"] [data-palier-combat-backdrop]');
+    expect(Number(backdrop.attributes('width')) / Number(backdrop.attributes('height'))).toBe(2);
+    expect(view.find('[data-hall-combat-backdrop]').exists()).toBe(false);
+    expect(view.findAll('[data-palier-foe]').map(card => card.attributes('data-palier-foe')).sort())
+      .toEqual(['copiste-aveugle', 'echo-politesse', 'page-inachevee']);
+    expect(view.find('[data-palier-tome]').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('renders the book on its own stand in the boss encounter and restores its pose after a cue', async () => {
+    const { view, battle, poseCue } = sceneFixture(undefined, palierRoom, true);
+    const allies = battle.value.fighters.filter(fighter => fighter.side === 'ally');
+    const boss = { ...battle.value.fighters.find(fighter => fighter.side === 'enemy')!, figure: TOME_FIGURE, isBoss: true };
+    battle.value = { ...battle.value, fighters: [...allies, boss] };
+    await flushPromises();
+    expect(view.get('[data-palier-tome="face"]').findAll('image')).toHaveLength(2);
+    expect(view.find('[data-palier-foe]').exists()).toBe(false);
+
+    poseCue.value = { actor: boss.id, target: allies[0]!.id, action: 'enemy', message: '', tomeAction: 'raturer' };
+    await flushPromises();
+    expect(view.get('[data-palier-tome="raturer"]').find('.tome-strike').exists()).toBe(true);
+    poseCue.value = null;
+    await flushPromises();
+    expect(view.get('[data-palier-tome="face"]').find('.tome-strike').exists()).toBe(false);
+    view.unmount();
   });
 });
 

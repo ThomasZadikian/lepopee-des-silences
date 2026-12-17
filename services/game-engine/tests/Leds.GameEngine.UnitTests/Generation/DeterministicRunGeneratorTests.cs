@@ -66,6 +66,74 @@ public sealed class DeterministicRunGeneratorTests
     }
 
     [Fact]
+    public async Task PublishedPalierUsesTheFirstHallDoorAndHasAnOrdinaryReturnWhenFutureRoomsAreUnavailable()
+    {
+        const string palierKey = "room.palier";
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var hall = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+        var palier = hall with
+        {
+            Key = palierKey, DisplayName = "Palier", Theme = "Memory", MinDepth = 1, MaxDepth = 9,
+            IsWorldEntryRoom = false, ReachableRoomKeys = ["room.couloirs", "room.meditation"],
+        };
+        catalog.RoomDefinitions = [.. catalog.RoomDefinitions.Where(row => row.Key != hall.Key),
+            hall with { ReachableRoomKeys = [palierKey] }, palier];
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+
+        for (var index = 0; index < 12; index++)
+        {
+            var seed = $"palier-{index}";
+            var first = await generator.GenerateInitialRoomAsync(seed);
+            first.Nodes.Single(node => node.EventType == NodeEventType.Exit).ExitDestinationRoomKey
+                .Should().Be(palierKey);
+            var run = RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
+            var second = await generator.GenerateSpecificRoomAsync(run, palier);
+            second.Nodes.Should().Contain(node => node.EventType == NodeEventType.Combat);
+            second.Nodes.Should().OnlyContain(node => node.EventType == NodeEventType.Combat
+                || node.EventType == NodeEventType.Rest || node.EventType == NodeEventType.Exit);
+            second.AvailableNodes.Should().Contain(node => node.EventType == NodeEventType.Rest,
+                "the existing rest action must be an option after the scripted duel; there is no automatic heal");
+            var exit = second.Nodes.Single(node => node.EventType == NodeEventType.Exit);
+            exit.ExitDestinationRoomKey.Should().Be(Room.HallCatalogKey);
+            exit.ExitDestinationDisplayName.Should().Be("Retour au Hall");
+            var third = await generator.GenerateSpecificRoomAsync(
+                RehydrateRunAt(seed, generator.GeneratorVersion, generator.MarkovMatrixVersion, [first, second]), hall);
+            third.Nodes.Single(node => node.EventType == NodeEventType.Exit).ExitDestinationRoomKey
+                .Should().Be(Room.HallCatalogKey);
+        }
+    }
+
+    [Fact]
+    public async Task PalierDoorsKeepTheirRespectiveDestinationsOnlyWhenCatalogAllowsThem()
+    {
+        const string couloirs = "room.couloirs";
+        const string meditation = "room.meditation";
+        var catalog = GatewayWithPalaisAndDeveloperIsland();
+        var hall = catalog.RoomDefinitions.Single(row => row.Key == Room.HallCatalogKey);
+        var palier = hall with
+        {
+            Key = Room.PalierCatalogKey, Theme = "Memory", MinDepth = 1, MaxDepth = 9,
+            ReachableRoomKeys = [couloirs, meditation], IsWorldEntryRoom = false,
+        };
+        var left = palier with { Key = couloirs, DisplayName = "Couloirs", MinDepth = 2, ReachableRoomKeys = [] };
+        var right = palier with { Key = meditation, DisplayName = "Méditation", MinDepth = 3, ReachableRoomKeys = [] };
+        catalog.RoomDefinitions = [hall, palier, left, right];
+        var generator = TestGeneratorFactory.CreateDeterministicRunGenerator(catalog);
+        var first = await generator.GenerateInitialRoomAsync("palier-doors");
+        var run = RehydrateRunAt("palier-doors", generator.GeneratorVersion, generator.MarkovMatrixVersion, [first]);
+
+        var atDepthOne = await generator.GenerateSpecificRoomAsync(run, palier);
+        atDepthOne.Nodes.Where(node => node.EventType == NodeEventType.Exit)
+            .Select(node => node.ExitDestinationRoomKey).Should().Equal(couloirs);
+
+        catalog.RoomDefinitions = [hall, palier, left, right with { MinDepth = 2 }];
+        var both = await generator.GenerateSpecificRoomAsync(run, palier);
+        both.Nodes.Where(node => node.EventType == NodeEventType.Exit).OrderBy(node => node.Lane)
+            .Select(node => node.ExitDestinationRoomKey).Should().Equal(couloirs, meditation);
+        both.AvailableNodes.Should().NotContain(node => node.EventType == NodeEventType.Exit);
+    }
+
+    [Fact]
     public async Task HallDoorOpensANewInstanceOfTheSameRoomAndAdvancesOnlyOnce()
     {
         var catalog = GatewayWithPalaisAndDeveloperIsland();

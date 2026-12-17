@@ -103,6 +103,20 @@ describe('RunPage session and test controls', () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it('fetches the server bestiary previews when entering the Palier', async () => {
+    const previews = vi.spyOn(runApi, 'getHallEncounterPreviews')
+      .mockResolvedValue({ roomId: 'palier-room', previews: [] });
+    const view = mountRun('Normal');
+    try {
+      const store = useRunStore();
+      store.currentRun = { ...store.currentRun!, currentRoom: {
+        ...store.currentRun!.currentRoom, id: 'palier-room', catalogRoomKey: 'room.palier',
+      } };
+      await flushPromises();
+      expect(previews).toHaveBeenLastCalledWith('run-1', 'palier-room');
+    } finally { view.unmount(); previews.mockRestore(); }
+  });
+
   it.each([false, true])('shows the server’s room scaling and no manual candle button (combat: %s)', async (combat) => {
     const view = mountRun('Normal', { combat });
     const store = useRunStore();
@@ -124,13 +138,16 @@ describe('RunPage session and test controls', () => {
   });
 
   it.each([
-    { motion: true, reward: false }, { motion: true, reward: true }, { motion: false, reward: true },
-  ])('returns from a Hall combat (motion: $motion, reward: $reward)', async ({ motion, reward }) => {
+    { motion: true, reward: false, roomKey: 'room.halldentree' },
+    { motion: true, reward: true, roomKey: 'room.halldentree' },
+    { motion: false, reward: true, roomKey: 'room.halldentree' },
+    { motion: true, reward: false, roomKey: 'room.palier' },
+  ])('returns from a combat in $roomKey (motion: $motion, reward: $reward)', async ({ motion, reward, roomKey }) => {
     const view = mountRun('Normal');
     const store = useRunStore();
     const tactical = useTacticalCombatStore();
     const node = { id: 'combat-node', type: 'Combat', row: 1, state: 'Available' } as RunDto['currentRoom']['nodes'][number];
-    store.currentRun!.currentRoom = { ...currentRoom, nodes: [node], availableNodes: [node] };
+    store.currentRun!.currentRoom = { ...currentRoom, catalogRoomKey: roomKey, nodes: [node], availableNodes: [node] };
     const battle = { id: 'combat' } as TacticalCombatRuntimeDto;
     let proceed!: () => void;
     vi.spyOn(store, 'enterNode').mockImplementation(async () => {
@@ -332,15 +349,18 @@ describe('RunPage session and test controls', () => {
     } finally { view.unmount(); vi.useRealTimers(); rest.mockRestore(); }
   });
 
-  it.each(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const)(
-    'validates the Hall rest without duplicate recovery (%s)', async (mode) => {
+  it.each([
+    ...(['ended', 'cancel', 'error', 'disabled', 'resume', 'progress-fails'] as const).map(mode =>
+      ({ mode, roomKey: 'room.halldentree' })),
+    { mode: 'ended' as const, roomKey: 'room.palier' },
+  ])('validates a rest in $roomKey without duplicate recovery ($mode)', async ({ mode, roomKey }) => {
       const random = vi.spyOn(Math, 'random').mockReturnValue(0.94);
       const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
       const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
       const view = mountRun('Normal');
       const store = useRunStore();
       const node = { id: 'campfire', type: 'Rest', row: 1, state: 'Available' } as RunDto['currentRoom']['nodes'][number];
-      const initial = { ...store.currentRun!, currentRoom: { ...currentRoom, nodes: [node], availableNodes: [node] } };
+      const initial = { ...store.currentRun!, currentRoom: { ...currentRoom, catalogRoomKey: roomKey, nodes: [node], availableNodes: [node] } };
       store.currentRun = initial;
       const selected = { ...initial, currentRoom: { ...initial.currentRoom, state: 'NodeSelected' } };
       const resolved = { ...selected, currentRoom: {

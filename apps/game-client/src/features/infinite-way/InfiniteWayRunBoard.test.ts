@@ -58,6 +58,28 @@ describe('Infinite Way run board', () => {
     } finally { view.unmount(); history.replaceState(null, '', url); }
   });
 
+  it('preserves actual Palier exits and actionable nodes in the illustrated fallback', async () => {
+    const fight = node('a', 'Combat', 0, []);
+    const left = { ...exit, id: 'to-couloirs', parentNodeIds: [fight.id], exitDestinationRoomKey: 'room.couloirs' };
+    const right = { ...exit, id: 'to-meditation', parentNodeIds: [fight.id], exitDestinationRoomKey: 'room.meditation',
+      exitDestinationDisplayName: 'Méditation', state: 'Locked' };
+    const palier = { ...room([fight], [fight, left, right]), catalogRoomKey: 'room.palier', catalogName: 'Le Palier' };
+    const view = mount(InfiniteWayRunBoard, { props: { room: palier, busy: false, nocturne: true } });
+    try {
+      expect(view.get('.palier-fallback').attributes('alt')).toBe('');
+      expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
+      expect(view.find('[data-map-node="to-couloirs"]').exists()).toBe(false);
+      await view.get('[data-map-node="a"]').trigger('pointerenter');
+      expect(view.get('.route-caption').text()).toContain('dans les archives');
+      await view.get('[data-map-node="a"]').trigger('click');
+      expect(view.emitted('enter')).toEqual([[fight.id]]);
+      await view.setProps({ room: { ...palier, availableNodes: [left], nodes: [{ ...fight, state: 'Resolved' }, left, right] } });
+      await view.get('[data-map-node="to-couloirs"]').trigger('click');
+      expect(view.emitted('exit')).toEqual([[left.id]]);
+      expect(view.find('[data-map-node="to-meditation"]').exists()).toBe(false);
+    } finally { view.unmount(); }
+  });
+
   it('activates the accessible steps directly by means of their native buttons', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');
