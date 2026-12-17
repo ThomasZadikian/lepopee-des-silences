@@ -6,7 +6,7 @@ Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le
 Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil composent les rencontres ordinaires ; le Majordome a sa propre rencontre. Le trajet est une boucle de cinq choix, avec un Repos facultatif entre les deuxième et quatrième choix, une halte près de la sortie et un Comptoir facultatif à l’entrée. Le Comptoir ne vend que le Reste de thé s’il est disponible, sans puiser dans les anciens stocks. Au seuil du premier Hall, le duel scénarisé de Him’Lit se termine sans victoire ni butin ; les héros reprennent la traversée à 1 PV. Aucun équipement n’est requis.
 Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le démarrage ne supprime ni les anciennes données ni les sauvegardes.
 
-**Branche de travail :** `feature/infinite-way`. Le jalon Hall 0.1 n’est pas une mise en production.
+**Branche de travail :** `feature/infinite-way`. Le premier jalon, [Infinite Way V0.0.1 - Le hall](docs/patch-notes/0.0.1-le-hall.md), est en validation et n’est pas une mise en production.
 
 ## Lancer le projet en local sur Windows
 

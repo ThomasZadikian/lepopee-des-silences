@@ -6,6 +6,7 @@
 
 - Pour jouer ou démarrer les services : [README racine](../README.md).
 - Pour intervenir sur le dépôt : [AGENTS.md](../AGENTS.md).
+- Pour voir ce qui change à chaque version : [notes de version d’Infinite Way](patch-notes/README.md).
 - Pour vérifier une règle : ouvre la SFD concernée et suis ses liens vers le code et les tests. Les références transverses expliquent les contraintes de production et de livraison.
 
 ## SFD du jeu
