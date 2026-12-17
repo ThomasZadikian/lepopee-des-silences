@@ -75,6 +75,26 @@ describe('habillages procéduraux des combats du Hall', () => {
     } finally { art.dispose(); }
   });
 
+  it('keeps the original Porteur profile and moves the new relief details with their parent pieces', () => {
+    const id = battleFigureFor('archetype.porteur', 'ally');
+    const { layers, viewBox } = profileDesigns[id]!;
+    expect(viewBox).toEqual([-1.75, -2.25, 2.8, 2.3]);
+    const points = layers.flatMap(layer => layer.outline);
+    expect([Math.min(...points.map(([x]) => x)), Math.max(...points.map(([x]) => x)),
+      Math.min(...points.map(([, y]) => y)), Math.max(...points.map(([, y]) => y))]).toEqual([-1.63, .96, .03, 2.14]);
+    expect(layers.find(layer => layer.name === 'flamme de la lanterne')?.glow).toBe(true);
+    expect(layers.map(layer => layer.name)).toEqual(expect.arrayContaining([
+      'mèche sous la capuche', 'couture de la capuche', 'baudrier du Porteur', 'boucle de ceinture',
+      'pli intérieur du manteau',
+    ]));
+    expect(reliefRig[id]?.cloth?.parts).toContain('pli intérieur du manteau');
+    expect(reliefRig[id]?.gesture?.parts).toEqual(expect.arrayContaining([
+      'manchette du Porteur', 'laiton de la lanterne', 'socle de la lanterne',
+    ]));
+    expect(reliefRig[id]?.front?.parts).toContain('chevron de la botte avant');
+    expect(reliefRig[id]?.rear?.parts).toContain('chevron de la botte arrière');
+  });
+
   it('keeps Architecte 01 recognisable without enlarging Thomas in battle', () => {
     const id = battleFigureFor('character.thomas', 'ally');
     const { layers } = profileDesigns[id]!;

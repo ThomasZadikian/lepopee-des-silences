@@ -72,11 +72,11 @@ export const joints: Joint[] = ['cloth', 'gesture', 'front', 'rear'];
 
 export const reliefRig: Record<string, Partial<Record<Joint, { pivot: [number, number]; parts: string[] }>>> = {
   porteur: {
-    cloth: { pivot: [-.12, 1.56], parts: ['manteau au vent', 'pli du manteau', 'écharpe au vent'] },
-    gesture: { pivot: [.16, 1.4], parts: ['bras vers la lanterne', 'main sur la poignée', 'poignée de lanterne',
-      'montants de la lanterne', 'flamme de la lanterne', 'croisillons de la lanterne'] },
-    front: { pivot: [.14, .67], parts: ['pied avant'] },
-    rear: { pivot: [-.19, .69], parts: ['pied arrière'] },
+    cloth: { pivot: [-.12, 1.56], parts: ['manteau au vent', 'pli du manteau', 'pli intérieur du manteau', 'écharpe au vent'] },
+    gesture: { pivot: [.16, 1.4], parts: ['bras vers la lanterne', 'manchette du Porteur', 'main sur la poignée', 'poignée de lanterne',
+      'montants de la lanterne', 'flamme de la lanterne', 'laiton de la lanterne', 'socle de la lanterne', 'croisillons de la lanterne'] },
+    front: { pivot: [.14, .67], parts: ['pied avant', 'chevron de la botte avant'] },
+    rear: { pivot: [-.19, .69], parts: ['pied arrière', 'chevron de la botte arrière'] },
   },
   himlit: {
     cloth: { pivot: [.25, 1.37], parts: ['pan libre de Him’Lit', 'facette du pan de Him’Lit'] },
