@@ -53,9 +53,9 @@ onMounted(() => {
 .combat-dialogue :deep(.palace-echo__advance) {
   min-height: 2.75rem;
   min-width: 7rem;
-  color: #282131;
-  background: #f0cd91;
+  color: #f5d399;
+  background: #392a3f;
   font-size: .95rem;
 }
-.combat-dialogue :deep(.palace-echo__advance:hover) { background: #ffe4b2; }
+.combat-dialogue :deep(.palace-echo__advance:hover) { background: #493547; color: #ffe4b2; }
 </style>

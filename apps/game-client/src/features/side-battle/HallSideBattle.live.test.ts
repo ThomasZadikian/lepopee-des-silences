@@ -10,7 +10,7 @@ import type { LiveCommand, useLiveSideBattle } from './liveBattle';
 import type { DamageMeterDto } from '../combat/types/combatContracts';
 
 const bindings = vi.hoisted(() => ({ use: vi.fn(), apply: vi.fn(), skip: vi.fn(), continueDialogue: vi.fn() }));
-vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use }));
+vi.mock('./liveBattle', () => ({ useLiveSideBattle: bindings.use, turnPresentationMs: 2000 }));
 vi.mock('./scene', () => ({ createSideBattleScene: () => { throw new Error('test fallback'); } }));
 
 const ally = '11111111-1111-4111-8111-111111111111';
@@ -40,6 +40,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   ]);
   const entranceStartedAt = ref<number | null>(null);
   const presenting = ref(false);
+  const turnPresentation = shallowRef<Battle['fighters'][number] | null>(null);
   const openingPhase = ref<'faceoff' | 'rarity'>('faceoff');
   const resolvingAction = ref(false);
   const busy = ref(false), terminal = ref<'Completed'|'Failed'|'Escaped'|null>(null), error = ref<string|null>(null);
@@ -51,12 +52,12 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   const journal = ref<JournalEntry[]>([]);
   const damageMeter = ref<DamageMeterDto | null>(null);
   bindings.apply.mockResolvedValue(undefined);
-  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, skipPresentation: bindings.skip, battleDialogue, continueDialogue: bindings.continueDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
+  bindings.use.mockReturnValue({ battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, turnPresentation, skipTurnPresentation: bindings.skip, skipPresentation: bindings.skip, battleDialogue, continueDialogue: bindings.continueDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter, apply: bindings.apply });
   const view = mount(HallSideBattle, {
     props: { runId: 'live-run', motion: false, roomName: 'Hall réel' },
     ...(attach && { attachTo: document.body }),
   });
-  return { view, battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, battleDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
+  return { view, battle, commands, busy, resolvingAction, entranceStartedAt, presenting, openingPhase, turnPresentation, battleDialogue, terminal, error, enemyPreview, enemyThreats, impactFeedback, poseCue, journal, damageMeter };
 }
 const buttons = (view: ReturnType<typeof liveSetup>['view'], label: string) =>
   view.findAll('button').find(button => button.text().startsWith(label))!;
@@ -246,7 +247,7 @@ describe('combat de profil dans une traversée', () => {
     expect(buttons(view, 'Retour de flamme')).toBeUndefined();
     await buttons(view, 'Techniques').trigger('click');
     expect(document.activeElement).toBe(buttons(view, 'Assaut').element);
-    expect(buttons(view, 'Attaque — Lame').element.closest('[inert]')).not.toBeNull();
+    expect(buttons(view, 'Attaque — Lame')).toBeUndefined();
     expect(buttons(view, 'Fiole')).toBeUndefined();
     expect(buttons(view, 'Retour de flamme').attributes('disabled')).toBeDefined();
     expect(view.get('[data-cooling-down] .recharge').attributes('title')).toBe('Recharge : 2 tours restants');
@@ -274,40 +275,42 @@ describe('combat de profil dans une traversée', () => {
     view.unmount();
   });
 
-  it('keeps prior panels visible but inactive and dismisses only the last level', async () => {
+  it('replaces each command panel in the dock and restores focus on return', async () => {
     const {view} = liveSetup({ attach:true });
     const deck = () => view.findAll('[data-menu-level]').map(panel => panel.attributes('data-menu-level'));
-    const root = view.get('[data-menu-level=general]');
     expect(deck()).toEqual(['general']);
-
     await buttons(view, 'Techniques').trigger('click');
-    const spells = view.get('[data-menu-level=spells]');
-    expect(deck()).toEqual(['general', 'spells']);
-    expect(root.classes()).toContain('menu-ancestor');
-    expect(root.find('[inert]').exists()).toBe(true);
-    await buttons(view, 'Attendre').trigger('click');
+    expect(deck()).toEqual(['spells']);
     await view.get('dialog').trigger('keydown', { key:'4' });
-    expect(bindings.apply).not.toHaveBeenCalled();
     expect(view.find('.rank-menu').exists()).toBe(false);
-
     await buttons(view, 'Assaut').trigger('click');
-    expect(deck()).toEqual(['general', 'spells', 'choice']);
-    expect(spells.classes()).toContain('menu-ancestor');
-    expect(spells.find('[inert]').exists()).toBe(true);
+    expect(deck()).toEqual(['choice']);
     expect(view.get('.live-targets').findAll('button')).toHaveLength(1);
-    // Trying a covered action programmatically must not change the armed skill.
-    await buttons(view, 'Sacrifice').trigger('click');
     expect(view.get('[data-menu-level=choice] .branch-heading').text()).toBe('Assaut');
-
     await view.get('.live-targets .cancel-target').trigger('click');
-    expect(deck()).toEqual(['general', 'spells']);
-    expect(spells.find('[inert]').exists()).toBe(false);
+    expect(deck()).toEqual(['spells']);
     expect(document.activeElement).toBe(buttons(view, 'Assaut').element);
     await view.get('dialog').trigger('keydown', { key:'Escape' });
     expect(deck()).toEqual(['general']);
-    expect(root.find('[inert]').exists()).toBe(false);
     expect(document.activeElement).toBe(buttons(view, 'Techniques').element);
     expect(bindings.apply).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('uses the full-body turn card alone and removes the turn headline once play starts', async () => {
+    const {view, battle, turnPresentation} = liveSetup();
+    turnPresentation.value = battle.value.fighters[0]!;
+    await flushPromises();
+    expect(view.get('.turn-card__copy').text()).toContain('À toi de jouer');
+    expect(view.get('.turn-card__portrait').exists()).toBe(true);
+    expect(view.find('.initiative-rail').exists()).toBe(false);
+    expect(view.find('.turn-menu').exists()).toBe(false);
+    expect(view.get('[data-fighter-id]').attributes('inert')).toBeDefined();
+    turnPresentation.value = null;
+    await flushPromises();
+    expect(view.find('.turn-card').exists()).toBe(false);
+    expect(view.find('.action-banner').exists()).toBe(false);
+    expect(view.get('.turn-menu').exists()).toBe(true);
     view.unmount();
   });
 
@@ -345,7 +348,7 @@ describe('combat de profil dans une traversée', () => {
     expect(bindings.apply).toHaveBeenLastCalledWith('skill:action.basic.guard', undefined, false);
 
     await buttons(view, 'Techniques').trigger('click');
-    expect(buttons(view, 'Garde').element.closest('[inert]')).not.toBeNull();
+    expect(buttons(view, 'Garde')).toBeUndefined();
     await buttons(view, 'Construction éphémère').trigger('click');
     expect(view.get('[data-menu-level=choice] .branch-heading').text()).toBe('Construction éphémère');
     view.unmount();
@@ -489,7 +492,7 @@ describe('combat de profil dans une traversée', () => {
     expect(view.text()).not.toContain('2 garde');
     expect(view.find('.rank-preference').exists()).toBe(false);
     expect(view.get('.initiative-round').text()).toBe('Tour 1');
-    expect(view.get('.action-banner .banner-full-body').exists()).toBe(true);
+    expect(view.find('.action-banner').exists()).toBe(false);
     expect(view.find('.battle-atmosphere').exists()).toBe(true);
     expect(view.text()).toContain('5/10 mana');
     expect(buttons(view, 'Assaut')).toBeUndefined();

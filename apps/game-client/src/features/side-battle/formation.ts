@@ -5,7 +5,7 @@ import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { fighterVisualHeight } from './fighterVisualScale';
-import { rankAxis, referenceAspect, referenceFeet, type ReferencePoint } from './rankBoard';
+import { rankAxis, rankDepth, referenceAspect, referenceFeet, type ReferencePoint } from './rankBoard';
 import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
 
 function cameraGeometry(height: number, distanceZ: number) {
@@ -30,7 +30,7 @@ export const tacticalFigureMagnification = 1.5;
 export type BattleAnchors = Record<string, { x: number; y: number; feet: number; groundX: number; width?: number; fxScale?: number }>;
 
 type Side = Fighter['side'];
-const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
+const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.72 + rankDistance(rank) * 2.83);
 export const allyFloorRankCenters = { front: rankX('ally', 'front'), middle: rankX('ally', 'middle'), back: rankX('ally', 'back') };
 
 // Back-project the approved 1600 × 900 composition onto the floor using a
@@ -65,7 +65,7 @@ function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: t
     const { scale, head, width } = fighterPosition(fighters, fighter);
     const { z } = groundAtReference({ x: 800, y: 635 });
     const outerEdge = Math.max(rankX('enemy', 'back'),
-      groundAtReference({ x: rankAxis('back', 618, 'enemy') + 40, y: 618 }).x) + width * scale / 2;
+      groundAtReference({ x: rankAxis('back', rankDepth(618), 'enemy') + 40, y: rankDepth(618) }).x) + width * scale / 2;
     const depth = distance - (head * scale - aim) * sin - z * cos;
     fit = Math.max(fit, distance * outerEdge / (depth * aspect * .92));
   }
@@ -108,10 +108,10 @@ export function referenceRankZones() {
   return (['ally', 'enemy'] as const).flatMap(side =>
     (side === 'ally' ? [...combatRanks].reverse() : combatRanks).map(rank => ({
       side, rank,
-      corners: ([[393, -85], [393, 85], [630, 106], [630, -106]] as const).map(([y, shift]) =>
-        ({ x: rankAxis(rank, y, side) + shift, y })),
-      label: { x: rankAxis(rank, 665, side), y: 665 },
-      diamond: { x: rankAxis(rank, 630, side), y: 630 },
+      corners: ([[393, -80], [393, 80], [630, 96], [630, -96]] as const).map(([referenceY, shift]) =>
+        ({ x: rankAxis(rank, rankDepth(referenceY), side) + shift, y: rankDepth(referenceY) })),
+      label: { x: rankAxis(rank, rankDepth(660), side), y: rankDepth(660) },
+      diamond: { x: rankAxis(rank, rankDepth(630), side), y: rankDepth(630) },
     })));
 }
 

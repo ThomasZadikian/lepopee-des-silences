@@ -124,6 +124,16 @@ describe('formation du combat de profil', () => {
     expect(closestEnemy - closestAlly).toBeGreaterThan(12);
   });
 
+  it('leaves room for the bottom dock and separates the closest mirrored ranks', () => {
+    for (const screenAspect of [4 / 3, 16 / 9, 21 / 9]) {
+      const zones = projectRankZones(screenAspect, fighters);
+      const ally = zones.find(z => z.side === 'ally' && z.rank === 'front')!;
+      const enemy = zones.find(z => z.side === 'enemy' && z.rank === 'front')!;
+      expect(Math.min(...enemy.corners.map(p => p.x)) - Math.max(...ally.corners.map(p => p.x))).toBeGreaterThan(7);
+      expect(Math.max(...zones.map(z => z.label.y))).toBeLessThan(75);
+    }
+  });
+
   it('keeps the same silhouette and framing across enemy levels and rarities', () => {
     const standard = { ...watcher, level: 1, slot: 1, rarity: 'Common' as const };
     const lineup = [standard, { ...standard, id: 'enemy-far', slot: 0 }, { ...standard, id: 'enemy-middle', slot: 2 }];

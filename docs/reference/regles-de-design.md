@@ -63,3 +63,7 @@ Dans l’Atlas plein écran accessible via **Talents** ou **Équipe → Talents*
 3. Pour une figure, vérifie la formation maximale, les silhouettes en mouvement et les retours des actions. Pour une pièce, vérifie les passages, les positions partagées, le rendu sans WebGL et la préférence d’animations réduites.
 4. Mesure un besoin de cache, de vitesse ou de mémoire avant de promettre le gain. Préfère la réutilisation de ressources et leur libération à un cache permanent sans borne.
 5. Le périmètre est PC et navigateur ; ne transforme pas un changement de menu en chantier mobile ou en rééquilibrage. Renvoie à [la vérification et livraison](verification-et-livraison.md) pour les commandes, les branches et les preuves.
+
+### Lecture du combat de profil
+
+Les actions, la liste des techniques et le choix d'une cible ou d'un rang occupent le même dock, sans empilement. Le retour restitue le focus à l'action précédente. L'annonce de tour dure au plus deux secondes et affiche le portrait plein pied seul, sans le HUD ; elle peut être passée. L'interface de combat utilise des fonds sombres, avec les couleurs de registre et de rareté conservées comme repères. Les rangs dégagent l'axe central et laissent de l'espace au-dessus du dock.

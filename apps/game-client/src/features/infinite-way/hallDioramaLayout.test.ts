@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { hallFloorLayout } from './hallFloorLayout';
-import { createHallDioramaCamera, layoutHallDiorama, projectHallDioramaPoint } from './hallDioramaLayout';
+import { createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
 
 describe('Hall diorama display coordinates', () => {
   it('keeps all lane positions on the island without changing nodes or connections', () => {
@@ -23,6 +23,34 @@ describe('Hall diorama display coordinates', () => {
     }
     expect(result.find(p => p.id === '4-0')!.z).toBeGreaterThan(result.at(-1)!.z);
     expect(floor.at(-1)?.z).toBeCloseTo(-9.14);
+  });
+  it('starts closer in Nocturne and increases the projected map area on desktop', () => {
+    const aspect = 1.45;
+    const floor = [[-7, -7], [7, -7], [7, 7], [-7, 7]];
+    const area = (camera: ReturnType<typeof createHallDioramaCamera>) => {
+      const corners = floor.map(([x, z]) => projectHallDioramaPoint(camera, { x: x!, z: z! })!);
+      return Math.abs(corners.reduce((sum, point, index) => {
+        const next = corners[(index + 1) % corners.length]!;
+        return sum + point.x * next.y - point.y * next.x;
+      }, 0)) / 2;
+    };
+    const previous = createHallDioramaCamera(aspect, hallOrbitPresets.wide);
+    const nocturne = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
+    expect(nocturne.position.length()).toBeLessThan(previous.position.length() * .86);
+    expect(area(nocturne) / area(previous)).toBeGreaterThan(1.40);
+    expect(area(nocturne) / area(previous)).toBeLessThan(1.63);
+  });
+  it('keeps Nocturne routes and optional stops within the opening frame, including portrait', () => {
+    for (const aspect of [.62, .83, 1, 1.23, 1.45, 1.8]) {
+      const camera = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
+      for (const point of [HALL_DIORAMA_MERCHANT, HALL_DIORAMA_EXIT_REST, { x: 0, z: 5.96 }, { x: 0, z: -5.24 }, { x: -4.7, z: 4.8 }, { x: 4.7, z: 4.8 }]) {
+        const projection = projectHallDioramaPoint(camera, point)!;
+        expect(projection.x).toBeGreaterThan(7);
+        expect(projection.x).toBeLessThan(93);
+        expect(projection.y).toBeGreaterThan(9);
+        expect(projection.y).toBeLessThan(91);
+      }
+    }
   });
   it('projects from the active perspective, including a complete orbit and alternate aspect', () => {
     const point = { x: 2, z: 1 };

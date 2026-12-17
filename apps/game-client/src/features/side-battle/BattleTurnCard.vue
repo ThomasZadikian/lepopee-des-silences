@@ -24,8 +24,8 @@ const title = computed(() => {
     <div class="turn-card__panel">
       <div class="turn-card__portrait" aria-hidden="true"><TurnActorPortrait :fighter="fighter" /></div>
       <div class="turn-card__copy" role="status" aria-live="polite">
-        <span>{{ fighter.side === 'ally' ? 'Équipe' : 'Adversaire' }}</span>
-        <strong>{{ title }}</strong>
+        <span>{{ fighter.side === 'ally' ? name : 'Adversaire' }}</span>
+        <strong>{{ fighter.side === 'ally' ? 'À toi de jouer' : title }}</strong>
       </div>
     </div>
     <button ref="skip" type="button" class="turn-card__skip" @click="emit('skip')">Passer l’annonce <kbd aria-hidden="true">Échap</kbd></button>

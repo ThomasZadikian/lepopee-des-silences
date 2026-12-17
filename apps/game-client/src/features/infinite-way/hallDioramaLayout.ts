@@ -28,15 +28,18 @@ export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
   });
 }
 
-export function createHallDioramaCamera(aspect: number, orbit: HallDioramaOrbit) {
+export function createHallDioramaCamera(aspect: number, orbit: HallDioramaCameraOrbit) {
   const camera = new PerspectiveCamera(39, aspect, .1, 180);
   placeHallDioramaCamera(camera, orbit);
   return camera;
 }
 
-export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, zoom, mode }: HallDioramaCameraOrbit, focus?: { x: number; z: number }, followBlend = mode === 'follow' ? 1 : 0) {
+export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, zoom, mode, framing }: HallDioramaCameraOrbit, focus?: { x: number; z: number }, followBlend = mode === 'follow' ? 1 : 0) {
   const elevation = MathUtils.clamp(pitch, .10, 1.21);
-  const wideDistance = Math.max(33, 31 / camera.aspect), followDistance = Math.max(15, 15 / camera.aspect);
+  // Nocturne brings the normal desktop view closer, but leaves enough width
+  // for the full play surface on narrow canvases. Free zoom still works.
+  const wideDistance = framing === 'nocturne' ? Math.max(26.55, 35.9 / camera.aspect) : Math.max(33, 31 / camera.aspect);
+  const followDistance = Math.max(15, 15 / camera.aspect);
   const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
   const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
   const horizontal = distance * Math.cos(elevation);
@@ -65,4 +68,6 @@ export const hallOrbitPresets = {
   follow: { yaw: 0, pitch: .56, zoom: 1, mode: 'follow' },
 } as const;
 
-export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow' };
+export const nocturneHallWideOrbit = { ...hallOrbitPresets.wide, pitch: .62, framing: 'nocturne' } as const;
+
+export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow'; framing?: 'nocturne' };

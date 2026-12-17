@@ -15,7 +15,7 @@ import { hallFloorLinks, hallTrailTone, type HallFloorPoint } from './hallFloorL
 import { placeHallTreasures, type HallTreasurePlacement } from './hallTreasures';
 import {
   createHallDioramaCamera, HALL_DIORAMA, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets,
-  placeHallDioramaCamera, projectHallDioramaPoint, type HallDioramaCameraOrbit,
+  nocturneHallWideOrbit, placeHallDioramaCamera, projectHallDioramaPoint, type HallDioramaCameraOrbit,
 } from './hallDioramaLayout';
 
 type NodeFrame = keyof typeof atlasInfo.frames;
@@ -57,14 +57,16 @@ export function hallDioramaSpriteFace(relativeYaw: number, previous?: SpriteView
 
 export function createHallDioramaBoard(
   host: HTMLElement, surface: HTMLElement, roomId: string, floor: readonly HallFloorPoint[],
-  onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void,
+  onProjection: (projection: DioramaProjection) => void, onContextLoss: () => void, nocturne = false,
 ) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x100b1b, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   host.append(renderer.domElement);
   const scene = new Scene();
-  const camera = createHallDioramaCamera(1, hallOrbitPresets.wide);
+  const widePreset = nocturne ? nocturneHallWideOrbit : hallOrbitPresets.wide;
+  const orbitKey = `${nocturne ? 'nocturne' : 'classic'}:${roomId}`;
+  const camera = createHallDioramaCamera(1, widePreset);
   const gameplay = new Group();
   const scenery = createHallDioramaArt(redraw);
   scene.add(scenery.group, gameplay);
@@ -76,7 +78,7 @@ export function createHallDioramaBoard(
   const sprites = createCharacterSpriteArt(redraw);
   const showSprites = characterSpritesEnabled();
 
-  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(roomId) ?? hallOrbitPresets.wide) };
+  const goal: HallDioramaCameraOrbit = { ...(orbitByRoom.get(orbitKey) ?? widePreset) };
   const orbit: HallDioramaCameraOrbit = { ...goal };
   let followBlend = orbit.mode === 'follow' ? 1 : 0;
   const anchors = new Map(floor.map(point => [point.id, point]));
@@ -348,8 +350,8 @@ export function createHallDioramaBoard(
     redraw();
   }
   function remember() {
-    orbitByRoom.delete(roomId);
-    orbitByRoom.set(roomId, { ...goal });
+    orbitByRoom.delete(orbitKey);
+    orbitByRoom.set(orbitKey, { ...goal });
     if (orbitByRoom.size > 12) orbitByRoom.delete(orbitByRoom.keys().next().value!);
     redraw();
   }
@@ -372,7 +374,7 @@ export function createHallDioramaBoard(
   return {
     zoomBy,
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
-    preset(name: CameraPreset) { Object.assign(goal, hallOrbitPresets[name]); remember(); },
+    preset(name: CameraPreset) { Object.assign(goal, name === 'wide' ? widePreset : hallOrbitPresets.follow); remember(); },
     update(next: DioramaState) {
       const id = next.advancing ?? next.current;
       if (!state || id !== (state.advancing ?? state.current)) {

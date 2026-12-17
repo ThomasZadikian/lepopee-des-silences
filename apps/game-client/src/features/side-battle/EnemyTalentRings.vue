@@ -189,7 +189,7 @@ function pointLabel(kind: string, rank: number) {
   border-radius:50%; border:1px solid #9cd6ba; color:#c8f1dd; background:var(--carnet-deep);
   font:750 .75rem system-ui; cursor:pointer; overflow:hidden;
 }
-.rings-star:is(:hover,[aria-pressed=true]) { border-color:#f6d395; color:#262819; background:#f6d395; box-shadow:0 0 13px #f6d39594; }
+.rings-star:is(:hover,[aria-pressed=true]) { border-color:#f6d395; color:#f6d395; background:#423129; box-shadow:0 0 13px #f6d39594; }
 .rings-star.rings-core { width:14%; height:14%; border-color:#f6d395; font-size:1.3rem; }
 .rings-star.rings-core img { display:block; width:100%; height:100%; object-fit:cover; background:#1a3030; }
 .rings-star.rings-final:not([aria-pressed=true]) { border-color:#f6d395; color:#f6d395; }

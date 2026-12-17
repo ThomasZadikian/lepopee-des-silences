@@ -84,7 +84,7 @@ polygon { stroke:var(--rank-ink); stroke-width:1; stroke-opacity:.43;
 button.rank-band,.rank-spot { pointer-events:auto; border:1px solid #f5d490; color:#ffe4a3;
   background:#211929f5; box-shadow:0 0 16px #fbc86b50; cursor:pointer; }
 .rank-spot { display:grid; place-items:center; width:clamp(28px,3vw,49px); aspect-ratio:1; border-radius:50%; font:25px/1 Georgia; z-index:3; }
-:is(button.rank-band,.rank-spot):is(:hover,:focus-visible) { background:#ffe3a2; color:#1b1120; text-shadow:none; }
+:is(button.rank-band,.rank-spot):is(:hover,:focus-visible) { background:#382941; color:#ffe3a2; text-shadow:none; }
 .rank-guides[inert] button { pointer-events:none; }
 .rank-preview-paths line { stroke:#f6cb77; stroke-width:1.5; stroke-dasharray:3 4; opacity:.72; }
 .rank-ghost { width:25px; height:10px; border:1px dashed #ffe0a6; border-radius:50%; }

@@ -286,8 +286,8 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   min-height:0;
   max-height:inherit;
   min-width:0;
-  color:#29271d;
-  background:var(--carnet-parchment, #f3e4c2);
+  color:#f1e7de;
+  background:#171224;
   border:1px solid #ae8852;
   border-radius:8px;
   overflow:hidden;
@@ -300,7 +300,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   grid-template-columns:minmax(0,1fr) auto;
   gap:.35rem .65rem;
   padding:.75rem .85rem;
-  background:var(--carnet-leather, #263d32);
+  background:#231b30;
   color:#fff1cd;
   border-bottom:2px solid #ae8852;
 }
@@ -387,7 +387,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 }
 .dossier-section h3 {
   margin:0;
-  color:#4b3728;
+  color:#ddc6ae;
   font:700 .67rem/1.3 system-ui, sans-serif;
   letter-spacing:.05em;
   text-transform:uppercase;
@@ -396,15 +396,15 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 .dossier-talent-link {
   justify-self:start;
   padding:.28rem .58rem;
-  color:#283e31;
-  background:#e9dfba;
+  color:#fae2ad;
+  background:#30223b;
   border:1px solid #887449;
   border-radius:.3rem;
   font:700 .77rem/1.4 system-ui,sans-serif;
   cursor:pointer;
 }
-.dossier-talent-link:hover { background:#fbefcf; }
-.dossier-talent-link:focus-visible { outline:2px solid #66512a; outline-offset:2px; }
+.dossier-talent-link:hover { background:#49324c; }
+.dossier-talent-link:focus-visible { outline:2px solid #d7ad72; outline-offset:2px; }
 .dossier-values {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -419,7 +419,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   column-gap:.27rem;
   border-bottom:1px solid #93774e42;
 }
-.dossier-values dt { color:#4b3728; }
+.dossier-values dt { color:#ddc6ae; }
 .dossier-values dd {
   margin:0;
   font-weight:750;
@@ -427,13 +427,13 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 }
 .dossier-resources div:first-child {
   grid-column:1 / -1;
-  color:#244638;
+  color:#c3e6df;
   padding:.23rem .38rem;
-  background:#faf0cd;
+  background:#22192c;
   border:1px solid #a88a5f80;
   border-radius:4px;
 }
-.dossier-register span { color:#78572c; }
+.dossier-register span { color:#d2ac70; }
 .dossier-affinities, .dossier-abilities {
   display:grid;
   gap:.2rem;
@@ -444,28 +444,28 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 .dossier-affinities li {
   display:flex;
   flex-wrap:wrap;
-  color:#413149;
+  color:#e6d2ee;
   gap:.25rem .4rem;
   justify-content:space-between;
   border-left:2px solid #80678f;
   padding:.07rem .3rem;
 }
-.dossier-affinities li[data-outcome='Weak'] { color:#692d23; border-color:#a34b38; }
-.dossier-affinities li[data-outcome='Resistant'] { color:#28464d; border-color:#527980; }
+.dossier-affinities li[data-outcome='Weak'] { color:#ffb0a1; border-color:#a34b38; }
+.dossier-affinities li[data-outcome='Resistant'] { color:#a7dbe6; border-color:#527980; }
 .dossier-abilities li {
   padding:.24rem .35rem;
   border-left:2px solid #977042;
-  background:#fff1cd81;
+  background:#332742;
   overflow-wrap:anywhere;
 }
 .dossier-abilities small, .dossier-abilities p {
   display:block;
-  color:#4e3b2a;
+  color:#e1cfc3;
 }
 .dossier-ultimate {
   display:inline-block;
   margin-inline-start:.35rem;
-  color:#74372e;
+  color:#f4bca7;
   font-size:.68rem;
   font-weight:750;
 }

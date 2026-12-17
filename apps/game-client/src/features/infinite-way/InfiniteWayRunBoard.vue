@@ -268,7 +268,7 @@ async function replaceScene() {
       diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
         value => { projection.value = value; }, () => {
           diorama?.dispose(); diorama = undefined; projection.value = undefined; renderer.value = 'flat';
-        });
+        }, props.nocturne);
       renderer.value = 'diorama';
       updateScene();
       return;
@@ -742,8 +742,8 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 /* Nocturne sits around the native map; the canvas and reachable nodes keep their original events. */
 .nocturne-way {
   --gold:#d8b67e; --aqua:#e3c28b; --nocturne-line:#cdb2863f; position:relative;
-  grid-template:'head head head' auto 'heroes map next' minmax(0,1fr) / clamp(126px,15vw,230px) minmax(0,1fr) clamp(171px,19vw,286px);
-  column-gap:clamp(.35rem,1.5vw,1.65rem); row-gap:0; padding:clamp(1rem,3vh,2.4rem) clamp(1rem,2.8vw,2.7rem) 78px;
+  grid-template:'head head head' auto 'heroes map next' minmax(0,1fr) / clamp(118px,12vw,198px) minmax(0,1fr) clamp(171px,17vw,265px);
+  column-gap:clamp(.35rem,1.1vw,1.3rem); row-gap:0; padding:clamp(.75rem,2.2vh,1.9rem) clamp(.75rem,2.2vw,2.3rem) 76px;
   color:#e8e1d7; background:radial-gradient(ellipse at 50% 54%,#28202e,#0b0c14 54%,#040508 84%); }
 .run-way:not(.nocturne-way) .route-announcement { display:contents; }
 .nocturne-way > header { grid-area:head; border:0; align-items:center; padding-bottom:.4rem; z-index:9; }
@@ -754,7 +754,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .nocturne-way .graph[data-renderer='diorama'] { background:radial-gradient(ellipse at 53% 56%,#25202b,#0d0e16 71%,#08090e 100%); }
 .nocturne-way .graph[data-renderer='diorama'] .view :deep(canvas) { filter:brightness(.91) saturate(.83); }
 .nocturne-way .graph .shade {
-  background:linear-gradient(90deg,#090a10b8,transparent 11% 89%,#090a10b8),linear-gradient(#090a1054,transparent 16% 83%,#090a1080);
+  background:linear-gradient(90deg,#090a10b8,transparent 7% 93%,#090a10b8),linear-gradient(#090a1054,transparent 10% 90%,#090a1080);
 }
 .nocturne-way .tools { color:#e1d7c6; gap:clamp(.35rem,1vw,.85rem); }
 .nocturne-way .tools button,.nocturne-way .orbit-controls button { border:0; border-bottom:1px solid transparent; background:#08090eb3;
