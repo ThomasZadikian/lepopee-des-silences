@@ -38,7 +38,7 @@ namespace Leds.GameEngine.IntegrationTests.DevTools;
 [Collection("GameEngineApi")]
 public sealed class DevToolsEndpointTests
 {
-    private const string Token = "local-devtools-token";
+    private static readonly string Token = $"fixture-{Guid.NewGuid():N}";
     private readonly GameEngineApiFactory _factory;
 
     public DevToolsEndpointTests(GameEngineApiFactory factory)
@@ -145,7 +145,8 @@ public sealed class DevToolsEndpointTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
         var payload = await response.Content.ReadFromJsonAsync<StartRunResponse>();
-        payload!.Run.Mode.Should().Be("DeveloperSandbox");
+        payload!.Run.Mode.Should().Be("DeveloperCombatTraining");
+        payload.Run.ActiveCombatId.Should().NotBeNull();
     }
 
     [Fact]
@@ -208,7 +209,7 @@ public sealed class DevToolsEndpointTests
         var payload = await response.Content.ReadFromJsonAsync<DeveloperSandboxResponse>();
         payload!.Run.Should().NotBeNull();
         payload.Run!.Id.Should().Be(created!.Run.Id);
-        payload.Run.Mode.Should().Be("DeveloperSandbox");
+        payload.Run.Mode.Should().Be("DeveloperCombatTraining");
     }
 
     [Fact]
@@ -397,23 +398,24 @@ public sealed class DevToolsEndpointTests
     [Fact]
     public async Task AdvanceRooms_ShouldUseNormalRoomGenerationPipeline()
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
-        var run = await StartSandboxAsync(client);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true,
+            hallFixture: true, laws: [], scriptedDuelParty: true);
+        var started = await StartRunAsync(client);
+        var afterDuel = await CrossFirstHallDuelAsync(client, started.Run.Id);
 
-        var response = await client.PostAsJsonAsync(
-            $"/api/dev/v2/runs/{run.Run.Id}/advance-rooms",
+        using var response = await client.PostAsJsonAsync(
+            $"/api/dev/v2/runs/{afterDuel.Id}/advance-rooms",
             new { Count = 2 });
-        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+        var payload = (await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!;
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
-        var payload = await response.Content.ReadFromJsonAsync<DevToolsRunDebugResult>();
-
-        payload.Should().NotBeNull();
-        payload!.Run.CurrentDepth.Should().Be(2);
+        payload.Run.CurrentDepth.Should().Be(afterDuel.CurrentDepth + 2);
+        payload.Run.CurrentRoomNumber.Should().Be(afterDuel.CurrentRoomNumber + 2);
+        payload.Run.CurrentRoom.CatalogRoomKey.Should().Be(Room.HallCatalogKey);
         payload.Run.Rooms.Should().ContainSingle()
             .Which.Id.Should().Be(payload.Run.CurrentRoom.Id,
                 because: "the runtime DTO intentionally exposes only the current spatial room");
-        payload.Run.MarkovMatrixVersion.Should().Be(run.Run.MarkovMatrixVersion);
+        payload.Run.MarkovMatrixVersion.Should().Be(afterDuel.MarkovMatrixVersion);
         payload.Run.ActivePalaceLaws.Should().BeEmpty();
     }
 
@@ -511,15 +513,17 @@ public sealed class DevToolsEndpointTests
             Effects: [new(effect, "Run", 1, "Flat", "UntilRoomEnds", "Additive", null, 0, null, null, null)],
             BaseWeight: 1, Rarity: "Commun");
         using var client = CreateClient(environment: "Development", enabled: quickAdvance, includeToken: quickAdvance, hallFixture: true,
-            laws: [Law("law.duel", "EnableDuelDamageAsymmetry"), Law("law.sablier", "EnableTurnOrderReverse")]);
-        var first = (await StartRunAsync(client)).Run;
-        first.CurrentRoomNumber.Should().Be(1);
+            laws: [Law("law.duel", "EnableDuelDamageAsymmetry"), Law("law.sablier", "EnableTurnOrderReverse")],
+            scriptedDuelParty: true);
+        var entrance = (await StartRunAsync(client)).Run;
+        entrance.CurrentRoomNumber.Should().Be(1);
+        // DevTools may skip ordinary encounters, never the scripted fight at the first door.
+        var first = quickAdvance ? await CrossFirstHallDuelAsync(client, entrance.Id) : entrance;
         var firstLaw = first.ActivePalaceLaws.Should().ContainSingle().Which;
         firstLaw.ExpiresAtRoomId.Should().Be(first.CurrentRoom.Id);
         first.ActiveModifiers!.Should().ContainSingle(modifier => modifier.SourceKey == firstLaw.Key);
 
         var path = $"/api/v2/runs/{first.Id}";
-        await DefeatHallGuardForUnrelatedProgressionAsync(client, first.Id);
         RunDto next;
         if (quickAdvance)
         {
@@ -530,13 +534,9 @@ public sealed class DevToolsEndpointTests
         }
         else
         {
-            var exitNode = (await client.GetFromJsonAsync<GetRunByIdResponse>(path))!.Run
-                .CurrentRoom.AvailableNodes.Single(node => node.Type == "Exit");
-            using var exit = await client.PostAsync($"{path}/nodes/{exitNode.Id}/exit", null);
-            exit.StatusCode.Should().Be(HttpStatusCode.OK, because: await exit.Content.ReadAsStringAsync());
-            next = (await exit.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
+            next = await CrossFirstHallDuelAsync(client, entrance.Id);
         }
-        next.CurrentRoomNumber.Should().Be(2);
+        next.CurrentRoomNumber.Should().Be(first.CurrentRoomNumber + 1);
         var nextLaw = next.ActivePalaceLaws.Should().ContainSingle().Which;
         nextLaw.Key.Should().NotBe(firstLaw.Key);
         nextLaw.ExpiresAtRoomId.Should().Be(next.CurrentRoom.Id);
@@ -817,20 +817,7 @@ public sealed class DevToolsEndpointTests
         alreadyAdvanced.Run.ActiveCombatId.Should().BeNull();
     }
 
-    private async Task SeedHallGuardVictoryAsync(Guid runId)
-    {
-        // Fixture for other rooms: do not claim a player can win this scripted encounter.
-        using var scope = _factory.Services.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IRunRepository>();
-        var run = (await repository.GetByIdAsync(new RunId(runId), CancellationToken.None))!;
-        var combat = run.RequireActiveTacticalCombat();
-        combat.Enemies.Single().MarkDefeated();
-        combat.CompleteIfAllEnemiesDefeated();
-        run.CompleteActiveCombat();
-        await repository.UpdateAsync(run, CancellationToken.None);
-    }
-
-    private async Task DefeatHallGuardForUnrelatedProgressionAsync(HttpClient client, Guid id)
+    private async Task<RunDto> CrossFirstHallDuelAsync(HttpClient client, Guid id)
     {
         Guid exit;
         using (var scope = _factory.Services.CreateScope())
@@ -849,7 +836,26 @@ public sealed class DevToolsEndpointTests
         var path = $"/api/v2/runs/{id}";
         using var entry = await client.PostAsync($"{path}/nodes/{exit}/exit", null);
         entry.StatusCode.Should().Be(HttpStatusCode.OK, because: await entry.Content.ReadAsStringAsync());
-        await SeedHallGuardVictoryAsync(id);
+        var opened = (await entry.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!;
+        opened.HallExitGuardStarted.Should().BeTrue();
+        var battle = opened.TacticalCombat!;
+        var opponent = battle.Enemies.Should().ContainSingle().Which.Combatant;
+        for (var turn = 0; turn < battle.Allies.Count; turn++)
+        {
+            var actor = battle.ActiveCombatantId!.Value;
+            battle.Allies.Should().Contain(ally => ally.Combatant.Id == actor);
+            using var strike = await client.PostAsJsonAsync($"{path}/tactical-combat/skill",
+                new { SkillKey = "action.basic.attack", TargetCombatantId = opponent.Id, ActorId = actor });
+            strike.StatusCode.Should().Be(HttpStatusCode.OK, because: await strike.Content.ReadAsStringAsync());
+            battle = (await strike.Content.ReadFromJsonAsync<TacticalCombatResponse>())!.Combat;
+        }
+        battle.Status.Should().Be("ScriptedDefeat");
+        using var conclude = await client.PostAsync($"{path}/nodes/{exit}/exit?completedDuelId={battle.Id}", null);
+        conclude.StatusCode.Should().Be(HttpStatusCode.OK, because: await conclude.Content.ReadAsStringAsync());
+        var next = (await conclude.Content.ReadFromJsonAsync<ConfirmRoomExitResponse>())!.Run;
+        next.CurrentRoomNumber.Should().Be(2);
+        next.ActiveCombatId.Should().BeNull();
+        return next;
     }
 
     [Theory]
@@ -857,12 +863,13 @@ public sealed class DevToolsEndpointTests
     [InlineData(true)]
     public async Task Hall_run_can_leave_room_eleven_and_reload_at_twelve(bool throughDoor)
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true, hallFixture: true);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true,
+            hallFixture: true, scriptedDuelParty: true);
         var run = await StartRunAsync(client);
         var path = $"/api/v2/runs/{run.Run.Id}";
         var debugPath = $"/api/dev/v2/runs/{run.Run.Id}";
-        await DefeatHallGuardForUnrelatedProgressionAsync(client, run.Run.Id);
-        using var first = await client.PostAsJsonAsync($"{debugPath}/advance-rooms", new { Count = 10 });
+        await CrossFirstHallDuelAsync(client, run.Run.Id);
+        using var first = await client.PostAsJsonAsync($"{debugPath}/advance-rooms", new { Count = 9 });
         first.StatusCode.Should().Be(HttpStatusCode.OK, because: await first.Content.ReadAsStringAsync());
         var eleven = (await first.Content.ReadFromJsonAsync<DevToolsRunDebugResult>())!.Run;
         eleven.CurrentRoomNumber.Should().Be(11);
@@ -904,7 +911,8 @@ public sealed class DevToolsEndpointTests
     [Fact]
     public async Task StartCombatScenario_ShouldLaunchARealUnratedTacticalCombat()
     {
-        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true);
+        using var client = CreateClient(environment: "Development", enabled: true, includeToken: true,
+            hallFixture: true, laws: []);
         var run = await StartRunAsync(client);
 
         var response = await client.PostAsync(
