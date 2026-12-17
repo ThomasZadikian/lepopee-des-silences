@@ -1,0 +1,12 @@
+/* Type colors are sourced by the caller from the Catalog, not the action kind. */
+[data-battle-rarity-name][data-enemy-rarity] {
+  color: var(--enemy-rarity-ink, inherit);
+}
+[data-battle-rarity-name][data-enemy-rarity='chromatic'] {
+  background-image: linear-gradient(105deg, #ffaeaa 4%, #ffe195 26%, #a9edb7 46%, #9fdbff 67%, #e8b3fb 90%);
+  background-clip: text;
+  color: transparent;
+}
+@media (forced-colors: active) {
+  [data-battle-rarity-name][data-enemy-rarity='chromatic'] { color: CanvasText; background: none; }
+}

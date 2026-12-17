@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { useItemVocabulary } from '../features/item-vocabulary/store';
+import { TEST_ITEM_EFFECT_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_TYPES } from '../features/item-vocabulary/testFixtures';
 import LawsPopover from '../features/palace-laws/LawsPopover.vue';
 import type { ActivePalaceLawDto } from '../features/runs/types/runTypes.ts';
 
@@ -68,6 +70,15 @@ describe('LawsPopover', () => {
 
   it('displays the law domain chip', () => {
     expect(mountPanel([baseLaw]).text()).toContain('Combat');
+  });
+
+  it('takes its rarity accent from the Catalog, independent of domain and polarity', () => {
+    useItemVocabulary().install(TEST_ITEM_TYPES, TEST_ITEM_RARITIES, TEST_ITEM_EFFECT_TYPES);
+    const wrapper = mountPanel([{ ...baseLaw, rarity: 'Rare', polarity: 'Négative' }]);
+    const rarity = wrapper.get('.lp-chip--rarity');
+    expect(rarity.attributes('data-item-rarity')).toBe('rare');
+    expect(rarity.attributes('style')).toContain('--item-rarity-color: #78b7ff;');
+    expect(wrapper.get('.lp-chip--danger').attributes('data-item-rarity')).toBeUndefined();
   });
 
   it('displays the law version', () => {

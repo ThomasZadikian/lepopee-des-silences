@@ -2,6 +2,8 @@
 import { computed, reactive } from 'vue';
 import type { Fighter } from './battle';
 import { journalFighterName } from './battleJournal';
+import { enemyNameRarityAttrs } from './battleRarity';
+import './battlePalette.css';
 import { enemyPortrait } from './enemyPortraits';
 import { heroPortrait } from './heroPortraits';
 import { asSvgPath, profileDesigns } from './figureProfiles';
@@ -60,7 +62,7 @@ const tiles = computed(() => props.fighters.map(fighter => {
       <li v-for="{ fighter, icon, name, caption, face } in tiles" :key="fighter.id" :data-side="fighter.side" :data-unit="fighter.id"
         :aria-current="activeId === fighter.id ? 'step' : undefined">
         <span class="initiative-name" :title="name" :aria-label="name">
-          {{ caption }}
+          <span data-battle-rarity-name v-bind="fighter.side === 'enemy' ? enemyNameRarityAttrs(fighter.rarity) : undefined">{{ caption }}</span>
         </span>
         <component :is="mayInspect(fighter) ? 'button' : 'span'" class="initiative-portrait"
           :type="mayInspect(fighter) ? 'button' : undefined"

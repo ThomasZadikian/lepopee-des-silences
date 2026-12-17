@@ -68,14 +68,6 @@ export type Battle = {
   last: BattlePose | null;
 };
 
-/** Once reused, a KO enemy stays retired even if its replacement is KO later. */
-export function isRetiredEnemy(fighters: readonly Fighter[], fighter: Fighter): boolean {
-  if (fighter.hp || fighter.side !== 'enemy' || fighter.slot == null) return false;
-  const index = fighters.findIndex(unit => unit.id === fighter.id);
-  return fighters.some((unit, i) => unit.id !== fighter.id && unit.side === 'enemy' && unit.slot === fighter.slot
-    && (unit.hp > 0 || i > index));
-}
-
 export function currentActor(battle: Battle): Fighter | null {
   const candidate = battle.fighters[battle.cursor];
   return battle.outcome === 'active' && candidate && candidate.hp > 0 ? candidate : null;

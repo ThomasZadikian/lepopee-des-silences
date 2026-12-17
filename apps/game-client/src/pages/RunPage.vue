@@ -766,7 +766,7 @@ watch(() => route.params.runId, async () => {
 
 <template>
   <GameShellLayout
-    :style="spiralTiming"
+    :style="spiralTiming" :class="{ 'nocturne-ui': nocturne && !isCombatPhase }"
     :hide-session-menu="!!runStore.currentRoom && (isMapPhase || !!merchantOffer || (isCombatPhase && !!tacticalCombatStore.combat))"
   >
     <template v-if="runStore.currentRun && runStore.currentRun.currentRoom">
@@ -781,13 +781,13 @@ watch(() => route.params.runId, async () => {
         :direction="handoff.direction" :frame="handoff.frame" />
 
       <Teleport to="body">
-        <RoomPassage v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
+        <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="hallExitIntro === 'playing'" key="hall-himlit" variant="hall-himlit"
           :motion="motionForPassage()" :room-number="runStore.currentRun.currentRoomNumber" @finish="hallExitIntro = null" />
-        <RoomPassage v-if="hallDuelOutro?.status === 'playing'" key="hall-himlit-outro" variant="hall-himlit-outro"
+        <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="hallDuelOutro?.status === 'playing'" key="hall-himlit-outro" variant="hall-himlit-outro"
           :motion="motionForPassage()" :room-number="runStore.currentRun.currentRoomNumber" @finish="finishHallDuelOutro" />
         <div v-else-if="hallDuelOutro?.status === 'confirming'" class="hall-duel-outro-cover" role="status" aria-label="Ouverture du passage" />
         <section v-else-if="hallDuelOutro?.status === 'retry'" class="hall-duel-outro-cover" data-hall-duel-retry aria-label="Reprendre le passage">
-          <div class="carnet-paper hall-duel-outro-retry">
+          <div class="carnet-paper hall-duel-outro-retry" :class="{ 'nocturne-ui': nocturne }">
             <h2>Le passage n’a pas pu être confirmé</h2>
             <p v-if="runStore.error" role="alert">{{ runStore.error }}</p>
             <button ref="hallDuelRetry" type="button" class="es-btn es-btn--mint" @click="finishHallDuelOutro">Réessayer le passage</button>
@@ -856,10 +856,10 @@ watch(() => route.params.runId, async () => {
             </p>
           </Transition>
           <Teleport to="body">
-            <RoomPassage v-if="roomPassage === 'playing' || roomPassage === 'duel'"
+            <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="roomPassage === 'playing' || roomPassage === 'duel'"
               :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="roomPassage = null" />
-            <LawArrivalCard v-if="roomArrival && !roomPassage" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
-            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage"
+            <LawArrivalCard v-if="roomArrival && !roomPassage" :class="{ 'nocturne-ui': nocturne }" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
+            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage" :class="{ 'nocturne-ui': nocturne }"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"
               @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />
@@ -986,9 +986,9 @@ watch(() => route.params.runId, async () => {
           <Transition name="rest-exit">
             <div v-if="sceneExitBlack" class="rest-exit-black" data-rest-exit-fade aria-hidden="true" />
           </Transition>
-          <RoomPassage v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
+          <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="restScene === 'playing' && (restOutcomeKey || exitCampRoomId)" key="rest" variant="rest"
             :room-number="runStore.currentRun.currentRoomNumber" @finish="finishRestScene" />
-          <RoomPassage v-else-if="treasureScene?.status === 'playing'" key="treasure" variant="treasure"
+          <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-else-if="treasureScene?.status === 'playing'" key="treasure" variant="treasure"
             :treasure-hero="treasureScene.hero" @finish="finishTreasureScene" />
         </Teleport>
 
@@ -1151,7 +1151,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Abandon confirmation diptych ── -->
       <DecisionDiptych
-        v-model="showConfirmAbandon"
+        v-model="showConfirmAbandon" :nocturne="nocturne"
         title="Abandonner la run ?"
         description="Ta progression actuelle sera perdue. Le Tome gardera trace de ce qui a été vécu."
         confirm-label="Abandonner"
@@ -1319,40 +1319,14 @@ watch(() => route.params.runId, async () => {
 .nocturne-weather { white-space:nowrap; }
 [data-map-pause] { font-weight:700; font-size:1rem; }
 .run-menu-page.nocturne-sheet {
-  --carnet-edge:#b49a6a4d; --panel:#15141c; --panel-2:#191720; --line:#b49a6a4d;
-  --carnet-paper:#14121a; --carnet-ink:#e7dfd1; --ink:#e7dfd1; --muted:#c0b7ad;
-  color:#e7dfd1; background:transparent; border:0; border-radius:0; box-shadow:none;
+  color:var(--ink); background:transparent; border:0; border-radius:0; box-shadow:none;
   padding:clamp(.35rem,1.25vw,1rem) 0; }
 .run-menu-page.nocturne-stats-sheet { padding-block:0; }
 :global(.palace-screen--nocturne .run-menu-subdock) {
-  border:0; border-radius:0; background:#0a0a11f2; box-shadow:none; }
+  border:0; border-radius:0; background:var(--void); box-shadow:none; }
 :global(.palace-screen--nocturne .run-menu-subdock button) {
-  background:none; box-shadow:none; border:0; border-bottom:1px solid transparent; color:#c7bcac; border-radius:0; }
-:global(.palace-screen--nocturne .run-menu-subdock button[aria-current='page']) { border-bottom-color:#d6ad73; color:#f8dfaf; }
+  background:none; box-shadow:none; border:0; border-bottom:1px solid transparent; color:var(--ink-3); border-radius:0; }
+:global(.palace-screen--nocturne .run-menu-subdock button[aria-current='page']) { border-bottom-color:var(--gold); color:var(--gold-hi); }
 @media(max-width:720px) and (orientation:portrait) { .nocturne-shards { display:none; } .nocturne-weather { font-size:.65rem; } }
 
-.nocturne-sheet {
-  color-scheme:dark; --void:#0b0b13; --card-soft:#232030; --raise:#201d28; --line-soft:#b49a6a36;
-  --ink-2:#dfd3c4; --ink-3:#c5b7ac; --ink-4:#c0afa0; --gold:#e5bc7e; --gold-dim:#c8a572; --mint:#e1bd87; --danger:#f2a796;
-}
-.nocturne-sheet :deep(.es-btn) { background:#19161f; color:#e4d7c6; border-color:#b49a6a78; border-radius:3px; }
-.nocturne-sheet :deep(.es-btn--mint) { color:#f6dfa8; background:#3a2b20; border-color:#cea870; }
-.nocturne-sheet :deep(.es-btn--danger) { color:#f5b2a1; border-color:#bd827470; }
-.nocturne-sheet :deep(.carnet-embedded:is(.party-drawer,.lp-root)) {
-  color:#e7dfd1; background:transparent; border:0; box-shadow:none;
-}
-.nocturne-sheet :deep(.party-card), .nocturne-sheet :deep(.carnet-embedded .lp-law) {
-  color:#e7dfd1; background:#181720; border:1px solid #b49a6a61; border-radius:4px;
-}
-.nocturne-sheet :deep(.jm-panel.carnet-paper) {
-  --panel-2:#15141c; --ink:#eadfd0; --ink-2:#d5c7b9; --ink-3:#bdafa0; --line:#b49a6a50;
-  --line-soft:#b49a6a36; background:#15141c; color:#eadfd0; box-shadow:none;
-}
-.nocturne-sheet :deep(.jm-panel.carnet-paper .jm-atlas) { background:#111019; }
-.nocturne-sheet :deep(.bp-cell), .nocturne-sheet :deep(.bp-sheet) {
-  background:#181720; color:#e7dfd1; border-color:#b49a6a61;
-}
-.nocturne-sheet :deep(.bp-cell--selected) { background:#2b2530; }
-.nocturne-sheet :deep(input:not([type=checkbox],[type=radio])),
-.nocturne-sheet :deep(select),.nocturne-sheet :deep(textarea) { background:#191722; color:#e7dfd1; border-color:#b49a6a61; }
 </style>

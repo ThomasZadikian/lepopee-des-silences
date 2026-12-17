@@ -84,7 +84,7 @@ function pointLabel(kind: string, rank: number) {
 </script>
 
 <template>
-  <PalaceMenuScreen mode="enemy" :title="name" subtitle="Atlas des Veilles · Dossier de combat"
+  <PalaceMenuScreen mode="enemy" nocturne :title="name" subtitle="Atlas des Veilles · Dossier de combat"
     :motion="motion ?? true" close-label="Retour au dossier" @close="emit('close')">
     <div class="rings-toolbar">
       <button ref="indexToggle" class="rings-index-toggle" type="button" :aria-expanded="indexOpen"
@@ -157,11 +157,11 @@ function pointLabel(kind: string, rank: number) {
 .rings-content h3 { margin: .2em 0; color: var(--ink); font: 500 1.65rem/1.15 var(--font-display, Georgia), serif; }
 .rings-content { flex: 1; position: relative; isolation: isolate; display: grid;
   min-height: max(410px, 67dvh); }
-.rings-panel { min-width: 0; border: 1px solid #8e7b594d; border-radius: .55rem; background: #152327; }
+.rings-panel { min-width: 0; border: 1px solid #8e7b594d; border-radius: .55rem; background: var(--panel-2); }
 .rings-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .9rem; margin-bottom: .45rem; }
-.rings-index-toggle { color: #fff1d2; background: #20302f; border: 1px solid #9c8456; border-radius: .4rem;
+.rings-index-toggle { color: #fff1d2; background: var(--panel-2); border: 1px solid #9c8456; border-radius: .4rem;
   padding: .35rem .65rem; cursor: pointer; font: 660 .84rem/1.3 system-ui; }
-.rings-index-toggle[aria-expanded=true] { background: #36493e; }
+.rings-index-toggle[aria-expanded=true] { background: var(--raise); }
 .rings-meta { margin: 0; color: #bcd3c7; font: 500 .78rem/1.3 system-ui; }
 .rings-index ul { display:grid; gap:.3rem; padding:0; margin:.6rem 0 0; list-style:none; }
 .rings-index ul button {
@@ -178,20 +178,20 @@ function pointLabel(kind: string, rank: number) {
   background: var(--carnet-engraving); }
 .rings-constellation { position: relative; width: min(96%, 78dvh); aspect-ratio: 1; }
 .rings-constellation svg { display: block; width: 100%; height: 100%; }
-.rings-guide { fill:none; stroke:#86ab991f; }
-[data-ring-track] { fill:none; stroke:#92bdab67; stroke-dasharray:1.6 4.5; stroke-width:.9; }
+.rings-guide { fill:none; stroke:#9d81b72c; }
+[data-ring-track] { fill:none; stroke:#b0a1c875; stroke-dasharray:1.6 4.5; stroke-width:.9; }
 [data-ring-track].current { stroke:#efd39a; stroke-width:1.5; stroke-dasharray:none; }
 .rings-trail { fill:none; stroke:#f9db9978; stroke-width:1.4; }
-[data-empty-ring] { fill:var(--carnet-deep); stroke:#8aaf9f80; }
+[data-empty-ring] { fill:var(--carnet-deep); stroke:#9d89b680; }
 .rings-star {
   position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
   box-sizing:border-box; width:clamp(24px,3vw,32px); height:clamp(24px,3vw,32px); padding:0;
-  border-radius:50%; border:1px solid #9cd6ba; color:#c8f1dd; background:var(--carnet-deep);
+  border-radius:50%; border:1px solid #bda7df; color:#e0cdf5; background:var(--carnet-deep);
   font:750 .75rem system-ui; cursor:pointer; overflow:hidden;
 }
 .rings-star:is(:hover,[aria-pressed=true]) { border-color:#f6d395; color:#f6d395; background:#423129; box-shadow:0 0 13px #f6d39594; }
 .rings-star.rings-core { width:14%; height:14%; border-color:#f6d395; font-size:1.3rem; }
-.rings-star.rings-core img { display:block; width:100%; height:100%; object-fit:cover; background:#1a3030; }
+.rings-star.rings-core img { display:block; width:100%; height:100%; object-fit:cover; background:var(--panel); }
 .rings-star.rings-final:not([aria-pressed=true]) { border-color:#f6d395; color:#f6d395; }
 .rings-detail { color:var(--ink); margin:.65rem 0; }
 .rings-bonus { padding:.45rem; color:var(--mint); background:var(--wash-sap); border-left:2px solid var(--sap); font-size:.78rem; }

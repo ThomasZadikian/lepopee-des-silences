@@ -43,7 +43,6 @@ const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey)
 const usesPerspective = computed(() => isHall.value || isIsland.value);
 const previewId = computed(() => isIsland.value ? 'island-route-preview' : 'hall-route-preview');
 const hovered = ref<string | null>(null);
-const selectedRoute = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
@@ -188,7 +187,7 @@ const ancestry = computed(() => {
 });
 
 const previewPoint = computed(() => {
-  const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value) ?? selectedRoute.value;
+  const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value);
   return (usesPerspective.value || props.nocturne) && (!props.busy || advance.value) && id && reachable.value.has(id)
     ? plotted.value.find(point => point.id === id) : undefined;
 });
@@ -199,28 +198,12 @@ function routeLine(from: Plotted, to: Plotted) {
 }
 const routeOptions = computed(() => plotted.value.filter(point => point.node && reachable.value.has(point.id)));
 const currentRouteName = computed(() => plotted.value.find(point => point.id === current.value)?.name ?? 'Entrée');
-function selectRoute(node?: NodeDto) {
-  if (!props.nocturne) { choose(node); return; }
-  if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
-  selectedRoute.value = node.id;
-  resetPreview();
-}
 function cancelRoute(event?: KeyboardEvent) {
-  if (!selectedRoute.value) return;
-  selectedRoute.value = null;
+  if (advance.value || (!hovered.value && !focused.value)) return;
   resetPreview();
   event?.stopPropagation();
   event?.preventDefault();
 }
-function confirmRoute() {
-  const node = props.room.availableNodes.find(candidate => candidate.id === selectedRoute.value);
-  if (!node || props.busy || advance.value) return;
-  selectedRoute.value = null;
-  choose(node);
-}
-watch(reachable, next => {
-  if (selectedRoute.value && !next.has(selectedRoute.value)) cancelRoute();
-});
 const previewSteps = computed(() => ancestry.value.filter(edge => edge.from.id === previewPoint.value?.id)
   .map(edge => edge.to));
 const previewIds = computed(() => new Set(previewSteps.value.map(step => step.id)));
@@ -305,7 +288,7 @@ function commitAdvance() {
   const selected = advance.value;
   if (!selected || selected.committed) return;
   const node = props.room.availableNodes.find(candidate => candidate.id === selected.id);
-  if (!node || selected.roomId !== props.room.id || props.busy) { clearAdvance(); return; }
+  if (!node || selected.roomId !== props.room.id || props.busy || props.entranceMerchantOpen) { clearAdvance(); return; }
   clearTimeout(advanceTimer);
   advance.value = { ...selected, committed: true };
   enterNode(node);
@@ -319,9 +302,11 @@ function transitionEnded(event: TransitionEvent) {
   if (event.propertyName === 'transform') commitAdvance();
 }
 function choose(node?: NodeDto) {
-  if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
-  if (!usesPerspective.value || !motion.value) { enterNode(node); return; }
+  if (!node || !reachable.value.has(node.id) || props.busy || props.entranceMerchantOpen || advance.value) return;
   advance.value = { id: node.id, roomId: props.room.id, committed: false };
+  // Lock the choice synchronously even in reduced-motion mode so the second
+  // activation of a double click cannot race the request's busy prop.
+  if (!usesPerspective.value || !motion.value) { commitAdvance(); return; }
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
@@ -332,7 +317,6 @@ watch(motion, value => {
 });
 watch(() => props.room.id, () => {
   clearAdvance();
-  cancelRoute();
   resetPreview();
   void replaceScene();
 });
@@ -432,7 +416,9 @@ onBeforeUnmount(() => {
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
           :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
-            @click="selectRoute(hallExitGuard.node)" aria-label="Affronter Him’Lit">
+            @pointerenter="inspect(hallExitGuard.id, 'pointer')" @pointerleave="hovered = null"
+            @focus="inspect(hallExitGuard.id, 'keyboard')" @blur="focused = null"
+            @click="choose(hallExitGuard.node)" aria-label="Affronter Him’Lit">
             <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
             <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
@@ -520,13 +506,14 @@ onBeforeUnmount(() => {
             <path v-for="layer in miniatureFor(point.encounter.enemyKey)?.layers" :key="layer.name"
               :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>
-          <button v-if="reachable.has(point.id) && !(floating && hallExitGuard?.id === point.id)" type="button" :disabled="busy"
+          <button v-if="reachable.has(point.id) && !(floating && hallExitGuard?.id === point.id)" type="button" :disabled="busy || entranceMerchantOpen"
+            :data-map-node="point.id"
             :aria-label="point.encounter ? `${point.name} : ${point.encounter.displayName}` : point.name"
             :aria-disabled="advance ? true : undefined"
             :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
-            @click="selectRoute(point.node)">
+            @click="choose(point.node)">
             <span aria-hidden="true">{{ point.glyph }}</span><span class="point-label">{{ point.name }}</span>
           </button>
           <span v-else-if="!usesPerspective || passed.has(point.id) || previewIds.has(point.id)" class="locked"
@@ -546,10 +533,10 @@ onBeforeUnmount(() => {
         <div class="nocturne-routes" role="group" aria-label="Destinations accessibles">
           <button v-for="(point,index) in routeOptions" :key="point.id" type="button" :data-route-option="point.id"
             :aria-label="`Voie ${index + 1} : ${hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name}`"
-            :disabled="busy || !!advance" :aria-pressed="selectedRoute === point.id"
+            :disabled="busy || entranceMerchantOpen || !!advance"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
-            @click="selectRoute(point.node)">
+            @click="choose(point.node)">
             <span class="route-symbol" aria-hidden="true"
               :style="point.encounter && { '--route-rarity': itemRarityMeta(point.encounter.rarity).color }">
               <CharacterSpriteFrame v-if="point.encounter && encounterSprite(point)" :figure="encounterSprite(point)!" direction="SW" />
@@ -558,7 +545,6 @@ onBeforeUnmount(() => {
             <span><strong>{{ hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name }}</strong>
               <small><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
                 <template v-else>{{ point.name }}</template></small></span>
-            <span v-if="selectedRoute === point.id" class="route-chosen-mark" aria-hidden="true">◆</span>
           </button>
         </div>
       </template>
@@ -579,14 +565,12 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <div class="route-caption"><strong>{{ isIsland ? 'Terrasse des essais' : 'Itinéraires du Hall' }}</strong>
-          <span v-if="nocturne">{{ currentRouteName }} · Sélectionne une étape pour voir où elle mène.</span>
+          <span v-if="nocturne">{{ currentRouteName }} · Survole une étape pour l’examiner. Clique sur son repère pour y aller.</span>
           <span v-else>Survole un nœud éclairé ou sélectionne-le au clavier pour voir où il mène.</span>
         </div>
         <div class="route-next"><span>{{ reachable.size }} {{ reachable.size === 1 ? 'choix accessible' : 'choix accessibles' }}</span></div>
       </template>
       </div>
-      <button v-if="nocturne" class="nocturne-advance" data-confirm-step type="button"
-        :disabled="!selectedRoute || busy || !!advance" @click="confirmRoute">Avancer <span aria-hidden="true">›</span></button>
     </div>
     <p v-else class="reading">Choisis un nœud éclairé. Les branches se rejoignent, mais tes choix et leurs conséquences restent.</p>
   </section>
@@ -771,28 +755,23 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .nocturne-way .route-preview > small { color:#d8b67e; font:700 .65rem/1.2 system-ui; letter-spacing:.19em; text-transform:uppercase; }
 .nocturne-way .route-preview h2 { margin:.45rem 0 .85rem; font:400 clamp(18px,1.9vw,29px)/1.1 Georgia,serif; }
 .nocturne-routes { display:grid; }
-.nocturne-routes button { display:grid; grid-template-columns:1.55rem 1fr minmax(0,.6rem); gap:.55rem; align-items:center;
+.nocturne-routes button { display:grid; grid-template-columns:1.55rem minmax(0,1fr); gap:.55rem; align-items:center;
   min-height:41px; border:0; border-bottom:1px solid #cdb28636; color:inherit; background:none;
   padding:.35rem .22rem; cursor:pointer; text-align:left; }
-.nocturne-routes button:hover,.nocturne-routes button[aria-pressed=true] {
+.nocturne-routes button:not(:disabled):hover,.nocturne-routes button:focus-visible {
   color:#f9d99d; border-bottom-color:#cda567; background:linear-gradient(90deg,#d9af6819,transparent); }
-.nocturne-routes button:focus-visible,.nocturne-advance:focus-visible { outline:1px solid #ffe1a3; outline-offset:2px; }
+.nocturne-routes button:focus-visible { outline:1px solid #ffe1a3; outline-offset:2px; }
 .nocturne-routes button small { display:block; margin-top:.12em; color:#bdb2ae; font:400 .66rem/1.1 system-ui; }
 .nocturne-routes button strong { font:400 .91rem/1.14 Georgia,serif; }
 .route-symbol { color:var(--route-rarity,#d3ac74); filter:drop-shadow(0 0 4px color-mix(in srgb,var(--route-rarity,#d3ac74) 40%,transparent)); text-align:center; font-size:1.2rem; }
 .nocturne-routes .route-symbol :deep(svg) { width:1.6rem; height:1.6rem; position:static; display:block; }
-.route-chosen-mark { color:#f1ce8b; font-size:.62rem; }
 .nocturne-way .route-announcement { color:#bdb8c1; margin:.58rem 0; block-size:8.2rem; overflow:auto; }
 .nocturne-way .route-caption { display:grid; gap:.25rem; }
 .nocturne-way .route-caption strong { color:#ece4d7; font-weight:550; }
 .nocturne-way .route-caption span,.nocturne-way .route-next>span:first-child { color:#c0b9bd; }
 .nocturne-way .route-next { margin-top:.35rem; gap:.2rem; }
 .nocturne-way .route-next .route-chip { background:#1b1721; border:1px solid #cdb2863f; color:#e6d2ac; }
-.nocturne-advance { width:100%; padding:.66rem .8rem; color:#f2d394; border:1px solid #cba9718c;
-  background:linear-gradient(90deg,#a77b3718,#d59e3921,#a77b3718); font:.92rem/1 Georgia,serif; cursor:pointer; }
-.nocturne-advance span { margin-inline-start:.55rem; }
-.nocturne-advance:disabled,.nocturne-routes button:disabled { opacity:.5; cursor:default; }
-.nocturne-advance:not(:disabled):hover { background:#e5c994; color:#20161c; }
+.nocturne-routes button:disabled { opacity:.5; cursor:default; }
 @media(max-width:1050px),(max-height:620px) {
   .nocturne-way { grid-template-columns:3.05rem minmax(0,1fr) clamp(152px,22vw,205px); padding-inline:10px; column-gap:.5rem; }
   .nocturne-way .route-preview { padding-inline:.3rem; }

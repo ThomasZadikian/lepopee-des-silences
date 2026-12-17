@@ -52,7 +52,7 @@ describe('EnemyBattleDossier', () => {
     })));
   });
 
-  it('shows the specific unit’s rank, known rarity, combat stats, register and actual techniques', () => {
+  it('shows the specific unit’s rarity on the name and keeps its stats, register and technique details', () => {
     const view = mount(EnemyBattleDossier, {
       props: {
         enemy: enemy(), rarity: 'Rare',
@@ -62,9 +62,9 @@ describe('EnemyBattleDossier', () => {
     const text = view.text();
     expect(view.get('aside').attributes('aria-labelledby')).toBe(view.get('h2').attributes('id'));
     expect(view.get('h2').text()).toBe('Sentinelle du seuil');
-    expect(view.get('[data-rarity="rare"]').text()).toBe('Rare');
-    expect(text).toContain('Rang Milieu');
-    expect(text).toContain('Position 2');
+    expect(view.get('h2').attributes('data-enemy-rarity')).toBe('rare');
+    expect(text).not.toContain('Rang Milieu');
+    expect(text).not.toContain('Position 2');
     expect(view.get('.dossier-resources').text()).toContain('42 / 64');
     expect(view.get('.dossier-resources').text()).toContain('Garde0');
     expect(view.get('.dossier-stats').text()).toContain('Attaque11');
@@ -123,7 +123,8 @@ describe('EnemyBattleDossier', () => {
     expect(view.get('.dossier-talents').text()).toContain('Branche : Déni');
     expect(view.get('.dossier-talents').text()).toContain('1/5 talents');
     expect(view.get('.dossier-talents').text()).toContain('Talents : +10 % aux caractéristiques de base');
-    expect(view.text()).toContain('Rareté : +75 %');
+    expect(view.get('h2').attributes('data-enemy-rarity')).toBe('rare');
+    expect(view.text()).not.toContain('Rareté :');
     expect(view.find('dialog').exists()).toBe(false);
     expect(view.text()).not.toContain('Donne 6 points de garde.');
     await view.get('[data-enemy-talent-open]').trigger('click');
@@ -239,7 +240,7 @@ describe('EnemyBattleDossier', () => {
     dto.combatant.skills = [];
     dto.combatant.status = 'Defeated';
     const view = mount(EnemyBattleDossier, { props: { enemy: dto, rarity: 'NoSuchRarity' } });
-    expect(view.find('[data-rarity]').exists()).toBe(false);
+    expect(view.find('[data-enemy-rarity]').exists()).toBe(false);
     expect(view.text()).toContain('K.O.');
     expect(view.text()).not.toContain('NoSuchRarity');
     expect(view.text()).not.toContain('Registre d’attaque');
@@ -249,7 +250,7 @@ describe('EnemyBattleDossier', () => {
     expect(view.text()).toContain('Aucune technique renseignée.');
 
     await view.setProps({ enemy: { ...dto, combatant: { ...dto.combatant, rarity: 'Uncommon' } } as TacticalCombatantRuntimeDto, rarity: null });
-    expect(view.get('[data-rarity="uncommon"]').text()).toBe('Non commun');
+    expect(view.get('h2').attributes('data-enemy-rarity')).toBe('uncommon');
   });
 
   it('contains click and keyboard interactions without dispatching a battle action', async () => {

@@ -4,9 +4,13 @@ import { orbitGesture } from './hallDioramaInput';
 
 it('does not turn a drag from an actionable node into a click, but preserves keyboard activation', () => {
   const host = document.createElement('div'), node = document.createElement('button');
-  host.append(node); document.body.append(host);
-  const rotate = vi.fn(), zoom = vi.fn(), click = vi.fn();
+  const toolbar = document.createElement('div'), preset = document.createElement('button');
+  toolbar.setAttribute('data-orbit-controls', '');
+  toolbar.append(preset);
+  host.append(node, toolbar); document.body.append(host);
+  const rotate = vi.fn(), zoom = vi.fn(), click = vi.fn(), choosePreset = vi.fn();
   node.addEventListener('click', click);
+  preset.addEventListener('click', choosePreset);
   const off = orbitGesture(host, rotate, zoom);
   function pointer(target: EventTarget, name: string, x: number, y: number) {
     const event = Object.assign(new Event(name, { bubbles: true, cancelable: true }),
@@ -30,5 +34,10 @@ it('does not turn a drag from an actionable node into a click, but preserves key
     expect(click).toHaveBeenCalledTimes(1);
     activate(0);
     expect(click).toHaveBeenCalledTimes(2);
+    pointer(preset, 'pointerdown', 5, 5);
+    pointer(window, 'pointerup', 5, 5);
+    preset.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    expect(choosePreset).toHaveBeenCalledOnce();
+    expect(rotate).toHaveBeenCalledTimes(1);
   } finally { off(); host.remove(); }
 });

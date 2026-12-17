@@ -8,7 +8,8 @@ import { rankAreaLabel } from '../combat/rankArea';
 import { useEmotionalRegisterCatalog } from '../emotional-registers/store';
 import { battleEnemyFigureFor } from './battleArtRegistry';
 import { enemyPortrait } from './enemyPortraits';
-import { rankLabels } from './ranks';
+import { enemyNameRarityAttrs } from './battleRarity';
+import './battlePalette.css';
 import { hallHimlitKey } from './himlitDuel';
 import EnemyTalentRings from './EnemyTalentRings.vue';
 
@@ -23,15 +24,6 @@ const titleId = useId();
 const registers = useEmotionalRegisterCatalog();
 const integer = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-
-const rarityLabels = new Map([
-  ['common', 'Commun'],
-  ['uncommon', 'Non commun'],
-  ['rare', 'Rare'],
-  ['epic', 'Épique'],
-  ['legendary', 'Légendaire'],
-  ['chromatic', 'Chromatique'],
-]);
 
 const combatant = computed(() => props.enemy.combatant);
 const obscured = computed(() => combatant.value.sourceDefinitionKey === hallHimlitKey);
@@ -53,23 +45,12 @@ function openTalents() {
 }
 const level = computed(() => props.enemy.level ?? talents.value?.level);
 const talentBonus = computed(() => props.enemy.talentStatBonusPercent ?? talents.value?.talentStatBonusPercent);
-const rarityBonus = computed(() => combatant.value.rarityStatBonusPercent);
-const rarityCode = computed(() => {
-  // The Catalogue field is optional on historical combat snapshots. No default
-  // is inferred from the name, tier, boss identity or the encounter's risk.
-  const snapshot = combatant.value as typeof combatant.value & { rarity?: string | null };
-  return (props.rarity ?? snapshot.rarity)?.trim().toLowerCase() || undefined;
-});
-const rarityLabel = computed(() => rarityCode.value && rarityLabels.get(rarityCode.value));
+const rarity = computed(() => props.rarity ?? combatant.value.rarity);
 const naturalRegister = computed(() => registers.definitionOf(combatant.value.naturalEmotionalRegister));
 const attackRegister = computed(() => registers.definitionOf(combatant.value.effectiveAttackRegister));
 const hasDistinctAttackRegister = computed(() =>
   attackRegister.value && attackRegister.value.code !== naturalRegister.value?.code,
 );
-const shownSlot = computed(() =>
-  Number.isInteger(props.enemy.slot) && props.enemy.slot >= 0 ? props.enemy.slot + 1 : undefined,
-);
-
 const resources = computed(() => {
   const { currentVitality, maxVitality, guard, mana, maxMana, charge } = combatant.value;
   return [
@@ -137,6 +118,7 @@ const abilities = computed(() =>
       details: skillDetails(skill),
       description: props.skillDescriptions?.[skill.key.toLowerCase()]?.trim(),
       ultimate: skill.isUltimate,
+      color: registers.definitionOf(skill.emotionalRegister)?.color,
     }];
   }),
 );
@@ -188,7 +170,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
           decoding="async" @error="failedFace = portraitFace" />
         <div>
           <p class="eyebrow">Dossier de combat</p>
-          <h2 :id="titleId">{{ combatant.displayName }}</h2>
+          <h2 :id="titleId" data-battle-rarity-name v-bind="enemyNameRarityAttrs(rarity)">{{ combatant.displayName }}</h2>
         </div>
       </div>
       <button type="button" class="dossier-close" aria-label="Fermer le dossier ennemi" @click="emit('close')">
@@ -196,9 +178,6 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
       </button>
       <div class="dossier-meta">
         <span v-if="level != null" class="dossier-tag">Niveau {{ level }}</span>
-        <span v-if="rarityLabel" class="dossier-tag" :data-rarity="rarityCode">{{ rarityLabel }}</span>
-        <span v-if="rankLabels[enemy.rank]" class="dossier-tag">Rang {{ rankLabels[enemy.rank] }}</span>
-        <span v-if="shownSlot !== undefined" class="dossier-tag">Position {{ shownSlot }}</span>
         <span v-if="combatant.status === 'Defeated'" class="dossier-tag">K.O.</span>
       </div>
     </header>
@@ -217,8 +196,6 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
           <dd>{{ resource.value }}</dd>
         </div>
       </dl>
-
-      <p v-if="rarityBonus" class="dossier-register">Rareté : <strong>+{{ rarityBonus }} % aux caractéristiques de base</strong></p>
 
       <section v-if="talents" class="dossier-section dossier-talents">
         <h3>Talents actifs</h3>
@@ -263,7 +240,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
       <section class="dossier-section">
         <h3>Techniques</h3>
         <ul v-if="abilities.length" class="dossier-abilities">
-          <li v-for="ability in abilities" :key="ability.key">
+          <li v-for="ability in abilities" :key="ability.key" :style="{ '--ability-register': ability.color }">
             <b>{{ ability.name }}</b>
             <span v-if="ability.ultimate" class="dossier-ultimate">Ultime</span>
             <small v-if="ability.details">{{ ability.details }}</small>
@@ -359,15 +336,6 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   color:#fff1cd;
   font-size:.65rem;
 }
-.dossier-tag[data-rarity='uncommon'] { border-color:#72d595; color:#d5ffe2; background:#1b3d2c }
-.dossier-tag[data-rarity='rare'] { border-color:#81bae9; color:#d5ecff; background:#173951 }
-.dossier-tag[data-rarity='epic'] { border-color:#c49ce9; color:#efd9ff; background:#473754 }
-.dossier-tag[data-rarity='legendary'] { border-color:#ffcf80; color:#ffdfaa }
-.dossier-tag[data-rarity='chromatic'] {
-  border-color:transparent; color:#fff9ee;
-  background:linear-gradient(#251935,#251935) padding-box,
-    linear-gradient(115deg,#ffaa9d,#ffe396,#a9f6b7,#9feaff,#c7afff,#ffb4db) border-box;
-}
 .dossier-body {
   display:grid;
   gap:.6rem;
@@ -376,7 +344,7 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
   max-height:clamp(7.5rem, 41vh, 25rem);
   overflow:auto;
   overscroll-behavior:contain;
-  scrollbar-color:#866638 #ead6ac;
+  scrollbar-color:#866638 #21192c;
 }
 .dossier-body:focus-visible { outline:2px solid #795737; outline-offset:-3px; }
 .dossier-section {
@@ -454,10 +422,11 @@ function keepPanelKeysLocal(event: KeyboardEvent) {
 .dossier-affinities li[data-outcome='Resistant'] { color:#a7dbe6; border-color:#527980; }
 .dossier-abilities li {
   padding:.24rem .35rem;
-  border-left:2px solid #977042;
+  border-left:2px solid var(--ability-register,#977042);
   background:#332742;
   overflow-wrap:anywhere;
 }
+.dossier-abilities b { color:var(--ability-register,inherit); }
 .dossier-abilities small, .dossier-abilities p {
   display:block;
   color:#e1cfc3;

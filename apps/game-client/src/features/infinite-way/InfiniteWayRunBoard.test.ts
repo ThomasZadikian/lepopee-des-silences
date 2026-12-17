@@ -34,7 +34,7 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  it('uses all six authoritative stops in Nocturne and previews without entering the node', async () => {
+  it('previews all six authoritative Nocturne routes and enters a stage once at the map marker', async () => {
     const url = window.location.href;
     history.replaceState(null, '', '?hall=classique');
     const choices = Array.from({length:6}, (_, i) => ({...node('choice-' + i, 'Combat', 0, []), lane:i}));
@@ -42,21 +42,32 @@ describe('Infinite Way run board', () => {
     try {
       await flushPromises();
       expect(view.findAll('[data-route-option]')).toHaveLength(6);
-      const last = view.get('[data-route-option="choice-5"]');
-      const confirm = view.get('[data-confirm-step]');
-      expect(confirm.attributes('disabled')).toBeDefined();
-      await last.trigger('focus');
-      expect(view.emitted('enter')).toBeUndefined();
-      await last.trigger('click');
-      expect(last.attributes('aria-pressed')).toBe('true');
+      expect(view.find('[data-confirm-step]').exists()).toBe(false);
+      const marker = view.get('[data-map-node="choice-5"]');
+      await marker.trigger('pointerenter');
+      expect(view.get('.route-caption').text()).toContain('Une rencontre hostile');
+      await marker.trigger('focus');
       expect(view.emitted('enter')).toBeUndefined();
       await view.get('.run-way').trigger('keydown', { key:'Escape' });
-      expect(confirm.attributes('disabled')).toBeDefined();
-      await last.trigger('click');
-      await Promise.all([confirm.trigger('click'), confirm.trigger('click')]);
+      expect(view.get('.route-caption').text()).toContain('Survole');
+      await Promise.all([marker.trigger('click'), marker.trigger('click')]);
       expect(view.emitted('enter')).toEqual([['choice-5']]);
       await view.setProps({ room:room([choices[0]!], choices), busy:true });
-      expect(confirm.attributes('disabled')).toBeDefined();
+      expect(view.find('[data-map-node="choice-5"]').exists()).toBe(false);
+      expect(view.get('[data-map-node="choice-0"]').attributes('disabled')).toBeDefined();
+    } finally { view.unmount(); history.replaceState(null, '', url); }
+  });
+
+  it('activates the accessible steps directly by means of their native buttons', async () => {
+    const url = window.location.href;
+    history.replaceState(null, '', '?hall=classique');
+    const view = mount(InfiniteWayRunBoard, { props:{ room: room([memory]), nocturne:true, busy:false } });
+    try {
+      const shortcut = view.get('[data-route-option="m"]');
+      await shortcut.trigger('focus');
+      expect(view.emitted('enter')).toBeUndefined();
+      shortcut.element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+      expect(view.emitted('enter')).toEqual([['m']]);
     } finally { view.unmount(); history.replaceState(null, '', url); }
   });
 

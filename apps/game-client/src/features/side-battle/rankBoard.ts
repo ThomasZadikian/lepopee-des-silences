@@ -2,8 +2,6 @@ import type { Fighter } from './battle';
 import { rankDistance, type CombatRank } from './ranks';
 
 export const rankSlideMs = 420;
-export const rankFadeOutMs = 180;
-export const rankFadeInMs = 260;
 export const referenceAspect = 16 / 9;
 export type ReferencePoint = { x: number; y: number };
 

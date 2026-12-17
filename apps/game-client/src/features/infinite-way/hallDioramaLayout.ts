@@ -1,11 +1,13 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import { HALL_STAIR_FOOT, type HallFloorPoint } from './hallFloorLayout';
+import { type HallFloorPoint } from './hallFloorLayout';
 
 export const HALL_DIORAMA = {
   halfSide: 7,
   stairFoot: -5.24,
   entrance: 5.96,
-  laneScale: .75,
+  laneScale: 1.05,
+  firstRow: 3.84,
+  lastRow: -4.18,
   floorY: .045,
 } as const;
 
@@ -17,13 +19,14 @@ export interface HallDioramaOrbit {
 
 /** Pure display mapping: retain IDs, links and event state from the run. */
 export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
-  const entrance = floor.find(point => point.id === 'start')?.z ?? 4.85;
+  const lastRow = Math.max(0, ...floor.filter(point => !point.exit).map(point => point.row));
   return floor.map(point => {
-    const depth = MathUtils.clamp((point.z - HALL_STAIR_FOOT) / (entrance - HALL_STAIR_FOOT), 0, 1);
+    const z = point.exit ? HALL_DIORAMA.stairFoot : point.id === 'start' ? HALL_DIORAMA.entrance
+      : MathUtils.lerp(HALL_DIORAMA.firstRow, HALL_DIORAMA.lastRow, MathUtils.clamp(point.row / (lastRow || 1), 0, 1));
     return {
       ...point,
-      x: point.x * HALL_DIORAMA.laneScale,
-      z: MathUtils.lerp(HALL_DIORAMA.stairFoot, HALL_DIORAMA.entrance, depth),
+      x: point.exit ? point.x * .75 : point.x * HALL_DIORAMA.laneScale,
+      z,
     };
   });
 }
@@ -60,7 +63,7 @@ export function projectHallDioramaPoint(
   return { x: 50 + 50 * clip.x, y: 50 - 50 * clip.y };
 }
 
-export const HALL_DIORAMA_MERCHANT = { x: -5.16, z: 5.25 } as const;
+export const HALL_DIORAMA_MERCHANT = { x: -5.18, z: 5.83 } as const;
 export const HALL_DIORAMA_EXIT_REST = { x: 3.42, z: -5.14 } as const;
 
 export const hallOrbitPresets = {

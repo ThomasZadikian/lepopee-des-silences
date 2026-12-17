@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { hallFloorLayout } from './hallFloorLayout';
-import { createHallDioramaCamera, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
+import { createHallDioramaCamera, HALL_DIORAMA, HALL_DIORAMA_EXIT_REST, HALL_DIORAMA_MERCHANT, hallOrbitPresets, layoutHallDiorama, nocturneHallWideOrbit, projectHallDioramaPoint } from './hallDioramaLayout';
 
 describe('Hall diorama display coordinates', () => {
   it('keeps all lane positions on the island without changing nodes or connections', () => {
@@ -18,11 +18,35 @@ describe('Hall diorama display coordinates', () => {
     expect(result[0]?.z).toBeCloseTo(5.96);
     expect(result.at(-1)?.z).toBeCloseTo(-5.24);
     for (const point of result) {
-      expect(Math.abs(point.x)).toBeLessThan(5);
+      expect(Math.abs(point.x)).toBeLessThan(HALL_DIORAMA.halfSide - 1.5);
       expect(Math.abs(point.z)).toBeLessThan(7);
     }
     expect(result.find(p => p.id === '4-0')!.z).toBeGreaterThan(result.at(-1)!.z);
     expect(floor.at(-1)?.z).toBeCloseTo(-9.14);
+  });
+  it('separates the six opening nodes and spreads every row without crowding the door or merchant', () => {
+    const counts = [6, 5, 3, 4, 4];
+    const floor = hallFloorLayout([
+      ...counts.flatMap((count, row) => Array.from({ length: count }, (_, lane) => ({
+        id: `${row}-${lane}`, row, lane, type: 'Combat', parentNodeIds: row ? [`${row-1}-0`] : [],
+      }))),
+      { id: 'exit', row: counts.length, lane: 0, type: 'Exit', parentNodeIds: ['4-0'] },
+    ]);
+    const result = layoutHallDiorama(floor);
+    const opening = result.filter(p => p.row === 0);
+    for (const [i, point] of opening.entries()) {
+      if (i) expect(point.x - opening[i - 1]!.x).toBeGreaterThan(2.15);
+      expect(Math.hypot(point.x - HALL_DIORAMA_MERCHANT.x, point.z - HALL_DIORAMA_MERCHANT.z)).toBeGreaterThan(1.95);
+    }
+    for (let row = 1; row < counts.length; row++) {
+      const current = result.find(point => point.row === row)!;
+      const previous = result.find(point => point.row === row - 1)!;
+      expect(previous.z - current.z).toBeGreaterThan(2);
+    }
+    expect(result.find(p => p.row === 4)!.z - result.at(-1)!.z).toBeGreaterThan(1);
+    const camera = createHallDioramaCamera(1.45, nocturneHallWideOrbit);
+    const x = (point: typeof opening[number]) => projectHallDioramaPoint(camera, point)!.x;
+    expect(x(opening.at(-1)!) - x(opening[0]!)).toBeGreaterThan(40);
   });
   it('starts closer in Nocturne and increases the projected map area on desktop', () => {
     const aspect = 1.45;
@@ -43,7 +67,7 @@ describe('Hall diorama display coordinates', () => {
   it('keeps Nocturne routes and optional stops within the opening frame, including portrait', () => {
     for (const aspect of [.62, .83, 1, 1.23, 1.45, 1.8]) {
       const camera = createHallDioramaCamera(aspect, nocturneHallWideOrbit);
-      for (const point of [HALL_DIORAMA_MERCHANT, HALL_DIORAMA_EXIT_REST, { x: 0, z: 5.96 }, { x: 0, z: -5.24 }, { x: -4.7, z: 4.8 }, { x: 4.7, z: 4.8 }]) {
+      for (const point of [HALL_DIORAMA_MERCHANT, HALL_DIORAMA_EXIT_REST, { x: 0, z: 5.96 }, { x: 0, z: -5.24 }, { x: -5.418, z: 3.84 }, { x: 5.418, z: 3.84 }]) {
         const projection = projectHallDioramaPoint(camera, point)!;
         expect(projection.x).toBeGreaterThan(7);
         expect(projection.x).toBeLessThan(93);

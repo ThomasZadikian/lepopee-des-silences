@@ -63,7 +63,7 @@ function handleKey(event: KeyboardEvent) {
 <template>
   <dialog ref="dialog" class="palace-screen"
     :data-talent-atlas="mode === 'menu' ? undefined : mode" :data-run-menu="mode === 'menu' ? screenKey : undefined"
-    :class="{ 'palace-screen--carnet': mode !== 'enemy', 'palace-screen--nocturne': nocturne && mode !== 'enemy', 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
+    :class="{ 'palace-screen--carnet': mode !== 'enemy', 'palace-screen--nocturne nocturne-ui': nocturne && mode !== 'enemy', 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
     :style="dockPixels !== undefined ? { '--dock-measured': dockPixels + 'px' } : undefined"
     :aria-labelledby="id" closedby="closerequest"
     @pointerdown.stop @click.stop @keydown.stop="handleKey" @cancel.prevent.stop="emit('close')">

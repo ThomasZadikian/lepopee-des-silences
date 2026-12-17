@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { followsInterposingGuard } from './guardSignature';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
-import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, isRetiredEnemy, type Fighter } from './battle';
+import { currentActor, hasAllyProtectionAura, hasRearProtectionAura, type Fighter } from './battle';
 import BattleConditionStrip from './BattleConditionStrip.vue';
 import { battleStatusTooltipOwner } from './battleStatusTooltipOwner';
 import ProtectionBadge from './ProtectionBadge.vue';
@@ -16,12 +16,12 @@ import BattleOpeningCard from './BattleOpeningCard.vue';
 import HimlitRewriteEffect from './HimlitRewriteEffect.vue';
 import { rewriteCrossMs } from './himlitDuel';
 import ImportantBattleDialogue from './ImportantBattleDialogue.vue';
-import DialogueHistoryButton from '../dialogue/DialogueHistoryButton.vue';
 import { usePalaceDialogueHistory } from '../dialogue/dialogueHistory';
 import BattleAtmosphere from './BattleAtmosphere.vue';
 import BattleResourceBars from './BattleResourceBars.vue';
-import BattleRankGuides from './BattleRankGuides.vue';
-import { formationKey, formationMotion, rankMovePreview, sampleFormationMotion } from './tacticalFormation';
+import { battleEnemyRarity, enemyNameRarityAttrs } from './battleRarity';
+import './battlePalette.css';
+import { formationKey, formationMotion, sampleFormationMotion } from './tacticalFormation';
 import { rankSlideMs } from './rankBoard';
 import { heroPortrait } from './heroPortraits';
 import BattleInitiative from './BattleInitiative.vue';
@@ -48,7 +48,7 @@ import CharacterSpriteFrame from './CharacterSpriteFrame.vue';
 import { characterSpriteFor, characterSpritesEnabled, combatSpriteView, spriteBody, spriteCell, spriteFoot } from './characterSprites';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
-import { projectActionFrame, projectFormation, projectRankLanes, projectRankZones, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
+import { projectActionFrame, projectFormation, projectRankLanes, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
 import { motionCueDuration, motionCueProgress, motionContactMs, createInterposeTracker, entranceDelay, entranceTravelDuration, foregroundFighterIds, motionForCue, reliefRig } from './poses';
 import BattleImpactReadout from './BattleImpactReadout.vue';
 import { rankLabels, type CombatRank } from './ranks';
@@ -76,21 +76,9 @@ const controlMenu = ref<HTMLElement>();
 const controlToggle = ref<HTMLButtonElement>();
 const controlsOpen = ref(false);
 const controlsId = useId();
-const rarityHover = ref<string>();
-const rarityFocus = ref<string>();
-const rarityDismissed = ref<string>();
-const showRarityHelp = (id: string) => rarityDismissed.value !== id && (rarityHover.value === id || rarityFocus.value === id);
-const rarityDetails = {
-  uncommon: { label: 'Non commun', description: 'Les ennemis non communs sont moins fréquents que les ennemis communs.' },
-  rare: { label: 'Rare', description: 'Les ennemis rares sont peu fréquents et souvent plus puissants que les autres.' },
-  epic: { label: 'Épique', description: 'Les ennemis épiques sont rares et souvent plus puissants que les autres.' },
-  legendary: { label: 'Légendaire', description: 'Les ennemis légendaires sont très rares et nettement plus puissants.' },
-  chromatic: { label: 'Chromatique', description: 'Un ennemi chromatique vaincu en traversée donne un Éclat chromatique.' },
-} as const;
 function danger(fighter: Fighter) {
-  const code = fighter.rarity?.trim().toLowerCase();
-  return fighter.side === 'enemy' && code && Object.hasOwn(rarityDetails, code)
-    ? { code, ...rarityDetails[code as keyof typeof rarityDetails] } : undefined;
+  const rarity = fighter.side === 'enemy' ? battleEnemyRarity(fighter.rarity) : undefined;
+  return rarity?.code !== 'common' ? rarity : undefined;
 }
 function closeControls(restoreFocus = false) {
   controlsOpen.value = false;
@@ -148,7 +136,6 @@ watch(turnCard, (next, previous) => {
   else if (previous && !live.busy.value && actor.value?.side === 'ally') focusAction();
   else if (previous) dialog.value?.focus();
 });
-const hoveredRank = ref<CombatRank | null>(null);
 const allyInspection = ref<string | null>(null);
 const moveSubmitting = ref(false);
 const resolvingAction = computed(() => live.resolvingAction?.value === true);
@@ -274,9 +261,10 @@ function tooltipSide(id: string) {
   return x < 22 ? 'left' : x > 78 ? 'right' : 'center';
 }
 
-const sceneFighters = computed(() => battle.value.fighters.filter(unit => !isRetiredEnemy(battle.value.fighters, unit)));
+// Keep the full replay roster for impact coordinates and rules; only living units have a world figure.
+const sceneFighters = computed(() => battle.value.fighters.filter(unit => unit.hp > 0));
+const visibleFrames = computed(() => battle.value.fighters.filter(unit => unit.side === 'ally' || unit.hp > 0));
 const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
-const rankZones = computed(() => projectRankZones(aspect.value, battle.value.fighters));
 const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
 const sentinelFracture = computed(() => live.sentinelFracture?.value ?? null);
 const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
@@ -592,36 +580,12 @@ const inspectedAlly = computed(() => allyOrder.value.find(f => f.id === allyInsp
 const moveOpen = computed(() => selectedLive.value?.key === 'move' && !selectedLive.value.disabled);
 const legalMoves = computed(() => moveOpen.value && !moveSubmitting.value && !live.busy.value && actor.value?.side === 'ally'
   ? selectedLive.value?.moveRanks ?? [] : []);
-const ranksVisible = computed(() => !entering.value && !turnCard.value && !verdict.value && !duelEnded.value
+const canChooseRank = computed(() => !entering.value && !turnCard.value && !verdict.value && !duelEnded.value
   && !visibleBattleDialogue.value && !resolvingAction.value);
-const rankPreviewAnchors = computed(() => Object.fromEntries(legalMoves.value.flatMap(rank => {
-  const id = actor.value?.id;
-  if (!id) return [];
-  const preview = rankMovePreview(battle.value.fighters, id, rank, legalMoves.value);
-  return preview ? [[rank, projectFormation(preview, aspect.value)]] : [];
-})) as Partial<Record<CombatRank, BattleAnchors>>);
-const rankDestinations = computed(() => {
-  const id = actor.value?.id;
-  return id ? Object.fromEntries(Object.entries(rankPreviewAnchors.value).flatMap(([rank, roster]) =>
-    roster[id] ? [[rank, roster[id]]] : [])) : {};
-});
-const rankShiftPreview = computed(() => {
-  const preview = hoveredRank.value && rankPreviewAnchors.value[hoveredRank.value];
-  return !preview ? [] : Object.entries(preview).flatMap(([id, to]) => {
-    const from = points.value[id];
-    return from && Math.abs(from.groundX - to.groundX) + Math.abs(from.feet - to.feet) > .25 ? [{id, from, to}] : [];
-  });
-});
-const rankGuidesState = computed(() => ({
-  visible: ranksVisible.value, motion: motionEnabled.value, active: actor.value,
-  legal: legalMoves.value, hover: hoveredRank.value, sealed: markedRanks.value, safe: safeRanks.value,
-}));
-watch([moveOpen, actor], () => { hoveredRank.value = null; });
 async function moveTo(rank: CombatRank) {
   const command = selectedLive.value;
-  if (!command || !legalMoves.value.includes(rank) || !ranksVisible.value) return;
+  if (!command || !legalMoves.value.includes(rank) || !canChooseRank.value) return;
   moveSubmitting.value = true;
-  hoveredRank.value = null;
   try { await liveAct(command, rank); } finally { moveSubmitting.value = false; }
 }
 const actionBanner = computed(() => {
@@ -697,7 +661,7 @@ const framePositions = computed(() => {
     if (!point) return [];
     const size = frameSizes.value[unit.id] ?? { width: 120, height: 76 };
     return [{ id: unit.id, x: point.x * width / 100, y: point.y * height / 100 - 3,
-      width: size.width + 10, height: size.height + (unit.level != null || danger(unit) ? 8 : 0) }];
+      width: size.width + 10, height: size.height + (unit.level != null ? 8 : 0) }];
   }), { left: 12, right: width - 12,
     top: Math.max(12, (header?.bottom ?? rootBox.top) - rootBox.top + 8, (rail?.bottom ?? rootBox.top) - rootBox.top + 8), bottom: height * .83 },
     obstacles);
@@ -723,7 +687,7 @@ const targeting = computed(() => Boolean(selectedLive.value?.needsTarget)
   && (!selectedLive.value?.registerChoices?.length || selectedLive.value.registerChoices.includes(registerChoice.value))
   && selectedLive.value?.action !== 'move'  && !live.busy.value && !verdict.value && !entering.value);
 const availableTargets = computed(() => targeting.value
-  ? battle.value.fighters.filter(f => selectedLive.value?.targetIds.includes(f.id))
+  ? battle.value.fighters.filter(f => (f.hp || f.side === 'ally') && selectedLive.value?.targetIds.includes(f.id))
   : []);
 const inspectable = computed(() => new Set(live.enemyRoster?.value
   .filter(unit => unit.canInspect === true).map(unit => unit.combatant.id)));
@@ -787,6 +751,18 @@ watch(targeting, enabled => {
 });
 watch([() => props.runId, verdict], () => closeInspection(false));
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
+function canTargetPortrait(fighter: Fighter) {
+  return !fighter.hp && targetIds.value.has(fighter.id);
+}
+function choosePortrait(fighter: Fighter) {
+  if (canTargetPortrait(fighter)) { targetOnStage(fighter.id); return; }
+  if (!canInspect.value) return;
+  allyInspection.value = allyInspection.value === fighter.id ? null : fighter.id;
+  closeInspection(false);
+}
+function targetNavigationPoint(fighter: Fighter) {
+  return fighter.hp ? points.value[fighter.id] : { x: 100 * (allyOrder.value.indexOf(fighter) + .5) / allyOrder.value.length, y: 100 };
+}
 const targetPreviews = computed<Map<string, TacticalTargetPreviewDto & { label: string }>>(() => {
   if (live.busy.value || actor.value?.side !== 'ally') return new Map();
   return new Map((selectedLive.value?.targetPreviews ?? [])
@@ -904,8 +880,8 @@ function keyboard(event: KeyboardEvent) {
   if (turnCard.value || entering.value) return;
   const id = event.target instanceof HTMLButtonElement ? event.target.dataset.stageTarget : undefined;
   if (id && targeting.value && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
-    const targets = [...availableTargets.value].sort((a, b) => (points.value[a.id]?.x ?? 0) - (points.value[b.id]?.x ?? 0)
-      || (points.value[a.id]?.y ?? 0) - (points.value[b.id]?.y ?? 0));
+    const targets = [...availableTargets.value].sort((a, b) => (targetNavigationPoint(a)?.x ?? 0) - (targetNavigationPoint(b)?.x ?? 0)
+      || (targetNavigationPoint(a)?.y ?? 0) - (targetNavigationPoint(b)?.y ?? 0));
     const i = targets.findIndex(fighter => fighter.id === id);
     if (i !== -1) {
       event.preventDefault();
@@ -932,7 +908,6 @@ function releaseScene() {
 watch([battle, motionEnabled, live.entranceStartedAt, livePose, entering], ([state, motion, startedAt, cue, opening]) => {
   try { scene?.update(state, motion, startedAt, cue, opening); } catch { releaseScene(); }
 });
-watch(rankGuidesState, state => { scene?.setRankGuides?.(state); });
 watch([markedRanks, entering], ([ranks, opening]) => {
   try { scene?.setPendingSeals(opening ? new Set() : ranks); } catch { releaseScene(); }
 });
@@ -974,7 +949,6 @@ onMounted(async () => {
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
         diorama: sharedDiorama.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
-    scene.setRankGuides?.(rankGuidesState.value);
     scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
@@ -1039,10 +1013,6 @@ onBeforeUnmount(() => {
       </svg>
       <BattleAtmosphere v-if="!entering && !verdict" :motion="motionEnabled" />
       <RoomClimateEffects :climate="room?.activeClimate ?? room?.climate" :motion="motionEnabled" surface="combat" />
-      <BattleRankGuides :zones="rankZones" :visible="ranksVisible" :motion="motionEnabled"
-        :draw-floor="!hasScene" :active="actor" :legal="legalMoves" :hovered="hoveredRank"
-        :previews="rankDestinations" :shift="rankShiftPreview" :sealed="markedRanks" :safe="safeRanks"
-        @preview="hoveredRank = $event" @choose="moveTo" />
       <svg class="rank-lanes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <SentinelGroundEffect v-for="lane in hasScene ? [] : markedSealLanes" :key="`pending:${lane.rank}`"
           :lane="lane" :pending-path="lane.pendingPath" :data-seal-rank="lane.rank" phase="pending" :motion="motionEnabled" />
@@ -1053,7 +1023,7 @@ onBeforeUnmount(() => {
       <template v-if="!hasScene">
         <svg v-for="fighter in sceneFighters"
           :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
-            'target-hover': activeStageTarget === fighter.id, fallen: !fighter.hp,
+            'target-hover': activeStageTarget === fighter.id,
             'pose-foreground': svgForeground.includes(fighter.id),
             'pose-active': livePose?.actor === fighter.id && !livePose?.standProud && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
@@ -1127,12 +1097,12 @@ onBeforeUnmount(() => {
         <line v-for="lead in frameLeaders" :key="lead.id" :x1="lead.x" :y1="lead.y" :x2="lead.to.x" :y2="lead.to.y" />
       </svg>
       <div v-if="!entering && !verdict" class="party-band" aria-hidden="true" />
-      <template v-for="fighter in sceneFighters" :key="fighter.id">
+      <template v-for="fighter in visibleFrames" :key="fighter.id">
         <span v-if="fighter.hp > 0 && points[fighter.id] && tamedFrenzy(fighter)" class="tamed-frenzy-aura"
           :style="targetStyle(fighter.id)" aria-hidden="true" />
         <span v-if="fighter.hp > 0 && points[fighter.id] && danger(fighter)?.code === 'chromatic'"
           class="chromatic-aura" :data-chromatic-aura="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true" />
-        <button v-if="points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
+        <button v-if="fighter.hp && points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
           :data-stage-target="fighter.id" :data-side="fighter.side" :data-bond-rank="bondRankTargets.has(fighter.id) || undefined"
@@ -1148,12 +1118,12 @@ onBeforeUnmount(() => {
           @click="inspectEnemy(fighter.id)">
           <span aria-hidden="true">Fiche</span>
         </button>
-        <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
+        <span v-if="fighter.hp && !entering && actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
           :class="{ 'enemy-light': fighter.side === 'enemy' }" :style="targetStyle(fighter.id)" aria-hidden="true" />
-        <span v-if="!entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
+        <span v-if="fighter.hp && !entering && actor?.id === fighter.id && points[fighter.id]" class="turn-light"
           :class="{ 'enemy-light': fighter.side === 'enemy' }"
           :style="{ ...targetStyle(fighter.id), width: `${Math.min(points[fighter.id]?.width ?? 8, 11)}%`, height: '22px', top: `${points[fighter.id]?.feet}%` }" aria-hidden="true" />
-        <span v-if="!entering && points[fighter.id] && enemyThreats?.targetIds.includes(fighter.id)"
+        <span v-if="fighter.hp && !entering && points[fighter.id] && enemyThreats?.targetIds.includes(fighter.id)"
           class="enemy-threat-marker" :data-enemy-threat="fighter.id" :style="targetStyle(fighter.id)" aria-hidden="true">
           <span>⌖</span>
         </span>
@@ -1167,37 +1137,27 @@ onBeforeUnmount(() => {
             {{ targetPreviews.get(fighter.id)?.label }}
           </span>
           <button v-if="fighter.side === 'ally'" type="button" class="party-portrait"
-            :disabled="!canInspect" :aria-label="'Fiche de ' + fighter.name" :aria-expanded="allyInspection === fighter.id"
-            @click="allyInspection = allyInspection === fighter.id ? null : fighter.id; closeInspection(false)">
+            :disabled="!canInspect && !canTargetPortrait(fighter)"
+            :ref="element => { if (!fighter.hp) registerSceneButton(stageTargetButtons, fighter.id, element) }"
+            :data-stage-target="canTargetPortrait(fighter) ? fighter.id : undefined"
+            :data-side="canTargetPortrait(fighter) ? fighter.side : undefined"
+            :aria-label="canTargetPortrait(fighter) ? 'Viser ' + fighter.name + ' (K.O.)' : 'Fiche de ' + fighter.name"
+            :aria-expanded="canInspect ? allyInspection === fighter.id : undefined"
+            @pointerenter="canTargetPortrait(fighter) && pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
+            @focus="canTargetPortrait(fighter) && focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)"
+            @click="choosePortrait(fighter)">
             <img v-if="heroPortrait(fighter.figure)?.face" :src="heroPortrait(fighter.figure)?.face" alt="" />
             <span v-else>{{ fighter.name.slice(0, 1) }}</span>
           </button>
-          <strong>{{ journalFighterName(battle.fighters, fighter.id) }}</strong>
-          <span v-if="!fighter.hp && fighter.side === 'enemy'" class="fallen-chip">K.O.</span>
-          <template v-else>
-          <template v-for="rarity in [danger(fighter)]" :key="rarity?.code">
-            <template v-if="rarity">
-            <button type="button" class="fighter-corner fighter-rarity" :data-rarity="rarity.code"
-              :aria-describedby="`${controlsId}-rarity-${fighter.id}`"
-              @pointerenter="rarityDismissed = undefined; rarityHover = fighter.id"
-              @pointerleave="rarityHover = undefined"
-              @focus="rarityDismissed = undefined; rarityFocus = fighter.id" @blur="rarityFocus = undefined"
-              @keydown.esc.prevent.stop="rarityDismissed = fighter.id">
-              {{ rarity.label }}
-            </button>
-            <span :id="`${controlsId}-rarity-${fighter.id}`" class="rarity-description"
-              :class="{ 'rarity-tooltip': showRarityHelp(fighter.id) }"
-              :role="showRarityHelp(fighter.id) ? 'tooltip' : undefined">
-              <b>Dangerosité : {{ rarity.label }}.</b> {{ rarity.description }}
-              <span v-if="fighter.rarityStatBonusPercent"> +{{ fighter.rarityStatBonusPercent }} % aux caractéristiques de base.</span>
-            </span>
-            </template>
-          </template>
+          <strong class="fighter-name" data-battle-rarity-name
+            v-bind="fighter.side === 'enemy' ? enemyNameRarityAttrs(fighter.rarity) : undefined">
+            {{ journalFighterName(battle.fighters, fighter.id) }}
+          </strong>
+          <span v-if="danger(fighter)" class="visually-hidden">{{ danger(fighter)?.label }}</span>
           <span v-if="fighter.level != null" class="fighter-corner fighter-level" :aria-label="`Niveau ${fighter.level}`">
             Niv. {{ fighter.level }}
           </span>
           <span class="fighter-meta">
-            <span class="rank-tag" :data-rank="fighter.rank">{{ rankLabels[fighter.rank] }}</span>
             <span v-if="frameRegister(fighter)" class="fighter-register"
               :title="`Registre d’attaque : ${frameRegister(fighter)?.displayName}`">
               <span aria-hidden="true">{{ frameRegister(fighter)?.glyph }}</span>
@@ -1220,7 +1180,6 @@ onBeforeUnmount(() => {
             :detail="secondOpeningDescription" />
           <BattleConditionStrip v-if="fighter.hp && frameConditions[fighter.id]?.length"
             :effects="frameConditions[fighter.id]!" :side="tooltipSide(fighter.id)" />
-          </template>
         </div>
       </template>
       <div v-if="rewrite?.phase === 'cast'" class="himlit-rewrite-title" role="status">Réécriture infinie</div>
@@ -1238,7 +1197,7 @@ onBeforeUnmount(() => {
 
     <aside v-if="inspectedAlly && canInspect" class="ally-inspection" aria-label="Fiche du héros">
       <button type="button" aria-label="Fermer la fiche" @click="allyInspection = null">×</button>
-      <small>{{ rankLabels[inspectedAlly.rank] }} · Niveau {{ inspectedAlly.level ?? '?' }}</small>
+      <small>Niveau {{ inspectedAlly.level ?? '?' }}</small>
       <h3>{{ inspectedAlly.name }}</h3>
       <p>{{ inspectedAlly.hp }} / {{ inspectedAlly.maxHp }} PV · {{ inspectedAlly.mana ?? 0 }} / {{ inspectedAlly.maxMana ?? 0 }} mana</p>
       <p>Garde : {{ inspectedAlly.guard ?? 0 }} · Charge : {{ inspectedAlly.charge ?? 0 }}</p>
@@ -1248,7 +1207,7 @@ onBeforeUnmount(() => {
       :data-side="inspectionPosition?.side" :style="inspectionPosition && {
         '--inspect-x': inspectionPosition['--inspect-x'], '--inspect-size': inspectionPosition['--inspect-size'],
       }">
-      <EnemyBattleDossier :enemy="inspectedEnemy" :motion="motionEnabled" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
+      <EnemyBattleDossier :enemy="inspectedEnemy" :rarity="sceneFighters.find(unit => unit.id === inspectionId)?.rarity" :motion="motionEnabled" :skill-descriptions="live.spellDescriptions?.value" @close="closeInspection()" />
     </aside>
 
     <div v-if="live.summonCue?.value" class="summon-dialog" role="status">
@@ -1296,7 +1255,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <DialogueHistoryButton v-if="!verdict" class="battle-history" />
       <div v-if="!verdict && $slots['room-modifiers']" class="modifier-controls">
         <slot name="room-modifiers" />
       </div>
@@ -1373,7 +1331,7 @@ onBeforeUnmount(() => {
       <div v-else-if="actor.side === 'ally' && selectedLive" ref="targetBar" class="turn-menu menu-branch" data-menu-level="choice">
         <h3 class="branch-heading" :data-spell-register="chosenRegister?.code" :style="{ '--spell-tint': chosenRegister?.color }">
           <span v-if="chosenRegister" aria-hidden="true">{{ chosenRegister.glyph }}</span>
-          {{ liveKey === 'move' ? 'Rang' : selectedLive.label }}
+          {{ selectedLive.label }}
         </h3>
         <div v-if="selectedLive.formationChoices?.length" class="targets rank-menu" aria-label="Rang de Contre-garde">
           <small>Garde mobile · une seule action</small>
@@ -1387,7 +1345,7 @@ onBeforeUnmount(() => {
           <small>Déplacement · utilise l’action du tour</small>
           <button v-for="(rank, index) in selectedLive.moveRanks" :key="rank" type="button" :disabled="!legalMoves.includes(rank)"
             :data-primary="index === 0 ? '' : undefined"
-            @focus="hoveredRank = rank" @blur="hoveredRank = null" @pointerenter="hoveredRank = rank" @pointerleave="hoveredRank = null"
+            :data-rank-command="rank"
             @click="moveTo(rank)">{{ rankLabels[rank] }}</button>
           <button type="button" class="cancel-target" @click="cancel">Annuler <kbd aria-hidden="true">Échap</kbd></button>
         </div>
@@ -1538,7 +1496,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   background:linear-gradient(180deg,color-mix(in srgb,var(--fighter-register,#acf3d0) 17%,#0b2637),#09263be8 78%);
   border-radius:7px; padding:6px 10px; font-size:12px; line-height:1.2 }
 .fighter:has(.fighter-corner) { padding-top:10px }
-.fighter:has(.fighter-rarity) { min-width:118px }
 .fighter:is(:hover,:focus-within) { z-index:4 }
 /* Status popovers are readable above the action branches; only their contents receive pointer events. */
 .fighter:has(.condition-tooltip, .protection-tooltip) { z-index:7 }
@@ -1552,34 +1509,11 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   right:-5px; color:#ffe2a6; background:#493b25; border-color:#cfa15c;
   font-variant-numeric:tabular-nums;
 }
-.fighter-rarity {
-  left:-5px; color:#f5dcff; background:#4a265e; border-color:#c498e7; pointer-events:auto; cursor:help;
-}
-.fighter-rarity[data-rarity='uncommon'] { background:#1b3d2c; color:#d5ffe2; border-color:#72d595 }
-.fighter-rarity[data-rarity='rare'] { background:#173951; color:#d5ecff; border-color:#81bae9 }
-.fighter-rarity[data-rarity='legendary'] { background:#5a371e; color:#fff0c8; border-color:#ffb36b }
-.fighter-rarity[data-rarity='chromatic'] { color:#fff9ee; border-color:transparent;
-  background:linear-gradient(#251935,#251935) padding-box, var(--chromatic-spectrum) border-box }
-.fighter-rarity:is(:hover,:focus-visible) { filter:brightness(1.24) }
-.rarity-description {
-  position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
-}
-.rarity-tooltip {
-  z-index:1; right:100%; top:-9px; margin-right:12px; width:190px; height:auto;
-  padding:7px 9px; border:1px solid #ba8cdb; border-radius:6px; background:#281d3a; color:#faf0ff;
-  box-shadow:0 6px 20px #070d1d99; text-align:left; font-size:11px; line-height:1.42;
-  overflow:visible; clip-path:none; white-space:normal;
-}
-.rarity-tooltip b { display:block; margin-bottom:3px; color:#ebc8ff }
 .fighter-register { color:#f6ead7; font-size:9px; font-weight:700; overflow-wrap:anywhere }
 .fighter-register > span { color:color-mix(in srgb,var(--fighter-register,#acf3d0),#fff1cf 25%) }
-.rank-tag { display:block; font-size:9px; font-weight:800; letter-spacing:.08em;
-  text-transform:uppercase; color:#b8dfdc; line-height:1.2 }
 .fighter-resources { font-size:10px; line-height:1.2; color:#b8dfdc }
-.rank-tag[data-rank="front"] { color:#ffe19b }
-.rank-tag[data-rank="back"] { color:#e1c0ff }
 .fighter.unreachable { border-color:#adb2b4; background:#262e36ed; color:#e3e7e8 }
-.fighter.unreachable :is(.rank-tag,.fighter-resources) { color:#c7ccd0 }
+.fighter.unreachable .fighter-resources { color:#c7ccd0 }
 .silhouette.unreachable { filter:grayscale(1) }
 .rank-menu button:disabled { opacity:.62; cursor:default }
 .fighter.current:not(.unreachable) { box-shadow:0 0 0 1px #fff3bd,0 0 15px #f4e3a966 }
@@ -1601,8 +1535,6 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .fighter:is(.unreachable,.gone) .fighter-register > span { color:inherit }
 .frame-leaders { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none }
 .frame-leaders line { stroke:#cfe6dd; stroke-width:1; stroke-dasharray:3 3; opacity:.72 }
-.fallen-chip { font-size:10px; font-weight:800; letter-spacing:.08em }
-.fighter.gone:has(.fallen-chip) { font-size:10px; padding:4px 7px; opacity:.8 }
 .fighter.gone { color:#ded9df; border-color:#85838a; opacity:.83 }
 .silhouette { position:absolute; transform:translate(-50%,-100%); color:#eda137; z-index:1; pointer-events:none; overflow:visible; --direction:1 }
 .silhouette.pose-foreground { z-index:2 }
@@ -1645,17 +1577,16 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
   }
 }
 .side-battle[data-entering] :is(.top,.hud,.rank-lanes,.lane-label,.silhouette,.chromatic-aura) { visibility:hidden; }
-.silhouette.fallen { rotate:-35deg; opacity:.38 }
 .silhouette :is(.joint-cloth,.joint-gesture,.joint-front,.joint-rear) { transform-box:fill-box; transform-origin:30% 14% }
-.side-battle:not(.still) .silhouette:not(.fallen) .joint-cloth { animation: cloth-sway 3.2s ease-in-out infinite }
-.side-battle:not(.still) .silhouette:not(.fallen) .joint-gesture { animation: joint-sway 2.75s ease-in-out infinite }
+.side-battle:not(.still) .silhouette .joint-cloth { animation: cloth-sway 3.2s ease-in-out infinite }
+.side-battle:not(.still) .silhouette .joint-gesture { animation: joint-sway 2.75s ease-in-out infinite }
 .side-battle:not(.still) .silhouette.pose-active { rotate: var(--pose-tilt); }
 .side-battle:not(.still) .silhouette:is(.pose-active,.pose-interposing) :is(.joint-gesture,.joint-cloth) { animation: none; }
 .side-battle:not(.still) .silhouette.pose-active .joint-gesture { rotate: var(--pose-gesture); translate: var(--pose-hand) 0; }
 .side-battle:not(.still) .silhouette.pose-active .joint-front { rotate: var(--pose-front); }
 .side-battle:not(.still) .silhouette.pose-active .joint-rear { rotate: var(--pose-rear); }
 .side-battle:not(.still) .silhouette.pose-active .joint-cloth { rotate: var(--pose-cloth); }
-.side-battle:not(.still) .silhouette.pose-interposing:not(.fallen) .joint-gesture { rotate: calc(var(--direction) * -19deg); }
+.side-battle:not(.still) .silhouette.pose-interposing .joint-gesture { rotate: calc(var(--direction) * -19deg); }
 @keyframes cloth-sway { 0%,100% { rotate:-2.7deg } 50% { rotate:2.7deg } }
 @keyframes joint-sway { 0%,100% { rotate:-3.5deg } 50% { rotate:3.5deg } }
 .stage-target,.stage-inspect { position:absolute; z-index:2; transform:translateX(-50%); min-width:38px; min-height:38px; padding:0 }
@@ -1862,7 +1793,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .fighter[data-side='ally'] > :not(.party-portrait) { grid-column:2; min-width:0; }
 .fighter[data-side='ally'] > strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 clamp(12px,1.48vw,25px)/1.1 Georgia,serif; }
 .fighter[data-side='ally'] .fighter-meta { order:3; display:flex; justify-content:flex-start; flex-wrap:wrap; gap:4px; }
-.fighter[data-side='ally'] .rank-tag { color:#e4c589; }
 .fighter[data-side='ally'] .fighter-corner { position:absolute; top:5px; right:8px; left:auto; font-size:9px; }
 .fighter[data-side='ally'] .target-glance { inset:auto auto calc(100% + 3px) 7px; transform:none; }
 .party-portrait { grid-column:1; grid-row:1 / span 6; place-self:center; padding:0;
@@ -1871,10 +1801,13 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .party-portrait img { display:block; width:100%; height:100%; object-fit:cover; }
 .current .party-portrait { border-color:#ffcf76; box-shadow:0 0 9px #f4a44482; }
 .party-portrait:disabled { pointer-events:none; }
+.gone .party-portrait:not([data-stage-target]) { filter:grayscale(.85); opacity:.72; }
+.party-portrait[data-stage-target] { border-color:#8deac0; box-shadow:0 0 0 2px #8deac04d; }
+.party-portrait[data-stage-target]:is(:hover,:focus-visible) { outline:2px solid #afffda; outline-offset:3px; }
 .fighter[data-side='enemy'] { min-width:85px; border:0; padding:3px 9px; border-radius:0; box-shadow:none;
   background:linear-gradient(90deg,transparent,#151022e8 16% 84%,transparent); }
 .fighter[data-side='enemy'].current { box-shadow:none; border-color:transparent; }
-.fighter[data-side='enemy'] > strong { color:#ffead6; font:400 clamp(11px,1.13vw,18px)/1.1 Georgia,serif; }
+.fighter[data-side='enemy'] > strong { font:400 clamp(11px,1.13vw,18px)/1.1 Georgia,serif; }
 .fighter[data-side='enemy'] .fighter-meta { font-size:9px; }
 .ally-inspection { position:absolute; z-index:8; left:clamp(12px,3vw,54px); bottom:calc(var(--party-height) + 10px);
   width:min(330px,90vw); padding:18px; color:var(--combat-ink); background:var(--combat-panel); border:1px solid #cba161; border-radius:4px; }
@@ -1956,7 +1889,6 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
 .side-battle .turn-menu :deep(button[data-action-key='action.basic.attack']:is(:focus-visible,:hover):not(:disabled)) {
   background:#4b3324; color:#ffdd9e; border-color:#f1c778;
 }
-.side-battle .turn-menu :deep(button[data-spell-register]) { border-inline-start:2px solid var(--spell-tint,var(--chrome-edge)); }
 .side-battle .top :deep(.session-menu__panel) {
   color-scheme:dark; --panel:#21192c; --ink-3:#e6d5bd; --line-soft:#aa835c99;
   background:var(--panel); color:var(--ink-3);
@@ -1968,6 +1900,25 @@ kbd { font:700 10px/1 system-ui; display:inline-block; padding:2px 4px; border:1
   background:#20182c; color:#eee0cf; border-color:#aa835c99;
 }
 .side-battle .turn-menu :deep(button:disabled) { background:#211b2a; border-color:#a9895b55; color:#c6bbac; opacity:.73; }
+.side-battle .turn-menu :is(.enemy-options li,.branch-heading)[data-spell-register],
+.side-battle .turn-menu :deep(button[data-spell-register]) {
+  color:color-mix(in srgb,var(--spell-tint) 78%,#f8efff);
+}
+.side-battle .turn-menu :is(.enemy-options li)[data-spell-register],
+.side-battle .turn-menu :deep(button[data-spell-register]) {
+  --register-wash:13%;
+  background:color-mix(in srgb,var(--spell-tint) var(--register-wash),#21192c);
+  border-color:color-mix(in srgb,var(--spell-tint) 55%,#33263a);
+  border-inline-start:2px solid var(--spell-tint);
+}
+.side-battle .turn-menu .enemy-options li[data-spell-register].scanning,
+.side-battle .turn-menu .enemy-options li[data-spell-register].locked,
+.side-battle .turn-menu :deep(button[data-spell-register]:is(:hover,:focus-visible,[aria-expanded=true]):not(:disabled)) {
+  --register-wash:26%;
+  border-color:var(--spell-tint);
+}
+.side-battle .turn-menu :deep(button[data-spell-register]:disabled) { --register-wash:8%; }
+
 @media (max-width:950px) { .action-banner { top:clamp(110px,21dvh,153px); } }
 @media (max-width:760px) {
   .turn-menu { max-width:calc(100% - 24px); }

@@ -28,7 +28,7 @@ function matchReducedMotion() {
 </script>
 
 <template>
-  <div class="node-overlay" :class="{ 'node-overlay--merchant': size === 'merchant', 'node-overlay--still': !motion, 'node-overlay--nocturne': nocturne }" role="presentation">
+  <div class="node-overlay" :class="{ 'node-overlay--merchant': size === 'merchant', 'node-overlay--still': !motion, 'node-overlay--nocturne nocturne-ui': nocturne }" role="presentation">
     <div class="node-overlay__backdrop" aria-hidden="true" />
     <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' && size !== 'merchant' && !nocturne, 'node-overlay__paper--nocturne': size !== 'dialogue' && size !== 'merchant' && nocturne }]">
       <slot />
@@ -99,10 +99,8 @@ function matchReducedMotion() {
   background:rgb(6 6 13 / 79%); backdrop-filter:blur(3px);
 }
 .node-overlay__paper--nocturne {
-  --void:#0b0b13; --panel:#17151e; --panel-2:#1d1925; --card-soft:#232030; --line:#b49a6a55;
-  --ink:#f0e5d4; --ink-2:#e1d4c3; --ink-3:#c5b7ac; --ink-4:#c0afa0; --gold:#e5bc7e;
-  color:var(--ink); color-scheme:dark; background:radial-gradient(ellipse at 18% 0%,#211c2b,#101018);
-  border:1px solid #b49a6a7d; border-radius:4px; padding:clamp(.65rem,1.8vw,1.2rem);
-  box-shadow:0 12px 48px #020205bb;
+  color:var(--ink); background:var(--carnet-parchment);
+  border:1px solid var(--line); border-radius:var(--nocturne-radius); padding:clamp(.65rem,1.8vw,1.2rem);
+  box-shadow:var(--carnet-shadow);
 }
 </style>

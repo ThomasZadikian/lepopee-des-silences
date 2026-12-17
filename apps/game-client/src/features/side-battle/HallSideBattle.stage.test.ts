@@ -114,7 +114,7 @@ describe('ciblage et inspection directement dans la scène', () => {
 
     const aura = view.get('[data-chromatic-aura="watcher"]');
     expect(aura.attributes('aria-hidden')).toBe('true');
-    expect(view.get('[data-fighter-id="watcher"] [data-rarity="chromatic"]').text()).toBe('Chromatique');
+    expect(view.get('[data-fighter-id="watcher"] [data-enemy-rarity="chromatic"]').text()).toContain('Veilleur');
     expect(view.findAll('[data-chromatic-aura]')).toHaveLength(1);
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter =>
       fighter.id === 'watcher' ? { ...fighter, hp: 0 } : fighter) };
@@ -407,42 +407,21 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('shows the boss rarity in a focusable corner badge and keeps level separate', async () => {
+  it('uses the rarity to color enemy names without adding a badge or a tooltip', async () => {
     const { view, battle } = sceneFixture();
     battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
       ? { ...fighter, isBoss: true, rarity: 'Epic', level: 7, rarityStatBonusPercent: 125 }
       : fighter.id === 'clay' ? { ...fighter, rarity: 'Rare' } : fighter) };
     await flushPromises();
     const card = view.get('[data-fighter-id="watcher"]');
-    const badge = card.get('button.fighter-rarity');
-    expect(badge.text()).toBe('Épique');
-    await badge.trigger('focus');
-    expect(card.get('[role="tooltip"]').text()).toContain('Dangerosité : Épique.');
-    expect(card.get('[role="tooltip"]').text()).toContain('souvent plus puissants');
-    expect(card.get('[role="tooltip"]').text()).toContain('+125 %');
-    await badge.trigger('keydown', { key: 'Escape' });
+    expect(card.get('.fighter-name').attributes('data-enemy-rarity')).toBe('epic');
+    expect(card.get('.fighter-name').text()).toContain('Veilleur');
+    expect(card.find('.fighter-rarity').exists()).toBe(false);
     expect(card.find('[role="tooltip"]').exists()).toBe(false);
     expect(card.get('.fighter-level').text()).toBe('Niv. 7');
-    expect(card.find('.fighter-meta .fighter-level').exists()).toBe(false);
-    expect(view.findAll('.fighter-rarity')).toHaveLength(2);
-    expect(view.get('[data-fighter-id="clay"] .fighter-rarity').text()).toBe('Rare');
-    view.unmount();
-  });
-
-  it.each([
-    ['Legendary', 175, '+55 %'],
-    ['Chromatic', 225, '+90 %'],
-  ] as const)('uses the server bonus for the %s tooltip without another percentage', async (rarity, bonus, old) => {
-    const { view, battle } = sceneFixture();
-    battle.value = { ...battle.value, fighters: battle.value.fighters.map(fighter => fighter.id === 'watcher'
-      ? { ...fighter, rarity, rarityStatBonusPercent: bonus } : fighter) };
-    await flushPromises();
-    const card = view.get('[data-fighter-id="watcher"]');
-    await card.get('button.fighter-rarity').trigger('focus');
-    const tooltip = card.get('[role="tooltip"]').text();
-    expect(tooltip).toContain(`+${bonus} %`);
-    expect(tooltip).not.toContain(old);
-    expect(tooltip.match(/\d+ %/g)).toEqual([`${bonus} %`]);
+    expect(view.get('[data-fighter-id="clay"] .fighter-name').attributes('data-enemy-rarity')).toBe('rare');
+    expect(view.find('.battle-history').exists()).toBe(false);
+    expect(view.find('.rank-guides').exists()).toBe(false);
     view.unmount();
   });
 
@@ -460,13 +439,14 @@ describe('ciblage et inspection directement dans la scène', () => {
     view.unmount();
   });
 
-  it('retires the marker, dossier trigger and model when a new enemy occupies the K.O. slot', async () => {
+  it('clears K.O. enemies from the arena before and after the slot is reused', async () => {
     const { view, battle } = sceneFixture();
     const roster = battle.value.fighters.map(fighter => fighter.id === 'watcher'
       ? { ...fighter, hp: 0, slot: 0 } : fighter.side === 'enemy' ? { ...fighter, slot: fighter.id === 'clay' ? 1 : 2 } : fighter);
     battle.value = { ...battle.value, fighters: roster };
     await flushPromises();
-    expect(view.get('[data-fighter-id="watcher"]').text()).toContain('K.O.');
+    expect(view.find('[data-fighter-id="watcher"]').exists()).toBe(false);
+    expect(view.find('.silhouette.watcher').exists()).toBe(false);
     const reserve = { ...roster.find(unit => unit.id === 'watcher')!, id: 'reserve', name: 'Renfort', hp: 10 };
     battle.value = { ...battle.value, fighters: [...roster, reserve] };
     await flushPromises();
@@ -477,7 +457,7 @@ describe('ciblage et inspection directement dans la scène', () => {
     battle.value = { ...battle.value, fighters: [...roster, { ...reserve, hp: 0 }] };
     await flushPromises();
     expect(view.find('[data-fighter-id="watcher"]').exists()).toBe(false);
-    expect(view.get('[data-fighter-id="reserve"]').text()).toContain('K.O.');
+    expect(view.find('[data-fighter-id="reserve"]').exists()).toBe(false);
     view.unmount();
   });
 

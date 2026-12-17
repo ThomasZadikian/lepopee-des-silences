@@ -148,7 +148,30 @@ describe('combat de profil dans une traversée', () => {
     expect(view.get(`[data-fighter-id="${ally}"] .fighter-level`).text()).toBe('Niv. 3');
     expect(view.get(`[data-fighter-id="${front}"] .fighter-level`).attributes('aria-label')).toBe('Niveau 7');
     expect(view.find(`[data-fighter-id="${back}"] .fighter-level`).exists()).toBe(false);
-    expect(view.get(`[data-fighter-id="${front}"] .rank-tag`).exists()).toBe(true);
+    expect(view.find(`[data-fighter-id="${front}"] .rank-tag`).exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('removes a KO hero from the stage but keeps a server-authorized revival on their portrait', async () => {
+    const {view, battle, commands} = liveSetup({attach:true});
+    const dead = {...battle.value.fighters[0]!, id: companion, name: 'Mané', slot: 1, hp: 0};
+    battle.value = {...battle.value, fighters: [...battle.value.fighters, dead]};
+    commands.value.push(command({ key: 'skill:revive', label: 'Réanimation', targetIds: [companion] }));
+    await flushPromises();
+    const status = view.get(`[data-fighter-id="${companion}"]`);
+    expect(status.text()).toContain('K.O.');
+    expect(view.find(`.silhouette[class~="${companion}"]`).exists()).toBe(false);
+    await buttons(view, 'Techniques').trigger('click');
+    await buttons(view, 'Réanimation').trigger('click');
+    expect(view.find(`.stage-target[data-stage-target="${companion}"]`).exists()).toBe(false);
+    const portrait = status.get('.party-portrait');
+    expect(portrait.attributes('data-stage-target')).toBe(companion);
+    expect(document.activeElement).toBe(portrait.element);
+    await portrait.trigger('click');
+    expect(bindings.apply).toHaveBeenLastCalledWith('skill:revive', companion, false);
+    battle.value = {...battle.value, fighters: battle.value.fighters.map(f => f.id === companion ? {...f, hp: 12} : f)};
+    await flushPromises();
+    expect(view.find(`.silhouette[class~="${companion}"]`).exists()).toBe(true);
     view.unmount();
   });
 
@@ -515,11 +538,11 @@ describe('combat de profil dans une traversée', () => {
   it('submits a rank and item using the selected real unit, and blocks controls when waiting', async () => {
     const {view, busy, error} = liveSetup();
     await view.get('dialog').trigger('keydown', { key:'4' });
-    expect(view.find('[data-rank-destination="front"]').exists()).toBe(false);
-    expect(view.find('[data-rank-destination="middle"]').exists()).toBe(false);
-    await view.get('[data-rank-destination="back"]').trigger('pointerenter');
+    expect(view.find('.rank-guides').exists()).toBe(false);
+    expect(view.find('[data-stage-rank]').exists()).toBe(false);
+    const place = view.get('.rank-menu [data-rank-command="back"]');
+    await place.trigger('focus');
     expect(bindings.apply).not.toHaveBeenCalled();
-    const place = view.get('[data-rank-destination="back"]');
     await Promise.all([place.trigger('click'), place.trigger('click')]);
     expect(bindings.apply).toHaveBeenCalledOnce();
     expect(bindings.apply).toHaveBeenLastCalledWith('move', 'back', false);

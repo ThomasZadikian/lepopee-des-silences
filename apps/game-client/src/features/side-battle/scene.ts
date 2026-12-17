@@ -12,13 +12,12 @@ import { characterSpriteFor, characterSpritesEnabled, combatSpriteView } from '.
 import { createCharacterSpriteArt } from './characterSpriteArt';
 import { createFigureTone } from './figureTone';
 import { battleFigureMetrics } from './battleArtRegistry';
-import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, type Fighter } from './battle';
+import { hasAllyProtectionAura, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { createSentinelFloorCracks } from './sentinelFloorCrack';
 import type { CombatRank } from './ranks';
 import { himlitDuelPosition } from './himlitDuel';
 import { formationKey, formationMotion, sampleFormationMotion } from './tacticalFormation';
-import { createRankGroundArt, type RankGuidesState } from './rankGroundArt';
 import { rankSlideMs } from './rankBoard';
 import { allyFloorRankCenters, battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
 import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
@@ -87,7 +86,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let movingFormation: ReturnType<typeof formationMotion>;
   const formationMoving = (now: number) => movingFormation != null && now - movingFormation.start < rankSlideMs;
   let lastRender = Number.NaN;
-  let action: { action: NonNullable<Battle['last']>; start: number; knockOut: boolean } | undefined;
+  let action: { action: NonNullable<Battle['last']>; start: number } | undefined;
   let idle = false;
   let openingAt: number | null = null;
   let portraitsCoverStage = false;
@@ -95,9 +94,8 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let previousDioramaFrame = 0;
   let dioramaTime = 0;
   let fighters: Battle['fighters'] = [];
-  const rankGround = createRankGroundArt();
   const floorCracks = createSentinelFloorCracks(allyFloorRankCenters);
-  scene.add(diorama?.group ?? hall?.group ?? island?.group ?? art.hall(), rankGround.group, floorCracks.group);
+  scene.add(diorama?.group ?? hall?.group ?? island?.group ?? art.hall(), floorCracks.group);
   const key = new DirectionalLight(hall || diorama ? '#ffe4be' : '#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
@@ -113,7 +111,6 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function render() {
     if (disposed) return;
     const now = performance.now();
-    rankGround.update(now);
     if (floorCracks.group.visible) floorCracks.pulse(now, idle);
     if (diorama) {
       const animate = idle && !portraitsCoverStage && previousDioramaFrame > 0;
@@ -214,10 +211,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const isAttacking = !!offsets && fighter.id === source?.id && !active?.action.standProud;
       const isTarget = !!offsets && fighter.id === target?.id && fighter.id !== source?.id;
       const direction = fighter.side === 'enemy' ? -1 : 1;
-      const fall = !fighter.hp
-        ? active?.knockOut && isTarget ? Math.max(0, (progress - .52) / .48) : 1
-        : 0;
-      const waiting = motion && idle && opening === null && (fighter.hp || (isTarget && fall === 0))
+      const waiting = motion && idle && opening === null && fighter.hp
         ? idlePose(fighter.id, now / 1000 + index * .37) : { lean: 0, cloth: 0, gesture: 0 };
       const swing = isAttacking ? offsets.swing : 0;
       const hit = isTarget ? offsets.recoil : 0;
@@ -227,13 +221,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const shiftZ = shifting[fighter.id]?.z ?? 0;
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening, fighter.figure) : undefined;
-      const retired = isRetiredEnemy(fighters, fighter);
-      rig.root.visible = rig.shadow.visible = !retired && !portraitsCoverStage;
+      rig.root.visible = rig.shadow.visible = fighter.hp > 0 && !portraitsCoverStage;
       rig.root.scale.setScalar(pos.scale);
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
-        .26 * fall + pos.lift + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
+        pos.lift + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
       rig.root.rotation.y = (fighter.side === 'ally' ? -.06 : .04) + (isAttacking ? offsets.rotation : 0);
       // Keep the feet on the animated rig and use the exact directional pixels.
       if (rig.sprite) {
@@ -242,8 +235,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         rig.sprite.face(combatSpriteView(fighter.side, Math.cos(turn) < 0));
         rig.sprite.card.rotation.y = -rig.root.rotation.y;
       }
-      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
-        - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
+      rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36 + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ + (entry?.z ?? 0));
       const isInterposed = fighter.id === interpose?.id;
       const followsActor = isAttacking && (active?.action.motion === 'leap' || active?.action.motion?.startsWith('spin') || active?.action.motion === 'back-jump' || active?.action.watcherPull || active?.action.riposteChain || active?.action.flurryChain)
@@ -271,23 +263,27 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   function tick(now: number) {
     if (disposed) return;
     const entering = openingAt !== null && now - openingAt < entranceDuration;
-    if (action || entering || formationMoving(now) || rankGround.moving(now) || movedAnchor || counterGuard.moving(now) || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
+    if (action || entering || formationMoving(now) || movedAnchor || counterGuard.moving(now) || !Number.isFinite(lastRender) || now - lastRender >= idleFrameInterval - 1) {
       lastRender = now;
       pose(now, true);
       render();
     }
-    if (action && now < action.start + motionCueDuration(action.action) || idle || entering || formationMoving(now) || rankGround.moving(now) || movedAnchor || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
+    if (action && now < action.start + motionCueDuration(action.action) || idle || entering || formationMoving(now) || movedAnchor || counterGuard.moving(now)) frame = requestAnimationFrame(tick);
   }
 
   function update(battle: Battle, motion: boolean, startEntranceAt: number | null = null, cue: BattlePose | null = null, hideSubjects = false) {
     cancelAnimationFrame(frame);
     const last = battle.last;
-    const wasAlive = fighters.some(f => f.id === last?.target && f.hp > 0);
     const now = performance.now();
     const rosterChanged = formationKey(fighters) !== formationKey(battle.fighters);
     if (!motion || hideSubjects || !fighters.length) movingFormation = undefined;
     else if (rosterChanged) movingFormation = formationMotion(fighters, battle.fighters, now, movingFormation);
     fighters = battle.fighters;
+    // A replacement may remove its predecessor from the latest snapshot.
+    const rosterIds = new Set(fighters.map(fighter => fighter.id));
+    for (const [id, rig] of figures) {
+      if (!rosterIds.has(id)) rig.root.visible = rig.shadow.visible = false;
+    }
     portraitsCoverStage = hideSubjects;
     openingAt = motion ? startEntranceAt : null;
     idle = motion && battle.outcome === 'active';
@@ -332,15 +328,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       figures.set(fighter.id, { root, model, sprite, shadow, joints: pivots, mute, setProtectionAura });
     }
     counterGuard.update(cue, now, motion);
-    const knockedOut = wasAlive && fighters.some(f => f.id === last?.target && !f.hp);
     if (!motion || !last || last.action === 'pass') {
       action = undefined;
     } else if (last !== previous) {
-      action = { action: last, start: now, knockOut: knockedOut };
-    } else if (action && knockedOut) {
-      // The hit can settle while the same cast is still animating. Don't restart
-      // or cancel that motion when the client applies the server's impact.
-      action.knockOut = true;
+      action = { action: last, start: now };
     }
     previous = last;
     configureCamera();
@@ -352,16 +343,6 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     // instead of competing with the CSS entrance on slow GPUs.
     if (!portraitsCoverStage && (idle || action || openingAt !== null || formationMoving(now) || counterGuard.moving(now)))
       frame = requestAnimationFrame(tick);
-  }
-
-  function setRankGuides(next: RankGuidesState) {
-    const now = performance.now();
-    rankGround.set(next, now);
-    render();
-    if (rankGround.moving(now) && !idle && !portraitsCoverStage) {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(tick);
-    }
   }
 
   function setPendingSeals(ranks: ReadonlySet<CombatRank>) {
@@ -387,7 +368,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   canRenderDiorama = true;
   resize();
-  return { update, setPendingSeals, setRankGuides, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
+  return { update, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
     disposed = true;
     canRenderDiorama = false;
     cancelAnimationFrame(frame);
@@ -398,7 +379,6 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     spriteArt?.dispose();
     rearProtection.dispose();
     floorCracks.dispose();
-    rankGround.dispose();
     lights?.dispose();
     hall?.dispose();
     diorama?.dispose();

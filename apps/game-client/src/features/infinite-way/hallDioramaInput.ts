@@ -10,11 +10,14 @@ export function orbitGesture(host: HTMLElement, rotate: (dx: number, dy: number)
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
   function pointerDown(event: PointerEvent) {
-    if (event.button !== 0 || (event.target as Element | null)?.closest('[data-orbit-controls]')) return;
+    if (event.button !== 0) return;
     if (!points.size) {
       dragging = false;
       suppressUntil = 0;
     }
+    // A real, new press on an orbit control also releases the trailing
+    // click guard, without registering that control as an orbit gesture.
+    if ((event.target as Element | null)?.closest('[data-orbit-controls]')) return;
     const { clientX: x, clientY: y } = event;
     points.set(event.pointerId, { x, y, startX: x, startY: y });
   }
