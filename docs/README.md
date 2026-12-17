@@ -37,6 +37,7 @@
 | [Ajouter une pièce ou un événement](reference/ajouter-une-piece.md) | Recette de conception, raccordement et vérification, de la définition au retour au graphe. |
 | [Hall suspendu](reference/hall-suspendu.md) | Rendu 3D expérimental, activation et limites. |
 | [Le Palier V2](reference/palier-v2.md) | Sources approuvées, calques, explorations et décor de combat. |
+| [Combat illustré](reference/combat-illustre.md) | Figurines de combat, proportions, poses et ciblage du Hall et du Palier. |
 | [Architecture](reference/architecture.md) | Responsabilités, frontières et contrats entre client, Game Engine, Catalog et Player. |
 | [Vérification et livraison](reference/verification-et-livraison.md) | Lancement, tests, coverage, CI/CD et gestion des branches. |
 | [Migrations locales](quality/migrations-locales.md) | Fabriques EF, configuration locale et précautions. |

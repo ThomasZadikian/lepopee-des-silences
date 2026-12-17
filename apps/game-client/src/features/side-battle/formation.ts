@@ -4,6 +4,7 @@ import type { SpellFootprintShape } from './spellFootprint';
 import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
+import { fighterIllustration } from './illustratedCombat';
 import { fighterVisualHeight } from './fighterVisualScale';
 import { rankAxis, rankDepth, referenceAspect, referenceFeet, type ReferencePoint } from './rankBoard';
 import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
@@ -47,12 +48,15 @@ function groundAtReference(point: ReferencePoint) {
   return { x: Math.sign(x) * (Math.min(Math.abs(x), 6) + Math.max(0, Math.abs(x) - 6) * .70), z };
 }
 
-export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) {
-  const { head, width } = battleFigureMetrics(fighter.figure, fighter.side);
-  return { ...groundAtReference(referenceFeet(fighters, fighter)), scale: tacticalFigureMagnification * fighterVisualHeight(fighter) / head, head, width };
+export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter, illustrated = false) {
+  const metrics = battleFigureMetrics(fighter.figure, fighter.side);
+  const art = illustrated ? fighterIllustration(fighter) : undefined;
+  const { head } = metrics;
+  return { ...groundAtReference(referenceFeet(fighters, fighter)), scale: tacticalFigureMagnification * fighterVisualHeight(fighter, illustrated) / head,
+    head, width: art ? head * art.aspect : metrics.width };
 }
 
-function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {
+function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera, illustrated: boolean) {
   const baseline = Math.max(5.65, 12.45 / aspect);
   if (!fighters.some(isBoss)) return baseline;
 
@@ -62,7 +66,7 @@ function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: t
   let fit = baseline;
   for (const fighter of fighters) {
     if (fighter.side !== 'enemy') continue;
-    const { scale, head, width } = fighterPosition(fighters, fighter);
+    const { scale, head, width } = fighterPosition(fighters, fighter, illustrated);
     const { z } = groundAtReference({ x: 800, y: 635 });
     const outerEdge = Math.max(rankX('enemy', 'back'),
       groundAtReference({ x: rankAxis('back', rankDepth(618), 'enemy') + 40, y: rankDepth(618) }).x) + width * scale / 2;
@@ -72,15 +76,15 @@ function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: t
   return fit;
 }
 
-export function fieldOfView(aspect: number, fighters: readonly Fighter[] = []) {
+export function fieldOfView(aspect: number, fighters: readonly Fighter[] = [], illustrated = false) {
   const camera = battleCameraFor(fighters);
-  return (2 * Math.atan(verticalFraming(aspect, fighters, camera) / camera.distance)) * 180 / Math.PI;
+  return (2 * Math.atan(verticalFraming(aspect, fighters, camera, illustrated) / camera.distance)) * 180 / Math.PI;
 }
 
-function projection(aspect: number, fighters: readonly Fighter[]) {
+function projection(aspect: number, fighters: readonly Fighter[], illustrated: boolean) {
   const camera = battleCameraFor(fighters);
   const { sin, cos, aim, distance } = camera;
-  const vertical = verticalFraming(aspect, fighters, camera) / distance;
+  const vertical = verticalFraming(aspect, fighters, camera, illustrated) / distance;
   return (x: number, y: number, z: number) => {
     const dy = y - aim;
     const depth = distance - dy * sin - z * cos;
@@ -88,8 +92,8 @@ function projection(aspect: number, fighters: readonly Fighter[]) {
   };
 }
 
-export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = []) {
-  const project = projection(aspect, fighters);
+export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = [], illustrated = false) {
+  const project = projection(aspect, fighters, illustrated);
   const floor = (x: number, z: number) => { const { x: sx, y } = project(x, .05, z); return { x: sx, y }; };
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
@@ -115,8 +119,8 @@ export function referenceRankZones() {
     })));
 }
 
-export function projectRankZones(aspect: number, fighters: readonly Fighter[]) {
-  const project = projection(aspect, fighters);
+export function projectRankZones(aspect: number, fighters: readonly Fighter[], illustrated = false) {
+  const project = projection(aspect, fighters, illustrated);
   const screen = (point: ReferencePoint) => {
     const { x, z } = groundAtReference(point);
     const { x: sx, y } = project(x, .05, z);
@@ -135,11 +139,11 @@ export type BattleRankZone = ReturnType<typeof projectRankZones>[number];
 type Offset = { x: number; z: number; lift?: number };
 export type StageOffsets = Readonly<Record<string, Offset>>;
 
-export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}, now?: number): BattleAnchors {
-  const project = projection(aspect, fighters);
+export function projectFormation(fighters: readonly Fighter[], aspect: number, offsets: StageOffsets = {}, now?: number, illustrated = false): BattleAnchors {
+  const project = projection(aspect, fighters, illustrated);
   const referenceDepth = project(0, .05, 0).depth;
   return Object.fromEntries(fighters.map(fighter => {
-    const world = fighterPosition(fighters, fighter);
+    const world = fighterPosition(fighters, fighter, illustrated);
     const offset = offsets[fighter.id];
     const staged = himlitDuelPosition(fighter, world.x, world.z, now);
     const x = staged.x + (offset?.x ?? 0), z = staged.z + (offset?.z ?? 0);
@@ -162,13 +166,13 @@ const tracePath = (points: { x: number; y: number }[]) => `M${points.map(pointTe
 
 /** Sample a front and rear crest on the same ground plane as the formation.
  * Paths share their topology, so SVG can interpolate them without a JS render loop. */
-export function projectSpellGroundWave(fighters: readonly Fighter[], aspect: number, casterId: string) {
+export function projectSpellGroundWave(fighters: readonly Fighter[], aspect: number, casterId: string, illustrated = false) {
   const caster = fighters.find(fighter => fighter.id === casterId);
   if (!caster) return undefined;
-  const { x, z } = fighterPosition(fighters, caster);
-  const project = projection(aspect, fighters);
+  const { x, z } = fighterPosition(fighters, caster, illustrated);
+  const project = projection(aspect, fighters, illustrated);
   const radius = Math.max(14, ...fighters.map(fighter => {
-    const target = fighterPosition(fighters, fighter);
+    const target = fighterPosition(fighters, fighter, illustrated);
     return Math.hypot(target.x - x, (target.z - z) / .86) + 1.8;
   }));
   function arc(radius: number, height: number, near: boolean) {
@@ -211,11 +215,11 @@ const shapeSides: Record<SpellFootprintShape, number> = { broken: 24, hex: 6, pe
 
 /** A compact family-specific mark in world space, using the same camera as the wave and fighters. */
 export function projectSpellFootprint(fighters: readonly Fighter[], aspect: number, anchorId: string,
-  shape: SpellFootprintShape, radius: number) {
+  shape: SpellFootprintShape, radius: number, illustrated = false) {
   const anchor = fighters.find(fighter => fighter.id === anchorId);
   if (!anchor) return undefined;
-  const { x, z } = fighterPosition(fighters, anchor);
-  const project = projection(aspect, fighters);
+  const { x, z } = fighterPosition(fighters, anchor, illustrated);
+  const project = projection(aspect, fighters, illustrated);
   const sides = shapeSides[shape];
   const phase = shape === 'reticle' ? Math.PI / 4 : 0;
   const at = (turn: number, distance: number, y = .065) => {
@@ -259,21 +263,21 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
 }
 
 /** The Porteur takes the near edge of his ally's space, leaving both silhouettes visible. */
-export function counterGuardOffset(fighters: readonly Fighter[], placement?: InterposePlacement) {
+export function counterGuardOffset(fighters: readonly Fighter[], placement?: InterposePlacement, illustrated = false) {
   if (!placement || placement.factor <= 0) return undefined;
   const protector = fighters.find(fighter => fighter.id === placement.protectorId);
   const target = fighters.find(fighter => fighter.id === placement.protectedId);
   if (!protector || !target || protector.id === target.id || protector.side !== 'ally' || target.side !== 'ally') return undefined;
-  const origin = fighterPosition(fighters, protector);
-  const covered = fighterPosition(fighters, placement.protectedRank ? { ...target, rank: placement.protectedRank } : target);
+  const origin = fighterPosition(fighters, protector, illustrated);
+  const covered = fighterPosition(fighters, placement.protectedRank ? { ...target, rank: placement.protectedRank } : target, illustrated);
   return { id: protector.id, x: (covered.x + .68 - origin.x) * placement.factor,
     z: (covered.z + .28 - origin.z) * placement.factor };
 }
 
 /** Shared floor-space choreography sampled for non-WebGL silhouettes. */
 export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
-  cue: Battle['last'], progress: number, placement?: InterposePlacement, now?: number, formation: StageOffsets = {}) {
-  const subject = counterGuardOffset(fighters, placement);
+  cue: Battle['last'], progress: number, placement?: InterposePlacement, now?: number, formation: StageOffsets = {}, illustrated = false) {
+  const subject = counterGuardOffset(fighters, placement, illustrated);
   const offsets: Record<string, Offset> = { ...formation };
   if (subject) offsets[subject.id] = { x: subject.x + (formation[subject.id]?.x ?? 0), z: subject.z + (formation[subject.id]?.z ?? 0) };
   const attacker = fighters.find(fighter => fighter.id === cue?.actor);
@@ -281,8 +285,8 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
   const active = cue && attacker && target && (progress < 1 || keepsMotionPose(cue));
   let pose: ReturnType<typeof combatMotion> | undefined;
   if (active && attacker && target) {
-    const original = fighterPosition(fighters, attacker);
-    const destination = fighterPosition(fighters, target);
+    const original = fighterPosition(fighters, attacker, illustrated);
+    const destination = fighterPosition(fighters, target, illustrated);
     const a = offsets[attacker.id], b = offsets[target.id];
     pose = combatMotion(cue,
       { x: original.x + (a?.x ?? 0), z: original.z + (a?.z ?? 0) },
@@ -291,5 +295,5 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
     if (attacker.id !== target.id)
       offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
   }
-  return { points: projectFormation(fighters, aspect, offsets, now), pose };
+  return { points: projectFormation(fighters, aspect, offsets, now, illustrated), pose };
 }

@@ -11,6 +11,7 @@ import { makeConstellationArt } from './constellationArt';
 import { characterSpriteFor, characterSpritesEnabled, combatSpriteView } from './characterSprites';
 import { createCharacterSpriteArt } from './characterSpriteArt';
 import { createPalierCombatFigures } from './palierCombatFigures';
+import { fighterIllustration, type BattleIllustrationPose } from './illustratedCombat';
 import { palierEnemyVisual, TOME_FIGURE } from './palierCombatArt';
 import { palierTomeDuration } from './palierTome';
 import { createFigureTone } from './figureTone';
@@ -37,13 +38,14 @@ type Rig = {
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean; palier?: boolean }) {
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean; palier?: boolean; illustratedRoom?: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
   const units = new Scene();
   const foreground = new Scene();
   const lifted = new Set<string>();
+  const illustratedRoom = Boolean(room?.illustratedRoom);
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
@@ -74,16 +76,37 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     for (const rig of figures.values()) syncSprite(rig);
     render();
   }) : undefined;
-  const palierArt = room?.palier ? createPalierCombatFigures(() => {
+  const palierArt = illustratedRoom || room?.palier ? createPalierCombatFigures(() => {
     if (disposed) return;
     for (const rig of figures.values()) syncSprite(rig);
     render();
   }) : undefined;
+  type IllustratedPose = { id: string; pose: BattleIllustrationPose };
+  let illustratedPose: IllustratedPose | null = null;
   function syncSprite(rig: Rig) {
-    const visual = rig.sprite ?? rig.palierVisual;
+    const visual = rig.palierVisual ?? rig.sprite;
     if (!visual) return;
     rig.model.visible = !visual.ready();
     visual.card.visible = !rig.model.visible;
+  }
+  function syncIllustratedPoses() {
+    for (const [id, rig] of figures) {
+      if (rig.palierVisual?.kind === 'illustration') rig.palierVisual.setPose(
+        illustratedPose?.id === id && fighters.some(fighter => fighter.id === id && fighter.hp)
+          ? illustratedPose.pose : undefined);
+      syncSprite(rig);
+    }
+    if (illustratedRoom) {
+      const shown = fighters.flatMap(fighter => {
+        const visual = figures.get(fighter.id)?.palierVisual;
+        return fighter.hp && visual?.kind === 'illustration' && visual.ready()
+          ? [`${fighter.id}:${visual.card.userData.pose ?? fighter.figure}`] : [];
+      });
+      canvas.dataset.combatFigures = shown.join(' ');
+      if (highlighted && figures.get(highlighted.id)?.palierVisual?.ready() && !muted.has(highlighted.id)) {
+        canvas.dataset.combatFocus = highlighted.id;
+      } else delete canvas.dataset.combatFocus;
+    }
   }
   const tone = createFigureTone();
   const rearProtection = createRearProtectionOutline();
@@ -125,6 +148,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() {
     if (disposed) return;
+    if (illustratedRoom) syncIllustratedPoses();
     const now = performance.now();
     if (floorCracks.group.visible) floorCracks.pulse(now, idle);
     if (diorama && !illustratedHall) {
@@ -171,12 +195,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     hall?.setCandlesLit(candlesLit);
     render();
   }
-  function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now)); }
+  function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now, illustratedRoom)); }
   function configureCamera() {
     const { height, distanceZ, aim } = battleCameraFor(fighters);
     camera.position.set(0, height, distanceZ);
     camera.lookAt(0, aim, 0);
-    camera.fov = fieldOfView(camera.aspect, fighters);
+    camera.fov = fieldOfView(camera.aspect, fighters, illustratedRoom);
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
   }
@@ -186,7 +210,9 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     if (!width || !height || disposed) return;
     camera.aspect = width / height;
     configureCamera();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    renderer.setPixelRatio(pixelRatio);
+    palierArt?.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     rearProtection.resize(width, height);
     project();
@@ -202,7 +228,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const opening = motion && openingAt !== null ? now - openingAt : null;
     const active = motion && opening === null ? action : undefined;
     const progress = active ? motionCueProgress(active.action, now - active.start) : 1;
-    const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now)) : undefined;
+    const interpose = motion ? counterGuardOffset(fighters, counterGuard.sample(now), illustratedRoom) : undefined;
     const shifting = motion ? sampleFormationMotion(movingFormation, now) : {};
     const front = new Set(foregroundFighterIds(progress < 1 || keepsMotionPose(active?.action) ? active?.action : null, interpose?.id));
     for (const id of lifted) {
@@ -220,7 +246,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     const source = active && fighters.find(f => f.id === active.action.actor);
     const target = active && fighters.find(f => f.id === active.action.target);
     function visualPosition(fighter: Fighter) {
-      const world = fighterPosition(fighters, fighter);
+      const world = fighterPosition(fighters, fighter, illustratedRoom);
       const base = { ...world, ...himlitDuelPosition(fighter, world.x, world.z, now) };
       return interpose?.id === fighter.id
         ? { ...base, x: base.x + interpose.x, z: base.z + interpose.z }
@@ -261,17 +287,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         rig.sprite.face(combatSpriteView(fighter.side, Math.cos(turn) < 0));
         rig.sprite.card.rotation.y = -rig.root.rotation.y;
       }
-      rig.root.rotation.z = (rig.palierVisual && fighter.figure === TOME_FIGURE ? 0 : waiting.lean) + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36 + (entry?.lean ?? 0);
+      rig.root.rotation.z = (rig.palierVisual?.ready() ? 0 : waiting.lean) + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36 + (entry?.lean ?? 0);
       if (rig.palierVisual) {
         syncSprite(rig);
         rig.palierVisual.card.rotation.y = -rig.root.rotation.y;
         const t = now / 1000 + index * .43;
         const idle = motion && opening === null && !!fighter.hp && !isAttacking && !isTarget;
-        const mode = idle ? palierEnemyVisual(fighter.figure)?.idle : undefined;
+        const mode = idle && rig.palierVisual.kind === 'illustration'
+          ? fighterIllustration(fighter)?.idle : undefined;
         rig.palierVisual.card.position.y = mode === 'flutter' ? .07 + .075 * Math.sin(t * 2.3) + .043 * Math.sin(t * 3.14)
           : mode === 'drift' ? .055 + .045 * Math.sin(t * 1.5) : 0;
-        rig.palierVisual.card.rotation.z = mode === 'breath' ? .020 * Math.sin(t * 1.65) : mode === 'drift' ? .027 * Math.sin(t * 1.17) : 0;
-        if (fighter.figure === TOME_FIGURE) {
+        rig.palierVisual.card.rotation.z = mode === 'drift' ? .015 * Math.sin(t * 1.17) : 0;
+        if (rig.palierVisual.kind === 'tome') {
           const cue = motion && lastTomeCue?.actor === fighter.id && fighter.hp ? lastTomeCue : null;
           const readyAction = cue?.tomeAction ?? 'face';
           const duration = readyAction === 'ecrire' || readyAction === 'raturer' || readyAction === 'tourner'
@@ -336,6 +363,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       lastTomeCue = tomeCue;
       tomeStarted = now;
     }
+    if (!motion || hideSubjects || battle.outcome !== 'active') illustratedPose = null;
     if (room?.palier) {
       canvas.dataset.palierFoes = fighters.filter(fighter => fighter.hp && palierEnemyVisual(fighter.figure))
         .map(fighter => fighter.figure).join(' ');
@@ -349,17 +377,19 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         existing.setProtectionAura(hasAllyProtectionAura(fighter));
         continue;
       }
-      const { scale } = fighterPosition(fighters, fighter);
+      const { scale } = fighterPosition(fighters, fighter, illustratedRoom);
       const model = art.figure(fighter.figure);
       const root = new Group();
       root.add(model);
       const spriteKey = characterSpriteFor(fighter, allowSprites);
-      const sprite = spriteKey ? spriteArt?.make(spriteKey,
-        battleFigureMetrics(fighter.figure, fighter.side).head, combatSpriteView(fighter.side, false)) : undefined;
-      if (sprite) root.add(sprite.card);
-      const palierVisual = fighter.side === 'enemy'
-        ? palierArt?.make(fighter.figure, battleFigureMetrics(fighter.figure, fighter.side).head) : undefined;
+      const head = battleFigureMetrics(fighter.figure, fighter.side).head;
+      const isTome = Boolean(room?.palier && fighter.side === 'enemy' && fighter.figure === TOME_FIGURE);
+      const illustration = illustratedRoom ? fighterIllustration(fighter) : undefined;
+      const palierVisual = illustration || isTome ? palierArt?.make(fighter.figure, fighter.side, head, isTome) : undefined;
+      const sprite = !palierVisual && spriteKey
+        ? spriteArt?.make(spriteKey, head, combatSpriteView(fighter.side, false)) : undefined;
       if (palierVisual) root.add(palierVisual.card);
+      else if (sprite) root.add(sprite.card);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
@@ -383,6 +413,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const setProtectionAura = (visible: boolean) => {
         protectModel(visible);
         sprite?.protect(visible);
+        if (palierVisual?.kind === 'illustration') palierVisual.protect(visible);
       };
       setProtectionAura(hasAllyProtectionAura(fighter));
       figures.set(fighter.id, { root, model, sprite, palierVisual, shadow, joints: pivots, mute, setProtectionAura });
@@ -418,6 +449,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     render();
   }
 
+  function setIllustratedPose(next: IllustratedPose | null) {
+    if (!illustratedRoom || (next?.id === illustratedPose?.id && next?.pose === illustratedPose?.pose)) return;
+    illustratedPose = next;
+    render();
+  }
+
   function setTargetHighlight(next: typeof highlighted) {
     if (next?.id === highlighted?.id && next?.side === highlighted?.side) return;
     if (highlighted) figures.get(highlighted.id)?.mute(muted.has(highlighted.id));
@@ -428,7 +465,7 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   canRenderDiorama = true;
   resize();
-  return { update, setIllustratedHall, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
+  return { update, setIllustratedHall, setPendingSeals, setUnavailable, setTargetHighlight, setIllustratedPose, setSconcesExtinguished, dispose() {
     disposed = true;
     canRenderDiorama = false;
     cancelAnimationFrame(frame);

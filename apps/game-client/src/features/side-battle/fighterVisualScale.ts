@@ -1,5 +1,6 @@
 import type { Fighter } from './battle';
 import { battleFigureMetrics } from './battleArtRegistry';
+import { fighterIllustration } from './illustratedCombat';
 import { palierEnemyVisual } from './palierCombatArt';
 import { profileDesigns } from './figureProfiles';
 
@@ -16,7 +17,10 @@ const enemyHeights: Readonly<Record<string, number>> = {
   'training-dummy': 1.15, 'training-warden': 1.31,
 };
 
-export function fighterVisualHeight(fighter: Fighter) {
+export function fighterVisualHeight(fighter: Fighter, illustrated = false) {
+  // A fixed stage-only scale. Opening/turn portraits retain their own framing.
+  const art = illustrated ? fighterIllustration(fighter) : undefined;
+  if (art) return art.height;
   const palier = fighter.side === 'enemy' ? palierEnemyVisual(fighter.figure) : undefined;
   if (palier) return palier.height;
   const metrics = battleFigureMetrics(fighter.figure, fighter.side);

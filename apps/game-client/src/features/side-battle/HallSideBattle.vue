@@ -63,6 +63,7 @@ import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
 import HallCombatBackdrop from './HallCombatBackdrop.vue';
 import PalierTomeFrame from './PalierTomeFrame.vue';
 import { PALIER_ROOM_KEY, palierCombatBackdropUrl, palierEnemyVisual, TOME_FIGURE } from './palierCombatArt';
+import { fighterIllustration, illustratedCombat, type BattleIllustrationPose } from './illustratedCombat';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import type { RoomDto } from '../runs/types/runTypes';
 import type { createSideBattleScene } from './scene';
@@ -73,6 +74,7 @@ const illustratedHall = ref(false);
 watch(sharedHall, () => { illustratedHall.value = false; });
 const sharedDiorama = computed(() => sharedHall.value && hallDioramaEnabled());
 const sharedPalier = computed(() => props.room?.catalogRoomKey === PALIER_ROOM_KEY);
+const illustratedRoom = computed(() => sharedHall.value || sharedPalier.value);
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
@@ -104,6 +106,9 @@ const actionPage = ref<ActionPage>('general');
 const hovered = ref<string | null>(null);
 const pointerTarget = ref<string | null>(null);
 const keyboardTarget = ref<string | null>(null);
+const pickedEnemy = ref<string | null>(null);
+const inspectedHover = ref<string | null>(null);
+const unavailableArt = shallowRef(new Set<string>());
 const inspectionId = ref<string | null>(null);
 const inspection = ref<HTMLElement>();
 const anchors = shallowRef<BattleAnchors>({});
@@ -268,8 +273,8 @@ function tooltipSide(id: string) {
 // Keep the full replay roster for impact coordinates and rules; only living units have a world figure.
 const sceneFighters = computed(() => battle.value.fighters.filter(unit => unit.hp > 0));
 const visibleFrames = computed(() => battle.value.fighters.filter(unit => unit.side === 'ally' || unit.hp > 0));
-const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value));
-const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters));
+const fallback = computed(() => projectFormation(battle.value.fighters, aspect.value, undefined, undefined, illustratedRoom.value));
+const lanes = computed(() => projectRankLanes(aspect.value, battle.value.fighters, illustratedRoom.value));
 const sentinelFracture = computed(() => live.sentinelFracture?.value ?? null);
 const markedRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.ranks)));
 const safeRanks = computed(() => new Set((live.sentinelSeals?.value ?? []).flatMap(seal => seal.safeRank ? [seal.safeRank] : [])));
@@ -284,12 +289,41 @@ const sealAnnouncement = computed(() => {
 const poseSerial = ref(0);
 const sprites = characterSpritesEnabled();
 const spriteKey = (fighter: Fighter) => characterSpriteFor(fighter, sprites);
-const palierCard = (fighter: Fighter) => sharedPalier.value && fighter.side === 'enemy' ? palierEnemyVisual(fighter.figure) : undefined;
 const palierTome = (fighter: Fighter) => sharedPalier.value && fighter.side === 'enemy' && fighter.figure === TOME_FIGURE;
+const palierCreature = (fighter: Fighter) => sharedPalier.value && fighter.side === 'enemy' && !!palierEnemyVisual(fighter.figure);
+const illustrationPose = computed<{ id: string; pose: BattleIllustrationPose } | null>(() => {
+  const cue = announcement.value;
+  if (!sharedHall.value || !cue || livePose.value?.actor !== cue.actorId || !(cue.phase === 'cast' || cue.phase === 'impact'))
+    return null;
+  const source = battle.value.fighters.find(fighter => fighter.id === cue.actorId);
+  if (source?.figure === 'majordome' && source.side === 'enemy'
+    && (cue.skillKey === 'skill.hall.butler.bow' || cue.skillKey === 'skill.hall.butler.bow-fear')) {
+    return { id: cue.actorId, pose: 'majordome-reverence' };
+  }
+  // Him'Lit welcomes the heroes in the existing cutscene, not in a reliable
+  // on-stage battle cue. Keep his neutral card during the actual fight.
+  return null;
+});
+const illustrationCards = computed(() => {
+  if (!illustratedRoom.value) return new Map<string, NonNullable<ReturnType<typeof fighterIllustration>>>();
+  const pose = illustrationPose.value;
+  return new Map(sceneFighters.value.flatMap(fighter => {
+    const variant = pose?.id === fighter.id ? fighterIllustration(fighter, pose.pose) : undefined;
+    const base = fighterIllustration(fighter);
+    const card = [variant, base].find(value => value && !unavailableArt.value.has(value.combatUrl));
+    return card ? [[fighter.id, card] as const] : [];
+  }));
+});
+const illustratedCard = (fighter: Fighter) => illustrationCards.value.get(fighter.id);
+const isIllustratedEnemy = (fighter: Fighter) => fighter.side === 'enemy' && (palierTome(fighter) || !!illustratedCard(fighter));
+function failIllustration(event: Event) {
+  const url = (event.currentTarget as SVGImageElement | null)?.getAttribute('href');
+  if (url && !unavailableArt.value.has(url)) unavailableArt.value = new Set([...unavailableArt.value, url]);
+}
 function silhouetteViewBox(fighter: Fighter) {
-  const visual = palierCard(fighter);
-  if (visual) return `0 0 ${100 * visual.aspect} 100`;
   if (palierTome(fighter)) return '0 0 1000 1280';
+  const visual = illustratedCard(fighter);
+  if (visual) return `0 0 ${100 * visual.aspect} 100`;
   if (spriteKey(fighter)) return `0 0 ${spriteCell} ${spriteFoot}`;
   return profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115';
 }
@@ -333,7 +367,7 @@ const svgPose = computed(() => {
   const now = svgClock.value;
   return hasScene.value || !motionEnabled.value || !now ? undefined
     : projectActionFrame(battle.value.fighters, aspect.value, livePose.value,
-      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now, sampleFormationMotion(svgFormation, now));
+      motionCueProgress(livePose.value, now - beganAt), svgCounterGuard.sample(now), now, sampleFormationMotion(svgFormation, now), illustratedRoom.value);
 });
 const svgForeground = computed(() => {
   if (!svgPose.value) return [];
@@ -482,8 +516,8 @@ const talentStageEffects = computed(() => (live.talentStageCues?.value ?? []).fl
   const previousRank = cue.kind === 'heroic-accent' ? cue.previousRank : undefined;
   const trailFrom = sourceId ? fallback.value[sourceId]
     : previousRank ? projectFormation(battle.value.fighters.map(unit => unit.id === cue.anchorId
-      ? { ...unit, rank: previousRank } : unit), aspect.value)[cue.anchorId] : undefined;
-  const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId) : undefined;
+      ? { ...unit, rank: previousRank } : unit), aspect.value, undefined, undefined, illustratedRoom.value)[cue.anchorId] : undefined;
+  const groundWave = cue.kind === 'judgement' ? projectSpellGroundWave(battle.value.fighters, aspect.value, cue.anchorId, illustratedRoom.value) : undefined;
   const reader = cue.kind === 'analyst-reading' ? fallback.value[cue.readerId] : undefined;
   return point ? [{ cue, point, row, trailFrom, groundWave, reader }] : [];
 }));
@@ -492,7 +526,7 @@ const castFootprint = computed(() => {
   if (!cue?.spellFootprint || cue.flurryChain === 'middle' || cue.flurryChain === 'closing' || cue.riposteChain === 'closing') return;
   if (live.talentStageCues?.value?.some(effect => effect.kind === 'judgement')) return;
   const tone = cue.spellFootprint;
-  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15);
+  const projection = projectSpellFootprint(battle.value.fighters, aspect.value, cue.actor, spellFootprintStyle[tone].shape, 1.15, illustratedRoom.value);
   if (projection) return { tone, projection, duration: (cue.timing?.contactMs ?? 450) + 145 };
 });
 const impactFootprints = computed(() => {
@@ -522,7 +556,7 @@ const impactFootprints = computed(() => {
     const rapid = cue?.flurryChain || cue?.riposteChain || ['spin-hit', 'spin-last'].some(motion => motion === cue?.motion);
     const strength = impact.quality?.critical ? 1.23 : impact.quality?.affinity === 'Resistant' ? .85 : 1;
     const projection = projectSpellFootprint(battle.value.fighters, aspect.value, impact.targetId,
-      spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength);
+      spellFootprintStyle[tone].shape, (rapid ? .92 : 1.52) * strength, illustratedRoom.value);
     return projection ? [{ key: `${feedback.id}:${impact.targetId}`, projection, tone, duration: rapid ? 360 : 825 }] : [];
   });
 });
@@ -558,8 +592,14 @@ function spriteMotion(fighter: Fighter) {
 function figureSize(fighter: Fighter) {
   const point = points.value[fighter.id];
   if (!point) return { width: '8%' };
-  const artAspect = palierCard(fighter)?.aspect ?? (palierTome(fighter) ? 1000 / 1280 : undefined);
-  if (artAspect) return { width: `${Math.max(0, point.feet - point.y) * artAspect / aspect.value}%` };
+  const card = illustratedCard(fighter);
+  const artAspect = card?.aspect ?? (palierTome(fighter) ? 1000 / 1280 : undefined);
+  if (artAspect) {
+    // The rank and floor contact never move for a pose change. Only the
+    // illustration uses the variant's authored height and aspect.
+    const variantHeight = card ? card.height / (fighterIllustration(fighter)?.height ?? card.height) : 1;
+    return { width: `${Math.max(0, point.feet - point.y) * variantHeight * artAspect / aspect.value}%` };
+  }
   if (!spriteKey(fighter)) return { width: `${point.width ?? 8}%` };
   // Match WebGL's projected distance from head to ground, avoiding widths
   // inherited from the procedural shapes (some have very wide accessories).
@@ -720,8 +760,16 @@ const bondRankTargets = computed(() => {
 });
 const stageHighlight = computed(() => {
   const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
-  return subject ? { id: subject.id, side: subject.side } : null;
+  if (subject) return { id: subject.id, side: subject.side };
+  if (!illustratedRoom.value || resolvingAction.value || livePose.value || entering.value || verdict.value) return null;
+  const id = pickedEnemy.value ?? (canInspect.value ? inspectionId.value ?? inspectedHover.value : null);
+  const enemy = id && sceneFighters.value.find(fighter => fighter.id === id && isIllustratedEnemy(fighter));
+  return enemy ? { id: enemy.id, side: enemy.side } : null;
 });
+const illustrationHighlighted = (fighter: Fighter) =>
+  isIllustratedEnemy(fighter) && stageHighlight.value?.id === fighter.id;
+function inspectPoint(id: string) { inspectedHover.value = id; }
+function clearInspectPoint(id: string) { if (inspectedHover.value === id) inspectedHover.value = null; }
 function sceneButton(attribute: 'data-stage-target' | 'data-inspect-enemy', id: string) {
   return Array.from(dialog.value?.querySelectorAll<HTMLButtonElement>(`button[${attribute}]`) ?? [])
     .find(button => button.getAttribute(attribute) === id);
@@ -765,7 +813,10 @@ watch(targeting, enabled => {
   pointerTarget.value = keyboardTarget.value = hovered.value = null;
   if (enabled) { closeInspection(false); allyInspection.value = null; }
 });
-watch([() => props.runId, verdict], () => closeInspection(false));
+watch([() => props.runId, verdict], () => {
+  pickedEnemy.value = inspectedHover.value = null;
+  closeInspection(false);
+});
 const targetIds = computed(() => new Set(availableTargets.value.map(f => f.id)));
 function canTargetPortrait(fighter: Fighter) {
   return !fighter.hp && targetIds.value.has(fighter.id);
@@ -789,7 +840,12 @@ const unavailable = computed(() => targeting.value ? battle.value.fighters
   .filter(f => selectedLive.value?.unavailableTargetIds.includes(f.id)) : []);
 const unavailableIds = computed(() => unavailable.value.map(f => f.id));
 function targetOnStage(id: string) {
-  if (targeting.value && targetIds.value.has(id) && selectedLive.value) void liveAct(selectedLive.value, id);
+  if (!targeting.value || !targetIds.value.has(id) || !selectedLive.value) return;
+  const subject = availableTargets.value.find(fighter => fighter.id === id);
+  pickedEnemy.value = subject && isIllustratedEnemy(subject) ? id : null;
+  void liveAct(selectedLive.value, id).finally(() => {
+    if (pickedEnemy.value === id) pickedEnemy.value = null;
+  });
 }
 function targetStyle(id: string) {
   const point = points.value[id];
@@ -933,10 +989,21 @@ watch(unavailableIds, ids => {
 watch(stageHighlight, highlighted => {
   try { scene?.setTargetHighlight(highlighted); } catch { releaseScene(); }
 });
+watch(illustrationPose, pose => {
+  try { scene?.setIllustratedPose?.(pose); } catch { releaseScene(); }
+});
 onMounted(async () => {
   reduceMotion?.addEventListener?.('change', syncReducedMotion);
   dialog.value?.showModal();
   emit('sceneReady');
+  if (sharedHall.value) {
+    // Both neutral and alternate files are baked at native resolution. Warm
+    // the browser's decode/cache before any brief cast replay may show them.
+    for (const [figure, pose] of [['majordome', 'majordome-reverence'], ['himlit', 'himlit-accueil']] as const) {
+      const url = illustratedCombat(figure, 'enemy', pose)?.combatUrl;
+      if (url) { const image = new Image(); image.src = url; void image.decode?.().catch(() => {}); }
+    }
+  }
   const host = stage.value;
   const hud = dialog.value?.querySelector('.hud');
   if (host?.clientWidth && host.clientHeight) {
@@ -963,11 +1030,12 @@ onMounted(async () => {
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value || sharedPalier.value) ? { doors: stageDoors.value,
         sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
-        diorama: sharedDiorama.value, palier: sharedPalier.value } : undefined);
+        diorama: sharedDiorama.value, palier: sharedPalier.value, illustratedRoom: illustratedRoom.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
     scene.setTargetHighlight(stageHighlight.value);
+    scene.setIllustratedPose?.(illustrationPose.value);
     scene.setIllustratedHall?.(illustratedHall.value);
     hasScene.value = true;
   } catch { releaseScene(); }
@@ -990,7 +1058,7 @@ onBeforeUnmount(() => {
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
     <div class="stage" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedPalier ? 'palier-archives' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming"
-      :data-illustrated-hall="illustratedHall || undefined">
+      :data-illustrated-hall="illustratedHall || undefined" :data-illustrated-room="illustratedRoom || undefined">
       <HallCombatBackdrop v-if="sharedHall" :dimmed="sconcesExtinguished" @ready="illustratedHall = $event" />
       <img v-if="sharedPalier" class="palier-battle-backdrop" :src="palierCombatBackdropUrl" alt=""
         data-palier-combat-backdrop width="1774" height="887" fetchpriority="high" decoding="async" />
@@ -1045,11 +1113,13 @@ onBeforeUnmount(() => {
       <template v-if="!hasScene">
         <svg v-for="fighter in sceneFighters"
           :key="fighter.id" class="silhouette" :class="[fighter.id, fighter.side, { unreachable: unavailableIds.includes(fighter.id),
-            'target-hover': activeStageTarget === fighter.id,
+            'target-hover': activeStageTarget === fighter.id || illustrationHighlighted(fighter),
             'pose-foreground': svgForeground.includes(fighter.id),
             'pose-active': livePose?.actor === fighter.id && !livePose?.standProud && !!svgPose?.pose && fighter.hp,
             'pose-interposing': livePose?.interpose?.protectorId === fighter.id && livePose?.motion !== 'riposte',
             arriving: live.entranceStartedAt.value !== null && fighter.hp }]"
+          :data-illustrated-silhouette="(palierTome(fighter) || !!illustratedCard(fighter)) || undefined"
+          :data-illustrated-tome="palierTome(fighter) || undefined"
           :data-butler="fighter.figure === 'majordome' || undefined"
           :data-boss="fighter.figure === 'grand-mannequin' && !!fighter.hp || undefined"
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
@@ -1063,12 +1133,16 @@ onBeforeUnmount(() => {
             <PalierTomeFrame :key="`tome-${poseSerial}`" :motion="motionEnabled"
               :action="(livePose?.actor === fighter.id && livePose.tomeAction) || 'face'" />
           </template>
-          <template v-else-if="palierCard(fighter)">
-            <ellipse :cx="50 * (palierCard(fighter)?.aspect ?? 1)" cy="100"
-              :rx="32 * (palierCard(fighter)?.aspect ?? 1)" ry="3" fill="#140b0b" opacity=".55" />
-            <image :href="palierCard(fighter)?.combatUrl"
-              :width="100 * (palierCard(fighter)?.aspect ?? 1)" height="100"
-              :data-palier-foe="fighter.figure" :data-palier-idle="palierCard(fighter)?.idle" />
+          <template v-else-if="illustratedCard(fighter)">
+            <ellipse :cx="50 * (illustratedCard(fighter)?.aspect ?? 1)" cy="100"
+              :rx="32 * (illustratedCard(fighter)?.aspect ?? 1)" ry="3" fill="#140b0b" opacity=".55" />
+            <image class="combat-illustration" :href="illustratedCard(fighter)?.combatUrl"
+              :width="100 * (illustratedCard(fighter)?.aspect ?? 1)" height="100"
+              :data-palier-foe="palierCreature(fighter) ? fighter.figure : undefined"
+              :data-combat-figure="palierCreature(fighter) ? undefined : fighter.figure"
+              :data-illustration-idle="illustratedCard(fighter)?.idle"
+              :data-illustrated-highlight="illustrationHighlighted(fighter) || undefined"
+              @error="failIllustration" />
           </template>
           <CharacterSpriteFrame v-else-if="spriteKey(fighter)" :figure="fighter.figure" :direction="svgSpriteView(fighter)" :width="spriteCell" :height="spriteCell" />
           <template v-else-if="profileDesigns[fighter.figure]">
@@ -1136,6 +1210,7 @@ onBeforeUnmount(() => {
         <button v-if="fighter.hp && points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
           :data-stage-target="fighter.id" :data-side="fighter.side" :data-bond-rank="bondRankTargets.has(fighter.id) || undefined"
+          :data-illustrated-target="isIllustratedEnemy(fighter) || undefined"
           :class="{ aiming: activeStageTarget === fighter.id }"
           :style="targetStyle(fighter.id)" @pointerenter="pointAt(fighter.id)" @pointerleave="pointAway(fighter.id)"
           @focus="focusTarget(fighter.id, $event)" @blur="blurTarget(fighter.id)" @click="targetOnStage(fighter.id)">
@@ -1143,8 +1218,11 @@ onBeforeUnmount(() => {
         </button>
         <button v-else-if="points[fighter.id] && canInspect && fighter.side === 'enemy' && inspectable.has(fighter.id)" type="button"
           class="stage-inspect" :data-inspect-enemy="fighter.id" :style="targetStyle(fighter.id)"
+          :data-illustrated-target="isIllustratedEnemy(fighter) || undefined"
           :aria-label="`Inspecter ${journalFighterName(battle.fighters, fighter.id)}`" :aria-expanded="inspectionId === fighter.id"
-          @click="inspectEnemy(fighter.id)">
+          @click="inspectEnemy(fighter.id)"
+          @pointerenter="inspectPoint(fighter.id)" @pointerleave="clearInspectPoint(fighter.id)"
+          @focus="inspectPoint(fighter.id)" @blur="clearInspectPoint(fighter.id)">
           <span aria-hidden="true">Fiche</span>
         </button>
         <span v-if="fighter.hp && !entering && actor?.id === fighter.id && points[fighter.id]" class="turn-aura"
@@ -1458,16 +1536,12 @@ onBeforeUnmount(() => {
 }
 .stage[data-room-art='palier-archives']::after { display:none }
 .palier-battle-backdrop { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
-.side-battle:not(.still) .silhouette:not(.pose-active) [data-palier-idle='breath'] {
-  transform-origin:center bottom; animation:palier-breathe 3.8s ease-in-out infinite;
-}
-.side-battle:not(.still) .silhouette:not(.pose-active) [data-palier-idle='flutter'] {
+.side-battle:not(.still) .silhouette:not(.pose-active) [data-illustration-idle='flutter'] {
   animation:palier-flutter 2.8s ease-in-out infinite;
 }
-.side-battle:not(.still) .silhouette:not(.pose-active) [data-palier-idle='drift'] {
+.side-battle:not(.still) .silhouette:not(.pose-active) [data-illustration-idle='drift'] {
   animation:palier-drift 4.1s ease-in-out infinite;
 }
-@keyframes palier-breathe { 50% { transform:scaleY(1.025); } }
 @keyframes palier-flutter { 30% { translate:0 -4px; } 64% { translate:0 -1px; } 80% { translate:0 -3px; } }
 @keyframes palier-drift { 50% { translate:2px -2px; } }
 
@@ -1646,7 +1720,24 @@ button:focus-visible { outline:2px solid #fff4bc; outline-offset:3px }
 .stage-inspect span { opacity:0 }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) { border-color:#f8dfab; background:#edd19718 }
 .stage-inspect:is(:hover,:focus-visible,[aria-expanded=true]) span { opacity:1 }
-.silhouette.enemy.target-hover { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
+.silhouette.enemy.target-hover:not([data-illustrated-silhouette]) { filter:grayscale(.4) sepia(.35) saturate(1.6) hue-rotate(317deg) drop-shadow(0 0 5px #ff5b72b0) }
+.combat-illustration { filter:drop-shadow(0 2px 2px #100814ad); }
+.combat-illustration[data-illustrated-highlight],
+.silhouette.enemy[data-illustrated-tome].target-hover { filter:drop-shadow(0 0 5px #ffe192); }
+/* Selection still uses the real accessible action buttons. The illustration,
+ * not a tinted body-sized hit zone, shows which legal opponent has focus. */
+:is(.stage-target,.stage-inspect)[data-illustrated-target],
+:is(.stage-target,.stage-inspect)[data-illustrated-target]:is(:hover,.aiming,:focus-visible,[aria-expanded=true]) {
+  background:transparent; border:0; box-shadow:none; outline:none;
+}
+.stage-target[data-illustrated-target] .target-marker {
+  width:7px; height:7px; box-sizing:border-box; padding:0; bottom:-3px;
+  rotate:45deg; border:1px solid #d5aa63c2; border-radius:1px;
+  color:transparent; font-size:0; background:#221720bb; box-shadow:0 1px 3px #100814;
+}
+.stage-target[data-illustrated-target]:is(.aiming,:focus-visible,[data-bond-rank]) .target-marker {
+  border-color:#ffe192; background:#ffe192; box-shadow:0 0 5px #ffe1929c;
+}
 .silhouette.ally.target-hover { filter:grayscale(.4) sepia(.38) saturate(1.65) hue-rotate(77deg) drop-shadow(0 0 5px #61f39ab0) }
 .boss-aura { position:absolute; z-index:1; pointer-events:none; transform:translate(-50%,-6%);
   border-radius:46%; background:radial-gradient(ellipse at 50% 54%, transparent 26%, #bf72ff30 47%, #af65ff27 56%, transparent 73%);
