@@ -21,13 +21,19 @@ type PanelSize = { width: number; height: number };
 type StatusRow = Pick<Rect, 'top' | 'bottom'>;
 type Side = 'left' | 'right';
 type BranchSide = Side | 'above' | 'below';
+function bestCandidate<T extends { score: number }>(candidates: T[]): T {
+  const [first, ...others] = candidates;
+  if (!first) throw new RangeError('No valid combat menu position');
+  return others.reduce((best, candidate) => best.score <= candidate.score ? best : candidate, first);
+}
+
 type RootPosition = { left: number; top: number; align: Side; linkY: number };
 type BranchPosition = { left: number; top: number; align: BranchSide; linkY: number; linkX: number };
 
 export function placeActionMenu(
   actor: Rect, area: Rect, size: PanelSize, obstacles: Rect[], preferLeft: boolean, status?: StatusRow,
 ): RootPosition {
-  const best = rootCandidates(actor, area, size, obstacles, preferLeft, status).reduce((a, b) => a.score <= b.score ? a : b);
+  const best = bestCandidate(rootCandidates(actor, area, size, obstacles, preferLeft, status));
   return rootPosition(best);
 }
 
@@ -125,7 +131,7 @@ export function placeActionMenuBranch(
       }];
     });
   });
-  const best = [...row, ...stack].reduce((a, b) => a.score <= b.score ? a : b);
+  const best = bestCandidate([...row, ...stack]);
   return { left: best.left, top: best.top, align: best.align, linkY: best.linkY, linkX: best.linkX };
 }
 

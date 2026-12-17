@@ -39,5 +39,5 @@ export function formationMotion(before: readonly Fighter[], after: readonly Figh
 
 // Don't restart a slide when only PV totals, effects or initiative change.
 export function formationKey(fighters: readonly Fighter[]) {
-  return fighters.map(f => JSON.stringify([f.id, f.side, f.rank, f.slot, f.hp > 0, Boolean(f.isBoss)])).sort().join('|');
+  return fighters.map(f => JSON.stringify([f.id, f.side, f.rank, f.slot, f.hp > 0, Boolean(f.isBoss)])).sort((a, b) => a.localeCompare(b) || (a < b ? -1 : Number(a > b))).join('|');
 }

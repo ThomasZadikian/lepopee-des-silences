@@ -262,7 +262,7 @@ function switchMode(value: boolean) {
 
 function inspectCenter(event: MouseEvent) {
   const node = centerTalent.value;
-  if (node) inspect(event, { node, type: heroic.value ? 'final' : 'innate' });
+  if (node) void inspect(event, { node, type: heroic.value ? 'final' : 'innate' });
 }
 
 function focusTalent(item: Focus) {

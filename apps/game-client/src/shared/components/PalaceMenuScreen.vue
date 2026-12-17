@@ -79,7 +79,9 @@ function handleKey(event: KeyboardEvent) {
       </header>
       <div class="atlas-page"><slot /></div>
     </div>
-    <div v-if="$slots.dock" ref="floatingDock" class="palace-screen__dock" data-floating-menu-dock><slot name="dock" /></div>
+    <div v-if="$slots.dock" ref="floatingDock" class="palace-screen__dock" data-floating-menu-dock>
+      <div class="palace-screen__dock-items"><slot name="dock" /></div>
+    </div>
     <div v-if="motion" :key="screenKey ?? mode" class="palace-screen__reveal"
       :data-menu-reveal="screenKey ?? mode" aria-hidden="true" />
   </dialog>
@@ -111,7 +113,7 @@ function handleKey(event: KeyboardEvent) {
   transform: translateX(-50%); display: grid; justify-items: center; gap: .3rem;
   max-width: calc(100vw - 1.5rem); pointer-events: none;
 }
-.palace-screen__dock :slotted(nav) { pointer-events: auto; }
+.palace-screen__dock-items { display: contents; pointer-events: auto; }
 .palace-screen__reveal {
   position: fixed; inset: 0; z-index: 20; pointer-events: none; visibility: hidden;
   background: linear-gradient(110deg, #0d1b20 12%, #21413c 82%, #a47846);

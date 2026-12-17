@@ -103,8 +103,6 @@ const pointerTarget = ref<string | null>(null);
 const keyboardTarget = ref<string | null>(null);
 const inspectionId = ref<string | null>(null);
 const inspection = ref<HTMLElement>();
-const inspectionTriggers = new Map<string, HTMLButtonElement>();
-const stageTargetButtons = new Map<string, HTMLButtonElement>();
 const anchors = shallowRef<BattleAnchors>({});
 const aspect = ref(16 / 9);
 const motionOverride = ref<boolean>();
@@ -709,13 +707,13 @@ const stageHighlight = computed(() => {
   const subject = availableTargets.value.find(fighter => fighter.id === activeStageTarget.value);
   return subject ? { id: subject.id, side: subject.side } : null;
 });
-function registerSceneButton(map: Map<string, HTMLButtonElement>, id: string, element: unknown) {
-  if (element instanceof HTMLButtonElement) map.set(id, element);
-  else map.delete(id);
+function sceneButton(attribute: 'data-stage-target' | 'data-inspect-enemy', id: string) {
+  return Array.from(dialog.value?.querySelectorAll<HTMLButtonElement>(`button[${attribute}]`) ?? [])
+    .find(button => button.getAttribute(attribute) === id);
 }
 function focusStageTarget(id = availableTargets.value[0]?.id) {
   void nextTick(() => {
-    const button = id ? stageTargetButtons.get(id) : undefined;
+    const button = id ? sceneButton('data-stage-target', id) : undefined;
     if (button) button.focus();
     else targetBar.value?.querySelector<HTMLButtonElement>('.cancel-target')?.focus();
   });
@@ -739,7 +737,7 @@ function blurTarget(id: string) {
 function closeInspection(restoreFocus = true) {
   const id = inspectionId.value;
   inspectionId.value = null;
-  if (id && restoreFocus) void nextTick(() => inspectionTriggers.get(id)?.focus());
+  if (id && restoreFocus) void nextTick(() => sceneButton('data-inspect-enemy', id)?.focus());
 }
 function inspectEnemy(id: string) {
   if (!canInspect.value || !inspectable.value.has(id)) return;
@@ -1108,7 +1106,6 @@ onBeforeUnmount(() => {
         <span v-if="fighter.hp > 0 && points[fighter.id] && tamedFrenzy(fighter)" class="tamed-frenzy-aura"
           :style="targetStyle(fighter.id)" aria-hidden="true" />
         <button v-if="fighter.hp && points[fighter.id] && targetIds.has(fighter.id)" type="button" class="stage-target"
-          :ref="element => registerSceneButton(stageTargetButtons, fighter.id, element)"
           :aria-label="[`Viser ${journalFighterName(battle.fighters, fighter.id)}`, targetPreviews.get(fighter.id)?.label].filter(Boolean).join(' · ')"
           :data-stage-target="fighter.id" :data-side="fighter.side" :data-bond-rank="bondRankTargets.has(fighter.id) || undefined"
           :class="{ aiming: activeStageTarget === fighter.id }"
@@ -1117,7 +1114,6 @@ onBeforeUnmount(() => {
           <span class="target-marker" aria-hidden="true">{{ fighter.side === 'ally' ? '+' : '⌖' }}</span>
         </button>
         <button v-else-if="points[fighter.id] && canInspect && fighter.side === 'enemy' && inspectable.has(fighter.id)" type="button"
-          :ref="element => registerSceneButton(inspectionTriggers, fighter.id, element)"
           class="stage-inspect" :data-inspect-enemy="fighter.id" :style="targetStyle(fighter.id)"
           :aria-label="`Inspecter ${journalFighterName(battle.fighters, fighter.id)}`" :aria-expanded="inspectionId === fighter.id"
           @click="inspectEnemy(fighter.id)">
@@ -1143,7 +1139,6 @@ onBeforeUnmount(() => {
           </span>
           <button v-if="fighter.side === 'ally'" type="button" class="party-portrait"
             :disabled="!canInspect && !canTargetPortrait(fighter)"
-            :ref="element => { if (!fighter.hp) registerSceneButton(stageTargetButtons, fighter.id, element) }"
             :data-stage-target="canTargetPortrait(fighter) ? fighter.id : undefined"
             :data-side="canTargetPortrait(fighter) ? fighter.side : undefined"
             :aria-label="canTargetPortrait(fighter) ? 'Viser ' + fighter.name + ' (K.O.)' : 'Fiche de ' + fighter.name"

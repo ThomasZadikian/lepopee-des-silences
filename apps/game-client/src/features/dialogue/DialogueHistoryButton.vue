@@ -32,14 +32,14 @@ if (runId) watch(runId, () => { if (expanded.value) close(); });
 </script>
 
 <template>
-  <div v-if="runId" class="dialogue-history" @click.stop>
+  <div v-if="runId" class="dialogue-history">
     <button ref="trigger" class="dialogue-history__button" type="button" aria-haspopup="dialog"
-      :aria-expanded="expanded" data-dialogue-history-open @click="open">
+      :aria-expanded="expanded" data-dialogue-history-open @click.stop="open">
       <span aria-hidden="true">◇</span> Historique
     </button>
     <dialog v-if="expanded" ref="dialog" class="dialogue-history__panel"
       aria-label="Historique des dialogues" @keydown.stop @cancel.prevent.stop="close"
-      @click.self="close">
+      @click.stop.self="close">
       <div class="dialogue-history__sheet">
         <header class="dialogue-history__heading">
           <div>

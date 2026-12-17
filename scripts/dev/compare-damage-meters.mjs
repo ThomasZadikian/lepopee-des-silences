@@ -46,7 +46,7 @@ export function compareMeters(before, after) {
     warnings.push('Conditions différentes : vérifier la composition adverse, la salle, la météo et les lois.');
   const rowsA = aReport.entries.filter(row => row.side === 'Player');
   const rowsB = bReport.entries.filter(row => row.side === 'Player');
-  const names = [...new Set([...rowsA, ...rowsB].map(row => row.sourceName))].sort();
+  const names = [...new Set([...rowsA, ...rowsB].map(row => row.sourceName))].sort((a, b) => a.localeCompare(b, 'fr'));
   const summary = (label, left, right) => {
     const baseline = totals(left, aReport);
     const variation = totals(right, bReport);
