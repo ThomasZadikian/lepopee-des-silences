@@ -48,6 +48,8 @@ function Invoke-TestServiceProcess {
         PlayerDb = $env:ConnectionStrings__PlayerDb
         CatalogDb = $env:ConnectionStrings__CatalogDb
         Seed = $env:CatalogSeed__ApplyOnStartup
+        RunsEnabled = $env:CatalogContent__RunsEnabled
+        PublishHall = $env:CatalogContent__PublishHallCombatLoop
         Cors = $env:Cors__AllowedOrigins__0
         DevTools = $env:DevTools__Enabled
         DevToolsToken = $env:DevTools__Token
@@ -97,7 +99,9 @@ try {
         Assert-LedsStartup ($process.EngineDb -match '^Host=127\.0\.0\.1;Port=5432;Database=leds_game_engine;') 'Game Engine DB must stay local.'
         Assert-LedsStartup ($process.PlayerDb -match '^Host=127\.0\.0\.1;Port=5433;Database=leds_player;') 'Player DB must stay local.'
         Assert-LedsStartup ($process.CatalogDb -match '^Host=127\.0\.0\.1;Port=5434;Database=leds_catalog;') 'Catalog seeding must stay local.'
-        Assert-LedsStartup ($process.Seed -eq 'true') 'Fresh Catalog needs its base data.'
+        Assert-LedsStartup ($process.RunsEnabled -eq 'true') 'The local launcher must enable normal traversals.'
+        Assert-LedsStartup ($process.PublishHall -eq 'true') 'The local launcher must publish the Hall catalog.'
+        Assert-LedsStartup ($process.Seed -eq 'false') 'Do not reintroduce the legacy catalog seed.'
         Assert-LedsStartup ($process.Cors -eq 'http://localhost:5173') 'Browser origin must match Vite.'
         Assert-LedsStartup ($process.DevTools -eq 'true' -and $process.ViteDevTools -eq 'true') 'Enable DevTools in API and browser.'
         Assert-LedsStartup ($process.ViteEngine -eq 'http://localhost:5187' -and $process.VitePlayer -eq 'http://localhost:5189') 'Browser APIs must target local URLs.'

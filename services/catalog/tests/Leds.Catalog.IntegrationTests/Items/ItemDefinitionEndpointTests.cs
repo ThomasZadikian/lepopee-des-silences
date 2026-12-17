@@ -110,13 +110,11 @@ public sealed class ItemDefinitionEndpointTests
     {
         // fixture.item.ledger is seeded with Rarity="Unique" → 1000 Éclats du Palais.
         var response = await _client.GetAsync("/api/v2/catalog/item-definitions/fixture.item.ledger");
-        var payload = await response.Content.ReadFromJsonAsync<GetItemDefinitionByKeyResponse>();
-
-        payload.Should().NotBeNull();
-        payload!.Definition.Should().NotBeNull();
-        payload.Definition!.PalaceShardCost.Should().Be(1000);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        body.GetProperty("definition").TryGetProperty("himLitShardCost", out _).Should().BeFalse();
+        var definition = body.GetProperty("definition");
+        definition.GetProperty("palaceShardCost").GetInt32().Should().Be(1000);
+        definition.TryGetProperty("himLitShardCost", out _).Should().BeFalse();
     }
 
     [Fact]
