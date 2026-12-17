@@ -24,12 +24,14 @@ Dans le Hall, les deux modes utilisent la même définition procédurale de la *
 
 Pour une autre pièce, relève dans le Catalogue ses sorties, sa population, ses textes et deux ou trois repères visuels. Décline la même grammaire de lisibilité, sans plaquer le Hall ou inventer du canon. L’Île des développeurs est la seconde référence commune : une terrasse hors canon, en pierre claire et ouverte sur la mer. Elle reprend la profondeur du Hall sans en copier le mobilier. Les seuils lisibles et l’aire de combat dégagée priment également sur le décor.
 
+Le [Hall suspendu](hall-suspendu.md) est une variante opt-in : les ressources de décor remises et validées pour cet essai sont une exception ciblée, pas une autorisation d’import générique pour les autres pièces.
+
 Source : [architecture du Hall](../../apps/game-client/src/features/infinite-way/hallInterior.ts), [scène de combat du Hall](../../apps/game-client/src/features/side-battle/sharedHallStage.ts), [contrôle des bougies](../../apps/game-client/src/features/infinite-way/HallSconcesControl.vue).
 
 ## Unités et combat
 
 - Une silhouette se reconnaît de profil même en petit : forme extérieure, volume dominant, détail signature, contraste avant couleur. Fais différer le Veilleur, le Porteur de Plateau et la Sentinelle par leur posture et leurs formes, pas seulement leur palette.
-- Génère la figure, les formes, les matériaux et les variantes par code ; ne charge pas de PNG, de modèle importé, ni la maquette. Garde le cel shading et une lecture claire des cibles. Le [guide de génération](generation-unites.md) donne les clés Catalogue et les points d’entrée.
+- Génère la figure, les formes, les matériaux et les variantes par code ; ne charge pas de PNG, de modèle importé, ni la maquette, hors les atlas pixel art du casting suivant la référence approuvée du Porteur. Garde le cel shading et une lecture claire des cibles. Le [guide de génération](generation-unites.md) donne les clés Catalogue et les points d’entrée.
 - Les rangs Avant, Milieu et Arrière doivent se lire sans déduire une règle d’une simple taille ou d’un changement de perspective. Tous les combattants doivent rester visibles dans la formation maximale. Les menus apparaissent près de l’unité active, sans couvrir les cibles ou le journal.
 - Communique la **portée** séparément d’une **loi**, d’un **coût** ou d’une **immunité**. Le serveur fixe cibles et prévisions ; ne les déduis pas de la position des modèles. Une attaque ou un soin donne un retour à son moment d’exécution, pas à la fin de tous les tours ennemis.
 - Le mouvement est un renfort visuel : petites attentes, pas d’approche, impacts et déploiement. Garder le texte, la sélection et les prévisions utilisables quand les animations sont coupées. Le journal reste accessible au verdict.

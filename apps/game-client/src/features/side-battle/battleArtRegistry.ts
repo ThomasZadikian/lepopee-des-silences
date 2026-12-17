@@ -11,9 +11,9 @@ const allies = new Map([
   ['character.john', 'john'],
 ]);
 
-// The Hall falls back to the Memory scaffold: include its bound residents,
-// unbound Memory enemies and the Memory boss, not just the common opening draw.
-export const hallEnemyFigures = {
+// Renderable catalogue keys, including historic or future content. This
+// lookup neither publishes an encounter nor defines the current Hall cast.
+export const catalogEnemyFigures = {
   'canon.enemy.veilleur-tapis': 'veilleur-tapis',
   'canon.enemy.majordome': 'majordome',
   'canon.enemy.porteur-plateau': 'porteur-plateau',
@@ -26,7 +26,7 @@ export const hallEnemyFigures = {
 } as const;
 
 const enemies = new Map([
-  ...Object.entries(hallEnemyFigures),
+  ...Object.entries(catalogEnemyFigures),
   ['canon.enemy.himlit', 'himlit'],
   ['canon.enemy.himlit.weakened', 'himlit'],
   ['boss.final.himlit', 'himlit'],

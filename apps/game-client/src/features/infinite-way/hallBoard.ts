@@ -18,7 +18,7 @@ export function createHallBoard(host: HTMLElement, positions: HallPosition[], on
   const renderer = new WebGLRenderer({ alpha: false, antialias: true, powerPreference: 'low-power' });
   const doors = options?.doors ?? positions.filter(pos => pos.door);
   const backdrop = options?.island ? createIslandProjectionArt(doors)
-    : options?.hall ? createHallProjectionArt(doors, options.floor) : undefined;
+    : options?.hall ? createHallProjectionArt(doors, options.floor, refresh) : undefined;
   const depth = !!backdrop;
   const fineHall = !!options?.hall && !options?.island;
   if (depth) renderer.autoClear = false;

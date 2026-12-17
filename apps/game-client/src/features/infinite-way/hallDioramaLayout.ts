@@ -1,0 +1,68 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { HALL_STAIR_FOOT, type HallFloorPoint } from './hallFloorLayout';
+
+export const HALL_DIORAMA = {
+  halfSide: 7,
+  stairFoot: -5.24,
+  entrance: 5.96,
+  laneScale: .75,
+  floorY: .045,
+} as const;
+
+export interface HallDioramaOrbit {
+  yaw: number;
+  pitch: number;
+  zoom: number;
+}
+
+/** Pure display mapping: retain IDs, links and event state from the run. */
+export function layoutHallDiorama(floor: readonly HallFloorPoint[]) {
+  const entrance = floor.find(point => point.id === 'start')?.z ?? 4.85;
+  return floor.map(point => {
+    const depth = MathUtils.clamp((point.z - HALL_STAIR_FOOT) / (entrance - HALL_STAIR_FOOT), 0, 1);
+    return {
+      ...point,
+      x: point.x * HALL_DIORAMA.laneScale,
+      z: MathUtils.lerp(HALL_DIORAMA.stairFoot, HALL_DIORAMA.entrance, depth),
+    };
+  });
+}
+
+export function createHallDioramaCamera(aspect: number, orbit: HallDioramaOrbit) {
+  const camera = new PerspectiveCamera(39, aspect, .1, 180);
+  placeHallDioramaCamera(camera, orbit);
+  return camera;
+}
+
+export function placeHallDioramaCamera(camera: PerspectiveCamera, { yaw, pitch, zoom, mode }: HallDioramaCameraOrbit, focus?: { x: number; z: number }, followBlend = mode === 'follow' ? 1 : 0) {
+  const elevation = MathUtils.clamp(pitch, .10, 1.21);
+  const wideDistance = Math.max(33, 31 / camera.aspect), followDistance = Math.max(15, 15 / camera.aspect);
+  const baseDistance = MathUtils.lerp(wideDistance, followDistance, followBlend);
+  const distance = Math.max(MathUtils.lerp(10.7, 14.8, followBlend), baseDistance / MathUtils.clamp(zoom, .7, 2.55));
+  const horizontal = distance * Math.cos(elevation);
+  const pivot = { x: .65 * (focus?.x ?? 0) * followBlend, z: .73 * (focus?.z ?? 0) * followBlend };
+  const y = MathUtils.lerp(1.1, .34, followBlend);
+  camera.position.set(pivot.x + horizontal * Math.sin(yaw), y + distance * Math.sin(elevation), pivot.z + horizontal * Math.cos(yaw));
+  camera.lookAt(pivot.x, y, pivot.z);
+  camera.updateMatrixWorld();
+}
+
+export function projectHallDioramaPoint(
+  camera: PerspectiveCamera,
+  point: Pick<HallFloorPoint, 'x' | 'z'>,
+  height: number = HALL_DIORAMA.floorY,
+) {
+  const clip = new Vector3(point.x, height, point.z).project(camera);
+  if (!Number.isFinite(clip.z) || clip.z < -1 || clip.z > 1) return undefined;
+  return { x: 50 + 50 * clip.x, y: 50 - 50 * clip.y };
+}
+
+export const HALL_DIORAMA_MERCHANT = { x: -5.16, z: 5.25 } as const;
+export const HALL_DIORAMA_EXIT_REST = { x: 3.42, z: -5.14 } as const;
+
+export const hallOrbitPresets = {
+  wide: { yaw: .29, pitch: .68, zoom: 1, mode: 'wide' },
+  follow: { yaw: 0, pitch: .56, zoom: 1, mode: 'follow' },
+} as const;
+
+export type HallDioramaCameraOrbit = HallDioramaOrbit & { mode?: 'wide' | 'follow' };

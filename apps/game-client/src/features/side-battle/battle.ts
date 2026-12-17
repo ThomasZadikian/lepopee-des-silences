@@ -35,7 +35,7 @@ export type BattlePose = {
 };
 type Side = 'ally' | 'enemy';
 export type Fighter = {
-  id: string; name: string; side: Side; figure: string;
+  id: string; name: string; side: Side; figure: string; sourceKey?: string | null;
   hp: number; maxHp: number;
   level?: number | null;
   rarity?: string | null;

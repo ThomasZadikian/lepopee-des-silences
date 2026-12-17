@@ -791,6 +791,7 @@ watch(() => route.params.runId, async () => {
               :room="runStore.currentRun.currentRoom"
               :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
+              :party="runStore.currentRun.party?.members"
               :room-number="runStore.currentRun.currentRoomNumber"
               :encounter-previews="hallEncounterPreviews?.previews"
               @enter="handleNodeEnter"

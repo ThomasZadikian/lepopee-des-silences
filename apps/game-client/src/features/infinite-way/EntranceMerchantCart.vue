@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
+import { characterSpritesEnabled } from '../side-battle/characterSprites';
+const showSprite = characterSpritesEnabled();
 
 defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ open: [] }>();
@@ -30,14 +33,16 @@ defineExpose({ focus: () => button.value?.focus() });
       <path d="M86 29v4m-3 1h8l2 3-2 9h-8l-1-9Z" fill="#f7be69" stroke="#81543c" stroke-width="1.4"/>
       <path d="M87 36v8" stroke="#fff1b1" stroke-width="1.6"/>
     </svg>
+    <CharacterSpriteFrame v-if="showSprite" figure="marchand" direction="SW" class="merchant-figurine" />
     <span>Comptoir</span>
   </button>
 </template>
 
 <style scoped>
-.caravan{display:grid;justify-items:center;gap:0;min-width:76px;padding:0 3px 1px;border:0;border-radius:8px;
+.caravan{position:relative;display:grid;justify-items:center;gap:0;min-width:76px;padding:0 3px 1px;border:0;border-radius:8px;
   color:#ffe4ad;background:transparent;cursor:pointer;text-shadow:0 2px 4px #0e1725}
 .caravan svg{display:block;width:clamp(74px,8vw,112px);height:auto;filter:drop-shadow(0 3px 3px #140b115c)}
+.caravan .merchant-figurine{position:absolute;width:60%;left:58%;bottom:21%;pointer-events:none}
 .caravan span{font-size:clamp(10px,1vw,12px);font-weight:650;padding:1px 7px;border-radius:5px;
   background:#122431eb;border:1px solid #b78b54}
 .caravan:hover:not(:disabled) svg,.caravan:focus-visible svg{filter:drop-shadow(0 0 6px #f4ba6eaa) brightness(1.13)}

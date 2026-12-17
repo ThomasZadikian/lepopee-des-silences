@@ -38,6 +38,8 @@ import { spellArtFootprint, spellContactFootprint, spellFootprintStyle, type Spe
 import SentinelGroundEffect from './SentinelGroundEffect.vue';
 import { journalFighterName } from './battleJournal';
 import { entranceHighlight } from './battleEntrance';
+import CharacterSpriteFrame from './CharacterSpriteFrame.vue';
+import { characterSpriteFor, characterSpritesEnabled, combatSpriteView, spriteBody, spriteCell, spriteFoot } from './characterSprites';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { placeFighterFrames } from './fighterFramePlacement';
 import { projectActionFrame, projectFormation, projectRankLanes, projectSpellFootprint, projectSpellGroundWave, type BattleAnchors } from './formation';
@@ -50,6 +52,7 @@ import { useLiveSideBattle, turnPresentationMs, type LiveCommand } from './liveB
 import { commandVitalityCost, targetPreviewLabel } from './targetPreview';
 import type { TacticalTargetPreviewDto } from '../combat/types/combatContracts';
 import { HALL_ROOM_KEY, hallDoorAnchors } from '../infinite-way/hallDecor';
+import { hallDioramaEnabled } from '../infinite-way/hallDioramaFlag';
 import { isDeveloperIslandRoom } from '../infinite-way/islandDecor';
 import IslandScenerySvg from '../infinite-way/IslandScenerySvg.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
@@ -58,6 +61,7 @@ import type { createSideBattleScene } from './scene';
 
 const props = defineProps<{ motion: boolean; runId: string; roomName?: string; room?: RoomDto }>();
 const sharedHall = computed(() => props.room?.catalogRoomKey === HALL_ROOM_KEY);
+const sharedDiorama = computed(() => sharedHall.value && hallDioramaEnabled());
 const sharedIsland = computed(() => isDeveloperIslandRoom(props.room?.catalogRoomKey));
 const stageDoors = computed(() => hallDoorAnchors(props.room?.nodes ?? []));
 const emit = defineEmits<{ finished: [status: 'Completed' | 'Failed' | 'Escaped']; sceneReady: []; scriptedDefeat: [] }>();
@@ -274,6 +278,8 @@ const sealAnnouncement = computed(() => {
   return ranks ? `Sceau de la Sentinelle : ${ranks}.${safe ? ` Rang sûr : ${safe}.` : ''}` : '';
 });
 const poseSerial = ref(0);
+const sprites = characterSpritesEnabled();
+const spriteKey = (fighter: Fighter) => characterSpriteFor(fighter, sprites);
 const svgCounterGuard = createInterposeTracker();
 const svgClock = ref<number>(0);
 let beganAt = 0;
@@ -523,6 +529,18 @@ function spriteMotion(fighter: Fighter) {
     '--pose-hand': `${direction * pose.hand}px`, '--pose-front': `${direction * pose.front}rad`,
     '--pose-rear': `${direction * pose.rear}rad`, '--pose-cloth': `${-direction * pose.swing * .12}rad`,
   };
+}
+function figureSize(fighter: Fighter) {
+  const point = points.value[fighter.id];
+  if (!point || !spriteKey(fighter)) return { width: `${point?.width ?? 8}%` };
+  // Match WebGL's projected distance from head to ground, avoiding widths
+  // inherited from the procedural shapes (some have very wide accessories).
+  const artHeight = Math.max(0, point.feet - point.y);
+  return { width: `${artHeight * spriteCell / spriteBody / aspect.value}%` };
+}
+function svgSpriteView(fighter: Fighter) {
+  const spin = livePose.value?.actor === fighter.id ? svgPose.value?.pose?.rotation ?? 0 : 0;
+  return combatSpriteView(fighter.side, Math.cos(spin) < 0);
 }
 const inspectionPosition = computed(() => {
   const point = inspectionId.value && points.value[inspectionId.value];
@@ -936,7 +954,8 @@ onMounted(async () => {
     if (!alive || !stage.value) return;
     scene = makeScene(stage.value, releaseScene, position => { anchors.value = position; },
       (sharedHall.value || sharedIsland.value) ? { doors: stageDoors.value,
-        sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value } : undefined);
+        sconcesExtinguished: sconcesExtinguished.value, island: sharedIsland.value,
+        diorama: sharedDiorama.value } : undefined);
     scene.update(battle.value, motionEnabled.value, live.entranceStartedAt.value, livePose.value, entering.value);
     scene.setPendingSeals(entering.value ? new Set() : markedRanks.value);
     scene.setUnavailable(unavailableIds.value);
@@ -959,7 +978,7 @@ onBeforeUnmount(() => {
   <dialog ref="dialog" class="side-battle" :class="{ still: !motionEnabled }" :data-result="verdict" :data-entering="entering || undefined"
     :data-resolving-action="resolvingAction || undefined" :style="{ '--combat-hud-fade': `${combatHudFadeMs}ms` }"
     aria-labelledby="side-battle-title" closedby="none" @cancel.prevent="cancel" @keydown="keyboard" @pointerdown="dismissOutsideControls">
-    <div class="stage" :data-room-art="sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
+    <div class="stage" :data-room-art="sharedDiorama && hasScene ? 'shared-hall-diorama' : sharedHall ? 'shared-hall' : sharedIsland ? 'shared-island' : 'classic'"
       :data-sconces="sconcesExtinguished ? 'out' : 'lit'" :data-renderer="hasScene ? 'three' : 'flat'" :style="quakeTiming">
       <div ref="stage" class="canvas" aria-hidden="true"></div>
       <span v-for="fighter in battle.fighters.filter(unit => unit.figure === 'grand-mannequin' && unit.hp && points[unit.id])"
@@ -1027,11 +1046,12 @@ onBeforeUnmount(() => {
           :data-spinning="livePose?.actor === fighter.id && livePose.motion?.startsWith('spin') || undefined"
           :data-rear-protected="hasRearProtectionAura(fighter) || undefined"
           :data-protection-aura="hasAllyProtectionAura(fighter) || undefined"
-          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, width: `${points[fighter.id]?.width ?? 8}%`,
+          :style="{ left: `${points[fighter.id]?.groundX}%`, top: `${points[fighter.id]?.feet}%`, ...figureSize(fighter),
             ...spriteMotion(fighter), '--entry-delay': `${entranceDelay(fighter.slot ?? 0)}ms`, '--entry-duration': `${entranceTravelDuration}ms` }"
-          :viewBox="profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
+          :viewBox="spriteKey(fighter) ? `0 0 ${spriteCell} ${spriteFoot}` : profileDesigns[fighter.figure]?.viewBox.join(' ') ?? '0 0 85 115'"
           aria-hidden="true">
-          <template v-if="profileDesigns[fighter.figure]">
+          <CharacterSpriteFrame v-if="spriteKey(fighter)" :figure="fighter.figure" :direction="svgSpriteView(fighter)" :width="spriteCell" :height="spriteCell" />
+          <template v-else-if="profileDesigns[fighter.figure]">
             <path v-for="layer in profileDesigns[fighter.figure]?.layers" :key="layer.name"
               :d="asSvgPath(layer)" :fill="layer.color" :class="layerMotion[layer.name]?.className" :style="layerMotion[layer.name]?.style" />
           </template>
@@ -1418,6 +1438,7 @@ onBeforeUnmount(() => {
 }
 .stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 63% 31%,#99eed2 0,#32b8b2 32%,#0a6a83 70%,#1b4e74) }
 .stage[data-room-art='shared-hall']{background:#24212f}
+.stage[data-room-art='shared-hall-diorama']{background:#191126}
 @media (prefers-reduced-motion: no-preference) {
   .side-battle:not(.still):has([data-combat-handoff="entry"][data-handoff-frame="reveal"]) > .stage {
     transform-origin: 50% 32%;

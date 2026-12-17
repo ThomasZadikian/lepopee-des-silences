@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BufferGeometry, ExtrudeGeometry, Mesh } from 'three';
-import { battleFigureFor, battleFigureIsBoss, battleFigureMetrics, hallEnemyFigures } from './battleArtRegistry';
+import { battleFigureFor, battleFigureIsBoss, battleFigureMetrics, catalogEnemyFigures } from './battleArtRegistry';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 import { makeConstellationArt } from './constellationArt';
 import { reliefRig } from './poses';
@@ -29,7 +29,7 @@ const foes = [
 
 describe('habillages procéduraux des combats du Hall', () => {
   it('resolves every authored roster identity to a distinct skin, separate from the display name', () => {
-    expect(Object.keys(hallEnemyFigures)).toEqual(expect.arrayContaining(foes));
+    expect(Object.keys(catalogEnemyFigures)).toEqual(expect.arrayContaining(foes));
     const ids = [...party.map(key => battleFigureFor(key, 'ally')), ...foes.map(key => battleFigureFor(key, 'enemy'))];
     expect(new Set(ids).size).toBe(ids.length);
     expect(battleFigureFor(' ARCHETYPE.PORTEUR ', 'ally')).toBe('porteur');

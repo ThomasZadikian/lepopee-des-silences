@@ -45,23 +45,33 @@ Pour les rencontres à risque déclaré, une bande fixe `MinRisk`, `MaxRisk`, `M
 
 ## 2. Couverture actuelle des modèles
 
-| Groupe | Clés avec silhouette dédiée | Disponibilité |
+Le [registre de casting](../../apps/game-client/src/features/side-battle/characterCast.json) distingue les identités attestées dans le parcours courant des silhouettes que le client sait uniquement rendre. L’autorité d’apparition reste le moteur et le Catalogue, pas ce registre graphique.
+
+| Statut | Contenu | Décision graphique |
 | --- | --- | --- |
-| Alliés | `character.player.self` / `archetype.porteur` (même Porteur), `character.thomas`, `character.mane`, `character.mina`, `character.elise`, `character.john` | Le registre graphique sait les représenter. Leur recrutement et leur sélection dépendent du jeu, pas du registre graphique. |
-| Résidents du Hall | `canon.enemy.veilleur-tapis`, `canon.enemy.porteur-plateau`, `canon.enemy.sentinelle-seuil` | Rattachés à `room.halldentree` dans le Catalog ; la Sentinelle a aussi des marqueurs d'élite. Ce sont les trois définitions du vivier local ordinaire. |
-| Autres modèles en couverture Hall/Mémoire | `canon.enemy.oeil-du-visionnaire`, `canon.enemy.homoncule`, `canon.enemy.enfant-argile`, `canon.enemy.echo-colere`, `canon.enemy.imperatrice-vipere` | Le registre réserve un modèle même hors du tirage ordinaire du Hall. La Vipère est un boss compatible Mémoire, pas un résident ordinaire. |
-| Île des développeurs | `developer.enemy.training-dummy`, `developer.enemy.training-warden`, `developer.enemy.rare-training-dummy` | Mannequin et gardien cuirassé distincts ; le rare utilise la famille visuelle du mannequin. Le Catalog les lie uniquement à la terrasse d’essai. |
-| Extensions | `canon.enemy.echo-politesse` | L’Écho de Politesse est rattaché aux Couloirs et au Palier, pas au Hall. |
+| Hall jouable (`hall`) | Porteur, Mina, Mané, Thomas ; Veilleur (avec ou sans lanterne selon son talent), Porteur de Plateau, Sentinelle du Seuil, Majordome ; Him’Lit au seuil ; Marchande à l’entrée | Seules ces 11 clés alimentent les atlas client et l’export de production. La lanterne est une variante du Veilleur, pas une espèce. |
+| Récit (`story`) | Élise dans les dialogues et cinématiques du seuil | Portrait et vidéo conservés, pas d’atlas de combat Hall. Le rendu procédural reste utilisable dans l’atelier. |
+| Réserve (`reserve`) | John ; Œil du Visionnaire, Homoncule, Enfant d’Argile, Écho de Colère, Impératrice Vipère et Écho de la Politesse | Pas de nouveau sprite dans le Hall ; ne pas effacer ces définitions ou leur rendu. Selon le Catalogue publié, un profil compatible peut servir de repli quand aucun résident ne convient. |
+| Île et DevTools (`dev`) | Mannequin d’essai, Grand mannequin ; miniature du Gardien d’essai et Gardienne du Phare | Hors casting Hall ; modèles procéduraux conservés. Une miniature ne prouve pas qu’une rencontre ou un PNJ est publié. |
+| Fixtures (`fixture`) | `mane`, `elise`, `wayfinder`, `clay`, `mask` | Démonstrations uniquement ; `mane` et `elise` ne sont pas `mane-canon` et `elise-canon`. |
+
+Sources de composition : `CatalogHallStartingPartyBootstrap`, `HallStartingParty.Fill`, `CatalogHallResidentsBootstrap`, `CatalogHallWatcherBootstrap`, `EncounterCompositionPolicy`, `HallExitGuardEncounter` et `DeveloperEnemyTalentTraining` / `DeveloperBossTraining`. La configuration standard du lanceur publie le Hall reconstruit, pas le contenu historique. Cette classification ne modifie aucun tirage ni aucune donnée de jeu.
 
 Les clés d'alliés inconnues prennent `porteur`, les clés d'ennemis inconnues prennent `unknown-enemy` (par exemple Copiste Aveugle ou Page Inachevée dans le registre actuel). Ce secours garde le combat lisible mais ne vaut pas un modèle dédié. La liste de référence est [battleArtRegistry.ts](../../apps/game-client/src/features/side-battle/battleArtRegistry.ts).
 
-Sur le sol du Hall, un médaillon de combat accessible réutilise la silhouette procédurale de l’ennemi le plus rare de sa rencontre, y compris le Majordome. Les deux suites au survol restent des sceaux ; sans aperçu serveur, ne devine jamais l’adversaire. L’ancienne miniature de dialogue et le marchand restent distincts des profils combattants. L’Île utilise ses figurines d’essai et une Gardienne du Phare propre à l’exploration. Voir [hallProjectionArt.ts](../../apps/game-client/src/features/infinite-way/hallProjectionArt.ts) et [islandProjectionArt.ts](../../apps/game-client/src/features/infinite-way/islandProjectionArt.ts).
+Sur le sol du Hall, un médaillon de combat accessible réutilise l’atlas autorisé, ou à défaut la silhouette procédurale, de l’ennemi le plus rare de sa rencontre, y compris le Majordome. Les deux suites au survol restent des sceaux ; sans aperçu serveur, ne devine jamais l’adversaire. L’ancienne miniature de dialogue et le marchand restent distincts des profils combattants. L’Île utilise ses figurines d’essai et une Gardienne du Phare propre à l’exploration. Voir [hallProjectionArt.ts](../../apps/game-client/src/features/infinite-way/hallProjectionArt.ts) et [islandProjectionArt.ts](../../apps/game-client/src/features/infinite-way/islandProjectionArt.ts).
 
 ## 3. Fabrication du visuel procédural
 
-**100 % de code pour ces figures.** « Procédural » signifie ici que les contours, les volumes, les matériaux et les poses sont construits au chargement ; les silhouettes sont **dessinées par définition**, pas générées aléatoirement à chaque rencontre. Ne pas importer de sprites, de textures bitmap ou de modèles pour reproduire une silhouette.
+**100 % de code pour ces figures.** « Procédural » signifie ici que les contours, les volumes, les matériaux et les poses sont construits au chargement ; les silhouettes sont **dessinées par définition**, pas générées aléatoirement à chaque rencontre. Ne pas importer de sprites, de textures bitmap ou de modèles pour reproduire une silhouette, sauf exception explicitement validée.
 
 **Portraits fixes, exception d’interface.** Les illustrations WebP du Porteur (La Galerie), de Mina (03 · Cheffe d’orchestre), de Thomas (01 · Architecte) et de Mané (02 · Les Mains de soin) reprennent les maquettes choisies, avec fond transparent et sans texte ni interface intégrée. Comme pour les adversaires, le portrait entier se détache directement sur le décor assombri à l’annonce du tour. Référencées dans [le registre des portraits](../../apps/game-client/src/features/side-battle/heroPortraits.ts), elles sont réservées aux interfaces fixes : visages pour les vignettes compactes et la frise des tours, bustes pour la Galerie, figures entières pour le Vestiaire en traversée et les fiches Statistiques en traversée comme hors traversée. Les dialogues peuvent reprendre le même plein pied si l’identité Catalogue du héros est fournie (clé de personnage explicite, jamais le nom affiché). À défaut d’identité illustrée, les PNJ gardent leur silhouette générique. Une image manquante ou non approuvée conserve le rendu procédural ; aucun de ces fichiers n’est utilisé par les modèles animés du plateau, les miniatures d’exploration ni les décors.
+
+**Figurines pixel art, exception approuvée.** Le [dossier des atlas](../../apps/game-client/src/assets/character-sprites/) contient le Porteur fourni par Thomas, copié sans retouche, et dix PNG ASTRA réutilisés tels quels pour les avatars actifs du Hall. Les calques, manifestes de lumière et portraits ne remplacent pas les règles du moteur. Un fichier RGBA de 192 × 128 px par identité graphique, six poses de 64 × 64 px : S, SE, E sur la première rangée ; N, SW, W sur la seconde. Pivot au sol en (32,60) ; viser une hauteur peinte allant de y=4 à y=59, sauf silhouettes basses. Marge transparente sur chaque bord ; les contours, les plis, les reflets d’accessoires et les ombres sont tracés à l’échelle du pixel. S/SE/E/N sont des dessins distincts ; les vues réciproques SW/W peuvent reprendre les poses en miroir quand l’accessoire le permet.
+
+[Le registre d’atlas](../../apps/game-client/src/features/side-battle/characterSprites.ts) rejoint les clés de figurine stables, jamais les noms affichés. Le client ouvre la bonne vue près du dernier nœud confirmé du Hall, sur les miniatures d’ennemis et de PNJ, et en combat (E pour les alliés, W pour les ennemis au repos). Three.js réutilise une texture par identité et par scène, en filtrage nearest ; le secours SVG reprend les mêmes atlas. Les déplacements, impacts, K.-O., tailles, sélections et effets existants restent pilotés par le moteur de rendu. Aucun dessin de marche ou de frappe image par image n’est inclus : seules les poses directionnelles ont été adaptées. Les illustrations des menus, les dialogues et les cinématiques ne sont pas remplacés.
+
+En cas d’absence d’atlas ou d’échec de chargement dans Three.js, la figurine procédurale reste disponible ; le paramètre d’URL `?figures=original` permet de la rétablir pour tout le casting (l’ancien `?porteur=original` fonctionne encore). Le fichier PNG explicitement sélectionné est la donnée visuelle, pas une autorisation d’importer ou d’exécuter un module fourni séparément.
 
 1. Définir les masses et les signes distinctifs dans [catalogProfiles.ts](../../apps/game-client/src/features/side-battle/catalogProfiles.ts) ou [figureProfiles.ts](../../apps/game-client/src/features/side-battle/figureProfiles.ts). Chaque couche est un polygone ordonné `outline`, avec un nom stable, une épaisseur `depth`, une profondeur `z`, une couleur et éventuellement `glow`. Le sol de la figure est `y = 0` ; la vue SVG inverse Y. Prévoir un `viewBox` contenant le dessin, y compris les accessoires.
 2. Enregistrer `sourceKey → figure`, puis renseigner `scale`, `head` et `width` dans [battleArtRegistry.ts](../../apps/game-client/src/features/side-battle/battleArtRegistry.ts). La hauteur ancre les cadres, la largeur aide à garder l'espacement ; ces valeurs ne règlent pas la portée. Valider la forme au cadrage réel : la capeline du Veilleur, le plateau et les trois tasses, ou le chapiteau et la veine froide de la Sentinelle doivent rester reconnaissables sans compter sur la couleur seule.
@@ -71,7 +81,7 @@ Sur le sol du Hall, un médaillon de combat accessible réutilise la silhouette 
 
 **Portrait du Comptoir.** Le plein pied détouré de la marchande, dans `assets/npc-portraits`, est réservé au dialogue et aux transactions du Comptoir. La carriole d’entrée est un SVG procédural, séparé du graphe et utilisable sans WebGL.
 
-**Portraits des adversaires du Hall.** Le Veilleur, le Porteur de Plateau, la Sentinelle du Seuil et le Majordome ont chacun une vignette et une illustration de corps entier. Ces WebP ont un fond transparent : les visages reprennent le cadre de la frise ou du dossier ennemi révélé, et le plein pied se détache directement sur le décor assombri à l’annonce du tour. Le Veilleur n’apparaît avec sa lanterne bleue que lorsque son profil l’a effectivement débloquée. Les autres adversaires gardent le rendu procédural, comme le plateau, les figurines et les effets animés de tous les ennemis.
+**Portraits des adversaires du Hall.** Le Veilleur, le Porteur de Plateau, la Sentinelle du Seuil et le Majordome ont chacun une vignette et une illustration de corps entier. Ces WebP ont un fond transparent : les visages reprennent le cadre de la frise ou du dossier ennemi révélé, et le plein pied se détache directement sur le décor assombri à l’annonce du tour. Le Veilleur n’apparaît avec sa lanterne bleue que lorsque son profil l’a effectivement débloquée. Un portrait n’est pas un sprite : seuls les atlas du casting Hall s’appliquent aux figurines ; décors, effets animés et modèles non admis restent procéduraux.
 
 ### Thomas · Architecte 01
 
@@ -94,3 +104,13 @@ Depuis la racine du dépôt, après installation des dépendances du client :
 dotnet test services/game-engine/tests/Leds.GameEngine.UnitTests --filter 'FullyQualifiedName~EncounterComposition|FullyQualifiedName~CombatEncounterDraftGenerator|FullyQualifiedName~SideBattle|FullyQualifiedName~TacticalEnemyTurnDriver'
 npm --prefix apps/game-client test -- battleArtRegistry poses formation HallSideBattle.live hallProjectionArt sharedHallStage
 ```
+
+## Export de références à un artiste
+
+Depuis la racine du dépôt : `python scripts/dev/export-hall-art-kit.py Hall-References.zip`.
+Le ZIP contient les portraits des clés `hall`, les noms exacts, le brief et le Porteur de référence.
+Ne pas joindre les atlas de réserve, de récit, de l’Île ou des fixtures à cette commande. Pour
+préparer une autre salle, attester d’abord que son personnage est réellement raccordé au parcours
+normal, puis documenter son périmètre et ajouter la bonne référence graphique. Un PNG trouvé
+dans une ancienne archive, un profil déclaré dans le Catalogue ou une entrée du registre de rendu
+n’est jamais une preuve d’activation.

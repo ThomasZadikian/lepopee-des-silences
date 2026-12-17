@@ -1,6 +1,6 @@
 import {
-  AmbientLight, BoxGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, Fog,
-  Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, OrthographicCamera,
+  AmbientLight, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DepthTexture, DirectionalLight, Fog,
+  Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera,
   PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type WebGLRenderer,
 } from 'three';
@@ -13,6 +13,9 @@ import { makeHallCandlelight, makeHallLightSurface } from './hallCandlelight';
 import { createHallFloorMedallions, type HallMedallionState } from './hallFloorMedallions';
 import type { HallFloorPoint } from './hallFloorLayout';
 import { createHallTreasureArt } from './hallTreasureArt';
+import { hallPorteurPosition } from './hallPorteur';
+import { porteurHallHeight, characterSpritesEnabled } from '../side-battle/characterSprites';
+import { createCharacterSpriteArt, mountSpriteMiniature, refreshSpriteMiniatures } from '../side-battle/characterSpriteArt';
 import { createHallCampArt } from './hallCampArt';
 import type { HallTreasurePlacement } from './hallTreasures';
 
@@ -33,7 +36,7 @@ export function hallCombatFigure(asset: string) {
  * Cache the furnished Hall. Only resizing, candle state or changing the
  * the active medallions or illuminated links requires repainting the geometry.
  */
-export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], floor: readonly HallFloorPoint[] = []) {
+export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], floor: readonly HallFloorPoint[] = [], refresh?: () => void) {
   let combatArt: ReturnType<typeof makeConstellationArt> | undefined;
   const background = new Scene();
   background.background = new Color('#211e28');
@@ -134,13 +137,35 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
     const id = hallCombatFigure(asset);
     if (!id) return asset === 'majordome' || asset === 'marchand' ? npc(asset) : undefined;
     const silhouette = (combatArt ??= makeConstellationArt()).figure(id);
-    silhouette.scale.setScalar(Math.min(.36, .95 / battleFigureMetrics(id, 'enemy').head));
+    const head = battleFigureMetrics(id, 'enemy').head;
+    const scale = Math.min(.36, .95 / head);
+    silhouette.scale.setScalar(scale);
     silhouette.rotation.y = .10;
-    return silhouette;
+    return mountSpriteMiniature(spriteArt, silhouette, id, head * scale, 'SW').root;
   }
 
   const medallions = floor.length ? createHallFloorMedallions(hall.group, floor, figure) : undefined;
   let trailDirty = false;
+  const spriteArt = typeof document !== 'undefined' && floor.length && characterSpritesEnabled() ? createCharacterSpriteArt(() => {
+    if (spriteArt) refreshSpriteMiniatures(hall.group, spriteArt);
+    hero.visible = !!heroPosition && !!heroSprite?.ready();
+    trailDirty = true;
+    refresh?.();
+  }) : undefined;
+  const hero = new Group();
+  const heroSprite = spriteArt?.make('porteur', porteurHallHeight, 'SE');
+  const contactGeometry = heroSprite ? new CircleGeometry(.48, 24) : undefined;
+  const contactMaterial = heroSprite ? new MeshBasicMaterial({ color: '#181322', transparent: true, opacity: .46, depthWrite: false }) : undefined;
+  let heroPosition: ReturnType<typeof hallPorteurPosition>;
+  if (heroSprite) {
+    const shadow = new Mesh(contactGeometry, contactMaterial);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.y = .56;
+    shadow.position.y = .008;
+    hero.add(heroSprite.card, shadow);
+    hero.visible = false;
+    hall.group.add(hero);
+  }
 
   let surfaceWidth = 0, surfaceHeight = 0, candlesLit = true;
   function paintBackdrop(renderer: WebGLRenderer) {
@@ -161,7 +186,19 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
     setTreasures(sites: readonly HallTreasurePlacement[]) { treasureArt.update(sites); },
     setTrail(state: HallMedallionState) {
       campArt.update(state);
-      trailDirty = (medallions?.update(state) ?? false) || trailDirty;
+      if (heroSprite) {
+        const pos = hallPorteurPosition(floor, state.current);
+        if (pos?.x !== heroPosition?.x || pos?.z !== heroPosition?.z) {
+          heroPosition = pos;
+          hero.visible = !!pos && !!heroSprite.ready();
+          if (pos) hero.position.set(pos.x, pos.y, pos.z);
+          trailDirty = true;
+        }
+      }
+      if (medallions?.update(state)) {
+        if (spriteArt) refreshSpriteMiniatures(hall.group, spriteArt);
+        trailDirty = true;
+      }
     },
     resize(renderer: WebGLRenderer, width: number, height: number, ratio = 1) {
       surfaceWidth = width;
@@ -201,6 +238,9 @@ export function createHallProjectionArt(doors: readonly HallDoorAnchor[] = [], f
     },
     dispose() {
       medallions?.dispose();
+      spriteArt?.dispose();
+      contactGeometry?.dispose();
+      contactMaterial?.dispose();
       treasureArt.dispose();
       campArt.dispose();
       candlelight.dispose();

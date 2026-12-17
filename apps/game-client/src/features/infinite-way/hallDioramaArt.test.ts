@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Group, Mesh, PerspectiveCamera, PlaneGeometry, Sprite, Texture, TextureLoader } from 'three'
+import { createHallDioramaArt } from './hallDioramaArt'
+
+function mockTextures() {
+  const finishes: (() => void)[] = []
+  const textures: Texture[] = []
+  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, ready) => {
+    const texture = new Texture()
+    textures.push(texture)
+    finishes.push(() => ready?.(texture))
+    return texture
+  })
+  return { finishes, textures }
+}
+
+function cameraFrom(x: number, z: number) {
+  const camera = new PerspectiveCamera(39, 1, .1, 180)
+  camera.position.set(x, 8, z)
+  camera.lookAt(0, 0, 0)
+  return camera
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('Hall diorama art', () => {
+  it('keeps the approved scale and motif and redraws only when all four textures are ready', () => {
+    const { finishes, textures } = mockTextures()
+    const ready = vi.fn()
+    const art = createHallDioramaArt(ready)
+    const floor = art.group.getObjectByName('hall-diorama-floor')
+    expect(floor).toBeInstanceOf(Mesh)
+    expect(((floor as Mesh).geometry as PlaneGeometry).parameters).toMatchObject({ width: 14, height: 14 })
+    expect(textures[0]!.repeat.toArray()).toEqual([2, 2])
+    expect(textures[0]!.offset.toArray()).toEqual([-.5, 0])
+    expect(art.group.getObjectByName('hall-diorama-wall-2')).toBeUndefined()
+    finishes.slice(0, 3).forEach(finish => finish())
+    expect(ready).not.toHaveBeenCalled()
+    finishes[3]!()
+    expect(ready).toHaveBeenCalledOnce()
+    art.dispose()
+  })
+
+  it('opens the near side and hides foreground columns in the rotated stage', () => {
+    mockTextures()
+    const art = createHallDioramaArt()
+    const stage = new Group()
+    stage.rotation.y = Math.PI / 2
+    stage.scale.setScalar(1.76)
+    stage.add(art.group)
+    const wall = (i: number) => art.group.getObjectByName(`hall-diorama-wall-${i}`)!
+    const column = (i: number) => art.group.getObjectByName(`hall-diorama-column-${i}`)!
+    art.update(cameraFrom(20, 0), .016, 1)
+    expect(wall(0).visible).toBe(true)
+    expect([wall(1).visible, wall(3).visible]).toEqual([false, false])
+    expect([column(0).visible, column(3).visible]).toEqual([true, false])
+    art.update(cameraFrom(0, -20), .016, 2)
+    expect([wall(0).visible, wall(1).visible, wall(3).visible]).toEqual([false, true, false])
+    art.dispose()
+  })
+
+  it('extinguishes flares, preserves the base lights and lets combat hide chairs and their shadows', () => {
+    mockTextures()
+    const art = createHallDioramaArt()
+    const flares: Sprite[] = []
+    art.group.traverse(child => { if (child instanceof Sprite) flares.push(child) })
+    expect(flares).toHaveLength(18)
+    const camera = cameraFrom(0, 20)
+    art.update(camera, .016, 0, false)
+    expect(flares.every(flare => !flare.visible)).toBe(true)
+    expect(art.group.getObjectByName('hall-diorama-lighting')!.visible).toBe(true)
+    art.setFurnitureVisible(false)
+    expect(art.group.getObjectByName('hall-diorama-furniture')!.visible).toBe(false)
+    art.update(camera, .016, 1)
+    expect(flares.every(flare => flare.visible)).toBe(true)
+    art.dispose()
+  })
+
+  it('releases each resource once, removes its scene group, and ignores late texture completion', () => {
+    const { finishes, textures } = mockTextures()
+    const ready = vi.fn()
+    const art = createHallDioramaArt(ready)
+    const stage = new Group()
+    stage.add(art.group)
+    const floor = art.group.getObjectByName('hall-diorama-floor') as Mesh
+    const releaseFloor = vi.spyOn(floor.geometry, 'dispose')
+    const releaseTextures = textures.map(texture => vi.spyOn(texture, 'dispose'))
+    art.dispose()
+    art.dispose()
+    finishes.forEach(finish => finish())
+    expect(ready).not.toHaveBeenCalled()
+    expect(stage.children).toHaveLength(0)
+    expect(releaseFloor).toHaveBeenCalledOnce()
+    for (const release of releaseTextures) expect(release).toHaveBeenCalledOnce()
+  })
+})

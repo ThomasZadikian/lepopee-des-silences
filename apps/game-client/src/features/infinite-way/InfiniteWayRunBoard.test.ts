@@ -34,6 +34,24 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+  it('keeps the portrait marker beside the last confirmed stop without intercepting choices', async () => {
+    const startRoom = room([memory]);
+    const view = mount(InfiniteWayRunBoard, { props: { room: startRoom, busy: false } });
+    try {
+      await flushPromises();
+      loseContext();
+      await view.vm.$nextTick();
+      const marker = () => view.get('.hall-porteur-fallback[data-character-sprite="porteur"]');
+      const start = marker().attributes('style');
+      expect(marker().attributes('viewBox')).toBe('64 0 64 64');
+      await view.get('.reachable button').trigger('click');
+      expect(view.emitted('enter')).toEqual([[memory.id]]);
+      expect(marker().attributes('style')).toBe(start);
+      await view.setProps({ room: room([exit], [{ ...memory, state: 'Resolved' }, exit]) });
+      expect(marker().attributes('style')).not.toBe(start);
+    } finally { view.unmount(); }
+  });
+
   it('shows Him’Lit in front of the gate and uses the same exit when it becomes reachable', async () => {
     const hall = { ...room([memory]), hallExitGuard: 'Waiting' as const };
     const view = mount(InfiniteWayRunBoard, { props: { room: hall, busy: false } });
@@ -66,7 +84,7 @@ describe('Infinite Way run board', () => {
     const marker = view.get('[data-encounter-enemy="canon.enemy.majordome"]');
     expect(marker.attributes('data-encounter-rarity')).toBe('Rare');
     expect(marker.get('button').attributes('aria-label')).toBe('Combat : Le Majordome');
-    expect(marker.get('svg.encounter-miniature path[fill="#e8b872"]').exists()).toBe(true);
+    expect(marker.get('svg.encounter-miniature[data-character-sprite="majordome"]').attributes('viewBox')).toBe('64 64 64 64');
     view.unmount();
   });
 

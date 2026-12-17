@@ -2,13 +2,16 @@ import {
   AmbientLight, CircleGeometry, Color, DirectionalLight, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera,
   Scene, WebGLRenderer,
 } from 'three';
-import { createSharedHallStage } from './sharedHallStage';
+import { createHallDioramaBattleStage, createSharedHallStage } from './sharedHallStage';
 import { createIslandBattleStage } from '../infinite-way/islandInterior';
 import { ISLAND_PALETTE as islandPalette } from '../infinite-way/islandDecor';
 import { makeHallCandlelight } from '../infinite-way/hallCandlelight';
 import type { HallDoorAnchor } from '../infinite-way/hallDecor';
 import { makeConstellationArt } from './constellationArt';
+import { characterSpriteFor, characterSpritesEnabled, combatSpriteView } from './characterSprites';
+import { createCharacterSpriteArt } from './characterSpriteArt';
 import { createFigureTone } from './figureTone';
+import { battleFigureMetrics } from './battleArtRegistry';
 import { hasAllyProtectionAura, isRetiredEnemy, type Battle, type BattlePose, type Fighter } from './battle';
 import { createRearProtectionOutline } from './rearProtectionOutline';
 import { createSentinelFloorCracks } from './sentinelFloorCrack';
@@ -20,13 +23,15 @@ import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeT
 type Rig = {
   root: Group;
   shadow: Mesh;
+  model: Group;
+  sprite?: ReturnType<ReturnType<typeof createCharacterSpriteArt>['make']>;
   mute: (muted: boolean, highlight?: Fighter['side']) => void;
   setProtectionAura: (visible: boolean) => void;
   joints: Partial<Record<Joint, { node: Group; x: number; y: number }>>;
 };
 
 export function createSideBattleScene(host: HTMLElement, onLost: () => void, onAnchors: (positions: BattleAnchors) => void,
-  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean }) {
+  room?: { doors: HallDoorAnchor[]; sconcesExtinguished: boolean; island?: boolean; diorama?: boolean }) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const canvas = renderer.domElement;
   const scene = new Scene();
@@ -36,7 +41,11 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   const camera = new PerspectiveCamera(fieldOfView(16 / 9), 16 / 9, .1, 55);
   const art = makeConstellationArt();
   const island = room?.island ? createIslandBattleStage(room.doors) : undefined;
-  const hall = room && !island ? createSharedHallStage(room.doors) : undefined;
+  let canRenderDiorama = false;
+  const diorama = room?.diorama && !island ? createHallDioramaBattleStage(() => {
+    if (canRenderDiorama) render();
+  }) : undefined;
+  const hall = room && !island && !diorama ? createSharedHallStage(room.doors) : undefined;
   if (island) {
     scene.background = new Color(islandPalette.sky);
     scene.fog = units.fog = foreground.fog = new Fog(islandPalette.haze, 29, 68);
@@ -45,11 +54,23 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     scene.background = new Color('#221f2a');
     scene.fog = new Fog('#372e3e', 29, 68);
   }
+  if (diorama) scene.background = new Color('#191126');
   const lights = hall ? makeHallCandlelight(hall.candlePins, hall.wallCandlePins, true) : undefined;
   let candlesLit = !room?.sconcesExtinguished;
-  const ambient = new AmbientLight(hall ? '#d9deef' : '#cfebed', candlesLit ? 1.25 : .78);
+  const ambient = new AmbientLight(hall || diorama ? '#d9deef' : '#cfebed', candlesLit ? 1.25 : .78);
   hall?.setCandlesLit(candlesLit);
   const figures = new Map<string, Rig>();
+  const allowSprites = characterSpritesEnabled();
+  const spriteArt = allowSprites ? createCharacterSpriteArt(() => {
+    if (disposed) return;
+    for (const rig of figures.values()) syncSprite(rig);
+    render();
+  }) : undefined;
+  function syncSprite(rig: Rig) {
+    if (!rig.sprite) return;
+    rig.model.visible = !rig.sprite.ready();
+    rig.sprite.card.visible = !rig.model.visible;
+  }
   const tone = createFigureTone();
   const rearProtection = createRearProtectionOutline();
   let muted = new Set<string>();
@@ -66,14 +87,18 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   let openingAt: number | null = null;
   let portraitsCoverStage = false;
   let disposed = false;
+  let previousDioramaFrame = 0;
+  let dioramaTime = 0;
   let fighters: Battle['fighters'] = [];
   const floorCracks = createSentinelFloorCracks(allyFloorRankCenters);
-  scene.add(hall?.group ?? island?.group ?? art.hall(), ambient, floorCracks.group);
-  const key = new DirectionalLight(hall ? '#ffe4be' : '#fff0c4', 2.25);
+  scene.add(diorama?.group ?? hall?.group ?? island?.group ?? art.hall(), floorCracks.group);
+  const key = new DirectionalLight(hall || diorama ? '#ffe4be' : '#fff0c4', 2.25);
   key.position.set(-5, 6, 6);
   const rim = new DirectionalLight('#f89189', .5);
   rim.position.set(3, 5, -4);
-  scene.add(key, rim);
+  // The diorama owns its lighting; the unchanged rig lights still run in the
+  // other two passes below, with the same targeting and overpaint behavior.
+  if (!diorama) scene.add(ambient, key, rim);
   const foregroundAmbient = ambient.clone();
   const unitsAmbient = ambient.clone();
   units.add(unitsAmbient, key.clone(), rim.clone());
@@ -81,12 +106,20 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
 
   function render() {
     if (disposed) return;
-    if (floorCracks.group.visible) floorCracks.pulse(performance.now(), idle);
+    const now = performance.now();
+    if (floorCracks.group.visible) floorCracks.pulse(now, idle);
+    if (diorama) {
+      const animate = idle && !portraitsCoverStage && previousDioramaFrame > 0;
+      const dt = animate ? Math.min(.1, Math.max(0, (now - previousDioramaFrame) / 1000)) : 0;
+      previousDioramaFrame = now;
+      dioramaTime += dt;
+      diorama.update(camera, dt, dioramaTime, candlesLit);
+    }
     renderer.render(scene, camera);
     renderer.autoClear = false;
     try {
       if (lights && candlesLit) {
-        lights.update(performance.now(), idle);
+        lights.update(now, idle);
         renderer.render(lights.scene, camera);
       }
       // Discard only the decor's depth: all units stay above its geometry.
@@ -102,10 +135,10 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
   }
 
   function setSconcesExtinguished(extinguished: boolean) {
-    if (!hall || candlesLit === !extinguished) return;
+    if ((!hall && !diorama) || candlesLit === !extinguished) return;
     candlesLit = !extinguished;
     ambient.intensity = unitsAmbient.intensity = foregroundAmbient.intensity = candlesLit ? 1.25 : .78;
-    hall.setCandlesLit(candlesLit);
+    hall?.setCandlesLit(candlesLit);
     render();
   }
   function project(offsets?: StageOffsets, now?: number) { onAnchors(projectFormation(fighters, camera.aspect, offsets, now)); }
@@ -198,6 +231,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),
         .26 * fall + pos.lift + (entry?.lift ?? 0) + lift, pos.z + depth + shiftZ + (entry?.z ?? 0));
       rig.root.rotation.y = (fighter.side === 'ally' ? -.06 : .04) + (isAttacking ? offsets.rotation : 0);
+      // Keep the feet on the animated rig and use the exact directional pixels.
+      if (rig.sprite) {
+        syncSprite(rig);
+        const turn = isAttacking ? offsets.rotation : 0;
+        rig.sprite.face(combatSpriteView(fighter.side, Math.cos(turn) < 0));
+        rig.sprite.card.rotation.y = -rig.root.rotation.y;
+      }
       rig.root.rotation.z = waiting.lean + (isAttacking ? offsets.tilt : 0) + (bracing ? .07 : 0) - hit * .36
         - Math.PI / 2.6 * fall + (entry?.lean ?? 0);
       rig.shadow.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0), .012, pos.z + depth + shiftZ + (entry?.z ?? 0));
@@ -251,7 +291,13 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         continue;
       }
       const { scale } = fighterPosition(fighters, fighter);
-      const root = art.figure(fighter.figure);
+      const model = art.figure(fighter.figure);
+      const root = new Group();
+      root.add(model);
+      const spriteKey = characterSpriteFor(fighter, allowSprites);
+      const sprite = spriteKey ? spriteArt?.make(spriteKey,
+        battleFigureMetrics(fighter.figure, fighter.side).head, combatSpriteView(fighter.side, false)) : undefined;
+      if (sprite) root.add(sprite.card);
       root.rotation.y = fighter.side === 'ally' ? -.06 : .04;
       root.scale.setScalar(scale);
       const shadow = new Mesh(shadowGeometry, shadowMaterial);
@@ -264,11 +310,19 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
         const node = root.getObjectByName('pose-' + joint);
         if (node instanceof Group) pivots[joint] = {node, x: node.position.x, y: node.position.y};
       }
-      const mute = tone.register(root);
+      const muteModel = tone.register(model);
+      const mute: Rig['mute'] = (unavailable, highlight) => {
+        muteModel(unavailable, highlight);
+        sprite?.tone(unavailable, highlight);
+      };
       mute(muted.has(fighter.id), highlighted?.id === fighter.id ? highlighted.side : undefined);
-      const setProtectionAura = rearProtection.register(root);
+      const protectModel = rearProtection.register(model);
+      const setProtectionAura = (visible: boolean) => {
+        protectModel(visible);
+        sprite?.protect(visible);
+      };
       setProtectionAura(hasAllyProtectionAura(fighter));
-      figures.set(fighter.id, { root, shadow, joints: pivots, mute, setProtectionAura });
+      figures.set(fighter.id, { root, model, sprite, shadow, joints: pivots, mute, setProtectionAura });
     }
     const now = performance.now();
     counterGuard.update(cue, now, motion);
@@ -315,18 +369,22 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
     render();
   }
 
+  canRenderDiorama = true;
   resize();
   return { update, setPendingSeals, setUnavailable, setTargetHighlight, setSconcesExtinguished, dispose() {
     disposed = true;
+    canRenderDiorama = false;
     cancelAnimationFrame(frame);
     observer.disconnect();
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.remove();
     tone.dispose();
+    spriteArt?.dispose();
     rearProtection.dispose();
     floorCracks.dispose();
     lights?.dispose();
     hall?.dispose();
+    diorama?.dispose();
     island?.dispose();
     art.dispose();
     shadowGeometry.dispose();

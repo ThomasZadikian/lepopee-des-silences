@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import type { HallEncounterPreview, NodeDto, RoomDto } from '../runs/types/runTypes';
+import type { HallEncounterPreview, NodeDto, RoomDto, RunPartyMemberDto } from '../runs/types/runTypes';
 import { battleFigureFor } from '../side-battle/battleArtRegistry';
+import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
+import { characterAtlas, characterSpritesEnabled, spriteBody, spriteFoot } from '../side-battle/characterSprites';
+import { projectHallPorteur } from './hallPorteur';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
+import type { createHallDioramaBoard, DioramaProjection } from './hallDioramaBoard';
+import { hallDioramaEnabled } from './hallDioramaFlag';
+import { layoutHallDiorama } from './hallDioramaLayout';
 import { HALL_DECOR_ASPECT, HALL_ROOM_KEY, hallDoorAnchors, projectHallDoorX } from './hallDecor';
 import { hallMoteSeeds } from './hallMotes';
 import { HALL_MOTION_STORAGE_KEY } from './motionPreference';
@@ -18,7 +24,7 @@ import IslandScenerySvg from './IslandScenerySvg.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[] }>(), { showMenuControls: true });
+const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[] }>(), { showMenuControls: true });
 const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
@@ -51,6 +57,16 @@ const hallHints: Record<string, string> = {
   Exit: 'Quitter le Hall par cette porte.',
 };
 const canvas = ref<HTMLDivElement>();
+const graph = ref<HTMLDivElement>();
+const allowDiorama = hallDioramaEnabled();
+const floating = computed(() => renderer.value === 'diorama');
+const projection = ref<DioramaProjection>();
+let diorama: ReturnType<typeof createHallDioramaBoard> | undefined;
+const merchantVisible = computed(() => !!(props.room.canOpenEntranceMerchant || props.entranceMerchantOpen) && !advance.value && current.value === 'start');
+function positionAt(point: { x: number; y: number } | undefined, fallback?: { x: number; y: number }) {
+  const pos = point ?? fallback;
+  return pos && { left: `${pos.x}%`, top: `${pos.y}%` };
+}
 const renderer = ref('flat');
 const canvasAspect = ref(HALL_DECOR_ASPECT);
 let canvasResize: ResizeObserver | undefined;
@@ -88,7 +104,7 @@ const floorById = computed(() => new Map(hallFloor.value.map(point => [point.id,
 const treasureSvgId = useId();
 const worldTreasures = computed(() => placeHallTreasures(hallFloor.value, props.room.hallTreasures ?? []));
 const treasures = computed(() => worldTreasures.value.map(site => {
-  const position = projectHallFloor(site, canvasAspect.value);
+  const position = projection.value?.treasures[site.nodeId] ?? projectHallFloor(site, canvasAspect.value);
   const svgId = `${treasureSvgId}-${site.nodeId}`;
   return { ...site, ...position,
     scale: Math.max(.58, 1 - .12 * (floorById.value.get(site.nodeId)?.row ?? 0)),
@@ -103,7 +119,7 @@ const plotted = computed(() => {
     rows.get(node.row)?.push(node);
   }
   const groundStart = floorById.value.get(start.id);
-  return [groundStart ? { ...start, ...projectHallFloor(groundStart, canvasAspect.value) }
+  return [groundStart ? { ...start, ...projectHallFloor(groundStart, canvasAspect.value), ...projection.value?.nodes.start }
     : usesPerspective.value ? { ...start, y: 92, miniatureScale: 1.08 } : start, ...Array.from(rows.entries()).flatMap(([row, nodes]) =>
     nodes.sort((a, b) => a.lane - b.lane).map((node, slot): Plotted => {
       const [name, glyph, asset] = display(node);
@@ -114,7 +130,7 @@ const plotted = computed(() => {
         : usesPerspective.value ? projectHallStop(slot, nodes.length, row, maximum)
         : { x: (slot + .5) * 100 / nodes.length, y: 72 - row * 60 / Math.max(1, maximum) };
       const door = usesPerspective.value && node.type === 'Exit';
-      return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }),
+      return { id: node.id, ...position, ...(door && { x: projectHallDoorX(position.x, canvasAspect.value), y: HALL_DOOR_THRESHOLD_Y, door }), ...projection.value?.nodes[node.id],
         name: name ?? '', glyph: glyph ?? '◇', asset: encounter?.enemyKey ?? asset ?? 'registre', node, encounter };
     }))];
 });
@@ -136,6 +152,13 @@ const passed = computed(() => new Set(['start', ...props.room.nodes.filter(node 
   node.state === 'Resolved' || node.state === 'Selected').map(node => node.id)]));
 const current = computed(() => props.room.nodes.filter(node => passed.value.has(node.id))
   .reduce<NodeDto | undefined>((a, n) => !a || n.row > a.row ? n : a, undefined)?.id ?? 'start');
+const showSprites = characterSpritesEnabled();
+const encounterSprite = (point: Plotted) => {
+  const figure = point.encounter ? battleFigureFor(point.encounter.enemyKey, 'enemy') : point.asset;
+  return showSprites && characterAtlas(figure) ? figure : undefined;
+};
+const flatPorteur = computed(() => showSprites && isHall.value
+  ? projectHallPorteur(hallFloor.value, current.value, canvasAspect.value) : undefined);
 const advanceStyle = computed(() => {
   const target = usesPerspective.value ? plotted.value.find(point => point.id === (advance.value?.id ?? current.value)) : undefined;
   const camera = hallCameraFor(target?.node && { row: target.node.row, x: target.x }, lastRow.value);
@@ -190,6 +213,13 @@ function pathClass(from: Plotted, to: Plotted) {
 }
 
 function updateScene() {
+  diorama?.update({
+    current: current.value, advancing: advance.value?.id,
+    reachable: [...reachable.value], preview: [...previewIds.value], hovered: previewPoint.value?.id,
+    visited: [...passed.value], encounters: props.encounterPreviews ?? [], treasures: props.room.hallTreasures ?? [],
+    party: props.party ?? [], boss: !!hallExitGuard.value, exitRest: props.room.canUseHallExitRest === true,
+    merchant: merchantVisible.value, motion: motion.value && !props.busy, lit: !props.room.hallSconcesExtinguished,
+  });
   scene?.update({ sconcesExtinguished: props.room.hallSconcesExtinguished, current: current.value, reachable: [...reachable.value], motion: motion.value && !props.busy,
     ...(usesPerspective.value && { preview: [...previewIds.value], hovered: previewPoint.value?.id ?? null,
       suspend: !!advance.value && !advance.value.committed }),
@@ -197,8 +227,23 @@ function updateScene() {
 }
 async function replaceScene() {
   const token = ++generation;
-  scene?.dispose(); scene = undefined; renderer.value = 'flat';
+  scene?.dispose(); scene = undefined;
+  diorama?.dispose(); diorama = undefined;
+  projection.value = undefined; renderer.value = 'flat';
   await nextTick();
+  try {
+    if (allowDiorama && isHall.value) {
+      const { createHallDioramaBoard } = await import('./hallDioramaBoard');
+      if (!canvas.value || !graph.value || token !== generation) return;
+      diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
+        value => { projection.value = value; }, () => {
+          diorama?.dispose(); diorama = undefined; projection.value = undefined; renderer.value = 'flat';
+        });
+      renderer.value = 'diorama';
+      updateScene();
+      return;
+    }
+  } catch (error) { if (import.meta.env.DEV) console.debug('Diorama indisponible', error); }
   try {
     const { createHallBoard: build } = await import('./hallBoard');
     if (!canvas.value || token !== generation) return;
@@ -250,7 +295,7 @@ function choose(node?: NodeDto) {
   // Fallback for hidden tabs or environments that don't deliver transitionend.
   advanceTimer = setTimeout(commitAdvance, HALL_ADVANCE_MS + 80);
 }
-watch([current, reachable, motion, previewPoint, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, worldTreasures], updateScene);
+watch([current, reachable, motion, () => previewPoint.value?.id, advance, () => props.busy, () => props.room.hallSconcesExtinguished, () => props.encounterPreviews, () => props.party, () => props.room.canUseHallExitRest, merchantVisible, worldTreasures], updateScene);
 watch(motion, value => {
   emit('motion', value);
   if (!value && advance.value) commitAdvance();
@@ -286,6 +331,7 @@ onBeforeUnmount(() => {
   clearAdvance();
   generation++;
   canvasResize?.disconnect();
+  diorama?.dispose();
   scene?.dispose();
   preference?.removeEventListener('change', osMotion);
 });
@@ -312,7 +358,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <div class="board-layout" :style="advanceStyle">
-    <div class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
+    <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
       <div class="advance-scene" @transitionend.self="transitionEnded">
         <div ref="canvas" class="view" aria-hidden="true"></div>
         <svg v-if="isHall && renderer === 'flat'" class="depth-fallback" viewBox="0 0 100 100"
@@ -334,6 +380,9 @@ onBeforeUnmount(() => {
           <path class="floor-guides" d="M 28 46 L 0 84 M 72 46 L 100 84 M 38 51 L 9 100 M 62 51 L 91 100
             M 30 55 H 70 M 23 62 H 77 M 15 73 H 85 M 0 95 H 100" vector-effect="non-scaling-stroke" />
         </svg>
+        <CharacterSpriteFrame v-if="renderer === 'flat' && flatPorteur" class="hall-porteur-fallback" direction="SE" figure="porteur"
+          :style="{ left: `${flatPorteur.x}%`, top: `${flatPorteur.y}%`, height: `${flatPorteur.height * 64 / spriteBody}%`,
+            transform: `translate(-50%, -${100 * spriteFoot / 64}%)` }" />
         <IslandScenerySvg v-if="isIsland && renderer === 'flat'" :doors="doors" />
         <svg v-if="usesPerspective && renderer === 'flat' && motion && !busy" class="comfort-motes"
           viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -341,32 +390,40 @@ onBeforeUnmount(() => {
             :r="mote.radius * .23" :fill="mote.color" :style="{ animationDelay: `-${mote.delay}s`,
               animationDuration: `${mote.period}s` }" />
         </svg>
-        <div class="shade" aria-hidden="true"></div>
+        <div v-if="!floating" class="shade" aria-hidden="true"></div>
         <RoomClimateEffects :climate="room.activeClimate ?? room.climate" :motion="motion" />
-        <EntranceMerchantCart v-if="(room.canOpenEntranceMerchant || entranceMerchantOpen) && !advance && current === 'start'"
+        <EntranceMerchantCart v-if="merchantVisible"
           ref="merchantCart" class="entrance-caravan"
-          :style="{ top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
+          :style="floating ? positionAt(projection?.merchant) : { top: `${isHall ? 91 : plotted[0]?.y ?? 90}%` }"
           :busy="busy" @open="emit('openMerchant')" />
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
-          :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + 13}%` }">
+          :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
             @click="choose(hallExitGuard.node)" aria-label="Affronter Him’Lit">
-            <svg v-if="hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
+            <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
+            <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
                 :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
             </svg>
             <span>Him’Lit</span>
           </button>
           <div v-else class="hall-exit-guard__waiting" aria-label="Him’Lit garde la sortie" role="img">
-            <svg v-if="hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
+            <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
+            <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
                 :d="asSvgPath(layer)"  :style="{ fill: layer.color, stroke: 'none', opacity: 1 }" />
             </svg>
           </div>
         </div>
         <HallExitCamp v-if="isHall && room.canUseHallExitRest && doors[0] && !advance"
-          class="hall-exit-camp" :style="{ left: `${doors[0].x + 12}%`, top: `${doors[0].y + 13}%` }"
+          class="hall-exit-camp" :style="floating ? positionAt(projection?.exitRest) : { left: `${doors[0].x + 12}%`, top: `${doors[0].y + 13}%` }"
           :motion="motion" :busy="busy" @rest="emit('restAtExit')" />
+      </div>
+      <div v-if="floating" class="orbit-controls" data-orbit-controls aria-label="Caméra du Hall">
+        <button type="button" @click="diorama?.preset('wide')">Îlot</button>
+        <button type="button" @click="diorama?.preset('follow')">Suivi</button>
+        <button type="button" aria-label="Tourner à gauche" @click="diorama?.turn(-1)">↶</button>
+        <button type="button" aria-label="Tourner à droite" @click="diorama?.turn(1)">↷</button>
       </div>
     <aside class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall, surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
@@ -419,13 +476,16 @@ onBeforeUnmount(() => {
             class="camp-map-label" role="img" :aria-label="passed.has(point.id) ? 'Feu de camp utilisé' : 'Feu de camp à venir'" />
           <span v-if="isHall && renderer === 'flat' && (reachable.has(point.id) || passed.has(point.id) || previewIds.has(point.id))"
             class="floor-seal" aria-hidden="true" />
-          <svg v-if="renderer === 'flat' && point.encounter && (!isHall || reachable.has(point.id))" class="encounter-miniature"
+          <CharacterSpriteFrame v-if="renderer === 'flat' && reachable.has(point.id) && encounterSprite(point)"
+            :figure="encounterSprite(point)!" direction="SW" class="encounter-miniature"
+            :style="{ '--miniature-scale': point.miniatureScale ?? 1 }" />
+          <svg v-else-if="renderer === 'flat' && point.encounter && (!isHall || reachable.has(point.id))" class="encounter-miniature"
             :viewBox="miniatureFor(point.encounter.enemyKey)?.viewBox.join(' ')"
             :style="{ '--miniature-scale': point.miniatureScale ?? 1 }" aria-hidden="true">
             <path v-for="layer in miniatureFor(point.encounter.enemyKey)?.layers" :key="layer.name"
               :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>
-          <button v-if="reachable.has(point.id)" type="button" :disabled="busy"
+          <button v-if="reachable.has(point.id) && !(floating && hallExitGuard?.id === point.id)" type="button" :disabled="busy"
             :aria-label="point.encounter ? `${point.name} : ${point.encounter.displayName}` : point.name"
             :aria-disabled="advance ? true : undefined"
             :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
@@ -500,6 +560,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .hall-exit-guard{position:absolute;z-index:3;transform:translate(-50%,-95%)}
 .hall-exit-guard svg{display:block;position:static;width:auto;height:clamp(54px,9vh,84px);margin:auto;
   filter:drop-shadow(0 3px 4px #100e20) drop-shadow(0 0 6px #b9a2ff80)}
+.hall-exit-guard svg[data-character-sprite]{height:clamp(48px,7.2vh,70px)}
 .hall-exit-guard button{display:grid;justify-items:center;gap:2px;cursor:pointer;background:none;border:0;color:#f6e5ff}
 .hall-exit-guard button:disabled{cursor:wait}
 .hall-exit-guard button span{font:650 .7rem system-ui;padding:.19rem .48rem;border-radius:.35rem;background:#251937e8;border:1px solid #aa91ce}
@@ -521,6 +582,7 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
   transform:translateX(var(--camera-drift)) scale(var(--camera-scale))}
 .depth-way:not(.still) .route-overlay .route-chart{transition:transform var(--advance-duration) cubic-bezier(.35,.03,.22,1)}
 .hall-way .entrance-caravan{left:10%;transform:translate(-50%,-52%)}
+.hall-porteur-fallback{position:absolute;width:auto;aspect-ratio:1;pointer-events:none}
 .hall-floor-routes .point{inset-inline-end:auto;margin:0!important;transform:none;width:0;height:0;overflow:visible}
 .hall-way .hall-floor-routes .point button{position:absolute;left:0;bottom:-13px;transform:translateX(-50%);
   min-width:0;width:clamp(35px,4.2vw,64px);height:clamp(44px,6.1vw,90px);padding:0;
@@ -602,4 +664,16 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .island-way .paths .lit{stroke:#d9ffec;opacity:.98}
 .island-way .paths .walked,.island-way .paths .previewed{stroke:#ffe09a;opacity:1}
 .island-way .paths .previewed{filter:drop-shadow(0 1px 3px #294a44)}
+/* Only the native diorama has world-projected overlays and direct orbit gestures. */
+.hall-way .graph[data-renderer="diorama"] { touch-action:none;
+  background:radial-gradient(ellipse at 63% 63%,#634161 0%,#302746 34%,#14162e 64%,#080a16 95%); }
+.graph[data-renderer="diorama"] .advance-scene,
+.graph[data-renderer="diorama"] .route-chart { transform:none; transition:none; }
+.graph[data-renderer="diorama"] .entrance-caravan,
+.graph[data-renderer="diorama"] .hall-exit-camp { transform:translate(-50%,0); z-index:5; }
+.graph[data-renderer="diorama"] .entrance-caravan :deep(svg),
+.graph[data-renderer="diorama"] .hall-exit-camp :deep(svg) { display:none; }
+.orbit-controls { position:absolute; z-index:8; top:12px; left:12px; display:flex; gap:5px; }
+.orbit-controls button { border:1px solid #887356; color:#f8e9c3; background:#1b1426e6; border-radius:8px; padding:5px 9px; cursor:pointer; }
+.orbit-controls button:focus-visible { outline:2px solid #ffe3a0; }
 </style>
