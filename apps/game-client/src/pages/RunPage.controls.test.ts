@@ -78,6 +78,7 @@ function mountRun(mode: RunDto['mode'], { combat = false, journalEnabled = false
     global: {
       stubs: {
         InfiniteWayRunBoard: { template: '<div class="map-controls"><button data-test="claim-treasure" @click="$emit(\'claim-treasure\', \'site\')">Ramasser</button><button data-test="exit-camp" @click="$emit(\'rest-at-exit\')">Halte du seuil</button><button data-test="rest-node" @click="$emit(\'enter\', \'campfire\')">Repos</button><button data-test="combat-node" @click="$emit(\'enter\', \'combat-node\')">Combat</button><slot name="session-controls" /><slot name="room-modifiers" /><button data-test="room-exit" @click="$emit(\'exit\', \'out\')">Sortir</button><button data-test="disable-motion" @click="$emit(\'motion\', false)">Sans animation</button></div>' },
+        PalierArrivalCinematic: { template: '<div data-palier-arrival-cinematic><button data-palier-test-finish @click="$emit(\'complete\')">Continuer</button></div>' },
         LivingWalls: true,
         RoomClimateEffects: true,
         RouterLink: true,
@@ -575,6 +576,77 @@ describe('RunPage session and test controls', () => {
       expect(view.find('.room-passage').exists()).toBe(false);
       expect(view.find('.law-arrival').exists()).toBe(true);
     } finally { view.unmount(); exit.mockRestore(); play.mockRestore(); pause.mockRestore(); }
+  });
+
+  it.each([true, false])('stages the Palier arrival and its five lines before handing back the map (motion=%s)', async (motion) => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    if (!motion) localStorage.setItem('leds.infinite-way.hall.motion', 'off');
+    const view = mountRun('Normal', { combat: true });
+    const store = useRunStore();
+    const combatStore = useTacticalCombatStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    const storageKey = 'palace:dialogues:v1:run-1';
+    sessionStorage.removeItem(storageKey);
+    try {
+      store.currentRun = { ...store.currentRun!, currentRoomIndex: 0, currentRoomNumber: 1,
+        currentRoom: { ...currentRoom, hallExitGuard: 'Waiting', nodes: [{ id: 'out', type: 'Exit', state: 'Selected' }] } } as RunDto;
+      combatStore.setCombat({ id: 'combat', status: 'ScriptedDefeat' } as TacticalCombatRuntimeDto);
+      exit.mockResolvedValueOnce({ run: {
+        ...store.currentRun, activeCombatId: null, currentRoomIndex: 1, currentRoomNumber: 2,
+        currentRoom: { ...currentRoom, id: motion ? 'fresh-palier-motion' : 'fresh-palier-static', catalogRoomKey: 'room.palier', activeClimate: 'Rain' },
+      } } as Awaited<ReturnType<typeof runApi.confirmRoomExit>>);
+      await flushPromises();
+      await view.get('[data-test="scripted-defeat"]').trigger('click');
+      await view.get('[data-hall-himlit-outro]').trigger('cancel');
+      await flushPromises();
+      expect(exit).toHaveBeenCalledExactlyOnceWith('run-1', 'out', 'combat');
+      expect(view.find('[data-palier-arrival-dialogue]').exists()).toBe(false);
+      if (motion) {
+        expect(view.find('[data-palier-arrival-cinematic]').exists()).toBe(false);
+        await view.get('.room-passage').trigger('cancel');
+      } else {
+        expect(view.find('.room-passage').exists()).toBe(false);
+      }
+      await flushPromises();
+      expect(view.find('[data-palier-arrival-cinematic]').exists()).toBe(true);
+      expect(view.get('.phase-map').attributes('inert')).toBeDefined();
+      expect(view.find('.law-arrival').exists()).toBe(false);
+      await view.get('[data-palier-test-finish]').trigger('click');
+      await flushPromises();
+
+      const talk = () => view.get('[data-palier-arrival-dialogue]');
+      expect(talk().find('[data-dialogue-previous]').exists()).toBe(false);
+      for (const name of ['Le Porteur', 'Mina', 'Thomas', 'Mané', 'Le Porteur']) {
+        expect(talk().get('[data-dialogue-active]').text()).toContain(name);
+        expect(talk().get('[data-dialogue-active]').text()).toContain('PLACEHOLDER');
+        const button = talk().get('[data-dialogue-advance]');
+        if (button.text() === 'Afficher la réplique') await button.trigger('click');
+        await button.trigger('click');
+        await flushPromises();
+      }
+      expect(view.find('[data-palier-arrival-dialogue]').exists()).toBe(false);
+      expect(view.get('.phase-map').attributes('inert')).toBeUndefined();
+      expect(view.find('.law-arrival').exists()).toBe(true);
+      expect(JSON.parse(sessionStorage.getItem(storageKey) ?? '[]').at(-1)?.lines.map(
+        (line: { speakerId: string }) => line.speakerId,
+      )).toEqual(['porteur', 'mina', 'thomas', 'mane-canon', 'porteur']);
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally { view.unmount(); sessionStorage.removeItem(storageKey); localStorage.removeItem('leds.infinite-way.hall.motion'); exit.mockRestore(); play.mockRestore(); pause.mockRestore(); }
+  });
+
+  it('does not replay the arrival just because a saved Palier is loaded', async () => {
+    const view = mountRun('Normal');
+    const store = useRunStore();
+    const exit = vi.spyOn(runApi, 'confirmRoomExit');
+    try {
+      store.currentRun = { ...store.currentRun!, currentRoomIndex: 1, currentRoomNumber: 2,
+        currentRoom: { ...store.currentRun!.currentRoom, id: 'saved-palier', catalogRoomKey: 'room.palier' } };
+      await flushPromises();
+      expect(view.find('[data-palier-arrival-cinematic]').exists()).toBe(false);
+      expect(view.find('[data-palier-arrival-dialogue]').exists()).toBe(false);
+      expect(exit).not.toHaveBeenCalled();
+    } finally { view.unmount(); exit.mockRestore(); }
   });
 
   it('plays each confirmed room passage (also Hall to Hall) before the weather announcement', async () => {

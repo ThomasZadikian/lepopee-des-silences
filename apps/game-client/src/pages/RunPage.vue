@@ -31,6 +31,8 @@ import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
 import { PALIER_ROOM_KEY } from '../features/infinite-way/palierRoomKey';
+import PalierArrivalCinematic from '../features/infinite-way/PalierArrivalCinematic.vue';
+import PalierArrivalDialogue from '../features/infinite-way/PalierArrivalDialogue.vue';
 import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
 import { runInspectionHero } from '../features/runs/runInspectionHero';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
@@ -58,6 +60,7 @@ providePalaceDialogueHistory(computed(() => runStore.currentRun?.id ?? null));
 const tacticalCombatStore = useTacticalCombatStore();
 const graphMotion = ref(allowsPalaceCinematic());
 const roomPassage = ref<'pending' | 'playing' | 'duel' | null>(null);
+const palierArrival = ref<'after-door' | 'cinematic' | 'dialogue' | null>(null);
 const hallExitIntro = ref<'pending' | 'playing' | null>(null);
 type HallDuelOutro = {
   status: 'playing' | 'confirming' | 'retry';
@@ -75,7 +78,7 @@ const treasureScene = ref<TreasureScene | null>(null);
 const motionForPassage = () => graphMotion.value
   && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 watch(graphMotion, (enabled) => {
-  if (!enabled && (roomPassage.value === 'playing' || roomPassage.value === 'duel')) roomPassage.value = null;
+  if (!enabled && (roomPassage.value === 'playing' || roomPassage.value === 'duel')) finishRoomPassage();
   if (!enabled && restScene.value === 'playing') void finishRestScene();
   if (!enabled && treasureScene.value?.status === 'playing') void finishTreasureScene();
   if (!enabled) {
@@ -271,7 +274,7 @@ async function enterCampRest(nodeId: string, from: RunDto) {
 }
 
 async function handleNodeEnter(nodeId: string) {
-  if (runStore.isLoading || spiralCovering.value || restScene.value || treasureScene.value) return;
+  if (runStore.isLoading || spiralCovering.value || restScene.value || treasureScene.value || palierArrival.value) return;
   const from = runStore.currentRun;
   // The graph has already moved to the selected node. This only bridges the
   // two renderers at that boundary, never submits a second request.
@@ -485,6 +488,29 @@ function openNocturnePage(page: Chapter | 'hall' | 'talents', event: MouseEvent)
   openChapter(page, event);
 }
 
+function queuePalierArrival(run: RunDto) {
+  if (run.mode !== 'Normal' || run.currentRoom.catalogRoomKey !== PALIER_ROOM_KEY
+    || run.status !== 'Active' || runStore.gameplayPhase !== 'Map') return;
+  roomArrival.value = null;
+  palierArrival.value = motionForPassage() ? 'after-door' : 'cinematic';
+}
+
+function finishRoomPassage() {
+  if (palierArrival.value === 'after-door') palierArrival.value = 'cinematic';
+  roomPassage.value = null;
+}
+
+function finishPalierCinematic() {
+  if (palierArrival.value === 'cinematic') palierArrival.value = 'dialogue';
+}
+
+async function finishPalierDialogue() {
+  if (palierArrival.value !== 'dialogue') return;
+  palierArrival.value = null;
+  await nextTick();
+  if (!roomArrival.value) mapSurface.value?.focus({ preventScroll: true });
+}
+
 function playHallDuelOutro() {
   const run = runStore.currentRun;
   const combat = tacticalCombatStore.combat;
@@ -510,7 +536,8 @@ async function finishHallDuelOutro() {
   if (!mounted || route.params.runId !== routeId || hallDuelOutro.value !== confirming) return;
   const next = runStore.currentRun;
   if (!runStore.error && next?.id === outro.runId && next.currentRoom.id !== outro.roomId) {
-    // Use the ordinary passage, but leave the arrival announcement on hold until it ends.
+    // Keep the crossing, authored arrival and weather in separate steps.
+    queuePalierArrival(next);
     roomPassage.value = runStore.gameplayPhase === 'Map' && motionForPassage() ? 'duel' : null;
     hallDuelOutro.value = null;
   } else {
@@ -523,7 +550,7 @@ async function finishHallDuelOutro() {
 
 async function handleRoomExit(nodeId: string) {
   const from = runStore.currentRun;
-  if (!from || roomPassage.value || hallExitIntro.value || hallDuelOutro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
+  if (!from || roomPassage.value || palierArrival.value || hallExitIntro.value || hallDuelOutro.value || treasureScene.value || restScene.value || runStore.isConfirmingRoomExit) return;
   const routeId = route.params.runId;
   const animate = motionForPassage();
   closeBook();
@@ -542,10 +569,11 @@ async function handleRoomExit(nodeId: string) {
       void loadHallSideBattle().catch(() => { /* Keep the component’s normal loading/error path. */ });
       return;
     }
-    if (animate && motionForPassage() && route.params.runId === routeId && !runStore.error
-      && to?.id === from.id && to.status === 'Active' && to.currentRoom.id !== from.currentRoom.id
-      && runStore.gameplayPhase === 'Map') {
-      roomPassage.value = 'playing';
+    if (!runStore.error && to?.id === from.id && to.status === 'Active'
+      && to.currentRoom.id !== from.currentRoom.id && runStore.gameplayPhase === 'Map') {
+      queuePalierArrival(to);
+      if (animate && motionForPassage()) roomPassage.value = 'playing';
+      else if (palierArrival.value === 'after-door') palierArrival.value = 'cinematic';
     }
   } finally {
     if (mounted && route.params.runId === routeId) {
@@ -689,14 +717,14 @@ let lastLawEntry: (LawEntry & { runId: string }) | undefined;
 
 watch(() => [
   runStore.currentRun?.id, runStore.currentRun?.currentRoom.id,
-  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value,
-] as const, ([runId, roomId, phase, loading, confirming, pickup, passage]) => {
+  runStore.gameplayPhase, runStore.isLoading, runStore.isConfirmingRoomExit, pendingGroundItem.value?.id, roomPassage.value, palierArrival.value,
+] as const, ([runId, roomId, phase, loading, confirming, pickup, passage, palierScene]) => {
   const run = runStore.currentRun;
   if (!runId || !roomId || !run || phase !== 'Map') {
     roomArrival.value = null;
     return;
   }
-  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup || passage) return;
+  if (run.mode !== 'Normal' || run.status !== 'Active' || loading || confirming || pickup || passage || palierScene) return;
   const key = `leds.laws-at-entry.${runId}`;
   let previous: LawEntry | undefined = lastLawEntry?.runId === runId ? lastLawEntry : undefined;
   if (!previous) {
@@ -755,6 +783,7 @@ onMounted(() => {
 });
 watch(() => route.params.runId, async () => {
   roomPassage.value = null;
+  palierArrival.value = null;
   hallExitIntro.value = null;
   hallDuelOutro.value = null;
   restScene.value = null;
@@ -803,7 +832,7 @@ watch(() => route.params.runId, async () => {
 
       <!-- ── Map phase: map dominates, and stays mounted (darkened) under node overlays ── -->
       <template v-if="showMapCanvas">
-        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!restScene || !!treasureScene || spiralCovering) || undefined"
+        <div class="phase-map" :inert="(!!merchantOffer || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || spiralCovering) || undefined"
           :class="{ 'phase-map--blocked': isNodeOverlayPhase, 'phase-map--spiral': spiralCovering,
             'phase-map--returning': graphMotion && handoff?.direction === 'return' && handoff.frame === 'reveal' }">
           <p v-if="isMapPhase && runStore.error && !roomPassage" class="map-action-error" role="alert">
@@ -811,7 +840,9 @@ watch(() => route.params.runId, async () => {
           </p>
           <!-- Map canvas -->
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
+            <!-- The introductory camera owns WebGL while the floor is covered. -->
             <InfiniteWayRunBoard
+              v-if="palierArrival !== 'cinematic'"
               ref="board"
               :nocturne="nocturne"
               :show-menu-controls="false"
@@ -820,7 +851,7 @@ watch(() => route.params.runId, async () => {
               @rest-at-exit="restAtHallExit"
               @claim-treasure="claimHallTreasure"
               :room="runStore.currentRun.currentRoom"
-              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
+              :busy="isNodeOverlayPhase || spiralCovering || runStore.isLoading || runStore.isConfirmingRoomExit || !!roomPassage || !!palierArrival || !!restScene || !!treasureScene || !!pendingGroundItem || !!roomArrival"
               :vitality="runStore.currentRun.party?.members[0]?.currentVitality"
               :party="runStore.currentRun.party?.members"
               :room-number="runStore.currentRun.currentRoomNumber"
@@ -862,9 +893,13 @@ watch(() => route.params.runId, async () => {
           </Transition>
           <Teleport to="body">
             <RoomPassage :class="{ 'nocturne-ui': nocturne }" v-if="roomPassage === 'playing' || roomPassage === 'duel'"
-              :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="roomPassage = null" />
-            <LawArrivalCard v-if="roomArrival && !roomPassage" :class="{ 'nocturne-ui': nocturne }" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
-            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage" :class="{ 'nocturne-ui': nocturne }"
+              :variant="roomPassage === 'duel' ? 'passage-silent' : 'passage'" @finish="finishRoomPassage" />
+            <PalierArrivalCinematic v-else-if="palierArrival === 'cinematic'"
+              :motion="motionForPassage()" @complete="finishPalierCinematic" />
+            <PalierArrivalDialogue v-else-if="palierArrival === 'dialogue'"
+              :motion="motionForPassage()" @complete="finishPalierDialogue" />
+            <LawArrivalCard v-if="roomArrival && !roomPassage && !palierArrival" :class="{ 'nocturne-ui': nocturne }" v-bind="roomArrival" :motion="graphMotion" @dismiss="roomArrival = null" />
+            <GroundPickupDialog v-if="pendingGroundItem && !roomPassage && !palierArrival" :class="{ 'nocturne-ui': nocturne }"
               :item="pendingGroundItem" :candidates="dropCandidates" :busy="runStore.isLoading"
               @swap="runStore.swapGroundItem(pendingGroundItem.id, $event)"
               @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />

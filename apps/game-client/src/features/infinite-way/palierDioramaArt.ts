@@ -267,6 +267,7 @@ function createPalierDioramaArt(
   let disposed = false;
   return {
     group,
+    tomeRoot: tome.root,
     update(camera: Camera, dt: number, time: number, lit: boolean, requested: readonly [number, number], targets: readonly OcclusionTarget[]) {
       if (disposed) return;
       camera.getWorldDirection(direction).negate();

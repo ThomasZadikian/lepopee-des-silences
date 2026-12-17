@@ -7,3 +7,10 @@ Le Palier est identifié par `room.palier`. Le jeu charge les textures retenues 
 - **Combat :** conserver le fichier V2 `02-Combat/archives.webp` (1774 × 887), sans recadrage déformant. Le fichier `reserve/Couloirs/archives.webp` appartient à une autre pièce. Les HUD, cibles et rangs restent ceux du jeu. Le pupitre et le Tome ne doivent jamais apparaître dans une rencontre ordinaire.
 - **Tome Ouvert :** c’est le livre qu’utilise Him’Lit dans le Hall. Le rendu associe le pupitre indépendant, les poses du livre, un feuillet et les effets d’encre. Les actions visuelles se synchronisent sur le moteur ; la boucle du prototype n’est pas une logique de combat.
 - **Bestiaire :** le Porteur de Plateau réemploie le matériel du Hall ; les visuels dédiés du Copiste aveugle, de la Page inachevée et de l’Écho de politesse se chargent à partir de leurs clés de Catalogue, jamais d’un nom traduit ou d’un rang.
+
+
+## Scène d’arrivée
+
+Après une transition confirmée par le moteur vers le Palier, le passage de porte précède la vue d’ensemble, l’inscription animée sur le Tome, l’arc de caméra vers le groupe et le retour à l’exploration. Lorsqu’on reprend une sauvegarde déjà dans le Palier, la scène ne se rejoue pas. L’inscription reprend le texte fourni ; la lueur verte est un effet visuel et ne modifie pas les PV. En mouvement réduit ou sans WebGL, le repli garde la phrase lisible sans bloquer la progression.
+
+Une fois la scène terminée ou passée, le dialogue reprend l’interface commune et son historique. L’ordre est Porteur, Mina, Thomas, Mané, Porteur. Les répliques sont volontairement provisoires. Les annonces de lois et de climat restent distinctes et attendent la fin du dialogue.
