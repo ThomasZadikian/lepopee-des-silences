@@ -819,11 +819,13 @@ describe('adaptateur du combat de profil en jeu', () => {
   it('submits the real actor and chosen rank, never a prototype outcome', async () => {
     const store = useTacticalCombatStore();
     const before = state();
+    before.allies[0]!.legalMoveRanks = ['front'];
     const after = { ...before, allies: [{ ...before.allies[0]!, rank: 'front' as const }, before.allies[1]!] };
     const handler = vi.spyOn(combatApi, 'moveTacticalRank').mockResolvedValue(response(after));
     store.setCombat(before);
     const ui = scope.run(() => useLiveSideBattle(() => 'run', () => false))!;
     await ui.apply('move', 'back');
+    await ui.apply('move', 'middle');
     expect(handler).not.toHaveBeenCalled();
     await ui.apply('move', 'front');
     expect(handler).toHaveBeenCalledWith('run', 'front', 'ally1');

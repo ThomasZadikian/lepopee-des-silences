@@ -1,3 +1,4 @@
+import { formationMotion, sampleFormationMotion } from './tacticalFormation';
 import { describe, expect, it } from 'vitest';
 import type { CombatantStatusEffectDto, TacticalCombatEventDto } from '../combat/types/combatContracts';
 import { impactTalentEffects } from './talentStageEffects';
@@ -19,13 +20,17 @@ describe('confirmed Hall reactions', () => {
 
   it('moves smoothly from the old to the new rank in projected fallback', () => {
     const roster = makeBattleFixture().fighters.map(f => f.id === 'pilgrim' ? { ...f, rank: 'front' as const } : f);
-    const old = projectFormation(roster.map(f => f.id === 'pilgrim' ? { ...f, rank: 'back' as const } : f), 16 / 9).pilgrim!;
+    const before = roster.map(f => f.id === 'pilgrim' ? { ...f, rank: 'back' as const } : f);
+    const old = projectFormation(before, 16 / 9).pilgrim!;
+    const move = formationMotion(before, roster, 100);
+    const frame = (ratio: number) => sampleFormationMotion(move, 100 + 420 * ratio);
     const cue = { actor: 'pilgrim', target: 'pilgrim', action: 'move', message: '', watcherPull: true, previousRank: 'back' } as const;
-    const start = projectActionFrame(roster, 16 / 9, cue, 0).points.pilgrim!;
-    const mid = projectActionFrame(roster, 16 / 9, cue, .5).points.pilgrim!;
+    const start = projectActionFrame(roster, 16 / 9, cue, 0, undefined, undefined, frame(0)).points.pilgrim!;
+    const mid = projectActionFrame(roster, 16 / 9, cue, .5, undefined, undefined, frame(.5)).points.pilgrim!;
     const end = projectFormation(roster, 16 / 9).pilgrim!;
     expect(start.groundX).toBeCloseTo(old.groundX);
-    expect(mid.groundX).toBeCloseTo((old.groundX + end.groundX) / 2);
+    expect(mid.groundX).toBeGreaterThan(old.groundX);
+    expect(mid.groundX).toBeLessThan(end.groundX);
     expect(projectActionFrame(roster, 16 / 9, cue, 1).points.pilgrim).toEqual(end);
   });
 

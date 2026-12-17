@@ -20,7 +20,8 @@ public sealed record TacticalCombatantRuntimeDto(
     int TalentStatBonusPercent = 0,
     TacticalBasicAttackDto? BasicAttack = null,
     bool CanInspect = false,
-    CombatantSkillRuntimeDto? BasicGuard = null);
+    CombatantSkillRuntimeDto? BasicGuard = null,
+    IReadOnlyList<string>? LegalMoveRanks = null);
 
 /// <summary>System action provided to all units, outside the learned skill inventory.</summary>
 public sealed record TacticalBasicAttackDto(int Damage, IReadOnlyCollection<Guid> LegalTargetIds,
@@ -189,7 +190,8 @@ public sealed record TacticalCombatRuntimeDto(
                 && (ThomasTalents.Effect(combatant, ThomasTalents.Analyzed) is not null
                     || run?.KnowsAnalyzedEnemy(combatant.SourceDefinitionKey) == true),
             BasicGuard: ProjectSkill(combat, combatant, guard,
-                CombatantSkillRuntimeDto.FromDomain(guard) with { EffectiveManaCost = 0 }));
+                CombatantSkillRuntimeDto.FromDomain(guard) with { EffectiveManaCost = 0 }),
+            LegalMoveRanks: combat.LegalVoluntaryMoveRanks(combatant).Select(SideBattleRanks.WireName).ToArray());
     }
 
     private static TacticalBasicAttackDto ProjectBasicAttack(TacticalCombat combat, Combatant actor)

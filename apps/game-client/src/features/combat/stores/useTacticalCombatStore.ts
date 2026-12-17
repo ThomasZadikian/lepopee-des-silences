@@ -46,7 +46,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
     error.value = null;
   }
 
-  async function execute(action: () => Promise<TacticalCombatResponse>, passed = false) {
+  async function execute(action: () => Promise<TacticalCombatResponse>, passed = false, runIdForRank?: string) {
     if (isExecuting.value) return;
     const epoch = encounterEpoch;
     const before = combat.value;
@@ -66,6 +66,13 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
       error.value = caught instanceof HttpError
         ? `[${caught.status}] ${caught.message}`
         : caught instanceof Error ? caught.message : String(caught);
+      if (runIdForRank && caught instanceof HttpError && [400, 409, 422].includes(caught.status)) {
+        // The authority may have changed the formation since the preview.
+        try {
+          const refreshed = await combatApi.getCurrentTacticalCombat(runIdForRank);
+          if (epoch === encounterEpoch && refreshed.id === before?.id) combat.value = refreshed;
+        } catch { /* retain the action's original error */ }
+      }
     } finally {
       if (epoch === encounterEpoch) isExecuting.value = false;
     }
@@ -73,7 +80,7 @@ export const useTacticalCombatStore = defineStore('tacticalCombat', () => {
 
   const flee = (runId: string, actorId: string) => execute(() => combatApi.flee(runId, actorId));
   const moveToRank = (runId: string, rank: SideCombatRank, actorId: string) =>
-    execute(() => combatApi.moveTacticalRank(runId, rank, actorId));
+    execute(() => combatApi.moveTacticalRank(runId, rank, actorId), false, runId);
   const useSkill = (runId: string, skillKey: string, targetId: string, confirmVitalitySacrifice: boolean, actorId: string, chosenRegister?: string) =>
     execute(() => combatApi.useTacticalSkill(runId, skillKey, targetId, confirmVitalitySacrifice, actorId,
       ...(chosenRegister ? [chosenRegister] as const : [])));

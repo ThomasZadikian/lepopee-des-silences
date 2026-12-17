@@ -32,7 +32,7 @@ function liveSetup({ attach = false }: { attach?: boolean } = {}) {
   });
   const commands = ref([
     command({ manaCost: 2, chargeCost: 1 }),
-    command({ key: 'move', label: 'Se déplacer', action: 'move', targetIds: [], unavailableTargetIds: [] }),
+    command({ key: 'move', moveRanks: ['back'], label: 'Se déplacer', action: 'move', targetIds: [], unavailableTargetIds: [] }),
     command({ key: 'pass', label: 'Attendre', action: 'pass', needsTarget: false }),
     command({ key: 'item:flask', label: 'Fiole', action: 'cover', quantity: 2, targetIds: [ally], unavailableTargetIds: [] }),
     command({ key: 'skill:sacrifice', label: 'Sacrifice', vitalitySacrifice: 4, requiresVitalityConfirmation: true }),
@@ -161,6 +161,7 @@ describe('combat de profil dans une traversée', () => {
     ];
     await flushPromises();
     expect(view.get('.journal-count').text()).toBe('2 entrées');
+    await view.get('.journal-toggle').trigger('click');
     expect(view.findAll('.journal-event').map(entry => entry.text())).toEqual([
       expect.stringMatching(/Sentinelle.*Étiquette.*Élise.*Immunisé/),
       expect.stringMatching(/Porteur.*Charge.*Élise.*−12 PV/),
@@ -420,6 +421,7 @@ describe('combat de profil dans une traversée', () => {
       { id: 2, actor: 'Élise', side: 'ally', action: 'Attend', results: [] },
     ];
     await flushPromises();
+    await view.get('.journal-toggle').trigger('click');
     const spell = view.get('.journal-spell');
     expect(spell.text()).toBe('Chute de marbre');
     expect(view.find('[role=tooltip]').exists()).toBe(false);
@@ -483,7 +485,12 @@ describe('combat de profil dans une traversée', () => {
     const {view} = liveSetup();
     await flushPromises();
     expect(view.get('h2').text()).toBe('Hall réel');
-    expect(view.text()).toContain('2 garde');
+    expect(view.get('[data-fighter-id="' + ally + '"] [data-guard-overlay]').attributes('aria-label')).toBe('Garde : 2 points');
+    expect(view.text()).not.toContain('2 garde');
+    expect(view.find('.rank-preference').exists()).toBe(false);
+    expect(view.get('.initiative-round').text()).toBe('Tour 1');
+    expect(view.get('.action-banner .banner-full-body').exists()).toBe(true);
+    expect(view.find('.battle-atmosphere').exists()).toBe(true);
     expect(view.text()).toContain('5/10 mana');
     expect(buttons(view, 'Assaut')).toBeUndefined();
     expect(buttons(view, 'Attaque — Lame')).toBeDefined();
@@ -505,8 +512,13 @@ describe('combat de profil dans une traversée', () => {
   it('submits a rank and item using the selected real unit, and blocks controls when waiting', async () => {
     const {view, busy, error} = liveSetup();
     await view.get('dialog').trigger('keydown', { key:'4' });
-    expect(view.get('.rank-menu button:disabled').text()).toContain('Avant');
-    await buttons(view, 'Arrière').trigger('click');
+    expect(view.find('[data-rank-destination="front"]').exists()).toBe(false);
+    expect(view.find('[data-rank-destination="middle"]').exists()).toBe(false);
+    await view.get('[data-rank-destination="back"]').trigger('pointerenter');
+    expect(bindings.apply).not.toHaveBeenCalled();
+    const place = view.get('[data-rank-destination="back"]');
+    await Promise.all([place.trigger('click'), place.trigger('click')]);
+    expect(bindings.apply).toHaveBeenCalledOnce();
     expect(bindings.apply).toHaveBeenLastCalledWith('move', 'back', false);
     await buttons(view, 'Objets').trigger('click');
     expect(buttons(view, 'Fiole').text()).toContain('×2');

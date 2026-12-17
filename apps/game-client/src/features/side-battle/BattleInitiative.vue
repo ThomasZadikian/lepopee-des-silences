@@ -6,7 +6,10 @@ import { enemyPortrait } from './enemyPortraits';
 import { heroPortrait } from './heroPortraits';
 import { asSvgPath, profileDesigns } from './figureProfiles';
 
-const props = defineProps<{ fighters: Fighter[]; roster: Fighter[]; round: number; activeId?: string }>();
+const props = defineProps<{ fighters: Fighter[]; roster: Fighter[]; round: number; activeId?: string;
+  canInspect?: boolean; inspectable?: ReadonlySet<string> }>();
+const emit = defineEmits<{ inspect: [id: string] }>();
+const mayInspect = (fighter: Fighter) => props.canInspect && (fighter.side === 'ally' || props.inspectable?.has(fighter.id));
 
 // Square close-ups in the same model coordinates as the fallback silhouettes.
 const closeUps: Record<string, [x: number, y: number, size: number]> = {
@@ -53,50 +56,58 @@ const tiles = computed(() => props.fighters.map(fighter => {
 
 <template>
   <nav class="initiative-rail" aria-label="Ordre des tours">
-    <strong class="initiative-round" :aria-label="`Tour ${round}`">Tour {{ round }}</strong>
     <ol class="initiative-list">
       <li v-for="{ fighter, icon, name, caption, face } in tiles" :key="fighter.id" :data-side="fighter.side" :data-unit="fighter.id"
         :aria-current="activeId === fighter.id ? 'step' : undefined">
         <span class="initiative-name" :title="name" :aria-label="name">
           {{ caption }}
         </span>
-        <span class="initiative-portrait">
+        <component :is="mayInspect(fighter) ? 'button' : 'span'" class="initiative-portrait"
+          :type="mayInspect(fighter) ? 'button' : undefined"
+          :aria-label="mayInspect(fighter) ? 'Fiche : ' + name : undefined"
+          @click="mayInspect(fighter) && emit('inspect', fighter.id)">
           <img v-if="face" :key="face" :src="face" alt="" decoding="async" @error="failed.add(face)" />
           <svg v-else :viewBox="icon.viewBox" aria-hidden="true">
             <path v-for="layer in icon.layers" :key="layer.name" :d="asSvgPath(layer)" :fill="layer.color" />
           </svg>
-        </span>
+        </component>
       </li>
     </ol>
+    <strong class="initiative-round" :aria-label="`Tour ${round}`">Tour {{ round }}</strong>
   </nav>
 </template>
 
 <style scoped>
 .initiative-rail {
-  --tile-size:clamp(28px,5.3dvh,46px);
-  position:absolute; z-index:1; top:clamp(99px,16vh,162px); bottom:12px; left:8px;
-  width:clamp(66px,6.65vw,89px); min-height:0;
-  display:flex; flex-direction:column; gap:7px; padding:8px 4px; box-sizing:border-box;
-  background:linear-gradient(180deg,#0d3042eb,#081e2fdb 82%,#081e2f55);
-  border:1px solid #6faeaa70; border-radius:12px 12px 8px 8px;
-  box-shadow:0 6px 20px #06182655; text-align:center;
+  --tile-size:clamp(29px,5.9dvh,63px);
+  position:absolute; z-index:3; top:clamp(12px,2.4vh,24px); left:50%; translate:-50% 0;
+  display:flex; flex-direction:column; align-items:center; text-align:center;
 }
-.initiative-round { color:#ffe19e; font-size:11px; letter-spacing:.09em; text-transform:uppercase }
+.initiative-round {
+  margin-top:3px; padding:2px 12px; color:#edc382; background:#14101fdb; border:1px solid #d6ad7150; border-radius:3px;
+  font:750 clamp(9px,.85vw,12px)/1.2 system-ui; letter-spacing:.18em; text-transform:uppercase;
+}
 .initiative-list {
-  margin:0; padding:2px 3px 4px; display:grid; gap:6px; list-style:none; overflow:auto;
-  scrollbar-width:thin; scrollbar-color:#92c4bf #102d43; overscroll-behavior:contain;
+  margin:0; padding:4px 8px 8px; display:flex; align-items:center; gap:clamp(4px,.9vw,15px); list-style:none;
 }
-.initiative-list li { display:grid; justify-items:center; gap:2px; min-width:0; --tone:#8bd5cf }
-.initiative-list li[data-side='enemy'] { --tone:#eca790 }
+.initiative-list li { position:relative; display:grid; justify-items:center; gap:2px; min-width:0; --tone:#9ed0e6 }
+.initiative-list li[data-side='enemy'] { --tone:#f2ad98 }
 .initiative-name {
-  font:700 clamp(8px,1.55dvh,10px)/1.1 system-ui; color:#f7ecd9;
-  width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  position:absolute; z-index:2; left:50%; bottom:100%; translate:-50% -3px; white-space:nowrap; padding:3px 6px;
+  opacity:0; pointer-events:none; background:#14101f; color:#f7ecd9; border-radius:3px;
+  font:700 clamp(8px,1.55dvh,11px)/1.1 system-ui;
 }
+li:is(:hover,:focus-within) .initiative-name { opacity:1; }
 .initiative-portrait {
-  position:relative; box-sizing:border-box; width:var(--tile-size); height:var(--tile-size);
-  overflow:hidden; border:1px solid var(--tone); border-radius:6px;
-  background:radial-gradient(ellipse at 50% 30%,#47717a,#142a41 74%); opacity:.88;
+  position:relative; padding:0; display:block; box-sizing:border-box; width:var(--tile-size); height:var(--tile-size);
+  overflow:hidden; border:1px solid var(--tone); border-radius:50%;
+  background:radial-gradient(ellipse at 50% 30%,#47717a,#142a41 74%); opacity:.94;
 }
+button.initiative-portrait { cursor:pointer; }
+button.initiative-portrait:focus-visible { outline:2px solid #fff4bc; outline-offset:3px; }
+li[aria-current='step'] .initiative-portrait { width:calc(var(--tile-size) * 1.16); height:calc(var(--tile-size) * 1.16); }
+li[aria-current='step']::after { content:'◆'; position:absolute; bottom:-12px; color:#ffda8b; font-size:12px; }
+@media (max-width:950px) { .initiative-rail { top:48px; --tile-size:clamp(26px,5.8dvh,44px); } }
 .initiative-portrait svg { display:block; width:100%; height:100% }
 .initiative-portrait img { display:block; width:100%; height:100%; object-fit:cover; }
 li[data-side='enemy'] .initiative-portrait { background:radial-gradient(ellipse at 50% 30%,#684655,#262231 74%) }

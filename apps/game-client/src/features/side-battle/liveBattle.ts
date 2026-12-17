@@ -64,6 +64,7 @@ export type LiveCommand = {
   register?: string | null;
   spellKind?: string;
   registerChoices?: string[] | null;
+  moveRanks?: readonly SideCombatRank[];
   formationChoices?: Array<'front' | 'middle' | 'back'>;
   cooldown?: { remaining: number; total: number };
   requiresVitalityConfirmation?: boolean;
@@ -247,10 +248,16 @@ export function liveCommands(combat: TacticalCombatRuntimeDto): LiveCommand[] {
       quantity: item.quantity,
     };
   });
+  const moveRanks = (actor.legalMoveRanks ?? []).flatMap(rank => {
+    const parsed = asCombatRank(rank);
+    return parsed && parsed !== actor.rank ? [parsed] : [];
+  });
   const commands: LiveCommand[] = [
     ...(basic ? [basic] : []), ...(guardAction ? [guardAction] : []), ...skills, ...items,
     { key: 'move', label: 'Se déplacer', description: 'Choisis un autre rang. Le déplacement utilise toute l’action du tour.',
-      action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, disabled: actor.hasActed },
+      action: 'move', targetIds: [], unavailableTargetIds: [], needsTarget: true, moveRanks,
+      disabled: actor.hasActed || !moveRanks.length,
+      unavailableReason: moveRanks.length ? undefined : 'Aucun autre rang accessible.' },
     { key: 'pass', label: 'Attendre', description: 'Passe le tour de ce personnage sans effectuer d’action.',
       action: 'pass', targetIds: [], unavailableTargetIds: [], needsTarget: false, disabled: false },
   ];
@@ -1181,7 +1188,7 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
     if (key === 'pass') return store.endTurn(id, actor.combatant.id);
     if (key === 'move') {
       const rank = asCombatRank(targetIdOrRank);
-      if (rank && rank !== actor.rank) await store.moveToRank(id, rank, actor.combatant.id);
+      if (rank && command.moveRanks?.includes(rank)) await store.moveToRank(id, rank, actor.combatant.id);
       return;
     }
     if (key === 'flee') return store.flee(id, actor.combatant.id);

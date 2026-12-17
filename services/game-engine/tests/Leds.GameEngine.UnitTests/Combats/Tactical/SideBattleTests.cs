@@ -260,7 +260,13 @@ public sealed partial class SideBattleTests
         var enemy = Combatant.CreateEnemy("enemy", "Enemy", "Guard", 25, speed: 5);
         var combat = Make([(hero, SideBattleRank.Front), (companion, SideBattleRank.Back)], [(enemy, SideBattleRank.Front)]);
 
+        combat.LegalVoluntaryMoveRanks(hero).Should().Equal(SideBattleRank.Middle, SideBattleRank.Back);
+        combat.LegalVoluntaryMoveRanks(companion).Should().BeEmpty();
+        TacticalCombatRuntimeDto.FromDomain(combat).Allies.Single(unit => unit.Combatant.Id == hero.Id.Value)
+            .LegalMoveRanks.Should().Equal("middle", "back");
+
         combat.MoveActiveCombatantToRank(SideBattleRank.Back);
+        combat.LegalVoluntaryMoveRanks(hero).Should().BeEmpty();
         combat.PositionOf(hero.Id.Value).Should().Be(new SideBattlePosition(SideBattleRank.Back, 0));
         combat.TurnStateOf(hero.Id.Value).HasActed.Should().BeTrue();
         combat.Invoking(c => c.MoveActiveCombatantToRank(SideBattleRank.Middle)).Should().Throw<DomainException>();

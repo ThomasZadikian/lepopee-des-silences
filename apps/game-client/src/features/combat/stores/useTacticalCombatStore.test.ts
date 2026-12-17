@@ -8,6 +8,7 @@ import { useTacticalCombatStore } from './useTacticalCombatStore';
 
 vi.mock('../api/combatApi', () => ({
   combatApi: {
+    getCurrentTacticalCombat: vi.fn(),
     flee: vi.fn(),
     moveTacticalRank: vi.fn(),
     useTacticalSkill: vi.fn(),
@@ -47,7 +48,8 @@ describe('useTacticalCombatStore (combat de profil)', () => {
     const initial = state();
     const next = { ...initial, activeCombatantId: 'enemy' };
     const response = responseFor(next);
-    for (const call of Object.values(combatApi)) vi.mocked(call).mockResolvedValue(response);
+    for (const command of ['flee', 'moveTacticalRank', 'useTacticalSkill', 'useTacticalItem', 'endTacticalTurn'] as const)
+      vi.mocked(combatApi[command]).mockResolvedValue(response);
     const store = useTacticalCombatStore();
     store.setCombat(initial);
     await store.moveToRank('run', 'middle', 'ally');
@@ -63,6 +65,24 @@ describe('useTacticalCombatStore (combat de profil)', () => {
     await store.flee('run', 'ally');
     expect(combatApi.flee).toHaveBeenCalledWith('run', 'ally');
     expect(store.combat).toEqual(next);
+    expect(store.isExecuting).toBe(false);
+  });
+
+  it('refreshes authority on a rejected move without retrying the command or fabricating playback', async () => {
+    const store = useTacticalCombatStore();
+    const before = state();
+    const refreshed = { ...before, activeCombatantId: 'enemy' };
+    vi.mocked(combatApi.moveTacticalRank).mockRejectedValue(new HttpError('Rang indisponible', 409, null));
+    vi.mocked(combatApi.getCurrentTacticalCombat).mockResolvedValue(refreshed);
+    store.setCombat(before);
+
+    await store.moveToRank('run', 'back', 'ally');
+
+    expect(combatApi.moveTacticalRank).toHaveBeenCalledOnce();
+    expect(combatApi.getCurrentTacticalCombat).toHaveBeenCalledWith('run');
+    expect(store.combat).toEqual(refreshed);
+    expect(store.error).toContain('Rang indisponible');
+    expect(store.sidePlaybackBatch).toBeNull();
     expect(store.isExecuting).toBe(false);
   });
 

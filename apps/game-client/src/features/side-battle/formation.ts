@@ -5,6 +5,7 @@ import { combatRanks, rankDistance, type CombatRank } from './ranks';
 import { actionPose, keepsMotionPose, motionForCue, type InterposePlacement } from './poses';
 import { battleFigureMetrics } from './battleArtRegistry';
 import { fighterVisualHeight } from './fighterVisualScale';
+import { rankAxis, referenceAspect, referenceFeet, type ReferencePoint } from './rankBoard';
 import { allyFloorSpan, sentinelFloorCrack, sentinelFloorHeight } from './sentinelFloorPaths';
 
 function cameraGeometry(height: number, distanceZ: number) {
@@ -15,50 +16,16 @@ function cameraGeometry(height: number, distanceZ: number) {
 
 export const battleCamera = cameraGeometry(16, 25);
 const wideBattleCamera = cameraGeometry(19.5, 27);
-const normalEnemyDepth = 3.6;
-const maxEnemyDepth = 7.3;
 const isBoss = (fighter: Fighter) => fighter.side === 'enemy' && fighter.isBoss === true;
 
-
-function hasWideEnemyFormation(fighters: readonly Fighter[]) {
-  const enemySlots = new Set(fighters.filter(fighter => fighter.side === 'enemy')
-    .map((fighter, index) => fighter.slot ?? index));
-  return enemySlots.size >= 3 && fighters.some(isBoss);
-}
-
-function enemyVisualSlot(slot: number, bossSlot: number) {
-  // Reserve the central depth slot for the boss without changing the rank or
-  // reassigning slots on KO/reinforcement.
-  if (bossSlot < 0) return slot;
-  return slot === bossSlot ? 2 : slot === 2 ? bossSlot : slot;
-}
-
-function bossFormationSlot(enemies: readonly Fighter[]) {
-  const bossIndex = enemies.findIndex(isBoss);
-  return enemies[bossIndex]?.slot ?? bossIndex;
-}
-
-function enemyFormationDepths(fighters: readonly Fighter[]) {
-  if (!hasWideEnemyFormation(fighters)) return { near: normalEnemyDepth, far: normalEnemyDepth };
-  const enemies = fighters.filter(fighter => fighter.side === 'enemy');
-  const bossSlot = bossFormationSlot(enemies);
-  let foregroundHeight = 0, middleHeight = 0;
-  for (const [index, fighter] of enemies.entries()) {
-    const slot = enemyVisualSlot(fighter.slot ?? index, bossSlot);
-    if (slot !== 1 && slot !== 2) continue;
-    const height = fighterVisualHeight(fighter);
-    if (slot === 1) foregroundHeight = Math.max(foregroundHeight, height);
-    else middleHeight = Math.max(middleHeight, height);
-  }
-  const gap = (height: number) => Math.min(maxEnemyDepth, 4.25 + 2.15 * Math.max(0, height - 2.42));
-  // Each pair needs room for the member in front of it. A tall central boss
-  // pushes its rear escort back, not the small foreground escort down-screen.
-  return { near: gap(foregroundHeight), far: gap(middleHeight) };
-}
-
 export function battleCameraFor(fighters: readonly Fighter[]) {
-  return hasWideEnemyFormation(fighters) ? wideBattleCamera : battleCamera;
+  // Retain the boss camera throughout the encounter, even when an escort falls.
+  return new Set(fighters.filter(f => f.side === 'enemy').map(f => f.slot ?? f.id)).size >= 3 && fighters.some(isBoss)
+    ? wideBattleCamera : battleCamera;
 }
+
+// A shared stage zoom makes pixel silhouettes legible without tying height to rarity or level.
+export const tacticalFigureMagnification = 1.5;
 
 export type BattleAnchors = Record<string, { x: number; y: number; feet: number; groundX: number; width?: number; fxScale?: number }>;
 
@@ -66,18 +33,23 @@ type Side = Fighter['side'];
 const rankX = (side: Side, rank: CombatRank) => (side === 'ally' ? -1 : 1) * (3.15 + rankDistance(rank) * 2.95);
 export const allyFloorRankCenters = { front: rankX('ally', 'front'), middle: rankX('ally', 'middle'), back: rankX('ally', 'back') };
 
+// Back-project the approved 1600 × 900 composition onto the floor using a
+// fixed reference camera so aspect changes do not alter world coordinates.
+function groundAtReference(point: ReferencePoint) {
+  const { distance, aim, sin, cos } = battleCamera;
+  const vertical = Math.max(5.65, 12.45 / referenceAspect) / distance;
+  const slope = (point.y / 450 - 1) * vertical;
+  const dy = .05 - aim;
+  const z = (slope * (distance - dy * sin) + dy * cos) / (sin + slope * cos);
+  const depth = distance - dy * sin - z * cos;
+  const x = (point.x / 800 - 1) * depth * vertical * referenceAspect;
+  // Compress only the outer edges to keep rear-rank entry paths on both Hall floors.
+  return { x: Math.sign(x) * (Math.min(Math.abs(x), 6) + Math.max(0, Math.abs(x) - 6) * .70), z };
+}
+
 export function fighterPosition(fighters: readonly Fighter[], fighter: Fighter) {
-  const team = fighters.filter(other => other.side === fighter.side);
-  const index = fighter.slot ?? team.findIndex(other => other.id === fighter.id);
-  const x = rankX(fighter.side, fighter.rank);
-  let z = 4.65 - index * 3.1;
-  if (fighter.side === 'enemy') {
-    const slot = enemyVisualSlot(index, bossFormationSlot(team));
-    const { near, far } = enemyFormationDepths(fighters);
-    z = slot === 0 ? -far : slot === 1 ? near : 0;
-  }
   const { head, width } = battleFigureMetrics(fighter.figure, fighter.side);
-  return { x, z, scale: fighterVisualHeight(fighter) / head, head, width };
+  return { ...groundAtReference(referenceFeet(fighters, fighter)), scale: tacticalFigureMagnification * fighterVisualHeight(fighter) / head, head, width };
 }
 
 function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: typeof battleCamera) {
@@ -90,8 +62,10 @@ function verticalFraming(aspect: number, fighters: readonly Fighter[], camera: t
   let fit = baseline;
   for (const fighter of fighters) {
     if (fighter.side !== 'enemy') continue;
-    const { z, scale, head, width } = fighterPosition(fighters, fighter);
-    const outerEdge = rankX('enemy', 'back') + width * scale / 2;
+    const { scale, head, width } = fighterPosition(fighters, fighter);
+    const { z } = groundAtReference({ x: 800, y: 635 });
+    const outerEdge = Math.max(rankX('enemy', 'back'),
+      groundAtReference({ x: rankAxis('back', 618, 'enemy') + 40, y: 618 }).x) + width * scale / 2;
     const depth = distance - (head * scale - aim) * sin - z * cos;
     fit = Math.max(fit, distance * outerEdge / (depth * aspect * .92));
   }
@@ -117,12 +91,11 @@ function projection(aspect: number, fighters: readonly Fighter[]) {
 export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = []) {
   const project = projection(aspect, fighters);
   const floor = (x: number, z: number) => { const { x: sx, y } = project(x, .05, z); return { x: sx, y }; };
-  const depth = enemyFormationDepths(fighters);
   return (['ally', 'enemy'] as const).flatMap(side => combatRanks.map(rank => {
     const x = rankX(side, rank);
     // Keep both ends next to their actual foreground/background slots.
-    const near = side === 'ally' ? allyFloorSpan.near : Math.max(5.85, depth.near + .75);
-    const far = side === 'ally' ? allyFloorSpan.far : -Math.max(5.3, depth.far + .65);
+    const near = side === 'ally' ? allyFloorSpan.near : 5.85;
+    const far = side === 'ally' ? allyFloorSpan.far : -5.3;
     const pendingPath = side === 'ally' ? sentinelFloorCrack.map(points => points.map((point, index) => {
       const p = project(point.x + x, sentinelFloorHeight, point.z);
       return `${index === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
@@ -130,6 +103,34 @@ export function projectRankLanes(aspect: number, fighters: readonly Fighter[] = 
     return { side, rank, near: floor(x, near), far: floor(x, far), pendingPath };
   }));
 }
+
+export function referenceRankZones() {
+  return (['ally', 'enemy'] as const).flatMap(side =>
+    (side === 'ally' ? [...combatRanks].reverse() : combatRanks).map(rank => ({
+      side, rank,
+      corners: ([[393, -85], [393, 85], [630, 106], [630, -106]] as const).map(([y, shift]) =>
+        ({ x: rankAxis(rank, y, side) + shift, y })),
+      label: { x: rankAxis(rank, 665, side), y: 665 },
+      diamond: { x: rankAxis(rank, 630, side), y: 630 },
+    })));
+}
+
+export function projectRankZones(aspect: number, fighters: readonly Fighter[]) {
+  const project = projection(aspect, fighters);
+  const screen = (point: ReferencePoint) => {
+    const { x, z } = groundAtReference(point);
+    const { x: sx, y } = project(x, .05, z);
+    return { x: sx, y };
+  };
+  return referenceRankZones().map(zone => ({
+    ...zone, corners: zone.corners.map(screen), label: screen(zone.label), diamond: screen(zone.diamond),
+  }));
+}
+
+export function worldRankZones() {
+  return referenceRankZones().map(zone => ({ side: zone.side, rank: zone.rank, corners: zone.corners.map(groundAtReference) }));
+}
+export type BattleRankZone = ReturnType<typeof projectRankZones>[number];
 
 type Offset = { x: number; z: number; lift?: number };
 export type StageOffsets = Readonly<Record<string, Offset>>;
@@ -267,10 +268,10 @@ export function counterGuardOffset(fighters: readonly Fighter[], placement?: Int
 
 /** Shared floor-space choreography sampled for non-WebGL silhouettes. */
 export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
-  cue: Battle['last'], progress: number, placement?: InterposePlacement, now?: number) {
+  cue: Battle['last'], progress: number, placement?: InterposePlacement, now?: number, formation: StageOffsets = {}) {
   const subject = counterGuardOffset(fighters, placement);
-  const offsets: Record<string, Offset> = {};
-  if (subject) offsets[subject.id] = { x: subject.x, z: subject.z };
+  const offsets: Record<string, Offset> = { ...formation };
+  if (subject) offsets[subject.id] = { x: subject.x + (formation[subject.id]?.x ?? 0), z: subject.z + (formation[subject.id]?.z ?? 0) };
   const attacker = fighters.find(fighter => fighter.id === cue?.actor);
   const target = fighters.find(fighter => fighter.id === cue?.target);
   const active = cue && attacker && target && (progress < 1 || keepsMotionPose(cue));
@@ -282,12 +283,7 @@ export function projectActionFrame(fighters: readonly Fighter[], aspect: number,
     pose = combatMotion(cue,
       { x: original.x + (a?.x ?? 0), z: original.z + (a?.z ?? 0) },
       { x: destination.x + (b?.x ?? 0), z: destination.z + (b?.z ?? 0) }, progress);
-    const previous = (cue.motion === 'back-jump' || cue.watcherPull) && cue.previousRank
-      ? fighterPosition(fighters, { ...attacker, rank: cue.previousRank }) : undefined;
-    const traveling = 1 - progress * progress * (3 - 2 * progress);
-    const shiftX = previous ? (previous.x - original.x) * traveling : 0;
-    const shiftZ = cue.watcherPull && previous ? (previous.z - original.z) * traveling : 0;
-    offsets[attacker.id] = { x: shiftX + pose.x + (a?.x ?? 0), z: shiftZ + pose.z + (a?.z ?? 0), lift: pose.lift };
+    offsets[attacker.id] = { x: pose.x + (a?.x ?? 0), z: pose.z + (a?.z ?? 0), lift: pose.lift };
     if (attacker.id !== target.id)
       offsets[target.id] = { x: pose.recoil + (b?.x ?? 0), z: b?.z ?? 0 };
   }

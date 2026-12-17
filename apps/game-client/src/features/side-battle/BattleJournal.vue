@@ -2,8 +2,8 @@
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { JournalEntry } from './battleJournal';
 
-const props = defineProps<{ entries: JournalEntry[] }>();
-const expanded = ref(true);
+const props = defineProps<{ entries: JournalEntry[]; compact?: boolean }>();
+const expanded = ref(!props.compact);
 const list = ref<HTMLOListElement>();
 const journalId = useId();
 const hoveredAction = ref<number>();
@@ -47,6 +47,9 @@ watch(expanded, open => {
       <span class="journal-count">{{ entries.length }} {{ entries.length === 1 ? 'entrée' : 'entrées' }}</span>
       <span class="journal-chevron" aria-hidden="true">{{ expanded ? '▾' : '▴' }}</span>
     </button>
+    <p v-if="compact && !expanded && entries.length" class="journal-latest">
+      <strong>{{ entries.at(-1)?.actor }}</strong><template v-if="entries.at(-1)?.action"> · {{ entries.at(-1)?.action }}</template>
+    </p>
     <div v-if="expanded" id="side-battle-journal" role="log" aria-label="Historique du combat" aria-relevant="additions">
       <p v-if="!entries.length" class="journal-empty">Les actions et leurs effets s’afficheront ici.</p>
       <ol v-else ref="list" class="journal-list" tabindex="0" aria-label="Actions, de la plus ancienne à la plus récente">
@@ -94,6 +97,7 @@ watch(expanded, open => {
   display:flex; align-items:center; gap:9px; width:100%; padding:8px 11px; cursor:pointer;
   background:#4d9d9a25; color:inherit; border:0; border-radius:inherit; text-align:left; font:inherit;
 }
+.journal-latest { overflow:hidden; padding:0 10px 6px; margin:0; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
 .journal-title { flex:1; font-weight:750; letter-spacing:.03em }
 .journal-count { color:#bcd8db; font-size:11px }
 .journal-chevron { color:#a0eae2 }

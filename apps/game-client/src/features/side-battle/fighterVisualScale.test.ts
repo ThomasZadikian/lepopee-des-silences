@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fighter } from './battle';
 import { battleFigureMetrics } from './battleArtRegistry';
-import { fighterPosition, projectFormation } from './formation';
+import { fighterPosition, projectFormation, tacticalFigureMagnification } from './formation';
 import { fighterVisualHeight, openingPortraitFit, openingPortraitSize } from './fighterVisualScale';
 
 function unit(figure: string, side: Fighter['side'], level = 1, slot = 0): Fighter {
@@ -17,7 +17,7 @@ describe('combat figure proportions', () => {
     const stage = [...party, butler, ...waiters];
     for (const fighter of stage) {
       const pose = fighterPosition(stage, fighter);
-      expect(pose.scale * pose.head).toBeCloseTo(fighterVisualHeight(fighter));
+      expect(pose.scale * pose.head).toBeCloseTo(fighterVisualHeight(fighter) * tacticalFigureMagnification);
     }
     const formerButler = battleFigureMetrics(butler.figure, butler.side);
     const formerWaiter = battleFigureMetrics(waiters[0]!.figure, 'enemy');

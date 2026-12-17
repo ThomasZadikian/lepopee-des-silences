@@ -35,7 +35,7 @@ describe('le combat occupe la galerie de la même pièce', () => {
         .map(prop => new Box3().setFromObject(prop).expandByScalar(.24));
       const formation = (rank: Fighter['rank'], enlarged: boolean) => (['ally', 'enemy'] as const).flatMap(side =>
         Array.from({ length: side === 'ally' ? 4 : 3 }, (_, slot) => ({
-          id: `${side}-${slot}`, side, rank, slot, level: side === 'enemy' && enlarged ? 7 : 1,
+          id: `${side}-${slot}`, side, rank, slot, hp: 100, maxHp: 100, level: side === 'enemy' && enlarged ? 7 : 1,
           isBoss: side === 'enemy' && enlarged && slot === 0,
           figure: battleFigureFor(side === 'enemy' && enlarged && slot === 0 ? 'canon.enemy.majordome' : undefined, side),
         }) as Fighter));

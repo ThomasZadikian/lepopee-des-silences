@@ -675,6 +675,21 @@ public sealed partial class TacticalCombat : ICombatContext
         && _activationCounts.GetValueOrDefault(actor.Id.Value) <= 1
         && string.Equals(skill.SkillType, "Damage", StringComparison.OrdinalIgnoreCase);
 
+    private string? VoluntaryRankMoveRejection(Combatant actor, SideBattleRank rank)
+    {
+        if (actor.IsDefeated) return "A defeated combatant cannot change rank.";
+        if (MinaCombatKit.BlocksRankMovement(actor)) return "Une unité immobilisée ne peut pas changer de rang.";
+        if (ButlerIsRankLocked(actor) && rank != SideBattleRank.Back)
+            return "Le Majordome reste à l’Arrière tant que ses alliés sont debout.";
+        return RankOf(actor) == rank ? "This combatant already occupies this rank." : null;
+    }
+
+    public IReadOnlyList<SideBattleRank> LegalVoluntaryMoveRanks(Combatant actor) =>
+        Status != CombatStatus.Active || ActiveCombatantId != actor.Id.Value
+            || TurnStateOf(actor.Id.Value).HasActed
+            ? []
+            : Enum.GetValues<SideBattleRank>().Where(rank => VoluntaryRankMoveRejection(actor, rank) is null).ToArray();
+
     public void MoveActiveCombatantToRank(SideBattleRank rank)
     {
         EnsureActive();
@@ -684,15 +699,9 @@ public sealed partial class TacticalCombat : ICombatContext
 
         var id = ActiveCombatantId ?? throw new DomainException("No combatant is currently active.");
         var combatant = RequireCombatant(id);
-        if (combatant.IsDefeated)
-            throw new DomainException("A defeated combatant cannot change rank.");
-        if (MinaCombatKit.BlocksRankMovement(combatant))
-            throw new DomainException("Une unité immobilisée ne peut pas changer de rang.");
-        if (ButlerIsRankLocked(combatant) && rank != SideBattleRank.Back)
-            throw new DomainException("Le Majordome reste à l’Arrière tant que ses alliés sont debout.");
+        if (VoluntaryRankMoveRejection(combatant, rank) is { } rejection)
+            throw new DomainException(rejection);
         var origin = PositionOf(id);
-        if (rank == origin.Rank)
-            throw new DomainException("This combatant already occupies this rank.");
 
         MarkActiveCombatantActed();
         ChangeFormationRank(combatant, rank, voluntary: true);

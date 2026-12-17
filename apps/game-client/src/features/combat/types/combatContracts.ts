@@ -222,6 +222,7 @@ export type TacticalCombatantRuntimeDto = {
   basicAttack?: TacticalBasicAttackDto | null;
   basicGuard?: CombatantSkillRuntimeDto | null;
   rank: SideCombatRank;
+  legalMoveRanks?: SideCombatRank[] | null;
   slot: number;
   hasActed: boolean;
   /** True only when this combatant currently benefits from Rear Protection. */
