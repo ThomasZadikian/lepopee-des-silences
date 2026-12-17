@@ -1,6 +1,6 @@
 # SFD-010 · Joueur, session et traversée
 
-> **État de la branche : traversées suspendues.** Cette SFD décrit les mécanismes conservés par le moteur, pas le contenu jouable du catalogue vide. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
+> **État de la branche :** le lanceur local publie la boucle du Hall et ouvre les traversées normales. Avec le Catalogue vide en configuration brouillon, elles restent suspendues. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** parcours Web PC de la connexion à la reprise d’une traversée dans *Le tome des silences - Infinite way*.
 

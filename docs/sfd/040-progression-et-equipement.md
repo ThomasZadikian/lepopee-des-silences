@@ -85,9 +85,10 @@ En traversée, **Équipe → Statistiques** affiche les caractéristiques qui se
 
 ## Marchand du Hall
 
-- Le Comptoir propose une seule transaction par pièce en campagne. Fermer sans échange ne consomme rien : on peut rouvrir le Comptoir tant qu’on reste à l’entrée. Le stock utilise les articles publiés du Catalog et inclut le Reste de thé du Hall s’il est disponible. Pas de butin gratuit de secours. Les prix d’achat existants par rareté sont conservés.
+- Le Comptoir propose une seule transaction par pièce en campagne. Fermer sans échange ne consomme rien : on peut rouvrir le Comptoir tant qu’on reste à l’entrée. Le seul article proposé à l’achat dans le Hall est le **Reste de thé**, si sa définition est disponible dans le Catalogue, au prix de sa rareté. Si cette définition est indisponible, aucun article de secours n’est proposé ; la vente de consommables admissibles et le départ restent possibles. Le Hall ne lit plus la table historique `reward.item.default`, même si elle est encore stockée. Les usages de cette table hors du Hall ne changent pas.
 - Seuls les consommables de traversée utilisables, effectivement dans la Besace, sont repris. Ni pièces d’équipement, ni matériaux d’amélioration, ni objets au sol. Le tarif de cette première version est de 10 % du prix d’achat de la rareté. La vente retire une unité de la pile, inscrit l’échange au journal et crédite les Éclats du Palais au compte via le même mécanisme différé et idempotent que les victoires. Pas de revente créditée en mode test.
-- Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement ; un achat ou une vente réussi ne peut pas être répété dans la même pièce.
+- Le serveur vérifie le propriétaire de l’offre, le solde de l’achat et la place en Besace. Un achat impossible laisse l’offre ouverte. L’offre en cours est reprise au rechargement. Si elle date d’avant le retrait du stock historique, les anciens articles à acheter sont masqués et leur sélection est refusée par le serveur ; on peut toujours quitter ou vendre. Un achat ou une vente réussi ne peut pas être répété dans la même pièce.
+- Pour vérifier le retrait du stock historique, ouvrir le Comptoir dans un Hall dont le Catalogue contient encore `reward.item.default`. Aucun article de cette table ne doit être proposé. Sans Reste de thé publié, vérifier que l’on peut toujours vendre un consommable admissible ou quitter sans transaction.
 
 ## Vérification fonctionnelle
 

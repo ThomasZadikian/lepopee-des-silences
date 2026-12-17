@@ -24,7 +24,7 @@
 | [100 · Adversaires du Hall et atelier](sfd/100-adversaires-atelier-du-hall.md) | Porteur de Plateau et Sentinelle du Seuil : campagne, essais locaux et talents. |
 | [110 · Talents en traversée](sfd/110-talents-en-traversee.md) | Équipe de départ du Hall, talents du Porteur, de Mina et de Mané, sélection et reprise. |
 | [120 · Le Majordome](sfd/120-majordome-du-hall.md) | Rencontre rare du Hall, talents, renforts et butin. |
-| [125 · Him’Lit au seuil](sfd/125-himlit-au-seuil.md) | Rencontre du premier Hall, dialogues de l’introduction et verrou de victoire. |
+| [125 · Him’Lit au seuil](sfd/125-himlit-au-seuil.md) | Duel scénarisé du premier Hall, dialogues, conclusion et franchissement sans victoire. |
 
 ## Références techniques et de design
 

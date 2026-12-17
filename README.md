@@ -3,10 +3,8 @@
 Roguelite narratif sur navigateur PC. Le jeu est un projet distinct du livre *Le Regard d’Élise*, même s’il réemploie l’univers du Palais. Le nom public est **Le tome des silences - Infinite way** ; l’adresse GitHub et les identifiants techniques `Leds.*` ne changent pas.
 
 **État actuel : le Hall est ouvert en run normale dans le lanceur local.**
-Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil peuplent ce premier
-palier. Le trajet est une boucle de cinq choix : un Repos facultatif peut remplacer un combat entre les deuxième et quatrième choix. Une halte hors graphe est disponible près de la sortie. Aucun équipement n’est requis.
-Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le
-démarrage ne supprime ni les anciennes données ni les sauvegardes.
+Le Veilleur, le Porteur de Plateau et la Sentinelle du Seuil composent les rencontres ordinaires ; le Majordome a sa propre rencontre. Le trajet est une boucle de cinq choix, avec un Repos facultatif entre les deuxième et quatrième choix, une halte près de la sortie et un Comptoir facultatif à l’entrée. Le Comptoir ne vend que le Reste de thé s’il est disponible, sans puiser dans les anciens stocks. Au seuil du premier Hall, le duel scénarisé de Him’Lit se termine sans victoire ni butin ; les héros reprennent la traversée à 1 PV. Aucun équipement n’est requis.
+Les anciens objets, sorts, ennemis et butins ne sont pas réinjectés, et le démarrage ne supprime ni les anciennes données ni les sauvegardes.
 
 **Branche de travail :** `feature/infinite-way`. Le jalon Hall 0.1 n’est pas une mise en production.
 
@@ -33,7 +31,7 @@ développeur, **Au seuil du Palais** depuis l’Île mène à la même traversé
 L’Île conserve son configurateur isolé, sans butin ni progression du compte.
 Une nouvelle traversée du Hall réunit le Porteur, Mina, Thomas et Mané.
 Depuis la carte, **Carnet → Équipe → Talents** permet de choisir ou de retirer
-les talents du Porteur, de Mina et de Mané avant le prochain combat.
+les talents du Porteur, de Mina, de Thomas et de Mané avant le prochain combat.
 La sélection reste propre à la traversée. Voir [talents en traversée](docs/sfd/110-talents-en-traversee.md).
 Le menu **Sorts** du Porteur contient sa **Contre-garde** innée. Les talents sélectionnés dans l’atelier modifient ce sort ; la sélection d’attaques ne change que les adversaires. Les héros ne reçoivent aucun sort de démonstration. Cette session ne donne ni butin ni progression au compte. Le lanceur conserve les volumes et les clés locales. N’efface pas de base ou de données de profil pour mettre le projet à jour sans décision explicite.
 

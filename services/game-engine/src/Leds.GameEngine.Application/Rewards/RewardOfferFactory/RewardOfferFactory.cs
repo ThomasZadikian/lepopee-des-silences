@@ -156,26 +156,12 @@ public sealed class RewardOfferFactory
         bool isHall = false,
         bool atEntrance = false)
     {
-        var templateResult = await _catalogContentGateway.GetRewardTemplateByKeyAsync(
-            ItemRewardTemplateKey, cancellationToken);
-
         var choices = new List<RewardChoice>();
-        if (templateResult is { IsSuccess: true } && templateResult.Value.Options.Count > 0)
+        if (isHall)
         {
-            var template = templateResult.Value;
-            var stock = template.Options.Where(option => option.PayloadType == "Item"
-                && option.PayloadKey is not RunItem.PalaceForgeShardKey
-                && option.PayloadKey is not RunItem.PalaceChromaticShardKey
-                && !string.Equals(option.ItemRarity, "Chromatic", StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (stock.Length > 0)
-                choices.AddRange(SampleOptionsDeterministically(stock, template.MaxChoices,
-                    runSeed, runId, nodeId, rerollNonce: 0).Select(BuildMerchantRewardChoiceFromOption));
-        }
-
-        // Sell the already authored Hall consumable; do not make up a backup pool.
-        const string teaKey = Domain.Combats.Tactical.TacticalCombat.ButlerTeaItem;
-        if (isHall && !choices.Any(choice => choice.PayloadKey.StartsWith($"item:{teaKey}:", StringComparison.Ordinal)))
-        {
+            // The Hall has its own authored stock. An old catalog reward table must
+            // never repopulate the counter, even when its Hall item is missing.
+            const string teaKey = HallMerchantStock.ItemKey;
             var teaResult = await _catalogContentGateway.GetItemDefinitionByKeyAsync(teaKey, cancellationToken);
             if (teaResult is { IsSuccess: true })
             {
@@ -183,6 +169,22 @@ public sealed class RewardOfferFactory
                 choices.Add(RewardChoice.Create(RewardType.TemporaryItem, tea.DisplayName, tea.Description,
                     $"item:{tea.Key}:{tea.DisplayName}:{tea.Description}:Consumable:{tea.Rarity}:HealAndManaRestorePercent:{tea.EffectValue}",
                     palaceShardCost: ItemPricing.ForRarity(tea.Rarity)));
+            }
+        }
+        else
+        {
+            var templateResult = await _catalogContentGateway.GetRewardTemplateByKeyAsync(
+                ItemRewardTemplateKey, cancellationToken);
+            if (templateResult is { IsSuccess: true } && templateResult.Value.Options.Count > 0)
+            {
+                var template = templateResult.Value;
+                var stock = template.Options.Where(option => option.PayloadType == "Item"
+                    && option.PayloadKey is not RunItem.PalaceForgeShardKey
+                    && option.PayloadKey is not RunItem.PalaceChromaticShardKey
+                    && !string.Equals(option.ItemRarity, "Chromatic", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (stock.Length > 0)
+                    choices.AddRange(SampleOptionsDeterministically(stock, template.MaxChoices,
+                        runSeed, runId, nodeId, rerollNonce: 0).Select(BuildMerchantRewardChoiceFromOption));
             }
         }
 

@@ -563,6 +563,33 @@ public sealed class RewardOfferFactoryTests
     }
 
     [Fact]
+    public async Task HallMerchant_WithTea_SellsOnlyTeaAndStillBuysEligibleConsumables()
+    {
+        const string teaKey = Leds.GameEngine.Application.Rewards.HallMerchantStock.ItemKey;
+        var gateway = CreateGatewayWithItemPool([CreateOption("historical-item")], maxChoices: 1);
+        gateway.Setup(g => g.GetItemDefinitionByKeyAsync(teaKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CatalogItemDefinitionSnapshot>.Success(new CatalogItemDefinitionSnapshot(
+                teaKey, "1.0", "Reste de thé", "Rend des PV et du mana.", null,
+                "Consumable", "Tea", "Common", "Both", "RuntimeRunOnly", "Stack", 20,
+                IsUsableInCombat: true, IsUsableOutsideCombat: true, EffectValue: 35)));
+        var consumable = RunItem.Create("item.test-consumable", "Consommable", "Un consommable de traversée.",
+            RunItemType.Consumable, RunItemRarity.Common, 1, RunItemEffectType.Heal, 5,
+            lifecycle: "RuntimeRunOnly", isUsableOutsideCombat: true);
+
+        var offer = await CreateFactory(gateway.Object).CreateMerchantRewardOfferAsync("test-hall",
+            Guid.NewGuid(), Guid.NewGuid(), saleItems: [consumable], isHall: true, atEntrance: true);
+
+        offer.Source.Should().Be(RewardSource.EntranceMerchant);
+        var purchase = offer.Choices.Should().ContainSingle(c => c.RewardType == RewardType.TemporaryItem).Which;
+        purchase.PayloadKey.Should().StartWith($"item:{teaKey}:").And.EndWith(":HealAndManaRestorePercent:35");
+        purchase.PalaceShardCost.Should().Be(ItemPricing.ForRarity("Common"));
+        offer.Choices.Should().ContainSingle(c => c.RewardType == RewardType.MerchantSale).Which.PayloadKey
+            .Should().StartWith($"sell:{consumable.Id.Value:D}:");
+        offer.Choices.Should().ContainSingle(c => c.PayloadKey == MerchantTrade.Exit);
+        gateway.Verify(g => g.GetRewardTemplateByKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CreateMerchantRewardOfferAsync_ShouldBeDeterministic_ForTheSameSeedRunAndNode()
     {
         var options = Enumerable.Range(1, 6).Select(i => CreateOption($"opt-{i}")).ToList();

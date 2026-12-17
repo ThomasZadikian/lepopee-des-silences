@@ -81,6 +81,9 @@ public sealed class SelectRewardCommandHandler
         var selectedChoice = rewardOffer.Choices.SingleOrDefault(choice => choice.Id == choiceId)
             ?? throw new DomainException("Reward choice was not found in the offer.");
 
+        if (HallMerchantStock.IsRetiredPurchase(run, rewardOffer, selectedChoice))
+            throw new ConflictException("Cet article ne fait plus partie du stock du Comptoir du Hall.");
+
         if (selectedChoice.RewardType == RewardType.MerchantSale)
             return await SellAsync(run, rewardOffer, selectedChoice, cancellationToken);
 

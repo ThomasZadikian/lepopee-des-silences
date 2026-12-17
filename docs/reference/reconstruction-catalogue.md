@@ -45,10 +45,17 @@ Un objet existant sans origine connue ne doit pas recevoir un lieu fictif.
   plus au tirage lorsque le bestiaire reconstruit est présent. Rareté et talents
   suivent les règles de la campagne, pas les réglages de l’atelier. Les nœuds
   n’ont plus de classe de danger ni de bonus liés à cette classe.
-- Quatre combats, puis un dernier choix (combat ou Repos sur les chemins concernés), puis **Retour au Hall** : une nouvelle instance donne +2 % des
-  caractéristiques de base aux nouveaux ennemis, sans cumul supplémentaire
-  lors d’une reprise. **Attaque** fonctionne sans équipement ni sort attribué.
-  Aucun PNJ rencontré sur le graphe. Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est équipé en commun à l’ouverture d’une nouvelle traversée normale ; ses paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.
+- Cinq choix de graphe précèdent la porte **Retour au Hall**. Un Repos est
+  tiré parmi les deuxième à quatrième rangées ; la Halte du seuil et le
+  Comptoir sont hors graphe. Le premier passage enchaîne le
+  [duel scénarisé de Him’Lit](../sfd/125-himlit-au-seuil.md), sa conclusion
+  et la salle suivante, sans victoire ni butin. Une nouvelle instance donne
+  +2 % de caractéristiques aux nouveaux ennemis par salle franchie, sans
+  nouvel ajout lors d’une reprise. **Attaque** fonctionne sans équipement
+  ni sort attribué. Aucun événement Présence n’est tiré sur le graphe.
+  Le [kit de départ du Palais](../sfd/040-progression-et-equipement.md) est
+  équipé en Commun à l’ouverture d’une nouvelle traversée normale ; ses
+  paliers et l’Éclat de forge sont publiés à part de l’ancien catalogue.
 
 ### Butin des combats normaux
 
@@ -74,3 +81,7 @@ ennemi vaincu. Il s’agit du seul solde d’achat, crédité au compte sans pas
 par la Besace. Les Éclats de forge du Palais restent réservés aux améliorations.
 Aucun autre solde n’est utilisé, et aucun achat n’exige les anciens Éclats
 de Him’Lit. Voir le [barème des victoires](../sfd/040-progression-et-equipement.md#éclats-du-palais-à-la-victoire).
+
+### Stock du Comptoir du Hall
+
+La carriole ne lit plus la table historique `reward.item.default`. Son seul article à l’achat est le Reste de thé, s’il est disponible dans le Catalogue. La vente de consommables admissibles ne dépend pas du stock. Les anciennes définitions ne sont pas purgées, et les autres usages de la table hors du Hall ne changent pas. Voir [Marchand du Hall](../sfd/040-progression-et-equipement.md#marchand-du-hall).

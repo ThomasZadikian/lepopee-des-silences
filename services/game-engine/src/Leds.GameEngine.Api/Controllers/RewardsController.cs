@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Leds.GameEngine.Application.Abstractions;
+using Leds.GameEngine.Application.Rewards;
 using Leds.GameEngine.Application.Rewards.Dtos;
 using Leds.GameEngine.Application.Rewards.Ports;
 using Leds.GameEngine.Application.Rewards.SelectReward;
@@ -58,7 +59,18 @@ public sealed class RewardsController : ControllerBase
 
         if (MerchantTrade.IsMerchant(rewardOffer) && RequesterPlayerId() != run.PlayerId)
             return NotFound();
-        return Ok(RewardOfferDto.FromDomain(rewardOffer));
+        var dto = RewardOfferDto.FromDomain(rewardOffer);
+        if (run.CurrentRoom.IsEntranceHall && dto.IsMerchant)
+        {
+            dto = dto with
+            {
+                Choices = rewardOffer.Choices
+                    .Where(choice => !HallMerchantStock.IsRetiredPurchase(run, rewardOffer, choice))
+                    .Select(RewardChoiceDto.FromDomain).ToArray()
+            };
+        }
+
+        return Ok(dto);
     }
 
     [HttpPost("select")]
