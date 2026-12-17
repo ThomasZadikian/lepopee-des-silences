@@ -6,6 +6,7 @@ import CharacterSpriteFrame from '../side-battle/CharacterSpriteFrame.vue';
 import { characterAtlas, characterSpritesEnabled, spriteBody, spriteFoot } from '../side-battle/characterSprites';
 import { projectHallPorteur } from './hallPorteur';
 import { asSvgPath, profileDesigns } from '../side-battle/figureProfiles';
+import ItemRarityLabel from '../../shared/components/ItemRarityLabel.vue';
 import { itemRarityMeta } from '../../shared/theme/typeColors';
 import type { createHallBoard } from './hallBoard';
 import type { createHallDioramaBoard, DioramaProjection } from './hallDioramaBoard';
@@ -21,11 +22,12 @@ import EntranceMerchantCart from './EntranceMerchantCart.vue';
 import HallExitCamp from './HallExitCamp.vue';
 import HallCampMarker from './HallCampMarker.vue';
 import IslandScenerySvg from './IslandScenerySvg.vue';
+import NocturnePartyRail from './NocturnePartyRail.vue';
 import RoomClimateEffects from '../room-climate/RoomClimateEffects.vue';
 import { HALL_ADVANCE_MS, HALL_DOOR_THRESHOLD_Y, HALL_VANISHING_POINT, hallCameraFor, hallRoutePath, projectHallStop } from './hallPerspective';
 
-const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[] }>(), { showMenuControls: true });
-const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string] }>();
+const props = withDefaults(defineProps<{ room: RoomDto; busy: boolean; vitality?: number; roomNumber?: number; showMenuControls?: boolean; entranceMerchantOpen?: boolean; encounterPreviews?: HallEncounterPreview[]; party?: RunPartyMemberDto[]; nocturne?: boolean }>(), { showMenuControls: true });
+const emit = defineEmits<{ enter: [nodeId: string]; exit: [nodeId: string]; laws: []; compareLoot: [itemId: string]; motion: [enabled: boolean]; openMerchant: []; restAtExit: []; claimTreasure: [nodeId: string]; inspectHero: [memberId: string, event: MouseEvent] }>();
 const merchantCart = ref<InstanceType<typeof EntranceMerchantCart>>();
 const labels: Record<string, [string, string, string]> = {
   Entry: ['Entrée', '◇', 'hall-entree'], Exit: ['Porte', '◇', 'hall-sortie'],
@@ -41,6 +43,7 @@ const isIsland = computed(() => isDeveloperIslandRoom(props.room.catalogRoomKey)
 const usesPerspective = computed(() => isHall.value || isIsland.value);
 const previewId = computed(() => isIsland.value ? 'island-route-preview' : 'hall-route-preview');
 const hovered = ref<string | null>(null);
+const selectedRoute = ref<string | null>(null);
 const focused = ref<string | null>(null);
 const intent = ref<'pointer' | 'keyboard'>('pointer');
 const advance = ref<{ id: string; roomId: string; committed: boolean } | null>(null);
@@ -58,7 +61,10 @@ const hallHints: Record<string, string> = {
 };
 const canvas = ref<HTMLDivElement>();
 const graph = ref<HTMLDivElement>();
-const allowDiorama = hallDioramaEnabled();
+const allowDiorama = computed(() => {
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  return hallDioramaEnabled(search) || (props.nocturne && !new URLSearchParams(search).has('hall'));
+});
 const floating = computed(() => renderer.value === 'diorama');
 const projection = ref<DioramaProjection>();
 let diorama: ReturnType<typeof createHallDioramaBoard> | undefined;
@@ -182,8 +188,8 @@ const ancestry = computed(() => {
 });
 
 const previewPoint = computed(() => {
-  const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value);
-  return usesPerspective.value && (!props.busy || advance.value) && id && reachable.value.has(id)
+  const id = advance.value?.id ?? (intent.value === 'keyboard' ? focused.value : hovered.value) ?? selectedRoute.value;
+  return (usesPerspective.value || props.nocturne) && (!props.busy || advance.value) && id && reachable.value.has(id)
     ? plotted.value.find(point => point.id === id) : undefined;
 });
 function routeLine(from: Plotted, to: Plotted) {
@@ -191,6 +197,30 @@ function routeLine(from: Plotted, to: Plotted) {
   const mid = (from.y + to.y) / 2;
   return `M ${from.x} ${from.y} C ${from.x} ${mid}, ${to.x} ${mid}, ${to.x} ${to.y}`;
 }
+const routeOptions = computed(() => plotted.value.filter(point => point.node && reachable.value.has(point.id)));
+const currentRouteName = computed(() => plotted.value.find(point => point.id === current.value)?.name ?? 'Entrée');
+function selectRoute(node?: NodeDto) {
+  if (!props.nocturne) { choose(node); return; }
+  if (!node || !reachable.value.has(node.id) || props.busy || advance.value) return;
+  selectedRoute.value = node.id;
+  resetPreview();
+}
+function cancelRoute(event?: KeyboardEvent) {
+  if (!selectedRoute.value) return;
+  selectedRoute.value = null;
+  resetPreview();
+  event?.stopPropagation();
+  event?.preventDefault();
+}
+function confirmRoute() {
+  const node = props.room.availableNodes.find(candidate => candidate.id === selectedRoute.value);
+  if (!node || props.busy || advance.value) return;
+  selectedRoute.value = null;
+  choose(node);
+}
+watch(reachable, next => {
+  if (selectedRoute.value && !next.has(selectedRoute.value)) cancelRoute();
+});
 const previewSteps = computed(() => ancestry.value.filter(edge => edge.from.id === previewPoint.value?.id)
   .map(edge => edge.to));
 const previewIds = computed(() => new Set(previewSteps.value.map(step => step.id)));
@@ -232,7 +262,7 @@ async function replaceScene() {
   projection.value = undefined; renderer.value = 'flat';
   await nextTick();
   try {
-    if (allowDiorama && isHall.value) {
+    if (allowDiorama.value && isHall.value) {
       const { createHallDioramaBoard } = await import('./hallDioramaBoard');
       if (!canvas.value || !graph.value || token !== generation) return;
       diorama = createHallDioramaBoard(canvas.value, graph.value, props.room.id, layoutHallDiorama(hallFloor.value),
@@ -255,7 +285,7 @@ async function replaceScene() {
 function osMotion() {
   if (!manual) motion.value = !(preference?.matches ?? false);
 }
-defineExpose({ focusMerchant: () => merchantCart.value?.focus(), toggleMotion });
+defineExpose({ focusMerchant: () => merchantCart.value?.focus(), toggleMotion, cancelRoute });
 
 function toggleMotion() {
   motion.value = !motion.value;
@@ -302,6 +332,7 @@ watch(motion, value => {
 });
 watch(() => props.room.id, () => {
   clearAdvance();
+  cancelRoute();
   resetPreview();
   void replaceScene();
 });
@@ -338,7 +369,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished }" aria-label="Carte Infinite Way">
+  <section class="run-way" :class="{ still: !motion, 'depth-way': usesPerspective, 'hall-way': isHall, 'island-way': isIsland, 'sconces-out': room.hallSconcesExtinguished, 'nocturne-way': nocturne }"
+    aria-label="Carte Infinite Way" @keydown.esc="cancelRoute($event)">
     <header>
       <div>
         <p>Infinite Way · Pièce {{ roomNumber ?? room.depth + 1 }}</p>
@@ -348,7 +380,7 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <div class="tools">
-        <span v-if="vitality !== undefined">{{ vitality }} PV</span>
+        <span v-if="vitality !== undefined && !nocturne">{{ vitality }} PV</span>
         <button v-if="showMenuControls !== false" type="button" @click="emit('laws')">Lois</button>
         <slot name="room-modifiers" />
         <button v-for="item in room.groundItems" :key="item.id" type="button" :disabled="busy"
@@ -357,6 +389,7 @@ onBeforeUnmount(() => {
         <slot name="session-controls" />
       </div>
     </header>
+    <NocturnePartyRail v-if="nocturne" :members="party ?? []" :disabled="busy || !!advance" @inspect="(id, event) => emit('inspectHero', id, event)" />
     <div class="board-layout" :style="advanceStyle">
     <div ref="graph" class="graph" :data-renderer="renderer" :class="{ surveying: previewPoint, advancing: advance }" :style="advanceStyle">
       <div class="advance-scene" @transitionend.self="transitionEnded">
@@ -399,7 +432,7 @@ onBeforeUnmount(() => {
         <div v-if="hallExitGuard" class="hall-exit-guard" data-hall-exit-guard
           :style="{ left: `${hallExitGuard.x}%`, top: `${hallExitGuard.y + (floating ? 1 : 13)}%` }">
           <button v-if="reachable.has(hallExitGuard.id)" type="button" :disabled="busy || !!advance"
-            @click="choose(hallExitGuard.node)" aria-label="Affronter Him’Lit">
+            @click="selectRoute(hallExitGuard.node)" aria-label="Affronter Him’Lit">
             <CharacterSpriteFrame v-if="!floating && showSprites && characterAtlas('himlit')" figure="himlit" direction="S" />
             <svg v-else-if="!floating && hallExitGuardFigure" :viewBox="hallExitGuardFigure.viewBox.join(' ')" aria-hidden="true">
               <path v-for="layer in hallExitGuardFigure.layers" :key="layer.name"
@@ -424,6 +457,8 @@ onBeforeUnmount(() => {
         <button type="button" @click="diorama?.preset('follow')">Suivi</button>
         <button type="button" aria-label="Tourner à gauche" @click="diorama?.turn(-1)">↶</button>
         <button type="button" aria-label="Tourner à droite" @click="diorama?.turn(1)">↷</button>
+        <button v-if="nocturne" type="button" aria-label="Dézoomer" @click="diorama?.zoomBy(.88)">−</button>
+        <button v-if="nocturne" type="button" aria-label="Zoomer" @click="diorama?.zoomBy(1.14)">+</button>
       </div>
     <aside class="route-layer route-overlay" :class="{ 'hall-floor-routes': isHall, surveying: previewPoint }"
       :aria-label="isHall ? 'Passages du Hall' : 'Chemins de la pièce'" :data-renderer="renderer">
@@ -491,7 +526,7 @@ onBeforeUnmount(() => {
             :aria-describedby="usesPerspective && previewPoint?.id === point.id ? previewId : undefined"
             @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
             @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
-            @click="choose(point.node)">
+            @click="selectRoute(point.node)">
             <span aria-hidden="true">{{ point.glyph }}</span><span class="point-label">{{ point.name }}</span>
           </button>
           <span v-else-if="!usesPerspective || passed.has(point.id) || previewIds.has(point.id)" class="locked"
@@ -504,13 +539,36 @@ onBeforeUnmount(() => {
     </aside>
     </div>
     </div>
-    <div v-if="usesPerspective" :id="previewId" class="route-preview" aria-live="polite">
+    <div v-if="usesPerspective || nocturne" :id="previewId" class="route-preview">
+      <template v-if="nocturne">
+        <small>Itinéraire · {{ reachable.size }} {{ reachable.size === 1 ? 'voie' : 'voies' }}</small>
+        <h2>Prochaine étape</h2>
+        <div class="nocturne-routes" role="group" aria-label="Destinations accessibles">
+          <button v-for="(point,index) in routeOptions" :key="point.id" type="button" :data-route-option="point.id"
+            :aria-label="`Voie ${index + 1} : ${hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name}`"
+            :disabled="busy || !!advance" :aria-pressed="selectedRoute === point.id"
+            @pointerenter="inspect(point.id, 'pointer')" @pointerleave="hovered = null"
+            @focus="inspect(point.id, 'keyboard')" @blur="focused = null"
+            @click="selectRoute(point.node)">
+            <span class="route-symbol" aria-hidden="true"
+              :style="point.encounter && { '--route-rarity': itemRarityMeta(point.encounter.rarity).color }">
+              <CharacterSpriteFrame v-if="point.encounter && encounterSprite(point)" :figure="encounterSprite(point)!" direction="SW" />
+              <template v-else>{{ point.node?.type === 'Rest' ? '▲' : point.glyph }}</template>
+            </span>
+            <span><strong>{{ hallExitGuard?.id === point.id ? 'Him’Lit' : point.encounter?.displayName ?? point.name }}</strong>
+              <small><template v-if="point.encounter">{{ point.name }} · <ItemRarityLabel :rarity="point.encounter.rarity" /></template>
+                <template v-else>{{ point.name }}</template></small></span>
+            <span v-if="selectedRoute === point.id" class="route-chosen-mark" aria-hidden="true">◆</span>
+          </button>
+        </div>
+      </template>
+      <div class="route-announcement" aria-live="polite">
       <template v-if="previewPoint">
         <div class="route-caption">
           <strong>{{ previewPoint.encounter ? previewPoint.encounter.displayName : previewPoint.name }}</strong>
           <span v-if="treasures.some(site => site.nodeId === previewPoint?.id)">Un trésor brille à côté. Il sera accessible après la victoire.</span>
-          <span v-if="previewPoint.encounter">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
-          <span>{{ isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
+          <span v-if="previewPoint.encounter && itemRarityMeta(previewPoint.encounter.rarity).code">Rareté : {{ itemRarityMeta(previewPoint.encounter.rarity).label }}</span>
+          <span>{{ hallExitGuard?.id === previewPoint.id ? 'Him’Lit garde encore la porte.' : isIsland && previewPoint.node?.type === 'Combat' ? 'Un combat d’essai, sans enjeu pour ta traversée du Palais.'
             : isIsland && previewPoint.node?.type === 'Exit' ? 'Franchir le passage du belvédère.'
             : hallHints[previewPoint.node?.type ?? ''] ?? 'Un événement à découvrir.' }}</span>
         </div>
@@ -521,10 +579,14 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <div class="route-caption"><strong>{{ isIsland ? 'Terrasse des essais' : 'Itinéraires du Hall' }}</strong>
-          <span>Survole un nœud éclairé ou sélectionne-le au clavier pour voir où il mène.</span>
+          <span v-if="nocturne">{{ currentRouteName }} · Sélectionne une étape pour voir où elle mène.</span>
+          <span v-else>Survole un nœud éclairé ou sélectionne-le au clavier pour voir où il mène.</span>
         </div>
         <div class="route-next"><span>{{ reachable.size }} {{ reachable.size === 1 ? 'choix accessible' : 'choix accessibles' }}</span></div>
       </template>
+      </div>
+      <button v-if="nocturne" class="nocturne-advance" data-confirm-step type="button"
+        :disabled="!selectedRoute || busy || !!advance" @click="confirmRoute">Avancer <span aria-hidden="true">›</span></button>
     </div>
     <p v-else class="reading">Choisis un nœud éclairé. Les branches se rejoignent, mais tes choix et leurs conséquences restent.</p>
   </section>
@@ -676,4 +738,75 @@ path{fill:none;stroke:#c0a9d2;opacity:.34;stroke-width:1.55}.lit{stroke:var(--aq
 .orbit-controls { position:absolute; z-index:8; top:12px; left:12px; display:flex; gap:5px; }
 .orbit-controls button { border:1px solid #887356; color:#f8e9c3; background:#1b1426e6; border-radius:8px; padding:5px 9px; cursor:pointer; }
 .orbit-controls button:focus-visible { outline:2px solid #ffe3a0; }
+
+/* Nocturne sits around the native map; the canvas and reachable nodes keep their original events. */
+.nocturne-way {
+  --gold:#d8b67e; --aqua:#e3c28b; --nocturne-line:#cdb2863f; position:relative;
+  grid-template:'head head head' auto 'heroes map next' minmax(0,1fr) / clamp(126px,15vw,230px) minmax(0,1fr) clamp(171px,19vw,286px);
+  column-gap:clamp(.35rem,1.5vw,1.65rem); row-gap:0; padding:clamp(1rem,3vh,2.4rem) clamp(1rem,2.8vw,2.7rem) 78px;
+  color:#e8e1d7; background:radial-gradient(ellipse at 50% 54%,#28202e,#0b0c14 54%,#040508 84%); }
+.run-way:not(.nocturne-way) .route-announcement { display:contents; }
+.nocturne-way > header { grid-area:head; border:0; align-items:center; padding-bottom:.4rem; z-index:9; }
+.nocturne-way > header h1 { font:400 clamp(22px,2.15vw,37px)/1.1 Georgia,serif; letter-spacing:.015em; }
+.nocturne-way > .nocturne-party { grid-area:heroes; }
+.nocturne-way > .board-layout { grid-area:map; }
+.nocturne-way .graph { border:0; border-radius:0; background:#111019; box-shadow:none; }
+.nocturne-way .graph[data-renderer='diorama'] { background:radial-gradient(ellipse at 53% 56%,#25202b,#0d0e16 71%,#08090e 100%); }
+.nocturne-way .graph[data-renderer='diorama'] .view :deep(canvas) { filter:brightness(.91) saturate(.83); }
+.nocturne-way .graph .shade {
+  background:linear-gradient(90deg,#090a10b8,transparent 11% 89%,#090a10b8),linear-gradient(#090a1054,transparent 16% 83%,#090a1080);
+}
+.nocturne-way .tools { color:#e1d7c6; gap:clamp(.35rem,1vw,.85rem); }
+.nocturne-way .tools button,.nocturne-way .orbit-controls button { border:0; border-bottom:1px solid transparent; background:#08090eb3;
+  color:#d5c9b5; border-radius:0; padding:.45rem .65rem; }
+.nocturne-way .tools button:hover,.nocturne-way .orbit-controls button:hover {
+  color:#ffe2ae; border-bottom-color:#b8955c; background:#14121a; }
+.nocturne-way .tools :deep(button),.nocturne-way .tools :deep(.es-btn) { border:0; border-bottom:1px solid transparent; background:#08090eb3;
+  color:#d5c9b5; border-radius:0; padding:.45rem .65rem; }
+.nocturne-way .tools :deep(button:hover),.nocturne-way .tools :deep(.es-btn:hover) { color:#ffe2ae; border-bottom-color:#b8955c; background:#14121a; }
+.nocturne-way .orbit-controls { top:auto; bottom:10px; left:9px; gap:2px; }
+.nocturne-way > .route-preview { grid-area:next; align-self:center; display:block; min-height:0; max-height:97%; overflow:auto;
+  padding:.65rem .3rem .9rem clamp(.35rem,1.25vw,1.35rem); border:0; border-radius:0;
+  background:linear-gradient(90deg,transparent,#08090dc4); color:#ece4d7; font:13px/1.35 system-ui; }
+.nocturne-way .route-preview > small { color:#d8b67e; font:700 .65rem/1.2 system-ui; letter-spacing:.19em; text-transform:uppercase; }
+.nocturne-way .route-preview h2 { margin:.45rem 0 .85rem; font:400 clamp(18px,1.9vw,29px)/1.1 Georgia,serif; }
+.nocturne-routes { display:grid; }
+.nocturne-routes button { display:grid; grid-template-columns:1.55rem 1fr minmax(0,.6rem); gap:.55rem; align-items:center;
+  min-height:41px; border:0; border-bottom:1px solid #cdb28636; color:inherit; background:none;
+  padding:.35rem .22rem; cursor:pointer; text-align:left; }
+.nocturne-routes button:hover,.nocturne-routes button[aria-pressed=true] {
+  color:#f9d99d; border-bottom-color:#cda567; background:linear-gradient(90deg,#d9af6819,transparent); }
+.nocturne-routes button:focus-visible,.nocturne-advance:focus-visible { outline:1px solid #ffe1a3; outline-offset:2px; }
+.nocturne-routes button small { display:block; margin-top:.12em; color:#bdb2ae; font:400 .66rem/1.1 system-ui; }
+.nocturne-routes button strong { font:400 .91rem/1.14 Georgia,serif; }
+.route-symbol { color:var(--route-rarity,#d3ac74); filter:drop-shadow(0 0 4px color-mix(in srgb,var(--route-rarity,#d3ac74) 40%,transparent)); text-align:center; font-size:1.2rem; }
+.nocturne-routes .route-symbol :deep(svg) { width:1.6rem; height:1.6rem; position:static; display:block; }
+.route-chosen-mark { color:#f1ce8b; font-size:.62rem; }
+.nocturne-way .route-announcement { color:#bdb8c1; margin:.58rem 0; block-size:8.2rem; overflow:auto; }
+.nocturne-way .route-caption { display:grid; gap:.25rem; }
+.nocturne-way .route-caption strong { color:#ece4d7; font-weight:550; }
+.nocturne-way .route-caption span,.nocturne-way .route-next>span:first-child { color:#c0b9bd; }
+.nocturne-way .route-next { margin-top:.35rem; gap:.2rem; }
+.nocturne-way .route-next .route-chip { background:#1b1721; border:1px solid #cdb2863f; color:#e6d2ac; }
+.nocturne-advance { width:100%; padding:.66rem .8rem; color:#f2d394; border:1px solid #cba9718c;
+  background:linear-gradient(90deg,#a77b3718,#d59e3921,#a77b3718); font:.92rem/1 Georgia,serif; cursor:pointer; }
+.nocturne-advance span { margin-inline-start:.55rem; }
+.nocturne-advance:disabled,.nocturne-routes button:disabled { opacity:.5; cursor:default; }
+.nocturne-advance:not(:disabled):hover { background:#e5c994; color:#20161c; }
+@media(max-width:1050px),(max-height:620px) {
+  .nocturne-way { grid-template-columns:3.05rem minmax(0,1fr) clamp(152px,22vw,205px); padding-inline:10px; column-gap:.5rem; }
+  .nocturne-way .route-preview { padding-inline:.3rem; }
+  .nocturne-routes button { min-height:34px; }
+}
+@media(max-width:720px) and (orientation:portrait) {
+  .nocturne-way { grid-template:'head' auto 'heroes' auto 'map' minmax(130px,1fr) 'next' auto / minmax(0,1fr);
+    row-gap:.25rem; padding:6px 8px 68px; }
+  .nocturne-way > header { align-items:flex-start; }
+  .nocturne-way > header h1 { font-size:1.3rem; }
+  .nocturne-way .tools { gap:3px; }
+  .nocturne-way > .route-preview { padding:.28rem .3rem .4rem; max-height:31dvh; }
+  .nocturne-way .route-preview h2 { margin:.15rem 0 .25rem; }
+  .nocturne-routes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .4rem; }
+  .nocturne-way .route-announcement { block-size:4.15rem; margin:.3rem 0; }
+}
 </style>

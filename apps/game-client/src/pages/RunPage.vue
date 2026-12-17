@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isDeveloperRunMode } from '../features/runs/types/runTypes';
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import GameShellLayout from '../app/layouts/GameShellLayout.vue';
@@ -30,6 +30,8 @@ import { hallSpiralCoverMs, hallSpiralRevealMs } from '../features/infinite-way/
 import HallCombatHandoff from '../features/infinite-way/HallCombatHandoff.vue';
 import { allowsPalaceCinematic } from '../features/infinite-way/motionPreference';
 import { HALL_ROOM_KEY } from '../features/infinite-way/hallDecor';
+import NocturneRunDock from '../features/infinite-way/NocturneRunDock.vue';
+import { runInspectionHero } from '../features/runs/runInspectionHero';
 import InfiniteWayRunBoard from '../features/infinite-way/InfiniteWayRunBoard.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
 import RewardOfferPanel from '../features/rewards/components/RewardOfferPanel.vue';
@@ -405,6 +407,11 @@ async function startNewRun() {
 
 const isMapPhase = computed(() => runStore.gameplayPhase === 'Map');
 const isCombatPhase = computed(() => runStore.gameplayPhase === 'Combat');
+const inspectionHero = ref<string | null>(null);
+provide(runInspectionHero, inspectionHero);
+const nocturne = computed(() => !isDeveloperRunMode(runStore.currentRun?.mode));
+const routeWeather = computed(() => resolveRoomClimateDisplay(activeRoomClimate.value));
+const lawCount = computed(() => runStore.currentRun?.activePalaceLaws?.length ?? 0);
 const board = ref<InstanceType<typeof InfiniteWayRunBoard> | null>(null);
 const chapters = {
   party: { label: 'Équipe', title: 'Vestiaire', pages: ['party', 'statistiques', 'equipement', 'talents'] },
@@ -431,7 +438,10 @@ const dockPage = computed(() => atlasOpen.value ? 'talents' : bookPage.value);
 const hasDockSubpages = computed(() => dockPages.value.length > 1);
 watch([isMapPhase, () => runStore.currentRun?.id], ([onMap, runId], [, previousRun]) => {
   if (!onMap || runId !== previousRun) closeBook();
-  if (runId !== previousRun) atlasDrafts.value = {};
+  if (runId !== previousRun) { atlasDrafts.value = {}; inspectionHero.value = null; }
+});
+watch([isMapPhase, () => runStore.currentRun?.id], ([onMap]) => {
+  if (onMap && nocturne.value && !playerStore.profile && !playerStore.isLoading) void playerStore.loadProfile();
 });
 const teamTab = computed(() => {
   const page = bookPage.value;
@@ -454,6 +464,21 @@ function openDockPage(page: CarnetPage) {
   bookPage.value = page;
 }
 function closeBook() { atlasOpen.value = false; bookChapter.value = null; }
+function inspectHero(id: string, event: MouseEvent) {
+  if (!runStore.currentRun?.party?.members.some(member => member.id === id)) return;
+  inspectionHero.value = id;
+  openChapter('party', event);
+  openDockPage('statistiques');
+}
+function openNocturnePage(page: Chapter | 'hall' | 'talents', event: MouseEvent) {
+  if (page === 'hall') { closeBook(); board.value?.cancelRoute?.(); return; }
+  if (page === 'talents') {
+    openChapter('party', event);
+    openDockPage('talents');
+    return;
+  }
+  openChapter(page, event);
+}
 
 function playHallDuelOutro() {
   const run = runStore.currentRun;
@@ -783,6 +808,7 @@ watch(() => route.params.runId, async () => {
           <div ref="mapSurface" class="phase-map__canvas" tabindex="-1" role="group" aria-label="Retour à la carte">
             <InfiniteWayRunBoard
               ref="board"
+              :nocturne="nocturne"
               :show-menu-controls="false"
               :entrance-merchant-open="merchantOffer?.source === 'EntranceMerchant'"
               @open-merchant="runStore.openEntranceMerchant"
@@ -797,10 +823,20 @@ watch(() => route.params.runId, async () => {
               @enter="handleNodeEnter"
               @exit="handleRoomExit"
               @laws="openChapter('laws')"
+              @inspect-hero="inspectHero"
               @compare-loot="runStore.inspectInfiniteWayGroundItem"
               @motion="graphMotion = $event"
             >
               <template #session-controls v-if="isMapPhase">
+                <template v-if="nocturne">
+                  <button type="button" class="nocturne-weather" @click="openChapter('laws', $event)">
+                    <span aria-hidden="true">☁</span> {{ routeWeather?.displayName ?? 'Climat' }} · {{ lawCount }} {{ lawCount === 1 ? 'loi' : 'lois' }}
+                  </button>
+                  <span v-if="playerStore.profile?.progression?.palaceShardCount != null" class="nocturne-shards">
+                    <span aria-hidden="true">◆</span> {{ playerStore.profile.progression.palaceShardCount }} éclats
+                  </span>
+                  <button type="button" data-map-pause aria-label="Pause" @click="openChapter('pause', $event)">Ⅱ</button>
+                </template>
                 <DialogueHistoryButton />
                 <RouterLink v-if="islandSource" class="es-btn" data-hall-workshop
                   :to="{ name: 'developer-island', query: { hall: islandSource } }">Île des développeurs</RouterLink>
@@ -829,14 +865,15 @@ watch(() => route.params.runId, async () => {
               @leave="runStore.keepInventoryForGroundItem(pendingGroundItem.id)" />
           </Teleport>
 
-          <nav v-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
+          <NocturneRunDock v-if="isMapPhase && !pendingGroundItem && nocturne" active="hall" @open="openNocturnePage" />
+          <nav v-else-if="isMapPhase && !pendingGroundItem" class="carnet-dock" aria-label="Carnet de la traversée">
             <button v-for="(chapter, key) in chapters" :key="key" type="button" aria-haspopup="dialog"
               @click="openChapter(key, $event)">{{ chapter.label }}</button>
           </nav>
 
           <Teleport to="body">
             <PalaceMenuScreen v-if="isMapPhase && (selectedChapter || atlasOpen)"
-              :mode="atlasOpen ? 'hero' : 'menu'" :screen-key="atlasOpen ? undefined : bookPage"
+              :nocturne="nocturne" :mode="atlasOpen ? 'hero' : 'menu'" :screen-key="atlasOpen ? undefined : bookPage"
               :title="atlasOpen ? 'L’Atlas des Veilles' : pageLabels[bookPage]"
               :subtitle="atlasOpen ? 'Infinite Way · Talents de l’équipe' : `Infinite Way · ${selectedChapter?.title} · Salle ${runStore.currentRun.currentRoomNumber}`"
               :motion="graphMotion" :stacked-dock="hasDockSubpages" @close="closeBook">
@@ -850,7 +887,8 @@ watch(() => route.params.runId, async () => {
                     :title="page === 'journal' && !journalEnabled ? 'Nécessite le Carnet de bord' : undefined"
                     @click="openDockPage(page)">{{ pageLabels[page] }}</button>
                 </nav>
-                <nav class="carnet-dock run-menu-dock" aria-label="Chapitres du carnet">
+                <NocturneRunDock v-if="nocturne" sheet :active="atlasOpen ? 'talents' : (dockChapter ?? 'hall')" @open="openNocturnePage" />
+                <nav v-else class="carnet-dock run-menu-dock" aria-label="Chapitres du carnet">
                   <button v-for="(chapter, key) in chapters" :key="key" type="button" :data-run-chapter="key"
                     :aria-current="dockChapter === key ? 'page' : undefined" @click="openChapter(key)">
                     {{ chapter.label }}
@@ -858,8 +896,8 @@ watch(() => route.params.runId, async () => {
                 </nav>
               </template>
 
-              <RunPartyTalents v-if="atlasOpen" class="run-menu-page carnet-paper" v-model:drafts="atlasDrafts" :motion="graphMotion" />
-              <section v-if="selectedChapter" v-show="!atlasOpen" class="run-menu-page carnet-paper">
+              <RunPartyTalents v-if="atlasOpen" class="run-menu-page carnet-paper" :class="{ 'nocturne-sheet': nocturne }" v-model:drafts="atlasDrafts" :motion="graphMotion" />
+              <section v-if="selectedChapter" v-show="!atlasOpen" class="run-menu-page carnet-paper" :class="{ 'nocturne-sheet': nocturne, 'nocturne-stats-sheet': nocturne && bookPage === 'statistiques' }">
                 <PartyDrawer v-if="bookPage === 'party'" embedded
                   :allies="runStore.currentRun.party?.members ?? null"
                   :modifiers="runStore.currentRun.activeModifiers ?? null"
@@ -911,7 +949,7 @@ watch(() => route.params.runId, async () => {
         <!-- ── Node resolution superposition — la carte reste visible, assombrie ── -->
 
         <!-- Synthetic "Choix accompli" transition (priorité sur la phase sous-jacente) -->
-        <NodeOverlay v-if="showingTransition && transitionResult" size="echo">
+        <NodeOverlay :nocturne="nocturne" v-if="showingTransition && transitionResult" size="echo">
           <EventChoiceResultPanel
             :result="transitionResult"
             :is-loading="runStore.isLoading"
@@ -920,7 +958,7 @@ watch(() => route.params.runId, async () => {
         </NodeOverlay>
 
         <!-- Présence (PNJ) — forme A, dialogue -->
-        <NodeOverlay v-else-if="runStore.gameplayPhase === 'NpcDialogue'" size="dialogue">
+        <NodeOverlay :nocturne="nocturne" v-else-if="runStore.gameplayPhase === 'NpcDialogue'" size="dialogue">
           <NpcDialoguePanel
             :dialogue="runStore.npcDialogue"
             :echoes="runStore.npcDialogueEchoes"
@@ -932,7 +970,7 @@ watch(() => route.params.runId, async () => {
         </NodeOverlay>
 
         <Teleport to="body">
-          <NodeOverlay v-if="merchantOffer" size="merchant" :motion="graphMotion">
+          <NodeOverlay :nocturne="nocturne" v-if="merchantOffer" size="merchant" :motion="graphMotion">
             <MerchantPanel :offer="merchantOffer" :motion="graphMotion" :busy="runStore.isLoading" :error="runStore.error"
               :balance="playerStore.profile?.progression.palaceShardCount ?? null"
               :room-name="runStore.currentRoom?.catalogName ?? undefined"
@@ -955,7 +993,7 @@ watch(() => route.params.runId, async () => {
         </Teleport>
 
         <!-- Loi, Malédiction, Repos, Souvenir — forme B, résolution -->
-        <NodeOverlay
+        <NodeOverlay :nocturne="nocturne"
           v-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventOutcome' && runStore.lastOutcome && !restOutcomeKey"
           :size="runStore.lastOutcome.resolutionKind === 'RestResolved' ? 'wide' : 'card'"
           :motion="graphMotion"
@@ -985,7 +1023,7 @@ watch(() => route.params.runId, async () => {
           />
         </NodeOverlay>
 
-        <NodeOverlay v-else-if="restOutcomeKey && restScene === 'retry'" size="card" :motion="graphMotion" immediate>
+        <NodeOverlay :nocturne="nocturne" v-else-if="restOutcomeKey && restScene === 'retry'" size="card" :motion="graphMotion" immediate>
           <section class="rest-return" data-rest-return role="dialog" aria-modal="true" aria-labelledby="rest-return-title"
             @keydown.tab.prevent="restRetry?.focus()">
             <h2 id="rest-return-title">Repos enregistré</h2>
@@ -997,7 +1035,7 @@ watch(() => route.params.runId, async () => {
         </NodeOverlay>
 
         <!-- Suite de Marchand/Loi/Malédiction/Repos/Souvenir — forme C, écho -->
-        <NodeOverlay
+        <NodeOverlay :nocturne="nocturne"
           v-else-if="!(showingTransition && transitionResult) && runStore.gameplayPhase === 'EventChoiceResult' && runStore.lastChoiceResult"
           size="echo"
         >
@@ -1009,7 +1047,7 @@ watch(() => route.params.runId, async () => {
         </NodeOverlay>
 
         <!-- Objet — forme B, résolution (grille de récompenses) -->
-        <NodeOverlay v-else-if="runStore.gameplayPhase === 'Reward' && !merchantOffer" size="wide"
+        <NodeOverlay :nocturne="nocturne" v-else-if="runStore.gameplayPhase === 'Reward' && !merchantOffer" size="wide"
           :motion="graphMotion" :immediate="handoff?.direction === 'return'">
           <div ref="rewardSurface" tabindex="-1" role="group" aria-label="Butin du combat">
             <RewardOfferPanel
@@ -1275,4 +1313,46 @@ watch(() => route.params.runId, async () => {
   flex: 1; min-width: 0; padding: clamp(.85rem, 2vw, 1.65rem);
   border: 1px solid var(--carnet-edge); border-radius: .65rem;
 }
+
+.nocturne-shards { white-space:nowrap; font:400 .82rem/1.25 Georgia,serif; padding-inline:.25rem; }
+.nocturne-shards span,.nocturne-weather span { color:#d5b47c; margin-inline-end:.28em; }
+.nocturne-weather { white-space:nowrap; }
+[data-map-pause] { font-weight:700; font-size:1rem; }
+.run-menu-page.nocturne-sheet {
+  --carnet-edge:#b49a6a4d; --panel:#15141c; --panel-2:#191720; --line:#b49a6a4d;
+  --carnet-paper:#14121a; --carnet-ink:#e7dfd1; --ink:#e7dfd1; --muted:#c0b7ad;
+  color:#e7dfd1; background:transparent; border:0; border-radius:0; box-shadow:none;
+  padding:clamp(.35rem,1.25vw,1rem) 0; }
+.run-menu-page.nocturne-stats-sheet { padding-block:0; }
+:global(.palace-screen--nocturne .run-menu-subdock) {
+  border:0; border-radius:0; background:#0a0a11f2; box-shadow:none; }
+:global(.palace-screen--nocturne .run-menu-subdock button) {
+  background:none; box-shadow:none; border:0; border-bottom:1px solid transparent; color:#c7bcac; border-radius:0; }
+:global(.palace-screen--nocturne .run-menu-subdock button[aria-current='page']) { border-bottom-color:#d6ad73; color:#f8dfaf; }
+@media(max-width:720px) and (orientation:portrait) { .nocturne-shards { display:none; } .nocturne-weather { font-size:.65rem; } }
+
+.nocturne-sheet {
+  color-scheme:dark; --void:#0b0b13; --card-soft:#232030; --raise:#201d28; --line-soft:#b49a6a36;
+  --ink-2:#dfd3c4; --ink-3:#c5b7ac; --ink-4:#c0afa0; --gold:#e5bc7e; --gold-dim:#c8a572; --mint:#e1bd87; --danger:#f2a796;
+}
+.nocturne-sheet :deep(.es-btn) { background:#19161f; color:#e4d7c6; border-color:#b49a6a78; border-radius:3px; }
+.nocturne-sheet :deep(.es-btn--mint) { color:#f6dfa8; background:#3a2b20; border-color:#cea870; }
+.nocturne-sheet :deep(.es-btn--danger) { color:#f5b2a1; border-color:#bd827470; }
+.nocturne-sheet :deep(.carnet-embedded:is(.party-drawer,.lp-root)) {
+  color:#e7dfd1; background:transparent; border:0; box-shadow:none;
+}
+.nocturne-sheet :deep(.party-card), .nocturne-sheet :deep(.carnet-embedded .lp-law) {
+  color:#e7dfd1; background:#181720; border:1px solid #b49a6a61; border-radius:4px;
+}
+.nocturne-sheet :deep(.jm-panel.carnet-paper) {
+  --panel-2:#15141c; --ink:#eadfd0; --ink-2:#d5c7b9; --ink-3:#bdafa0; --line:#b49a6a50;
+  --line-soft:#b49a6a36; background:#15141c; color:#eadfd0; box-shadow:none;
+}
+.nocturne-sheet :deep(.jm-panel.carnet-paper .jm-atlas) { background:#111019; }
+.nocturne-sheet :deep(.bp-cell), .nocturne-sheet :deep(.bp-sheet) {
+  background:#181720; color:#e7dfd1; border-color:#b49a6a61;
+}
+.nocturne-sheet :deep(.bp-cell--selected) { background:#2b2530; }
+.nocturne-sheet :deep(input:not([type=checkbox],[type=radio])),
+.nocturne-sheet :deep(select),.nocturne-sheet :deep(textarea) { background:#191722; color:#e7dfd1; border-color:#b49a6a61; }
 </style>

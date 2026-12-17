@@ -92,6 +92,10 @@ describe('RunEquipmentTab', () => {
     await flushPromises();
 
     const button = (label: string) => wrapper.findAll('button').find((entry) => entry.text() === label);
+    expect(wrapper.get('[data-equipment-slot=Head]').get('.nocturne-rarity-label').text()).toBe('Légendaire');
+    expect(wrapper.get('[data-equipment-slot=Head]').get('.nocturne-rarity-check').attributes('aria-hidden')).toBe('true');
+    expect(wrapper.get('[data-equipment-slot=MainWeapon]').attributes('data-item-rarity')).toBeUndefined();
+    expect(wrapper.get('.run-equipment__tier[data-item-rarity=chromatic]').text()).toContain('Chromatique');
     expect(button('Passer en chromatique')?.attributes('disabled')).toBeDefined();
     expect(wrapper.text()).toContain('seconde caractéristique aléatoire');
     expect(wrapper.text()).not.toContain('Bonus chromatique obtenu');
@@ -107,6 +111,7 @@ describe('RunEquipmentTab', () => {
 
     expect(mocks.change).toHaveBeenCalledExactlyOnceWith('run-1', 'hero-2', 'Head', 'helme', legendaryKey);
     expect(wrapper.get('[data-equipment-slot=Head]').attributes('data-item-rarity')).toBe('chromatic');
+    expect(wrapper.get('[data-equipment-slot=Head]').get('.nocturne-rarity-label').text()).toBe('Chromatique');
     expect(wrapper.text()).toContain('Bonus chromatique obtenu : +5 Défense magique');
     expect(button('Passer en chromatique')).toBeUndefined();
   });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
-import { itemRarityMeta } from '@/shared/theme/typeColors'
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue'
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity'
 import SigilIcon from '@/shared/components/SigilIcon.vue'
 import { useClickOutside } from '../../../shared/composables/useClickOutside'
 import type { DefeatedEnemySummaryDto } from '../types/rewardTypes'
@@ -111,12 +112,10 @@ useClickOutside(popoverRef, close, {
             Aucun butin connu.
           </div>
           <ul v-else class="del-pop__loot-list">
-            <li v-for="entry in enemy.lootEntries" :key="entry.itemKey" class="del-pop__loot-entry">
+            <li v-for="entry in enemy.lootEntries" :key="entry.itemKey" class="del-pop__loot-entry nocturne-rarity-surface" v-bind="nocturneRarityAttrs(entry.rarity)">
               <span class="del-pop__loot-name">{{ entry.itemDisplayName }}</span>
               <span class="del-pop__loot-right">
-                <span class="del-pop__loot-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(entry.rarity).code" :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
-                  {{ itemRarityMeta(entry.rarity).label }}
-                </span>
+                <ItemRarityLabel class="del-pop__loot-rarity" :rarity="entry.rarity" />
                 <span class="del-pop__loot-pct">{{ entry.dropPercent }}%</span>
               </span>
             </li>

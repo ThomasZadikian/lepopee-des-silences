@@ -42,3 +42,22 @@ export function atlasPositions(rings: readonly (readonly RunTalentSlotDto[])[], 
     }));
   });
 }
+
+/** Navigate available node buttons, not reserved slots. The heroic map snakes spatially. */
+export function atlasArrowTarget<T extends { x: number; y: number; rank: number; lane: number }>(
+  points: readonly T[], origin: T, arrow: string, heroic: boolean,
+): T | undefined {
+  const horizontal = arrow === 'ArrowLeft' || arrow === 'ArrowRight';
+  if (!horizontal && arrow !== 'ArrowUp' && arrow !== 'ArrowDown') return undefined;
+  const direction = arrow === 'ArrowRight' || arrow === 'ArrowDown' ? 1 : -1;
+  const sameRow = (point: T) => heroic
+    ? Math.floor(point.rank / 5) === Math.floor(origin.rank / 5)
+    : point.lane === origin.lane;
+  const primary = (point: T) => horizontal
+    ? Math.abs(point.x - origin.x) : heroic ? Math.abs(point.x - origin.x) : Math.abs(point.lane - origin.lane);
+  const matches = points.filter(point => horizontal
+    ? sameRow(point) && (point.x - origin.x) * direction > 0
+    : heroic ? (Math.floor(point.rank / 5) - Math.floor(origin.rank / 5)) * direction > 0
+      : point.rank === origin.rank && (point.lane - origin.lane) * direction > 0);
+  return matches.sort((a, b) => primary(a) - primary(b))[0];
+}

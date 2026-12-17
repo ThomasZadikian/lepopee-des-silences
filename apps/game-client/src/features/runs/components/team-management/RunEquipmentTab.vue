@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import { itemRarityMeta } from '../../../../shared/theme/typeColors';
 import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -52,7 +54,7 @@ const assignments = computed(() => [
 ]);
 const extraSlots = computed(() => (Object.keys(equipmentPositions) as EquipmentPosition[]).filter(pos =>
   !columns.flat().includes(pos) && (assignments.value.some(entry => entry.position === pos)
-    || options.value.some(option => option.positions.includes(pos)))));
+    || options.value.some(option => option.positions.includes(pos)))).map(getSlot));
 const layout = computed(() => columns.map(side => side.map(pos => getSlot(pos))));
 function getSlot(pos: EquipmentPosition) {
   const entry = assignments.value.find(item => item.position === pos);
@@ -186,16 +188,18 @@ async function equip() {
         </svg>
         <div v-for="(side, index) in layout" :key="index" class="run-equipment__slots"
           :class="index === 0 ? 'run-equipment__slots--left' : 'run-equipment__slots--right'">
-          <button v-for="slot in side" :key="slot.pos" type="button" class="run-equipment__slot"
-            :data-equipment-slot="slot.pos" :data-item-rarity="slot.rarity.code" :aria-pressed="selectedPosition === slot.pos"
-            :style="{ '--rarity': slot.entry ? slot.rarity.color : '#73655a' }"
+          <button v-for="slot in side" :key="slot.pos" type="button" class="run-equipment__slot nocturne-rarity-surface"
+            :data-equipment-slot="slot.pos" :aria-pressed="selectedPosition === slot.pos"
+            v-bind="slot.entry ? nocturneRarityAttrs(slot.rarity) : {}"
             @click="selectedPosition = slot.pos">
             <svg class="run-equipment__icon" viewBox="0 0 24 24" aria-hidden="true">
               <path :d="slotGlyph[slot.pos]" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span><small>{{ equipmentPositions[slot.pos] }}</small>
+            <span class="run-equipment__slot-label"><small>{{ equipmentPositions[slot.pos] }}</small>
               <strong>{{ slot.definition?.displayName ?? slot.entry?.definitionKey ?? 'Vide' }}</strong>
+              <ItemRarityLabel v-if="slot.entry" :rarity="slot.rarity" />
             </span>
+            <span v-if="selectedPosition === slot.pos" class="nocturne-rarity-check" aria-hidden="true">✓</span>
           </button>
         </div>
         <div class="run-equipment__hero">
@@ -203,8 +207,13 @@ async function equip() {
           <span>{{ member.displayName }}</span>
         </div>
         <nav v-if="extraSlots.length" aria-label="Autres emplacements" class="run-equipment__extras">
-          <button v-for="pos in extraSlots" :key="pos" type="button" :aria-pressed="selectedPosition === pos"
-            @click="selectedPosition = pos">{{ equipmentPositions[pos] }}</button>
+          <button v-for="slot in extraSlots" :key="slot.pos" type="button" class="nocturne-rarity-surface"
+            v-bind="slot.entry ? nocturneRarityAttrs(slot.rarity) : {}"
+            :aria-pressed="selectedPosition === slot.pos" @click="selectedPosition = slot.pos">
+            {{ equipmentPositions[slot.pos] }}
+            <ItemRarityLabel v-if="slot.entry" :rarity="slot.rarity" />
+            <span v-if="selectedPosition === slot.pos" class="nocturne-rarity-check" aria-hidden="true">✓</span>
+          </button>
         </nav>
       </div>
       <aside class="run-equipment__details" aria-label="Détail de l’emplacement">
@@ -212,18 +221,17 @@ async function equip() {
         <h4>{{ equipped.definition?.displayName ?? equipped.entry?.definitionKey ?? 'Emplacement vide' }}</h4>
         <template v-if="equipped.entry">
           <div class="run-equipment__compare">
-            <div class="run-equipment__tier" :data-item-rarity="equipped.rarity.code" :style="{ '--rarity': equipped.rarity.color }">
-              <small>Actuel · {{ equipped.rarity.label }}</small>
+            <div class="run-equipment__tier nocturne-rarity-surface" v-bind="nocturneRarityAttrs(equipped.rarity)">
+              <small>Actuel · <ItemRarityLabel :rarity="equipped.rarity" /></small>
               <strong>{{ equipped.definition?.description ?? 'Caractéristiques indisponibles' }}</strong>
               <span v-if="revealedChromaticBonus" ref="upgradeOutcome" class="run-equipment__outcome" role="status" tabindex="-1">Bonus chromatique obtenu : {{ revealedChromaticBonus }}</span>
             </div>
-            <div v-if="nextTier" class="run-equipment__tier" :style="{ '--rarity': itemRarityMeta(nextTier.rarity).color }">
-              <small>Après · {{ itemRarityMeta(nextTier.rarity).label }}</small>
+            <div v-if="nextTier" class="run-equipment__tier nocturne-rarity-surface" v-bind="nocturneRarityAttrs(nextTier.rarity)">
+              <small>Après · <ItemRarityLabel :rarity="nextTier.rarity" /></small>
               <strong>{{ nextTier.description }}</strong>
             </div>
-            <div v-if="possibleChromaticStats.length" class="run-equipment__tier" data-item-rarity="chromatic"
-              :style="{ '--rarity': chromaticRarity.color }">
-              <small>Après · {{ chromaticRarity.label }}</small>
+            <div v-if="possibleChromaticStats.length" class="run-equipment__tier nocturne-rarity-surface" v-bind="nocturneRarityAttrs(chromaticRarity)">
+              <small>Après · <ItemRarityLabel :rarity="chromaticRarity" /></small>
               <strong>Bonus légendaire conservé. +5 à une seconde caractéristique aléatoire : {{ possibleChromaticStats.join(' · ') }}.</strong>
             </div>
           </div>
@@ -261,7 +269,7 @@ async function equip() {
                 <option v-for="option in compatibleOptions" :key="option.item.id" :value="option.item.id">{{ option.item.displayName }}</option>
               </select>
             </label>
-            <p v-if="selected"><span class="rarity-prism-label" :data-item-rarity="itemRarityMeta(selected.item.rarity).code">{{ itemRarityMeta(selected.item.rarity).label }}</span> · {{ selected.item.description }}</p>
+            <p v-if="selected"><ItemRarityLabel :rarity="selected.item.rarity" /> · {{ selected.item.description }}</p>
             <small v-if="selected">Provenance : {{ itemOriginLabel(selected.item.origin) }}</small>
             <button type="submit" :disabled="!selected || busy || locked">Équiper</button>
           </template>
@@ -296,16 +304,17 @@ async function equip() {
 .run-equipment__slots { display:grid; gap:.4rem; align-content:center; grid-row:1; min-width:0; }
 .run-equipment__slots--left { grid-column:1; } .run-equipment__slots--right { grid-column:3; }
 .run-equipment__slot { display:flex; gap:.4rem; align-items:center; text-align:left; min-height:3.3rem; width:100%; min-width:0; }
-.run-equipment button.run-equipment__slot { border-width:3px; }
+.run-equipment button.run-equipment__slot { border-color:color-mix(in srgb, var(--item-rarity-color,#73655a) 50%, transparent); }
+.run-equipment__slot-label { flex: 1; }
 .run-equipment__icon { color:#ecd3a5; flex:0 0 1.53rem; width:1.53rem; padding:.15rem; background:#282535; border-radius:.23rem; } .run-equipment__slot span { min-width:0; overflow-wrap:anywhere; }
 .run-equipment__slot :is(strong,small) { display:block; } .run-equipment__slot small { color:#e0cba9; }
-.run-equipment__slot[aria-pressed=true], .run-equipment__extras [aria-pressed=true] { outline:2px solid #f3cb83; outline-offset:1px; }
+
 .run-equipment__details { min-width:0; border:1px solid #806242; padding:.85rem; border-radius:.5rem;
   display:grid; gap:.6rem; align-content:start; background:#1b202c; overflow-wrap:anywhere; }
 .run-equipment__details > small { color:#ead3ac; }
 .run-equipment__compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr)); gap:.45rem; }
-.run-equipment__tier { border:2px solid var(--rarity); border-radius:.3rem; padding:.45rem; display:grid; gap:.25rem; }
-.run-equipment__tier small { color:var(--rarity); }
+.run-equipment__tier { border:1px solid color-mix(in srgb,var(--item-rarity-color,#73655a) 50%,transparent); border-radius:.3rem; padding:.45rem; display:grid; gap:.25rem; }
+.run-equipment__tier small { color:#ead3ac; }
 .run-equipment__actions, .run-equipment__extras { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
 .run-equipment__extras { grid-column:1/-1; }
 .run-equipment__form, .run-equipment__form label { display:grid; gap:.4rem; align-content:start; }
@@ -314,9 +323,9 @@ async function equip() {
 .run-equipment button { color:#fff0d6; background:#171a24; border:1px solid var(--rarity,#97764e); }
 .run-equipment button:not(:disabled) { cursor:pointer; }
 .run-equipment button:disabled { opacity:.55; }
-.run-equipment :is(button,select):focus-visible { outline:2px solid #fbda8e; outline-offset:2px; }
+.run-equipment :is(button,select):focus-visible { outline:2px dashed #fff0d6; outline-offset:3px; }
 .run-equipment button.run-equipment__upgrade { color:#241b0e; background:#eac484; font-weight:700; }
-.run-equipment :is(.run-equipment__reserve,.run-equipment__slot,.run-equipment__tier,.run-equipment__upgrade)[data-item-rarity="chromatic"] {
+.run-equipment :is(.run-equipment__reserve,.run-equipment__upgrade)[data-item-rarity="chromatic"] {
   border-color:transparent;
   background:linear-gradient(#1b202c,#1b202c) padding-box, var(--item-rarity-prism) border-box;
   color:#fff0d6;

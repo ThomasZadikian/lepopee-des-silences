@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import LivingWalls from '../shared/components/LivingWalls.vue';
@@ -12,6 +12,7 @@ import PalaceWardrobePortrait from '../features/runs/components/team-management/
 import RunEquipmentTab from '../features/runs/components/team-management/RunEquipmentTab.vue';
 import BesacePanel from '../shared/components/BesacePanel.vue';
 import { usePlayerStore } from '../features/party/stores/playerStore';
+import { runInspectionHero } from '../features/runs/runInspectionHero';
 import { useRunStore } from '../features/runs/stores/runStore';
 import type { RunItemDto } from '../features/runs/types/runTypes';
 
@@ -52,7 +53,8 @@ const characters = computed(() => {
 });
 const needsCharacter = computed(() => activeTab.value === 'statistiques' || activeTab.value === 'equipement');
 
-const selectedCharacterId = ref<string | null>(null);
+const sharedHero = inject(runInspectionHero, null);
+const selectedCharacterId = props.embedded && sharedHero ? sharedHero : ref<string | null>(null);
 const runParty = computed(() => runStore.currentRun?.party?.members ?? []);
 const selectedRunMember = computed(() =>
   runParty.value.find((member) => member.id === selectedCharacterId.value) ?? runParty.value[0] ?? null,
@@ -69,7 +71,7 @@ onMounted(async () => {
   // page) peut dater d'avant qu'un compagnon n'ait été recruté en cours de run — s'arrêter
   // au premier chargement laissait la liste des personnages figée sur son état d'alors.
   await playerStore.loadProfile();
-  selectedCharacterId.value ??= characters.value[0]?.id ?? null;
+  selectedCharacterId.value ??= runParty.value[0]?.id ?? characters.value[0]?.id ?? null;
 });
 </script>
 
@@ -238,5 +240,21 @@ onMounted(async () => {
   margin-top: 24px;
   font: .95rem/1.45 var(--font);
   color: var(--ink-3);
+}
+
+:global(.palace-screen--nocturne .team-hub--embedded .team-hub__context) {
+  background:transparent; border:0; border-bottom:1px solid #b69a6b45; border-radius:0; padding:.15rem 0 .4rem; margin-bottom:.45rem;
+}
+:global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button) {
+  border:0; border-bottom:1px solid transparent; border-radius:0; background:none; color:#e5d8c0; padding:.18rem .48rem;
+}
+:global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button[aria-pressed=true]) {
+  border-bottom-color:#d5ac71; background:none; box-shadow:none; color:#ffdf9d;
+}
+
+@media(max-height:520px), (max-width:440px) {
+  :global(.palace-screen--nocturne .team-hub--embedded .team-hub__context) { margin-bottom:.2rem; padding:.1rem 0 .2rem; }
+  :global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party button) { padding:.1rem .27rem; font-size:.72rem; }
+  :global(.palace-screen--nocturne .team-hub--embedded .wardrobe-party .wardrobe-portrait--compact) { width:1.55rem; height:1.55rem; }
 }
 </style>

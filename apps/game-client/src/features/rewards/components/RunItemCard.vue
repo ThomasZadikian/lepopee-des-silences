@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import { computed } from 'vue';
 import type { RunItemDto } from '../../runs/types/runTypes';
 import { itemEffectTypeMeta, itemRarityMeta } from '../../../shared/theme/typeColors';
@@ -56,10 +58,9 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
 
 <template>
   <article
-    class="ric"
+    class="ric nocturne-rarity-surface"
     :class="{ 'ric--compact': compact }"
-    :data-item-rarity="rarity.code"
-    :style="{ '--item-rarity-color': rarity.color }"
+    v-bind="nocturneRarityAttrs(rarity)"
   >
     <!-- Header row -->
     <div class="ric__head">
@@ -67,7 +68,7 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
         <span class="ric__name">{{ item.displayName }}</span>
         <span v-if="item.quantity > 1" class="ric__qty">×{{ item.quantity }}</span>
       </div>
-      <span class="ric__rarity rarity-prism-label" :data-item-rarity="rarity.code">{{ rarity.label }}</span>
+      <ItemRarityLabel class="ric__rarity" :rarity="rarity" />
     </div>
 
     <!-- Type -->
@@ -98,7 +99,6 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
 <style scoped>
 .ric {
   border: 1px solid var(--line-soft);
-  border-left: 2px solid var(--item-rarity-color);
   border-radius: 5px;
   background: linear-gradient(180deg, oklch(0.30 0.034 60 / 0.38), oklch(0.24 0.028 60 / 0.30));
   padding: 13px 14px;
@@ -107,10 +107,6 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   gap: 7px;
 }
 
-.ric[data-item-rarity="chromatic"] {
-  border-left-color: transparent;
-  background: linear-gradient(#242633,#1d202d) padding-box, var(--item-rarity-prism) border-box;
-}
 .ric--compact { padding: 9px 11px; gap: 4px; }
 
 .ric__head {
@@ -153,7 +149,6 @@ function effectTone(effectType: string): 'sap' | 'frost' | 'gold' | 'blood' | ''
   padding: 2px 7px;
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--item-rarity-color) 45%, transparent);
-  color: var(--item-rarity-color);
   background: color-mix(in srgb, var(--item-rarity-color) 12%, transparent);
 }
 

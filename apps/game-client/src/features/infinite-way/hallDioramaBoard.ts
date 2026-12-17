@@ -353,14 +353,15 @@ export function createHallDioramaBoard(
     if (orbitByRoom.size > 12) orbitByRoom.delete(orbitByRoom.keys().next().value!);
     redraw();
   }
+  function zoomBy(factor: number) {
+    goal.zoom = MathUtils.clamp(goal.zoom * factor, .7, 2.55);
+    remember();
+  }
   const detachInput = orbitGesture(surface, (dx, dy) => {
     goal.yaw -= dx * .009;
     goal.pitch = MathUtils.clamp(goal.pitch + dy * .006, .10, 1.21);
     remember();
-  }, factor => {
-    goal.zoom = MathUtils.clamp(goal.zoom * factor, .7, 2.55);
-    remember();
-  });
+  }, zoomBy);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   function lose(event: Event) { event.preventDefault(); active = false; cancelAnimationFrame(frame); onContextLoss(); }
@@ -369,6 +370,7 @@ export function createHallDioramaBoard(
   resize();
 
   return {
+    zoomBy,
     turn(direction: number) { goal.yaw += direction * Math.PI / 8; remember(); },
     preset(name: CameraPreset) { Object.assign(goal, hallOrbitPresets[name]); remember(); },
     update(next: DioramaState) {

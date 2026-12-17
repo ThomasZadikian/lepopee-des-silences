@@ -34,6 +34,32 @@ describe('Infinite Way run board', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+  it('uses all six authoritative stops in Nocturne and previews without entering the node', async () => {
+    const url = window.location.href;
+    history.replaceState(null, '', '?hall=classique');
+    const choices = Array.from({length:6}, (_, i) => ({...node('choice-' + i, 'Combat', 0, []), lane:i}));
+    const view = mount(InfiniteWayRunBoard, { props:{ room: room(choices, choices), nocturne:true, busy:false } });
+    try {
+      await flushPromises();
+      expect(view.findAll('[data-route-option]')).toHaveLength(6);
+      const last = view.get('[data-route-option="choice-5"]');
+      const confirm = view.get('[data-confirm-step]');
+      expect(confirm.attributes('disabled')).toBeDefined();
+      await last.trigger('focus');
+      expect(view.emitted('enter')).toBeUndefined();
+      await last.trigger('click');
+      expect(last.attributes('aria-pressed')).toBe('true');
+      expect(view.emitted('enter')).toBeUndefined();
+      await view.get('.run-way').trigger('keydown', { key:'Escape' });
+      expect(confirm.attributes('disabled')).toBeDefined();
+      await last.trigger('click');
+      await Promise.all([confirm.trigger('click'), confirm.trigger('click')]);
+      expect(view.emitted('enter')).toEqual([['choice-5']]);
+      await view.setProps({ room:room([choices[0]!], choices), busy:true });
+      expect(confirm.attributes('disabled')).toBeDefined();
+    } finally { view.unmount(); history.replaceState(null, '', url); }
+  });
+
   it('keeps the portrait marker beside the last confirmed stop without intercepting choices', async () => {
     const startRoom = room([memory]);
     const view = mount(InfiniteWayRunBoard, { props: { room: startRoom, busy: false } });

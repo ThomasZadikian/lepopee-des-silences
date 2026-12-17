@@ -10,7 +10,9 @@ import { playerApi } from '../../../party/api/playerApi';
 import { itemsApi } from '../../../party/api/itemsApi';
 import { getActivePlayerId, useRunStore } from '../../stores/runStore';
 import { itemOriginLabel } from '../../../../shared/formatters/itemOrigin';
-import { itemRarityMeta, itemTypeMeta } from '../../../../shared/theme/typeColors';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
+import { itemTypeMeta } from '../../../../shared/theme/typeColors';
 import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 const props = defineProps<{ character: PlayerCharacterView }>();
@@ -377,7 +379,8 @@ async function syncRun() {
           <ul class="imk-slot-column imk-slot-column--left">
             <li v-for="position in leftPositions" :key="position">
               <article
-                class="imk-slot"
+                class="imk-slot nocturne-rarity-surface"
+                v-bind="nocturneRarityAttrs(definition(equipmentSlot(position).item?.itemKey ?? '')?.rarity)"
                 :class="{
                   'imk-slot--empty': !equipmentSlot(position).item,
                   'imk-slot--picker-open': openPosition === position,
@@ -399,6 +402,8 @@ async function syncRun() {
                   <strong v-if="equipmentSlot(position).item" class="imk-slot__name">
                     {{ itemDisplayName(equipmentSlot(position).item!.itemKey) }}
                   </strong>
+                  <ItemRarityLabel v-if="equipmentSlot(position).item" class="imk-item-rarity"
+                    :rarity="definition(equipmentSlot(position).item!.itemKey)?.rarity" />
                   <small v-else>Libre</small>
                 </span>
                 <small v-if="equipmentSlot(position).item && itemDetails(equipmentSlot(position).item!.itemKey).length" class="imk-slot__details">
@@ -436,7 +441,8 @@ async function syncRun() {
                     <li v-for="item in slotCandidates(position)" :key="item.itemInstanceId ?? item.itemDefinitionKey">
                       <button
                         type="button"
-                        class="imk-slot-picker__item"
+                        class="imk-slot-picker__item nocturne-rarity-surface"
+                        v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
                         role="option"
                         :aria-selected="false"
                         :disabled="playerStore.isLoading || combatLocked"
@@ -447,7 +453,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" /><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -468,7 +474,8 @@ async function syncRun() {
           <ul class="imk-slot-column imk-slot-column--right">
             <li v-for="position in rightPositions" :key="position">
               <article
-                class="imk-slot"
+                class="imk-slot nocturne-rarity-surface"
+                v-bind="nocturneRarityAttrs(definition(equipmentSlot(position).item?.itemKey ?? '')?.rarity)"
                 :class="{
                   'imk-slot--empty': !equipmentSlot(position).item,
                   'imk-slot--picker-open': openPosition === position,
@@ -490,6 +497,8 @@ async function syncRun() {
                   <strong v-if="equipmentSlot(position).item" class="imk-slot__name">
                     {{ itemDisplayName(equipmentSlot(position).item!.itemKey) }}
                   </strong>
+                  <ItemRarityLabel v-if="equipmentSlot(position).item" class="imk-item-rarity"
+                    :rarity="definition(equipmentSlot(position).item!.itemKey)?.rarity" />
                   <small v-else>Libre</small>
                 </span>
                 <small v-if="equipmentSlot(position).item && itemDetails(equipmentSlot(position).item!.itemKey).length" class="imk-slot__details">
@@ -527,7 +536,8 @@ async function syncRun() {
                     <li v-for="item in slotCandidates(position)" :key="item.itemInstanceId ?? item.itemDefinitionKey">
                       <button
                         type="button"
-                        class="imk-slot-picker__item"
+                        class="imk-slot-picker__item nocturne-rarity-surface"
+                        v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
                         role="option"
                         :aria-selected="false"
                         :disabled="playerStore.isLoading || combatLocked"
@@ -538,7 +548,7 @@ async function syncRun() {
                         @click="requestEquip(item, position)"
                       >
                         <span class="imk-slot-picker__glyph" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, position) }}</span>
-                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">{{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}</small><small>{{ permanentOriginLabel(item) }}</small></span>
+                        <span><strong>{{ itemDisplayName(item.itemDefinitionKey) }}</strong><ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" /><small>{{ permanentOriginLabel(item) }}</small></span>
                         <span aria-hidden="true">›</span>
                       </button>
                     </li>
@@ -583,15 +593,14 @@ async function syncRun() {
       </header>
       <ul v-if="equippablePermanentItems.length" class="imk-list imk-inventory-grid" aria-label="Inventaire du personnage">
         <li v-for="item in equippablePermanentItems" :key="item.itemInstanceId ?? item.itemDefinitionKey"
-          class="imk-row imk-item-card"
+          class="imk-row imk-item-card nocturne-rarity-surface"
+          v-bind="nocturneRarityAttrs(definition(item.itemDefinitionKey)?.rarity)"
           :class="{ 'imk-item-card--equipped': equippedAssignment(item) }"
           :style="{ '--item-accent': itemTypeAccent(item.itemDefinitionKey).color }">
           <span class="imk-item-card__icon" aria-hidden="true">{{ itemGlyph(item.itemDefinitionKey, equippedAssignment(item)?.position ?? undefined) }}</span>
           <div class="imk-row__info">
             <span class="imk-row__name">{{ itemDisplayName(item.itemDefinitionKey) }}</span>
-            <small class="imk-item-rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).code" :style="{ color: itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).color }">
-              {{ itemRarityMeta(definition(item.itemDefinitionKey)?.rarity).label }}
-            </small>
+            <ItemRarityLabel class="imk-item-rarity" :rarity="definition(item.itemDefinitionKey)?.rarity" />
             <small>Provenance : {{ permanentOriginLabel(item) }}</small>
             <small class="imk-row__effect">{{ allowedPositions(item.itemDefinitionKey).map((p) => visiblePositions.find((v) => v.key === p)?.label).join(' · ') || 'Objet permanent' }}</small>
           </div>
@@ -614,9 +623,11 @@ async function syncRun() {
         <header>
           <span>Comparatif</span>
           <strong>{{ comparisonPlan.candidateItem.displayName }}</strong>
+          <ItemRarityLabel :rarity="definition(comparisonPlan.candidateItem.definitionKey)?.rarity" />
         </header>
         <p v-if="comparisonPlan.currentlyEquippedItem" class="imk-comparison-tooltip__replacement">
           Remplace {{ comparisonPlan.currentlyEquippedItem.displayName }}
+          <ItemRarityLabel :rarity="definition(comparisonPlan.currentlyEquippedItem.definitionKey)?.rarity" />
         </p>
         <ul v-if="comparisonPlan.statDeltas.some((delta) => delta.delta !== 0)">
           <li v-for="delta in comparisonPlan.statDeltas.filter((entry) => entry.delta !== 0)" :key="delta.stat">
@@ -649,10 +660,16 @@ async function syncRun() {
         <h4 class="carnet-heading">Comparer l’équipement</h4>
         <p>Emplacement : {{ visiblePositions.find((p) => p.key === pendingPlan?.targetPosition)?.label }}</p>
         <div class="carnet-comparison">
-          <div><span class="carnet-folio">Actuellement équipé</span>
-            <strong>{{ pendingPlan.currentlyEquippedItem?.displayName ?? 'Emplacement libre' }}</strong></div>
-          <div><span class="carnet-folio">Objet proposé</span>
-            <strong>{{ pendingPlan.candidateItem.displayName }}</strong></div>
+          <div class="nocturne-rarity-surface" v-bind="nocturneRarityAttrs(definition(pendingPlan.currentlyEquippedItem?.definitionKey ?? '')?.rarity)">
+            <span class="carnet-folio">Actuellement équipé</span>
+            <strong>{{ pendingPlan.currentlyEquippedItem?.displayName ?? 'Emplacement libre' }}</strong>
+            <ItemRarityLabel v-if="pendingPlan.currentlyEquippedItem" :rarity="definition(pendingPlan.currentlyEquippedItem.definitionKey)?.rarity" />
+          </div>
+          <div class="nocturne-rarity-surface" v-bind="nocturneRarityAttrs(definition(pendingPlan.candidateItem.definitionKey)?.rarity)">
+            <span class="carnet-folio">Objet proposé</span>
+            <strong>{{ pendingPlan.candidateItem.displayName }}</strong>
+            <ItemRarityLabel :rarity="definition(pendingPlan.candidateItem.definitionKey)?.rarity" />
+          </div>
         </div>
         <ul v-if="pendingPlan.statDeltas.some((delta) => delta.delta !== 0)">
           <li v-for="delta in pendingPlan.statDeltas.filter((entry) => entry.delta !== 0)" :key="delta.stat">

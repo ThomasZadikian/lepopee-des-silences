@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
 import portrait from '@/assets/npc-portraits/marchande-du-hall.webp';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import SigilIcon from '@/shared/components/SigilIcon.vue';
 import PalaceDialogue from '../../dialogue/PalaceDialogue.vue';
 import { usePalaceDialogueHistory } from '../../dialogue/dialogueHistory';
@@ -47,10 +49,6 @@ const price = computed(() => (view.value === 'Vendre'
   ? selected.value?.palaceShardSalePrice : selected.value?.palaceShardCost) ?? 0);
 const needsBalance = computed(() => view.value === 'Acheter' && price.value > 0);
 const canAfford = computed(() => !needsBalance.value || (props.balance !== null && props.balance >= price.value));
-const rarityLabels: Record<string, string> = {
-  Common: 'Commun', Uncommon: 'Non commun', Rare: 'Rare', Epic: 'Épique', Legendary: 'Légendaire', Chromatic: 'Chromatique',
-};
-function rarityLabel(rarity?: string | null) { return rarity ? rarityLabels[rarity] ?? '' : ''; }
 async function show(tab: View) {
   view.value = tab;
   selectedId.value = null;
@@ -126,18 +124,20 @@ onMounted(() => {
         <div v-else-if="selected" class="merchant__columns">
           <ul class="merchant__list" :aria-label="view === 'Acheter' ? 'Stock' : 'Objets de la besace'">
             <li v-for="option in options" :key="option.id">
-              <button type="button" :disabled="busy" :aria-pressed="option.id === selected.id"
+              <button type="button" class="nocturne-rarity-surface" v-bind="nocturneRarityAttrs(option.rarity)" :disabled="busy" :aria-pressed="option.id === selected.id"
                 @click="selectedId = option.id">
                 <span class="merchant__icon" aria-hidden="true">
                   <SigilIcon kind="marchand" :size="21" :stroke-width="1.25" />
                 </span>
-                <span>{{ option.label }}<small :data-rarity="option.rarity">{{ rarityLabel(option.rarity) }}</small></span>
-                <b>{{ view === 'Vendre' ? '+' : '' }}{{ (view === 'Vendre' ? option.palaceShardSalePrice : option.palaceShardCost) ?? 0 }} ◆</b>
+                <span class="merchant__item-name">{{ option.label }}
+                  <ItemRarityLabel v-if="option.rarity" :rarity="option.rarity" />
+                </span>
+                <b><span v-if="option.id === selected.id" class="nocturne-rarity-check" aria-hidden="true">✓ </span>{{ view === 'Vendre' ? '+' : '' }}{{ (view === 'Vendre' ? option.palaceShardSalePrice : option.palaceShardCost) ?? 0 }} ◆</b>
               </button>
             </li>
           </ul>
-          <section class="merchant__detail" aria-label="Détail de l’article">
-            <small :data-rarity="selected.rarity">{{ rarityLabel(selected.rarity) }}</small>
+          <section class="merchant__detail nocturne-rarity-surface" v-bind="nocturneRarityAttrs(selected.rarity)" aria-label="Détail de l’article">
+            <ItemRarityLabel v-if="selected.rarity" :rarity="selected.rarity" />
             <h3>{{ selected.label }}</h3>
             <p>{{ selected.description }}</p>
             <p v-if="!canAfford" class="merchant__note">{{ balance === null ? 'Solde en cours de chargement.' : 'Solde insuffisant.' }}</p>
@@ -213,7 +213,9 @@ onMounted(() => {
 .merchant__list { list-style:none; margin:0; padding:0 4px 0 2px; display:grid; align-content:start; gap:7px; max-height:37dvh; overflow:auto; }
 .merchant__list button { display:grid; grid-template-columns:33px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; text-align:left; }
 .merchant__list button b { white-space:nowrap; color:var(--gold); font-size:.8rem; }
-.merchant__list small { letter-spacing:.07em; font-size:.61rem; }
+.merchant__item-name { display:grid; overflow-wrap:anywhere; }
+.merchant__list button:focus-visible { outline:2px dashed #fff0d6; }
+.merchant__list button[data-item-rarity] .merchant__icon { color:var(--item-rarity-color); filter:drop-shadow(0 0 .25rem var(--nocturne-rarity-light)); }
 .merchant__icon { display:grid; place-items:center; border:1px solid var(--edge); color:var(--gold); height:33px; background:#ac824c29; }
 .merchant__detail { min-height:200px; padding:15px; border:1px solid var(--edge); display:flex; flex-direction:column; gap:8px;
   background:radial-gradient(ellipse at 82% 15%,#7bc6bd18, transparent 70%),#0d1620; }
@@ -228,9 +230,6 @@ onMounted(() => {
 .merchant footer { display:flex; justify-content:space-between; align-items:center; gap:7px; margin-top:14px; color:var(--mist); font-size:.75rem; }
 .merchant footer button { font-size:.75rem; }
 .merchant kbd { border:1px solid var(--edge); color:var(--gold); padding:1px 5px; margin-right:3px; }
-.merchant small[data-rarity="Common"] { color:#d1d9e0 } .merchant small[data-rarity="Uncommon"] { color:#a3ebbc }
-.merchant small[data-rarity="Rare"] { color:#a6ddff } .merchant small[data-rarity="Epic"] { color:#d9b2ff }
-.merchant small[data-rarity="Legendary"] { color:#ffc180 } .merchant small[data-rarity="Chromatic"] { color:#ffbfe9 }
 @media (max-width: 900px) {
   .merchant { grid-template-columns:minmax(115px,25%) minmax(0,1fr); gap:16px; }
   .merchant__axis { left:26%; }

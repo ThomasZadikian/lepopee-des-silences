@@ -1,123 +1,242 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { RunPartyMemberDto } from '../../types/runTypes';
 import PalaceWardrobePortrait from './PalaceWardrobePortrait.vue';
 
 const props = defineProps<{ member: RunPartyMemberDto }>();
-const statNames: Record<string, string> = {
-  MaxVitality: 'Vitalité maximale',
-  Mana: 'Mana maximal',
-  AttackPower: 'Attaque physique',
-  MagicAttack: 'Attaque magique',
-  Defense: 'Défense physique',
-  MagicDefense: 'Défense magique',
-  StartingGuard: 'Garde initiale',
-  Speed: 'Vitesse',
-  Focus: 'Focus',
-  Evasion: 'Esquive (points)',
-};
+
 const families = [
-  { title: 'Ressources', glyph: '◆', keys: ['MaxVitality', 'Mana'] },
-  { title: 'Offensive', glyph: '✦', keys: ['AttackPower', 'MagicAttack', 'Focus'] },
-  { title: 'Défense', glyph: '◇', keys: ['Defense', 'MagicDefense', 'StartingGuard', 'Evasion'] },
-  { title: 'Tempo', glyph: '»', keys: ['Speed'] },
+  [
+    { key: 'MaxVitality', label: 'Vitalité maximale' },
+    { key: 'Mana', label: 'Mana maximal' },
+  ],
+  [
+    { key: 'AttackPower', label: 'Attaque physique' },
+    { key: 'MagicAttack', label: 'Attaque magique' },
+    { key: 'Focus', label: 'Focus' },
+  ],
+  [
+    { key: 'Defense', label: 'Défense physique' },
+    { key: 'MagicDefense', label: 'Défense magique' },
+    { key: 'StartingGuard', label: 'Garde initiale' },
+    { key: 'Evasion', label: 'Esquive (points)' },
+  ],
+  [{ key: 'Speed', label: 'Vitesse' }],
 ];
-const groups = computed(() => {
+
+const orderedRows = computed(() => {
   const values = props.member.combatStats ?? [];
   const indexed = new Map(values.map(row => [row.stat, row]));
-  const known = families.map(family => ({
-    ...family, rows: family.keys.flatMap(key => indexed.get(key) ?? []),
-  }));
-  const mapped = new Set(families.flatMap(family => family.keys));
-  return [...known, { title: 'Autres', glyph: '·', rows: values.filter(row => !mapped.has(row.stat)) }]
-    .filter(group => group.rows.length);
+  const known = families.flatMap(family => family.flatMap(({ key, label }) => {
+    const stat = indexed.get(key);
+    indexed.delete(key);
+    return stat ? [{ stat, label }] : [];
+  }).map((row, i) => ({ ...row, startsFamily: i === 0 })));
+  const other = [...indexed.values()].map((stat, i) => ({ stat, label: stat.stat, startsFamily: i === 0 }));
+  return [...known, ...other];
 });
+
+const compact = ref(false);
+let compactMedia: MediaQueryList | undefined;
+const updateCompact = () => { compact.value = compactMedia?.matches ?? false; };
+onMounted(() => {
+  compactMedia = window.matchMedia?.('(max-height: 520px) and (orientation: landscape)');
+  updateCompact();
+  compactMedia?.addEventListener('change', updateCompact);
+});
+onUnmounted(() => compactMedia?.removeEventListener('change', updateCompact));
+
+const tables = computed(() => compact.value && orderedRows.value.length > 5
+  ? [orderedRows.value.slice(0, 5), orderedRows.value.slice(5)]
+  : [orderedRows.value]);
 const formatDelta = (value: number | null) => value === null ? '—' : value > 0 ? `+${value}` : `${value}`;
 </script>
 
 <template>
   <section class="run-ally-loadout" :aria-label="`Fiche de ${member.displayName}`">
-    <div class="run-ally-loadout__portrait">
-      <PalaceWardrobePortrait :definition-key="member.definitionKey" />
-    </div>
-    <div class="run-ally-loadout__profile">
-      <header class="run-ally-loadout__header">
+    <header class="run-ally-loadout__header">
+      <div>
         <h3>{{ member.displayName }}</h3>
-        <span v-if="member.combatLevel">Niveau {{ member.combatLevel }}</span>
-      </header>
-      <template v-if="groups.length">
-        <p class="run-ally-loadout__note"><strong>Caractéristiques actuelles</strong> · Hors effets temporaires, lois et conditions de salle.</p>
-        <p class="run-ally-loadout__resources">
-          <span>{{ member.currentVitality }} PV / {{ member.maxVitality }}</span>
-          <span v-if="member.maxMana != null">{{ member.mana }} mana / {{ member.maxMana }}</span>
-        </p>
-        <table class="run-ally-loadout__stats">
-          <caption class="sr-only">Répartition des statistiques de {{ member.displayName }}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Caractéristique</th>
-              <th scope="col">Base</th>
-              <th scope="col">Tenue</th>
-              <th scope="col">Talents</th>
-              <th scope="col">Total</th>
-            </tr>
-          </thead>
-          <tbody v-for="group in groups" :key="group.title">
-            <tr class="run-ally-loadout__group">
-              <th scope="rowgroup" colspan="5"><span aria-hidden="true">{{ group.glyph }}</span> {{ group.title }}</th>
-            </tr>
-            <tr v-for="stat in group.rows" :key="stat.stat" :data-stat="stat.stat">
-              <th scope="row">{{ statNames[stat.stat] ?? stat.stat }}</th>
-              <td>{{ stat.base ?? '—' }}</td>
-              <td class="run-ally-loadout__gear">{{ formatDelta(stat.equipment) }}</td>
-              <td class="run-ally-loadout__talents">{{ formatDelta(stat.talents) }}</td>
-              <td><strong>{{ stat.total }}</strong></td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
-      <dl v-else>
-        <div><dt>Vitalité</dt><dd>{{ member.currentVitality }} / {{ member.maxVitality }}</dd></div>
-        <div><dt>Mana</dt><dd>{{ member.mana }}</dd></div>
-        <div><dt>Garde</dt><dd>{{ member.guard }}</dd></div>
-        <div><dt>Charge</dt><dd>{{ member.charge }}</dd></div>
-      </dl>
+        <span v-if="member.combatLevel" class="run-ally-loadout__level">Niveau {{ member.combatLevel }}</span>
+      </div>
+      <p v-if="orderedRows.length" class="run-ally-loadout__resources">
+        <span>{{ member.currentVitality }} PV / {{ member.maxVitality }}</span>
+        <span v-if="member.maxMana != null">{{ member.mana }} mana / {{ member.maxMana }}</span>
+      </p>
+    </header>
+    <div class="run-ally-loadout__body">
+      <div class="run-ally-loadout__portrait" aria-hidden="true">
+        <PalaceWardrobePortrait :definition-key="member.definitionKey" />
+      </div>
+      <div class="run-ally-loadout__profile">
+        <template v-if="orderedRows.length">
+          <p class="run-ally-loadout__note"><strong>Caractéristiques actuelles</strong><span>Hors effets temporaires, lois et conditions de salle.</span></p>
+          <div class="run-ally-loadout__tables" :class="{ 'run-ally-loadout__tables--compact': tables.length > 1 }">
+            <table v-for="(rows, index) in tables" :key="index" class="run-ally-loadout__stats">
+              <caption class="sr-only">
+                Répartition des statistiques de {{ member.displayName }}{{ tables.length > 1 ? ` (${index + 1}/${tables.length})` : '' }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Attribut</th>
+                  <th scope="col">Base</th>
+                  <th scope="col">Tenue</th>
+                  <th scope="col">Talents</th>
+                  <th scope="col">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in rows" :key="row.stat.stat" :data-stat="row.stat.stat"
+                  :class="{ 'run-ally-loadout__family-start': row.startsFamily }">
+                  <th scope="row">{{ row.label }}</th>
+                  <td>{{ row.stat.base ?? '—' }}</td>
+                  <td class="run-ally-loadout__gear">{{ formatDelta(row.stat.equipment) }}</td>
+                  <td class="run-ally-loadout__talents">{{ formatDelta(row.stat.talents) }}</td>
+                  <td class="run-ally-loadout__total"><strong>{{ row.stat.total }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+        <dl v-else>
+          <div><dt>Vitalité</dt><dd>{{ member.currentVitality }} / {{ member.maxVitality }}</dd></div>
+          <div><dt>Mana</dt><dd>{{ member.mana }}</dd></div>
+          <div><dt>Garde</dt><dd>{{ member.guard }}</dd></div>
+          <div><dt>Charge</dt><dd>{{ member.charge }}</dd></div>
+        </dl>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.run-ally-loadout { container-type:inline-size; display:grid; grid-template-columns:minmax(10rem, 29%) minmax(0,1fr);
-  gap:clamp(.65rem,2vw,1.3rem); color:#f9ecd4; background:#171b28; border:1px solid #92714d;
-  border-radius:.6rem; padding:clamp(.7rem,2vw,1rem); }
-.run-ally-loadout__portrait { align-self:stretch; display:grid; place-items:center; min-width:0;
-  background:radial-gradient(ellipse at 50% 59%,#76594a 0,#353343 48%,#171b28 78%); border-radius:.45rem; }
-.run-ally-loadout__portrait :deep(.wardrobe-portrait) { width:min(100%,17rem); aspect-ratio:3/4; }
-.run-ally-loadout__profile { min-width:0; }
-.run-ally-loadout__header { display:flex; flex-wrap:wrap; gap:.35rem .8rem; align-items:baseline; padding-bottom:.4rem;
-  border-bottom:1px solid #7e6043; }
-.run-ally-loadout__header h3 { margin:0; font:400 clamp(1.3rem,2.4vw,2rem)/1.15 var(--font-display,Georgia); }
-.run-ally-loadout__header span { color:#f3ce91; font-weight:650; }
-.run-ally-loadout__note { font-size:.86rem; margin:.6rem 0; color:#dac6a8; }
-.run-ally-loadout__note strong { color:#f7d8a2; }
-.run-ally-loadout__resources { display:flex; flex-wrap:wrap; gap:.3rem .6rem; margin:.2rem 0 .65rem; font-size:.8rem; }
-.run-ally-loadout__resources span { border:1px solid #735b42; border-radius:.3rem; padding:.22rem .45rem; }
-.run-ally-loadout__stats { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-.run-ally-loadout__stats caption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.run-ally-loadout__stats :is(th,td) { text-align:right; padding:.3rem .55rem; border-bottom:1px solid #453d3c; }
-.run-ally-loadout__stats th:first-child { text-align:left; overflow-wrap:anywhere; }
-.run-ally-loadout__stats thead th { font-size:.84rem; color:#dbc298; }
-.run-ally-loadout__group th:first-child { text-align:left; font-size:.82rem; letter-spacing:.08em; text-transform:uppercase;
-  color:#fee2ae; background:#263c39; border-block:1px solid #715c42; }
-.run-ally-loadout__group span { color:#e2bb79; margin-right:.25rem; }
-.run-ally-loadout__gear { color:#b9daef; }
-.run-ally-loadout__talents { color:#c7e4c0; }
-.run-ally-loadout__stats td:last-child { background:#29273a; }
-.run-ally-loadout dl { display:flex; flex-wrap:wrap; gap:1.2rem; }
-.run-ally-loadout dd { margin:0; }
-@media (max-width:780px) {
-  .run-ally-loadout { grid-template-columns:minmax(0,1fr); }
-  .run-ally-loadout__portrait :deep(.wardrobe-portrait) { width:min(100%,12rem); }
-  .run-ally-loadout__stats :is(th,td) { padding:.28rem .22rem; }
+.run-ally-loadout {
+  container-type: inline-size;
+  min-width: 0;
+  display: grid;
+  gap: clamp(.55rem, 1.4dvh, 1rem);
+  margin: 0 auto;
+  width: 100%;
+  color: #fff1d9;
+}
+.run-ally-loadout__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35rem .85rem;
+  padding-bottom: .55rem;
+  border-bottom: 1px solid #cba76759;
+}
+.run-ally-loadout__header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .75rem;
+}
+.run-ally-loadout__header h3 {
+  margin: 0;
+  font: 400 clamp(1.25rem, 3.8dvh, 2.5rem)/1.08 var(--font-display, Georgia);
+}
+.run-ally-loadout__level {
+  color: #edc681;
+  font: 600 .78rem/1.3 Arial, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.run-ally-loadout__resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+  margin: 0;
+  color: #bfb9ca;
+  font: .85rem/1.3 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.run-ally-loadout__resources span:first-child { color: #b9e5d3; }
+.run-ally-loadout__resources span + span { color: #aacafa; }
+.run-ally-loadout__body {
+  display: grid;
+  grid-template-columns: minmax(0, 26%) minmax(0, 1fr);
+  gap: clamp(1.25rem, 4vw, 4rem);
+  align-items: stretch;
+}
+.run-ally-loadout__portrait {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  background: radial-gradient(ellipse at 50% 46%, #5a415670, transparent 70%);
+}
+.run-ally-loadout__portrait :deep(.wardrobe-portrait) {
+  width: 100%;
+  height: clamp(9rem, 39dvh, 32rem);
+  aspect-ratio: auto;
+}
+.run-ally-loadout__profile { min-width: 0; }
+.run-ally-loadout__note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .18rem .8rem;
+  margin: 0 0 .45rem;
+  color: #bfb9ca;
+  font: .8rem/1.25 Arial, sans-serif;
+}
+.run-ally-loadout__note strong { color: #edc681; }
+.run-ally-loadout__tables { display: grid; gap: clamp(.65rem, 2vw, 2rem); }
+.run-ally-loadout__tables--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.run-ally-loadout__stats {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: clamp(.83rem, min(1.18vw, 2.1dvh), 1.27rem)/1.18 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.run-ally-loadout__stats caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.run-ally-loadout__stats :is(th, td) {
+  text-align: right;
+  padding: clamp(.24rem, .68dvh, .47rem) .55em;
+  border-bottom: 1px solid #ffefce21;
+  overflow-wrap: anywhere;
+}
+.run-ally-loadout__stats th:first-child { text-align: left; width: 42%; }
+.run-ally-loadout__stats tbody th { font-weight: normal; }
+.run-ally-loadout__stats thead th { color: #edc681; font-weight: 600; }
+.run-ally-loadout__stats tbody tr:not(:first-child).run-ally-loadout__family-start > * {
+  border-top: 1px solid #c8a26566;
+}
+.run-ally-loadout__gear { color: #abd1f6; }
+.run-ally-loadout__talents { color: #abe4cd; }
+.run-ally-loadout__total { color: #f5d6a1; background: #e6b4610d; }
+.run-ally-loadout dl { display: flex; flex-wrap: wrap; gap: 1.2rem; }
+.run-ally-loadout dd { margin: 0; }
+
+@container (max-width: 46rem) {
+  .run-ally-loadout__body { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .run-ally-loadout__portrait { display: none; }
+}
+@container (max-width: 28rem) {
+  .run-ally-loadout__stats th:first-child { width: 34%; }
+  .run-ally-loadout__stats :is(th, td) { padding: .23rem .23em; }
+}
+@media (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+  .run-ally-loadout__body { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .run-ally-loadout__portrait { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .run-ally-loadout { gap: .28rem; }
+  .run-ally-loadout__header { padding-bottom: .28rem; }
+  .run-ally-loadout__header h3 { font-size: 1.18rem; }
+  .run-ally-loadout__note { margin-bottom: .25rem; }
+  .run-ally-loadout__stats { font-size: .8rem; }
+  .run-ally-loadout__stats th:first-child { width: 38%; }
+  .run-ally-loadout__stats :is(th, td) { padding: .15rem .24em; }
 }
 </style>

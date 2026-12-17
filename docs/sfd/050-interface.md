@@ -1,5 +1,13 @@
 # SFD-050 · Menus et Carnet du Pèlerin
 
+## Direction Nocturne de la traversée
+
+- En traversée normale, la carte native conserve sa géométrie, son graphe généré, sa caméra et ses interactions indépendantes (marchand, trésors, feu de sortie). Dans le Hall, le diorama est le rendu par défaut de cette vue ; `?hall=classique` permet de conserver l’ancien rendu de carte. L’affichage du combat ne dépend pas de ce choix de thème.
+- Le survol et le focus renseignent une voie. Un clic sur la carte ou la liste sélectionne une voie, et **Avancer** est la seule confirmation. Un glissement ou un pincement n’avance pas. Une voie qui n’est plus autorisée ne peut pas être confirmée.
+- Cliquer sur un portrait ouvre ses statistiques. Le héros sélectionné reste le même entre équipe, équipement et Atlas. Les dix attributs et leurs colonnes Base, Tenue, Talents et Total restent visibles aux tailles d’écran ordinaires ; une grille compacte regroupe deux séries de cinq en paysage bas. Le défilement reste disponible pour les tailles de texte d’accessibilité qui l’exigent, et la hauteur du dock est mesurée pour qu’il ne masque pas les dernières valeurs.
+- Le Catalogue reste seul maître des libellés, couleurs et codes de rareté. Les halos restent locaux. Le losange et le nom indiquent la rareté ; le contour ivoire indique la sélection, indépendamment du focus clavier et de la couleur.
+- Les écrans classiques et héroïques de l’Atlas ont une comparaison dédiée. Aucune valeur de la maquette ne sert à la progression, aux prix, aux dégâts ou aux sauvegardes.
+
 > **État de la branche :** le lanceur local ouvre la boucle du Hall. Avec le Catalogue vide en configuration brouillon, les traversées restent suspendues. Voir le [statut du Catalogue](../reference/reconstruction-catalogue.md).
 
 **Périmètre :** interface Web PC des menus, références, superpositions et décision en combat. Le design validé du carnet découle de la maquette 02 ; ses fonctions proviennent des écrans raccordés, pas des exemples illustratifs.

@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{
   motion?: boolean;
   /** Another screen transition already handles the reveal. */
   immediate?: boolean;
+  nocturne?: boolean;
 }>(), { size: 'card', motion: true });
 
 // L'assombrissement de la carte se joue d'abord, seul — le contenu du nœud (dialogue,
@@ -27,9 +28,9 @@ function matchReducedMotion() {
 </script>
 
 <template>
-  <div class="node-overlay" :class="{ 'node-overlay--merchant': size === 'merchant', 'node-overlay--still': !motion }" role="presentation">
+  <div class="node-overlay" :class="{ 'node-overlay--merchant': size === 'merchant', 'node-overlay--still': !motion, 'node-overlay--nocturne': nocturne }" role="presentation">
     <div class="node-overlay__backdrop" aria-hidden="true" />
-    <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' && size !== 'merchant' }]">
+    <div v-if="contentReady" class="node-overlay__stage" :class="[`node-overlay__stage--${size}`, { 'carnet-paper carnet-event': size !== 'dialogue' && size !== 'merchant' && !nocturne, 'node-overlay__paper--nocturne': size !== 'dialogue' && size !== 'merchant' && nocturne }]">
       <slot />
     </div>
   </div>
@@ -92,5 +93,16 @@ function matchReducedMotion() {
   .node-overlay__stage {
     animation: none;
   }
+}
+
+.node-overlay--nocturne:not(.node-overlay--merchant) .node-overlay__backdrop {
+  background:rgb(6 6 13 / 79%); backdrop-filter:blur(3px);
+}
+.node-overlay__paper--nocturne {
+  --void:#0b0b13; --panel:#17151e; --panel-2:#1d1925; --card-soft:#232030; --line:#b49a6a55;
+  --ink:#f0e5d4; --ink-2:#e1d4c3; --ink-3:#c5b7ac; --ink-4:#c0afa0; --gold:#e5bc7e;
+  color:var(--ink); color-scheme:dark; background:radial-gradient(ellipse at 18% 0%,#211c2b,#101018);
+  border:1px solid #b49a6a7d; border-radius:4px; padding:clamp(.65rem,1.8vw,1.2rem);
+  box-shadow:0 12px 48px #020205bb;
 }
 </style>

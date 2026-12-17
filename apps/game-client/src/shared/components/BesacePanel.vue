@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemRarityLabel from './ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '../theme/nocturneRarity';
 import { itemOriginLabel } from '../formatters/itemOrigin';
 import { useId, computed, onMounted, ref } from 'vue';
 import { rankAreaLabel } from '../../features/combat/rankArea';
@@ -7,8 +9,9 @@ import { allowedEquipmentPositions, equipmentPositions, useRunEquipmentMutation,
   from '../../features/runs/components/team-management/runEquipment';
 import type { RunItemDto } from '../../features/runs/types/runTypes';
 import { inventoryApi } from '../../features/inventory/api/inventoryApi';
+import type { ItemDefinitionView } from '../../features/party/types/itemTypes';
 import { itemsApi } from '../../features/party/api/itemsApi';
-import { itemEffectTypeMeta, itemRarityMeta, itemTypeMeta } from '../theme/typeColors';
+import { itemEffectTypeMeta, itemTypeMeta } from '../theme/typeColors';
 import BookReader from './BookReader.vue';
 
 /**
@@ -35,6 +38,7 @@ const selectedCharacterId = ref('');
 const selectedEquipmentPosition = ref<EquipmentPosition | ''>('');
 const equipmentSlotsByKey = ref<Record<string, string[]>>({});
 const equipmentCatalogReady = ref(false);
+const catalogByKey = ref(new Map<string, ItemDefinitionView>());
 const openGroups = ref<Record<string, boolean>>({});
 
 onMounted(async () => {
@@ -53,6 +57,7 @@ onMounted(async () => {
     readablePagesByKey.value = byKey;
     costByKey.value = costs;
     equipmentSlotsByKey.value = equipSlots;
+    catalogByKey.value = new Map(catalogItems.map(item => [item.key, item]));
     equipmentCatalogReady.value = true;
   } catch {
     // Best-effort: a failed catalog fetch just hides the "Lire"/"Valeur" affordances.
@@ -75,14 +80,6 @@ function categoryOf(item: RunItemDto): CategoryKey {
   if (item.equipSlot === 'Accessory' || item.equipSlot === 'Relic') return 'accessoire';
   if (item.type === 'Consumable') return 'soin';
   return 'autre';
-}
-
-function rarityLabel(rarity: string): string {
-  return itemRarityMeta(rarity).label.toLowerCase();
-}
-
-function rarityColor(rarity: string): string {
-  return itemRarityMeta(rarity).color;
 }
 
 function effectLabel(item: RunItemDto): string | undefined {
@@ -175,6 +172,10 @@ const isWearable = computed(() => equipmentChoices.value.length > 0
     && ['Equipment', 'Weapon', 'Relic'].includes(selectedItem.value?.type ?? '')));
 const previousEquipment = computed(() => selectedPartyMember.value?.equipmentLoadout
   ?.find((entry) => entry.position === equipmentPosition.value));
+const previousEquipmentDefinition = computed(() => {
+  const key = previousEquipment.value?.definitionKey;
+  return key ? catalogByKey.value.get(key) : undefined;
+});
 
 async function equipItem() {
   const itemId = selectedItem.value?.id;
@@ -213,29 +214,27 @@ const consumeCharacterId = useId();
             v-for="item in g.items"
             :key="item.id"
             type="button"
-            class="bp-cell"
-            :style="{
-              borderLeftColor: itemTypeMeta(item.type).color,
-              background: item.id === selectedItemId
-                ? 'var(--panel-2)'
-                : `color-mix(in oklch, ${itemTypeMeta(item.type).color}, var(--panel) 92%)`,
-            }"
+            class="bp-cell nocturne-rarity-surface"
+            v-bind="nocturneRarityAttrs(item.rarity)"
+            :aria-pressed="item.id === selectedItemId"
             @click="selectItem(item)"
           >
             <div class="bp-cell__top">
+              <span class="bp-cell__icon" aria-hidden="true">{{ itemTypeMeta(item.type).glyph }}</span>
               <span class="bp-cell__name">{{ item.displayName }}</span>
               <span v-if="item.quantity > 1" class="bp-cell__qty">×{{ item.quantity }}</span>
+              <span v-if="item.id === selectedItemId" class="nocturne-rarity-check" aria-hidden="true">✓</span>
             </div>
-            <span class="bp-cell__rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(item.rarity).code" :style="{ color: rarityColor(item.rarity) }">{{ rarityLabel(item.rarity) }}</span>
+            <ItemRarityLabel class="bp-cell__rarity" :rarity="item.rarity" />
           </button>
         </div>
       </div>
     </div>
 
-    <div v-if="selectedItem" class="bp-sheet">
+    <div v-if="selectedItem" class="bp-sheet nocturne-rarity-surface" v-bind="nocturneRarityAttrs(selectedItem.rarity)">
       <div class="bp-sheet__head">
         <span class="bp-sheet__name">{{ selectedItem.displayName }}</span>
-        <span class="bp-sheet__rarity rarity-prism-label" :data-item-rarity="itemRarityMeta(selectedItem.rarity).code" :style="{ color: rarityColor(selectedItem.rarity) }">{{ rarityLabel(selectedItem.rarity) }}</span>
+        <ItemRarityLabel class="bp-sheet__rarity" :rarity="selectedItem.rarity" />
         <span v-if="selectedItem.quantity > 1" class="bp-sheet__qty">×{{ selectedItem.quantity }}</span>
       </div>
       <span class="bp-sheet__type" :style="{ color: itemTypeMeta(selectedItem.type).color }">
@@ -265,6 +264,11 @@ const consumeCharacterId = useId();
           <p v-if="combatLocked" class="bp-sheet__warning">L’équipement se change entre les combats.</p>
           <p v-else-if="previousEquipment" class="bp-sheet__warning">
             Remplace l’objet porté à cet emplacement pour cette traversée.
+            <span v-if="previousEquipmentDefinition" class="bp-sheet__previous nocturne-rarity-surface"
+              v-bind="nocturneRarityAttrs(previousEquipmentDefinition.rarity)">
+              {{ previousEquipmentDefinition.displayName }}
+              <ItemRarityLabel :rarity="previousEquipmentDefinition.rarity" />
+            </span>
           </p>
           <p v-else-if="!equipmentPosition" class="bp-sheet__warning">
             {{ equipmentCatalogReady ? 'Aucun emplacement défini dans le catalogue.' : 'Emplacements du catalogue indisponibles.' }}
@@ -374,27 +378,46 @@ const consumeCharacterId = useId();
 }
 
 .bp-cell {
-  all: unset;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   box-sizing: border-box;
   cursor: pointer;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-left: 3px solid transparent;
-  transition: background .3s;
+  border-radius: 4px;
+  border: 1px solid var(--line-soft);
+  background: var(--panel);
+  transition: background .2s;
 }
 
-.bp-cell:hover { background: var(--panel-2) !important; }
+.bp-cell:hover, .bp-cell[aria-pressed=true] { background: var(--panel-2); }
+.bp-cell:focus-visible { z-index: 1; }
 
 .bp-cell__top {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
   gap: 6px;
 }
 
+.bp-cell__icon {
+  color: var(--item-rarity-color, var(--ink-3));
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 .28rem var(--nocturne-rarity-light, transparent));
+}
+.bp-cell[data-item-rarity="chromatic"] .bp-cell__icon {
+  background: var(--item-rarity-prism);
+  background-clip: text;
+  color: transparent;
+}
 .bp-cell__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-style: italic;
   font-size: 13px;
@@ -417,6 +440,14 @@ const consumeCharacterId = useId();
   border: 1px solid var(--line);
 }
 
+.bp-sheet__previous {
+  display:block;
+  padding:.25rem .55rem;
+  margin-top:.4rem;
+  border:1px solid var(--line-soft);
+  color:var(--ink);
+  background:var(--panel);
+}
 .bp-sheet__head {
   display: flex;
   align-items: baseline;

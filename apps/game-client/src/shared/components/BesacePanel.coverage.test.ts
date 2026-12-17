@@ -34,7 +34,7 @@ vi.mock('../../features/party/api/itemsApi', () => ({
 
 vi.mock('../theme/typeColors', () => ({
   itemTypeMeta: (type?: string | null) => ({ label: type ?? 'Objet', glyph: '*', color: 'type-color' }),
-  itemRarityMeta: (rarity?: string | null) => ({ label: rarity ?? 'Common', glyph: '·', color: 'rarity-color' }),
+  itemRarityMeta: (rarity?: string | null) => ({ code: rarity?.toLowerCase(), label: rarity ?? 'Common', glyph: '·', color: '#78b7ff' }),
   itemEffectTypeMeta: (effect?: string | null) => ({ label: effect ?? 'Effet', glyph: '+', color: 'effect-color' }),
 }));
 
@@ -95,6 +95,20 @@ describe('BesacePanel coverage margin', () => {
     mocks.runStore.shouldShowCombatScene = false;
     vi.mocked(itemsApi.listActive).mockResolvedValue({ items: [] } as any);
     vi.mocked(inventoryApi.useItem).mockResolvedValue({} as any);
+  });
+
+  it('uses Catalog rarity separately from the checked selection and the item category', async () => {
+    const wrapper = mountPanel([item({ id: 'armor', type: 'Equipment', displayName: 'Cape', rarity: 'Rare' })]);
+    const cell = findCell(wrapper, 'Cape');
+    expect(cell.attributes('data-item-rarity')).toBe('rare');
+    expect(cell.attributes('style')).toContain('--item-rarity-color: #78b7ff');
+    expect(cell.get('.nocturne-rarity-label__diamond').attributes('aria-hidden')).toBe('true');
+    expect(cell.get('.bp-cell__rarity').text()).toBe('Rare');
+    expect(cell.attributes('aria-pressed')).toBe('false');
+    await cell.trigger('click');
+    expect(cell.attributes('aria-pressed')).toBe('true');
+    expect(cell.get('.nocturne-rarity-check').attributes('aria-hidden')).toBe('true');
+    expect(wrapper.get('.bp-sheet').attributes('data-item-rarity')).toBe('rare');
   });
 
   it('groups every category and covers effect, rank area, value and readable fallbacks', async () => {
@@ -259,7 +273,7 @@ describe('BesacePanel coverage margin', () => {
   it('warns before replacing the selected ring and shows authoritative rejection', async () => {
     mocks.runStore.currentRun.party.members[0].equipmentLoadout = [{ position: 'Ring2', definitionKey: 'old-ring' }];
     vi.mocked(itemsApi.listActive).mockResolvedValue({
-      items: [{ key: 'ring', allowedSlots: ['Ring'] }],
+      items: [{ key: 'ring', allowedSlots: ['Ring'] }, { key: 'old-ring', displayName: 'Bague portée', rarity: 'Rare' }],
     } as any);
     vi.mocked(inventoryApi.changeRunEquipment).mockRejectedValueOnce(new Error('Seconde bague unique interdite'));
     const wrapper = mountPanel([item({
@@ -269,6 +283,8 @@ describe('BesacePanel coverage margin', () => {
     await findCell(wrapper, 'Bague').trigger('click');
     await wrapper.findAll('select')[1]!.setValue('Ring2');
     expect(wrapper.text()).toContain('Remplace l’objet porté');
+    expect(wrapper.get('.bp-sheet__previous').attributes('data-item-rarity')).toBe('rare');
+    expect(wrapper.get('.bp-sheet__previous').text()).toContain('Bague portée');
     await wrapper.get('.bp-btn').trigger('click');
     await flushPromises();
 

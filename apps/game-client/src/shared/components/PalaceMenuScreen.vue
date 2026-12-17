@@ -4,6 +4,7 @@ import { onMounted, onBeforeUnmount, ref, useId, watch } from 'vue';
 const props = withDefaults(defineProps<{
   mode: 'hero' | 'enemy' | 'menu';
   screenKey?: string;
+  nocturne?: boolean;
   motion?: boolean;
   stackedDock?: boolean;
   title: string;
@@ -14,6 +15,20 @@ const emit = defineEmits<{ close: [] }>();
 const id = useId();
 const dialog = ref<HTMLDialogElement>();
 const back = ref<HTMLButtonElement>();
+const floatingDock = ref<HTMLElement>();
+const dockPixels = ref<number>();
+let dockObserver: ResizeObserver | undefined;
+function measureDock() {
+  const box = floatingDock.value;
+  if (!props.nocturne || !box) return;
+  const bottom = parseFloat(getComputedStyle(box).bottom) || 0;
+  dockPixels.value = Math.ceil(box.getBoundingClientRect().height + bottom + 12);
+}
+watch(floatingDock, (box, oldBox) => {
+  if (oldBox) dockObserver?.unobserve(oldBox);
+  if (box) dockObserver?.observe(box);
+  measureDock();
+}, { flush:'post' });
 let opener: HTMLElement | null = null;
 watch(() => props.screenKey, () => {
   if (dialog.value) dialog.value.scrollTop = 0;
@@ -24,9 +39,16 @@ onMounted(() => {
   if (typeof dialog.value?.showModal === 'function') dialog.value.showModal();
   else dialog.value?.setAttribute('open', '');
   back.value?.focus({ preventScroll: true });
+  if (props.nocturne && typeof ResizeObserver !== 'undefined') {
+    dockObserver = new ResizeObserver(measureDock);
+    if (floatingDock.value) dockObserver.observe(floatingDock.value);
+    measureDock();
+  }
+
 });
 
 onBeforeUnmount(() => {
+  dockObserver?.disconnect();
   dialog.value?.close?.();
   if (opener?.isConnected) opener.focus({ preventScroll: true });
 });
@@ -41,7 +63,8 @@ function handleKey(event: KeyboardEvent) {
 <template>
   <dialog ref="dialog" class="palace-screen"
     :data-talent-atlas="mode === 'menu' ? undefined : mode" :data-run-menu="mode === 'menu' ? screenKey : undefined"
-    :class="{ 'palace-screen--carnet': mode !== 'enemy', 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
+    :class="{ 'palace-screen--carnet': mode !== 'enemy', 'palace-screen--nocturne': nocturne && mode !== 'enemy', 'palace-screen--docked': $slots.dock, 'palace-screen--stacked-dock': stackedDock }"
+    :style="dockPixels !== undefined ? { '--dock-measured': dockPixels + 'px' } : undefined"
     :aria-labelledby="id" closedby="closerequest"
     @pointerdown.stop @click.stop @keydown.stop="handleKey" @cancel.prevent.stop="emit('close')">
     <div class="atlas-frame">
@@ -56,7 +79,7 @@ function handleKey(event: KeyboardEvent) {
       </header>
       <div class="atlas-page"><slot /></div>
     </div>
-    <div v-if="$slots.dock" class="palace-screen__dock" data-floating-menu-dock><slot name="dock" /></div>
+    <div v-if="$slots.dock" ref="floatingDock" class="palace-screen__dock" data-floating-menu-dock><slot name="dock" /></div>
     <div v-if="motion" :key="screenKey ?? mode" class="palace-screen__reveal"
       :data-menu-reveal="screenKey ?? mode" aria-hidden="true" />
   </dialog>
@@ -104,5 +127,31 @@ function handleKey(event: KeyboardEvent) {
   .atlas-frame { padding-block-start: .8rem; }
   .atlas-masthead { padding-bottom: .55rem; }
   .atlas-masthead h2 { font-size: 2rem; }
+}
+
+.palace-screen--nocturne {
+  --carnet-leather:#0a0a10; --carnet-edge:#cbb1844f; --carnet-gold:#e0bb83;
+  color:#e7dfd1; background:radial-gradient(ellipse at 29% 26%,#191a24,#0b0c13 53%,#050609); }
+.palace-screen--nocturne.palace-screen--docked {
+  scroll-padding-block-end:max(var(--dock-clearance),var(--dock-measured,0px));
+}
+.palace-screen--nocturne.palace-screen--docked .atlas-frame {
+  padding-block-end:max(var(--dock-clearance),var(--dock-measured,0px));
+}
+.palace-screen--nocturne::backdrop { background:#050609; }
+.palace-screen--nocturne .atlas-frame { width:min(100%,1520px); padding-inline:clamp(.75rem,4.2vw,4.1rem); }
+.palace-screen--nocturne .atlas-masthead { border-color:#cdb28636; }
+.palace-screen--nocturne .atlas-masthead h2 { color:#f1e8d8; font-weight:400; }
+.palace-screen--nocturne .atlas-back { border:0; border-bottom:1px solid #cdb28660; border-radius:0; background:none; color:#e4c793; }
+.palace-screen--nocturne .atlas-back:hover { background:#29202b; }
+.palace-screen--nocturne .palace-screen__reveal { background:linear-gradient(110deg,#090a10,#1d1725,#9a754633); }
+@media(max-height:560px) and (orientation:landscape) {
+  .palace-screen--nocturne .atlas-frame { padding-top:.35rem; gap:.3rem; }
+  .palace-screen--nocturne .atlas-masthead { padding-bottom:.25rem; }
+  .palace-screen--nocturne .atlas-masthead h2 { font-size:1.25rem; }
+  .palace-screen--nocturne .atlas-masthead p { margin:0; font-size:.61rem; }
+  .palace-screen--nocturne .atlas-back { padding:.28rem .4rem; }
+  .palace-screen--nocturne.palace-screen--stacked-dock { --dock-clearance:4.7rem; }
+  .palace-screen--nocturne .palace-screen__dock { inset-block-end:.3rem; gap:.12rem; }
 }
 </style>

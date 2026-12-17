@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { itemRarityMeta } from '../../../shared/theme/typeColors';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import type { PermanentItemCandidateDto } from '../types/runTypes';
 
 const props = defineProps<{
@@ -51,22 +52,18 @@ function confirmSelection() {
         v-for="candidate in props.candidates"
         :key="candidate.itemDefinitionKey"
         type="button"
-        class="pis-card"
+        class="pis-card nocturne-rarity-surface"
+        v-bind="nocturneRarityAttrs(candidate.rarity)"
+        :aria-pressed="selectedKeys.has(candidate.itemDefinitionKey)"
         :class="selectedKeys.has(candidate.itemDefinitionKey) ? 'pis-card--sel' : ''"
         @click="toggleSelection(candidate.itemDefinitionKey)"
       >
         <div class="pis-card__head">
           <h3 class="pis-card__name">{{ candidate.displayName }}</h3>
-          <span
-            class="pis-chip rarity-prism-label"
-            :data-item-rarity="itemRarityMeta(candidate.rarity).code"
-            :style="{ '--item-rarity-color': itemRarityMeta(candidate.rarity).color }"
-          >
-            {{ itemRarityMeta(candidate.rarity).label }}
-          </span>
+          <ItemRarityLabel class="pis-chip" :rarity="candidate.rarity" />
         </div>
         <p class="pis-card__desc">{{ candidate.description }}</p>
-        <div class="pis-card__mark">{{ selectedKeys.has(candidate.itemDefinitionKey) ? '✦ Conservé' : 'Toucher pour conserver' }}</div>
+        <div class="pis-card__mark">{{ selectedKeys.has(candidate.itemDefinitionKey) ? '✓ Conservé' : 'Toucher pour conserver' }}</div>
       </button>
     </div>
 
@@ -155,7 +152,6 @@ function confirmSelection() {
 }
 
 .pis-card--sel {
-  border-color: var(--mint-dim);
   background: var(--panel);
 }
 

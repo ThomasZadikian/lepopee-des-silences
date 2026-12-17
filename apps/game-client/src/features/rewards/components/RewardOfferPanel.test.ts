@@ -183,6 +183,9 @@ describe('RewardOfferPanel', () => {
     });
     const [item, heal] = wrapper.findAll('.rop-card');
     expect(item.get('.rop-card__rarity').text()).toBe('Légendaire');
+    expect(item.attributes('data-item-rarity')).toBe('legendary');
+    expect(item.get('.nocturne-rarity-label__diamond').attributes('aria-hidden')).toBe('true');
+    expect(heal.attributes('data-item-rarity')).toBeUndefined();
     expect(item.element.style.getPropertyValue('--item-rarity-color')).toBe('#ffae67');
     expect(heal.find('.rop-card__rarity').exists()).toBe(false);
   });
@@ -277,6 +280,8 @@ describe('RewardOfferPanel', () => {
     });
     const prism = wrapper.get('[aria-label="Butin bonus"] .rarity-prism-label[data-item-rarity="chromatic"]');
     expect(prism.text()).toContain('Éclat chromatique ×1');
+    expect(wrapper.get('.rop-bonus__list li').attributes('data-item-rarity')).toBe('chromatic');
+    expect(wrapper.get('.rop-bonus__list .nocturne-rarity-label').text()).toBe('Chromatique');
   });
 
   it('does not announce bonus loot when the offer has no guaranteed grant', () => {

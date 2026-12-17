@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue'
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity'
 import ChipBadge from '@/shared/components/ChipBadge.vue'
 import { itemRarityMeta, type ItemRarityMeta } from '@/shared/theme/typeColors'
 import { computed, ref, watch } from 'vue'
@@ -185,9 +187,10 @@ const confirmBtnClass = 'es-btn--mint'
         <h3 class="rop-bonus__title">Butin bonus</h3>
         <p>{{ continueChoice ? "Obtenu à la victoire." : "Obtenu à la victoire, indépendamment de la récompense choisie." }}</p>
         <ul class="rop-bonus__list">
-          <li v-for="entry in bonusLoot" :key="entry.itemKey"
-              :style="{ '--item-rarity-color': itemRarityMeta(entry.rarity).color }">
+          <li v-for="entry in bonusLoot" :key="entry.itemKey" class="nocturne-rarity-surface"
+              v-bind="nocturneRarityAttrs(entry.rarity)">
             <span class="rop-bonus__name rarity-prism-label" :data-item-rarity="itemRarityMeta(entry.rarity).code">{{ entry.itemDisplayName }} <strong>×{{ entry.inBag + entry.onGround }}</strong></span>
+            <ItemRarityLabel :rarity="entry.rarity" />
             <span class="rop-bonus__placement">
               {{ [entry.sourceEnemyDisplayName, entry.inBag ? `${entry.inBag} dans la besace` : '',
                 entry.onGround ? `${entry.onGround} au sol à la victoire` : ''].filter(Boolean).join(' · ') }}
@@ -210,20 +213,21 @@ const confirmBtnClass = 'es-btn--mint'
           :key="card.id"
           type="button"
           :class="[
-            'rop-card',
-            selectedId === card.id && 'rop-card--sel',
+            'rop-card nocturne-rarity-surface',
+            selectedId === card.id && 'rop-card--sel nocturne-rarity-picked',
             isExpiredOrSelected && 'rop-card--frozen',
           ]"
-          :style="card.rarity ? { '--item-rarity-color': card.rarity.color } : undefined"
+          v-bind="nocturneRarityAttrs(card.rarity)"
+          :aria-pressed="selectedId === card.id"
           :disabled="isExpiredOrSelected"
           @click="selectCard(card.id)"
         >
           <div class="rop-card__top">
-            <span v-if="card.rarity" class="rop-card__rarity rarity-prism-label" :data-item-rarity="card.rarity.code">{{ card.rarity.label }}</span>
+            <ItemRarityLabel v-if="card.rarity" class="rop-card__rarity" :rarity="card.rarity" />
             <ChipBadge v-else :tone="['MemoryFragment', 'StatBonus', 'TemporaryItem'].includes(card.rewardType ?? '') ? 'mint' : null">
               {{ rewardTypeLabel(card.rewardType) }}
             </ChipBadge>
-            <span v-if="selectedId === card.id" class="rop-card__pick">✓</span>
+            <span v-if="selectedId === card.id" class="rop-card__pick nocturne-rarity-check" aria-hidden="true">✓</span>
           </div>
           <span v-if="card.sourceEnemyDisplayName" class="rop-card__source">{{ card.sourceEnemyDisplayName }}</span>
           <h3 class="rop-card__name">{{ card.label }}</h3>
@@ -382,7 +386,7 @@ const confirmBtnClass = 'es-btn--mint'
   margin: 0;
 }
 .rop-bonus__list li {
-  border-left: 2px solid var(--item-rarity-color, var(--line));
+  border: 1px solid var(--line-soft);
   padding: 4px 8px;
   min-width: 0;
 }
@@ -400,7 +404,11 @@ const confirmBtnClass = 'es-btn--mint'
 }
 
 .rop-card {
-  all: unset;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   box-sizing: border-box;
   position: relative;
   display: flex;
@@ -409,14 +417,14 @@ const confirmBtnClass = 'es-btn--mint'
   padding: 14px 16px;
   cursor: pointer;
   border: 1px solid var(--line);
-  border-left-color: var(--item-rarity-color, var(--line));
   background: var(--panel-2);
   transition: border-color 0.2s;
 }
 
 .rop-card:hover:not(.rop-card--frozen) { border-color: var(--mint-dim); }
-.rop-card--sel { border-color: var(--mint-dim); background: var(--panel); }
-.rop-card--frozen { cursor: default; opacity: 0.6; }
+.rop-card--sel { background: var(--panel); }
+.rop-card--frozen { cursor: default; }
+.rop-card--frozen:not(.rop-card--sel) { opacity: 0.75; }
 
 .rop-card__top {
   display: flex;
@@ -435,7 +443,6 @@ const confirmBtnClass = 'es-btn--mint'
 }
 
 .rop-card__pick {
-  color: var(--mint-dim);
   font-size: 13px;
 }
 

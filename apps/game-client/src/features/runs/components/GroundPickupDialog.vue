@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { itemOriginLabel } from '../../../shared/formatters/itemOrigin';
-import { itemRarityMeta } from '../../../shared/theme/typeColors';
+import ItemRarityLabel from '@/shared/components/ItemRarityLabel.vue';
+import { nocturneRarityAttrs } from '@/shared/theme/nocturneRarity';
 import type { GroundItemDto, RunItemDto } from '../types/runTypes';
 
 const props = defineProps<{
@@ -42,6 +43,7 @@ function leave() {
       <header>
         <p id="ground-choice-reason" class="es-kicker">Besace pleine</p>
         <h2 id="ground-choice-title" class="es-h2">{{ item.displayName }}</h2>
+        <ItemRarityLabel :rarity="item.rarity" />
         <p class="ground-choice__origin">Provenance : {{ itemOriginLabel(item.origin) }}</p>
         <p id="ground-choice-help" class="es-body">
           Choisis un objet à déposer dans cette salle, ou laisse le butin au sol.
@@ -49,13 +51,11 @@ function leave() {
       </header>
       <ul v-if="candidates.length" class="ground-choice__items" aria-label="Objets pouvant être déposés">
         <li v-for="candidate in candidates" :key="candidate.id">
-          <button type="button" class="ground-choice__item" :disabled="busy" @click="emit('swap', candidate.id)">
+          <button type="button" class="ground-choice__item nocturne-rarity-surface" v-bind="nocturneRarityAttrs(candidate.rarity)" :disabled="busy" @click="emit('swap', candidate.id)">
             <span class="ground-choice__name">{{ candidate.displayName }}</span>
             <small class="ground-choice__meta">
               <span v-if="candidate.quantity > 1">×{{ candidate.quantity }} ·</span>
-              <span class="ground-choice__rarity" aria-hidden="true"
-                :style="{ background: itemRarityMeta(candidate.rarity).code === 'chromatic' ? 'var(--item-rarity-prism)' : itemRarityMeta(candidate.rarity).color }" />
-              {{ itemRarityMeta(candidate.rarity).label }}
+              <ItemRarityLabel :rarity="candidate.rarity" />
             </small>
           </button>
         </li>
@@ -139,12 +139,5 @@ function leave() {
   align-items: center;
   gap: .32rem;
   color: var(--ink-3);
-}
-.ground-choice__rarity {
-  width: .66rem;
-  height: .66rem;
-  flex: 0 0 .66rem;
-  border-radius: 50%;
-  border: 1px solid var(--ink-3);
 }
 </style>
