@@ -1,3 +1,5 @@
+import { hasRecordedEffect } from './battleImpactPresentation';
+import { tacticalSupportImpact } from './supportSignatures';
 import { flight } from './paintedMotion';
 import type { TacticalCombatEventDto, TacticalImpactDto } from '../combat/types/combatContracts';
 import type { BattlePose, Fighter } from './battle';
@@ -66,6 +68,9 @@ function resultCue(event: TacticalCombatEventDto, impact: TacticalImpactDto) {
 
 const aliasKey = (key?: string | null) => key === 'skill.basic.strike' ? 'action.basic.attack' : key === 'action.basic.guard' ? 'skill.basic.guard' : key;
 function selected(key: string | null | undefined, signal: Signal) {
+  // One throw for both techniques. Grand service alone can schedule a second flight.
+  if (key === 'skill.hall.plateau.service' && (signal.kind === 'cast' || signal.kind === 'impact'))
+    return paintedLayers('skill.hall.plateau.grand-service', 'primary');
   const skill = aliasKey(key);
   if (!skill) return [];
   return paintedLayers(skill, paintedHeroVariant(skill, signal) ?? paintedEnemyVariant(skill, signal));
@@ -82,6 +87,16 @@ function forImpact(event: TacticalCombatEventDto, impact: TacticalImpactDto, ste
     return [];
   }
   if (event.skillKey === 'skill.mina.the-world') return []; // Suspension uses the replayed status snapshot.
+  if (event.skillKey === 'skill.hall.plateau.service' && impact.combatantId !== (pose.plateauArt?.primaryId ?? pose.target)) return [];
+  if (event.skillKey === 'skill.mane.brotherly-love') {
+    // The guard can be granted even with healing blocked or the ally already at full HP.
+    return [...(impact.vitalityDelta < 0 ? paintedLayers(event.skillKey, 'cover') : []),
+      ...(hasRecordedEffect(impact, 'mane.brotherly-love.guard') ? paintedLayers(event.skillKey, 'support') : [])];
+  }
+  if (event.skillKey === 'skill.thomas.tactical-alert') {
+    const signal = tacticalSupportImpact(event.skillKey, impact);
+    return signal ? [...paintedLayers(event.skillKey, signal === 'alert-guard' ? 'ally' : 'enemy')] : [];
+  }
   const effectKeys = paintedEnemyEffectKeys(impact);
   const meaningful = impact.vitalityDelta !== 0 || (impact.guardAbsorbed ?? 0) > 0 || (impact.guardGranted ?? 0) > 0
     || impact.defeated || effectKeys.length > 0 || !!minaSignatureImpact(event, impact);
@@ -104,7 +119,7 @@ function forImpact(event: TacticalCombatEventDto, impact: TacticalImpactDto, ste
     cue = (['first', 'middle', 'end'] as const)[pose.porteurArt.beat ?? 0];
   }
   const thomas = local.find(cue => cue.kind === 'thomas-signature');
-  if (thomas?.kind === 'thomas-signature' && ['link','alteration','alert-guard','alert-weakened'].includes(thomas.variant)) cue = thomas.variant;
+  if (thomas?.kind === 'thomas-signature') cue = thomas.variant;
   if (event.skillKey === 'skill.hall.plateau.grand-service') {
     if (impact.combatantId === paintedEnemyGrandServiceSecondary(event)) cue = 'rebounce';
     else if (impact.combatantId === event.targetId) cue = 'primary';
@@ -142,8 +157,10 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
     const existing = result.find(track => track.id === id);
     if (existing) { if (options.cueKind) existing.cueKind = options.cueKind; return; }
     result.push({ id, module, phase, source, target: targetId, start: at,
-      duration: motion ? Math.min(780, Math.max(240, m.frames * 1000 / m.fps)) : 330, ...options });
+      duration: motion ? Math.min(900, Math.max(280, Math.round(m.frames * 1150 / m.fps))) : 330, ...options });
   }
+  if (event.kind === 'Skill' && event.skillKey === 'skill.porteur.counter-guard')
+    push('shield', 'cast', source, start, { duration: actionDuration });
   const firstSignature = event.impacts.map(impact => minaSignatureImpact(event, impact)).find(Boolean);
   const minaBeam = minaAtlasBeam(event);
   if (motion && minaBeam?.state === 'stitch' && shown?.targetId !== minaBeam.targetId)
@@ -176,6 +193,8 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
   }
   const additionalCast = event.skillKey === 'skill.hall.butler.bow-fear' ? paintedLayers(event.skillKey ?? '', 'wave') : [];
   for (const id of [...castLayers, ...additionalCast]) {
+    // A segment would leave a second, straight trail underneath the curved wake.
+    if (id === 'trail' && castLayers.includes('tray') && pose.plateauArt) continue;
     const m = paintedModule(id);
     if (!m || m.phase === 'hold') continue;
     const isApparition = apparition.has(id);
@@ -193,7 +212,7 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
       : undefined;
     const compassion: PaintedTrack['maneFlow'] = recipient && (recipient.vitalityDelta < 0 ? 'healing' : 'thorns');
     const duration = compassion ? contactLead : m.phase === 'travel' ? contactLead : id === 'clock' ? actionDuration
-      : isApparition ? actionDuration : Math.min(actionDuration, 620);
+      : isApparition ? actionDuration : Math.min(actionDuration, 715);
     if (id === 'goldbear' && minaBeam && (minaBeam.state === 'gold-travel' || minaBeam.state === 'gold-rise')) {
       push(id, 'cast', minaBeam.targetId, start, { duration: Math.max(120, duration), minaState: minaBeam.state });
       continue;
@@ -211,7 +230,7 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
         variant, expectedContact: contactLead, actualContact,
         outcome: contacts ? 'contact' : contactInvalid ? 'avoid' : 'none',
       };
-      const echoDuration = Math.max(120, duration, (actualContact ?? contactLead) + (motion ? 300 : 180));
+      const echoDuration = Math.max(120, duration, (actualContact ?? contactLead) + (motion ? 420 : 180));
       if (motion && variant === 'strike' && event.skillKey === 'skill.mina.stand-proud')
         push(id, 'cast', destination, start, { duration: echoDuration, minaEcho: { ...minaEcho, trail: true } });
       push(id, 'cast', destination, start, { duration: echoDuration, contactAt: contactLead, approach: contactInvalid, minaEcho });
@@ -228,6 +247,18 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
       ...(compassion && { maneFlow:compassion }),
       approach: isApparition && contactInvalid,
       ...(isApparition && { contactAt: contactLead }) });
+  }
+  // Replace only the procedural footprint. Keep bespoke travel, telegraphs,
+  // multi-hit chains and reduced-motion cues intact.
+  const tone = pose.spellFootprint;
+  if (motion && tone && event.kind === 'Skill' && !pose.lanternStrike
+    && !pose.flurryChain && !pose.riposteChain && !pose.standProud && !pose.porteurArt
+    && !event.sentinelSeal && !event.groundRanks?.length
+    && !['skill.mina.the-world', 'skill.mane.brotherly-love', 'skill.thomas.tactical-alert'].includes(event.skillKey ?? '')
+    && !result.some(track => track.phase === 'cast')) {
+    const variant = tone === 'mend' ? 'bloom' : tone === 'lantern' ? 'scan' : tone;
+    for (const id of paintedLayers(99, variant))
+      push(id, 'ground', source, start, { duration: Math.min(780, contactLead + 160) });
   }
   if (settled != null) {
     if (event.spawnedId && fighters.some(fighter => fighter.id === event.spawnedId && fighter.hp > 0))
@@ -266,6 +297,27 @@ export function paintBattleBeat(beat: PaintedBeat, fighters: readonly Fighter[],
   for (const cue of cues) {
     if (!shown && settled == null) continue;
     const at = shown?.at ?? settled ?? start;
+    if (cue.kind === 'thomas-signature' && cue.variant === 'link') {
+      // The server logs the bond on Thomas. Seal both ends of the same thread once.
+      if (!shown || shown.targetId === source || shown.targetId === cue.anchorId) {
+        push('node', 'impact', source, at, { contact:true, cueKind:cue.kind });
+        push('node', 'impact', cue.anchorId, at, { contact:true, cueKind:cue.kind });
+      }
+      continue;
+    }
+    // Status snapshots need not carry a numeric readout. A confirmed cue can
+    // accompany another recipient's number or the settlement alone.
+    if ((cue.kind === 'mane-signature' && cue.variant === 'brotherly-love')
+      || (cue.kind === 'support-signature' && cue.variant.startsWith('alert-'))) {
+      if (shown?.targetId !== cue.anchorId) for (const raw of rawFor(cue.anchorId)) {
+        if (invalid(raw)) continue;
+        // A visible amount or status has its own reveal step.
+        if (shown && (raw.vitalityDelta || raw.guardGranted || raw.guardAbsorbed || raw.appliedEffects?.length)) continue;
+        for (const id of forImpact(event, raw, shown?.step ?? 0, pose, cues))
+          push(id, 'impact', cue.anchorId, at, { contact:true, cueKind:cue.kind });
+      }
+      continue;
+    }
     if (shown && cue.anchorId !== shown.targetId && cue.kind !== 'support-signature'
       && cue.kind !== 'guard-signature' && cue.kind !== 'heroic-accent' && cue.kind !== 'analyst-reading') continue;
     let names: readonly string[] = [];

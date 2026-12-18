@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PalaceInk from './PalaceInk.vue';
+import type { InkStroke } from './palaceInk';
 import { atlasClock } from './paintedMotion';
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import type { BattleAnchors } from './formation';
@@ -15,16 +17,18 @@ const props = defineProps<{
   height: number;
   motion: boolean;
   front?: boolean;
+  ink?: readonly InkStroke[];
 }>();
 const time = shallowRef(0);
 let raf = 0;
 function frame(now: number) {
   raf = 0;
   time.value = now;
-  if (props.tracks.some(track => props.motion && (track.loop || now < track.start + track.duration)))
+  if (props.motion && (props.tracks.some(track => track.loop || now < track.start + track.duration)
+    || props.ink?.some(stroke => now < stroke.start + stroke.duration)))
     raf = requestAnimationFrame(frame);
 }
-watch(() => [props.tracks, props.motion], () => {
+watch(() => [props.tracks, props.motion, props.ink], () => {
   if (typeof requestAnimationFrame === 'undefined') return;
   if (raf) cancelAnimationFrame(raf);
   frame(performance.now());
@@ -70,7 +74,7 @@ const rendered = computed(() => props.tracks.flatMap(track => {
 </script>
 
 <template>
-  <div v-if="tracks.length" class="painted-atlases" :class="{ 'painted-front': front }" aria-hidden="true">
+  <div v-if="tracks.length || ink?.length" class="painted-atlases" :class="{ 'painted-front': front }" aria-hidden="true">
     <template v-for="{track, style} in rendered" :key="track.id">
       <PaintedManeFlow v-if="track.module === 'wave' || track.maneFlow"
         :track="track" :points="points" :progress="Math.min(1, Math.max(0, (time - track.start) / track.duration))" :motion="motion" />
@@ -82,6 +86,7 @@ const rendered = computed(() => props.tracks.flatMap(track => {
         :data-painted-rank="track.rank" :data-reading-glyph="track.readingPacket?.sign"
         :data-painted-echo-trail="track.minaEcho?.trail || undefined" :data-painted-mina-state="track.minaState" />
     </template>
+    <PalaceInk v-if="motion && ink?.length" :strokes="ink" :points="points" :width="width" :height="height" :now="time" />
   </div>
 </template>
 
@@ -94,6 +99,7 @@ const rendered = computed(() => props.tracks.flatMap(track => {
   background:radial-gradient(ellipse, var(--fx-light, transparent), transparent 67%);
   opacity:.16; mix-blend-mode:screen;
 }
+.painted-atlases i[data-painted-fx="tray"] { filter:drop-shadow(0 1px 3px #ffd78b99); }
 .painted-atlases i[data-reading-glyph]::after {
   content:attr(data-reading-glyph); position:absolute; inset:0; display:grid; place-items:center;
   font:700 clamp(14px,1.36vw,22px)/1 Georgia,serif; color:#ecfff3;

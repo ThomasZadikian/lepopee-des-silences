@@ -21,7 +21,7 @@ const vocabulary = computed(() => {
   return { headline: lead.length ? lead : guard, notes: lead.length ? [...guard, ...status] : status };
 });
 const sourceLine = computed(() => props.periodic ? 'Sur la durée'
-  : vocabulary.value.notes.some(note => note.kind === 'status' && note.text === props.source) && !vocabulary.value.headline.length ? '' : props.source);
+  : vocabulary.value.notes.some(note => note.kind === 'status' && note.text === props.source) ? '' : props.source);
 
 function vitality(label: ImpactLabel) {
   const unit = /\s+PV$/.exec(label.text)?.[0] ?? '';

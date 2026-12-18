@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
 import { finishContacts } from './paintedMotion';
+import { defeatDuration } from './poses';
 import type { Fighter } from './battle';
 import { sealedRankArt } from './paintedGroundFx';
 import { createPaintedAtlasCache, paintedLayers, paintedModule, paintedPreloadLayers } from './paintedFxCatalog';
@@ -14,6 +15,7 @@ type Rewrite = { actorId: string; phase: 'cast'|'distortion'|'dialogue'|'wave'|'
 export function usePaintedBattleFx(input: {
   beat: Ref<PaintedBeat | null> | undefined;
   fighters: () => readonly Fighter[];
+  defeats?: () => readonly Fighter[];
   cues: () => readonly TalentStageCue[];
   lanes: () => readonly RankLane[];
   seals: () => readonly Seal[];
@@ -30,6 +32,12 @@ export function usePaintedBattleFx(input: {
     const beat = input.beat?.value;
     const fighters = input.fighters();
     const tracks = beat ? paintBattleBeat(beat, fighters, input.cues(), input.motion()) : [];
+    if (input.motion()) for (const fighter of input.defeats?.() ?? []) {
+      if (fighter.defeatAt == null) continue;
+      for (const module of paintedLayers(100, 'ko'))
+        tracks.push({ id: 'ko:' + fighter.id, module, phase:'release', source:fighter.id, target:fighter.id,
+          start:fighter.defeatAt, duration:defeatDuration });
+    }
     const held = new Set<string>();
     const now = performance.now();
     const started = (id: string) => {
@@ -82,6 +90,8 @@ export function usePaintedBattleFx(input: {
       ...[...keys].flatMap(paintedPreloadLayers), 'bear','help','goldbear','tiny','small','pink','mint','cage','violet','bless','burn','wings',
       'big','medium','call','bud','wave','lily','ruby','book','letters','scan','confirm','portal','crack','gatehold',
       'fault','gatefault','quake','rock','slide','hit','blade','staff','punch','claws','catch','dodge','grace',
+      'tray','trail','brass','ricochet','shield','glass','leaf','ward','weaken','knot','node','link','shadow','eye',
+      'base','readfloor','ash','bloom','sweep','fade',
       'arc','back','finish','ember','land','arrow','bolt','fire','quill','paper','prism',
     ])) cache.load(id);
   }, { immediate:true });
@@ -110,6 +120,10 @@ export function usePaintedBattleFx(input: {
     ready.value.some(track => track.phase === phase && (!target || track.target === target) && (!only || only.includes(track.module)));
   const replacesCue = (cue: TalentStageCue) =>
     ready.value.some(track => track.cueKind === cue.kind && track.target === cue.anchorId)
+      || (cue.kind === 'thomas-signature' && cue.variant === 'link' && replaces('cast',undefined,['link']))
+      || (cue.kind === 'support-signature' && cue.variant.startsWith('alert-') && replaces('impact',cue.anchorId,['ward','weaken']))
+      || (cue.kind === 'mane-signature' && cue.variant === 'brotherly-love' && replaces('impact',cue.anchorId,['glass','leaf','grace']))
+      || (cue.kind === 'watcher-signature' && ['inquisition','sentence'].includes(cue.variant) && replaces('impact',cue.anchorId,['shadow','eye']))
       || (cue.kind === 'judgement' && replaces('cast',undefined,['wave']))
       || (cue.kind === 'tea-item-cast' && replaces('cast',undefined,['tea']))
       || (cue.kind === 'mina-signature' && cue.variant === 'echo-armed' && replaces('status',cue.anchorId,['tiny']))
@@ -118,5 +132,5 @@ export function usePaintedBattleFx(input: {
     revision.value;
     return enabled && ids.every(id=>cache.ready(id));
   }
-  return { motes, below, ready, replaces, replacesCue, assetsReady };
+  return { motes, below, ready, visible, enabled, replaces, replacesCue, assetsReady };
 }

@@ -16,6 +16,18 @@ const event: TacticalCombatEventDto = {
 const from = { x: 78, y: 29, feet: 50, groundX: 78 }, to = { x: 35, y: 41, feet: 57, groundX: 35 };
 
 describe('service du Porteur de Plateau', () => {
+  it('shares the first throw and its hit without adding a bounce for Service rapide', () => {
+    const single = { ...event, skillKey: 'skill.hall.plateau.service' };
+    const tracks = (action: TacticalCombatEventDto, targetId: string) => paintBattleBeat({
+      id: 1, start: 0, event: action, impact: { targetId, step: 0, at: 420 },
+      pose: { actor: 'waiter', target: 'p', action: 'enemy', message: '', plateauArt: plateauArtFor(action) },
+    }, [], [], true);
+    expect(tracks(single, 'p')).toEqual(tracks(event, 'p'));
+    expect(tracks(single, 'mina').some(track => track.contact)).toBe(false);
+    expect(plateauArtFor(single)?.contactIds).toEqual(['p']);
+    expect(planTrayRebound(single, ['p', 'mina'], 0, 420, () => 900)).toBeUndefined();
+  });
+
   it('uses the existing read holds and completes before the actual intended secondary instead of bouncing to a protector', () => {
     const plan = planTrayRebound(event, ['p', 'guard', 'mina'], 0, 1000, () => 900);
     expect(plan).toEqual({ from: 'p', to: 'mina', start: 2370, delay: 1370, duration: 430, shorten: false });

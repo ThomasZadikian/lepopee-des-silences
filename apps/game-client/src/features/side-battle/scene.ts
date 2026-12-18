@@ -25,7 +25,7 @@ import { himlitDuelPosition } from './himlitDuel';
 import { formationKey, formationMotion, sampleFormationMotion } from './tacticalFormation';
 import { rankSlideMs } from './rankBoard';
 import { allyFloorRankCenters, battleCameraFor, combatMotion, counterGuardOffset, fieldOfView, fighterPosition, projectFormation, type BattleAnchors, type StageOffsets } from './formation';
-import { motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
+import { defeatDuration, motionCueDuration, motionCueProgress, keepsMotionPose, createInterposeTracker, entranceDuration, entrancePose, foregroundFighterIds, idleFrameInterval, idlePose, joints, type Joint } from './poses';
 
 type Rig = {
   root: Group;
@@ -274,7 +274,12 @@ export function createSideBattleScene(host: HTMLElement, onLost: () => void, onA
       const entry = opening !== null && fighter.hp
         ? entrancePose(fighter.side, fighter.slot ?? index, opening, fighter.figure) : undefined;
       rig.root.visible = rig.shadow.visible = fighter.hp > 0 && !portraitsCoverStage;
-      rig.root.scale.setScalar(pos.scale);
+      const fade = fighter.defeatAt == null ? 0 : Math.min(1, Math.max(0, (now - fighter.defeatAt) / defeatDuration));
+      const dissolve = fade * fade * (3 - 2 * fade);
+      const illustration = rig.palierVisual?.kind === 'illustration' ? rig.palierVisual : undefined;
+      illustration?.fade(1 - dissolve);
+      rig.root.scale.setScalar(pos.scale * (1 - dissolve * (illustration?.ready() ? .075 : 1)));
+      if (fade > .45) rig.shadow.visible = false;
       const bracing = fighter.id === interpose?.id && active?.action.motion !== 'riposte';
       const lift = isAttacking ? offsets.lift : 0;
       rig.root.position.set(pos.x + step + hit + shiftX + (entry?.x ?? 0),

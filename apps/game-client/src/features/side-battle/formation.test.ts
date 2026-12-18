@@ -35,6 +35,17 @@ describe('formation du combat de profil', () => {
     expect(result.points[pilgrim.id]).toEqual(home[pilgrim.id]);
   });
 
+  it('loads the lantern on the back foot and steps up without travelling across ranks', () => {
+    const strike = { actor: pilgrim.id, target: watcher.id, action: 'strike', message: '', lanternStrike: true } as const;
+    const pose = (t: number, x = 14) => combatMotion(strike, { x: 0, z: 0 }, { x, z: -4 }, t);
+    expect(pose(.24).x).toBeLessThan(0);
+    expect(pose(.54).x).toBeGreaterThan(0);
+    expect(pose(.54).lift).toBeGreaterThan(0);
+    expect(pose(.54, 4).x).toBeCloseTo(pose(.54).x);
+    expect(pose(1).x).toBeCloseTo(0);
+    expect(pose(1).lift).toBeCloseTo(0);
+  });
+
   it('holds the summoner on her rank while the target recoils', () => {
     const home = projectFormation(fighters, aspect);
     const summon = { actor: pilgrim.id, target: watcher.id, action: 'strike',

@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { inkFrame, palaceInk } from './palaceInk';
+import { impactTalentEffects } from './talentStageEffects';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../assets/combat-fx/manifest.json';
@@ -122,5 +124,72 @@ describe('painted tracks and known authority', () => {
     expect(r?.x).toBeGreaterThan(1440*.23);
     expect(l?.flip).toBe(false);
     expect(r?.flip).toBe(true);
+  });
+});
+
+describe('ornements du Palais', () => {
+  const effects = (key: string) => [{ key, name: key, kind: 'Buff' }];
+  const art = (action: PaintedBeat) => {
+    const cues = impactTalentEffects(action.event).map((effect, id) => ({ ...effect, id }));
+    return palaceInk(action, paintBattleBeat(action, fighters, cues, true));
+  };
+  it('projects every referenced atlas at both compact and ultrawide battle sizes', () => {
+    const points = { hero: { x: 19, groundX: 19, y: 35, feet: 50 }, foe: { x: 79, groundX: 79, y: 41, feet: 56 } };
+    for (const id of new Set(manifest.actions.flatMap(row => row.variants.flatMap(v => v.layers)))) {
+      const m = paintedModule(id)!;
+      const track: PaintedTrack = { id, module:id, phase:'cast', source:'hero', target:'foe', start:0, duration:650 };
+      for (const width of [960, 1680]) for (const t of [0, .54, 1]) {
+        const p = paintedPlacement(track, m, points, width, 720, t)!;
+        expect([p.x, p.y, p.w, p.h, p.rotation, p.opacity].every(Number.isFinite), id).toBe(true);
+        expect(p.w > 0 && p.h > 0 && p.opacity >= 0 && p.opacity <= 1, id).toBe(true);
+      }
+    }
+  });
+  it('paints at the caster’s feet without anticipating a hit, with no second floor for a signature', () => {
+    const cast = beat(event('skill.extra', [hit('foe')]));
+    cast.pose.spellFootprint = 'mend';
+    expect(paintBattleBeat(cast, fighters, [], true)).toMatchObject([{ module:'bloom', phase:'ground', target:'hero' }]);
+    expect(paintBattleBeat(cast, fighters, [], false)).toEqual([]);
+    cast.event.skillKey = 'skill.mane.brotherly-love';
+    expect(names(cast)).not.toContain('bloom');
+  });
+  it('draws the counter guard even if activating it generates no numeric result', () => {
+    const cast = beat(event('skill.porteur.counter-guard', [], { targetId:null }));
+    expect(names(cast)).toContain('shield');
+    const guard = art(cast).find(s => s.motif === 'bastion')!;
+    expect(guard.target).toBe('hero');
+    const points = { hero:{ x:20, y:36, groundX:20, feet:49 } };
+    const at = (time:number) => inkFrame(guard, points, 1280, 720, time);
+    expect(at(0)).toBeUndefined();
+    expect(at(440)?.alpha).toBeGreaterThan(.9);
+    expect(at(guard.start + guard.duration)).toBeUndefined();
+  });
+  it('retains the embrace when healing is blocked and only paints the confirmed protection', () => {
+    const action = event('skill.mane.brotherly-love', [
+      hit('other', { vitalityDelta:0, appliedEffects:effects('mane.brotherly-love.guard') }),
+    ], { targetId:'other' });
+    expect(art(beat(action))).toMatchObject([{ motif:'embrace', target:'other' }]);
+    expect(names(beat(action,'other'))).toEqual(expect.arrayContaining([...paintedLayers(action.skillKey!, 'support')]));
+    expect(art({ ...beat(action), settled:510 }).some(s => s.motif === 'petals')).toBe(true);
+    expect(art(beat(event(action.skillKey,[hit('other',{vitalityDelta:0,missed:true})],{targetId:'other'}),'other')))
+      .toHaveLength(1);
+  });
+  it('projects one alert per revealed unit, in the correct colour family', () => {
+    const action = event('skill.thomas.tactical-alert', [
+      hit('other', { vitalityDelta:0, guardGranted:6 }),
+      hit('foe', { vitalityDelta:0, appliedEffects:effects('thomas.alert.weakened') }),
+    ], { targetId:'hero' });
+    expect(art(beat(action))).toMatchObject([{ motif:'compass', target:'hero' }]);
+    expect(art(beat(action,'other'))).toMatchObject([{ motif:'compass' }, { motif:'vigil', target:'other' }]);
+    expect(art(beat(action,'foe',1))).toMatchObject([{ motif:'compass' }, { motif:'expose', target:'foe' }]);
+  });
+  it('seals both ends of a confirmed link, then draws a single eclipse for a two-layer hit', () => {
+    const link = event('skill.thomas.mutual-link', [
+      hit('hero',{ vitalityDelta:0, appliedEffects:effects('thomas.link') }),
+    ], { targetId:'other' });
+    expect(art(beat(link,'hero'))).toMatchObject([{ motif:'thread', target:'hero' }, { motif:'thread', target:'other' }]);
+    const sentence = event('skill.hall.watcher.inquisition',[hit('foe',{ appliedEffects:effects('hall.watcher.sentence') })]);
+    expect(art(beat(sentence,'foe'))).toMatchObject([{ motif:'eclipse', target:'foe' }]);
+    expect(art(beat({ ...sentence, impacts:[hit('foe',{vitalityDelta:0, effectiveness:'Immune'})] },'foe'))).toEqual([]);
   });
 });

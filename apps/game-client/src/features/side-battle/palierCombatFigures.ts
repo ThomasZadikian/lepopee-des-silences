@@ -154,6 +154,7 @@ export function createPalierCombatFigures(onReady: () => void) {
     syncPose();
     return { kind: 'illustration', card, ready: () => entry.ready,
       tone(muted: boolean, highlight?: Look) { brush.tone(muted, highlight !== undefined); },
+      fade(alpha: number) { brush.material.opacity = alpha; },
       protect(enabled: boolean) { brush.protect(enabled); },
       setPose(next?: BattleIllustrationPose) { pose = next; syncPose(); },
     } as const;

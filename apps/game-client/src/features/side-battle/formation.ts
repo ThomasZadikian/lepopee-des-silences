@@ -257,6 +257,18 @@ export function combatMotion(action: Battle['last'], actor: { x: number; z: numb
   const pose = actionPose(action?.reading ? 'cover' : action?.action ?? 'pass', progress, motion, action?.riposteChain ?? action?.flurryChain);
   if (action?.reading) return { ...pose, x: 0, z: 0, lift: 0, tilt: 0, recoil: 0 };
   const dx = target.x - actor.x, dz = target.z - actor.z;
+  if (action?.lanternStrike) {
+    // Load the back foot, step into a short rising stroke, settle on the heel.
+    // The light carries the reach, so the step never scales with the rank gap.
+    const ease = (n: number) => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, n)));
+    const load = ease(progress / .24) * (1 - ease((progress - .24) / .22));
+    const sweep = ease((progress - .27) / .27) * (1 - ease((progress - .59) / .41));
+    const lift = Math.sin(Math.PI * Math.min(1, Math.max(0, (progress - .28) / .36)));
+    const sign = Math.sign(dx);
+    return { ...pose, x: sign * (.43 * sweep - .13 * load), z: -.10 * lift,
+      lift: .115 * lift - .032 * load, tilt: sign * (.10 * load - .14 * sweep),
+      rotation: sign * (.16 * load - .23 * sweep), recoil: sign * pose.contact * .24 };
+  }
   if (action?.tomeAction) {
     // The effect is animated on the book, not by moving its pedestal.
     return { ...actionPose('pass', progress), x: 0, z: 0, tilt: 0, recoil: Math.sign(dx) * pose.contact * .24 };

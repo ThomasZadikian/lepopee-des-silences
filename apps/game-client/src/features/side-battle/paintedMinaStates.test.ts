@@ -59,8 +59,12 @@ describe('painted Mina states', () => {
 
   it('moves Gold in preparation but keeps each impact accent centered on its anchor', () => {
     const a=anchors.mina!, b=anchors.foe!;
-    expect(minaStatePlacement('gold-travel',a,b,1280,720,.90,1.65)?.x)
-      .toBeGreaterThan(minaStatePlacement('gold-travel',a,b,1280,720,.18,1.65)!.x);
+    for (const t of [0,.18,.54,.90,1]) {
+      const gold = minaStatePlacement('gold-travel',a,b,1280,720,t,1.65)!;
+      expect(gold.x).toBeGreaterThan(1280*.72 - 720*.19);
+      expect(gold.x).toBeLessThan(1280*.72);
+      if (t === 0 || t === 1) expect(gold.opacity).toBeCloseTo(0);
+    }
     expect(minaStatePlacement('gold-rise',a,a,1280,720,.9,1.65)?.y)
       .toBeLessThan(minaStatePlacement('gold-rise',a,a,1280,720,.12,1.65)!.y);
     expect(minaStatePlacement('gold-ember',a,b,1280,720,.5,1.04)?.x).toBeCloseTo(1280*.72);

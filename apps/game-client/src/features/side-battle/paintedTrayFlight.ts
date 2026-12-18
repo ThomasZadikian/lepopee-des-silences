@@ -43,7 +43,7 @@ export function trayFlightPlacement(stage: TrayStage, from: Anchor, to: Anchor, 
   const head = sample(p);
   const tail = sample(Math.max(0, p - (rebound ? .32 : .22)));
   const angle = Math.atan2(head.y - tail.y, Math.abs(head.x - tail.x)) * Math.sign(dx || 1);
-  const size = figure * (rebound ? .69 : .76);
+  const size = figure * (rebound ? .81 : .90);
   const present = motion ? Math.min(1, progress * 18, (1 - progress) * 13) : .90;
   if (!sweep) return { x: head.x, y: head.y, w: size, h: size, flip: dx < 0, rotation: angle, opacity: present };
   return { x: (head.x + tail.x) / 2, y: (head.y + tail.y) / 2,

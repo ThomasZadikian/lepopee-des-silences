@@ -27,6 +27,7 @@ export type BattlePose = {
   plateauArt?: PlateauArt;
   mannequinArt?: MannequinSpellArt;
   nativeStrikeArt?: NativeStrikeArt;
+  lanternStrike?: true;
   reading?: true;
   watcherLantern?: true;
   watcherPull?: true;
@@ -40,6 +41,8 @@ type Side = 'ally' | 'enemy';
 export type Fighter = {
   id: string; name: string; side: Side; figure: string; sourceKey?: string | null;
   hp: number; maxHp: number;
+  /** Stage copy only, after the last contact has finished. */
+  defeatAt?: number;
   level?: number | null;
   rarity?: string | null;
   rarityStatBonusPercent?: number;

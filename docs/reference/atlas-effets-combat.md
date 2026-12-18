@@ -10,12 +10,12 @@ Les GIF, le catalogue de visualisation et le lecteur externe ne sont pas livrés
 
 - Le client projette les pieds, le buste et les autres ancrages à partir des positions habituelles de
   la scène Three.js / SVG. Les effets peints sont composés sur cette même scène, sans capture vidéo
-  et sans modifier la taille physique des combattants. Le couloir reste ouvert. Le cadrage recule
-  sur Jugement et se rapproche pour la frappe invoquée de Mina. Les autres actions gardent le cadrage
-  tactique ; les mouvements réduits désactivent ces changements de cadrage.
+  et sans modifier la taille physique des combattants. La caméra garde le cadrage
+  tactique pour tous les sorts, y compris Jugement et Rémanence. L’annonce de cible précède
+  le lancer et le guide de visée s’efface quand la trajectoire peinte prend le relais.
 - Les tracés de lancement accompagnent les poses existantes. Seul le résultat révélé par le replay
   peut produire un contact, un soin, un renvoi, un rebond ou une détonation. L’impact ne calcule aucun
-  dégât, ne retarde pas le replay, et ne modifie ni les effets des sorts ni leurs destinataires.
+  dégât et ne modifie ni les effets des sorts ni leurs destinataires.
 - Les figures de Mina sont des couches indépendantes. La figurine ne se déplace pas à leur place.
   Le signal de mise en place fait apparaître un repère pendant que l’état existe. Les détonations
   principales, propagées et de miniature reçoivent leurs propres calques. Les variants du Sillage
@@ -31,6 +31,27 @@ Les GIF, le catalogue de visualisation et le lecteur externe ne sont pas livrés
   reste disponible. On peut comparer l’ancien rendu avec `?painted-fx=off` (ou ajouter
   `&painted-fx=off`). Le même atlas peut être dessiné avec le décor SVG sans WebGL. Les
   signaux utiles au jeu, les nombres, le journal et les dialogues continuent indépendamment.
+
+## Rythme et finitions du Palais
+
+- Le geste générique animé dure 736 ms en attaque de base et 960 ms pour un sort. Les poses
+  et les planches partagent le même point de contact. La fenêtre de lecture entre deux
+  destinataires reste indépendante de cette durée.
+- Le Porteur prend appui puis envoie un arc de lumière. Son bouclier de Contre-garde s’ouvre
+  même sans nombre à afficher. Amour fraternel sépare le soin de la protection. Alerte tactique
+  ouvre un compas chez Thomas, puis distingue la garde dorée de la marque bleue sur un adversaire.
+- Rémanence, Recomposition et le Sillage d’or apparaissent à portée de leur cible. La couture
+  d’Écho sentinelle est conservée. Service rapide et Grand service ont le même premier vol.
+  Seul le second peut rebondir vers le destinataire confirmé par le moteur.
+- Les tracés de `PalaceInk.vue` et leurs règles dans `palaceInk.ts` utilisent l’horloge des atlas.
+  Une finition est attachée au couple cible et instant de contact. Lien mutuel scelle les
+  deux extrémités, Inquisition se ferme sur une éclipse. Les motifs de sol de l’entrée 99
+  remplacent l’empreinte standard quand le motif est disponible. Les tracés animés sont
+  désactivés avec les mouvements réduits.
+- Les PV et le journal utilisent `battle`. Pour un ennemi vaincu, `stageBattle` garde sa
+  place jusqu’au dernier impact lu. Ensuite le fondu de 340 ms et l’éclat de l’entrée 100
+  se jouent sur place avant le regroupement. La fin de combat attend cette phase. Le mode
+  sans animations et l’annulation de la lecture libèrent directement les places.
 
 ## Ajouter une recette
 

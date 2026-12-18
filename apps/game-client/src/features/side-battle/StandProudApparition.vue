@@ -18,12 +18,12 @@ const groundedStyle = computed(() => {
   const beside = (x: number) => `${Math.min(96, Math.max(4, x))}%`;
   return {
     '--direction': approach,
-    '--origin-x': beside(props.source.groundX + approach * 2.8),
-    '--origin-y': `${props.source.feet}%`,
+    '--origin-x': stationary.value ? beside(props.source.groundX + approach * 3.6) : beside(props.target.groundX - approach * 4.1),
+    '--origin-y': `${(stationary.value ? props.source : props.target).feet - 2}%`,
     '--contact-x': stationary.value ? beside(props.source.groundX + approach * 3.6)
       : beside(props.target.groundX - approach * 3.6),
     '--contact-y': `${stationary.value ? props.source.feet : props.target.feet}%`,
-    '--start-depth': props.source.fxScale ?? 1,
+    '--start-depth': (stationary.value ? props.source : props.target).fxScale ?? 1,
     '--end-depth': (stationary.value ? props.source.fxScale : props.target.fxScale) ?? 1,
     '--duration': `${props.duration}ms`,
   };

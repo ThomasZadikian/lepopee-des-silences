@@ -52,7 +52,7 @@ vi.mock('./palierCombatFigures', () => ({
       make(key: string) {
         const card = new Group();
         card.name = 'illustration:' + key;
-        const entry = { kind: 'illustration', card, ready: () => spy.cardReady, tone: vi.fn(), protect: vi.fn(), setPose: vi.fn() };
+        const entry = { kind: 'illustration', card, ready: () => spy.cardReady, fade: vi.fn(), tone: vi.fn(), protect: vi.fn(), setPose: vi.fn() };
         spy.cards.push(entry);
         return entry;
       },
