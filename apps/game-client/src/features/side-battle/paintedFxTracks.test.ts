@@ -51,17 +51,32 @@ describe('atlas source ASTRA', () => {
 });
 
 describe('painted tracks and known authority', () => {
-  it('plays approach without relocating Mina and resolves her contact separately', () => {
+  it('plays Rémanence from Mina and releases its contact only at the actual target reveal', () => {
     const action = event('skill.mina.stand-proud',[hit('foe')]);
-    expect(names(beat(action))).toEqual(['call','bear']);
-    expect(names(beat(action,'foe'))).toEqual(['call','bear','pink']);
-    const missed = event('skill.mina.stand-proud',[hit('foe',{vitalityDelta:0,missed:true})]);
+    const opening = paintBattleBeat(beat(action),fighters,[],true);
+    expect(opening.map(track => track.module)).toEqual(['call','bear','bear']);
+    expect(opening.find(track=>track.module === 'bear' && !track.minaEcho?.trail)).toMatchObject({
+      source:'hero', target:'foe', minaEcho: { variant:'strike', outcome:'contact', expectedContact:500, actualContact:undefined },
+    });
+    const onTarget = {...beat(action,'foe'), impact:{ targetId:'foe', step:0, at:547 }};
+    const contacts = paintBattleBeat(onTarget,fighters,[],true);
+    expect(contacts.filter(track => track.module === 'pink')).toHaveLength(1);
+    expect(contacts.find(track=>track.module === 'pink')?.start).toBe(547);
+    expect(contacts.find(track=>track.module === 'bear' && !track.minaEcho?.trail)?.minaEcho?.actualContact).toBe(537);
+    expect(paintBattleBeat(onTarget,fighters,[],false).some(track=>track.minaEcho?.trail)).toBe(false);
+  });
+  it('retreats before punch on a dodge and does not invent a painted hit', () => {
+    const missed = event('skill.mina.stand-proud',[hit('foe',{vitalityDelta:0,dodged:true})]);
     const tracks = paintBattleBeat(beat(missed,'foe'),fighters,[],true);
-    expect(tracks.find(track=>track.module === 'bear')).toMatchObject({ approach:true, contactAt:500 });
+    expect(tracks.find(track=>track.module === 'bear' && !track.minaEcho?.trail)).toMatchObject({
+      approach:true, contactAt:500, minaEcho: { outcome:'avoid', actualContact:500 },
+    });
     expect(tracks.some(track=>track.module === 'pink')).toBe(false);
+    expect(tracks.filter(track=>track.module === 'dodge')).toHaveLength(1);
   });
   it('does not detonate after planting, then distinguishes confirmed detonation types', () => {
     const action = event('skill.mina.miniature',[hit('foe',{vitalityDelta:0, appliedEffects:[{key:'mina.miniature',name:'Écho',kind:'Debuff'}]})]);
+    expect(names(beat(action))).toEqual(['tiny','call']);
     expect(names(beat(action,'foe'))).toEqual(['call']);
     expect(names(beat(event(null,[hit('foe')],{ kind:'Tick' }),'foe'),
       [{id:1,kind:'bomb',variant:'miniature',anchorId:'foe'}])).toEqual(['small']);

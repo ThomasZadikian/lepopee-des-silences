@@ -1,4 +1,5 @@
 import type { PaintedBeat } from './paintedFxTracks';
+import { planTrayRebound, type TrayRebound } from './paintedTrayFlight';
 import { combatHudLeadMs, combatHudTailMs } from './combatHudTiming';
 import { hallReactionEffects, watcherPull } from './hallReactionEffects';
 import { computed, nextTick, onScopeDispose, shallowRef, watch } from 'vue';
@@ -20,7 +21,7 @@ import type { PalaceDialogueLine } from '../dialogue/palaceDialogue';
 import { battleEnemyFigureFor, battleFigureFor, battleFigureIsBoss } from './battleArtRegistry';
 import type { Battle, BattleAction, Fighter, StandProudVariant } from './battle';
 import { asCombatRank, rankDistance, rankLabels } from './ranks';
-import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey } from './porteurTalentEffects';
+import { collectiveGuardEffectKey, counterGuardDescription, firmGuardDescription, frenzyCounterGuardDescription, guardResolveEffectKey, lastOathSkillKey, lastOathRiposteKey, secondOpeningDescription, frenzyEffectKey, porteurAdvancedSkillDetails, rafaleSkillKey, counterGuardRiposteKey, secondRiposteKey, delayedRiposteKey } from './porteurTalentEffects';
 import { actionDuration, castLeadMs, motionTiming, motionContactMs, sentinelFractureMs } from './poses';
 import { entranceHighlight, faceoffDuration, rarityDuration, type OpeningPhase } from './battleEntrance';
 import { TOME_FIGURE } from './palierCombatArt';
@@ -97,9 +98,6 @@ const enemyLockedMs = 900;
 const impactGapMs = 160;
 const rapidFeedbackMs = 450;
 const counterGuardKey = 'skill.porteur.counter-guard';
-const counterGuardRiposteKey = 'skill.porteur.counter-guard.riposte';
-const secondRiposteKey = 'skill.porteur.counter-guard.second-riposte';
-const delayedRiposteKey = 'skill.porteur.counter-guard.delayed-riposte';
 
 const allUnits = (combat: TacticalCombatRuntimeDto) => [...combat.allies, ...combat.enemies];
 const activeUnit = (combat: TacticalCombatRuntimeDto) =>
@@ -1098,8 +1096,10 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         const sconcesCue = event.hallSconcesExtinguishedBy;
         if (sconcesCue && !impacts.some(impact => impact.targetId === sconcesCue))
           replayedSconces.value = true; // authoritative transition, even without separately displayed damage
-        const revealImpact = (impact: ImpactFeedback, step: number) => {
-          paintUpdate({ impact: { targetId: impact.targetId, step, at: performance.now() } });
+        const revealImpact = (impact: ImpactFeedback, step: number, rebound?: (at: number) => TrayRebound | undefined) => {
+          const at = performance.now();
+          const trayRebound = rebound?.(at);
+          paintUpdate({ impact: { targetId: impact.targetId, step, at }, ...(trayRebound && { trayRebound }) });
           if (sconcesCue === impact.targetId) replayedSconces.value = true;
           impactFeedback.value = {
             id: ++impactId, actorId: actor.id, label, targets: [impact],
@@ -1111,7 +1111,12 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
         let lastEffects = talentImpacts;
         if (sequential) {
           const revealed = new Set<string>();
-          const allTargets = new Set(impacts.map(impact => impact.targetId));
+          const sequence = impacts.map(impact => impact.targetId);
+          const allTargets = new Set(sequence);
+          const effectsAt = (step: number) => talentImpacts.filter(effect => effect.anchorId === sequence[step]
+            || (step === 0 && !allTargets.has(effect.anchorId)));
+          const readHold = (effects: typeof talentImpacts, animateTarget: boolean) => Math.max(multiTargetReadMs(animateTarget),
+            ...effects.map(effect => Math.min(1150, talentStageImpactHold(effect, animateTarget))));
           const finalById = new Map(settled.fighters.map(unit => [unit.id, unit]));
           for (const [step, impact] of impacts.entries()) {
             const lastTarget = step === impacts.length - 1;
@@ -1122,18 +1127,17 @@ export function useLiveSideBattle(runId: () => string | undefined, motionEnabled
               fighters: impactStart.fighters.map(unit => revealed.has(unit.id) ? finalById.get(unit.id) ?? unit : unit),
             };
             syncSeals(false);
-            lastEffects = talentImpacts.filter(effect => effect.anchorId === impact.targetId
-              || (step === 0 && !allTargets.has(effect.anchorId)));
+            lastEffects = effectsAt(step);
             // Decorative guard marks follow this exact recipient without adding a hold.
             publishCues(lastEffects, guardAccents.filter(effect => effect.anchorId === impact.targetId
               || (step === 0 && !allTargets.has(effect.anchorId))));
-            revealImpact(impact, step);
+            revealImpact(impact, step, plateauArt?.variant === 'grand' && motionEnabled()
+              ? at => planTrayRebound(event, sequence, step, at, i => readHold(effectsAt(i), true)) : undefined);
             if (lastTarget) {
               publishJournal();
             } else {
               const animateTarget = motionEnabled();
-              const hold = Math.max(multiTargetReadMs(animateTarget),
-                ...lastEffects.map(effect => Math.min(1150, talentStageImpactHold(effect, animateTarget))));
+              const hold = readHold(lastEffects, animateTarget);
               await nextTick();
               if (cancelled) return;
               await wait(hold);
