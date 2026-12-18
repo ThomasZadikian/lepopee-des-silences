@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, PlaneGeometry, Sprite, Texture, TextureLoader } from 'three'
+import { Group, Mesh, PerspectiveCamera, PlaneGeometry, ShapeGeometry, Sprite, Texture, TextureLoader } from 'three'
 import { createHallDioramaArt } from './hallDioramaArt'
 
 function mockTextures() {
@@ -92,6 +92,22 @@ describe('Hall diorama art', () => {
     art.update(cameraFrom(28, 0), .016, 2)
     expect(door(1).parent?.visible).toBe(true)
     expect(door(9).parent?.visible).toBe(false)
+    art.dispose()
+  })
+
+  it('replaces the window bay beside the stairs and recesses the Turtle leaf inside its opening', () => {
+    const { textures } = mockTextures()
+    const art = createHallDioramaArt(undefined, { width: 24, depth: 20 })
+    const wall = art.group.getObjectByName('hall-diorama-wall-0')!
+    const bay = wall.getObjectByName('hall-diorama-turtle-bay') as Mesh<ShapeGeometry>
+    const turtle = wall.getObjectByName('hall-diorama-side-door-7')!
+    const leaf = turtle.getObjectByName('hall-door-illustrated-inlay')!
+    expect(bay.material).toMatchObject({ map: textures[1] })
+    const shape = bay.geometry.parameters.shapes
+    expect((Array.isArray(shape) ? shape[0] : shape)?.holes).toHaveLength(1)
+    expect(turtle.position.z + leaf.position.z).toBeLessThan(bay.position.z - .05)
+    expect(turtle.getObjectByName('hall-diorama-exit-signal-7')!.position.z).toBeLessThan(.55)
+    expect(wall.getObjectByName('hall-diorama-door')!.position.x).toBe(0)
     art.dispose()
   })
 

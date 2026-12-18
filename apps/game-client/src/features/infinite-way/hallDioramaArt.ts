@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CylinderGeometry, DataTexture,
   DirectionalLight, DodecahedronGeometry, DoubleSide, Float32BufferAttribute, Group,
   HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points,
-  PointsMaterial, PointLight, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
+  PointsMaterial, PointLight, Path, RepeatWrapping, RGBAFormat, Sprite, SpriteMaterial, SRGBColorSpace, Shape, ShapeGeometry,
   TextureLoader, Vector3, type Camera, type Material, type Object3D, type Texture,
 } from 'three'
 import floorUrl from '@/assets/hall-diorama/sol.webp'
@@ -15,6 +15,17 @@ const GOLD = 0xe0a44c
 const STONE = 0x43344b
 const DARK = 0x20182d
 const HALF_PI = Math.PI / 2
+
+function portalArch<T extends Path>(curve: T, x: number, radius: number, height: number, crown: number, inset: number) {
+  const spring = height - crown
+  curve.moveTo(x - radius, inset)
+  curve.lineTo(x + radius, inset)
+  curve.lineTo(x + radius, spring)
+  curve.bezierCurveTo(x + radius, height - inset - crown * .43, x + .48 * radius, height - inset, x, height - inset)
+  curve.bezierCurveTo(x - .48 * radius, height - inset, x - radius, height - inset - crown * .43, x - radius, spring)
+  curve.closePath()
+  return curve
+}
 
 export interface HallDioramaArt {
   readonly group: Group
@@ -230,11 +241,40 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     walls.push({ wall, index })
     if (!expanded || long)
       interiorMaterials.push(card(wall, 0, 3.54, .02, span, 7.08, { map: index === 0 ? endWall : sideWall }).material)
-    else for(const [a,b,u,v] of [[-span/2,-2.36,0,.3314],[-2.36,2.36,.3314,.6686],[2.36,span/2,.6686,1]]) {
-      const tile = new PlaneGeometry(b-a,7.08)
-      tile.setAttribute('uv',new Float32BufferAttribute([u,1,v,1,u,0,v,0],2))
-      const face=mesh(wall,tile,new MeshBasicMaterial({map:endWall,toneMapped:false}),(a+b)/2,3.54,.02)
-      if (a === -2.36) face.name = 'hall-diorama-door'
+    else {
+      const wallHeight = 7.08
+      const panel = (a: number, b: number, low: number, high: number, u: number, v: number) => {
+        const tile = new PlaneGeometry(b - a, high - low)
+        const top = high / wallHeight, bottom = low / wallHeight
+        tile.setAttribute('uv', new Float32BufferAttribute([u, top, v, top, u, bottom, v, bottom], 2))
+        const face = mesh(wall, tile, new MeshBasicMaterial({ map: endWall, toneMapped: false }), (a + b) / 2, (low + high) / 2, .02)
+        interiorMaterials.push(face.material)
+        return face
+      }
+      const jamb = 2.36
+      panel(-span / 2, -jamb, 0, wallHeight, 0, .3314)
+      panel(-jamb, jamb, 0, wallHeight, .3314, .6686).name = 'hall-diorama-door'
+
+      // Replace only the first stained-glass bay to the right of the grand
+      // staircase. The upper gallery and the next window keep their original UVs.
+      const turtle = HALL_SECONDARY_DOORS.find(portal => portal.wall === 0)!
+      const bayEnd = turtle.along + 1.39, bayTop = 4.49
+      const uEnd = .6686 + (bayEnd - jamb) * (1 - .6686) / (span / 2 - jamb)
+      panel(jamb, bayEnd, bayTop, wallHeight, .6686, uEnd)
+      panel(bayEnd, span / 2, 0, wallHeight, uEnd, 1)
+
+      const bay = new Shape()
+      bay.moveTo(jamb, 0).lineTo(bayEnd, 0).lineTo(bayEnd, bayTop).lineTo(jamb, bayTop).closePath()
+      const radius = turtle.width * .5
+      bay.holes.push(portalArch(new Path(), turtle.along, radius + .11, turtle.height, radius * .57, .025))
+      const faceGeometry = new ShapeGeometry(bay, 16)
+      const positions = faceGeometry.getAttribute('position'), uv: number[] = []
+      for (let i = 0; i < positions.count; i++) {
+        uv.push(.423 + .154 * (positions.getX(i) - jamb) / (bayEnd - jamb), positions.getY(i) / wallHeight)
+      }
+      faceGeometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+      const face = mesh(wall, faceGeometry, new MeshBasicMaterial({ map: sideWall, toneMapped: false }), 0, 0, .02)
+      face.name = 'hall-diorama-turtle-bay'
       interiorMaterials.push(face.material)
     }
     for (const [y, h, d, c] of [[7.12, .18, .44, STONE], [7.24, .07, .49, GOLD], [7.31, .1, .38, DARK]] as const)
@@ -250,21 +290,13 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
   if (expanded) for (const gap of HALL_SECONDARY_DOORS) {
     const facade = walls.find(({ index }) => index === gap.wall)?.wall
     if (!facade) continue
-    const door = add(facade, new Group(), gap.along, 0, .058)
+    const recessed = gap.wall === 0
+    const door = add(facade, new Group(), gap.along, 0, recessed ? -.16 : .058)
     door.name = 'hall-diorama-side-door-' + gap.lane
     const radius = gap.width * .5
     const crown = Math.min(.70, radius * .57)
     const spring = gap.height - crown
-    const outline = (r: number, inset: number) => {
-      const curve = new Shape()
-      curve.moveTo(-r, inset)
-      curve.lineTo(r, inset)
-      curve.lineTo(r, spring)
-      curve.bezierCurveTo(r, gap.height - inset - crown * .43, .48 * r, gap.height - inset, 0, gap.height - inset)
-      curve.bezierCurveTo(-.48 * r, gap.height - inset, -r, gap.height - inset - crown * .43, -r, spring)
-      curve.closePath()
-      return new ShapeGeometry(curve, 16)
-    }
+    const outline = (r: number, inset: number) => new ShapeGeometry(portalArch(new Shape(), 0, r, gap.height, crown, inset), 16)
     const brass = 0xc28c52, buff = 0xb99572, shadowGold = 0x67452e
     for (const [r, inset, z, color] of [
       [radius + .16, 0, .009, DARK],
@@ -303,10 +335,18 @@ export function createHallDioramaArt(onReady?: () => void, footprint: { width: n
     box(door, 0, gap.height - .039, .124, .16, .16, .065, brass).rotation.z = Math.PI / 4
     if (gap.leaves === 1)
       box(door, leafRadius * .61, gap.height * .325, .132, .105, .105, .069, brass).rotation.z = Math.PI / 4
-    box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
-    box(door, 0, .121, .79, gap.width + .25, .026, .43, buff)
-    box(door, 0, .143, .91, gap.width + .12, .024, .058, shadowGold)
-    const signal = box(door, 0, .164, .91, gap.width + .12, .022, .058, 0xf6c776)
+    if (!recessed) {
+      box(door, 0, .06, .48, gap.width + .38, .12, .99, STONE)
+      box(door, 0, .121, .79, gap.width + .25, .026, .43, buff)
+      box(door, 0, .143, .91, gap.width + .12, .024, .058, shadowGold)
+    } else {
+      // A low sill spans the inset without creating a plinth in the aisle.
+      box(door, 0, .023, .16, gap.width + .22, .046, .42, shadowGold)
+      box(door, 0, .046, .32, gap.width + .08, .016, .075, buff)
+    }
+    const signal = recessed
+      ? box(door, 0, .057, .32, gap.width + .08, .012, .050, 0xf6c776)
+      : box(door, 0, .164, .91, gap.width + .12, .022, .058, 0xf6c776)
     signal.name = 'hall-diorama-exit-signal-' + gap.lane
     signal.visible = false
     exitSignals.set(gap.lane, signal)
